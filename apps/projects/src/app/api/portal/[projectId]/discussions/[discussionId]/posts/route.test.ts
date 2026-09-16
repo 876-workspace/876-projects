@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   resolveAccess: vi.fn(),
-  retrieveDiscussion: vi.fn(),
-  createPost: vi.fn(),
+  createDiscussionPost: vi.fn(),
 }))
 
 vi.mock('@/lib/portal-access', () => ({
@@ -11,11 +10,8 @@ vi.mock('@/lib/portal-access', () => ({
 }))
 vi.mock('@/lib/services/portal', () => ({
   getPortalClient: () => ({
-    retrieveDiscussion: mocks.retrieveDiscussion,
+    createDiscussionPost: mocks.createDiscussionPost,
   }),
-}))
-vi.mock('@/lib/services/projects', () => ({
-  projects: { discussions: { createPost: mocks.createPost } },
 }))
 
 const { POST } = await import('./route')
@@ -37,12 +33,16 @@ beforeEach(() => {
   mocks.resolveAccess.mockResolvedValue({
     access: { orgId: 'org_1', userId: 'usr_client' },
   })
-  mocks.retrieveDiscussion.mockResolvedValue({
-    data: { object: 'projects.discussion', id: 'dis_1' },
-    error: null,
-  })
-  mocks.createPost.mockResolvedValue({
-    data: { object: 'projects.discussion-post', id: 'post_1' },
+  mocks.createDiscussionPost.mockResolvedValue({
+    data: {
+      object: 'portal.discussion-post',
+      id: 'post_1',
+      discussionId: 'dis_1',
+      authorUserId: 'usr_client',
+      body: 'Hello',
+      createdAt: 1787767400,
+      updatedAt: 1787767400,
+    },
     error: null,
   })
 })
@@ -59,40 +59,53 @@ describe('POST /api/portal/[projectId]/discussions/[discussionId]/posts', () => 
     const response = await POST(request({ body: 'Hello' }), context)
 
     expect(response.status).toBe(404)
-    expect(mocks.createPost).not.toHaveBeenCalled()
+    expect(mocks.createDiscussionPost).not.toHaveBeenCalled()
   })
 
   it('rejects empty replies', async () => {
     const response = await POST(request({ body: '' }), context)
 
     expect(response.status).toBe(422)
-    expect(mocks.createPost).not.toHaveBeenCalled()
+    expect(mocks.createDiscussionPost).not.toHaveBeenCalled()
   })
 
-  it('checks client visibility through the portal before writing', async () => {
+  it('delegates the verified write to the portal client', async () => {
     const response = await POST(request({ body: 'Hello' }), context)
 
     expect(response.status).toBe(201)
-    expect(mocks.retrieveDiscussion).toHaveBeenCalledWith(
+    expect(mocks.createDiscussionPost).toHaveBeenCalledWith(
       'org_1',
       'prj_1',
-      'dis_1'
+      'dis_1',
+      { body: 'Hello' }
     )
-    expect(mocks.createPost).toHaveBeenCalledWith('org_1', 'prj_1', 'dis_1', {
-      body: 'Hello',
-      authorUserId: 'usr_client',
-    })
+    const payload = await response.json()
+    expect(payload.data.object).toBe('portal.discussion-post')
+    expect(payload.data).not.toHaveProperty('tenantId')
   })
 
   it('hides discussions outside the client grant', async () => {
-    mocks.retrieveDiscussion.mockResolvedValue({
+    mocks.createDiscussionPost.mockResolvedValue({
       data: null,
-      error: { code: 'projects/not-found', message: 'Not found.' },
+      error: { code: 'projects/discussion-not-found', message: 'Not found.' },
     })
 
     const response = await POST(request({ body: 'Hello' }), context)
 
     expect(response.status).toBe(404)
-    expect(mocks.createPost).not.toHaveBeenCalled()
+  })
+
+  it('maps a locked discussion to 409', async () => {
+    mocks.createDiscussionPost.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/discussion-locked',
+        message: 'This discussion is locked.',
+      },
+    })
+
+    const response = await POST(request({ body: 'Hello' }), context)
+
+    expect(response.status).toBe(409)
   })
 })
