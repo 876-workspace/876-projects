@@ -54,7 +54,7 @@ export function MobileFact({
   const displayValue = value === null || value === '' ? '—' : value
 
   return (
-    <li className="border-border flex items-center justify-between gap-4 border-t py-3 first:border-t-0">
+    <li className="border-border flex items-center justify-between gap-4 border-t px-4 py-3 first:border-t-0">
       <span className="text-muted-foreground text-[0.9375rem]">{label}</span>
       <span className="text-right text-[0.9375rem] font-medium">
         {displayValue}
