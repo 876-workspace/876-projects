@@ -9,7 +9,7 @@ import {
   uiActionToService,
   uiRuleToServiceInput,
   uiTransitionsToServiceInput,
-} from './automation-mappers'
+} from '../automation-mappers'
 import type { ServiceAutomationRule } from '@/types/automations'
 
 const rule: ServiceAutomationRule = {

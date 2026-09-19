@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDateInput, parseDateInput, todaySeconds } from './date-input'
+import { formatDateInput, parseDateInput, todaySeconds } from '../date-input'
 
 describe('parseDateInput', () => {
   it('parses a calendar date as UTC midnight in unix seconds', () => {
