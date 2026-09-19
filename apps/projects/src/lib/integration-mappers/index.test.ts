@@ -11,7 +11,7 @@ import {
   toUiUnmappedFields,
   toUiWebhookDelivery,
   toUiWebhookEndpoint,
-} from './integration-mappers'
+} from '../integration-mappers'
 
 const apiClient = {
   object: 'projects.integration-client' as const,
