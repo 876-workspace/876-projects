@@ -26,6 +26,7 @@ function project(): BillingProject {
     budgetAmountMinor: null,
     startDate: null,
     endDate: null,
+    requiresCustomerApproval: false,
     createdAt: 1704067200,
     updatedAt: 1704067200,
   }
