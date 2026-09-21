@@ -346,6 +346,10 @@ export const PROJECTS_ERRORS = {
     message: 'There is no running timer for this user.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/timer-conflict': {
+    message: 'Another timer operation is already in progress for this user.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/time-entry-forbidden': {
     message: 'You can only change your own time entries.',
     httpStatus: 403 as HttpStatusCode,
