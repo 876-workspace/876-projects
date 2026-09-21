@@ -14,6 +14,7 @@ import {
 } from '@876/projects/agent-brief'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
+import { getTimeOperatorClient, toTimeContext, unixToDateOnly } from './time-client'
 import {
   formatActivityFeed,
   formatBudgetVarianceReport,
@@ -1154,6 +1155,45 @@ export async function handleTimeEntriesList(
         .join(', '),
     })
 
+  const timeClient = getTimeOperatorClient(config)
+  if (timeClient && parsed.data.billable === undefined) {
+    const context = toTimeContext(
+      parsed.data.projectId ?? undefined,
+      parsed.data.issueId ?? undefined
+    )
+    const toDateOnly = (value: unknown): string | undefined => {
+      if (value === undefined) return undefined
+      if (typeof value === 'number') return unixToDateOnly(value)
+      if (typeof value === 'string') {
+        const trimmed = value.trim()
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed
+        const parsedDate = Date.parse(trimmed)
+        if (!Number.isNaN(parsedDate)) return new Date(parsedDate).toISOString().slice(0, 10)
+        const asNumber = Number(trimmed)
+        if (Number.isSafeInteger(asNumber)) return unixToDateOnly(asNumber)
+        return undefined
+      }
+      return undefined
+    }
+    const timeResult = await timeClient.entries.list(config.organizationId, {
+      ...(parsed.data.userId !== undefined ? { workerId: parsed.data.userId } : {}),
+      ...(toDateOnly(parsed.data.from) ? { from: toDateOnly(parsed.data.from) as string } : {}),
+      ...(toDateOnly(parsed.data.to) ? { to: toDateOnly(parsed.data.to) as string } : {}),
+      ...context,
+      ...(parsed.data.approvalStatus !== undefined
+        ? { approvalStatus: parsed.data.approvalStatus }
+        : {}),
+    })
+    if (timeResult.error !== null) return toolError(timeResult.error)
+    const lines = timeResult.data.data.map((entry) => {
+      const contextId = entry.contextId ?? entry.parentContextId ?? ''
+      const duration = entry.durationMinutes !== null ? ` ${entry.durationMinutes}m` : ''
+      return `${entry.id.padEnd(16)} @${entry.workerId.padEnd(16)} ${contextId}${duration}  ${entry.workDate}`
+    })
+    const text = lines.length === 0 ? '0 time entries found.' : `${lines.length} time entries:\n${lines.join('\n')}`
+    return toolSuccess(text, { timeEntries: timeResult.data.data })
+  }
+
   const result = await client.timeEntries.list(config.organizationId, {
     ...(parsed.data.userId !== undefined ? { userId: parsed.data.userId } : {}),
     ...(parsed.data.projectId !== undefined
@@ -1567,6 +1607,39 @@ export async function handleTimeEntryCreate(
       message:
         'A user ID is required to log time so ownership remains enforceable. Pass userId or configure a default user.',
     })
+
+  const timeClient = getTimeOperatorClient(config)
+  const hasTimeOnlyFields =
+    parsed.data.milestoneId === undefined &&
+    parsed.data.taskListId === undefined &&
+    parsed.data.billable === undefined &&
+    parsed.data.durationMinutes === undefined
+  if (timeClient && hasTimeOnlyFields) {
+    const context = toTimeContext(
+      parsed.data.projectId ?? undefined,
+      parsed.data.issueId ?? undefined
+    )
+    const toUnix = (value: unknown): number => {
+      if (typeof value === 'number') return value
+      const parsedDate = Date.parse(String(value))
+      return Math.floor(parsedDate / 1000)
+    }
+    const startedAt = toUnix(parsed.data.startedAt)
+    const endedAt = toUnix(parsed.data.endedAt)
+    const timeResult = await timeClient.entries.create(config.organizationId, {
+      workerId: userId,
+      workDate: unixToDateOnly(startedAt),
+      startedAt,
+      endedAt,
+      ...(parsed.data.note !== undefined ? { note: parsed.data.note } : {}),
+      source: 'manual',
+      ...context,
+    })
+    if (timeResult.error !== null) return toolError(timeResult.error)
+    const entry = timeResult.data
+    const text = `Time entry ${entry.id}\nContext: ${entry.contextId ?? ''}\nWorker: @${entry.workerId}\nDate: ${entry.workDate}`
+    return toolSuccess(text, { timeEntry: entry })
+  }
 
   const input: CreateTimeEntryInput = {
     userId,
