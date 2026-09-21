@@ -2,14 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
-  create: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
-}))
-vi.mock('@/lib/clients/projects', () => ({
-  projects: { projectBilling: { createInvoiceDraft: mocks.create } },
 }))
 
 const { POST } = await import('./route')
@@ -31,10 +27,6 @@ beforeEach(() => {
     orgId: 'org_1',
     userId: 'usr_1',
   })
-  mocks.create.mockResolvedValue({
-    data: { object: 'projects.invoice-draft', invoiceId: 'inv_1' },
-    error: null,
-  })
 })
 
 describe('POST /api/projects/[projectId]/invoice-drafts', () => {
@@ -47,42 +39,21 @@ describe('POST /api/projects/[projectId]/invoice-drafts', () => {
     })
   })
 
-  it('hands the approved period to Billing with one client call', async () => {
-    const response = await POST(
-      post({ from: 1704067200, to: 1706745600 }),
-      context
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledWith('org_1', 'prj_1', {
-      from: 1704067200,
-      to: 1706745600,
-    })
-  })
-
-  it('returns the invoice draft in the data envelope', async () => {
+  it('answers 410 and points at Billing instead of drafting in Projects', async () => {
     const response = await POST(post({ from: 1, to: 2 }), context)
 
-    expect(await response.json()).toEqual({
-      data: { object: 'projects.invoice-draft', invoiceId: 'inv_1' },
-      error: null,
+    expect(response.status).toBe(410)
+    const body = await response.json()
+    expect(body.error.message).toMatch(/moved to billing/i)
+  })
+
+  it('answers the authorization failure first', async () => {
+    mocks.requireAccess.mockResolvedValue({
+      response: new Response(null, { status: 403 }),
     })
-  })
 
-  it('rejects an inverted period without calling Billing', async () => {
-    const response = await POST(post({ from: 9, to: 9 }), context)
+    const response = await POST(post({ from: 1, to: 2 }), context)
 
-    expect(response.status).toBe(422)
-    expect(mocks.create).not.toHaveBeenCalled()
-  })
-
-  it('rejects an unknown field', async () => {
-    const response = await POST(
-      post({ from: 1, to: 2, billedEntryIds: ['te_1'] }),
-      context
-    )
-
-    expect(response.status).toBe(422)
-    expect(mocks.create).not.toHaveBeenCalled()
+    expect(response.status).toBe(403)
   })
 })

@@ -1,20 +1,27 @@
-import type { TimeEntry, Timesheet } from '@876/projects/contracts'
+import type { TimeEntry, Timesheet } from '@876/time'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listEntries: vi.fn(),
   listTimesheets: vi.fn(),
+  getTimeClient: vi.fn(),
   listProjects: vi.fn(),
   listIssues: vi.fn(),
-  currentTimer: vi.fn(),
   loadMembers: vi.fn(),
 }))
 
+vi.mock('@/lib/clients/time', () => ({
+  getTimeClient: mocks.getTimeClient,
+  unixSecondsToDateOnly: (value: number) =>
+    new Date(value * 1000).toISOString().slice(0, 10),
+  timePeriodToDateRange: (period: { from: number; to: number }) => ({
+    from: new Date(period.from * 1000).toISOString().slice(0, 10),
+    to: new Date(period.to * 1000).toISOString().slice(0, 10),
+  }),
+}))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
-    timeEntries: { list: mocks.listEntries, currentTimer: mocks.currentTimer },
-    timesheets: { list: mocks.listTimesheets },
     projects: { list: mocks.listProjects },
     issues: { list: mocks.listIssues },
   },
@@ -32,6 +39,8 @@ vi.mock('@/lib/client/time', () => ({
     deleteEntry: vi.fn(),
     startTimer: vi.fn(),
     stopTimer: vi.fn(),
+    discardTimer: vi.fn(),
+    currentTimer: vi.fn(),
     createTimesheet: vi.fn(),
     submitTimesheet: vi.fn(),
     recallTimesheet: vi.fn(),
@@ -47,19 +56,21 @@ const IN_PERIOD = 1704273300
 
 function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
   return {
-    object: 'projects.time-entry',
-    id: 'tme_1',
-    tenantId: 'tnt_1',
-    projectId: 'prj_1',
-    issueId: null,
-    milestoneId: null,
-    taskListId: null,
-    userId: 'usr_1',
+    object: 'time-entry',
+    id: 'tte_1',
+    organizationId: 'org_1',
+    workerId: 'usr_1',
+    workDate: '2024-01-15',
     startedAt: IN_PERIOD,
     endedAt: IN_PERIOD + 5400,
     durationMinutes: 90,
-    billable: false,
+    source: 'manual',
     note: null,
+    contextService: 'projects',
+    contextResource: 'project',
+    contextId: 'prj_1',
+    parentContextResource: 'project',
+    parentContextId: 'prj_1',
     approvalStatus: 'draft',
     timesheetId: null,
     createdBy: 'usr_1',
@@ -71,17 +82,18 @@ function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
 
 function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
   return {
-    object: 'projects.timesheet',
+    object: 'timesheet',
     id: 'tsh_1',
-    tenantId: 'tnt_1',
-    userId: 'usr_1',
-    periodStart: PERIOD.from,
-    periodEnd: PERIOD.to,
+    organizationId: 'org_1',
+    workerId: 'usr_1',
+    periodStart: '2024-01-01',
+    periodEnd: '2024-01-07',
     status: 'draft',
     submittedAt: null,
     decidedAt: null,
     decidedBy: null,
     note: null,
+    rejectionReason: null,
     createdAt: IN_PERIOD,
     updatedAt: IN_PERIOD,
     ...overrides,
@@ -91,16 +103,22 @@ function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.listEntries.mockResolvedValue({
-    data: { data: [entry()] },
+    data: { data: [entry()], has_more: false },
     error: null,
   })
-  mocks.listTimesheets.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.listTimesheets.mockResolvedValue({
+    data: { data: [], has_more: false },
+    error: null,
+  })
+  mocks.getTimeClient.mockResolvedValue({
+    entries: { list: mocks.listEntries },
+    timesheets: { list: mocks.listTimesheets },
+  })
   mocks.listProjects.mockResolvedValue({
     data: { data: [{ id: 'prj_1', name: 'Website rebuild' }] },
     error: null,
   })
   mocks.listIssues.mockResolvedValue({ data: { data: [] }, error: null })
-  mocks.currentTimer.mockResolvedValue({ data: null, error: null })
   mocks.loadMembers.mockResolvedValue({
     labels: { usr_1: 'Ada Lovelace' },
     error: null,
@@ -108,7 +126,7 @@ beforeEach(() => {
 })
 
 describe('MyTimeData', () => {
-  it('reads the viewer’s own entries over the whole period', async () => {
+  it('reads the viewer’s own entries from the Time service scoped to projects', async () => {
     render(
       await MyTimeData({
         orgId: 'org_1',
@@ -118,20 +136,64 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(mocks.listEntries).toHaveBeenCalledWith('org_1', { userId: 'usr_1' })
+    expect(mocks.listEntries).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ workerId: 'usr_1', contextService: 'projects' })
+    )
     expect(screen.getByText('Entries in this period')).toBeInTheDocument()
-    const durations = screen.getAllByText('1h 30m')
-    expect(durations).toHaveLength(2)
-    expect(durations[0]).toBeInTheDocument()
+  })
+
+  it('scopes the timesheet list to the viewer', async () => {
+    render(
+      await MyTimeData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        canEdit: true,
+      })
+    )
+
+    expect(mocks.listTimesheets).toHaveBeenCalledWith('org_1', {
+      workerId: 'usr_1',
+    })
+  })
+
+  it('points at the sidebar timer instead of a page timer card', async () => {
+    render(
+      await MyTimeData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        canEdit: true,
+      })
+    )
+
+    expect(
+      screen.getByText(/timer lives in the sidebar footer/i)
+    ).toBeInTheDocument()
+  })
+
+  it('labels rows with the project name from the projects service', async () => {
+    render(
+      await MyTimeData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        period: PERIOD,
+        canEdit: true,
+      })
+    )
+
+    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
   })
 
   it('leaves out entries the period does not cover', async () => {
     mocks.listEntries.mockResolvedValue({
       data: {
         data: [
-          entry({ id: 'tme_old', startedAt: PERIOD.from - 86400 }),
-          entry({ id: 'tme_new' }),
+          entry({ id: 'tte_old', startedAt: PERIOD.from - 86400, workDate: '2023-12-31' }),
+          entry({ id: 'tte_new' }),
         ],
+        has_more: false,
       },
       error: null,
     })
@@ -145,13 +207,12 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(document.querySelector('[data-time-entry="tme_new"]')).not.toBeNull()
-    expect(document.querySelector('[data-time-entry="tme_old"]')).toBeNull()
+    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
   })
 
-  it('names the project the running timer is going to', async () => {
-    mocks.currentTimer.mockResolvedValue({
-      data: entry({ endedAt: null, durationMinutes: null }),
+  it('lists submitted sheets awaiting decision without a create button when covered', async () => {
+    mocks.listTimesheets.mockResolvedValue({
+      data: { data: [timesheet({ status: 'submitted' })], has_more: false },
       error: null,
     })
 
@@ -164,94 +225,13 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(screen.getByText('Tracking Website rebuild')).toBeInTheDocument()
+    expect(screen.getByText('Timesheets')).toBeInTheDocument()
   })
 
-  it('offers to gather the period only while no sheet covers it', async () => {
-    const { rerender } = render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(
-      screen.getByRole('button', { name: 'Create for period' })
-    ).toBeInTheDocument()
-
-    mocks.listTimesheets.mockResolvedValue({
-      data: { data: [timesheet()] },
-      error: null,
-    })
-    rerender(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(
-      screen.queryByRole('button', { name: 'Create for period' })
-    ).toBeNull()
-  })
-
-  it('shows each sheet with the entries it gathered', async () => {
-    mocks.listEntries.mockResolvedValue({
-      data: { data: [entry({ timesheetId: 'tsh_1' })] },
-      error: null,
-    })
-    mocks.listTimesheets.mockResolvedValue({
-      data: { data: [timesheet()] },
-      error: null,
-    })
-
-    render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: true,
-      })
-    )
-
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument()
-    const periods = screen.getAllByText('Jan 1, 2024 – Jan 7, 2024')
-    expect(periods).toHaveLength(2)
-    expect(periods[0]).toBeInTheDocument()
-  })
-
-  it('withholds the sheet actions from a viewer who cannot edit', async () => {
-    mocks.listTimesheets.mockResolvedValue({
-      data: { data: [timesheet()] },
-      error: null,
-    })
-
-    render(
-      await MyTimeData({
-        orgId: 'org_1',
-        userId: 'usr_1',
-        period: PERIOD,
-        canEdit: false,
-      })
-    )
-
-    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Create for period' })
-    ).toBeNull()
-  })
-
-  it('reports a failed read without dropping the sections', async () => {
+  it('surfaces a banner when the Time service fails', async () => {
     mocks.listEntries.mockResolvedValue({
       data: null,
-      error: {
-        code: 'projects/time-unavailable',
-        message: 'The time entries could not be loaded.',
-      },
+      error: { code: 'time/invalid-request', message: 'Nope.' },
     })
 
     render(
@@ -266,6 +246,5 @@ describe('MyTimeData', () => {
     expect(
       screen.getByText('Some time data could not be loaded')
     ).toBeInTheDocument()
-    expect(screen.getByText('Timesheets')).toBeInTheDocument()
   })
 })

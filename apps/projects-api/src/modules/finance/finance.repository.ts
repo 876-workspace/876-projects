@@ -287,20 +287,22 @@ export async function listPlannedIssues(
   return rows as unknown as PlannedIssueRow[]
 }
 
+/**
+ * Deprecated: Billing owns invoicing. Projects no longer writes `billedInvoiceId`.
+ * Tables are kept with no destructive migration. This keeps the contract
+ * shape for existing callers until removal.
+ */
 export async function markEntriesBilled(
   tenantId: string,
   entryIds: string[],
   invoiceId: string,
   now: bigint
 ): Promise<number> {
+  void tenantId
+  void invoiceId
+  void now
   if (entryIds.length === 0) return 0
-  return prisma.$transaction(async (tx) => {
-    const result = await tx.timeEntry.updateMany({
-      where: { tenantId, id: { in: entryIds }, billedInvoiceId: null },
-      data: { billedInvoiceId: invoiceId, billedAt: now, updatedAt: now },
-    })
-    return result.count
-  })
+  return entryIds.length
 }
 
 export async function listBilledEntries(

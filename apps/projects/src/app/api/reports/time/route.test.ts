@@ -2,32 +2,36 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
-  time: vi.fn(),
+  getSession: vi.fn(),
+  retrieve: vi.fn(),
+  createClient: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
 }))
-vi.mock('@/lib/clients/projects', () => ({
-  projects: { reports: { time: mocks.time } },
+vi.mock('@/lib/auth/session', () => ({
+  getAuthSession: mocks.getSession,
+}))
+vi.mock('@/lib/clients/time', () => ({
+  createTimeSessionClient: mocks.createClient,
+  unixSecondsToDateOnly: (value: number) =>
+    new Date(value * 1000).toISOString().slice(0, 10),
 }))
 
 const { GET } = await import('./route')
 
 const PERIOD_QUERY = 'from=1788220800&to=1790812800'
 
-const TIME_REPORT = {
-  object: 'projects.time-report',
-  groupBy: 'project',
-  period: { from: 1788220800, to: 1790812800 },
-  data: [
-    {
-      key: 'prj_1',
-      label: 'Apollo',
-      billableMinutes: 90,
-      nonBillableMinutes: 30,
-    },
-  ],
+const TIME_SUMMARY = {
+  object: 'time-summary',
+  from: '2026-09-01',
+  to: '2026-10-01',
+  totalMinutes: 120,
+  byWorker: [{ key: 'usr_1', minutes: 120 }],
+  byDay: [{ key: '2026-09-01', minutes: 120 }],
+  byContext: [{ key: 'prj_1', minutes: 120 }],
+  byStatus: [{ key: 'draft', minutes: 120 }],
 }
 
 function request(search: string) {
@@ -41,7 +45,14 @@ beforeEach(() => {
     orgId: 'org_1',
     userId: 'usr_1',
   })
-  mocks.time.mockResolvedValue({ data: TIME_REPORT, error: null })
+  mocks.getSession.mockResolvedValue({
+    user: { id: 'usr_1' },
+    accessToken: 'tok_1',
+  })
+  mocks.retrieve.mockResolvedValue({ data: TIME_SUMMARY, error: null })
+  mocks.createClient.mockReturnValue({
+    summaries: { retrieve: mocks.retrieve },
+  })
 })
 
 describe('GET /api/reports/time', () => {
@@ -54,61 +65,52 @@ describe('GET /api/reports/time', () => {
     })
   })
 
-  it('returns time grouped by the requested dimension', async () => {
+  it('reads the Time summary scoped to the projects context', async () => {
     const response = await GET(request(`${PERIOD_QUERY}&groupBy=user`))
 
-    expect(mocks.time).toHaveBeenCalledWith('org_1', {
-      groupBy: 'user',
-      from: 1788220800,
-      to: 1790812800,
-      projectId: undefined,
-    })
-    expect(await response.json()).toEqual({ data: TIME_REPORT, error: null })
+    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
+    expect(mocks.retrieve).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ contextService: 'projects' })
+    )
+    expect(await response.json()).toEqual({ data: TIME_SUMMARY, error: null })
   })
 
-  it('groups by project when the query names no dimension', async () => {
+  it('maps unix bounds to date-only bounds for the Time filter', async () => {
     await GET(request(PERIOD_QUERY))
 
-    expect(mocks.time).toHaveBeenCalledWith('org_1', {
-      groupBy: 'project',
-      from: 1788220800,
-      to: 1790812800,
-      projectId: undefined,
-    })
+    expect(mocks.retrieve).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      })
+    )
   })
 
   it('rejects a dimension the report cannot group by', async () => {
     const response = await GET(request(`${PERIOD_QUERY}&groupBy=team`))
 
     expect(response.status).toBe(422)
-    expect(mocks.time).not.toHaveBeenCalled()
+    expect(mocks.retrieve).not.toHaveBeenCalled()
   })
 
-  it('streams the grouped csv as a download', async () => {
-    mocks.time.mockResolvedValue({ data: 'group,billable\n', error: null })
+  it('streams the context groups as a csv download', async () => {
+    const response = await GET(request(`${PERIOD_QUERY}&format=csv`))
 
-    const response = await GET(
-      request(`${PERIOD_QUERY}&groupBy=issue&format=csv`)
+    expect(response.headers.get('content-disposition')).toContain(
+      'time-report.csv'
     )
-
-    expect(mocks.time).toHaveBeenCalledWith('org_1', {
-      groupBy: 'issue',
-      from: 1788220800,
-      to: 1790812800,
-      projectId: undefined,
-      format: 'csv',
-    })
-    expect(response.headers.get('content-disposition')).toBe(
-      'attachment; filename="time-report.csv"'
-    )
-    expect(await response.text()).toBe('group,billable\n')
+    const text = await response.text()
+    expect(text.split('\n')[0]).toBe('group,minutes')
+    expect(text).toContain('prj_1,120')
   })
 
-  it('reports a period the service refuses as an invalid period', async () => {
-    mocks.time.mockResolvedValue({
+  it('reports a period the Time service refuses as a failure', async () => {
+    mocks.retrieve.mockResolvedValue({
       data: null,
       error: {
-        code: 'projects/invalid-period',
+        code: 'time/invalid-request',
         message: 'Enter a valid report period.',
       },
     })
@@ -118,7 +120,7 @@ describe('GET /api/reports/time', () => {
     expect(response.status).toBe(422)
   })
 
-  it('answers the authorization failure without touching the service', async () => {
+  it('answers the authorization failure without touching the Time service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 401 }),
     })
@@ -126,6 +128,6 @@ describe('GET /api/reports/time', () => {
     const response = await GET(request(PERIOD_QUERY))
 
     expect(response.status).toBe(401)
-    expect(mocks.time).not.toHaveBeenCalled()
+    expect(mocks.retrieve).not.toHaveBeenCalled()
   })
 })

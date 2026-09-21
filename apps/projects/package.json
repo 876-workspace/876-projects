@@ -17,9 +17,14 @@
   "dependencies": {
     "@876/access-ui": "workspace:*",
     "@876/account": "workspace:*",
+    "@876/billing": "workspace:*",
     "@876/core": "workspace:*",
     "@876/editor": "workspace:*",
+    "@876/projects": "workspace:*",
     "@876/projects-ui": "workspace:*",
+    "@876/storage": "workspace:*",
+    "@876/time": "workspace:*",
+    "@876/time-ui": "workspace:*",
     "@876/ui": "workspace:*",
     "@876/workspace": "workspace:*",
     "@sentry/nextjs": "10.56.0",
@@ -29,9 +34,7 @@
     "react-dom": "19.2.8",
     "server-only": "0.0.1",
     "sonner": "2.0.8",
-    "zod": "4.4.3",
-    "@876/projects": "workspace:*",
-    "@876/storage": "workspace:*"
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",

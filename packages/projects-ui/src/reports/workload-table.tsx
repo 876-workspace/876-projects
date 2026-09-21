@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@876/ui/table'
 
-import { formatDuration } from '../time-tracking'
+import { formatDuration } from '../format-duration'
 import type { WorkloadReport } from './types'
 
 export type WorkloadTableProps = {

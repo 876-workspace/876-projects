@@ -6,6 +6,7 @@ import { Logo } from '@876/ui/logo'
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   useSidebar,
@@ -13,8 +14,15 @@ import {
 
 import { resolveNavIcon } from './nav-icons'
 import { NavLink } from './nav-link'
+import { SidebarTimer, type SidebarTimerProject } from './sidebar-timer'
 
-export function Sidebar({ navigation }: { navigation: NavGroupDefinition[] }) {
+export function Sidebar({
+  navigation,
+  timerProjects = [],
+}: {
+  navigation: NavGroupDefinition[]
+  timerProjects?: readonly SidebarTimerProject[]
+}) {
   const { state, isMobile } = useSidebar()
   const expanded = isMobile || state === 'expanded'
 
@@ -36,10 +44,7 @@ export function Sidebar({ navigation }: { navigation: NavGroupDefinition[] }) {
       </SidebarHeader>
 
       <SidebarContent className="flex flex-col px-3 pt-4 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2">
-        <nav
-          aria-label="Projects navigation"
-          className="flex flex-1 flex-col gap-4"
-        >
+        <nav aria-label="Projects navigation" className="flex flex-1 flex-col gap-4">
           {navigation.map((group) => (
             <SidebarGroup
               key={group.key}
@@ -60,6 +65,10 @@ export function Sidebar({ navigation }: { navigation: NavGroupDefinition[] }) {
           ))}
         </nav>
       </SidebarContent>
+
+      <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">
+        <SidebarTimer projects={timerProjects} />
+      </SidebarFooter>
     </SidebarRoot>
   )
 }

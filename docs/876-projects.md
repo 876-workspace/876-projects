@@ -210,6 +210,34 @@ yearly`, interval, weekday set, until, count) on events and reminders.
 - Rows show the name, size, and content type read back from Storage at render
   time with a signed URL; nothing claims thumbnails or virus scanning.
 
+## Time tracking
+
+See [`docs/time-tracking.md`](file:///root/projects/876/docs/time-tracking.md)
+and [ADR `028`](file:///root/projects/876/docs/architecture/028-unified-time-ownership-boundary.md)
+for the full boundary.
+
+- That work happened is owned by the 876 Time service (`apps/time-api`,
+  `@876/time`); Projects owns the context. Entries map to
+  `projects/work-item|<issueId>` (or `projects/project|<projectId>`) with
+  `project/<projectId>` sent as parent context on every call.
+- The workspace is composed from `@876/time-ui`: my time, the project time tab
+  (List | Calendar), weekly entry, internal approvals, and the persistent
+  sidebar timer hydrated from `time.timers.retrieve()`.
+- Browser mutations keep their existing URLs and go to same-origin `/api/*`
+  handlers that call the Time session client. Actor identity always comes from
+  the signed-in session; `userId`/`workerId`/`decidedBy` in a body is rejected.
+- The `876-time` catalog (`time.view`, `time.log`, `time.view-team`,
+  `time.approve`, `time.manage`) gates these surfaces. Approval forbids
+  self-approval and locks submitted and approved entries.
+- `apps/projects-api`'s `modules/time` is deprecated in place: tables and legacy
+  read routes remain for back-compat, `billedInvoiceId` writes stopped, and it is
+  deleted once every environment is backfilled and a release has run on Time.
+- Project finance is a projection: rates, invoices, and profitability come from
+  Billing Projects, hour budgets stay here, legacy rate pages redirect, and
+  project invoice-draft creation returns 410 Gone pointing at Invoice/Books.
+- Projects-MCP uses Time for Time-shaped calls and keeps a legacy fallback for
+  Projects-only fields until the Time contract carries them.
+
 ## Boundaries and current limits
 
 - Reminders record intent only; nothing delivers them (no scheduler or
@@ -222,8 +250,9 @@ yearly`, interval, weekday set, until, count) on events and reminders.
 - Projects stores no files itself; removing an attachment removes the link, not
   the file.
 - Times render in UTC; the app has no viewer time-zone preference.
-- Phase 8 time tracking records minutes and computes no money: no rates, cost,
-  or invoices.
+- Time entries, timers, and internal timesheet approval are owned by the 876 Time
+  service, not by Projects: Projects stores the project context those entries
+  point at, computes no money for time, and reads commercial value from Billing.
 - Read URLs for attachments expire (300 s default); a stale page re-renders for
   a fresh one. Attachment lists are not paginated.
 - The link picker candidate window is capped at 200 work items and is not
@@ -422,8 +451,12 @@ Phases, Task Lists, Cycles, dependencies, Gantt/baselines, and calendar/events
 reuse the existing `projects.*` and `issues.*` families. Reads need the
 relevant `view` permission; writes (including Phase clone, drag/resize, and
 baseline capture) need the matching `edit`/`create` permission. No `phases.*`
-family exists. A reminder is additionally scoped to the user who created it;
-timesheet approval (Phase 8) additionally forbids self-approval.
+family exists. A reminder is additionally scoped to the user who created it.
+
+Time logging and timesheet approval are not in this catalog: they use the
+`876-time` catalog (`time.view`, `time.log`, `time.view-team`, `time.approve`,
+`time.manage`) and are enforced by the 876 Time service, which also forbids
+self-approval.
 
 Console's own workspace routes authorize on `console:organizations`, like every
 other org-scoped Console route — not on these keys, which belong to the product
@@ -465,10 +498,12 @@ server, see the [MCP Agent Guide](projects/mcp-agent-guide.md).
 From `apps/projects/src/lib/modules/catalog.ts`, **Reports** is the remaining
 surface marked `available: false`.
 
-Beyond Phase 7 the rollout plans (Phases 8–16) still own: time/timesheet
-workflows, project budgets and Billing integration, workload/resource planning,
-advanced reports, project templates, layout rules, workflow automation/Blueprint,
-custom modules, and the public API/webhooks/imports/MCP/observability surface.
+Beyond Phase 7 the rollout plans still own: workload/resource planning, advanced
+reports, project templates, layout rules, workflow automation/Blueprint, custom
+modules, and the public API/webhooks/imports/MCP/observability surface.
+Time/timesheet workflows and Billing integration are no longer on that list:
+they live in the shared planes — time facts in the 876 Time service, commercial
+value in Billing Projects, hour budgets here (see "Time tracking" above).
 
 Also absent by decision: generic feature flags (none in v1, so nothing is seeded
 into PostHog), stored module preference overrides, and any published

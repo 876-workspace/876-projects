@@ -5,12 +5,12 @@ import { z } from 'zod'
 
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiAccess } from '@/lib/auth/api-permission'
-import { projects } from '@/lib/clients/projects'
+import { getAuthSession } from '@/lib/auth/session'
+import { createTimeSessionClient } from '@/lib/clients/time'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
-/** The stop instant is the service's to decide: this route takes no input. */
 const stopTimerSchema = z.strictObject({})
 
 export async function POST(request: Request) {
@@ -23,14 +23,13 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const parsed = stopTimerSchema.safeParse(body)
   if (!parsed.success)
-    return apiJson(
-      { error: 'Stop the timer with no payload.' },
-      { status: 422 }
-    )
+    return apiJson({ error: 'Stop the timer with no payload.' }, { status: 422 })
 
-  const result = await projects.timeEntries.stopTimer(auth.orgId, {
-    userId: auth.userId,
-  })
+  const session = await getAuthSession()
+  const accessToken =
+    session.user !== null ? (session.accessToken ?? undefined) : undefined
+  const time = createTimeSessionClient(accessToken)
+  const result = await time.timers.stop(auth.orgId)
   if (result.error)
     return apiJson(
       { error: result.error.message },

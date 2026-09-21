@@ -1,13 +1,10 @@
-import type { TimeEntry } from '@876/projects/contracts'
+import type { TimeEntry } from '@876/time'
 
+import { timeEntryProjectId } from './time-entry-rows'
 import type { TimerState } from '@/types/time'
 
 export const IDLE_TIMER_LABEL = 'No timer running'
 
-/**
- * The bar names the project the running timer belongs to, so a viewer on a
- * different project still knows where their time is going.
- */
 export function timerLabel(projectName: string | null | undefined): string {
   return projectName ? `Tracking ${projectName}` : 'Tracking another project'
 }
@@ -16,12 +13,11 @@ export function toTimerState(
   entry: TimeEntry | null,
   projectNames: ReadonlyMap<string, string>
 ): TimerState {
-  if (!entry)
-    return { running: false, startedAt: null, label: IDLE_TIMER_LABEL }
-
+  if (!entry) return { running: false, startedAt: null, label: IDLE_TIMER_LABEL }
+  const projectId = timeEntryProjectId(entry)
   return {
     running: true,
     startedAt: entry.startedAt,
-    label: timerLabel(projectNames.get(entry.projectId)),
+    label: timerLabel(projectNames.get(projectId)),
   }
 }

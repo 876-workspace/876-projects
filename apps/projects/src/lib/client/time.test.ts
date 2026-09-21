@@ -85,7 +85,6 @@ describe('timeClient.updateEntry and deleteEntry', () => {
     await timeClient.updateEntry('tme_1', {
       startedAt: 1704273300,
       endedAt: 1704278700,
-      billable: true,
       note: null,
     })
 
@@ -95,7 +94,6 @@ describe('timeClient.updateEntry and deleteEntry', () => {
     expect(body()).toEqual({
       startedAt: 1704273300,
       endedAt: 1704278700,
-      billable: true,
       note: null,
     })
   })
@@ -188,5 +186,32 @@ describe('timeClient timesheets', () => {
     await timeClient.rejectTimesheet('tsh_1', 'Wrong project charged')
     expect(lastCall().url).toBe('/api/timesheets/tsh_1/reject')
     expect(body()).toEqual({ note: 'Wrong project charged' })
+  })
+})
+
+describe('timeClient current timer', () => {
+  it('reads the running timer without a payload identity', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ data: null, error: null })
+    )
+
+    await timeClient.currentTimer()
+
+    const { url, init } = lastCall()
+    expect(url).toBe('/api/timer')
+    expect(init?.method).toBe('GET')
+  })
+
+  it('discards the timer with an empty payload', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ data: { object: 'time-entry', id: 'tte_1', deleted: true }, error: null })
+    )
+
+    await timeClient.discardTimer()
+
+    const { url, init } = lastCall()
+    expect(url).toBe('/api/timer/discard')
+    expect(init?.method).toBe('POST')
+    expect(body()).toEqual({})
   })
 })

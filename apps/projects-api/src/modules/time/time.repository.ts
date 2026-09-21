@@ -212,6 +212,30 @@ export async function softDeleteTimeEntry(
   return row as unknown as TimeEntryRow
 }
 
+/**
+ * Stops a running entry exactly once. The `endedAt: null` guard makes the
+ * stop conditional: when two stop requests race, the first wins and the
+ * second observes no running row (`null`) instead of overwriting the first
+ * stop. Returns `null` when there is no live running entry with this id in
+ * this tenant.
+ */
+export async function stopRunningEntry(
+  tenantId: string,
+  timeEntryId: string,
+  patch: {
+    endedAt: bigint
+    durationMinutes: number
+    updatedAt: bigint
+  }
+): Promise<TimeEntryRow | null> {
+  const result = await prisma.timeEntry.updateMany({
+    where: { id: timeEntryId, tenantId, endedAt: null, deletedAt: null },
+    data: { ...patch },
+  })
+  if (result.count === 0) return null
+  return retrieveTimeEntry(tenantId, timeEntryId)
+}
+
 export async function startTimerAtomic(params: StartTimerParams): Promise<{
   stopped: TimeEntryRow | null
   started: TimeEntryRow
@@ -365,6 +389,27 @@ export async function updateTimesheet(
     data: { ...patch },
   })
   return row as unknown as TimesheetRow
+}
+
+/**
+ * Applies a timesheet status change only when the sheet is still in one of
+ * the expected statuses. Concurrent transitions race on this guard: the
+ * first writer wins and every later writer observes `null` and must report
+ * `projects/timesheet-transition-invalid` instead of overwriting the
+ * decision. Tenant-scoped, so a cross-tenant id observes `null`.
+ */
+export async function updateTimesheetIfStatus(
+  tenantId: string,
+  timesheetId: string,
+  patch: UpdateTimesheetParams,
+  expectedStatuses: string[]
+): Promise<TimesheetRow | null> {
+  const result = await prisma.timesheet.updateMany({
+    where: { id: timesheetId, tenantId, status: { in: expectedStatuses } },
+    data: { ...patch },
+  })
+  if (result.count === 0) return null
+  return retrieveTimesheet(tenantId, timesheetId)
 }
 
 export async function createTimesheetEvent(

@@ -1,4 +1,4 @@
-import type { TimeEntry } from '@876/projects/contracts'
+import type { TimeEntry } from '@876/time'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,19 +30,21 @@ const ENDED = MORNING + 5400
 
 function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
   return {
-    object: 'projects.time-entry',
-    id: 'tme_1',
-    tenantId: 'tnt_1',
-    projectId: 'prj_1',
-    issueId: null,
-    milestoneId: null,
-    taskListId: null,
-    userId: 'usr_1',
+    object: 'time-entry',
+    id: 'tte_1',
+    organizationId: 'org_1',
+    workerId: 'usr_1',
+    workDate: '2024-01-03',
     startedAt: MORNING,
     endedAt: ENDED,
     durationMinutes: 90,
-    billable: false,
+    source: 'manual',
     note: null,
+    contextService: 'projects',
+    contextResource: 'project',
+    contextId: 'prj_1',
+    parentContextResource: 'project',
+    parentContextId: 'prj_1',
     approvalStatus: 'draft',
     timesheetId: null,
     createdBy: 'usr_1',
@@ -95,7 +97,6 @@ describe('TimeEntryForm', () => {
       projectId: 'prj_1',
       startedAt: MORNING,
       endedAt: MORNING + 5400,
-      billable: false,
       note: null,
     })
     expect(mocks.createEntry.mock.calls[0]?.[0]).not.toHaveProperty(
@@ -103,21 +104,23 @@ describe('TimeEntryForm', () => {
     )
   })
 
-  it('carries the note and the billable flag', async () => {
+  it('carries the note and never a billable flag', async () => {
     const user = userEvent.setup()
     renderForm()
     fillTimes('09:15', '10:45')
 
     await user.type(screen.getByLabelText('Note'), 'Wrote the migration')
-    await user.click(screen.getByRole('checkbox', { name: 'Billable' }))
     await user.click(screen.getByRole('button', { name: 'Add' }))
 
+    expect(
+      screen.queryByRole('checkbox', { name: 'Billable' })
+    ).toBeNull()
     expect(mocks.createEntry).toHaveBeenCalledWith(
       expect.objectContaining({
         note: 'Wrote the migration',
-        billable: true,
       })
     )
+    expect(mocks.createEntry.mock.calls[0]?.[0]).not.toHaveProperty('billable')
   })
 
   it('asks for the missing times instead of sending an incomplete entry', async () => {
@@ -186,10 +189,10 @@ describe('TimeEntryForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    expect(mocks.updateEntry).toHaveBeenCalledWith('tme_1', {
+    expect(mocks.updateEntry).toHaveBeenCalledWith('tte_1', {
       startedAt: MORNING,
       endedAt: MORNING + 5400,
-      billable: false,
+      projectId: 'prj_1',
       note: null,
     })
     expect(mocks.replace).toHaveBeenCalledWith('/projects/prj_1/time')
