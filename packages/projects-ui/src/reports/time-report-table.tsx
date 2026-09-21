@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@876/ui/table'
 
-import { formatDuration } from '../time-tracking'
+import { formatDuration } from '../format-duration'
 import type { TimeReport, TimeReportRow } from './types'
 
 export type TimeReportTableProps = {

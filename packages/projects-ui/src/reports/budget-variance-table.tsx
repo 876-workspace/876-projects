@@ -10,7 +10,7 @@ import {
 } from '@876/ui/table'
 
 import { formatMoney } from '../finance/format-money'
-import { formatDuration } from '../time-tracking'
+import { formatDuration } from '../format-duration'
 import type { BudgetVarianceReport } from './types'
 
 export type BudgetVarianceTableProps = {
