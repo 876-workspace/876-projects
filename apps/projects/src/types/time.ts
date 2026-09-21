@@ -1,16 +1,17 @@
 export type CreateTimeEntryParams = {
   projectId: string
+  issueId?: string
   startedAt: number
   endedAt: number
-  billable?: boolean
   note?: string | null
 }
 
 export type UpdateTimeEntryParams = {
-  startedAt: number
-  endedAt: number
-  billable: boolean
-  note: string | null
+  startedAt?: number
+  endedAt?: number
+  note?: string | null
+  projectId?: string
+  issueId?: string | null
 }
 
 export type EntryTimestamps =

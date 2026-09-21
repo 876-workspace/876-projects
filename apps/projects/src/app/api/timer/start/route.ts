@@ -5,13 +5,21 @@ import { z } from 'zod'
 
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiAccess } from '@/lib/auth/api-permission'
-import { projects } from '@/lib/clients/projects'
+import { getAuthSession } from '@/lib/auth/session'
+import {
+  createTimeSessionClient,
+  TIME_CONTEXT_SERVICE,
+  TIME_PROJECT_RESOURCE,
+  TIME_WORK_ITEM_RESOURCE,
+} from '@/lib/clients/time'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
 const startTimerSchema = z.strictObject({
   projectId: z.string().trim().min(1),
+  issueId: z.string().trim().min(1).optional(),
+  note: z.string().trim().max(10000).nullable().optional(),
 })
 
 export async function POST(request: Request) {
@@ -26,9 +34,20 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return apiJson({ error: 'Choose a project to track.' }, { status: 422 })
 
-  const result = await projects.timeEntries.startTimer(auth.orgId, {
-    ...parsed.data,
-    userId: auth.userId,
+  const session = await getAuthSession()
+  const accessToken =
+    session.user !== null ? (session.accessToken ?? undefined) : undefined
+  const time = createTimeSessionClient(accessToken)
+  const isWorkItem = parsed.data.issueId !== undefined
+  const result = await time.timers.start(auth.orgId, {
+    note: parsed.data.note ?? undefined,
+    contextService: TIME_CONTEXT_SERVICE,
+    contextResource: isWorkItem ? TIME_WORK_ITEM_RESOURCE : TIME_PROJECT_RESOURCE,
+    contextId: isWorkItem
+      ? (parsed.data.issueId as string)
+      : parsed.data.projectId,
+    parentContextResource: TIME_PROJECT_RESOURCE,
+    parentContextId: parsed.data.projectId,
   })
   if (result.error)
     return apiJson(

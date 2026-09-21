@@ -73,6 +73,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     }
   }
 
+  let timerProjects: { id: string; name: string }[] = []
+  try {
+    const { projects } = await import('@/lib/clients/projects')
+    const listed = await projects.projects.list(orgId, { limit: 100 })
+    if (listed.data) timerProjects = listed.data.data.map((project) => ({ id: project.id, name: project.name }))
+  } catch {
+    timerProjects = []
+  }
+
   let notificationCount = 0
   try {
     const { projects } = await import('@/lib/clients/projects')
@@ -98,6 +107,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           : []
       }
       notificationCount={notificationCount}
+      timerProjects={timerProjects}
     >
       {access.status === 'unavailable' ? (
         <AppError

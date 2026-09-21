@@ -1,9 +1,8 @@
 'use client'
 
-import type { TimeEntry } from '@876/projects/contracts'
+import type { TimeEntry } from '@876/time'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Button } from '@876/ui/button'
-import { Checkbox } from '@876/ui/checkbox'
 import { FormRow } from '@876/ui/form-row'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
@@ -12,18 +11,13 @@ import { useState, type FormEvent } from 'react'
 
 import { timeClient } from '@/lib/client/time'
 
-import {
-  entryDateValue,
-  entryTimeValue,
-  entryTimestamps,
-} from './time-entry-input'
-
+import { entryDateValue, entryTimeValue, entryTimestamps } from './time-entry-input'
+import { timeEntryProjectId } from './time-entry-rows'
 import type { TimeEntryProjectOption } from '@/types/time'
 
 type Props = {
   projects: readonly TimeEntryProjectOption[]
   defaultDate: string
-  /** Where the page returns once the entry is saved: the list without `?entry=`. */
   closeHref: string
   projectId?: string | null
   entry?: TimeEntry | null
@@ -34,11 +28,6 @@ const RANGE_ERRORS: Record<'incomplete' | 'range', string> = {
   range: 'Enter an end time after the start time.',
 }
 
-/**
- * Logs one entry by hand. The form is deliberately not a pair of timestamps
- * derived in the browser: it sends the two instants the user typed and the
- * service stores the duration it derives from them.
- */
 export function TimeEntryForm({
   projects,
   defaultDate,
@@ -48,19 +37,11 @@ export function TimeEntryForm({
 }: Props) {
   const router = useRouter()
   const editing = entry !== null
-  const [selectedProjectId, setSelectedProjectId] = useState(
-    projectId ?? entry?.projectId ?? projects[0]?.id ?? ''
-  )
-  const [date, setDate] = useState(
-    entry ? entryDateValue(entry.startedAt) : defaultDate
-  )
-  const [start, setStart] = useState(
-    entry ? entryTimeValue(entry.startedAt) : ''
-  )
-  const [end, setEnd] = useState(
-    entry ? entryTimeValue(entry.endedAt ?? entry.startedAt) : ''
-  )
-  const [billable, setBillable] = useState(entry?.billable ?? false)
+  const initialProjectId = entry ? timeEntryProjectId(entry) : (projectId ?? projects[0]?.id ?? '')
+  const [selectedProjectId, setSelectedProjectId] = useState(projectId ?? initialProjectId)
+  const [date, setDate] = useState(entry && entry.startedAt !== null ? entryDateValue(entry.startedAt) : defaultDate)
+  const [start, setStart] = useState(entry && entry.startedAt !== null ? entryTimeValue(entry.startedAt) : '')
+  const [end, setEnd] = useState(entry && entry.endedAt !== null ? entryTimeValue(entry.endedAt) : '')
   const [note, setNote] = useState(entry?.note ?? '')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
@@ -91,11 +72,10 @@ export function TimeEntryForm({
     const body = {
       startedAt: timestamps.startedAt,
       endedAt: timestamps.endedAt,
-      billable,
       note: note.trim() ? note.trim() : null,
     }
     const result = editing
-      ? await timeClient.updateEntry(entry.id, body)
+      ? await timeClient.updateEntry(entry.id, { ...body, projectId: selectedProjectId })
       : await timeClient.createEntry({ ...body, projectId: selectedProjectId })
     setPending(false)
 
@@ -125,20 +105,14 @@ export function TimeEntryForm({
       aria-label={editing ? 'Edit time entry' : 'Add time entry'}
       className="876-card space-y-4 p-5 sm:p-6"
     >
-      <h2 className="text-base font-semibold">
-        {editing ? 'Edit entry' : 'Add entry'}
-      </h2>
-
+      <h2 className="text-base font-semibold">{editing ? 'Edit entry' : 'Add entry'}</h2>
       {error ? (
         <AppError
-          title={
-            editing ? 'The entry was not saved' : 'The entry was not logged'
-          }
+          title={editing ? 'The entry was not saved' : 'The entry was not logged'}
           error={error}
           variant="form"
         />
       ) : null}
-
       <form onSubmit={submit} className="space-y-3">
         {projectId ? null : (
           <FormRow label="Project" htmlFor="time-entry-project" required>
@@ -156,59 +130,21 @@ export function TimeEntryForm({
             </NativeSelect>
           </FormRow>
         )}
-
         <FormRow label="Date" htmlFor="time-entry-date" required>
-          <Input
-            id="time-entry-date"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
+          <Input id="time-entry-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </FormRow>
-
         <FormRow label="Start" htmlFor="time-entry-start" required>
-          <Input
-            id="time-entry-start"
-            type="time"
-            value={start}
-            onChange={(event) => setStart(event.target.value)}
-          />
+          <Input id="time-entry-start" type="time" value={start} onChange={(event) => setStart(event.target.value)} />
         </FormRow>
-
         <FormRow label="End" htmlFor="time-entry-end" required>
-          <Input
-            id="time-entry-end"
-            type="time"
-            value={end}
-            onChange={(event) => setEnd(event.target.value)}
-          />
+          <Input id="time-entry-end" type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
         </FormRow>
-
         <FormRow label="Note" htmlFor="time-entry-note">
-          <Input
-            id="time-entry-note"
-            value={note}
-            maxLength={2000}
-            onChange={(event) => setNote(event.target.value)}
-          />
+          <Input id="time-entry-note" value={note} maxLength={10000} onChange={(event) => setNote(event.target.value)} />
         </FormRow>
-
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={billable}
-            onCheckedChange={(checked) => setBillable(checked === true)}
-          />
-          <span>Billable</span>
-        </label>
-
         <div className="flex items-center gap-2 pt-1">
           {editing ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => router.replace(closeHref)}
-            >
+            <Button type="button" variant="outline" disabled={pending} onClick={() => router.replace(closeHref)}>
               Cancel
             </Button>
           ) : null}

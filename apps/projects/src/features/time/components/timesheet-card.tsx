@@ -1,11 +1,7 @@
 'use client'
 
-import type { Timesheet } from '@876/projects/contracts'
-import { TimesheetActions } from '@876/projects-ui/timesheet-actions'
-import {
-  TimesheetSummary,
-  type TimesheetSummaryEntry,
-} from '@876/projects-ui/timesheet-summary'
+import type { Timesheet } from '@876/time'
+import { TimesheetStatus } from '@876/time-ui/timesheet-status'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Button } from '@876/ui/button'
 import { useRouter } from 'next/navigation'
@@ -15,24 +11,17 @@ import type { ClientResult } from '@/types/client'
 import { timeClient } from '@/lib/client/time'
 
 import { toApprovalStatus } from './time-entry-rows'
+import type { TimesheetSummaryEntry } from './time-summary-rows'
 
 type Props = {
   timesheet: Timesheet
   entries: readonly TimesheetSummaryEntry[]
   isOwner: boolean
   canApprove: boolean
-  /** Resolved display names — the API carries user ids, the summary shows people. */
   submittedBy?: string | null
   decidedBy?: string | null
-  groupBy?: 'project' | 'day'
 }
 
-/**
- * One timesheet: what it covers, and the transitions the viewer may make on it.
- *
- * Whether a transition is legal is the service's decision — this only offers
- * the verbs, and renders the refusal it answers with.
- */
 export function TimesheetCard({
   timesheet,
   entries,
@@ -40,99 +29,113 @@ export function TimesheetCard({
   canApprove,
   submittedBy = null,
   decidedBy = null,
-  groupBy = 'project',
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
   const status = toApprovalStatus(timesheet.status)
+  const locked = status === 'approved' || status === 'submitted'
+  const totalMinutes = entries.reduce((sum, entry) => sum + entry.durationMinutes, 0)
 
-  async function run(
-    action: () => Promise<ClientResult<unknown>>,
-    fallback: string
-  ) {
+  async function run(action: () => Promise<ClientResult<unknown>>, fallback: string) {
     if (pending) return
-
     setPending(true)
     setError(null)
     const result = await action()
     setPending(false)
-
     if (result.error || !result.data) {
-      setError(
-        result.error ?? {
-          code: 'projects/timesheet-update-failed',
-          message: fallback,
-        }
-      )
+      setError(result.error ?? { code: 'projects/timesheet-update-failed', message: fallback })
       return
     }
-
+    setRejecting(false)
+    setReason('')
     router.refresh()
   }
 
   function submit() {
-    return run(
-      () => timeClient.submitTimesheet(timesheet.id),
-      'The timesheet could not be submitted.'
-    )
+    return run(() => timeClient.submitTimesheet(timesheet.id), 'The timesheet could not be submitted.')
   }
 
+  const canSubmit = status === 'draft' && isOwner
+  const canRecall = status === 'submitted' && isOwner
+  const canDecide = status === 'submitted' && canApprove && !isOwner
+
   return (
-    <div className="space-y-3">
-      {error ? (
-        <AppError
-          title="The timesheet was not updated"
-          error={error}
-          variant="banner"
-        />
-      ) : null}
-
-      <TimesheetSummary
-        periodStart={timesheet.periodStart}
-        periodEnd={timesheet.periodEnd}
-        status={status}
-        submittedAt={timesheet.submittedAt}
-        submittedBy={submittedBy}
-        decidedAt={timesheet.decidedAt}
-        decidedBy={decidedBy}
-        entries={entries}
-        groupBy={groupBy}
-      />
-
-      <TimesheetActions
-        status={status}
-        isOwner={isOwner}
-        canApprove={canApprove}
-        onSubmit={submit}
-        onRecall={() =>
-          run(
-            () => timeClient.recallTimesheet(timesheet.id),
-            'The timesheet could not be recalled.'
-          )
-        }
-        onApprove={() =>
-          run(
-            () => timeClient.approveTimesheet(timesheet.id),
-            'The timesheet could not be approved.'
-          )
-        }
-        onReject={(note) =>
-          run(
-            () => timeClient.rejectTimesheet(timesheet.id, note),
-            'The timesheet could not be rejected.'
-          )
-        }
-      />
-
-      {/* A rejected sheet is submittable again, which the shared actions do not offer. */}
-      {status === 'rejected' && isOwner ? (
-        <div className="flex items-center gap-2">
-          <Button variant="info" size="sm" disabled={pending} onClick={submit}>
-            Resubmit
+    <div className="876-card space-y-3 p-5">
+      {error ? <AppError title="The timesheet was not updated" error={error} variant="banner" /> : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">
+            {timesheet.periodStart} – {timesheet.periodEnd}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {entries.length} {entries.length === 1 ? 'entry' : 'entries'} · {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
+            {submittedBy ? ` · by ${submittedBy}` : ''}
+            {decidedBy ? ` · decided by ${decidedBy}` : ''}
+          </p>
+        </div>
+        <TimesheetStatus status={status} locked={locked} />
+      </div>
+      <ul className="divide-y text-sm">
+        {entries.map((entry) => (
+          <li key={entry.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 truncate">{entry.projectName}</span>
+            <span className="tabular-nums">{Math.floor(entry.durationMinutes / 60)}h {entry.durationMinutes % 60}m</span>
+          </li>
+        ))}
+      </ul>
+      {rejecting && canDecide ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Rejection reason"
+            placeholder="Reason for rejection"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            className="h-8 w-64 rounded border px-2 text-sm"
+          />
+          <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setReason('') }}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={reason.trim().length === 0 || pending}
+            onClick={() => run(() => timeClient.rejectTimesheet(timesheet.id, reason.trim()), 'The timesheet could not be rejected.')}
+          >
+            Reject
           </Button>
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {canSubmit ? (
+            <Button variant="info" size="sm" disabled={pending} onClick={submit}>
+              Submit
+            </Button>
+          ) : null}
+          {canRecall ? (
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => timeClient.recallTimesheet(timesheet.id), 'The timesheet could not be recalled.')}>
+              Recall
+            </Button>
+          ) : null}
+          {canDecide ? (
+            <>
+              <Button variant="info" size="sm" disabled={pending} onClick={() => run(() => timeClient.approveTimesheet(timesheet.id), 'The timesheet could not be approved.')}>
+                Approve & lock
+              </Button>
+              <Button variant="outline" size="sm" disabled={pending} onClick={() => setRejecting(true)}>
+                Reject
+              </Button>
+            </>
+          ) : null}
+          {status === 'rejected' && isOwner ? (
+            <Button variant="info" size="sm" disabled={pending} onClick={submit}>
+              Resubmit
+            </Button>
+          ) : null}
+        </div>
+      )}
     </div>
   )
 }

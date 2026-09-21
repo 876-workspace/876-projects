@@ -1,52 +1,66 @@
-import type { TimeEntry } from '@876/projects/contracts'
-import type { TimeEntryListRow } from '@876/projects-ui/time-entry-list'
+import type { TimeEntry } from '@876/time'
 import type { DataTableSkeletonColumn } from '@876/ui/data-table-skeleton'
 
 import type { TimeEntryLookups } from '@/types/time'
 
-/** The four states the table renders a badge for; anything else is still a draft. */
-export function toApprovalStatus(
-  value: string
-): TimeEntryListRow['approvalStatus'] {
-  if (value === 'submitted' || value === 'approved' || value === 'rejected')
-    return value
+export type ProjectsTimeRow = TimeEntry & {
+  contextLabel: string
+  workerLabel: string
+  locked?: boolean
+}
 
+export function timeEntryProjectId(entry: TimeEntry): string {
+  if (entry.parentContextId) return entry.parentContextId
+  if (entry.contextResource === 'project' && entry.contextId) return entry.contextId
+  return entry.contextId ?? ''
+}
+
+export function timeEntryIssueId(entry: TimeEntry): string | null {
+  if (entry.contextResource === 'work-item' && entry.contextId) return entry.contextId
+  return null
+}
+
+export function toApprovalStatus(value: string): TimeEntry['approvalStatus'] {
+  if (value === 'submitted' || value === 'approved' || value === 'rejected') return value
   return 'draft'
 }
 
-/**
- * A running entry has no duration yet, and the list must not invent one — the
- * service derives it when the timer stops.
- */
-export function toTimeEntryRows(
-  entries: readonly TimeEntry[],
+export function toContextLabel(
+  entry: TimeEntry,
   lookups: TimeEntryLookups
-): TimeEntryListRow[] {
-  return entries.map((entry) => ({
-    id: entry.id,
-    startedAt: entry.startedAt,
-    durationMinutes: entry.durationMinutes ?? 0,
-    billable: entry.billable,
-    note: entry.note,
-    approvalStatus: toApprovalStatus(entry.approvalStatus),
-    projectName: lookups.projectNames.get(entry.projectId) ?? entry.projectId,
-    issue: entry.issueId
-      ? {
-          id: entry.issueId,
-          title: lookups.issueTitles.get(entry.issueId) ?? entry.issueId,
-        }
-      : null,
-  }))
+): string {
+  const projectId = timeEntryProjectId(entry)
+  const issueId = timeEntryIssueId(entry)
+  const projectName = lookups.projectNames.get(projectId) ?? projectId
+  if (issueId) {
+    const title = lookups.issueTitles.get(issueId) ?? issueId
+    return `${projectName} · ${title}`
+  }
+  return projectName
 }
 
-/** The real column set of the time-entry table, so a fallback cannot drift. */
+export function toTimeEntryRows(
+  entries: readonly TimeEntry[],
+  lookups: TimeEntryLookups,
+  workerLabels: Readonly<Record<string, string>> = {}
+): ProjectsTimeRow[] {
+  return entries.map((entry) => {
+    const locked = entry.approvalStatus === 'submitted' || entry.approvalStatus === 'approved'
+    return {
+      ...entry,
+      approvalStatus: toApprovalStatus(entry.approvalStatus),
+      contextLabel: toContextLabel(entry, lookups),
+      workerLabel: workerLabels[entry.workerId] ?? entry.workerId,
+      locked,
+    }
+  })
+}
+
 export const TIME_ENTRY_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Date', width: '120px' },
-  { label: 'Project' },
-  { label: 'Work item' },
-  { label: 'Note' },
+  { label: 'Context', width: '200px' },
   { label: 'Duration', width: '90px' },
-  { label: 'Billable', width: '110px' },
+  { label: 'Worker', width: '140px' },
   { label: 'Status', cell: 'badge', width: '110px' },
-  { label: 'Actions', srOnly: true, width: '160px' },
+  { label: 'Actions', srOnly: true, width: '60px' },
 ]

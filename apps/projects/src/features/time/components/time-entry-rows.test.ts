@@ -1,23 +1,30 @@
-import type { TimeEntry } from '@876/projects/contracts'
+import type { TimeEntry } from '@876/time'
 import { describe, expect, it } from 'vitest'
 
-import { toApprovalStatus, toTimeEntryRows } from './time-entry-rows'
+import {
+  timeEntryIssueId,
+  timeEntryProjectId,
+  toApprovalStatus,
+  toTimeEntryRows,
+} from './time-entry-rows'
 
 function entry(overrides: Partial<TimeEntry> = {}): TimeEntry {
   return {
-    object: 'projects.time-entry',
-    id: 'tme_1',
-    tenantId: 'tnt_1',
-    projectId: 'prj_1',
-    issueId: null,
-    milestoneId: null,
-    taskListId: null,
-    userId: 'usr_1',
+    object: 'time-entry',
+    id: 'tte_1',
+    organizationId: 'org_1',
+    workerId: 'usr_1',
+    workDate: '2024-01-15',
     startedAt: 1704273300,
     endedAt: 1704282300,
     durationMinutes: 150,
-    billable: true,
+    source: 'manual',
     note: 'Wrote the migration',
+    contextService: 'projects',
+    contextResource: 'project',
+    contextId: 'prj_1',
+    parentContextResource: 'project',
+    parentContextId: 'prj_1',
     approvalStatus: 'draft',
     timesheetId: null,
     createdBy: 'usr_1',
@@ -31,6 +38,32 @@ const LOOKUPS = {
   projectNames: new Map([['prj_1', 'Website rebuild']]),
   issueTitles: new Map([['iss_1', 'Ship the header']]),
 }
+
+describe('timeEntryProjectId', () => {
+  it('prefers the parent project context', () => {
+    expect(timeEntryProjectId(entry())).toBe('prj_1')
+  })
+
+  it('falls back to the entry context for project entries', () => {
+    expect(
+      timeEntryProjectId(
+        entry({ parentContextId: null, contextId: 'prj_2' })
+      )
+    ).toBe('prj_2')
+  })
+})
+
+describe('timeEntryIssueId', () => {
+  it('returns the work-item context', () => {
+    expect(
+      timeEntryIssueId(entry({ contextResource: 'work-item', contextId: 'iss_1' }))
+    ).toBe('iss_1')
+  })
+
+  it('returns null for project entries', () => {
+    expect(timeEntryIssueId(entry())).toBeNull()
+  })
+})
 
 describe('toApprovalStatus', () => {
   it('keeps the four statuses the table badges', () => {
@@ -48,36 +81,51 @@ describe('toApprovalStatus', () => {
 describe('toTimeEntryRows', () => {
   it('names the project and the work item the entry points at', () => {
     expect(
-      toTimeEntryRows([entry({ issueId: 'iss_1' })], LOOKUPS)[0]
+      toTimeEntryRows(
+        [entry({ contextResource: 'work-item', contextId: 'iss_1' })],
+        LOOKUPS
+      )[0]
     ).toMatchObject({
-      id: 'tme_1',
+      id: 'tte_1',
       durationMinutes: 150,
-      projectName: 'Website rebuild',
-      issue: { id: 'iss_1', title: 'Ship the header' },
-      billable: true,
+      contextLabel: 'Website rebuild · Ship the header',
+      workerLabel: 'usr_1',
     })
   })
 
-  it('leaves the work item empty when the entry has none', () => {
-    expect(toTimeEntryRows([entry()], LOOKUPS)[0].issue).toBeNull()
+  it('labels the worker when a label is known', () => {
+    expect(
+      toTimeEntryRows([entry()], LOOKUPS, { usr_1: 'Ada Lovelace' })[0]
+    ).toMatchObject({ workerLabel: 'Ada Lovelace' })
   })
 
-  it('reports a running entry as nothing logged yet', () => {
-    const rows = toTimeEntryRows(
-      [entry({ endedAt: null, durationMinutes: null })],
+  it('locks submitted and approved rows for the table menu', () => {
+    const [submitted, approved, draft] = toTimeEntryRows(
+      [
+        entry({ id: 'a', approvalStatus: 'submitted' }),
+        entry({ id: 'b', approvalStatus: 'approved' }),
+        entry({ id: 'c', approvalStatus: 'draft' }),
+      ],
       LOOKUPS
     )
 
-    expect(rows[0].durationMinutes).toBe(0)
+    expect(submitted.locked).toBe(true)
+    expect(approved.locked).toBe(true)
+    expect(draft.locked).toBe(false)
   })
 
   it('falls back to the references when a name is not in the lookups', () => {
     const rows = toTimeEntryRows(
-      [entry({ projectId: 'prj_9', issueId: 'iss_9' })],
+      [
+        entry({
+          contextResource: 'work-item',
+          contextId: 'iss_9',
+          parentContextId: 'prj_9',
+        }),
+      ],
       LOOKUPS
     )
 
-    expect(rows[0].projectName).toBe('prj_9')
-    expect(rows[0].issue).toEqual({ id: 'iss_9', title: 'iss_9' })
+    expect(rows[0].contextLabel).toBe('prj_9 · iss_9')
   })
 })

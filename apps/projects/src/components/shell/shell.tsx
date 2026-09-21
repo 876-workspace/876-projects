@@ -20,6 +20,7 @@ import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/core/access'
 
 import { Sidebar } from './sidebar'
+import type { SidebarTimerProject } from './sidebar-timer'
 import { NotificationBell } from './notification-bell'
 import { GlobalAdd, FloatingGlobalAdd } from './global-add'
 import { MobileNav } from './mobile-nav'
@@ -37,6 +38,7 @@ export async function Shell({
   uiFeatures,
   navigation,
   notificationCount = 0,
+  timerProjects = [],
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -46,6 +48,7 @@ export async function Shell({
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
   notificationCount?: number
+  timerProjects?: readonly SidebarTimerProject[]
 }) {
   const sidebarCookie = (await cookies()).get('sidebar_state')
   const defaultSidebarOpen = sidebarCookie
@@ -60,7 +63,7 @@ export async function Shell({
     <AppShell defaultOpen={defaultSidebarOpen}>
       <NavProgress />
       <AppShellSidebarArea>
-        <Sidebar navigation={navigation} />
+        <Sidebar navigation={navigation} timerProjects={timerProjects} />
       </AppShellSidebarArea>
       {/*
         The floating add button is feature-gated, so whether a page has a
