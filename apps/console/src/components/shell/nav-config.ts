@@ -235,6 +235,15 @@ export const navConfig = defineNavigation([
         activeClassName: 'bg-blue-500/12 ring-blue-500/30',
         requires: { permission: 'console:storage' },
       },
+      {
+        key: 'billing',
+        title: 'Billing',
+        href: '/billing/operations',
+        icon: 'billing',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        activeClassName: 'bg-teal-500/12 ring-teal-500/30',
+        requires: { permission: 'console:billing' },
+      },
     ],
   },
   {
