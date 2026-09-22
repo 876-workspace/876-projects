@@ -189,8 +189,7 @@ export async function IssueDetailData({
       <div className="space-y-3">
         <h2 className="text-sm font-semibold">
           Time logged · {formatOperatorDuration(loggedMinutes)} across{' '}
-          {timeEntries.length}{' '}
-          {timeEntries.length === 1 ? 'entry' : 'entries'}
+          {timeEntries.length} {timeEntries.length === 1 ? 'entry' : 'entries'}
         </h2>
         {timeEntries.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -203,6 +202,7 @@ export async function IssueDetailData({
               new Map([[issue.projectId, issue.projectKey]]),
               new Map([[issue.id, issue.title]])
             )}
+            detailBaseHref={`${base}/time`}
             issuesBaseHref={`${base}/issues`}
             emptyTitle="No time has been logged against this work item yet."
           />
