@@ -8,7 +8,7 @@ import { projects } from '@/lib/clients/projects'
 
 import { formatOperatorDateOrDash } from './operator-format'
 
-function statusBadge(status: string) {
+export function statusBadge(status: string) {
   if (status === 'approved') return <Badge variant="success">Approved</Badge>
   if (status === 'submitted') return <Badge variant="info">Submitted</Badge>
   if (status === 'rejected')

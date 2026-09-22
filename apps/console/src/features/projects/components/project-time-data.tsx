@@ -42,7 +42,9 @@ export async function ProjectTimeData({
 
   const loadError = entriesResult.error ?? issuesResult.error
   const entries = entriesResult.data?.data ?? []
-  const projectNames = new Map([[projectResult.data.id, projectResult.data.name]])
+  const projectNames = new Map([
+    [projectResult.data.id, projectResult.data.name],
+  ])
   const issueTitles = new Map(
     (issuesResult.data?.data ?? []).map((issue) => [issue.id, issue.title])
   )
@@ -71,6 +73,7 @@ export async function ProjectTimeData({
       </p>
       <ReadOnlyTimeEntries
         entries={toOperatorTimeEntryRows(entries, projectNames, issueTitles)}
+        detailBaseHref={`${base}/time`}
         issuesBaseHref={`${base}/issues`}
         emptyTitle="No time has been logged against this project yet."
       />

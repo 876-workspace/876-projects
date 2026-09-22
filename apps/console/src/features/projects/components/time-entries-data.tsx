@@ -1,18 +1,18 @@
 import Link from 'next/link'
 
 import { AppError } from '@876/ui/app-error'
-import type {
-  TimeApprovalStatus,
-  TimeEntry,
-} from '@876/projects/contracts'
-import type { TimeEntryListRow } from '@876/projects-ui/time-entry-list'
-
+import type { TimeApprovalStatus, TimeEntry } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 
 import { formatOperatorDuration } from './operator-format'
-import { ReadOnlyTimeEntries } from './read-only-time-entries'
+import {
+  ReadOnlyTimeEntries,
+  type OperatorTimeEntryRow,
+} from './read-only-time-entries'
 
-function toApprovalStatus(value: string): TimeEntryListRow['approvalStatus'] {
+function toApprovalStatus(
+  value: string
+): OperatorTimeEntryRow['approvalStatus'] {
   if (value === 'submitted' || value === 'approved' || value === 'rejected')
     return value
   return 'draft'
@@ -22,22 +22,41 @@ export function toOperatorTimeEntryRows(
   entries: readonly TimeEntry[],
   projectNames: ReadonlyMap<string, string>,
   issueTitles: ReadonlyMap<string, string>
-): TimeEntryListRow[] {
-  return entries.map((entry) => ({
-    id: entry.id,
-    startedAt: entry.startedAt,
-    durationMinutes: entry.durationMinutes ?? 0,
-    billable: entry.billable,
-    note: entry.note,
-    approvalStatus: toApprovalStatus(entry.approvalStatus),
-    projectName: projectNames.get(entry.projectId) ?? entry.projectId,
-    issue: entry.issueId
-      ? {
-          id: entry.issueId,
-          title: issueTitles.get(entry.issueId) ?? entry.issueId,
-        }
-      : null,
-  }))
+): OperatorTimeEntryRow[] {
+  return entries.map((entry) => {
+    const issueTitle = entry.issueId
+      ? (issueTitles.get(entry.issueId) ?? entry.issueId)
+      : null
+    const projectName = projectNames.get(entry.projectId) ?? entry.projectId
+    return {
+      object: 'time-entry' as const,
+      id: entry.id,
+      organizationId: entry.tenantId,
+      workerId: entry.userId,
+      workDate: new Date(entry.startedAt * 1000).toISOString().slice(0, 10),
+      startedAt: entry.startedAt,
+      endedAt: entry.endedAt,
+      durationMinutes: entry.durationMinutes,
+      source: 'manual' as const,
+      note: entry.note,
+      contextService: 'projects',
+      contextResource: entry.issueId ? 'work-item' : 'project',
+      contextId: entry.issueId ?? entry.projectId,
+      parentContextResource: null,
+      parentContextId: null,
+      approvalStatus: toApprovalStatus(entry.approvalStatus),
+      timesheetId: entry.timesheetId,
+      createdBy: entry.createdBy ?? entry.userId,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+      contextLabel: projectName,
+      workerLabel: entry.userId,
+      operatorProjectName: projectName,
+      operatorIssueId: entry.issueId,
+      operatorIssueTitle: issueTitle,
+      operatorBillable: entry.billable,
+    }
+  })
 }
 
 /**
@@ -96,8 +115,7 @@ export async function TimeEntriesData({
     const project = next.project ?? projectId
     if (project) params.set('project', project)
     const billableParam =
-      next.billable ??
-      (billable === undefined ? undefined : String(billable))
+      next.billable ?? (billable === undefined ? undefined : String(billable))
     if (billableParam) params.set('billable', billableParam)
     const query = params.toString()
     return query ? `${listHref}?${query}` : listHref
@@ -118,9 +136,7 @@ export async function TimeEntriesData({
         <Link
           href={hrefFor({ project: '' })}
           className={
-            projectId
-              ? 'text-876-accent-fg hover:underline'
-              : 'font-medium'
+            projectId ? 'text-876-accent-fg hover:underline' : 'font-medium'
           }
         >
           All
@@ -183,6 +199,7 @@ export async function TimeEntriesData({
       </p>
       <ReadOnlyTimeEntries
         entries={toOperatorTimeEntryRows(entries, projectNames, issueTitles)}
+        detailBaseHref={`${base}/time`}
         issuesBaseHref={`${base}/issues`}
         emptyTitle="No time entries match these filters."
       />
