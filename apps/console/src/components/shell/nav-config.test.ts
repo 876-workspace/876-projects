@@ -37,7 +37,7 @@ describe('navConfig', () => {
         'Requests',
         'Security',
       ],
-      ['Apps', 'Widgets', 'Storage'],
+      ['Apps', 'Widgets', 'Storage', 'Billing'],
       ['Reports', 'Settings'],
     ])
   })
@@ -70,6 +70,7 @@ describe('navConfig', () => {
       '/apps',
       '/widgets',
       '/storage',
+      '/billing/operations',
       '/reports',
       '/settings',
     ])
@@ -86,6 +87,7 @@ describe('navConfig', () => {
       '/apps',
       '/widgets',
       '/storage',
+      '/billing/operations',
       '/reports',
       '/settings',
     ])

@@ -3,6 +3,7 @@ import { appMemberships } from './app-memberships'
 import { applicationProvisioningProfiles } from './application-provisioning-profiles'
 import { apps } from './apps'
 import { billing } from './billing'
+import { billingJobs } from './billing-jobs'
 import { billingIntegrations } from './billing-integrations'
 import { devices } from './devices'
 import { emailDomains } from './email'
@@ -43,6 +44,7 @@ export const client = {
   applicationProvisioningProfiles,
   apps,
   billing,
+  billingJobs,
   billingIntegrations,
   devices,
   emailDomains,
@@ -80,6 +82,7 @@ export { appMemberships } from './app-memberships'
 export { applicationProvisioningProfiles } from './application-provisioning-profiles'
 export { apps } from './apps'
 export { billing } from './billing'
+export { billingJobs } from './billing-jobs'
 export { billingIntegrations } from './billing-integrations'
 export { emailDomains } from './email'
 export { features } from './features'
