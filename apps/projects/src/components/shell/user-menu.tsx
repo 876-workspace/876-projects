@@ -33,6 +33,7 @@ export function UserMenu({
       user={user}
       onSignOut={handleSignOut}
       items={MENU_ITEMS}
+      accountOrigin={process.env.NEXT_PUBLIC_APP_URL}
       showSystemTheme={false}
       showThemeSwitcher={showThemeSwitcher}
     />
