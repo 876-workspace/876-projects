@@ -57,7 +57,7 @@ const {
     removeMember: vi.fn(),
   },
   workStructureRepo: { seedPreset: vi.fn() },
-  // Phase-2 added milestone detail/list repositories that connect to the DB
+  // Milestone detail/list repositories connect to the DB
   // pool at module-eval time via `work-structure.routes.ts`. Mock them here
   // too, or importing `projects.service.js` throws
   // `PROJECTS_DATABASE_URL is not configured` before a single test runs.
@@ -264,7 +264,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   delete process.env.DELETION_MODE
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)

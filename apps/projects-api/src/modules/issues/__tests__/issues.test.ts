@@ -87,7 +87,7 @@ const {
       upsertCustomFieldValue: vi.fn(),
       clearCustomFieldValue: vi.fn(),
     },
-    // Phase-2 added milestone detail/list repositories that connect to the DB
+    // Milestone detail/list repositories connect to the DB
     // pool at module-eval time via `work-structure/index.js`. Mock them here
     // so importing `issues.service.js` does not require `PROJECTS_DATABASE_URL`.
     milestoneDetailsRepo: {
@@ -383,7 +383,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   delete process.env.DELETION_MODE

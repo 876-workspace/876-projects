@@ -81,7 +81,7 @@ const {
   tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
   projects: { resolveProject: vi.fn() },
   issues: { resolveIssue: vi.fn() },
-  // Phase-2 added milestone detail/list repositories that connect to the DB
+  // Milestone detail/list repositories connect to the DB
   // pool at module-eval time via `work-structure.routes.ts`. Mock them here
   // so importing the router does not require `PROJECTS_DATABASE_URL`.
   milestoneDetailsRepo: {
@@ -258,7 +258,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenants.resolveTenant.mockResolvedValue(tenant)
