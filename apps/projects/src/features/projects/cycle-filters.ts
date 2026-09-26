@@ -9,10 +9,14 @@ function first(value: string | string[] | undefined) {
 export function parseCycleFilters(params: CycleSearchParams) {
   const project = first(params.project)?.trim() || undefined
   const statusValue = first(params.status)?.trim()
-  const status =
-    statusValue && CYCLE_STATUSES.has(statusValue as CycleStatus)
-      ? (statusValue as CycleStatus)
-      : undefined
+  // Active is the list's default: an absent value means Active, `all` is the
+  // explicit opt-out, and anything unrecognised falls back to Active.
+  const status: CycleStatus | undefined =
+    statusValue === 'all'
+      ? undefined
+      : statusValue && CYCLE_STATUSES.has(statusValue as CycleStatus)
+        ? (statusValue as CycleStatus)
+        : 'active'
 
   return {
     project,

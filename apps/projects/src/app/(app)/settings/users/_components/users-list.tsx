@@ -29,6 +29,7 @@ import {
   memberName,
   memberRoleLabel,
 } from '../_lib/member-utils'
+import { resolveUserStatus } from '../_lib/user-status'
 import type { OrgMember } from '@/types/users'
 
 function memberHref(id: string): string {
@@ -39,9 +40,10 @@ export function UsersList({ members }: { members: OrgMember[] }) {
   const segments = useDetailSegments()
   const searchParams = useSearchParams()
   const selectedId = segments[0] ?? null
-  const status = searchParams.get('status') ?? 'all'
+  const status = resolveUserStatus(searchParams.get('status'))
   // A layout receives no `searchParams`, so the filter is read here on the
-  // client, where it stays current across navigations.
+  // client, where it stays current across navigations. Active is the default;
+  // `all` is the explicit opt-out that keeps every row.
   const rows = useMemo(
     () =>
       status === 'all'
