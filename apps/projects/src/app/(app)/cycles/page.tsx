@@ -30,6 +30,7 @@ export default async function CyclesPage({ searchParams }: Props) {
             label="Cycles"
             value={filters.values.status}
             options={CYCLE_STATUS_OPTIONS}
+            defaultValue="active"
           />
         }
         primaryLabel="Add"
