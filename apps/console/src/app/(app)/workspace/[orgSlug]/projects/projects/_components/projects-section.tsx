@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 
+import { resolveProjectStatusFilter } from '@/features/projects/project-status'
 import { ProjectsToolbar } from './projects-toolbar'
 
 export function ProjectsSection({
@@ -12,7 +13,7 @@ export function ProjectsSection({
   orgSlug: string
   children: ReactNode
 }) {
-  const status = useSearchParams().get('status') ?? 'all'
+  const status = resolveProjectStatusFilter(useSearchParams().get('status'))
 
   return (
     <div className="space-y-5">

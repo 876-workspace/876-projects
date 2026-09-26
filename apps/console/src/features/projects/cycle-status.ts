@@ -18,3 +18,19 @@ export function isCycleStatus(
   if (!status) return false
   return CYCLE_STATUSES.includes(status)
 }
+
+/**
+ * The Cycles list status filter, resolved from the URL. Active is the default
+ * when the parameter is absent or unrecognised; `all` is the explicit
+ * "no filter" option, written as `?status=all`.
+ */
+export function resolveCycleStatusFilter(
+  value: string | null | undefined
+): CycleFilterStatus {
+  const candidate = value ?? undefined
+  return candidate === 'all'
+    ? 'all'
+    : isCycleStatus(candidate)
+      ? candidate
+      : 'active'
+}

@@ -68,7 +68,7 @@ describe('the platform Projects list route', () => {
       render(await PlatformProjectsPage({ searchParams: Promise.resolve({}) }))
 
       expect(
-        screen.getByRole('heading', { name: 'All Projects' })
+        screen.getByRole('heading', { name: 'Active Projects' })
       ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
         'href',
@@ -76,14 +76,14 @@ describe('the platform Projects list route', () => {
       )
     })
 
-    it('passes no status filter when the query string carries none', async () => {
+    it('defaults to the active filter when the query string carries none', async () => {
       render(await PlatformProjectsPage({ searchParams: Promise.resolve({}) }))
 
       expect(mocks.projectsData).toHaveBeenCalledTimes(1)
       expect(mocks.projectsData).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: 'org_platform',
-          status: undefined,
+          status: 'active',
         })
       )
     })
@@ -100,7 +100,19 @@ describe('the platform Projects list route', () => {
       )
     })
 
-    it('drops an unrecognised status rather than forwarding it', async () => {
+    it('drops the status filter when ?status=all is asked for', async () => {
+      render(
+        await PlatformProjectsPage({
+          searchParams: Promise.resolve({ status: 'all' }),
+        })
+      )
+
+      expect(mocks.projectsData).toHaveBeenCalledWith(
+        expect.objectContaining({ status: undefined })
+      )
+    })
+
+    it('falls back to active for an unrecognised status', async () => {
       render(
         await PlatformProjectsPage({
           searchParams: Promise.resolve({ status: 'not-a-status' }),
@@ -108,7 +120,7 @@ describe('the platform Projects list route', () => {
       )
 
       expect(mocks.projectsData).toHaveBeenCalledWith(
-        expect.objectContaining({ status: undefined })
+        expect.objectContaining({ status: 'active' })
       )
     })
 
