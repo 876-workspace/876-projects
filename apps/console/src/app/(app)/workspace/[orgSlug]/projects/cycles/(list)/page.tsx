@@ -9,7 +9,7 @@ import { projectsBase } from '@/features/orgs/app-workspaces'
 import { resolveOrg } from '@/features/orgs/org-data'
 import { CyclesData } from '@/features/projects/components/cycles-data'
 import {
-  isCycleStatus,
+  resolveCycleStatusFilter,
   CYCLE_STATUS_OPTIONS,
 } from '@/features/projects/cycle-status'
 import { CYCLES_SKELETON_COLUMNS } from '@/features/projects/components/operator-skeleton-columns'
@@ -35,6 +35,7 @@ export default async function OrganizationCyclesPage({
   const { project, status } = await searchParams
   const org = await resolveOrg(orgSlug)
   if (!org) notFound()
+  const selectedStatus = resolveCycleStatusFilter(status)
 
   return (
     <div>
@@ -43,8 +44,9 @@ export default async function OrganizationCyclesPage({
         titleFilter={
           <StatusFilterHeading
             label="Cycles"
-            value={isCycleStatus(status) ? status : 'all'}
+            value={selectedStatus}
             options={CYCLE_STATUS_OPTIONS}
+            defaultValue="active"
           />
         }
         refresh
@@ -58,7 +60,7 @@ export default async function OrganizationCyclesPage({
           organizationId={org.id}
           base={projectsBase(orgSlug)}
           projectId={project?.trim() || undefined}
-          status={isCycleStatus(status) ? status : undefined}
+          status={selectedStatus === 'all' ? undefined : selectedStatus}
         />
       </Suspense>
     </div>

@@ -5,7 +5,7 @@ import { Page } from '@876/ui/page'
 import { PlatformOrganizationUnavailable } from '@/components/patterns/platform-organization-unavailable'
 import { ProjectsData } from '@/features/projects/components/projects-data'
 import { PROJECTS_SKELETON_COLUMNS } from '@/features/projects/components/projects-skeleton-columns'
-import { isProjectStatus } from '@/features/projects/project-status'
+import { resolveProjectStatusFilter } from '@/features/projects/project-status'
 import { projectsBase } from '@/features/orgs/app-workspaces'
 import { getPlatformOrganization } from '@/lib/platform-org'
 
@@ -21,6 +21,7 @@ export default async function PlatformProjectsPage({
   const org = await getPlatformOrganization()
   const { status } = await searchParams
   if (!org) return <PlatformOrganizationUnavailable />
+  const selectedStatus = resolveProjectStatusFilter(status)
 
   return (
     <Page>
@@ -33,7 +34,7 @@ export default async function PlatformProjectsPage({
           <ProjectsData
             organizationId={org.id}
             base={projectsBase(null)}
-            status={isProjectStatus(status) ? status : undefined}
+            status={selectedStatus === 'all' ? undefined : selectedStatus}
           />
         </Suspense>
       </ProjectsSection>

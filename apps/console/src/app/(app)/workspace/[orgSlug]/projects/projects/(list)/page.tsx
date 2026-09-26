@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
 import { projectsBase } from '@/features/orgs/app-workspaces'
 import { ProjectsData } from '@/features/projects/components/projects-data'
 import { PROJECTS_SKELETON_COLUMNS } from '@/features/projects/components/projects-skeleton-columns'
-import { isProjectStatus } from '@/features/projects/project-status'
+import { resolveProjectStatusFilter } from '@/features/projects/project-status'
 import { resolveOrg } from '@/features/orgs/org-data'
 
 import { ProjectsSection } from '../_components/projects-section'
@@ -31,6 +31,7 @@ export default async function OrganizationProjectsPage({
   const { status } = await searchParams
   const org = await resolveOrg(orgSlug)
   if (!org) notFound()
+  const selectedStatus = resolveProjectStatusFilter(status)
 
   return (
     <ProjectsSection orgSlug={orgSlug}>
@@ -42,7 +43,7 @@ export default async function OrganizationProjectsPage({
         <ProjectsData
           organizationId={org.id}
           base={projectsBase(orgSlug)}
-          status={isProjectStatus(status) ? status : undefined}
+          status={selectedStatus === 'all' ? undefined : selectedStatus}
         />
       </Suspense>
     </ProjectsSection>

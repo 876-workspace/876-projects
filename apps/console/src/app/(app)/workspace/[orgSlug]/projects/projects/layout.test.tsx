@@ -81,7 +81,7 @@ describe('the organization Projects list route', () => {
       )
 
       expect(
-        screen.getByRole('heading', { name: 'All Projects' })
+        screen.getByRole('heading', { name: 'Active Projects' })
       ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
         'href',
@@ -89,7 +89,7 @@ describe('the organization Projects list route', () => {
       )
     })
 
-    it('passes no status filter when the query string carries none', async () => {
+    it('defaults to the active filter when the query string carries none', async () => {
       render(
         await OrganizationProjectsPage({
           params: Promise.resolve({ orgSlug: 'efesto' }),
@@ -101,7 +101,7 @@ describe('the organization Projects list route', () => {
       expect(mocks.projectsData).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: 'org_123',
-          status: undefined,
+          status: 'active',
         })
       )
     })
@@ -119,7 +119,20 @@ describe('the organization Projects list route', () => {
       )
     })
 
-    it('drops an unrecognised status rather than forwarding it', async () => {
+    it('drops the status filter when ?status=all is asked for', async () => {
+      render(
+        await OrganizationProjectsPage({
+          params: Promise.resolve({ orgSlug: 'efesto' }),
+          searchParams: Promise.resolve({ status: 'all' }),
+        })
+      )
+
+      expect(mocks.projectsData).toHaveBeenCalledWith(
+        expect.objectContaining({ status: undefined })
+      )
+    })
+
+    it('falls back to active for an unrecognised status', async () => {
       render(
         await OrganizationProjectsPage({
           params: Promise.resolve({ orgSlug: 'efesto' }),
@@ -128,7 +141,7 @@ describe('the organization Projects list route', () => {
       )
 
       expect(mocks.projectsData).toHaveBeenCalledWith(
-        expect.objectContaining({ status: undefined })
+        expect.objectContaining({ status: 'active' })
       )
     })
 
