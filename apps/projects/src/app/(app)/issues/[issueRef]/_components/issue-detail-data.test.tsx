@@ -109,6 +109,7 @@ async function renderDetail(issue: Issue) {
       userId: 'usr_1',
       canEdit: true,
       canToggleVisibility: false,
+      canViewDelivery: false,
       issueRef: 'CONSOLE-2',
     })
   )
