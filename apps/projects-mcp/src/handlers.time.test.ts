@@ -42,13 +42,11 @@ const TIME_ENTRY = {
 
 describe('time tools Time cutover', () => {
   const { client, fetchMock } = createClient()
-  const savedKey = process.env.TIME_INTERNAL_KEY
   const savedUrl = process.env.TIME_API_URL
 
   beforeEach(() => {
     fetchMock.mockReset()
     vi.clearAllMocks()
-    process.env.TIME_INTERNAL_KEY = 'test-time-key'
     process.env.TIME_API_URL = 'http://localhost:4050'
     mocks.timeList.mockResolvedValue({
       data: { data: [TIME_ENTRY], has_more: false },
@@ -61,8 +59,6 @@ describe('time tools Time cutover', () => {
   })
 
   afterEach(() => {
-    if (savedKey === undefined) delete process.env.TIME_INTERNAL_KEY
-    else process.env.TIME_INTERNAL_KEY = savedKey
     if (savedUrl === undefined) delete process.env.TIME_API_URL
     else process.env.TIME_API_URL = savedUrl
   })
@@ -128,7 +124,7 @@ describe('time tools Time cutover', () => {
   })
 
   it('falls back to legacy when Time is not configured', async () => {
-    delete process.env.TIME_INTERNAL_KEY
+    delete process.env.TIME_API_URL
     const legacy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
       data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' },
       error: null,

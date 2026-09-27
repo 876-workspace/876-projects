@@ -5,7 +5,7 @@ import { ConfigError, DEFAULT_PROJECTS_API_URL, validateConfig } from './config'
 describe('config', () => {
   it('defaults PROJECTS_API_URL to the production 876 Projects API', () => {
     const config = validateConfig({
-      PROJECTS_INTERNAL_KEY: 'test-key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
 
@@ -16,7 +16,7 @@ describe('config', () => {
   it('defaults PROJECTS_API_URL when the variable is present but blank', () => {
     const config = validateConfig({
       PROJECTS_API_URL: '   ',
-      PROJECTS_INTERNAL_KEY: 'test-key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
 
@@ -26,14 +26,14 @@ describe('config', () => {
   it('an explicit PROJECTS_API_URL overrides the production default', () => {
     const config = validateConfig({
       PROJECTS_API_URL: 'http://localhost:4030',
-      PROJECTS_INTERNAL_KEY: 'test-key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
 
     expect(config.apiUrl).toBe('http://localhost:4030')
   })
 
-  it('a missing PROJECTS_INTERNAL_KEY fails validation', () => {
+  it('a missing API_876_SECRET_KEY fails validation', () => {
     expect(() =>
       validateConfig({
         PROJECTS_API_URL: 'http://localhost:4030',
@@ -49,8 +49,8 @@ describe('config', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(ConfigError)
       if (error instanceof ConfigError) {
-        expect(error.variable).toBe('PROJECTS_INTERNAL_KEY')
-        expect(error.message).toContain('PROJECTS_INTERNAL_KEY')
+        expect(error.variable).toBe('API_876_SECRET_KEY')
+        expect(error.message).toContain('API_876_SECRET_KEY')
       }
     }
   })
@@ -59,14 +59,14 @@ describe('config', () => {
     expect(() =>
       validateConfig({
         PROJECTS_API_URL: 'http://localhost:4030',
-        PROJECTS_INTERNAL_KEY: 'test-key',
+        API_876_SECRET_KEY: '876_sk_test_secret',
       })
     ).toThrow(ConfigError)
 
     try {
       validateConfig({
         PROJECTS_API_URL: 'http://localhost:4030',
-        PROJECTS_INTERNAL_KEY: 'test-key',
+        API_876_SECRET_KEY: '876_sk_test_secret',
       })
     } catch (error) {
       expect(error).toBeInstanceOf(ConfigError)
@@ -80,11 +80,11 @@ describe('config', () => {
   it('an absent PROJECTS_DEFAULT_USER_ID is accepted', () => {
     const config = validateConfig({
       PROJECTS_API_URL: 'http://localhost:4030',
-      PROJECTS_INTERNAL_KEY: 'test-key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
     expect(config.apiUrl).toBe('http://localhost:4030')
-    expect(config.internalKey).toBe('test-key')
+    expect(config.secretKey).toBe('876_sk_test_secret')
     expect(config.organizationId).toBe('org_test')
     expect(config.defaultUserId).toBeUndefined()
   })
@@ -92,7 +92,7 @@ describe('config', () => {
   it('a present PROJECTS_DEFAULT_USER_ID is trimmed and returned', () => {
     const config = validateConfig({
       PROJECTS_API_URL: 'http://localhost:4030',
-      PROJECTS_INTERNAL_KEY: 'test-key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
       PROJECTS_DEFAULT_USER_ID: '  usr_123  ',
     })

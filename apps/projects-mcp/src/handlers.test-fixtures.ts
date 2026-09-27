@@ -13,19 +13,28 @@ import type { MilestoneDetail } from '@876/projects/contracts'
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
 import { vi } from 'vitest'
 
+import type { ServiceCredential } from '@876/core/service-auth/client'
+
 import type { Config } from './config'
 
 export const config: Config = {
   apiUrl: 'http://localhost:4030',
-  internalKey: 'test-internal-key',
+  secretKey: 'test-secret-key',
   organizationId: 'org_test_123',
+}
+
+const fixtureCredential: ServiceCredential = {
+  headersFor: async () => ({
+    data: { 'x-876-service-token': 'tok_test_fixture' },
+    error: null,
+  }),
 }
 
 export function createClient() {
   const fetchMock = vi.fn<typeof globalThis.fetch>()
   const client = create876ProjectsOperatorClient({
     baseUrl: 'http://localhost:4030',
-    internalKey: 'test-internal-key',
+    credential: fixtureCredential,
     fetch: fetchMock,
   })
 
