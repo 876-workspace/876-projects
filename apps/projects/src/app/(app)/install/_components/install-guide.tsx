@@ -38,7 +38,13 @@ export function InstallGuide() {
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       ('standalone' in navigator && navigator.standalone === true)
-    setInstalled(standalone)
+    const installedFrame = window.requestAnimationFrame(() => {
+      setInstalled(standalone)
+      setPlatformOrder((order) => {
+        const current = platformFor(navigator.userAgent)
+        return [current, ...order.filter((platform) => platform !== current)]
+      })
+    })
 
     const promptForInstall = (event: BeforeInstallPromptEvent) => {
       event.preventDefault()
@@ -47,13 +53,10 @@ export function InstallGuide() {
     }
 
     window.addEventListener('beforeinstallprompt', promptForInstall)
-    setPlatformOrder((order) => {
-      const current = platformFor(navigator.userAgent)
-      return [current, ...order.filter((platform) => platform !== current)]
-    })
-
-    return () =>
+    return () => {
+      window.cancelAnimationFrame(installedFrame)
       window.removeEventListener('beforeinstallprompt', promptForInstall)
+    }
   }, [])
 
   async function install() {
