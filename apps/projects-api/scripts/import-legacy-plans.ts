@@ -718,6 +718,9 @@ async function main(): Promise<void> {
     { id: string; identifier: string; projectKey: string }
   >()
   let legacyIssue: { id: string; identifier: string } | null = null
+  // Read through a function: the variable is assigned inside a closure, which
+  // control-flow narrowing cannot see, so a direct read narrows to `null`.
+  const currentLegacyIssue = () => legacyIssue
 
   async function ensureLegacyIssue(): Promise<{
     id: string
@@ -927,7 +930,7 @@ async function main(): Promise<void> {
         }
       }
       if (!dryRun) {
-        if (legacyIssue && issue.identifier === legacyIssue.identifier) {
+        if (issue.identifier === currentLegacyIssue()?.identifier) {
           counts.unmatchedLegacyRuns += 1
         } else if (issue.matched) {
           counts.issuesMatched += 1
@@ -1474,10 +1477,6 @@ async function main(): Promise<void> {
       try {
         await createCompletedExecution({
           runId: legRun.id,
-          stepId: null,
-          briefId: null,
-          parentExecutionId: null,
-          role: 'implementer',
           briefId: null,
           harnessKey,
           routeKey: null,

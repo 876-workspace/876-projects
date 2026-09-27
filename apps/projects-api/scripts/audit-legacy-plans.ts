@@ -189,7 +189,7 @@ async function main(): Promise<void> {
     rows.push({ abs, rel, size, category })
   }
 
-  const runs = await (prisma as any).implementationRun.findMany({
+  const runs = await prisma.implementationRun.findMany({
     where: { tenantId: TENANT_ID },
   })
   const runBySourceRef = new Map<string, any>()
@@ -197,13 +197,13 @@ async function main(): Promise<void> {
     if (r.sourceRef) runBySourceRef.set(r.sourceRef, r)
   }
 
-  const wikiPages = await (prisma as any).wikiPage.findMany({
+  const wikiPages = await prisma.wikiPage.findMany({
     where: { tenantId: TENANT_ID },
   })
   const wikiSlugs = new Set<string>()
   for (const p of wikiPages) wikiSlugs.add(p.slug as string)
 
-  const briefs = await (prisma as any).implementationBrief.findMany({
+  const briefs = await prisma.implementationBrief.findMany({
     where: { tenantId: TENANT_ID },
   })
   const briefKeysByRun = new Map<string, Set<string>>()
@@ -213,7 +213,7 @@ async function main(): Promise<void> {
     briefKeysByRun.set(b.runId, set)
   }
 
-  const execs = await (prisma as any).agentExecution.findMany({
+  const execs = await prisma.agentExecution.findMany({
     where: { tenantId: TENANT_ID },
   })
   const fpByRun = new Map<string, Set<string>>()
