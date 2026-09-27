@@ -58,7 +58,7 @@ async function requestJson(method: string, path: string, body?: unknown, headers
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', 'x-internal-key': 'test-internal-key', ...headers },
+      headers: { 'content-type': 'application/json', 'x-876-service-token': 'scoped-test-token', ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     return { status: response.status, body: await response.json(), text: '' }
@@ -78,7 +78,7 @@ async function requestCsv(path: string) {
   if (!address || typeof address === 'string') throw new Error('No port')
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
-      headers: { 'x-internal-key': 'test-internal-key' },
+      headers: { 'x-876-service-token': 'scoped-test-token' },
     })
     return { status: response.status, text: await response.text() }
   } finally {
@@ -118,7 +118,6 @@ const recordResource = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   customModulesService.listModules.mockResolvedValue({ data: [moduleResource], error: null })
   customModulesService.createModule.mockResolvedValue({ data: moduleResource, error: null })
   customModulesService.retrieveModule.mockResolvedValue({ data: moduleResource, error: null })

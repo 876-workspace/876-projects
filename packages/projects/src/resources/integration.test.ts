@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { failingCredential, testCredential } from '../test-credential'
+
 vi.mock('server-only', () => ({}))
 
 import { create876ProjectsIntegrationClient } from '../integration'
@@ -95,7 +97,7 @@ describe('integration client', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
   const client = create876ProjectsIntegrationClient({
     baseUrl: 'http://projects.test',
-    internalKey: 'internal-key',
+    credential: testCredential().credential,
     token: 'intc_1.secret',
     fetch,
   })
@@ -122,7 +124,7 @@ describe('integration client', () => {
     ])
   })
 
-  it('creates clients over the internal credential', async () => {
+  it('creates clients over the service credential', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({ client: sampleClient, secret: 's3cret' }, 201)
     )
@@ -136,7 +138,7 @@ describe('integration client', () => {
     const call = lastCall()
     expect(call.url).toBe('http://projects.test/internal/integration-clients')
     expect(call.init.method).toBe('POST')
-    expect(call.init.headers['x-internal-key']).toBe('internal-key')
+    expect(call.init.headers['x-876-service-token']).toBe('tok_test_projects')
   })
 
   it('lists clients with the organization encoded', async () => {
@@ -224,7 +226,7 @@ describe('integration client', () => {
     expect(url).toContain('limit=10')
   })
 
-  it('replays deliveries over the internal credential', async () => {
+  it('replays deliveries over the service credential', async () => {
     const delivery = {
       object: 'projects.webhook-delivery',
       id: 'whdl_1',
@@ -246,7 +248,7 @@ describe('integration client', () => {
     expect(result.data?.status).toBe('pending')
     const call = lastCall()
     expect(call.url).toContain('/internal/webhook-deliveries/whdl_1/replay')
-    expect(call.init.headers['x-internal-key']).toBe('internal-key')
+    expect(call.init.headers['x-876-service-token']).toBe('tok_test_projects')
   })
 
   it('creates import jobs', async () => {
@@ -358,6 +360,7 @@ describe('integration client', () => {
   it('requires configuration before sending', async () => {
     const unconfigured = create876ProjectsIntegrationClient({
       baseUrl: 'http://projects.test',
+      credential: failingCredential().credential,
       fetch,
     })
     const result = await unconfigured.webhookEndpoints.list()
@@ -391,7 +394,7 @@ describe('integration client', () => {
   it('forwards request ids', async () => {
     const traced = create876ProjectsIntegrationClient({
       baseUrl: 'http://projects.test',
-      internalKey: 'internal-key',
+      credential: testCredential().credential,
       token: 'intc_1.secret',
       fetch,
       requestId: 'req_123',

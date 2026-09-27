@@ -32,7 +32,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -45,7 +45,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
 })
 
 describe('integration internal routes', () => {
@@ -54,7 +53,7 @@ describe('integration internal routes', () => {
       'GET',
       '/internal/integration-clients?organizationId=org_1',
       undefined,
-      { 'x-internal-key': 'wrong' }
+      { 'x-876-service-token': 'wrong' }
     )
     expect(response.status).toBe(401)
   })

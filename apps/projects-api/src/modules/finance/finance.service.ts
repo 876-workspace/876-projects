@@ -3,6 +3,7 @@ import {
   type BillingInvoiceCreateParams,
 } from '@876/billing/service'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { serviceCredential } from '../../platform/service-credential.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -65,7 +66,7 @@ async function resolveTenant(organizationId: string): Promise<TenantResolution> 
 function billing() {
   return create876BillingServiceClient({
     baseUrl: process.env.BILLING_API_URL,
-    apiKey: process.env.PROJECTS_API_876_KEY,
+    credential: serviceCredential(),
   })
 }
 

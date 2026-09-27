@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { getServiceCredential } from './credential'
+
 import {
   create876ProjectsPortalClient,
   type ProjectsPortalClient,
@@ -23,14 +25,10 @@ function resolveBaseUrl(): string {
  * portal callers and must not be imported under `app/portal/**` or
  * `app/api/portal/**`.
  */
-export function getPortalClient(
-  actingUserId: string
-): ProjectsPortalClient {
-  const internalKey = process.env.PROJECTS_INTERNAL_KEY?.trim()
-  if (!internalKey) throw new Error('PROJECTS_INTERNAL_KEY is required')
+export function getPortalClient(actingUserId: string): ProjectsPortalClient {
   return create876ProjectsPortalClient({
     baseUrl: resolveBaseUrl(),
-    internalKey,
+    credential: getServiceCredential(),
     actingUserId,
   })
 }

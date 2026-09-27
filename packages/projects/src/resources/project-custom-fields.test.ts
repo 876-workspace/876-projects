@@ -12,9 +12,11 @@ import {
 } from '../types'
 import { createProjectCustomFieldsResource } from './project-custom-fields'
 
+import { testCredential } from '../test-credential'
+
 describe('project custom fields resource', () => {
   const resource = createProjectCustomFieldsResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

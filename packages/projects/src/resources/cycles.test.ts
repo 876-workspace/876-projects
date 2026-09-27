@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { cycleListSchema, cycleSchema, deletedSchema } from '../types'
 import { createCyclesResource } from './cycles'
 
+import { testCredential } from '../test-credential'
+
 describe('cycles resource', () => {
-  const resource = createCyclesResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createCyclesResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

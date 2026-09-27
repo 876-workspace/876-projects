@@ -13,8 +13,10 @@ import {
 } from '../types'
 import { createRemindersResource } from './reminders'
 
+import { testCredential } from '../test-credential'
+
 describe('reminders resource', () => {
-  const resource = createRemindersResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createRemindersResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

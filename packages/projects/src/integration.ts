@@ -1,4 +1,4 @@
-import { readClientEnv, resolveClientBaseUrl } from '@876/core/client'
+import { resolveClientBaseUrl } from '@876/core/client'
 
 import {
   type IntegrationClientOptions,
@@ -30,18 +30,12 @@ function resolveBaseUrl(baseUrl?: string): string {
   return 'http://localhost:4030'
 }
 
-function resolveInternalKey(internalKey?: string): string | undefined {
-  if (internalKey) return internalKey
-  const env = readClientEnv()
-  return env.PROJECTS_INTERNAL_KEY
-}
-
 export function buildIntegrationRuntime(
-  options: IntegrationClientOptions = {}
+  options: IntegrationClientOptions
 ): IntegrationRuntime {
   return {
     baseUrl: resolveBaseUrl(options.baseUrl),
-    internalKey: resolveInternalKey(options.internalKey),
+    credential: options.credential,
     token: options.token,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
@@ -52,12 +46,13 @@ export function buildIntegrationRuntime(
  * External integration access to Projects.
  *
  * Two credentials cover two route families: `token` (`<clientId>.<secret>`)
- * authorizes the `/v1/integration` family, while `internalKey` authorizes the
+ * authorizes the `/v1/integration` family, while `credential` (the
+ * first-party service credential for the `projects` audience) authorizes the
  * service-level import, export, metrics, and client-management routes. Each
  * resource documents the credential it sends.
  */
 export function create876ProjectsIntegrationClient(
-  options: IntegrationClientOptions = {}
+  options: IntegrationClientOptions
 ) {
   const runtime = buildIntegrationRuntime(options)
   return {

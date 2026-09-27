@@ -82,7 +82,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -95,7 +95,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   grantsService.listGrants.mockResolvedValue({
@@ -135,7 +134,7 @@ beforeEach(() => {
 describe('client grant routes', () => {
   it('rejects grant reads without the internal key', async () => {
     const { status } = await requestJson('GET', GRANTS, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -147,7 +146,7 @@ describe('client grant routes', () => {
       'POST',
       GRANTS,
       { userId: 'usr_client' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -156,7 +155,7 @@ describe('client grant routes', () => {
 
   it('rejects grant retrieval without the internal key', async () => {
     const { status } = await requestJson('GET', `${GRANTS}/cgt_1`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -168,7 +167,7 @@ describe('client grant routes', () => {
       'PATCH',
       `${GRANTS}/cgt_1`,
       { allowWiki: false },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -180,7 +179,7 @@ describe('client grant routes', () => {
       'POST',
       `${GRANTS}/cgt_1/revoke`,
       {},
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -267,7 +266,7 @@ describe('client grant routes', () => {
 describe('attachment link routes', () => {
   it('rejects attachment reads without the internal key', async () => {
     const { status } = await requestJson('GET', ATTACHMENTS, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -279,7 +278,7 @@ describe('attachment link routes', () => {
       'POST',
       ATTACHMENTS,
       { url: 'https://files.example/a.pdf' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -291,7 +290,7 @@ describe('attachment link routes', () => {
       'GET',
       `${ATTACHMENTS}/att_1`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -303,7 +302,7 @@ describe('attachment link routes', () => {
       'PATCH',
       `${ATTACHMENTS}/att_1`,
       { name: 'renamed.pdf' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -315,7 +314,7 @@ describe('attachment link routes', () => {
       'DELETE',
       `${ATTACHMENTS}/att_1`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -327,7 +326,7 @@ describe('attachment link routes', () => {
       'PATCH',
       `${ATTACHMENTS}/att_1/client-visibility`,
       { clientVisible: true },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)

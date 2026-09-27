@@ -12,8 +12,10 @@ import {
 } from '../types'
 import { createTimesheetsResource } from './timesheets'
 
+import { testCredential } from '../test-credential'
+
 describe('timesheets resource', () => {
-  const resource = createTimesheetsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createTimesheetsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

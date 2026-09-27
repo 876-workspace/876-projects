@@ -13,8 +13,10 @@ import {
 } from '../types'
 import { createEventsResource } from './events'
 
+import { testCredential } from '../test-credential'
+
 describe('events resource', () => {
-  const resource = createEventsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createEventsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

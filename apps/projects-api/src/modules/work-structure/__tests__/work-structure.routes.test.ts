@@ -241,7 +241,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -262,7 +262,6 @@ beforeEach(() => {
     []
   )
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenants.resolveTenant.mockResolvedValue(tenant)
   tenants.setPresetKey.mockResolvedValue(undefined)
   projects.resolveProject.mockResolvedValue(project)
@@ -371,7 +370,7 @@ describe('work-structure auth', () => {
       'GET',
       `${ORG}/work-item-types`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -382,7 +381,7 @@ describe('work-structure auth', () => {
       'POST',
       `${ORG}/work-item-types`,
       { key: 'bug', name: 'Bug', iconKey: 'bug', color: '#dc2626' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -394,7 +393,7 @@ describe('work-structure auth', () => {
       'POST',
       `${ORG}/presets/apply`,
       { key: 'general' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)

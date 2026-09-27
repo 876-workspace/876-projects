@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { testCredential } from '../test-credential'
+
 vi.mock('../request', () => ({ request: vi.fn() }))
 
 import { request } from '../request'
@@ -25,7 +27,7 @@ import {
 import { createCustomModulesResource } from './custom-modules'
 
 describe('custom modules resource', () => {
-  const resource = createCustomModulesResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createCustomModulesResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -269,7 +271,7 @@ describe('custom modules resource', () => {
       new Response('status,label,count\r\n', { status: 200 })
     )
     const csvResource = createCustomModulesResource(
-      buildRuntime({ internalKey: 'key', fetch: fetchMock })
+      buildRuntime({ credential: testCredential().credential, fetch: fetchMock })
     )
     const result = await csvResource.statusReport('org 1', 'cmod_1', {
       format: 'csv',

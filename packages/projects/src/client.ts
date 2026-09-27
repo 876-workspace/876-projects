@@ -46,7 +46,7 @@ import { createWorkItemTypesResource } from './resources/work-item-types'
 import { buildRuntime } from './runtime'
 import type { ClientOptions } from './types'
 
-export function create876ProjectsClient(options: ClientOptions = {}) {
+export function create876ProjectsClient(options: ClientOptions) {
   const runtime = buildRuntime(options)
   return {
     tenants: createTenantsResource(runtime),

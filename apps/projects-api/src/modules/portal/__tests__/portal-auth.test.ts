@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  createFakeServiceAuthenticator,
+  fakePrincipal,
+} from '@876/core/service-auth/fake'
+
+import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 
 const { tenantsMod, projectsMod, grantsRepo } = vi.hoisted(() => ({
   tenantsMod: { resolveTenant: vi.fn() },
@@ -50,16 +57,27 @@ function mockRes() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
+  setServiceAuthenticatorForTests(
+    createFakeServiceAuthenticator({
+      'scoped-test-token': fakePrincipal({
+        scopes: ['projects.platform.manage'],
+      }),
+      'scoped-other-token': fakePrincipal({ scopes: ['projects.unrelated'] }),
+    })
+  )
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   grantsRepo.resolveActiveGrant.mockResolvedValue(grant)
 })
 
+afterEach(() => {
+  setServiceAuthenticatorForTests(null)
+})
+
 describe('requirePortalGrant', () => {
   it('authorizes a live grant and exposes the portal context', async () => {
     const req = mockReq({
-      'x-internal-key': 'test-internal-key',
+      'x-876-service-token': 'scoped-test-token',
       'x-user-id': 'usr_client',
     })
     const res = mockRes()
@@ -94,7 +112,7 @@ describe('requirePortalGrant', () => {
   })
 
   it('rejects callers without an acting user', async () => {
-    const req = mockReq({ 'x-internal-key': 'test-internal-key' })
+    const req = mockReq({ 'x-876-service-token': 'scoped-test-token' })
     const res = mockRes()
     const next = vi.fn()
 
@@ -107,7 +125,7 @@ describe('requirePortalGrant', () => {
   it('reads a revoked grant as 404 so grant existence never leaks', async () => {
     grantsRepo.resolveActiveGrant.mockResolvedValue(null)
     const req = mockReq({
-      'x-internal-key': 'test-internal-key',
+      'x-876-service-token': 'scoped-test-token',
       'x-user-id': 'usr_client',
     })
     const res = mockRes()
@@ -125,7 +143,7 @@ describe('requirePortalGrant', () => {
   it('reads grants for other projects as 404', async () => {
     projectsMod.resolveProject.mockResolvedValue(null)
     const req = mockReq({
-      'x-internal-key': 'test-internal-key',
+      'x-876-service-token': 'scoped-test-token',
       'x-user-id': 'usr_client',
     })
     const res = mockRes()
@@ -138,6 +156,47 @@ describe('requirePortalGrant', () => {
     expect(grantsRepo.resolveActiveGrant).not.toHaveBeenCalled()
   })
 
+  it('passes a raw scoped key holding the platform scope', async () => {
+    const req = mockReq({
+      'x-876-api-key': 'scoped-test-token',
+      'x-user-id': 'usr_client',
+    })
+    const res = mockRes()
+    const next = vi.fn()
+
+    await requirePortalGrant(req as never, res as never, next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a scoped token without the platform scope as forbidden', async () => {
+    const req = mockReq({
+      'x-876-service-token': 'scoped-other-token',
+      'x-user-id': 'usr_client',
+    })
+    const res = mockRes()
+    const next = vi.fn()
+
+    await requirePortalGrant(req as never, res as never, next)
+
+    expect(next).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(403)
+  })
+
+  it('refuses the legacy shared internal key', async () => {
+    const req = mockReq({
+      'x-internal-key': 'test-internal-key',
+      'x-user-id': 'usr_client',
+    })
+    const res = mockRes()
+    const next = vi.fn()
+
+    await requirePortalGrant(req as never, res as never, next)
+
+    expect(next).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(401)
+  })
+
   it('isolates tenants: a grant from another tenant never authorizes', async () => {
     tenantsMod.resolveTenant.mockImplementation(async (orgId: string) =>
       orgId === 'org_beta' ? { id: 'ten_beta' } : tenant
@@ -147,7 +206,7 @@ describe('requirePortalGrant', () => {
     )
     const req = {
       header: (name: string) =>
-        ({ 'x-internal-key': 'test-internal-key', 'x-user-id': 'usr_client' })[
+        ({ 'x-876-service-token': 'scoped-test-token', 'x-user-id': 'usr_client' })[
           name.toLowerCase()
         ],
       params: { organizationId: 'org_beta', projectId: project.id },

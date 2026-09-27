@@ -225,7 +225,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -248,7 +248,6 @@ beforeEach(() => {
     []
   )
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
 })
 
 describe('tenants module', () => {
@@ -475,7 +474,7 @@ describe('tenants module', () => {
 
   it('rejects unauthorized requests with projects/unauthorized when internal key is invalid', async () => {
     const response = await requestJson('GET', '/v1/tenants/org_1', undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
     expect(response.status).toBe(401)
     expect(response.body).toEqual({

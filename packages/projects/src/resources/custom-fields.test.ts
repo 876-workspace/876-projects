@@ -11,9 +11,11 @@ import {
 } from '../types'
 import { createCustomFieldsResource } from './custom-fields'
 
+import { testCredential } from '../test-credential'
+
 describe('custom fields resource', () => {
   const resource = createCustomFieldsResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

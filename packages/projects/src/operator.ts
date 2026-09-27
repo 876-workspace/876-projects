@@ -9,14 +9,15 @@ import { createWebhookEndpointsResource } from './resources/webhook-endpoints'
 import type { ClientOptions } from './types'
 
 /**
- * 876 operator access to Projects. Projects currently shares the internal-key
- * route with service callers. The platform administration resources ride the
- * same internal key; an operator never holds an integration token.
+ * 876 operator access to Projects. Projects currently shares the service
+ * credential route with service callers. The platform administration
+ * resources ride the same service credential; an operator never holds an
+ * integration token.
  */
-export function create876ProjectsOperatorClient(options: ClientOptions = {}) {
+export function create876ProjectsOperatorClient(options: ClientOptions) {
   const adminRuntime = buildIntegrationRuntime({
     baseUrl: options.baseUrl,
-    internalKey: options.internalKey,
+    credential: options.credential,
     fetch: options.fetch,
     requestId: options.requestId,
   })

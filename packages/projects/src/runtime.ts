@@ -1,4 +1,4 @@
-import { readClientEnv, resolveClientBaseUrl } from '@876/core/client'
+import { resolveClientBaseUrl } from '@876/core/client'
 
 import type { ClientOptions } from './types'
 
@@ -16,16 +16,10 @@ function resolveBaseUrl(baseUrl?: string): string {
   return 'http://localhost:4030'
 }
 
-function resolveInternalKey(internalKey?: string): string | undefined {
-  if (internalKey) return internalKey
-  const env = readClientEnv()
-  return env.PROJECTS_INTERNAL_KEY
-}
-
 export function buildRuntime(options: ClientOptions) {
   return {
     baseUrl: resolveBaseUrl(options.baseUrl),
-    internalKey: resolveInternalKey(options.internalKey),
+    credential: options.credential,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
   }

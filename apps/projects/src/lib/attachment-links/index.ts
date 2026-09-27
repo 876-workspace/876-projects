@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { getServiceCredential } from '@/lib/clients/credential'
+
 import {
   attachmentLinkListSchema,
   attachmentLinkSchema,
@@ -23,8 +25,8 @@ function baseUrl(): string {
   )
 }
 
-function internalKey(): string | null {
-  return process.env.PROJECTS_INTERNAL_KEY?.trim() || null
+async function authorizationHeaders() {
+  return getServiceCredential().headersFor('projects')
 }
 
 function root(orgId: string, projectId: string): string {
@@ -36,8 +38,8 @@ async function callInternal<T>(
   init: RequestInit,
   schema: z.ZodType<T>
 ): Promise<{ data: T | null; error: AttachmentLinksError | null }> {
-  const key = internalKey()
-  if (!key)
+  const authorization = await authorizationHeaders()
+  if (authorization.error)
     return {
       data: null,
       error: {
@@ -53,7 +55,7 @@ async function callInternal<T>(
       ...init,
       headers: {
         ...(init.headers ?? {}),
-        'x-internal-key': key,
+        ...authorization.data,
       },
     })
   } catch {

@@ -12,9 +12,11 @@ import {
 } from '../types'
 import { createProjectBillingResource } from './project-billing'
 
+import { testCredential } from '../test-credential'
+
 describe('project billing resource', () => {
   const resource = createProjectBillingResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

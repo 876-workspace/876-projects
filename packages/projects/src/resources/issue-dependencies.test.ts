@@ -13,9 +13,11 @@ import {
 } from '../types'
 import { createIssueDependenciesResource } from './issue-dependencies'
 
+import { testCredential } from '../test-credential'
+
 describe('issue-dependencies resource', () => {
   const resource = createIssueDependenciesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 
@@ -124,7 +126,7 @@ describe('issue-dependencies resource', () => {
 
   it('is reachable from the shared client', async () => {
     const { create876ProjectsClient } = await import('../client')
-    const client = create876ProjectsClient({ internalKey: 'key' })
+    const client = create876ProjectsClient({ credential: testCredential().credential })
 
     await client.issueDependencies.suggestSchedule('org_1', 'iss_2')
 

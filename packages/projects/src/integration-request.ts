@@ -3,13 +3,18 @@ import {
   sendClientRequest,
   type ClientRequestInit,
 } from '@876/core/client'
+import type { ServiceCredential } from '@876/core/service-auth/client'
 import { z } from 'zod'
 
 import type { ClientError, Result } from './types'
 
+const PROJECTS_AUDIENCE = 'projects' as const
+
 export interface IntegrationRuntime {
   baseUrl: string
-  internalKey?: string
+  /** First-party service credential for the `projects` audience. Server-only. */
+  credential: ServiceCredential
+  /** External integration token (`<clientId>.<secret>`) for `/v1/integration`. */
   token?: string
   fetch: typeof fetch
   requestId?: string
@@ -17,7 +22,9 @@ export interface IntegrationRuntime {
 
 export interface IntegrationClientOptions {
   baseUrl?: string
-  internalKey?: string
+  /** First-party service credential for the `projects` audience. Server-only. */
+  credential: ServiceCredential
+  /** External integration token (`<clientId>.<secret>`) for `/v1/integration`. */
   token?: string
   fetch?: typeof fetch
   requestId?: string
@@ -53,33 +60,29 @@ function integrationClientError(
   }
 }
 
-type Credential = { header: string; value: string }
-
-function credentialFor(
-  runtime: IntegrationRuntime,
-  kind: 'internal' | 'bearer'
-): Credential | null {
-  if (kind === 'bearer')
-    return runtime.token
-      ? { header: 'authorization', value: `Bearer ${runtime.token}` }
-      : null
-  return runtime.internalKey
-    ? { header: 'x-internal-key', value: runtime.internalKey }
-    : null
-}
-
 export async function integrationRequest<T>(
   runtime: IntegrationRuntime,
   credential: 'internal' | 'bearer',
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  const resolved = credentialFor(runtime, credential)
-  if (!resolved)
-    return {
-      data: null,
-      error: integrationClientError('projects/not-configured'),
-    }
+  let authHeaders: Record<string, string> | null = null
+  if (credential === 'bearer') {
+    if (!runtime.token)
+      return {
+        data: null,
+        error: integrationClientError('projects/not-configured'),
+      }
+    authHeaders = { authorization: `Bearer ${runtime.token}` }
+  } else {
+    const resolved = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
+    if (resolved.error)
+      return {
+        data: null,
+        error: integrationClientError('projects/not-configured'),
+      }
+    authHeaders = resolved.data
+  }
 
   const response = await sendClientRequest(
     { baseUrl: runtime.baseUrl, fetch: runtime.fetch },
@@ -87,7 +90,7 @@ export async function integrationRequest<T>(
       ...init,
       headers: {
         ...init.headers,
-        [resolved.header]: resolved.value,
+        ...authHeaders,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
       },
     }
@@ -126,12 +129,23 @@ export async function integrationRequestText(
   credential: 'internal' | 'bearer',
   init: ClientRequestInit
 ): Promise<Result<string>> {
-  const resolved = credentialFor(runtime, credential)
-  if (!resolved)
-    return {
-      data: null,
-      error: integrationClientError('projects/not-configured'),
-    }
+  let authHeaders: Record<string, string> | null = null
+  if (credential === 'bearer') {
+    if (!runtime.token)
+      return {
+        data: null,
+        error: integrationClientError('projects/not-configured'),
+      }
+    authHeaders = { authorization: `Bearer ${runtime.token}` }
+  } else {
+    const resolved = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
+    if (resolved.error)
+      return {
+        data: null,
+        error: integrationClientError('projects/not-configured'),
+      }
+    authHeaders = resolved.data
+  }
 
   let response: Response
   try {
@@ -140,7 +154,7 @@ export async function integrationRequestText(
       method: init.method,
       headers: {
         accept: 'text/csv',
-        [resolved.header]: resolved.value,
+        ...authHeaders,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
       },
       signal: init.signal,

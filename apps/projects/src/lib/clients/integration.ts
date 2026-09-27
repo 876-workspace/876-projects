@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { getServiceCredential } from './credential'
+
 import {
   create876ProjectsIntegrationClient,
   type ProjectsIntegrationClient,
@@ -30,22 +32,11 @@ function baseUrl(): string {
   ).replace(/\/$/, '')
 }
 
-function internalKey(): string {
-  const key = process.env.PROJECTS_INTERNAL_KEY?.trim()
-  if (!key) throw new Error('PROJECTS_INTERNAL_KEY is required')
-  return key
-}
-
-function integrationToken(): string | undefined {
-  return process.env.PROJECTS_INTEGRATION_TOKEN?.trim() || undefined
-}
-
 function getIntegrationClient(): ProjectsIntegrationClient {
   if (integrationClient) return integrationClient
   integrationClient = create876ProjectsIntegrationClient({
     baseUrl: baseUrl(),
-    internalKey: internalKey(),
-    token: integrationToken(),
+    credential: getServiceCredential(),
   })
   return integrationClient
 }
@@ -56,12 +47,14 @@ async function exportCsv(
 ): Promise<Result<string>> {
   const url = `${baseUrl()}${path}`
   let response: Response
+  const authorization = await getServiceCredential().headersFor('projects')
+  if (authorization.error) return { data: null, error: authorization.error }
   try {
     response = await fetch(url, {
       method: 'GET',
       headers: {
         accept: 'text/csv',
-        'x-internal-key': internalKey(),
+        ...authorization.data,
       },
       signal: options.signal,
     })

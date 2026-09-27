@@ -2,18 +2,14 @@ import 'server-only'
 
 import { create876ProjectsServiceClient } from '@876/projects/service'
 
+import { getServiceCredential } from '@/lib/clients/credential'
+
 function serviceBaseUrl(): string {
   return (
     process.env.PROJECTS_API_URL?.trim() ||
     process.env.NEXT_PUBLIC_PROJECTS_API_URL?.trim() ||
     'http://localhost:4030'
   )
-}
-
-function serviceInternalKey(): string {
-  const internalKey = process.env.PROJECTS_INTERNAL_KEY?.trim()
-  if (!internalKey) throw new Error('PROJECTS_INTERNAL_KEY is required')
-  return internalKey
 }
 
 /**
@@ -34,7 +30,7 @@ export function serviceWithRoleKeys(roleKeys: readonly string[]) {
   }
   return create876ProjectsServiceClient({
     baseUrl: serviceBaseUrl(),
-    internalKey: serviceInternalKey(),
+    credential: getServiceCredential(),
     fetch: fetchWithRoles,
   })
 }

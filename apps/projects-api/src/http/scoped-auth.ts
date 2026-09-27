@@ -1,0 +1,42 @@
+import type { Request } from 'express'
+
+import {
+  getScopedAuthenticator,
+  setScopedAuthenticatorForTests as setCoreAuthenticatorForTests,
+  type ScopedServiceAuthenticator,
+} from '@876/core/service-auth/scoped'
+import type { ServiceAuthDecision } from '@876/core/service-auth/authenticate'
+
+export type ProjectsServiceAuthenticator = ScopedServiceAuthenticator
+
+export function getServiceAuthenticator(): ProjectsServiceAuthenticator {
+  return getScopedAuthenticator('projects')
+}
+
+export function setServiceAuthenticatorForTests(
+  value: ProjectsServiceAuthenticator | null
+): void {
+  setCoreAuthenticatorForTests('projects', value)
+}
+
+function readHeader(req: Request) {
+  return (name: string): string | undefined => {
+    const value = req.header(name)?.trim()
+    return value ? value : undefined
+  }
+}
+
+/**
+ * Authorize a scoped service credential for one Projects tier scope. The
+ * operator tier is platform-bound, so the organization requirement is null;
+ * an organization-bound token is refused here.
+ */
+export function authorizeProjectsScope(
+  req: Request,
+  scope: string
+): Promise<ServiceAuthDecision> {
+  return getServiceAuthenticator().authorize(readHeader(req), {
+    scope,
+    organizationId: null,
+  })
+}

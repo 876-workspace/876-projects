@@ -94,7 +94,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -107,7 +107,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   repository.listPages.mockResolvedValue([])
@@ -120,7 +119,7 @@ beforeEach(() => {
 describe('wiki collection routes', () => {
   it('rejects page reads without the internal key', async () => {
     const { status } = await requestJson('GET', BASE, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -132,7 +131,7 @@ describe('wiki collection routes', () => {
       'POST',
       BASE,
       { title: 'T', body: 'B' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -214,7 +213,7 @@ describe('wiki collection routes', () => {
 describe('wiki item routes', () => {
   it('rejects page retrieval without the internal key', async () => {
     const { status } = await requestJson('GET', `${BASE}/launch-plan`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -226,7 +225,7 @@ describe('wiki item routes', () => {
       'PATCH',
       `${BASE}/wpg_1`,
       { title: 'New' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -235,7 +234,7 @@ describe('wiki item routes', () => {
 
   it('rejects page deletes without the internal key', async () => {
     const { status } = await requestJson('DELETE', `${BASE}/wpg_1`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -303,7 +302,7 @@ describe('wiki revision routes', () => {
       'GET',
       `${BASE}/wpg_1/revisions`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -315,7 +314,7 @@ describe('wiki revision routes', () => {
       'GET',
       `${BASE}/wpg_1/revisions/wrv_1`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -327,7 +326,7 @@ describe('wiki revision routes', () => {
       'POST',
       `${BASE}/wpg_1/restore`,
       { revisionId: 'wrv_1' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)

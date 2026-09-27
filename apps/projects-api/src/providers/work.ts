@@ -3,6 +3,7 @@ import { create876WorkServiceClient } from '@876/work/service'
 
 import { getError, type ProjectsError } from '../http/errors.js'
 import { getLogger } from '../platform/logger.js'
+import { serviceCredential } from '../platform/service-credential.js'
 
 const log = getLogger('providers.work')
 const projectsCalendarIds = new Map<string, Promise<string | ProjectsError>>()
@@ -17,7 +18,7 @@ export const PROJECTS_SYSTEM_ACTOR = 'system'
 export function workClient() {
   return create876WorkServiceClient({
     baseUrl: process.env.WORK_API_URL,
-    apiKey: process.env.PROJECTS_API_876_KEY,
+    credential: serviceCredential(),
   })
 }
 

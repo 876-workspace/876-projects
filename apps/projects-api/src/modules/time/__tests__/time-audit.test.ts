@@ -371,7 +371,7 @@ async function requestJson(path: string, method: string, body?: unknown) {
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -391,7 +391,6 @@ beforeEach(() => {
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)

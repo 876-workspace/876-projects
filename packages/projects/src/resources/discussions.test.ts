@@ -14,8 +14,10 @@ import {
 } from '../types'
 import { createDiscussionsResource } from './discussions'
 
+import { testCredential } from '../test-credential'
+
 describe('discussions resource', () => {
-  const resource = createDiscussionsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createDiscussionsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

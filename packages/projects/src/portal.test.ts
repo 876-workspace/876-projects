@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { testCredential } from './test-credential'
+
 vi.mock('./request', () => ({ request: vi.fn() }))
 
 import { create876ProjectsPortalClient, portalDiscussionPostSchema } from './portal'
@@ -16,7 +18,7 @@ import {
 
 describe('portal client', () => {
   const client = create876ProjectsPortalClient({
-    internalKey: 'key',
+    credential: testCredential().credential,
     actingUserId: 'usr_client',
   })
   const requestMock = vi.mocked(request)

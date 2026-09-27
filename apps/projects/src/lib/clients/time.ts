@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 
 const baseUrl = process.env.TIME_API_URL?.trim()
-const apiKey = process.env.PROJECTS_API_876_KEY?.trim()
+const apiKey = process.env.API_876_SECRET_KEY?.trim()
 
 export const TIME_CONTEXT_SERVICE = 'projects'
 export const TIME_PROJECT_RESOURCE = 'project'
@@ -20,7 +20,10 @@ export type TimeContext = {
   parentContextId?: string
 }
 
-export function toTimeContext(projectId: string, issueId?: string | null): TimeContext {
+export function toTimeContext(
+  projectId: string,
+  issueId?: string | null
+): TimeContext {
   if (issueId && issueId.trim().length > 0)
     return {
       contextService: TIME_CONTEXT_SERVICE,
@@ -52,8 +55,16 @@ export function timePeriodToDateRange(period: { from: number; to: number }): {
   }
 }
 
-export function createTimeSessionClient(accessToken?: string, requestId?: string) {
-  return create876TimeSessionClient({ baseUrl, apiKey, accessToken, requestId })
+export function createTimeSessionClient(
+  accessToken?: string,
+  requestId?: string
+) {
+  return create876TimeSessionClient({
+    baseUrl,
+    apiKey,
+    accessToken,
+    requestId,
+  })
 }
 
 export async function getTimeClient() {

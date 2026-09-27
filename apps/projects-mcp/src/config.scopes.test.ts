@@ -5,7 +5,7 @@ import { hasWriteScope, validateConfig } from './config'
 describe('write scopes', () => {
   it('treats a missing PROJECTS_SCOPES as full operator access', () => {
     const config = validateConfig({
-      PROJECTS_INTERNAL_KEY: 'key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_1',
     })
     expect(config.scopes).toBeUndefined()
@@ -14,7 +14,7 @@ describe('write scopes', () => {
 
   it('parses comma-separated scopes and enforces projects:write', () => {
     const allowed = validateConfig({
-      PROJECTS_INTERNAL_KEY: 'key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_1',
       PROJECTS_SCOPES: 'projects:read, projects:write',
     })
@@ -22,7 +22,7 @@ describe('write scopes', () => {
     expect(hasWriteScope(allowed)).toBe(true)
 
     const denied = validateConfig({
-      PROJECTS_INTERNAL_KEY: 'key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_1',
       PROJECTS_SCOPES: 'projects:read',
     })
@@ -31,7 +31,7 @@ describe('write scopes', () => {
 
   it('deduplicates scopes and ignores blank entries', () => {
     const config = validateConfig({
-      PROJECTS_INTERNAL_KEY: 'key',
+      API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_1',
       PROJECTS_SCOPES: ' projects:read,, projects:read ',
     })

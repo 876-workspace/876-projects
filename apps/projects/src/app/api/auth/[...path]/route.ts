@@ -16,7 +16,7 @@ export const runtime = 'nodejs'
 
 type RouteContext = { params: Promise<{ path: string[] }> }
 
-const API_KEY = process.env.PROJECTS_API_876_KEY
+const API_KEY = process.env.API_876_SECRET_KEY
 
 export async function GET(request: NextRequest, context: RouteContext) {
   return proxyAuthRequest(request, context)

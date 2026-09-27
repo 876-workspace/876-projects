@@ -28,12 +28,15 @@ function formatSuffix(format: string | undefined): string {
   return format === 'csv' ? '&format=csv' : ''
 }
 
+const PROJECTS_AUDIENCE = 'projects' as const
+
 async function requestText(
   runtime: Runtime,
   path: string,
   signal?: AbortSignal
 ): Promise<Result<string>> {
-  if (!runtime.internalKey)
+  const credential = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
+  if (credential.error)
     return {
       data: null,
       error: {
@@ -44,7 +47,7 @@ async function requestText(
   const response = await runtime.fetch(`${runtime.baseUrl}${path}`, {
     method: 'GET',
     headers: {
-      'x-internal-key': runtime.internalKey,
+      ...credential.data,
       ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
     },
     signal,

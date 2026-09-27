@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { activityFeedSchema } from '../types'
 import { createActivityResource } from './activity'
 
+import { testCredential } from '../test-credential'
+
 describe('activity resource', () => {
-  const resource = createActivityResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createActivityResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

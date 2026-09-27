@@ -9,7 +9,7 @@ export const PROJECTS_WRITE_SCOPE = 'projects:write'
 
 export interface Config {
   apiUrl: string
-  internalKey: string
+  secretKey: string
   organizationId: string
   defaultUserId?: string
   scopes?: string[]
@@ -45,11 +45,11 @@ export function validateConfig(
 ): Config {
   const apiUrl = env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
 
-  const internalKey = env.PROJECTS_INTERNAL_KEY?.trim()
-  if (!internalKey) {
+  const secretKey = env.API_876_SECRET_KEY?.trim()
+  if (!secretKey) {
     throw new ConfigError(
-      'PROJECTS_INTERNAL_KEY',
-      'Missing required environment variable: PROJECTS_INTERNAL_KEY'
+      'API_876_SECRET_KEY',
+      'Missing required environment variable: API_876_SECRET_KEY'
     )
   }
 
@@ -66,7 +66,7 @@ export function validateConfig(
 
   return {
     apiUrl,
-    internalKey,
+    secretKey,
     organizationId,
     defaultUserId,
     ...(scopes !== undefined ? { scopes } : {}),

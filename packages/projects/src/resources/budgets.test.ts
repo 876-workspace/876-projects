@@ -8,8 +8,10 @@ import { buildRuntime } from '../runtime'
 import { budgetListSchema, budgetSchema, deletedSchema } from '../types'
 import { createBudgetsResource } from './budgets'
 
+import { testCredential } from '../test-credential'
+
 describe('budgets resource', () => {
-  const resource = createBudgetsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createBudgetsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
