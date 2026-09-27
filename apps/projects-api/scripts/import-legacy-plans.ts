@@ -716,7 +716,7 @@ async function main(): Promise<void> {
       projectId: FALLBACK_PROJECT_KEY,
       title: LEGACY_ISSUE_TITLE,
       description:
-        'Catch-all for legacy plan runs that could not be confidently associated to a specific issue. Created by the B2 legacy import; labelled needs-association for later triage.',
+        'Catch-all for legacy plan runs that could not be confidently associated to a specific issue. Created by the legacy plans import; labelled needs-association for later triage.',
       status: 'done',
       labelIds: [LEGACY_LABEL, NEEDS_ASSOC_LABEL],
     })
