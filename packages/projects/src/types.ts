@@ -3579,6 +3579,8 @@ export const agentExecutionSchema = z.object({
   role: executionRoleSchema,
   harnessKey: z.string().nullable(),
   harnessVersion: z.string().nullable(),
+  routeKey: z.string().nullable(),
+  rawProfile: z.string().nullable(),
   modelKey: z.string().nullable(),
   rawModelIdentifier: z.string().nullable(),
   reasoningEffort: reasoningEffortSchema.nullable(),
@@ -3605,6 +3607,8 @@ export type CreateAgentExecutionInput = {
   parentExecutionId?: string | null
   harnessKey?: string | null
   harnessVersion?: string | null
+  routeKey?: string | null
+  rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: z.infer<typeof reasoningEffortSchema> | null
@@ -3614,6 +3618,8 @@ export type CreateAgentExecutionInput = {
 export type UpdateAgentExecutionInput = {
   status?: z.infer<typeof executionStatusSchema>
   harnessVersion?: string | null
+  routeKey?: string | null
+  rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   startedAt?: number | null
