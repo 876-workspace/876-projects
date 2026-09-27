@@ -514,6 +514,9 @@ export const developmentLinkSchema = z.object({
   label: z.string().nullable(),
   externalId: z.string().nullable(),
   state: developmentLinkStateSchema.nullable(),
+  implementationRunId: z.string().nullable(),
+  repositoryId: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -525,10 +528,16 @@ export type CreateDevelopmentLinkInput = {
   label?: string | null
   externalId?: string | null
   state?: z.infer<typeof developmentLinkStateSchema> | null
+  implementationRunId?: string | null
+  repositoryId?: string | null
+  metadata?: Record<string, unknown> | null
 }
 export type UpdateDevelopmentLinkInput = {
   label?: string | null
   state?: z.infer<typeof developmentLinkStateSchema> | null
+  implementationRunId?: string | null
+  repositoryId?: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export const issueEventSchema = z.object({
@@ -2532,6 +2541,19 @@ export type DiscussionPost = z.infer<typeof discussionPostSchema>
 export const discussionPostListSchema = createListSchema(discussionPostSchema)
 export type DiscussionPostList = z.infer<typeof discussionPostListSchema>
 
+export const WIKI_PAGE_KINDS = [
+  'document',
+  'specification',
+  'implementation-plan',
+  'investigation',
+  'architecture',
+  'decision-record',
+  'runbook',
+  'handoff',
+  'postmortem',
+] as const
+export const wikiPageKindSchema = z.enum(WIKI_PAGE_KINDS)
+
 export const wikiPageSchema = z.object({
   object: z.literal('projects.wiki-page'),
   id: z.string(),
@@ -2541,6 +2563,9 @@ export const wikiPageSchema = z.object({
   title: z.string(),
   body: z.string(),
   parentPageId: z.string().nullable(),
+  issueId: z.string().nullable(),
+  implementationRunId: z.string().nullable(),
+  kind: wikiPageKindSchema.nullable(),
   revisionCount: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -2667,6 +2692,9 @@ export interface CreateWikiPageInput {
   body: string
   slug?: string
   parentPageId?: string | null
+  issueId?: string | null
+  implementationRunId?: string | null
+  kind?: z.infer<typeof wikiPageKindSchema> | null
   authorUserId?: string
 }
 
@@ -2674,6 +2702,9 @@ export interface UpdateWikiPageInput {
   title?: string
   body?: string
   parentPageId?: string | null
+  issueId?: string | null
+  implementationRunId?: string | null
+  kind?: z.infer<typeof wikiPageKindSchema> | null
   authorUserId?: string
 }
 
@@ -3207,3 +3238,543 @@ export interface ListDashboardWidgetsQuery {
   moduleId?: string
   userId?: string
 }
+
+export const RUN_STATUSES = [
+  'proposed',
+  'planning',
+  'ready',
+  'implementing',
+  'verifying',
+  'blocked',
+  'completed',
+  'canceled',
+  'failed',
+] as const
+export const runStatusSchema = z.enum(RUN_STATUSES)
+export const RUN_STRATEGIES = ['direct', 'delegated', 'mixed'] as const
+export const runStrategySchema = z.enum(RUN_STRATEGIES)
+export const STEP_STATUSES = [
+  'planned',
+  'ready',
+  'running',
+  'blocked',
+  'completed',
+  'canceled',
+] as const
+export const stepStatusSchema = z.enum(STEP_STATUSES)
+export const BRIEF_STATUSES = [
+  'draft',
+  'ready',
+  'dispatched',
+  'running',
+  'completed',
+  'failed',
+  'superseded',
+] as const
+export const briefStatusSchema = z.enum(BRIEF_STATUSES)
+export const DEPENDENCY_NODE_TYPES = ['step', 'brief'] as const
+export const dependencyNodeTypeSchema = z.enum(DEPENDENCY_NODE_TYPES)
+export const DECISION_STATUSES = [
+  'proposed',
+  'accepted',
+  'rejected',
+  'superseded',
+] as const
+export const decisionStatusSchema = z.enum(DECISION_STATUSES)
+export const EXECUTION_ROLES = [
+  'orchestrator',
+  'implementer',
+  'reviewer',
+  'researcher',
+  'verifier',
+] as const
+export const executionRoleSchema = z.enum(EXECUTION_ROLES)
+export const REASONING_EFFORTS = [
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'ultra',
+] as const
+export const reasoningEffortSchema = z.enum(REASONING_EFFORTS)
+export const EXECUTION_STATUSES = [
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'canceled',
+  'quota-exhausted',
+  'killed',
+] as const
+export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
+export const REPORT_OUTCOMES = ['completed', 'partial', 'failed'] as const
+export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES)
+export const CHECK_KINDS = [
+  'typecheck',
+  'lint',
+  'unit-test',
+  'integration-test',
+  'build',
+  'migration',
+  'runtime',
+  'ui',
+  'security',
+  'manual-review',
+] as const
+export const checkKindSchema = z.enum(CHECK_KINDS)
+export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
+export const checkLevelSchema = z.enum(CHECK_LEVELS)
+export const CHECK_STATUSES = ['pending', 'passed', 'failed', 'skipped'] as const
+export const checkStatusSchema = z.enum(CHECK_STATUSES)
+export const CRITERION_STATUSES = ['pending', 'passed', 'failed', 'waived'] as const
+export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
+
+export const repositorySchema = z.object({
+  object: z.literal('projects.repository'),
+  id: z.string(),
+  tenantId: z.string(),
+  name: z.string(),
+  url: z.string().nullable(),
+  providerKey: z.string().nullable(),
+  defaultBranch: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type Repository = z.infer<typeof repositorySchema>
+export const repositoryListSchema = createListSchema(repositorySchema)
+export type RepositoryList = z.infer<typeof repositoryListSchema>
+export type CreateRepositoryInput = {
+  name: string
+  url?: string | null
+  providerKey?: string | null
+  defaultBranch?: string | null
+}
+export type UpdateRepositoryInput = {
+  name?: string
+  url?: string | null
+  providerKey?: string | null
+  defaultBranch?: string | null
+}
+
+export const projectRepositorySchema = z.object({
+  object: z.literal('projects.project-repository'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  repositoryId: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ProjectRepository = z.infer<typeof projectRepositorySchema>
+export const projectRepositoryListSchema = createListSchema(
+  projectRepositorySchema
+)
+export type ProjectRepositoryList = z.infer<typeof projectRepositoryListSchema>
+
+export const implementationRunSchema = z.object({
+  object: z.literal('projects.implementation-run'),
+  id: z.string(),
+  tenantId: z.string(),
+  issueId: z.string(),
+  projectId: z.string(),
+  number: z.number(),
+  title: z.string(),
+  status: runStatusSchema,
+  strategy: runStrategySchema,
+  baseBranch: z.string().nullable(),
+  workingBranch: z.string().nullable(),
+  targets: z.array(z.string()),
+  startedAt: z.number().nullable(),
+  completedAt: z.number().nullable(),
+  createdByUserId: z.string().nullable(),
+  sourceRef: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ImplementationRun = z.infer<typeof implementationRunSchema>
+export const implementationRunListSchema = createListSchema(
+  implementationRunSchema
+)
+export type ImplementationRunList = z.infer<typeof implementationRunListSchema>
+export type CreateImplementationRunInput = {
+  title: string
+  strategy?: z.infer<typeof runStrategySchema>
+  baseBranch?: string | null
+  workingBranch?: string | null
+  targets?: string[]
+  sourceRef?: string | null
+  createdByUserId?: string | null
+}
+export type UpdateImplementationRunInput = {
+  title?: string
+  status?: z.infer<typeof runStatusSchema>
+  strategy?: z.infer<typeof runStrategySchema>
+  baseBranch?: string | null
+  workingBranch?: string | null
+  targets?: string[]
+  startedAt?: number | null
+  completedAt?: number | null
+  agentExecutionId?: string | null
+}
+
+export const implementationStepSchema = z.object({
+  object: z.literal('projects.implementation-step'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  key: z.string(),
+  title: z.string(),
+  descriptionMarkdown: z.string(),
+  status: stepStatusSchema,
+  position: z.number(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ImplementationStep = z.infer<typeof implementationStepSchema>
+export const implementationStepListSchema = createListSchema(
+  implementationStepSchema
+)
+export type ImplementationStepList = z.infer<typeof implementationStepListSchema>
+export type CreateImplementationStepInput = {
+  key: string
+  title: string
+  descriptionMarkdown?: string
+  status?: z.infer<typeof stepStatusSchema>
+  position?: number
+  agentExecutionId?: string | null
+}
+export type UpdateImplementationStepInput = {
+  title?: string
+  descriptionMarkdown?: string | null
+  status?: z.infer<typeof stepStatusSchema>
+  position?: number
+  agentExecutionId?: string | null
+}
+
+export const implementationBriefSchema = z.object({
+  object: z.literal('projects.implementation-brief'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  stepId: z.string().nullable(),
+  key: z.string(),
+  title: z.string(),
+  bodyMarkdown: z.string(),
+  status: briefStatusSchema,
+  scopePaths: z.array(z.string()),
+  forbiddenPaths: z.array(z.string()),
+  recommendedCapability: z.string().nullable(),
+  position: z.number(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ImplementationBrief = z.infer<typeof implementationBriefSchema>
+export const implementationBriefListSchema = createListSchema(
+  implementationBriefSchema
+)
+export type ImplementationBriefList = z.infer<
+  typeof implementationBriefListSchema
+>
+export type CreateImplementationBriefInput = {
+  key: string
+  title: string
+  bodyMarkdown: string
+  stepId?: string | null
+  status?: z.infer<typeof briefStatusSchema>
+  scopePaths?: string[]
+  forbiddenPaths?: string[]
+  recommendedCapability?: string | null
+  position?: number
+  agentExecutionId?: string | null
+}
+export type UpdateImplementationBriefInput = {
+  title?: string
+  bodyMarkdown?: string
+  stepId?: string | null
+  status?: z.infer<typeof briefStatusSchema>
+  scopePaths?: string[]
+  forbiddenPaths?: string[]
+  recommendedCapability?: string | null
+  position?: number
+  agentExecutionId?: string | null
+}
+
+export const implementationDependencySchema = z.object({
+  object: z.literal('projects.implementation-dependency'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  fromType: dependencyNodeTypeSchema,
+  fromId: z.string(),
+  toType: dependencyNodeTypeSchema,
+  toId: z.string(),
+  createdAt: z.number(),
+})
+export type ImplementationDependency = z.infer<
+  typeof implementationDependencySchema
+>
+export const implementationDependencyListSchema = createListSchema(
+  implementationDependencySchema
+)
+export type ImplementationDependencyList = z.infer<
+  typeof implementationDependencyListSchema
+>
+export type CreateImplementationDependencyInput = {
+  fromType: z.infer<typeof dependencyNodeTypeSchema>
+  fromId: string
+  toType: z.infer<typeof dependencyNodeTypeSchema>
+  toId: string
+  agentExecutionId?: string | null
+}
+
+export const implementationDecisionSchema = z.object({
+  object: z.literal('projects.implementation-decision'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  stepId: z.string().nullable(),
+  title: z.string(),
+  decisionMarkdown: z.string(),
+  rationaleMarkdown: z.string(),
+  status: decisionStatusSchema,
+  supersededById: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ImplementationDecision = z.infer<typeof implementationDecisionSchema>
+export const implementationDecisionListSchema = createListSchema(
+  implementationDecisionSchema
+)
+export type ImplementationDecisionList = z.infer<
+  typeof implementationDecisionListSchema
+>
+export type CreateImplementationDecisionInput = {
+  title: string
+  decisionMarkdown: string
+  rationaleMarkdown?: string
+  stepId?: string | null
+  status?: z.infer<typeof decisionStatusSchema>
+  agentExecutionId?: string | null
+}
+export type UpdateImplementationDecisionInput = {
+  title?: string
+  decisionMarkdown?: string
+  rationaleMarkdown?: string | null
+  stepId?: string | null
+  status?: z.infer<typeof decisionStatusSchema>
+  supersededById?: string | null
+  agentExecutionId?: string | null
+}
+
+export const agentExecutionSchema = z.object({
+  object: z.literal('projects.agent-execution'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  stepId: z.string().nullable(),
+  briefId: z.string().nullable(),
+  parentExecutionId: z.string().nullable(),
+  role: executionRoleSchema,
+  harnessKey: z.string().nullable(),
+  harnessVersion: z.string().nullable(),
+  modelKey: z.string().nullable(),
+  rawModelIdentifier: z.string().nullable(),
+  reasoningEffort: reasoningEffortSchema.nullable(),
+  rawReasoningEffort: z.string().nullable(),
+  status: executionStatusSchema,
+  startedAt: z.number().nullable(),
+  finishedAt: z.number().nullable(),
+  exitCode: z.number().nullable(),
+  terminationReason: z.string().nullable(),
+  reportMarkdown: z.string().nullable(),
+  reportSummary: z.string().nullable(),
+  reportOutcome: reportOutcomeSchema.nullable(),
+  accepted: z.boolean(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AgentExecution = z.infer<typeof agentExecutionSchema>
+export const agentExecutionListSchema = createListSchema(agentExecutionSchema)
+export type AgentExecutionList = z.infer<typeof agentExecutionListSchema>
+export type CreateAgentExecutionInput = {
+  role: z.infer<typeof executionRoleSchema>
+  stepId?: string | null
+  briefId?: string | null
+  parentExecutionId?: string | null
+  harnessKey?: string | null
+  harnessVersion?: string | null
+  modelKey?: string | null
+  rawModelIdentifier?: string | null
+  reasoningEffort?: z.infer<typeof reasoningEffortSchema> | null
+  rawReasoningEffort?: string | null
+  startedAt?: number | null
+}
+export type UpdateAgentExecutionInput = {
+  status?: z.infer<typeof executionStatusSchema>
+  harnessVersion?: string | null
+  rawModelIdentifier?: string | null
+  rawReasoningEffort?: string | null
+  startedAt?: number | null
+  finishedAt?: number | null
+  exitCode?: number | null
+  terminationReason?: string | null
+}
+export type SubmitExecutionReportInput = {
+  reportMarkdown?: string
+  reportSummary?: string
+  reportOutcome?: z.infer<typeof reportOutcomeSchema>
+  status?: z.infer<typeof executionStatusSchema>
+}
+
+export const verificationCheckSchema = z.object({
+  object: z.literal('projects.verification-check'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  stepId: z.string().nullable(),
+  briefId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  name: z.string(),
+  kind: checkKindSchema,
+  level: checkLevelSchema,
+  command: z.string(),
+  status: checkStatusSchema,
+  summary: z.string(),
+  testCount: z.number().nullable(),
+  failureCount: z.number().nullable(),
+  durationMs: z.number().nullable(),
+  externalUrl: z.string().nullable(),
+  verifiedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type VerificationCheck = z.infer<typeof verificationCheckSchema>
+export const verificationCheckListSchema = createListSchema(
+  verificationCheckSchema
+)
+export type VerificationCheckList = z.infer<typeof verificationCheckListSchema>
+export type CreateVerificationCheckInput = {
+  name: string
+  kind: z.infer<typeof checkKindSchema>
+  level?: z.infer<typeof checkLevelSchema>
+  command?: string
+  stepId?: string | null
+  briefId?: string | null
+  executionId?: string | null
+  status?: z.infer<typeof checkStatusSchema>
+  summary?: string
+  testCount?: number | null
+  failureCount?: number | null
+  durationMs?: number | null
+  externalUrl?: string | null
+  verifiedAt?: number | null
+  agentExecutionId?: string | null
+}
+export type UpdateVerificationCheckInput = {
+  name?: string
+  status?: z.infer<typeof checkStatusSchema>
+  summary?: string | null
+  command?: string | null
+  testCount?: number | null
+  failureCount?: number | null
+  durationMs?: number | null
+  externalUrl?: string | null
+  verifiedAt?: number | null
+  agentExecutionId?: string | null
+}
+
+export const acceptanceCriterionSchema = z.object({
+  object: z.literal('projects.acceptance-criterion'),
+  id: z.string(),
+  tenantId: z.string(),
+  issueId: z.string(),
+  description: z.string(),
+  position: z.number(),
+  status: criterionStatusSchema,
+  verifiedAt: z.number().nullable(),
+  verifiedByUserId: z.string().nullable(),
+  verifiedByExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AcceptanceCriterion = z.infer<typeof acceptanceCriterionSchema>
+export const acceptanceCriterionListSchema = createListSchema(
+  acceptanceCriterionSchema
+)
+export type AcceptanceCriterionList = z.infer<
+  typeof acceptanceCriterionListSchema
+>
+export type CreateAcceptanceCriterionInput = {
+  description: string
+  position?: number
+  status?: z.infer<typeof criterionStatusSchema>
+  agentExecutionId?: string | null
+}
+export type UpdateAcceptanceCriterionInput = {
+  description?: string
+  position?: number
+  status?: z.infer<typeof criterionStatusSchema>
+  verifiedByUserId?: string | null
+  verifiedByExecutionId?: string | null
+  agentExecutionId?: string | null
+}
+
+export const deliveryModuleStateSchema = z.object({
+  object: z.literal('projects.delivery-module-state'),
+  module: z.string(),
+  isEnabled: z.boolean(),
+  updatedAt: z.number().nullable(),
+})
+export type DeliveryModuleState = z.infer<typeof deliveryModuleStateSchema>
+
+export const implementationContextSchema = z.object({
+  object: z.literal('projects.implementation-context'),
+  issue: issueSchema,
+  run: implementationRunSchema,
+  steps: z.array(implementationStepSchema),
+  briefs: z.array(implementationBriefSchema),
+  decisions: z.array(implementationDecisionSchema),
+  dependencies: z.array(implementationDependencySchema),
+  criteria: z.array(acceptanceCriterionSchema),
+  checks: z.array(verificationCheckSchema),
+  executions: z.array(agentExecutionSchema),
+  developmentLinks: z.array(developmentLinkSchema),
+  verification: z.object({
+    openChecks: z.array(z.string()),
+    openCriteria: z.array(z.string()),
+    canComplete: z.boolean(),
+  }),
+  markdown: z.string(),
+})
+export type ImplementationContext = z.infer<typeof implementationContextSchema>
+
+export const implementationBriefContextSchema = z.object({
+  object: z.literal('projects.implementation-brief-context'),
+  issue: issueSchema,
+  run: implementationRunSchema,
+  brief: implementationBriefSchema,
+  step: implementationStepSchema.nullable(),
+  decisions: z.array(implementationDecisionSchema),
+  dependencies: z.array(implementationDependencySchema),
+  criteria: z.array(acceptanceCriterionSchema),
+  checks: z.array(verificationCheckSchema),
+  markdown: z.string(),
+})
+export type ImplementationBriefContext = z.infer<
+  typeof implementationBriefContextSchema
+>
+
+export const implementationHandoffSchema = z.object({
+  object: z.literal('projects.implementation-handoff'),
+  issue: issueSchema,
+  run: implementationRunSchema,
+  steps: z.array(implementationStepSchema),
+  briefs: z.array(implementationBriefSchema),
+  decisions: z.array(implementationDecisionSchema),
+  criteria: z.array(acceptanceCriterionSchema),
+  checks: z.array(verificationCheckSchema),
+  markdown: z.string(),
+})
+export type ImplementationHandoff = z.infer<typeof implementationHandoffSchema>
