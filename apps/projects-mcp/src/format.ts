@@ -612,8 +612,10 @@ export function formatAgentExecution(execution: AgentExecution): string {
   const role = execution.role
   const status = execution.status
   const model = execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
+  const route = execution.routeKey ?? execution.rawProfile
+  const via = route ? ` via ${route}` : ''
   const outcome = execution.reportOutcome ? ` (${execution.reportOutcome})` : ''
-  return `${role} [${status}] ${model}${outcome}`
+  return `${role} [${status}] ${model}${via}${outcome}`
 }
 
 export function formatVerificationCheck(check: VerificationCheck): string {

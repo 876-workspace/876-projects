@@ -1884,6 +1884,10 @@ export const agentExecutionCreateSchema = z
     parentExecutionId: deliveryStepIdField('Parent execution, if delegated.'),
     harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
     harnessVersion: deliveryHarnessField('Harness version.'),
+    routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
+    rawProfile: deliveryHarnessField(
+      'Harness profile string, such as muse.'
+    ),
     modelKey: deliveryHarnessField('Catalog model key.'),
     rawModelIdentifier: z
       .string()
@@ -1913,6 +1917,10 @@ export const agentExecutionUpdateSchema = z
       'New execution status.'
     ),
     harnessVersion: deliveryHarnessField('New harness version.'),
+    routeKey: deliveryHarnessField('New catalog route key, or null to clear it.'),
+    rawProfile: deliveryHarnessField(
+      'New harness profile string, or null to clear it.'
+    ),
     rawModelIdentifier: z
       .string()
       .trim()
