@@ -423,7 +423,6 @@ beforeEach(() => {
   projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
   vi.clearAllMocks()
   process.env.BILLING_API_URL = 'http://billing.test'
-  process.env.PROJECTS_API_876_KEY = 'projects-test-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
