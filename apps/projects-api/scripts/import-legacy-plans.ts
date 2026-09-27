@@ -47,6 +47,25 @@ const LEGACY_ISSUE_TITLE = 'Legacy implementation history'
 const LEGACY_LABEL = 'legacy-import'
 const NEEDS_ASSOC_LABEL = 'needs-association'
 const TEXT_EXTS = new Set(['.md', '.markdown', '.txt'])
+const BINARY_EXTS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.avif',
+  '.ico',
+  '.bmp',
+  '.pdf',
+  '.zip',
+  '.tar',
+  '.gz',
+  '.mp4',
+  '.mov',
+  '.woff',
+  '.woff2',
+])
+const EXTRA_OUTSIDE_RUN_REF = 'legacy/extra-outside-files'
 
 const KNOWN_PROJECT_KEYS = new Set([
   'BILL',
@@ -83,6 +102,11 @@ type Counts = {
   legacyReportsAttached: number
   unmatchedLegacyRuns: number
   nonTextSkipped: number
+  extraWikiCreated: number
+  extraWikiSkipped: number
+  outsideWikiCreated: number
+  outsideWikiSkipped: number
+  binarySkipped: number
 }
 
 type RunInfo = {
@@ -609,6 +633,11 @@ async function main(): Promise<void> {
     legacyReportsAttached: 0,
     unmatchedLegacyRuns: 0,
     nonTextSkipped: 0,
+    extraWikiCreated: 0,
+    extraWikiSkipped: 0,
+    outsideWikiCreated: 0,
+    outsideWikiSkipped: 0,
+    binarySkipped: 0,
   }
 
   const runsByDir = new Map<string, RunInfo>()
@@ -1464,6 +1493,288 @@ async function main(): Promise<void> {
           `top report ${base}: execution create failed (${String(e).slice(0, 200)})`
         )
       }
+    }
+  }
+
+  // Backfill uncovered text files as WikiPage kind document (idempotent by slug).
+  // - extra markdown/text inside a run dir -> document linked to that run
+  // - files outside any run dir -> document on the PROJ-241 legacy run
+  // - binary files -> listed with size, never stored
+  const binaryFiles: Array<{ rel: string; size: number }> = []
+  let dryRunExtraWouldCreate = 0
+  let dryRunOutsideWouldCreate = 0
+
+  async function ensureDocumentPage(params: {
+    slug: string
+    title: string
+    body: string
+    issueId: string | null
+    runId: string | null
+    projectKey: string
+    rel: string
+    bucket: 'extra' | 'outside'
+  }): Promise<void> {
+    const existing = await wikiService
+      .retrievePage(organizationId, params.projectKey, params.slug)
+      .catch(() => null)
+    if (existing && !existing.error && existing.data) {
+      if (params.bucket === 'extra') counts.extraWikiSkipped += 1
+      else counts.outsideWikiSkipped += 1
+      return
+    }
+    if (dryRun) {
+      if (params.bucket === 'extra') dryRunExtraWouldCreate += 1
+      else dryRunOutsideWouldCreate += 1
+      return
+    }
+    const created = await wikiService.createPage(
+      organizationId,
+      params.projectKey,
+      {
+        title: params.title.slice(0, 300),
+        body: truncate(params.body, 100000),
+        slug: params.slug,
+        issueId: params.issueId,
+        implementationRunId: params.runId,
+        kind: 'document',
+      }
+    )
+    if (created.error) {
+      const msg = created.error.message ?? String(created.error)
+      if (msg.includes('slug-taken') || msg.includes('taken')) {
+        if (params.bucket === 'extra') counts.extraWikiSkipped += 1
+        else counts.outsideWikiSkipped += 1
+        return
+      }
+      warnings.push(
+        `${params.rel}: document wiki create failed (${params.slug}: ${msg})`
+      )
+      return
+    }
+    if (params.bucket === 'extra') {
+      counts.extraWikiCreated += 1
+      counts.wikiCreated += 1
+    } else {
+      counts.outsideWikiCreated += 1
+      counts.wikiCreated += 1
+    }
+  }
+
+  {
+    const allPlanFiles = await walkFiles(PLANS_ROOT)
+    const allTopFiles = await walkFiles(TOP_REPORTS_ROOT)
+    const allFiles = [...allPlanFiles, ...allTopFiles].sort()
+    const runSet = new Set(runDirs)
+    const findRunDir = (rel: string): string | null => {
+      for (const rd of runSet) {
+        if (rel === rd || rel.startsWith(rd + '/')) return rd
+      }
+      return null
+    }
+
+    let outsideRunId: string | null = null
+    let outsideIssueId: string | null = null
+    const outsideProjectKey = FALLBACK_PROJECT_KEY
+    async function ensureOutsideRun(): Promise<boolean> {
+      if (dryRun) return true
+      const leg = await ensureLegacyIssue()
+      outsideIssueId = leg.id
+      const existing = await deliveryRepo.retrieveRunBySourceRef(
+        TENANT_ID,
+        EXTRA_OUTSIDE_RUN_REF
+      )
+      if (existing) {
+        outsideRunId = existing.id
+        return true
+      }
+      const created = await deliveryRuns.createRun(
+        organizationId,
+        leg.identifier,
+        {
+          title: 'Legacy files outside run dirs',
+          strategy: 'direct',
+          sourceRef: EXTRA_OUTSIDE_RUN_REF,
+        }
+      )
+      if (created.error) {
+        warnings.push(`outside run ensure failed (${created.error.message})`)
+        return false
+      }
+      const row = await deliveryRepo.retrieveRunBySourceRef(
+        TENANT_ID,
+        EXTRA_OUTSIDE_RUN_REF
+      )
+      if (!row) {
+        warnings.push('outside run ensure failed (no row after create)')
+        return false
+      }
+      outsideRunId = row.id
+      const now = toDbUnixSeconds(nowUnixSeconds())
+      await deliveryRepo
+        .updateRun(row.id, {
+          status: 'completed',
+          completedAt: now,
+          updatedAt: now,
+        })
+        .catch(() => null)
+      return true
+    }
+
+    const hasOutsideFiles = allFiles.some((abs) => {
+      const rel = path.relative(REPO_ROOT, abs)
+      if (
+        rel.startsWith(EXCLUDE_PREFIX) ||
+        rel.includes('27-projects-delivery')
+      )
+        return false
+      if (BINARY_EXTS.has(path.extname(abs).toLowerCase())) return false
+      if (findRunDir(rel) !== null) return false
+      if (rel.startsWith('reports/')) {
+        const b = path.basename(abs).toLowerCase()
+        if (b !== 'readme.md' && TEXT_EXTS.has(path.extname(abs).toLowerCase()))
+          return false
+      }
+      return true
+    })
+    if (hasOutsideFiles && !dryRun) {
+      await ensureOutsideRun()
+    } else if (hasOutsideFiles && dryRun) {
+      const leg = await ensureLegacyIssue().catch(() => null)
+      if (leg) outsideIssueId = leg.id
+    }
+
+    for (const abs of allFiles) {
+      const rel = path.relative(REPO_ROOT, abs)
+      if (
+        rel.startsWith(EXCLUDE_PREFIX) ||
+        rel.includes('27-projects-delivery')
+      )
+        continue
+      const ext = path.extname(abs).toLowerCase()
+      if (BINARY_EXTS.has(ext)) {
+        let size = 0
+        try {
+          const st = await fs.stat(abs)
+          size = st.size
+        } catch {
+          size = 0
+        }
+        binaryFiles.push({ rel, size })
+        counts.binarySkipped += 1
+        continue
+      }
+      const rd = findRunDir(rel)
+      if (rd !== null) {
+        const base = path.basename(abs)
+        if (base === 'plan.md' || base === 'HANDOFF.md') continue
+        if (rel.includes('/briefs/')) {
+          if (base.toLowerCase() !== 'readme.md' && TEXT_EXTS.has(ext)) continue
+        } else if (rel.includes('/reports/')) {
+          if (base.toLowerCase() !== 'readme.md' && TEXT_EXTS.has(ext)) continue
+        }
+        let content = ''
+        try {
+          content = await fs.readFile(abs, 'utf8')
+        } catch {
+          let size = 0
+          try {
+            const st = await fs.stat(abs)
+            size = st.size
+          } catch {
+            size = 0
+          }
+          binaryFiles.push({ rel, size })
+          counts.binarySkipped += 1
+          continue
+        }
+        const run = runsByDir.get(rd)
+        if (!run) continue
+        const mapped = mapProject(run.h1, rd, run.planContent)
+        const projectKey = projectByKey.has(mapped.key)
+          ? mapped.key
+          : FALLBACK_PROJECT_KEY
+        let issueId: string | null = null
+        let runId: string | null = null
+        if (!dryRun) {
+          const issue = await resolveIssueForRun(
+            run,
+            mapped.key,
+            mapped.confident
+          )
+          issueId = issue.id.startsWith('dry-run') ? null : issue.id
+          const row = await deliveryRepo.retrieveRunBySourceRef(TENANT_ID, rd)
+          if (!row) {
+            warnings.push(`${rel}: no run row for ${rd}`)
+            continue
+          }
+          runId = row.id
+        } else {
+          const row = await deliveryRepo
+            .retrieveRunBySourceRef(TENANT_ID, rd)
+            .catch(() => null)
+          if (row) runId = row.id
+        }
+        const slug = toSlug(rel).slice(0, 200)
+        const title = `Legacy extra: ${rel}`.slice(0, 300)
+        await ensureDocumentPage({
+          slug,
+          title,
+          body: content,
+          issueId,
+          runId,
+          projectKey,
+          rel,
+          bucket: 'extra',
+        })
+      } else {
+        if (rel.startsWith('reports/')) {
+          const b = path.basename(abs).toLowerCase()
+          if (b !== 'readme.md' && TEXT_EXTS.has(ext)) continue
+        }
+        let content = ''
+        try {
+          content = await fs.readFile(abs, 'utf8')
+        } catch {
+          let size = 0
+          try {
+            const st = await fs.stat(abs)
+            size = st.size
+          } catch {
+            size = 0
+          }
+          binaryFiles.push({ rel, size })
+          counts.binarySkipped += 1
+          continue
+        }
+        if (dryRun && !outsideIssueId) {
+          const leg = await ensureLegacyIssue().catch(() => null)
+          if (leg) outsideIssueId = leg.id
+        }
+        const slug = toSlug(rel).slice(0, 200)
+        const title = `Legacy file: ${rel}`.slice(0, 300)
+        await ensureDocumentPage({
+          slug,
+          title,
+          body: content,
+          issueId: outsideIssueId,
+          runId: outsideRunId,
+          projectKey: outsideProjectKey,
+          rel,
+          bucket: 'outside',
+        })
+      }
+    }
+    binaryFiles.sort((a, b) => a.rel.localeCompare(b.rel))
+    if (binaryFiles.length > 0) {
+      console.log(`BINARY_SKIPPED (${binaryFiles.length}):`)
+      for (const b of binaryFiles) console.log(`- ${b.rel} (${b.size} bytes)`)
+    } else {
+      console.log('BINARY_SKIPPED (0)')
+    }
+    if (dryRun) {
+      console.log(
+        `DRY-RUN extra/outside would create: extra~${dryRunExtraWouldCreate}, outside~${dryRunOutsideWouldCreate}, binary~${binaryFiles.length} (listed, not stored)`
+      )
     }
   }
 

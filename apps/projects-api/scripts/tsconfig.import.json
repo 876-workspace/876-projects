@@ -7,5 +7,9 @@
       "server-only": ["src/test/server-only.ts"]
     }
   },
-  "include": ["./import-legacy-plans.ts", "../src/**/*.ts"]
+  "include": [
+    "./import-legacy-plans.ts",
+    "./audit-legacy-plans.ts",
+    "../src/**/*.ts"
+  ]
 }
