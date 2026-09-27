@@ -7,9 +7,11 @@ import { buildRuntime } from '../runtime'
 import { workflowStateListSchema, workflowStateSchema } from '../types'
 import { createWorkflowStatesResource } from './workflow-states'
 
+import { testCredential } from '../test-credential'
+
 describe('workflow states resource', () => {
   const resource = createWorkflowStatesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

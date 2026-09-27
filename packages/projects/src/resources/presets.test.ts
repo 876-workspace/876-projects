@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { presetListSchema } from '../types'
 import { createPresetsResource } from './presets'
 
+import { testCredential } from '../test-credential'
+
 describe('presets resource', () => {
-  const resource = createPresetsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createPresetsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

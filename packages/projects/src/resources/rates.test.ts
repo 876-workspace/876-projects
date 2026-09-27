@@ -8,8 +8,10 @@ import { buildRuntime } from '../runtime'
 import { deletedSchema, rateListSchema, rateSchema } from '../types'
 import { createRatesResource } from './rates'
 
+import { testCredential } from '../test-credential'
+
 describe('rates resource', () => {
-  const resource = createRatesResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createRatesResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

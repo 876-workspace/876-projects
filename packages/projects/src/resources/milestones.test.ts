@@ -17,9 +17,11 @@ import { buildRuntime } from '../runtime'
 import { deletedSchema } from '../types'
 import { createMilestonesResource } from './milestones'
 
+import { testCredential } from '../test-credential'
+
 describe('milestones resource', () => {
   const resource = createMilestonesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

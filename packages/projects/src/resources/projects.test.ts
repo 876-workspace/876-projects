@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { testCredential } from '../test-credential'
+
 vi.mock('server-only', () => ({}))
 
 import { create876ProjectsClient } from '../client'
@@ -70,7 +72,7 @@ describe('resources — projects', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
   const client = create876ProjectsClient({
     baseUrl: 'http://projects.test',
-    internalKey: 'test-key',
+    credential: testCredential().credential,
     fetch,
   })
 
@@ -107,7 +109,7 @@ describe('resources — projects', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -127,7 +129,7 @@ describe('resources — projects', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify(input),
       }
@@ -156,7 +158,7 @@ describe('resources — projects', () => {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -180,7 +182,7 @@ describe('resources — projects', () => {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -208,7 +210,7 @@ describe('resources — projects', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify(input),
       }
@@ -229,7 +231,7 @@ describe('resources — projects', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -257,7 +259,7 @@ describe('resources — projects', () => {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify(input),
       }
@@ -291,7 +293,7 @@ describe('resources — projects', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -376,7 +378,7 @@ describe('resources — projects', () => {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify({ body: 'Updated body' }),
       }
@@ -398,7 +400,7 @@ describe('resources — projects', () => {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )

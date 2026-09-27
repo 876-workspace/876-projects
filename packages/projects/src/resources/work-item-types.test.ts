@@ -7,9 +7,11 @@ import { buildRuntime } from '../runtime'
 import { workItemTypeListSchema, workItemTypeSchema } from '../types'
 import { createWorkItemTypesResource } from './work-item-types'
 
+import { testCredential } from '../test-credential'
+
 describe('work item types resource', () => {
   const resource = createWorkItemTypesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

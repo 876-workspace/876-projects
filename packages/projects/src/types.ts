@@ -1,3 +1,4 @@
+import type { ServiceCredential } from '@876/core/service-auth/client'
 import { z } from 'zod'
 
 export interface ClientError {
@@ -10,7 +11,8 @@ export type Result<T> =
 
 export interface ClientOptions {
   baseUrl?: string
-  internalKey?: string
+  /** First-party service credential for the `projects` audience. Server-only. */
+  credential: ServiceCredential
   fetch?: typeof fetch
   requestId?: string
 }
@@ -2898,7 +2900,8 @@ export type PortalInvoiceArray = z.infer<typeof portalInvoiceArraySchema>
 
 export interface PortalClientOptions {
   baseUrl?: string
-  internalKey?: string
+  /** First-party service credential for the `projects` audience. Server-only. */
+  credential: ServiceCredential
   actingUserId: string
   fetch?: typeof fetch
   requestId?: string

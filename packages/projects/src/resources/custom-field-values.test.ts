@@ -7,9 +7,11 @@ import { buildRuntime } from '../runtime'
 import { customFieldValueListSchema, deletedSchema } from '../types'
 import { createCustomFieldValuesResource } from './custom-field-values'
 
+import { testCredential } from '../test-credential'
+
 describe('custom field values resource', () => {
   const resource = createCustomFieldValuesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

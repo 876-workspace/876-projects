@@ -12,8 +12,10 @@ import {
 } from '../types'
 import { createCapacityResource } from './capacity'
 
+import { testCredential } from '../test-credential'
+
 describe('capacity resource', () => {
-  const resource = createCapacityResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createCapacityResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

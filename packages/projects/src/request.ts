@@ -38,12 +38,15 @@ function projectsClientError(
   }
 }
 
+const PROJECTS_AUDIENCE = 'projects' as const
+
 export async function request<T>(
   runtime: Runtime,
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  if (!runtime.internalKey)
+  const credential = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
+  if (credential.error)
     return { data: null, error: projectsClientError('projects/not-configured') }
 
   const response = await sendClientRequest(
@@ -52,7 +55,7 @@ export async function request<T>(
       ...init,
       headers: {
         ...init.headers,
-        'x-internal-key': runtime.internalKey,
+        ...credential.data,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
       },
     }

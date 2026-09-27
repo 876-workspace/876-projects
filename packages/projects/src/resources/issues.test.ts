@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { testCredential } from '../test-credential'
+
 vi.mock('server-only', () => ({}))
 
 import { create876ProjectsClient } from '../client'
@@ -110,7 +112,7 @@ describe('resources — issues', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
   const client = create876ProjectsClient({
     baseUrl: 'http://projects.test',
-    internalKey: 'test-key',
+    credential: testCredential().credential,
     fetch,
   })
 
@@ -145,7 +147,7 @@ describe('resources — issues', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -175,7 +177,7 @@ describe('resources — issues', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -204,7 +206,7 @@ describe('resources — issues', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -237,7 +239,7 @@ describe('resources — issues', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -260,7 +262,7 @@ describe('resources — issues', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
       }
     )
@@ -316,7 +318,7 @@ describe('resources — issues', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify(input),
       }
@@ -348,7 +350,7 @@ describe('resources — issues', () => {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-key',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify(input),
       }

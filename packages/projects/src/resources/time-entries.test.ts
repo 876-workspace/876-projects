@@ -14,8 +14,10 @@ import {
 } from '../types'
 import { createTimeEntriesResource } from './time-entries'
 
+import { testCredential } from '../test-credential'
+
 describe('time entries resource', () => {
-  const resource = createTimeEntriesResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createTimeEntriesResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

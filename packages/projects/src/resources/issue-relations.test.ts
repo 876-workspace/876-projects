@@ -12,9 +12,11 @@ import {
 } from '../types'
 import { createIssueRelationsResource } from './issue-relations'
 
+import { testCredential } from '../test-credential'
+
 describe('issue-relations resource', () => {
   const resource = createIssueRelationsResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 
@@ -102,7 +104,7 @@ describe('issue-relations resource', () => {
 
   it('is reachable from the shared client', async () => {
     const { create876ProjectsClient } = await import('../client')
-    const client = create876ProjectsClient({ internalKey: 'key' })
+    const client = create876ProjectsClient({ credential: testCredential().credential })
 
     await client.issueRelations.list('org_1', 'iss_1')
 

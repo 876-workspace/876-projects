@@ -14,10 +14,12 @@ import {
 import { createProjectsResource } from './projects'
 import { createProjectTemplatesResource } from './project-templates'
 
+import { testCredential } from '../test-credential'
+
 describe('project templates resource', () => {
   const requestMock = vi.mocked(request)
   const resource = createProjectTemplatesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
 
   beforeEach(() => requestMock.mockReset())
@@ -164,7 +166,7 @@ describe('project templates resource', () => {
   })
 
   it('clones a project through the projects resource', async () => {
-    const projects = createProjectsResource(buildRuntime({ internalKey: 'key' }))
+    const projects = createProjectsResource(buildRuntime({ credential: testCredential().credential }))
     const input = { name: 'Copy' }
     await projects.clone('org_1', 'prj_1', input)
     expect(requestMock).toHaveBeenCalledWith(
@@ -179,7 +181,7 @@ describe('project templates resource', () => {
   })
 
   it('saves a project as a template', async () => {
-    const projects = createProjectsResource(buildRuntime({ internalKey: 'key' }))
+    const projects = createProjectsResource(buildRuntime({ credential: testCredential().credential }))
     const input = { key: 'src-pack' }
     await projects.saveAsTemplate('org_1', 'prj_1', input)
     expect(requestMock).toHaveBeenCalledWith(

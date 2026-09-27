@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { deletedSchema, layoutListSchema, layoutSchema } from '../types'
 import { createLayoutsResource } from './layouts'
 
+import { testCredential } from '../test-credential'
+
 describe('layouts resource', () => {
-  const resource = createLayoutsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createLayoutsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

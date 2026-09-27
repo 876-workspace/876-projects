@@ -8,8 +8,10 @@ import { buildRuntime } from '../runtime'
 import { calendarSchema } from '../types'
 import { createCalendarResource } from './calendar'
 
+import { testCredential } from '../test-credential'
+
 describe('calendar resource', () => {
-  const resource = createCalendarResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createCalendarResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
