@@ -1,4 +1,4 @@
-import { apiKeys } from './api-keys'
+import { apiCredentials } from './api-credentials'
 import { appMemberships } from './app-memberships'
 import { applicationProvisioningProfiles } from './application-provisioning-profiles'
 import { apps } from './apps'
@@ -39,7 +39,7 @@ import { users } from './users'
 import { widgets } from './widgets'
 
 export const client = {
-  apiKeys,
+  apiCredentials,
   appMemberships,
   applicationProvisioningProfiles,
   apps,
@@ -77,7 +77,7 @@ export const client = {
   widgets,
 }
 
-export { apiKeys } from './api-keys'
+export { apiCredentials } from './api-credentials'
 export { appMemberships } from './app-memberships'
 export { applicationProvisioningProfiles } from './application-provisioning-profiles'
 export { apps } from './apps'

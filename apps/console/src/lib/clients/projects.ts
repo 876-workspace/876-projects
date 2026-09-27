@@ -1,11 +1,13 @@
 import 'server-only'
 
+import { getServiceCredential } from './credential'
+
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
 
 function options(requestId?: string) {
   return {
+    credential: getServiceCredential(),
     baseUrl: process.env.PROJECTS_API_URL,
-    internalKey: process.env.PROJECTS_INTERNAL_KEY!,
     requestId,
   }
 }

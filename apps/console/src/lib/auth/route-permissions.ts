@@ -17,6 +17,7 @@ export const ROUTE_PERMISSIONS = {
   '/requests': 'crm/requests.view',
   '/requests/all': 'console:crm.view-all',
   '/security': 'console:security',
+  '/security/api-credentials': 'console:api-credentials',
   '/storage': 'console:storage',
   '/billing': 'console:billing',
   '/reports': 'console:reports',
