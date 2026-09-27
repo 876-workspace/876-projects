@@ -91,6 +91,7 @@ describe('ROUTE_PERMISSIONS', () => {
       '/requests': 'crm/requests.view',
       '/requests/all': 'console:crm.view-all',
       '/security': 'console:security',
+      '/security/api-credentials': 'console:api-credentials',
       '/storage': 'console:storage',
       '/billing': 'console:billing',
       '/reports': 'console:reports',
@@ -203,6 +204,18 @@ describe('ROUTE_PERMISSIONS', () => {
     expect(readFileSync(layoutFile('/security'), 'utf8')).toContain(
       "ROUTE_PERMISSIONS['/security']"
     )
+  })
+
+  it('gates API credentials behind the super-admin-only permission', () => {
+    expect(ROUTE_PERMISSIONS['/security/api-credentials']).toBe(
+      'console:api-credentials'
+    )
+  })
+
+  it('keeps a permission guard in the API credentials layout', () => {
+    expect(
+      readFileSync(layoutFile('/security/api-credentials'), 'utf8')
+    ).toContain("ROUTE_PERMISSIONS['/security/api-credentials']")
   })
 
   it('keeps a permission guard in the storage layout', () => {
