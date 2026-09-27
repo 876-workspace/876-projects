@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { getServiceCredential } from '@/lib/clients/credential'
+
 import {
   commentSchema,
   visibilityResultSchema,
@@ -32,8 +34,8 @@ function baseUrl(): string {
   )
 }
 
-function internalKey(): string | null {
-  return process.env.PROJECTS_INTERNAL_KEY?.trim() || null
+async function authorizationHeaders() {
+  return getServiceCredential().headersFor('projects')
 }
 
 function subjectPath(orgId: string, subject: VisibilitySubject): string {
@@ -79,8 +81,8 @@ export async function setRecordVisibility(
   subject: VisibilitySubject,
   clientVisible: boolean
 ): Promise<VisibilityOutcome> {
-  const key = internalKey()
-  if (!key)
+  const authorization = await authorizationHeaders()
+  if (authorization.error)
     return {
       data: null,
       error: {
@@ -96,7 +98,7 @@ export async function setRecordVisibility(
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': key,
+        ...authorization.data,
       },
       body: JSON.stringify({ clientVisible }),
     })
@@ -158,8 +160,8 @@ async function getInternal<T>(
   path: string,
   schema: z.ZodType<T>
 ): Promise<{ data: T | null; error: VisibilityError | null }> {
-  const key = internalKey()
-  if (!key)
+  const authorization = await authorizationHeaders()
+  if (authorization.error)
     return {
       data: null,
       error: {
@@ -171,7 +173,7 @@ async function getInternal<T>(
   let response: Response
   try {
     response = await fetch(`${baseUrl()}${path}`, {
-      headers: { 'x-internal-key': key },
+      headers: { ...authorization.data },
     })
   } catch {
     return {

@@ -11,7 +11,7 @@ import { requestUrl } from '@/lib/auth/request-origin'
 
 export const runtime = 'nodejs'
 
-const API_KEY = process.env.PROJECTS_API_876_KEY
+const API_KEY = process.env.API_876_SECRET_KEY
 const DEFAULT_DESTINATION = '/auth/complete'
 
 /**

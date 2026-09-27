@@ -8,12 +8,18 @@ import {
   setRecordVisibility,
 } from '../visibility'
 
+vi.mock('@/lib/clients/credential', () => ({
+  getServiceCredential: () => ({
+    headersFor: async () => ({ data: { 'X-876-Service-Token': 'token_1' }, error: null }),
+  }),
+}))
+
 const fetchMock = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubGlobal('fetch', fetchMock)
-  vi.stubEnv('PROJECTS_INTERNAL_KEY', 'key_1')
+  vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_key')
   vi.stubEnv('PROJECTS_API_URL', 'http://projects-api.test')
 })
 
@@ -120,7 +126,7 @@ describe('setRecordVisibility', () => {
     )
   })
 
-  it('sends the internal key, never a session credential', async () => {
+  it('sends the service token, never a session credential', async () => {
     fetchMock.mockResolvedValue(
       envelope({ object: 'x', id: 'iss_1', clientVisible: true })
     )
@@ -128,7 +134,7 @@ describe('setRecordVisibility', () => {
     await setRecordVisibility('org_1', { kind: 'issue', issueRef: 'PRJ-1' }, true)
 
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
-    expect(headers['x-internal-key']).toBe('key_1')
+    expect(headers['X-876-Service-Token']).toBe('token_1')
   })
 
   it('maps a missing record to 404', async () => {

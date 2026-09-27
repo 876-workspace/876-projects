@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { getServiceCredential } from './credential'
+
 import {
   create876StorageServiceClient,
   type StorageServiceClient,
@@ -10,11 +12,11 @@ let serviceClient: StorageServiceClient | undefined
 function getServiceClient() {
   if (serviceClient) return serviceClient
 
-  const internalKey = process.env.STORAGE_INTERNAL_KEY?.trim()
-  if (!internalKey) throw new Error('STORAGE_INTERNAL_KEY is required')
-
   const baseUrl = process.env.STORAGE_API_URL?.trim() || 'http://localhost:4005'
-  serviceClient = create876StorageServiceClient({ baseUrl, internalKey })
+  serviceClient = create876StorageServiceClient({
+    baseUrl,
+    credential: getServiceCredential(),
+  })
 
   return serviceClient
 }
