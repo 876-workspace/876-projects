@@ -1,0 +1,563 @@
+import type { Request, Response } from 'express'
+
+import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import * as contextService from './delivery.context-service.js'
+import * as executionService from './delivery.execution-service.js'
+import * as planService from './delivery.plan-service.js'
+import {
+  briefParamsSchema,
+  checkParamsSchema,
+  createBriefBodySchema,
+  createCheckBodySchema,
+  createCriterionBodySchema,
+  createDecisionBodySchema,
+  createDependencyBodySchema,
+  createExecutionBodySchema,
+  createRepositoryBodySchema,
+  createRunBodySchema,
+  createStepBodySchema,
+  criteriaIssueParamsSchema,
+  criterionParamsSchema,
+  decisionParamsSchema,
+  dependencyParamsSchema,
+  executionParamsSchema,
+  issueRunsParamsSchema,
+  linkRepositoryBodySchema,
+  organizationParamsSchema,
+  projectRepositoriesParamsSchema,
+  repositoryParamsSchema,
+  repositoryProjectParamsSchema,
+  runIssueParamsSchema,
+  runParamsSchema,
+  stepParamsSchema,
+  submitReportBodySchema,
+  updateBriefBodySchema,
+  updateCheckBodySchema,
+  updateCriterionBodySchema,
+  updateDecisionBodySchema,
+  updateExecutionBodySchema,
+  updateModuleStateBodySchema,
+  updateRepositoryBodySchema,
+  updateRunBodySchema,
+  updateStepBodySchema,
+} from './delivery.schemas.js'
+import * as service from './delivery.service.js'
+
+export async function getModuleState(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getModuleState(params.organizationId)
+  )
+}
+
+export async function setModuleState(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = updateModuleStateBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.setModuleState(params.organizationId, body.isEnabled)
+  )
+}
+
+export async function listRepositories(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listRepositories(params.organizationId),
+    `/v1/organizations/${params.organizationId}/delivery/repositories`
+  )
+}
+
+export async function createRepository(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.createRepository(
+      params.organizationId,
+      createRepositoryBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveRepository(req: Request, res: Response) {
+  const params = repositoryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveRepository(params.organizationId, params.repositoryId)
+  )
+}
+
+export async function updateRepository(req: Request, res: Response) {
+  const params = repositoryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.updateRepository(
+      params.organizationId,
+      params.repositoryId,
+      updateRepositoryBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function deleteRepository(req: Request, res: Response) {
+  const params = repositoryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.deleteRepository(params.organizationId, params.repositoryId)
+  )
+}
+
+export async function listProjectRepositories(req: Request, res: Response) {
+  const params = projectRepositoriesParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listProjectRepositories(
+      params.organizationId,
+      params.projectId
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/projects/${params.projectId}/repositories`
+  )
+}
+
+export async function linkProjectRepository(req: Request, res: Response) {
+  const params = repositoryParamsSchema.parse(req.params)
+  const body = linkRepositoryBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.linkProjectRepository(
+      params.organizationId,
+      params.repositoryId,
+      body.projectId
+    ),
+    201
+  )
+}
+
+export async function unlinkProjectRepository(req: Request, res: Response) {
+  const params = repositoryProjectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.unlinkProjectRepository(
+      params.organizationId,
+      params.repositoryId,
+      params.projectId
+    )
+  )
+}
+
+export async function listRuns(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listRuns(params.organizationId, params.issueRef),
+    `/v1/organizations/${params.organizationId}/delivery/issues/${params.issueRef}/runs`
+  )
+}
+
+export async function createRun(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  const result = await service.createRun(
+    params.organizationId,
+    params.issueRef,
+    createRunBodySchema.parse(req.body)
+  )
+  if (result.error !== null)
+    return sendProjectsResult(res, result)
+  return sendProjectsResult(
+    res,
+    { data: result.data.run, error: null },
+    result.data.created ? 201 : 200
+  )
+}
+
+export async function retrieveRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveRun(params.organizationId, params.runId)
+  )
+}
+
+export async function updateRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.updateRun(
+      params.organizationId,
+      params.runId,
+      updateRunBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function completeRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.completeRun(params.organizationId, params.runId)
+  )
+}
+
+export async function getRunContext(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await contextService.getRunContext(params.organizationId, params.runId)
+  )
+}
+
+export async function getRunHandoff(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await contextService.getRunHandoff(params.organizationId, params.runId)
+  )
+}
+
+export async function listSteps(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listSteps(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/steps`
+  )
+}
+
+export async function createStep(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.createStep(
+      params.organizationId,
+      params.runId,
+      createStepBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveStep(req: Request, res: Response) {
+  const params = stepParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveStep(params.organizationId, params.stepId)
+  )
+}
+
+export async function updateStep(req: Request, res: Response) {
+  const params = stepParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.updateStep(
+      params.organizationId,
+      params.stepId,
+      updateStepBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function deleteStep(req: Request, res: Response) {
+  const params = stepParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.deleteStep(params.organizationId, params.stepId)
+  )
+}
+
+export async function listBriefs(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listBriefs(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/briefs`
+  )
+}
+
+export async function createBrief(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.createBrief(
+      params.organizationId,
+      params.runId,
+      createBriefBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveBrief(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveBrief(params.organizationId, params.briefId)
+  )
+}
+
+export async function updateBrief(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.updateBrief(
+      params.organizationId,
+      params.briefId,
+      updateBriefBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function deleteBrief(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.deleteBrief(params.organizationId, params.briefId)
+  )
+}
+
+export async function getBriefContext(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await contextService.getBriefContext(params.organizationId, params.briefId)
+  )
+}
+
+export async function listDependencies(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listDependencies(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/dependencies`
+  )
+}
+
+export async function createDependency(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.createDependency(
+      params.organizationId,
+      params.runId,
+      createDependencyBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function deleteDependency(req: Request, res: Response) {
+  const params = dependencyParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.deleteDependency(
+      params.organizationId,
+      params.dependencyId
+    )
+  )
+}
+
+export async function listDecisions(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listDecisions(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/decisions`
+  )
+}
+
+export async function createDecision(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.createDecision(
+      params.organizationId,
+      params.runId,
+      createDecisionBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveDecision(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveDecision(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function updateDecision(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.updateDecision(
+      params.organizationId,
+      params.decisionId,
+      updateDecisionBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function listExecutions(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await executionService.listExecutions(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/executions`
+  )
+}
+
+export async function createExecution(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.createExecution(
+      params.organizationId,
+      params.runId,
+      createExecutionBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveExecution(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.retrieveExecution(
+      params.organizationId,
+      params.executionId
+    )
+  )
+}
+
+export async function updateExecution(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.updateExecution(
+      params.organizationId,
+      params.executionId,
+      updateExecutionBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function submitExecutionReport(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.submitExecutionReport(
+      params.organizationId,
+      params.executionId,
+      submitReportBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function acceptExecution(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.acceptExecution(
+      params.organizationId,
+      params.executionId
+    )
+  )
+}
+
+export async function listChecks(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await executionService.listChecks(params.organizationId, params.runId),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verification-checks`
+  )
+}
+
+export async function createCheck(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.createCheck(
+      params.organizationId,
+      params.runId,
+      createCheckBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveCheck(req: Request, res: Response) {
+  const params = checkParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.retrieveCheck(params.organizationId, params.checkId)
+  )
+}
+
+export async function updateCheck(req: Request, res: Response) {
+  const params = checkParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionService.updateCheck(
+      params.organizationId,
+      params.checkId,
+      updateCheckBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function listCriteria(req: Request, res: Response) {
+  const params = criteriaIssueParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listCriteria(params.organizationId, params.issueRef),
+    `/v1/organizations/${params.organizationId}/delivery/issues/${params.issueRef}/acceptance-criteria`
+  )
+}
+
+export async function createCriterion(req: Request, res: Response) {
+  const params = criteriaIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.createCriterion(
+      params.organizationId,
+      params.issueRef,
+      createCriterionBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveCriterion(req: Request, res: Response) {
+  const params = criterionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveCriterion(params.organizationId, params.criterionId)
+  )
+}
+
+export async function updateCriterion(req: Request, res: Response) {
+  const params = criterionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.updateCriterion(
+      params.organizationId,
+      params.criterionId,
+      updateCriterionBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function deleteCriterion(req: Request, res: Response) {
+  const params = criterionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.deleteCriterion(params.organizationId, params.criterionId)
+  )
+}

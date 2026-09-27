@@ -66,6 +66,9 @@ export async function createPage(params: {
   slug: string
   title: string
   parentPageId: string | null
+  issueId: string | null
+  implementationRunId: string | null
+  kind: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<WikiPageRow> {
@@ -78,6 +81,9 @@ export async function updatePage(
   params: {
     title?: string
     parentPageId?: string | null
+    issueId?: string | null
+    implementationRunId?: string | null
+    kind?: string | null
     updatedAt: bigint
   }
 ): Promise<WikiPageRow> {

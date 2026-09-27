@@ -7,6 +7,9 @@ export type WikiPageRow = {
   slug: string
   title: string
   parentPageId: string | null
+  issueId: string | null
+  implementationRunId: string | null
+  kind: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -31,6 +34,9 @@ export type SerializedWikiPage = {
   title: string
   body: string
   parentPageId: string | null
+  issueId: string | null
+  implementationRunId: string | null
+  kind: string | null
   revisionCount: number
   createdAt: number
   updatedAt: number
@@ -66,6 +72,9 @@ export function serializeWikiPage(
     title: row.title,
     body,
     parentPageId: row.parentPageId,
+    issueId: row.issueId,
+    implementationRunId: row.implementationRunId,
+    kind: row.kind,
     revisionCount,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

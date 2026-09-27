@@ -1,5 +1,12 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 
+function toMetadata(value: unknown): Record<string, unknown> | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'object' && !Array.isArray(value))
+    return value as Record<string, unknown>
+  return null
+}
+
 export type DevelopmentLinkRow = {
   id: string
   tenantId: string
@@ -9,6 +16,9 @@ export type DevelopmentLinkRow = {
   label: string | null
   externalId: string
   state: string | null
+  implementationRunId: string | null
+  repositoryId: string | null
+  metadata: Record<string, unknown> | null
   createdAt: bigint | number
   updatedAt: bigint | number
 }
@@ -23,6 +33,9 @@ export type SerializedDevelopmentLink = {
   label: string | null
   externalId: string
   state: string | null
+  implementationRunId: string | null
+  repositoryId: string | null
+  metadata: Record<string, unknown> | null
   createdAt: number
   updatedAt: number
 }
@@ -40,6 +53,9 @@ export function serializeDevelopmentLink(
     label: row.label,
     externalId: row.externalId,
     state: row.state,
+    implementationRunId: row.implementationRunId,
+    repositoryId: row.repositoryId,
+    metadata: toMetadata(row.metadata),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
