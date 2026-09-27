@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 
-import { secretsMatch } from '../../http/internal-auth.js'
 import { getError } from '../../http/errors.js'
+import { authorizeProjectsScope } from '../../http/scoped-auth.js'
 import { toClientError } from '../../http/result.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
@@ -19,6 +19,13 @@ export type PortalContext = {
 
 function unauthorized(res: Response) {
   const error = getError('projects/unauthorized')
+  return res
+    .status(error.httpStatus)
+    .json({ data: null, error: toClientError(error) })
+}
+
+function forbidden(res: Response) {
+  const error = getError('projects/forbidden')
   return res
     .status(error.httpStatus)
     .json({ data: null, error: toClientError(error) })
@@ -42,10 +49,14 @@ export async function requirePortalGrant(
   res: Response,
   next: NextFunction
 ) {
-  const expected = process.env.PROJECTS_INTERNAL_KEY
-  const provided = req.header('x-internal-key')?.trim()
-  if (!expected || !provided || !secretsMatch(provided, expected))
-    return unauthorized(res)
+  const decision = await authorizeProjectsScope(
+    req,
+    'projects.platform.manage'
+  )
+  if (!decision.ok)
+    return decision.reason === 'forbidden'
+      ? forbidden(res)
+      : unauthorized(res)
 
   const portalUserId = req.header('x-user-id')?.trim()
   if (!portalUserId) return unauthorized(res)

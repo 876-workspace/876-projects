@@ -56,7 +56,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -92,7 +92,6 @@ const followerRow = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   activityRepo.listActivity.mockResolvedValue([])
@@ -107,7 +106,7 @@ describe('activity routes', () => {
       'GET',
       `${ORG}/projects/prj_alpha/activity`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -189,7 +188,7 @@ describe('followers routes', () => {
       'GET',
       `${ORG}/followers?subjectType=project&subjectId=prj_alpha`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -201,7 +200,7 @@ describe('followers routes', () => {
       'POST',
       `${ORG}/followers`,
       { subjectType: 'project', subjectId: 'prj_alpha', userId: 'usr_ada' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -213,7 +212,7 @@ describe('followers routes', () => {
       'DELETE',
       `${ORG}/followers?subjectType=project&subjectId=prj_alpha&userId=usr_ada`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)

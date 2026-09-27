@@ -62,7 +62,7 @@ async function requestRaw(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -75,7 +75,6 @@ async function requestRaw(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   service.listTemplates.mockResolvedValue({
     data: { items: [template], hasMore: false, totalCount: 1 },
     error: null,
@@ -118,7 +117,7 @@ describe('templates routes', () => {
       'GET',
       '/v1/organizations/org_1/project-templates',
       undefined,
-      { 'x-internal-key': 'wrong' },
+      { 'x-876-service-token': 'wrong' },
     )
     expect(response.status).toBe(401)
   })

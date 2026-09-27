@@ -364,7 +364,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -389,7 +389,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   delete process.env.DELETION_MODE
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   issueLinksRepo.listRelations.mockResolvedValue([])
   issueLinksRepo.findRelation.mockResolvedValue(null)
   issueLinksRepo.findRelationBetween.mockResolvedValue(null)
@@ -1291,12 +1290,12 @@ describe('issues module', () => {
     })
   })
 
-  it('rejects unauthorized HTTP requests when x-internal-key is missing or invalid', async () => {
+  it('rejects unauthorized HTTP requests when the scoped credential is missing or invalid', async () => {
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_test_1/issues',
       undefined,
-      { 'x-internal-key': 'invalid-key' }
+      { 'x-876-service-token': 'invalid-key' }
     )
 
     expect(response.status).toBe(401)

@@ -13,6 +13,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['src/**/*.{test,spec}.ts'],
+    setupFiles: ['./src/test/setup.ts'],
     // Set here rather than in a setup file: repositories import the database
     // client at module load, which throws when the connection string is
     // missing. Tests mock every repository, so nothing is ever dialed — the

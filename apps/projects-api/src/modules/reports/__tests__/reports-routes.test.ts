@@ -213,7 +213,7 @@ async function requestRaw(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -234,7 +234,6 @@ beforeEach(() => {
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   repository.listCapacities.mockResolvedValue([])
   repository.retrieveCapacity.mockResolvedValue(null)
@@ -338,7 +337,7 @@ describe('reports routes', () => {
       'GET',
       '/v1/organizations/org_rep_1/reports/health',
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
     expect(response.status).toBe(401)
     expect(JSON.parse(response.text).error.code).toBe(
