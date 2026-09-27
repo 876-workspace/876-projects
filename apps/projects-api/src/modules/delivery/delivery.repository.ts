@@ -471,6 +471,8 @@ export async function createExecution(params: {
   role: string
   harnessKey: string | null
   harnessVersion: string | null
+  routeKey: string | null
+  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null
@@ -489,6 +491,8 @@ export async function updateExecution(
   params: {
     status?: string
     harnessVersion?: string | null
+    routeKey?: string | null
+    rawProfile?: string | null
     rawModelIdentifier?: string | null
     rawReasoningEffort?: string | null
     startedAt?: bigint | null

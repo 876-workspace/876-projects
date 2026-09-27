@@ -21,6 +21,7 @@ const { tenantsMod, projectsMod, issuesMod, repository } = vi.hoisted(() => ({
     listDependenciesByRun: vi.fn(),
     createDependency: vi.fn(),
     retrieveExecution: vi.fn(),
+    createExecution: vi.fn(),
     updateExecution: vi.fn(),
   },
 }))
@@ -167,6 +168,8 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     role: 'implementer',
     harnessKey: 'codex-cli',
     harnessVersion: null,
+    routeKey: null,
+    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -362,6 +365,106 @@ describe('executions', () => {
     expect(repository.updateExecution).toHaveBeenCalledWith(
       'agex_1',
       expect.objectContaining({ status: 'running' })
+    )
+  })
+
+  it('stores a catalog route and raw profile on create', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.createExecution.mockResolvedValue(
+      executionRow({ routeKey: 'muse', rawProfile: 'muse' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      routeKey: 'muse',
+      rawProfile: 'muse',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({ routeKey: 'muse', rawProfile: 'muse' })
+    )
+    expect(result.data?.routeKey).toBe('muse')
+    expect(result.data?.rawProfile).toBe('muse')
+  })
+
+  it('rejects a route outside the harness routes', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      routeKey: 'cline-free',
+    })
+    expect(result.error?.code).toBe('projects/invalid-execution-route')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('stores unknown harness and route strings without rejection', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.createExecution.mockResolvedValue(
+      executionRow({
+        harnessKey: 'custom-harness',
+        routeKey: 'custom-route',
+        rawProfile: 'custom-profile',
+      })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'custom-harness',
+      routeKey: 'custom-route',
+      rawProfile: 'custom-profile',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.routeKey).toBe('custom-route')
+    expect(result.data?.rawProfile).toBe('custom-profile')
+  })
+
+  it('rejects a mismatched route on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ harnessKey: 'codex-cli' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      routeKey: 'cline-free',
+    })
+    expect(result.error?.code).toBe('projects/invalid-execution-route')
+    expect(repository.updateExecution).not.toHaveBeenCalled()
+  })
+
+  it('stores an unknown raw route string on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ harnessKey: 'codex-cli' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecution.mockResolvedValue(
+      executionRow({ routeKey: 'future-route', rawProfile: 'p1' })
+    )
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      routeKey: 'future-route',
+      rawProfile: 'p1',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.updateExecution).toHaveBeenCalledWith(
+      'agex_1',
+      expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' })
+    )
+    expect(result.data?.routeKey).toBe('future-route')
+  })
+
+  it('clears the route when nulled on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ harnessKey: 'codex-cli', routeKey: 'muse' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecution.mockResolvedValue(
+      executionRow({ routeKey: null })
+    )
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      routeKey: null,
+    })
+    expect(result.error).toBeNull()
+    expect(repository.updateExecution).toHaveBeenCalledWith(
+      'agex_1',
+      expect.objectContaining({ routeKey: null })
     )
   })
 

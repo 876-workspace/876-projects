@@ -353,6 +353,8 @@ export const createExecutionBodySchema = z.strictObject({
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
   harnessKey: z.string().trim().min(1).max(100).nullable().optional(),
   harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
+  routeKey: z.string().trim().min(1).max(100).nullable().optional(),
+  rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
   modelKey: z.string().trim().min(1).max(100).nullable().optional(),
   rawModelIdentifier: z.string().trim().min(1).max(300).nullable().optional(),
   reasoningEffort: reasoningEffortSchema.nullable().optional(),
@@ -364,6 +366,8 @@ export const updateExecutionBodySchema = z
   .strictObject({
     status: executionStatusSchema.optional(),
     harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
+    routeKey: z.string().trim().min(1).max(100).nullable().optional(),
+    rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
     rawModelIdentifier: z.string().trim().min(1).max(300).nullable().optional(),
     rawReasoningEffort: z.string().trim().min(1).max(100).nullable().optional(),
     startedAt: z.number().int().nullable().optional(),

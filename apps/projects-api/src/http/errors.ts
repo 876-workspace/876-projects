@@ -69,6 +69,10 @@ export const PROJECTS_ERRORS = {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/invalid-execution-route': {
+    message: 'This route is not available for this harness.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/verification-check-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,

@@ -1,3 +1,8 @@
+import {
+  findDeliveryHarness,
+  findDeliveryRoute,
+  isDeliveryRouteForHarness,
+} from '@876/projects/delivery-catalog'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -48,6 +53,17 @@ async function resolveScopedStep(
   if (!step || step.runId !== runId)
     return getError('projects/implementation-step-not-found')
   return null
+}
+
+function invalidExecutionRoute(
+  harnessKey: string | null,
+  routeKey: string | null
+) {
+  if (!harnessKey || !routeKey) return null
+  if (!findDeliveryHarness(harnessKey) || !findDeliveryRoute(routeKey))
+    return null
+  if (isDeliveryRouteForHarness(harnessKey, routeKey)) return null
+  return getError('projects/invalid-execution-route')
 }
 
 async function resolveScopedBrief(
@@ -108,6 +124,11 @@ export async function createExecution(
         error: getError('projects/agent-execution-not-found'),
       }
   }
+  const routeError = invalidExecutionRoute(
+    body.harnessKey ?? null,
+    body.routeKey ?? null
+  )
+  if (routeError !== null) return { data: null, error: routeError }
   const timestamp = now()
   const row = await repository.createExecution({
     id: generateId('agentExecution'),
@@ -119,6 +140,8 @@ export async function createExecution(
     role: body.role,
     harnessKey: body.harnessKey ?? null,
     harnessVersion: body.harnessVersion ?? null,
+    routeKey: body.routeKey ?? null,
+    rawProfile: body.rawProfile ?? null,
     modelKey: body.modelKey ?? null,
     rawModelIdentifier: body.rawModelIdentifier ?? null,
     reasoningEffort: body.reasoningEffort ?? null,
@@ -169,11 +192,20 @@ export async function updateExecution(
   if (immutable !== null) return { data: null, error: immutable }
   const terminal =
     body.status !== undefined && TERMINAL_EXECUTION_STATUSES.has(body.status)
+  const effectiveRouteKey =
+    body.routeKey !== undefined ? body.routeKey : existing.routeKey
+  const routeError = invalidExecutionRoute(
+    existing.harnessKey,
+    effectiveRouteKey
+  )
+  if (routeError !== null) return { data: null, error: routeError }
   const row = await repository.updateExecution(existing.id, {
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.harnessVersion !== undefined
       ? { harnessVersion: body.harnessVersion }
       : {}),
+    ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
+    ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
     ...(body.rawModelIdentifier !== undefined
       ? { rawModelIdentifier: body.rawModelIdentifier }
       : {}),

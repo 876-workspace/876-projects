@@ -111,6 +111,8 @@ export type AgentExecutionRow = {
   role: string
   harnessKey: string | null
   harnessVersion: string | null
+  routeKey: string | null
+  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null
@@ -286,6 +288,8 @@ export type SerializedAgentExecution = {
   role: string
   harnessKey: string | null
   harnessVersion: string | null
+  routeKey: string | null
+  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null
@@ -490,6 +494,8 @@ export function serializeAgentExecution(
     role: row.role,
     harnessKey: row.harnessKey,
     harnessVersion: row.harnessVersion,
+    routeKey: row.routeKey,
+    rawProfile: row.rawProfile,
     modelKey: row.modelKey,
     rawModelIdentifier: row.rawModelIdentifier,
     reasoningEffort: row.reasoningEffort,
