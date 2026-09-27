@@ -21,7 +21,11 @@ export default async function PhaseFieldsPage() {
       <h1 className="876-page-title mb-2">Phase fields</h1>
       {fields.error ? (
         <div className="mb-4">
-          <AppError title="Phase fields could not be loaded" error={fields.error} variant="banner" />
+          <AppError
+            title="Phase fields could not be loaded"
+            error={fields.error}
+            variant="banner"
+          />
         </div>
       ) : null}
       <PhaseCustomFieldSettings fields={fields.data?.data ?? []} />

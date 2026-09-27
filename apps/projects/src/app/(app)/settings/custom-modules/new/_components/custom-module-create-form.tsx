@@ -12,7 +12,15 @@ import { useState, type FormEvent } from 'react'
 import { customModulesClient } from '@/lib/client'
 import { keyFromName } from '@/lib/custom-modules/module-access'
 
-const ICON_OPTIONS = ['forms', 'projects', 'issues', 'labels', 'members', 'reports', 'settings']
+const ICON_OPTIONS = [
+  'forms',
+  'projects',
+  'issues',
+  'labels',
+  'members',
+  'reports',
+  'settings',
+]
 
 export function CustomModuleCreateForm() {
   const router = useRouter()
@@ -62,13 +70,17 @@ export function CustomModuleCreateForm() {
       return
     }
 
-    router.push(`/settings/custom-modules/${encodeURIComponent(result.data.id)}`)
+    router.push(
+      `/settings/custom-modules/${encodeURIComponent(result.data.id)}`
+    )
     router.refresh()
   }
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
-      {error ? <AppError title="Module not created" error={error} variant="banner" /> : null}
+      {error ? (
+        <AppError title="Module not created" error={error} variant="banner" />
+      ) : null}
       <div className="grid gap-5 sm:grid-cols-2">
         <FormRow label="Singular name" htmlFor="module-singular" required>
           <Input
@@ -89,7 +101,11 @@ export function CustomModuleCreateForm() {
         </FormRow>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Key" htmlFor="module-key" hint="Kebab-case, used in URLs and layouts.">
+        <FormRow
+          label="Key"
+          htmlFor="module-key"
+          hint="Kebab-case, used in URLs and layouts."
+        >
           <Input
             id="module-key"
             value={key}
@@ -101,7 +117,9 @@ export function CustomModuleCreateForm() {
           <NativeSelect
             id="module-scope"
             value={scope}
-            onChange={(event) => setScope(event.target.value as 'org' | 'project')}
+            onChange={(event) =>
+              setScope(event.target.value as 'org' | 'project')
+            }
           >
             <NativeSelectOption value="org">Organization</NativeSelectOption>
             <NativeSelectOption value="project">Project</NativeSelectOption>
@@ -110,7 +128,11 @@ export function CustomModuleCreateForm() {
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <FormRow label="Icon" htmlFor="module-icon">
-          <NativeSelect id="module-icon" value={icon} onChange={(event) => setIcon(event.target.value)}>
+          <NativeSelect
+            id="module-icon"
+            value={icon}
+            onChange={(event) => setIcon(event.target.value)}
+          >
             {ICON_OPTIONS.map((option) => (
               <NativeSelectOption key={option} value={option}>
                 {option}

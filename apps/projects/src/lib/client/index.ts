@@ -1,6 +1,7 @@
 import { appMemberships } from './app-memberships'
 import { baselinesClient } from './baselines'
 import { cyclesClient } from './cycles'
+import { deliveryClient } from './delivery'
 import { eventsClient } from './events'
 import { financeClient } from './finance'
 import { automationRulesClient } from './automation'
@@ -53,6 +54,7 @@ export const client = {
   issues: issuesClient,
   phases: phasesClient,
   cycles: cyclesClient,
+  delivery: deliveryClient,
   taskLists: taskListsClient,
   phaseCustomFields: phaseCustomFieldsClient,
   projectCustomFields: projectCustomFieldsClient,

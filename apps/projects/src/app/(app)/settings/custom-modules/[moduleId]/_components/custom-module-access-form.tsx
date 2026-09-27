@@ -16,7 +16,9 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
   const [singularName, setSingularName] = useState(module.singularName)
   const [pluralName, setPluralName] = useState(module.pluralName)
   const [icon, setIcon] = useState(module.icon ?? '')
-  const [roleKeys, setRoleKeys] = useState(module.restrictedToRoleKeys.join('\n'))
+  const [roleKeys, setRoleKeys] = useState(
+    module.restrictedToRoleKeys.join('\n')
+  )
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
   const [saved, setSaved] = useState(false)
@@ -33,9 +35,15 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
       .map((entry) => entry.trim())
       .filter((entry) => entry !== '')
     const result = await customModulesClient.update(module.id, {
-      ...(singularName.trim() !== module.singularName ? { singularName: singularName.trim() } : {}),
-      ...(pluralName.trim() !== module.pluralName ? { pluralName: pluralName.trim() } : {}),
-      ...(icon.trim() !== (module.icon ?? '') ? { icon: icon.trim() === '' ? null : icon.trim() } : {}),
+      ...(singularName.trim() !== module.singularName
+        ? { singularName: singularName.trim() }
+        : {}),
+      ...(pluralName.trim() !== module.pluralName
+        ? { pluralName: pluralName.trim() }
+        : {}),
+      ...(icon.trim() !== (module.icon ?? '')
+        ? { icon: icon.trim() === '' ? null : icon.trim() }
+        : {}),
       restrictedToRoleKeys,
     })
     setPending(false)
@@ -54,8 +62,12 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
-      {error ? <AppError title="Module not updated" error={error} variant="banner" /> : null}
-      {saved ? <p className="text-sm text-emerald-600">Module updated.</p> : null}
+      {error ? (
+        <AppError title="Module not updated" error={error} variant="banner" />
+      ) : null}
+      {saved ? (
+        <p className="text-sm text-emerald-600">Module updated.</p>
+      ) : null}
       <div className="grid gap-5 sm:grid-cols-2">
         <FormRow label="Singular name" htmlFor="module-access-singular">
           <Input
