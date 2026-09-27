@@ -38,6 +38,8 @@ model Project {
   wikiPages WikiPage[]
   clientGrants ClientGrant[]
   attachmentLinks AttachmentLink[]
+  projectRepositories ProjectRepository[]
+  implementationRuns ImplementationRun[]
 
   @@unique([tenantId, key])
   @@unique([tenantId, slug])
