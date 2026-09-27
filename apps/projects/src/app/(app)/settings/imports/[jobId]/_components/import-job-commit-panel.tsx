@@ -43,8 +43,8 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
       <h2 className="text-base font-semibold">Commit</h2>
       {failureCount > 0 ? (
         <p className="text-muted-foreground text-sm">
-          {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors and will
-          be skipped. Committing is idempotent per job and row.
+          {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
+          and will be skipped. Committing is idempotent per job and row.
         </p>
       ) : (
         <p className="text-muted-foreground text-sm">
@@ -56,12 +56,19 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
         <AppError title="Import not committed" error={error} variant="banner" />
       ) : null}
       {committed ? (
-        <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+        <p
+          role="status"
+          className="text-sm text-emerald-600 dark:text-emerald-400"
+        >
           Import committed.
         </p>
       ) : null}
       <div>
-        <Button type="button" disabled={pending || !committable} onClick={() => void onCommit()}>
+        <Button
+          type="button"
+          disabled={pending || !committable}
+          onClick={() => void onCommit()}
+        >
           {pending ? 'Committing…' : 'Commit import'}
         </Button>
       </div>

@@ -1,13 +1,64 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 
+type PrismaDevelopmentLinkRow = {
+  id: string
+  tenantId: string
+  workItemId: string
+  kind: string
+  url: string
+  label: string | null
+  externalId: string
+  state: string | null
+  implementationRunId: string | null
+  repositoryId: string | null
+  metadata: Prisma.JsonValue | null
+  createdAt: bigint
+  updatedAt: bigint
+}
+
+function toMetadataRecord(value: Prisma.JsonValue | null): Record<string, unknown> | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'object' && !Array.isArray(value))
+    return value as Record<string, unknown>
+  return null
+}
+
+function toRow(row: PrismaDevelopmentLinkRow): DevelopmentLinkRow {
+  return { ...row, metadata: toMetadataRecord(row.metadata) }
+}
+
+function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+    return value
+  if (Array.isArray(value)) return value.map(toJsonValue)
+  if (typeof value === 'object') {
+    const converted: Record<string, Prisma.InputJsonValue | null> = {}
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>))
+      converted[key] = toJsonValue(entry)
+    return converted
+  }
+  return null
+}
+
+function toInputJson(
+  value: Record<string, unknown> | null | undefined
+): Prisma.NullableJsonNullValueInput | Prisma.InputJsonValue | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return Prisma.DbNull
+  return toJsonValue(value) ?? Prisma.DbNull
+}
+
 export type CreateDevelopmentLinkParams = Omit<
   DevelopmentLinkRow,
-  'label' | 'externalId' | 'state'
+  'label' | 'externalId' | 'state' | 'metadata'
 > & {
   label: string | null
   externalId: string
   state: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export async function list(
@@ -18,7 +69,7 @@ export async function list(
     where: { tenantId, workItemId },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
-  return rows as DevelopmentLinkRow[]
+  return (rows as PrismaDevelopmentLinkRow[]).map(toRow)
 }
 
 export async function retrieve(
@@ -28,7 +79,8 @@ export async function retrieve(
   const row = await prisma.workItemDevelopmentLink.findFirst({
     where: { id, tenantId },
   })
-  return row as DevelopmentLinkRow | null
+  if (!row) return null
+  return toRow(row as PrismaDevelopmentLinkRow)
 }
 
 export async function upsert(
@@ -42,27 +94,37 @@ export async function upsert(
         externalId: params.externalId,
       },
     },
-    create: params,
+    create: { ...params, metadata: toInputJson(params.metadata) },
     update: {
       url: params.url,
       label: params.label,
       state: params.state,
+      implementationRunId: params.implementationRunId,
+      repositoryId: params.repositoryId,
+      metadata: toInputJson(params.metadata),
       updatedAt: params.updatedAt,
     },
   })
-  return row as DevelopmentLinkRow
+  return toRow(row as PrismaDevelopmentLinkRow)
 }
 
 export async function update(
   tenantId: string,
   id: string,
-  params: { label?: string | null; state?: string | null; updatedAt: bigint }
+  params: {
+    label?: string | null
+    state?: string | null
+    implementationRunId?: string | null
+    repositoryId?: string | null
+    metadata?: Record<string, unknown> | null
+    updatedAt: bigint
+  }
 ): Promise<DevelopmentLinkRow> {
   const row = await prisma.workItemDevelopmentLink.update({
     where: { id },
-    data: params,
+    data: { ...params, metadata: toInputJson(params.metadata) },
   })
-  return row as DevelopmentLinkRow
+  return toRow(row as PrismaDevelopmentLinkRow)
 }
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {

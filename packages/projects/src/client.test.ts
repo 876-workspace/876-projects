@@ -42,6 +42,7 @@ describe('client / runtime', () => {
       'customFields',
       'customModules',
       'cycles',
+      'delivery',
       'developmentLinks',
       'discussions',
       'events',

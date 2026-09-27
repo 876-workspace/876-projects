@@ -18,7 +18,9 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
   const [error, setError] = useState<AppErrorValue | null>(null)
   const [replayedId, setReplayedId] = useState<string | null>(null)
 
-  const replayable = deliveries.filter((delivery) => delivery.status === 'failed')
+  const replayable = deliveries.filter(
+    (delivery) => delivery.status === 'failed'
+  )
   if (replayable.length === 0) return null
 
   async function replay(deliveryId: string) {
@@ -40,12 +42,22 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
   }
 
   return (
-    <section aria-label="Replay failed deliveries" className="flex flex-col gap-2">
+    <section
+      aria-label="Replay failed deliveries"
+      className="flex flex-col gap-2"
+    >
       {error ? (
-        <AppError title="Delivery not replayed" error={error} variant="banner" />
+        <AppError
+          title="Delivery not replayed"
+          error={error}
+          variant="banner"
+        />
       ) : null}
       {replayedId ? (
-        <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+        <p
+          role="status"
+          className="text-sm text-emerald-600 dark:text-emerald-400"
+        >
           Delivery replayed.
         </p>
       ) : null}

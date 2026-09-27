@@ -43,7 +43,11 @@ function putToSignedUrl(
     xhr.open(session.method, session.uploadUrl, true)
 
     for (const [name, value] of Object.entries(session.headers)) {
-      if (session.uploadBody === 'multipart' && /^(content-type|content-length)$/i.test(name)) continue
+      if (
+        session.uploadBody === 'multipart' &&
+        /^(content-type|content-length)$/i.test(name)
+      )
+        continue
       xhr.setRequestHeader(name, value)
     }
 

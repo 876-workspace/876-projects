@@ -16,6 +16,7 @@ import {
   type SerializedWikiPage,
   type SerializedWikiRevision,
   type SerializedWikiTombstone,
+  type WikiPageRow,
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
 
@@ -61,17 +62,7 @@ async function resolvePage(
   return { page: null, error: getError('projects/wiki-page-not-found') }
 }
 
-async function pageDetail(page: {
-  id: string
-  tenantId: string
-  projectId: string
-  slug: string
-  title: string
-  parentPageId: string | null
-  deletedAt: bigint | number | null
-  createdAt: bigint | number
-  updatedAt: bigint | number
-}): Promise<SerializedWikiPage> {
+async function pageDetail(page: WikiPageRow): Promise<SerializedWikiPage> {
   const latest = await repository.latestRevision(page.id)
   const count = await repository.countRevisions(page.id)
   return serializeWikiPage(page, latest?.body ?? '', count)
@@ -167,6 +158,9 @@ export async function createPage(
     slug,
     title: body.title,
     parentPageId: body.parentPageId ?? null,
+    issueId: body.issueId ?? null,
+    implementationRunId: body.implementationRunId ?? null,
+    kind: body.kind ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -271,6 +265,11 @@ export async function updatePage(
     ...(body.parentPageId !== undefined
       ? { parentPageId: body.parentPageId }
       : {}),
+    ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
+    ...(body.implementationRunId !== undefined
+      ? { implementationRunId: body.implementationRunId }
+      : {}),
+    ...(body.kind !== undefined ? { kind: body.kind } : {}),
     updatedAt: timestamp,
   })
 

@@ -21,7 +21,11 @@ export default async function ProjectFieldsPage() {
       <h1 className="876-page-title mb-2">Project fields</h1>
       {fields.error ? (
         <div className="mb-4">
-          <AppError title="Project fields could not be loaded" error={fields.error} variant="banner" />
+          <AppError
+            title="Project fields could not be loaded"
+            error={fields.error}
+            variant="banner"
+          />
         </div>
       ) : null}
       <ProjectCustomFieldSettings fields={fields.data?.data ?? []} />

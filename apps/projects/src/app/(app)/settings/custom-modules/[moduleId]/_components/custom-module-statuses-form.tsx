@@ -55,8 +55,12 @@ export function CustomModuleStatusesForm({
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
-      {error ? <AppError title="Statuses not saved" error={error} variant="banner" /> : null}
-      {saved ? <p className="text-sm text-emerald-600">Statuses saved.</p> : null}
+      {error ? (
+        <AppError title="Statuses not saved" error={error} variant="banner" />
+      ) : null}
+      {saved ? (
+        <p className="text-sm text-emerald-600">Statuses saved.</p>
+      ) : null}
       <StatusEditor
         initial={[...initial]
           .sort((a, b) => a.position - b.position)

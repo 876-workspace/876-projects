@@ -18,9 +18,7 @@ describe('workflow browser clients', () => {
   it('fetches a blueprint by work item type', async () => {
     await workflowsClient.getBlueprint('wit_1')
 
-    expect(mocks.request).toHaveBeenCalledWith(
-      '/api/workflows/wit_1/blueprint'
-    )
+    expect(mocks.request).toHaveBeenCalledWith('/api/workflows/wit_1/blueprint')
   })
 
   it('saves a blueprint with PUT', async () => {
@@ -57,21 +55,17 @@ describe('workflow browser clients', () => {
   it('toggles a rule with PATCH and deletes it with DELETE', async () => {
     await automationRulesClient.update('arl_1', { enabled: false })
 
-    expect(mocks.request).toHaveBeenCalledWith(
-      '/api/automation-rules/arl_1',
-      {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ enabled: false }),
-      }
-    )
+    expect(mocks.request).toHaveBeenCalledWith('/api/automation-rules/arl_1', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    })
 
     await automationRulesClient.remove('arl_1')
 
-    expect(mocks.request).toHaveBeenCalledWith(
-      '/api/automation-rules/arl_1',
-      { method: 'DELETE' }
-    )
+    expect(mocks.request).toHaveBeenCalledWith('/api/automation-rules/arl_1', {
+      method: 'DELETE',
+    })
   })
 
   it('reads runs and dry-runs a rule', async () => {

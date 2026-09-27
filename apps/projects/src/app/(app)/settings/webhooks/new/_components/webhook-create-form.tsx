@@ -37,7 +37,11 @@ export function WebhookCreateForm({ eventOptions }: Props) {
     }
     setPending(true)
     setError(null)
-    const result = await webhookEndpointsClient.create({ url, eventTypes, enabled })
+    const result = await webhookEndpointsClient.create({
+      url,
+      eventTypes,
+      enabled,
+    })
     setPending(false)
     if (result.error || !result.data) {
       setError({

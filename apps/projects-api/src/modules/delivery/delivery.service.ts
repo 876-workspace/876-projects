@@ -1,0 +1,668 @@
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  nowUnixSeconds,
+  nullableToDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import * as issues from '../issues/index.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+import * as repository from './delivery.repository.js'
+import type {
+  CreateCriterionBody,
+  CreateRepositoryBody,
+  CreateRunBody,
+  UpdateCriterionBody,
+  UpdateRepositoryBody,
+  UpdateRunBody,
+} from './delivery.schemas.js'
+import {
+  serializeAcceptanceCriterion,
+  serializeDeliveryModuleState,
+  serializeImplementationRun,
+  serializeProjectRepository,
+  serializeRepository,
+  type ImplementationRunRow,
+  type SerializedAcceptanceCriterion,
+  type SerializedDeliveryModuleState,
+  type SerializedImplementationRun,
+  type SerializedProjectRepository,
+  type SerializedRepository,
+} from './delivery.serializers.js'
+
+export const DELIVERY_MODULE_KEY = 'delivery'
+
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+type TenantRow = { id: string }
+
+async function resolveTenant(
+  organizationId: string
+): Promise<ServiceResult<TenantRow>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  return { data: tenant, error: null }
+}
+
+export async function requireDeliveryEnabled(
+  tenantId: string
+): Promise<ProjectsError | null> {
+  const state = await repository.getModuleState(tenantId, DELIVERY_MODULE_KEY)
+  if (state && !state.isEnabled)
+    return getError('projects/delivery-disabled')
+  return null
+}
+
+export async function resolveEnabledTenant(
+  organizationId: string
+): Promise<ServiceResult<TenantRow>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error !== null) return resolved
+  const disabled = await requireDeliveryEnabled(resolved.data.id)
+  if (disabled !== null) return { data: null, error: disabled }
+  return resolved
+}
+
+export async function resolveRun(
+  tenantId: string,
+  runId: string
+): Promise<ServiceResult<ImplementationRunRow>> {
+  const run = await repository.retrieveRun(tenantId, runId)
+  if (!run)
+    return {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
+  return { data: run, error: null }
+}
+
+export function runIsMutable(run: { status: string }): boolean {
+  return run.status !== 'completed' && run.status !== 'canceled'
+}
+
+export function assertRunMutable(run: { status: string }): ProjectsError | null {
+  if (!runIsMutable(run)) return getError('projects/run-immutable')
+  return null
+}
+
+export async function validateAgentExecution(
+  tenantId: string,
+  runId: string,
+  agentExecutionId: string | null | undefined
+): Promise<ProjectsError | null> {
+  if (agentExecutionId === null || agentExecutionId === undefined) return null
+  const execution = await repository.retrieveExecution(
+    tenantId,
+    agentExecutionId
+  )
+  if (!execution || execution.runId !== runId)
+    return getError('projects/agent-execution-not-found')
+  return null
+}
+
+async function resolveIssue(organizationId: string, issueRef: string) {
+  const result = await issues.retrieve(organizationId, issueRef)
+  return result.error === null ? result.data : null
+}
+
+function now() {
+  return toDbUnixSeconds(nowUnixSeconds())
+}
+
+export async function getModuleState(
+  organizationId: string
+): Promise<ServiceResult<SerializedDeliveryModuleState>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const row = await repository.getModuleState(
+    resolved.data.id,
+    DELIVERY_MODULE_KEY
+  )
+  return {
+    data: serializeDeliveryModuleState(row, DELIVERY_MODULE_KEY),
+    error: null,
+  }
+}
+
+export async function setModuleState(
+  organizationId: string,
+  isEnabled: boolean
+): Promise<ServiceResult<SerializedDeliveryModuleState>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const timestamp = now()
+  const row = await repository.saveModuleState({
+    id: generateId('organizationModule'),
+    tenantId: resolved.data.id,
+    module: DELIVERY_MODULE_KEY,
+    isEnabled,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return {
+    data: serializeDeliveryModuleState(row, DELIVERY_MODULE_KEY),
+    error: null,
+  }
+}
+
+export async function listRepositories(
+  organizationId: string
+): Promise<ServiceResult<SerializedRepository[]>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const rows = await repository.listRepositories(resolved.data.id)
+  return { data: rows.map(serializeRepository), error: null }
+}
+
+export async function createRepository(
+  organizationId: string,
+  body: CreateRepositoryBody
+): Promise<ServiceResult<SerializedRepository>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const timestamp = now()
+  const row = await repository.createRepository({
+    id: generateId('repository'),
+    tenantId: resolved.data.id,
+    name: body.name,
+    url: body.url ?? null,
+    providerKey: body.providerKey ?? null,
+    defaultBranch: body.defaultBranch ?? null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeRepository(row), error: null }
+}
+
+export async function retrieveRepository(
+  organizationId: string,
+  repositoryId: string
+): Promise<ServiceResult<SerializedRepository>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const row = await repository.retrieveRepository(
+    resolved.data.id,
+    repositoryId
+  )
+  if (!row)
+    return { data: null, error: getError('projects/repository-not-found') }
+  return { data: serializeRepository(row), error: null }
+}
+
+export async function updateRepository(
+  organizationId: string,
+  repositoryId: string,
+  body: UpdateRepositoryBody
+): Promise<ServiceResult<SerializedRepository>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const existing = await repository.retrieveRepository(
+    resolved.data.id,
+    repositoryId
+  )
+  if (!existing)
+    return { data: null, error: getError('projects/repository-not-found') }
+  const row = await repository.updateRepository(existing.id, {
+    ...(body.name !== undefined ? { name: body.name } : {}),
+    ...(body.url !== undefined ? { url: body.url } : {}),
+    ...(body.providerKey !== undefined
+      ? { providerKey: body.providerKey }
+      : {}),
+    ...(body.defaultBranch !== undefined
+      ? { defaultBranch: body.defaultBranch }
+      : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeRepository(row), error: null }
+}
+
+export async function deleteRepository(
+  organizationId: string,
+  repositoryId: string
+): Promise<ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const existing = await repository.retrieveRepository(
+    resolved.data.id,
+    repositoryId
+  )
+  if (!existing)
+    return { data: null, error: getError('projects/repository-not-found') }
+  await repository.deleteRepository(existing.id)
+  return {
+    data: { object: 'projects.repository', id: repositoryId, deleted: true },
+    error: null,
+  }
+}
+
+export async function listProjectRepositories(
+  organizationId: string,
+  projectId: string
+): Promise<ServiceResult<SerializedProjectRepository[]>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const project = await projects.resolveProject(resolved.data.id, projectId)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const rows = await repository.listProjectRepositoriesByProject(
+    resolved.data.id,
+    project.id
+  )
+  return { data: rows.map(serializeProjectRepository), error: null }
+}
+
+export async function linkProjectRepository(
+  organizationId: string,
+  repositoryId: string,
+  projectId: string
+): Promise<ServiceResult<SerializedProjectRepository>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const repoRow = await repository.retrieveRepository(
+    resolved.data.id,
+    repositoryId
+  )
+  if (!repoRow)
+    return { data: null, error: getError('projects/repository-not-found') }
+  const project = await projects.resolveProject(resolved.data.id, projectId)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const existing = await repository.retrieveProjectRepository(
+    resolved.data.id,
+    project.id,
+    repoRow.id
+  )
+  if (existing) return { data: serializeProjectRepository(existing), error: null }
+  const timestamp = now()
+  const row = await repository.createProjectRepository({
+    id: generateId('projectRepository'),
+    tenantId: resolved.data.id,
+    projectId: project.id,
+    repositoryId: repoRow.id,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeProjectRepository(row), error: null }
+}
+
+export async function unlinkProjectRepository(
+  organizationId: string,
+  repositoryId: string,
+  projectId: string
+): Promise<
+  ServiceResult<{
+    object: 'projects.project-repository'
+    id: string
+    deleted: true
+  }>
+> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const project = await projects.resolveProject(resolved.data.id, projectId)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const existing = await repository.retrieveProjectRepository(
+    resolved.data.id,
+    project.id,
+    repositoryId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/project-repository-not-found'),
+    }
+  await repository.deleteProjectRepository(existing.id)
+  return {
+    data: {
+      object: 'projects.project-repository',
+      id: existing.id,
+      deleted: true,
+    },
+    error: null,
+  }
+}
+
+export async function listRuns(
+  organizationId: string,
+  issueRef: string
+): Promise<ServiceResult<SerializedImplementationRun[]>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const issue = await resolveIssue(organizationId, issueRef)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const rows = await repository.listRunsByIssue(resolved.data.id, issue.id)
+  return { data: rows.map(serializeImplementationRun), error: null }
+}
+
+export type CreateRunResult = {
+  run: SerializedImplementationRun
+  created: boolean
+}
+
+export async function createRun(
+  organizationId: string,
+  issueRef: string,
+  body: CreateRunBody
+): Promise<ServiceResult<CreateRunResult>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const issue = await resolveIssue(organizationId, issueRef)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  if (body.sourceRef) {
+    const existing = await repository.retrieveRunBySourceRef(
+      resolved.data.id,
+      body.sourceRef
+    )
+    if (existing)
+      return {
+        data: { run: serializeImplementationRun(existing), created: false },
+        error: null,
+      }
+  }
+  const timestamp = now()
+  const row = await repository.createNumberedRun({
+    id: generateId('implementationRun'),
+    tenantId: resolved.data.id,
+    issueId: issue.id,
+    projectId: issue.projectId,
+    title: body.title,
+    strategy: body.strategy ?? 'direct',
+    baseBranch: body.baseBranch ?? null,
+    workingBranch: body.workingBranch ?? null,
+    targets: body.targets ?? [],
+    sourceRef: body.sourceRef ?? null,
+    createdByUserId: body.createdByUserId ?? null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return {
+    data: { run: serializeImplementationRun(row), created: true },
+    error: null,
+  }
+}
+
+export async function retrieveRun(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<SerializedImplementationRun>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  return { data: serializeImplementationRun(run.data), error: null }
+}
+
+export async function updateRun(
+  organizationId: string,
+  runId: string,
+  body: UpdateRunBody
+): Promise<ServiceResult<SerializedImplementationRun>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  if (body.status !== undefined && body.status !== run.data.status) {
+    if (body.status === 'completed')
+      return {
+        data: null,
+        error: getError('projects/completion-blocked', {
+          description: 'Complete a run through the completion endpoint.',
+        }),
+      }
+  }
+  const attribution = await validateAgentExecution(
+    resolved.data.id,
+    run.data.id,
+    body.agentExecutionId
+  )
+  if (attribution !== null) return { data: null, error: attribution }
+  const row = await repository.updateRun(run.data.id, {
+    ...(body.title !== undefined ? { title: body.title } : {}),
+    ...(body.status !== undefined ? { status: body.status } : {}),
+    ...(body.strategy !== undefined ? { strategy: body.strategy } : {}),
+    ...(body.baseBranch !== undefined ? { baseBranch: body.baseBranch } : {}),
+    ...(body.workingBranch !== undefined
+      ? { workingBranch: body.workingBranch }
+      : {}),
+    ...(body.targets !== undefined ? { targets: body.targets } : {}),
+    ...(body.startedAt !== undefined
+      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+      : {}),
+    ...(body.completedAt !== undefined
+      ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
+      : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeImplementationRun(row), error: null }
+}
+
+export type CompletionBlocker =
+  | { kind: 'checks'; ids: string[] }
+  | { kind: 'criteria'; ids: string[] }
+
+export async function completeRun(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<SerializedImplementationRun>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  if (!runIsMutable(run.data))
+    return { data: null, error: getError('projects/run-immutable') }
+
+  const blockers: CompletionBlocker[] = []
+  const checks = await repository.listChecksByRun(
+    resolved.data.id,
+    run.data.id
+  )
+  const openChecks = checks.filter(
+    (check) => check.status === 'pending' || check.status === 'failed'
+  )
+  if (openChecks.length > 0)
+    blockers.push({ kind: 'checks', ids: openChecks.map((check) => check.id) })
+
+  const criteria = await repository.listCriteriaByIssue(
+    resolved.data.id,
+    run.data.issueId
+  )
+  const openCriteria = criteria.filter(
+    (criterion) =>
+      criterion.status !== 'passed' && criterion.status !== 'waived'
+  )
+  if (openCriteria.length > 0)
+    blockers.push({
+      kind: 'criteria',
+      ids: openCriteria.map((criterion) => criterion.id),
+    })
+
+  if (blockers.length > 0)
+    return {
+      data: null,
+      error: getError('projects/completion-blocked', {
+        description: blockers
+          .map((blocker) => `${blocker.kind}: ${blocker.ids.join(', ')}`)
+          .join('; '),
+      }),
+    }
+
+  const timestamp = now()
+  const row = await repository.updateRun(run.data.id, {
+    status: 'completed',
+    completedAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeImplementationRun(row), error: null }
+}
+
+export async function listCriteria(
+  organizationId: string,
+  issueRef: string
+): Promise<ServiceResult<SerializedAcceptanceCriterion[]>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const issue = await resolveIssue(organizationId, issueRef)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const rows = await repository.listCriteriaByIssue(resolved.data.id, issue.id)
+  return { data: rows.map(serializeAcceptanceCriterion), error: null }
+}
+
+export async function createCriterion(
+  organizationId: string,
+  issueRef: string,
+  body: CreateCriterionBody
+): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const issue = await resolveIssue(organizationId, issueRef)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const timestamp = now()
+  const existing = await repository.listCriteriaByIssue(
+    resolved.data.id,
+    issue.id
+  )
+  const row = await repository.createCriterion({
+    id: generateId('acceptanceCriterion'),
+    tenantId: resolved.data.id,
+    issueId: issue.id,
+    description: body.description,
+    position: body.position ?? existing.length,
+    status: body.status ?? 'pending',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeAcceptanceCriterion(row), error: null }
+}
+
+export async function retrieveCriterion(
+  organizationId: string,
+  criterionId: string
+): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const row = await repository.retrieveCriterion(
+    resolved.data.id,
+    criterionId
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/acceptance-criterion-not-found'),
+    }
+  return { data: serializeAcceptanceCriterion(row), error: null }
+}
+
+export async function updateCriterion(
+  organizationId: string,
+  criterionId: string,
+  body: UpdateCriterionBody
+): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const existing = await repository.retrieveCriterion(
+    resolved.data.id,
+    criterionId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/acceptance-criterion-not-found'),
+    }
+  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+    const execution = await repository.retrieveExecution(
+      resolved.data.id,
+      body.agentExecutionId
+    )
+    if (!execution)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+    const executionRun = await repository.retrieveRun(
+      resolved.data.id,
+      execution.runId
+    )
+    if (!executionRun || executionRun.issueId !== existing.issueId)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  if (body.verifiedByExecutionId !== null && body.verifiedByExecutionId !== undefined) {
+    const execution = await repository.retrieveExecution(
+      resolved.data.id,
+      body.verifiedByExecutionId
+    )
+    if (!execution)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+    const executionRun = await repository.retrieveRun(
+      resolved.data.id,
+      execution.runId
+    )
+    if (!executionRun || executionRun.issueId !== existing.issueId)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  const marksVerified =
+    body.status === 'passed' || body.status === 'failed' || body.status === 'waived'
+  const row = await repository.updateCriterion(existing.id, {
+    ...(body.description !== undefined
+      ? { description: body.description }
+      : {}),
+    ...(body.position !== undefined ? { position: body.position } : {}),
+    ...(body.status !== undefined ? { status: body.status } : {}),
+    ...(marksVerified && body.status !== existing.status
+      ? { verifiedAt: toDbUnixSeconds(nowUnixSeconds()) }
+      : {}),
+    ...(body.verifiedByUserId !== undefined
+      ? { verifiedByUserId: body.verifiedByUserId }
+      : {}),
+    ...(body.verifiedByExecutionId !== undefined
+      ? { verifiedByExecutionId: body.verifiedByExecutionId }
+      : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeAcceptanceCriterion(row), error: null }
+}
+
+export async function deleteCriterion(
+  organizationId: string,
+  criterionId: string
+): Promise<
+  ServiceResult<{
+    object: 'projects.acceptance-criterion'
+    id: string
+    deleted: true
+  }>
+> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const existing = await repository.retrieveCriterion(
+    resolved.data.id,
+    criterionId
+  )
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/acceptance-criterion-not-found'),
+    }
+  await repository.deleteCriterion(existing.id)
+  return {
+    data: {
+      object: 'projects.acceptance-criterion',
+      id: criterionId,
+      deleted: true,
+    },
+    error: null,
+  }
+}
+

@@ -51,9 +51,7 @@ describe('AutomationRuleForm', () => {
         name: 'Notify on done',
         trigger: 'work-item.created',
         projectId: null,
-        actions: [
-          { type: 'notify', userId: '', title: '' },
-        ],
+        actions: [{ type: 'notify', userId: '', title: '' }],
       })
     )
     expect(await screen.findByText('Create rule')).toBeInTheDocument()

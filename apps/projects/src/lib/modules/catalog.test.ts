@@ -24,6 +24,7 @@ describe('Projects surface catalog', () => {
       'projects',
       'issues',
       'reports',
+      'delivery',
     ])
   })
 
@@ -53,6 +54,7 @@ describe('Projects surface catalog', () => {
       'comments',
       'labels',
       'members',
+      'delivery',
       'settings',
     ])
   })

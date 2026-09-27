@@ -24,13 +24,18 @@ export default async function DashboardSettingsPage() {
       <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
       <h1 className="876-page-title mb-2">Dashboard</h1>
       <p className="text-muted-foreground mb-6 text-sm">
-        Add, remove, and reorder the custom-module widgets shown on the home dashboard.
+        Add, remove, and reorder the custom-module widgets shown on the home
+        dashboard.
       </p>
-      {modules.error ?? widgets.error ? (
+      {(modules.error ?? widgets.error) ? (
         <div className="mb-4">
           <AppError
             title="Dashboard settings could not be loaded"
-            error={(modules.error ?? widgets.error) as NonNullable<typeof modules.error>}
+            error={
+              (modules.error ?? widgets.error) as NonNullable<
+                typeof modules.error
+              >
+            }
             variant="banner"
           />
         </div>

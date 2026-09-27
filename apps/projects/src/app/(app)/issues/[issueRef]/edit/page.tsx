@@ -28,7 +28,10 @@ export default async function EditIssuePage({ params }: Props) {
       <ResourceToolbar title={`Edit ${decodedIssueRef.toUpperCase()}`} />
       <Suspense
         fallback={
-          <div className="876-card h-96 max-w-2xl animate-pulse" aria-hidden="true" />
+          <div
+            className="876-card h-96 max-w-2xl animate-pulse"
+            aria-hidden="true"
+          />
         }
       >
         <EditIssueData issueRef={decodedIssueRef} />

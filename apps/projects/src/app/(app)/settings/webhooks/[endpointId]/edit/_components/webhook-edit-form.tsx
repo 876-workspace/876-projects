@@ -93,10 +93,17 @@ export function WebhookEditForm({
     <div className="flex flex-col gap-8">
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {error ? (
-          <AppError title="Endpoint not updated" error={error} variant="banner" />
+          <AppError
+            title="Endpoint not updated"
+            error={error}
+            variant="banner"
+          />
         ) : null}
         {saved ? (
-          <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+          <p
+            role="status"
+            className="text-sm text-emerald-600 dark:text-emerald-400"
+          >
             Endpoint saved.
           </p>
         ) : null}
@@ -110,7 +117,10 @@ export function WebhookEditForm({
             autoComplete="off"
           />
         </div>
-        <WebhookEventPicker options={eventOptions} defaultSelected={initialEventTypes} />
+        <WebhookEventPicker
+          options={eventOptions}
+          defaultSelected={initialEventTypes}
+        />
         <div className="flex items-center gap-2">
           <Checkbox
             id="webhook-edit-enabled"
@@ -134,8 +144,8 @@ export function WebhookEditForm({
       <section aria-label="Rotate secret" className="flex flex-col gap-3">
         <h2 className="text-base font-semibold">Signing secret</h2>
         <p className="text-muted-foreground text-sm">
-          Rotation replaces the signing secret immediately. The new value is shown
-          once — update the receiver before rotating.
+          Rotation replaces the signing secret immediately. The new value is
+          shown once — update the receiver before rotating.
         </p>
         <div>
           <Button
@@ -147,7 +157,9 @@ export function WebhookEditForm({
             {pending ? 'Rotating…' : 'Rotate secret'}
           </Button>
         </div>
-        {rotatedSecret !== null ? <OneTimeSecret secret={rotatedSecret} /> : null}
+        {rotatedSecret !== null ? (
+          <OneTimeSecret secret={rotatedSecret} />
+        ) : null}
       </section>
     </div>
   )

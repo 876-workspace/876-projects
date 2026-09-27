@@ -63,9 +63,12 @@ export const customModulesClient = {
     })
   },
   remove(moduleId: string) {
-    return request<{ object: string; id: string; deleted: true }>(modulePath(moduleId), {
-      method: 'DELETE',
-    })
+    return request<{ object: string; id: string; deleted: true }>(
+      modulePath(moduleId),
+      {
+        method: 'DELETE',
+      }
+    )
   },
 }
 
@@ -118,7 +121,11 @@ export const customModuleFieldsClient = {
 export const customModuleStatusesClient = {
   create(
     moduleId: string,
-    params: { key: string; label: string; category: 'open' | 'in-progress' | 'done' }
+    params: {
+      key: string
+      label: string
+      category: 'open' | 'in-progress' | 'done'
+    }
   ) {
     return request<CustomModuleStatus>(`${modulePath(moduleId)}/statuses`, {
       method: 'POST',
@@ -128,7 +135,11 @@ export const customModuleStatusesClient = {
   },
   replace(
     moduleId: string,
-    statuses: { key: string; label: string; category: 'open' | 'in-progress' | 'done' }[]
+    statuses: {
+      key: string
+      label: string
+      category: 'open' | 'in-progress' | 'done'
+    }[]
   ) {
     return request<CustomModuleStatus[]>(`${modulePath(moduleId)}/statuses`, {
       method: 'PUT',
@@ -151,7 +162,10 @@ export const customRecordsClient = {
       projectId?: string | null
       title: string
       statusKey?: string
-      fields?: { key: string; value: string | number | boolean | string[] | null }[]
+      fields?: {
+        key: string
+        value: string | number | boolean | string[] | null
+      }[]
     }
   ) {
     return request<CustomRecord>(`${modulePath(moduleId)}/records`, {
@@ -167,7 +181,10 @@ export const customRecordsClient = {
       projectId?: string | null
       title?: string
       statusKey?: string
-      fields?: { key: string; value: string | number | boolean | string[] | null }[]
+      fields?: {
+        key: string
+        value: string | number | boolean | string[] | null
+      }[]
     }
   ) {
     return request<CustomRecord>(
@@ -191,7 +208,11 @@ export const customModuleLinksClient = {
   create(
     moduleId: string,
     recordId: string,
-    params: { targetType: 'record' | 'work-item' | 'project' | 'phase'; targetId: string; relation: string }
+    params: {
+      targetType: 'record' | 'work-item' | 'project' | 'phase'
+      targetId: string
+      relation: string
+    }
   ) {
     return request<CustomModuleLink>(
       `${modulePath(moduleId)}/records/${encodeURIComponent(recordId)}/links`,
@@ -236,11 +257,14 @@ export const dashboardWidgetsClient = {
       position?: number
     }
   ) {
-    return request<DashboardWidget>(`/api/dashboard-widgets/${encodeURIComponent(widgetId)}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(params),
-    })
+    return request<DashboardWidget>(
+      `/api/dashboard-widgets/${encodeURIComponent(widgetId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(params),
+      }
+    )
   },
   remove(widgetId: string) {
     return request<{ object: string; id: string; deleted: true }>(

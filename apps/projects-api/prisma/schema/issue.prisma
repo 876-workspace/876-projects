@@ -52,6 +52,8 @@ model Issue {
   projectEventLinks ProjectEventLink[]
   timeEntries TimeEntry[]
   developmentLinks WorkItemDevelopmentLink[]
+  implementationRuns ImplementationRun[]
+  acceptanceCriteria IssueAcceptanceCriterion[]
 
   @@unique([tenantId, identifier])
   @@unique([projectId, number])

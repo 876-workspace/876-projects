@@ -1,0 +1,269 @@
+model Repository {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  name         String
+  url          String?
+  providerKey  String? @map("provider_key")
+  defaultBranch String? @map("default_branch")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projectLinks ProjectRepository[]
+  developmentLinks WorkItemDevelopmentLink[]
+
+  @@index([tenantId, name])
+  @@map("projects_repositories")
+}
+
+model ProjectRepository {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  projectId    String @map("project_id")
+  repositoryId String @map("repository_id")
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, repositoryId])
+  @@index([tenantId, projectId])
+  @@map("projects_project_repositories")
+}
+
+model ImplementationRun {
+  id              String   @id
+  tenantId        String   @map("tenant_id")
+  issueId         String   @map("issue_id")
+  projectId       String   @map("project_id")
+  number          Int
+  title           String
+  status          String   @default("proposed")
+  strategy        String   @default("direct")
+  baseBranch      String?  @map("base_branch")
+  workingBranch   String?  @map("working_branch")
+  targets         String[]
+  startedAt       BigInt?  @map("started_at")
+  completedAt     BigInt?  @map("completed_at")
+  createdByUserId String?  @map("created_by_user_id")
+  sourceRef       String?  @map("source_ref")
+  createdAt       BigInt   @map("created_at")
+  updatedAt       BigInt   @map("updated_at")
+
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue        Issue                   @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  project      Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  steps        ImplementationStep[]
+  briefs       ImplementationBrief[]
+  dependencies ImplementationDependency[]
+  decisions    ImplementationDecision[]
+  executions   AgentExecution[]
+  checks       VerificationCheck[]
+
+  @@unique([issueId, number])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, issueId])
+  @@index([tenantId, projectId])
+  @@map("projects_implementation_runs")
+}
+
+model ImplementationStep {
+  id                  String @id
+  tenantId            String @map("tenant_id")
+  runId               String @map("run_id")
+  key                 String
+  title               String
+  descriptionMarkdown String @default("") @map("description_markdown")
+  status              String @default("planned")
+  position            Int    @default(0)
+  createdAt           BigInt @map("created_at")
+  updatedAt           BigInt @map("updated_at")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run        ImplementationRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  briefs     ImplementationBrief[]
+  decisions  ImplementationDecision[]
+  executions AgentExecution[]
+  checks     VerificationCheck[]
+
+  @@unique([runId, key])
+  @@index([tenantId, runId])
+  @@map("projects_implementation_steps")
+}
+
+model ImplementationBrief {
+  id                    String   @id
+  tenantId              String   @map("tenant_id")
+  runId                 String   @map("run_id")
+  stepId                String?  @map("step_id")
+  key                   String
+  title                 String
+  bodyMarkdown          String   @map("body_markdown")
+  status                String   @default("draft")
+  scopePaths            String[] @map("scope_paths")
+  forbiddenPaths        String[] @map("forbidden_paths")
+  recommendedCapability String?  @map("recommended_capability")
+  position              Int      @default(0)
+  createdAt             BigInt   @map("created_at")
+  updatedAt             BigInt   @map("updated_at")
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run        ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step       ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  executions AgentExecution[]
+  checks     VerificationCheck[]
+
+  @@unique([runId, key])
+  @@index([tenantId, runId])
+  @@map("projects_implementation_briefs")
+}
+
+model ImplementationDependency {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  runId     String @map("run_id")
+  fromType  String @map("from_type")
+  fromId    String @map("from_id")
+  toType    String @map("to_type")
+  toId      String @map("to_id")
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run    ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, fromType, fromId, toType, toId])
+  @@index([tenantId, runId])
+  @@map("projects_implementation_dependencies")
+}
+
+model ImplementationDecision {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  runId             String  @map("run_id")
+  stepId            String? @map("step_id")
+  title             String
+  decisionMarkdown  String  @map("decision_markdown")
+  rationaleMarkdown String  @default("") @map("rationale_markdown")
+  status            String  @default("proposed")
+  supersededById    String? @map("superseded_by_id")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          ImplementationRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step         ImplementationStep?  @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  supersededBy ImplementationDecision? @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes   ImplementationDecision[] @relation("DecisionSupersede")
+
+  @@index([tenantId, runId])
+  @@map("projects_implementation_decisions")
+}
+
+model AgentExecution {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  runId                String  @map("run_id")
+  stepId               String? @map("step_id")
+  briefId              String? @map("brief_id")
+  parentExecutionId    String? @map("parent_execution_id")
+  role                 String
+  harnessKey           String? @map("harness_key")
+  harnessVersion       String? @map("harness_version")
+  routeKey             String? @map("route_key")
+  rawProfile           String? @map("raw_profile")
+  modelKey             String? @map("model_key")
+  rawModelIdentifier   String? @map("raw_model_identifier")
+  reasoningEffort      String? @map("reasoning_effort")
+  rawReasoningEffort   String? @map("raw_reasoning_effort")
+  status               String  @default("queued")
+  startedAt            BigInt? @map("started_at")
+  finishedAt           BigInt? @map("finished_at")
+  exitCode             Int?    @map("exit_code")
+  terminationReason    String? @map("termination_reason")
+  reportMarkdown       String? @map("report_markdown")
+  reportSummary        String? @map("report_summary")
+  reportOutcome        String? @map("report_outcome")
+  accepted             Boolean @default(false)
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run      ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step     ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  brief    ImplementationBrief? @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  parent   AgentExecution?    @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
+  children AgentExecution[]   @relation("ExecutionTree")
+  checks   VerificationCheck[]
+
+  @@index([tenantId, runId])
+  @@index([tenantId, briefId])
+  @@map("projects_agent_executions")
+}
+
+model VerificationCheck {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  runId       String  @map("run_id")
+  stepId      String? @map("step_id")
+  briefId     String? @map("brief_id")
+  executionId String? @map("execution_id")
+  name        String
+  kind        String
+  level       String  @default("worker")
+  command     String  @default("")
+  status      String  @default("pending")
+  summary     String  @default("")
+  testCount   Int?    @map("test_count")
+  failureCount Int?   @map("failure_count")
+  durationMs  Int?    @map("duration_ms")
+  externalUrl String? @map("external_url")
+  verifiedAt  BigInt? @map("verified_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run       ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step      ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  brief     ImplementationBrief? @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  execution AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, runId])
+  @@map("projects_verification_checks")
+}
+
+model IssueAcceptanceCriterion {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  issueId               String  @map("issue_id")
+  description           String
+  position              Int     @default(0)
+  status                String  @default("pending")
+  verifiedAt            BigInt? @map("verified_at")
+  verifiedByUserId      String? @map("verified_by_user_id")
+  verifiedByExecutionId String? @map("verified_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, issueId])
+  @@map("projects_acceptance_criteria")
+}
+
+model OrganizationModule {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  module    String
+  isEnabled Boolean @default(true) @map("is_enabled")
+  createdAt BigInt  @map("created_at")
+  updatedAt BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, module])
+  @@index([tenantId])
+  @@map("projects_organization_modules")
+}

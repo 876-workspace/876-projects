@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 38 tools', async () => {
+  it('builds server with instructions and registers all 79 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,9 +31,17 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(43)
+    expect(toolsRes.tools.length).toBe(79)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
+      'acceptance_criteria_create',
+      'acceptance_criteria_delete',
+      'acceptance_criteria_get',
+      'acceptance_criteria_list',
+      'acceptance_criteria_update',
       'activity_list',
+      'agent_execution_create',
+      'agent_execution_report',
+      'agent_execution_update',
       'capture_create',
       'capture_promote',
       'captures_list',
@@ -42,6 +50,28 @@ describe('server', () => {
       'custom_records_list',
       'cycle_get',
       'cycles_list',
+      'implementation_brief_context',
+      'implementation_briefs_create',
+      'implementation_briefs_delete',
+      'implementation_briefs_get',
+      'implementation_briefs_list',
+      'implementation_briefs_update',
+      'implementation_context',
+      'implementation_decisions_create',
+      'implementation_decisions_get',
+      'implementation_decisions_list',
+      'implementation_decisions_update',
+      'implementation_handoff',
+      'implementation_runs_complete',
+      'implementation_runs_create',
+      'implementation_runs_get',
+      'implementation_runs_list',
+      'implementation_runs_update',
+      'implementation_steps_create',
+      'implementation_steps_delete',
+      'implementation_steps_get',
+      'implementation_steps_list',
+      'implementation_steps_update',
       'issue_brief',
       'issue_comment',
       'issue_comments',
@@ -66,12 +96,18 @@ describe('server', () => {
       'report_time',
       'report_work',
       'report_workload',
+      'repositories_create',
+      'repositories_get',
+      'repositories_list',
+      'repositories_update',
       'task_lists_list',
       'template_get',
       'templates_list',
       'time_entries_list',
       'time_entry_create',
       'time_summary',
+      'verification_check_create',
+      'verification_check_update',
       'wiki_page_get',
       'work_item_types_list',
       'workflow_states_list',
@@ -127,6 +163,21 @@ describe('server', () => {
       'custom_record_get',
       'activity_list',
       'wiki_page_get',
+      'repositories_list',
+      'repositories_get',
+      'implementation_runs_list',
+      'implementation_runs_get',
+      'implementation_context',
+      'implementation_handoff',
+      'implementation_steps_list',
+      'implementation_steps_get',
+      'implementation_briefs_list',
+      'implementation_briefs_get',
+      'implementation_brief_context',
+      'implementation_decisions_list',
+      'implementation_decisions_get',
+      'acceptance_criteria_list',
+      'acceptance_criteria_get',
     ]
 
     for (const name of readOnlyTools) {
@@ -154,6 +205,14 @@ describe('server', () => {
       'capture_promote',
       'issue_development_link',
       'time_entry_create',
+      'repositories_create',
+      'implementation_runs_create',
+      'implementation_steps_create',
+      'implementation_briefs_create',
+      'implementation_decisions_create',
+      'agent_execution_create',
+      'verification_check_create',
+      'acceptance_criteria_create',
     ]
     for (const name of creationTools) {
       const tool = toolMap.get(name)
@@ -173,7 +232,23 @@ describe('server', () => {
       )
     }
 
-    const updateTools = ['project_update', 'issue_update']
+    const updateTools = [
+      'project_update',
+      'issue_update',
+      'repositories_update',
+      'implementation_runs_update',
+      'implementation_runs_complete',
+      'implementation_steps_update',
+      'implementation_steps_delete',
+      'implementation_briefs_update',
+      'implementation_briefs_delete',
+      'implementation_decisions_update',
+      'agent_execution_update',
+      'agent_execution_report',
+      'verification_check_update',
+      'acceptance_criteria_update',
+      'acceptance_criteria_delete',
+    ]
     for (const name of updateTools) {
       const tool = toolMap.get(name)
       expect(tool, `tool ${name} should exist`).toBeDefined()
@@ -207,8 +282,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(43)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(43)
+    expect(toolsRes.tools.length).toBe(79)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(79)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

@@ -49,6 +49,9 @@ export const projects = {
   get issues() {
     return getServiceClient().issues
   },
+  get delivery() {
+    return getServiceClient().delivery
+  },
   get issueRelations() {
     return getServiceClient().issueRelations
   },

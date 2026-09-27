@@ -37,6 +37,66 @@ export const PROJECTS_ERRORS = {
     message: 'The development link could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/repository-not-found': {
+    message: 'The repository could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/project-repository-not-found': {
+    message: 'That repository is not linked to this project.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-run-not-found': {
+    message: 'The implementation run could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-step-not-found': {
+    message: 'The implementation step could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-brief-not-found': {
+    message: 'The implementation brief could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-dependency-not-found': {
+    message: 'The implementation dependency could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-decision-not-found': {
+    message: 'The implementation decision could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/agent-execution-not-found': {
+    message: 'The agent execution could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/invalid-execution-route': {
+    message: 'This route is not available for this harness.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/verification-check-not-found': {
+    message: 'The verification check could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/acceptance-criterion-not-found': {
+    message: 'The acceptance criterion could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/dependency-cycle': {
+    message: 'This dependency would create a planning cycle.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/run-immutable': {
+    message: 'This run is closed and can no longer be changed.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/completion-blocked': {
+    message: 'This run cannot be completed yet.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/delivery-disabled': {
+    message: 'The delivery module is disabled for this organization.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/label-not-found': {
     message: 'The label could not be found.',
     httpStatus: 404 as HttpStatusCode,

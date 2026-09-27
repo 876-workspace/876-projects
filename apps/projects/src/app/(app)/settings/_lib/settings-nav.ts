@@ -134,6 +134,12 @@ export const SETTINGS_GROUPS: SettingsHubGroup[] = [
         href: '/settings/integrations',
       },
       {
+        label: 'Delivery',
+        icon: 'automation',
+        availability: 'available',
+        href: '/settings/delivery',
+      },
+      {
         label: 'Webhooks',
         icon: 'automation',
         availability: 'available',
