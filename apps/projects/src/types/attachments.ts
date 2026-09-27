@@ -31,8 +31,9 @@ export type AttachmentUploadSession = {
   sessionId: string
   fileId: string
   uploadUrl: string
+  uploadBody: 'raw' | 'multipart'
   method: 'PUT'
-  headers: { 'Content-Type': string; 'Content-Length': string }
+  headers: Record<string, string>
   expiresAt: number
 }
 

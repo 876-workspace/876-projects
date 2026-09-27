@@ -53,6 +53,7 @@ export async function POST(request: Request) {
         sessionId: session.id,
         fileId: session.file_id,
         uploadUrl: session.upload_url,
+        uploadBody: session.upload_body,
         method: session.method,
         headers: session.headers,
         expiresAt: session.expires_at,
