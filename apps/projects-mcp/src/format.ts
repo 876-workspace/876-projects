@@ -1,12 +1,23 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
 import type {
+  AcceptanceCriterion,
+  AcceptanceCriterionList,
+  AgentExecution,
   BudgetVarianceReport,
   Comment,
   CustomModule,
   CustomRecord,
   Cycle,
   HealthReport,
+  ImplementationBrief,
+  ImplementationBriefList,
+  ImplementationDecision,
+  ImplementationDecisionList,
+  ImplementationRun,
+  ImplementationRunList,
+  ImplementationStep,
+  ImplementationStepList,
   Issue,
   IssueEventList,
   IssueList,
@@ -16,10 +27,13 @@ import type {
   Project,
   ProjectList,
   ProjectTemplate,
+  Repository,
+  RepositoryList,
   TaskList,
   Tenant,
   TimeEntry,
   TimeReport,
+  VerificationCheck,
   TimeSummary,
   WorkloadReport,
   WorkReport,
@@ -536,4 +550,85 @@ export function toolError(
     isError: true,
     content: [{ type: 'text', text: `Error [${code}]: ${publicMessage}` }],
   }
+}
+
+export function formatRepository(repository: Repository): string {
+  const url = repository.url ? ` (${repository.url})` : ''
+  return `${repository.name}${url}`
+}
+
+export function formatRepositoryList(list: RepositoryList): string {
+  if (list.data.length === 0) return '0 repositories found.'
+  return list.data.map(formatRepository).join('\n')
+}
+
+export function formatImplementationRun(run: ImplementationRun): string {
+  return `#${run.number} ${run.title} [${run.status}] (${run.strategy})`
+}
+
+export function formatImplementationRunList(
+  list: ImplementationRunList
+): string {
+  if (list.data.length === 0) return '0 implementation runs found.'
+  return list.data.map(formatImplementationRun).join('\n')
+}
+
+export function formatImplementationStep(step: ImplementationStep): string {
+  return `[${step.status}] ${step.key} — ${step.title}`
+}
+
+export function formatImplementationStepList(
+  list: ImplementationStepList
+): string {
+  if (list.data.length === 0) return '0 implementation steps found.'
+  return list.data.map(formatImplementationStep).join('\n')
+}
+
+export function formatImplementationBrief(brief: ImplementationBrief): string {
+  return `[${brief.status}] ${brief.key} — ${brief.title}`
+}
+
+export function formatImplementationBriefList(
+  list: ImplementationBriefList
+): string {
+  if (list.data.length === 0) return '0 implementation briefs found.'
+  return list.data.map(formatImplementationBrief).join('\n')
+}
+
+export function formatImplementationDecision(
+  decision: ImplementationDecision
+): string {
+  return `[${decision.status}] ${decision.title}`
+}
+
+export function formatImplementationDecisionList(
+  list: ImplementationDecisionList
+): string {
+  if (list.data.length === 0) return '0 implementation decisions found.'
+  return list.data.map(formatImplementationDecision).join('\n')
+}
+
+export function formatAgentExecution(execution: AgentExecution): string {
+  const role = execution.role
+  const status = execution.status
+  const model = execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
+  const outcome = execution.reportOutcome ? ` (${execution.reportOutcome})` : ''
+  return `${role} [${status}] ${model}${outcome}`
+}
+
+export function formatVerificationCheck(check: VerificationCheck): string {
+  return `[${check.status}] ${check.kind}/${check.level} ${check.name}`
+}
+
+export function formatAcceptanceCriterion(
+  criterion: AcceptanceCriterion
+): string {
+  return `[${criterion.status}] ${criterion.description}`
+}
+
+export function formatAcceptanceCriterionList(
+  list: AcceptanceCriterionList
+): string {
+  if (list.data.length === 0) return '0 acceptance criteria found.'
+  return list.data.map(formatAcceptanceCriterion).join('\n')
 }
