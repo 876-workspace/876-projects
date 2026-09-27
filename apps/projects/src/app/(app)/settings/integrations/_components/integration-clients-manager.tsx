@@ -37,7 +37,10 @@ export function IntegrationClientsManager({ clients }: Props) {
   }
 
   return (
-    <section aria-label="Revoke integration clients" className="flex flex-col gap-2">
+    <section
+      aria-label="Revoke integration clients"
+      className="flex flex-col gap-2"
+    >
       {error ? (
         <AppError title="Client not revoked" error={error} variant="banner" />
       ) : null}

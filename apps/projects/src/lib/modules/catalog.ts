@@ -49,6 +49,10 @@ export const PROJECTS_SURFACES: readonly ProjectsSurface[] = [
     available: false,
   },
   {
+    ...PROJECTS_MODULES.delivery,
+    available: true,
+  },
+  {
     key: 'settings',
     label: 'Settings',
     description: 'Workspace configuration.',

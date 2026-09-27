@@ -42,7 +42,8 @@ export function BlueprintForm({
     let transitions: Blueprint['transitions'] = []
     try {
       const parsed: unknown = JSON.parse(String(raw ?? '[]'))
-      if (Array.isArray(parsed)) transitions = parsed as Blueprint['transitions']
+      if (Array.isArray(parsed))
+        transitions = parsed as Blueprint['transitions']
     } catch {
       setError({
         code: 'projects/invalid-blueprint',
@@ -80,7 +81,10 @@ export function BlueprintForm({
         />
       ) : null}
       {saved ? (
-        <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">
+        <p
+          role="status"
+          className="text-sm text-emerald-600 dark:text-emerald-400"
+        >
           Blueprint saved.
         </p>
       ) : null}

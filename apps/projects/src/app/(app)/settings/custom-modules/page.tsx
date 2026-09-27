@@ -27,7 +27,8 @@ export default async function CustomModulesPage() {
       ])
       return {
         fieldCount: fields.data?.data.length ?? 0,
-        recordCount: records.data?.total_count ?? records.data?.data.length ?? 0,
+        recordCount:
+          records.data?.total_count ?? records.data?.data.length ?? 0,
       }
     })
   )

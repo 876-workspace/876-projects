@@ -38,8 +38,15 @@ export const timeClient = {
   deleteEntry(timeEntryId: string) {
     return request<Deleted>(entryRoot(timeEntryId), { method: 'DELETE' })
   },
-  startTimer(params: { projectId: string; issueId?: string; note?: string | null }) {
-    return request<TimerStartResult>('/api/timer/start', jsonInit('POST', params))
+  startTimer(params: {
+    projectId: string
+    issueId?: string
+    note?: string | null
+  }) {
+    return request<TimerStartResult>(
+      '/api/timer/start',
+      jsonInit('POST', params)
+    )
   },
   stopTimer() {
     return request<TimeEntry>('/api/timer/stop', jsonInit('POST'))
@@ -47,14 +54,24 @@ export const timeClient = {
   discardTimer() {
     return request<Deleted>('/api/timer/discard', jsonInit('POST'))
   },
-  createTimesheet(params: { periodStart: number; periodEnd: number; note?: string | null }) {
+  createTimesheet(params: {
+    periodStart: number
+    periodEnd: number
+    note?: string | null
+  }) {
     return request<Timesheet>('/api/timesheets', jsonInit('POST', params))
   },
   submitTimesheet(timesheetId: string) {
-    return request<Timesheet>(timesheetAction(timesheetId, 'submit'), jsonInit('POST'))
+    return request<Timesheet>(
+      timesheetAction(timesheetId, 'submit'),
+      jsonInit('POST')
+    )
   },
   recallTimesheet(timesheetId: string) {
-    return request<Timesheet>(timesheetAction(timesheetId, 'recall'), jsonInit('POST'))
+    return request<Timesheet>(
+      timesheetAction(timesheetId, 'recall'),
+      jsonInit('POST')
+    )
   },
   approveTimesheet(timesheetId: string, note?: string | null) {
     return request<Timesheet>(
@@ -63,6 +80,9 @@ export const timeClient = {
     )
   },
   rejectTimesheet(timesheetId: string, note: string) {
-    return request<Timesheet>(timesheetAction(timesheetId, 'reject'), jsonInit('POST', { note }))
+    return request<Timesheet>(
+      timesheetAction(timesheetId, 'reject'),
+      jsonInit('POST', { note })
+    )
   },
 }

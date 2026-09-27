@@ -59,6 +59,9 @@ export async function create(
     label: body.label ?? null,
     externalId: body.externalId ?? body.url,
     state: body.state ?? null,
+    implementationRunId: body.implementationRunId ?? null,
+    repositoryId: body.repositoryId ?? null,
+    metadata: body.metadata ?? null,
     createdAt: now,
     updatedAt: now,
   })
@@ -81,6 +84,13 @@ export async function update(
   const row = await repository.update(resolved.tenant.id, id, {
     ...(body.label !== undefined ? { label: body.label } : {}),
     ...(body.state !== undefined ? { state: body.state } : {}),
+    ...(body.implementationRunId !== undefined
+      ? { implementationRunId: body.implementationRunId }
+      : {}),
+    ...(body.repositoryId !== undefined
+      ? { repositoryId: body.repositoryId }
+      : {}),
+    ...(body.metadata !== undefined ? { metadata: body.metadata } : {}),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
   return { data: serializeDevelopmentLink(row), error: null }

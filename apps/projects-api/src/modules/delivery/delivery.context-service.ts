@@ -1,0 +1,449 @@
+import {
+  formatImplementationBrief,
+  formatImplementationHandoff,
+} from '@876/projects/delivery-brief'
+import { getError } from '../../http/errors.js'
+import * as developmentLinks from '../development-links/index.js'
+import * as issues from '../issues/index.js'
+import * as tenants from '../tenants/index.js'
+import * as repository from './delivery.repository.js'
+import {
+  requireDeliveryEnabled,
+  resolveRun,
+  type ServiceResult,
+} from './delivery.service.js'
+import {
+  serializeAcceptanceCriterion,
+  serializeAgentExecution,
+  serializeImplementationBrief,
+  serializeImplementationDecision,
+  serializeImplementationDependency,
+  serializeImplementationStep,
+  serializeImplementationRun,
+  serializeVerificationCheck,
+  type SerializedAcceptanceCriterion,
+  type SerializedAgentExecution,
+  type SerializedImplementationBrief,
+  type SerializedImplementationDecision,
+  type SerializedImplementationDependency,
+  type SerializedImplementationRun,
+  type SerializedImplementationStep,
+  type SerializedVerificationCheck,
+} from './delivery.serializers.js'
+import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
+import type { SerializedIssue } from '../issues/issues.serializers.js'
+
+export type RunContextPayload = {
+  object: 'projects.implementation-context'
+  issue: SerializedIssue
+  run: SerializedImplementationRun
+  steps: SerializedImplementationStep[]
+  briefs: SerializedImplementationBrief[]
+  decisions: SerializedImplementationDecision[]
+  dependencies: SerializedImplementationDependency[]
+  criteria: SerializedAcceptanceCriterion[]
+  checks: SerializedVerificationCheck[]
+  executions: SerializedAgentExecution[]
+  developmentLinks: SerializedDevelopmentLink[]
+  verification: {
+    openChecks: string[]
+    openCriteria: string[]
+    canComplete: boolean
+  }
+  markdown: string
+}
+
+export type BriefContextPayload = {
+  object: 'projects.implementation-brief-context'
+  issue: SerializedIssue
+  run: SerializedImplementationRun
+  brief: SerializedImplementationBrief
+  step: SerializedImplementationStep | null
+  decisions: SerializedImplementationDecision[]
+  dependencies: SerializedImplementationDependency[]
+  criteria: SerializedAcceptanceCriterion[]
+  checks: SerializedVerificationCheck[]
+  markdown: string
+}
+
+export type RunHandoffPayload = {
+  object: 'projects.implementation-handoff'
+  issue: SerializedIssue
+  run: SerializedImplementationRun
+  steps: SerializedImplementationStep[]
+  briefs: SerializedImplementationBrief[]
+  decisions: SerializedImplementationDecision[]
+  criteria: SerializedAcceptanceCriterion[]
+  checks: SerializedVerificationCheck[]
+  markdown: string
+}
+
+async function resolveEnabledRunContext(organizationId: string, runId: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { tenant: null, error: getError('projects/tenant-not-found') }
+  const disabled = await requireDeliveryEnabled(tenant.id)
+  if (disabled !== null) return { tenant: null, error: disabled }
+  const run = await resolveRun(tenant.id, runId)
+  if (run.error !== null) return { tenant: null, error: run.error }
+  const issueResult = await issues.retrieve(organizationId, run.data.issueId)
+  if (issueResult.error !== null)
+    return { tenant: null, error: getError('projects/issue-not-found') }
+  return { tenant, run: run.data, issue: issueResult.data, error: null }
+}
+
+function toBriefInput(brief: SerializedImplementationBrief) {
+  return {
+    id: brief.id,
+    key: brief.key,
+    title: brief.title,
+    bodyMarkdown: brief.bodyMarkdown,
+    status: brief.status,
+    stepId: brief.stepId,
+    scopePaths: brief.scopePaths,
+    forbiddenPaths: brief.forbiddenPaths,
+    recommendedCapability: brief.recommendedCapability,
+    position: brief.position,
+  }
+}
+
+export async function getRunContext(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<RunContextPayload>> {
+  const resolved = await resolveEnabledRunContext(organizationId, runId)
+  if (resolved.error !== null)
+    return { data: null, error: resolved.error }
+  const { tenant, run, issue } = resolved
+  if (!tenant || !run || !issue)
+    return { data: null, error: getError('projects/implementation-run-not-found') }
+
+  const [steps, briefs, decisions, dependencies, criteria, checks, executions, links] =
+    await Promise.all([
+      repository.listStepsByRun(tenant.id, run.id),
+      repository.listBriefsByRun(tenant.id, run.id),
+      repository.listDecisionsByRun(tenant.id, run.id),
+      repository.listDependenciesByRun(tenant.id, run.id),
+      repository.listCriteriaByIssue(tenant.id, run.issueId),
+      repository.listChecksByRun(tenant.id, run.id),
+      repository.listExecutionsByRun(tenant.id, run.id),
+      developmentLinks.list(organizationId, run.issueId),
+    ])
+
+  const serializedSteps = steps.map(serializeImplementationStep)
+  const serializedBriefs = briefs.map(serializeImplementationBrief)
+  const serializedDecisions = decisions.map(serializeImplementationDecision)
+  const serializedDependencies = dependencies.map(
+    serializeImplementationDependency
+  )
+  const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
+  const serializedChecks = checks.map(serializeVerificationCheck)
+  const serializedExecutions = executions.map(serializeAgentExecution)
+  const serializedLinks =
+    links.error === null ? links.data : []
+
+  const openChecks = serializedChecks
+    .filter((check) => check.status === 'pending' || check.status === 'failed')
+    .map((check) => check.id)
+  const openCriteria = serializedCriteria
+    .filter(
+      (criterion) =>
+        criterion.status !== 'passed' && criterion.status !== 'waived'
+    )
+    .map((criterion) => criterion.id)
+
+  const markdown = formatImplementationBrief({
+    issue: {
+      identifier: issue.identifier,
+      title: issue.title,
+      description: issue.description,
+    },
+    run: {
+      number: run.number,
+      title: run.title,
+      status: run.status,
+      strategy: run.strategy,
+      baseBranch: run.baseBranch,
+      workingBranch: run.workingBranch,
+      targets: run.targets,
+    },
+    steps: serializedSteps.map((step) => ({
+      id: step.id,
+      key: step.key,
+      title: step.title,
+      descriptionMarkdown: step.descriptionMarkdown,
+      status: step.status,
+      position: step.position,
+    })),
+    briefs: serializedBriefs.map(toBriefInput),
+    decisions: serializedDecisions.map((decision) => ({
+      title: decision.title,
+      decisionMarkdown: decision.decisionMarkdown,
+      rationaleMarkdown: decision.rationaleMarkdown,
+      status: decision.status,
+    })),
+    dependencies: serializedDependencies.map((dependency) => ({
+      fromType: dependency.fromType,
+      fromId: dependency.fromId,
+      toType: dependency.toType,
+      toId: dependency.toId,
+    })),
+    criteria: serializedCriteria.map((criterion) => ({
+      description: criterion.description,
+      status: criterion.status,
+      position: criterion.position,
+    })),
+    checks: serializedChecks.map((check) => ({
+      name: check.name,
+      kind: check.kind,
+      level: check.level,
+      status: check.status,
+      summary: check.summary,
+    })),
+    developmentLinks: serializedLinks.map((link) => ({
+      kind: link.kind,
+      url: link.url,
+      label: link.label,
+      state: link.state,
+    })),
+  })
+
+  return {
+    data: {
+      object: 'projects.implementation-context',
+      issue,
+      run: serializeImplementationRun(run),
+      steps: serializedSteps,
+      briefs: serializedBriefs,
+      decisions: serializedDecisions,
+      dependencies: serializedDependencies,
+      criteria: serializedCriteria,
+      checks: serializedChecks,
+      executions: serializedExecutions,
+      developmentLinks: serializedLinks,
+      verification: {
+        openChecks,
+        openCriteria,
+        canComplete: openChecks.length === 0 && openCriteria.length === 0,
+      },
+      markdown,
+    },
+    error: null,
+  }
+}
+
+export async function getBriefContext(
+  organizationId: string,
+  briefId: string
+): Promise<ServiceResult<BriefContextPayload>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  const disabled = await requireDeliveryEnabled(tenant.id)
+  if (disabled !== null) return { data: null, error: disabled }
+  const briefRow = await repository.retrieveBrief(tenant.id, briefId)
+  if (!briefRow)
+    return {
+      data: null,
+      error: getError('projects/implementation-brief-not-found'),
+    }
+  const run = await resolveRun(tenant.id, briefRow.runId)
+  if (run.error !== null) return run
+  const issueResult = await issues.retrieve(organizationId, run.data.issueId)
+  if (issueResult.error !== null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  const issue = issueResult.data
+
+  const [steps, briefs, decisions, dependencies, criteria, checks] =
+    await Promise.all([
+      repository.listStepsByRun(tenant.id, run.data.id),
+      repository.listBriefsByRun(tenant.id, run.data.id),
+      repository.listDecisionsByRun(tenant.id, run.data.id),
+      repository.listDependenciesByRun(tenant.id, run.data.id),
+      repository.listCriteriaByIssue(tenant.id, run.data.issueId),
+      repository.listChecksByRun(tenant.id, run.data.id),
+    ])
+
+  const serializedBrief = serializeImplementationBrief(briefRow)
+  const serializedSteps = steps.map(serializeImplementationStep)
+  const serializedBriefs = briefs.map(serializeImplementationBrief)
+  const serializedDecisions = decisions.map(serializeImplementationDecision)
+  const serializedDependencies = dependencies.map(
+    serializeImplementationDependency
+  )
+  const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
+  const briefChecks = checks
+    .map(serializeVerificationCheck)
+    .filter(
+      (check) => check.briefId === briefRow.id || check.briefId === null
+    )
+  const step =
+    serializedBrief.stepId === null
+      ? null
+      : (serializedSteps.find((candidate) => candidate.id === serializedBrief.stepId) ?? null)
+
+  const markdown = formatImplementationBrief({
+    issue: {
+      identifier: issue.identifier,
+      title: issue.title,
+      description: issue.description,
+    },
+    run: {
+      number: run.data.number,
+      title: run.data.title,
+      status: run.data.status,
+      strategy: run.data.strategy,
+      baseBranch: run.data.baseBranch,
+      workingBranch: run.data.workingBranch,
+      targets: run.data.targets,
+    },
+    steps: serializedSteps.map((candidate) => ({
+      id: candidate.id,
+      key: candidate.key,
+      title: candidate.title,
+      descriptionMarkdown: candidate.descriptionMarkdown,
+      status: candidate.status,
+      position: candidate.position,
+    })),
+    briefs: serializedBriefs.map(toBriefInput),
+    focusBriefId: serializedBrief.id,
+    decisions: serializedDecisions.map((decision) => ({
+      title: decision.title,
+      decisionMarkdown: decision.decisionMarkdown,
+      rationaleMarkdown: decision.rationaleMarkdown,
+      status: decision.status,
+    })),
+    dependencies: serializedDependencies.map((dependency) => ({
+      fromType: dependency.fromType,
+      fromId: dependency.fromId,
+      toType: dependency.toType,
+      toId: dependency.toId,
+    })),
+    criteria: serializedCriteria.map((criterion) => ({
+      description: criterion.description,
+      status: criterion.status,
+      position: criterion.position,
+    })),
+    checks: briefChecks.map((check) => ({
+      name: check.name,
+      kind: check.kind,
+      level: check.level,
+      status: check.status,
+      summary: check.summary,
+    })),
+  })
+
+  return {
+    data: {
+      object: 'projects.implementation-brief-context',
+      issue,
+      run: serializeImplementationRun(run.data),
+      brief: serializedBrief,
+      step,
+      decisions: serializedDecisions,
+      dependencies: serializedDependencies,
+      criteria: serializedCriteria,
+      checks: briefChecks,
+      markdown,
+    },
+    error: null,
+  }
+}
+
+export async function getRunHandoff(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<RunHandoffPayload>> {
+  const resolved = await resolveEnabledRunContext(organizationId, runId)
+  if (resolved.error !== null)
+    return { data: null, error: resolved.error }
+  const { tenant, run, issue } = resolved
+  if (!tenant || !run || !issue)
+    return { data: null, error: getError('projects/implementation-run-not-found') }
+
+  const [steps, briefs, decisions, criteria, checks] = await Promise.all([
+    repository.listStepsByRun(tenant.id, run.id),
+    repository.listBriefsByRun(tenant.id, run.id),
+    repository.listDecisionsByRun(tenant.id, run.id),
+    repository.listCriteriaByIssue(tenant.id, run.issueId),
+    repository.listChecksByRun(tenant.id, run.id),
+  ])
+
+  const serializedSteps = steps.map(serializeImplementationStep)
+  const serializedBriefs = briefs.map(serializeImplementationBrief)
+  const serializedDecisions = decisions.map(serializeImplementationDecision)
+  const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
+  const serializedChecks = checks.map(serializeVerificationCheck)
+
+  const openBriefs = serializedBriefs
+    .filter(
+      (brief) =>
+        brief.status === 'draft' ||
+        brief.status === 'ready' ||
+        brief.status === 'dispatched' ||
+        brief.status === 'running'
+    )
+    .map((brief) => `${brief.key} — ${brief.title} [${brief.status}]`)
+  const failingChecks = serializedChecks
+    .filter((check) => check.status === 'pending' || check.status === 'failed')
+    .map((check) => `${check.name} (${check.kind}/${check.level})`)
+
+  const markdown = formatImplementationHandoff({
+    issue: {
+      identifier: issue.identifier,
+      title: issue.title,
+      description: issue.description,
+    },
+    run: {
+      number: run.number,
+      title: run.title,
+      status: run.status,
+      strategy: run.strategy,
+      baseBranch: run.baseBranch,
+      workingBranch: run.workingBranch,
+      targets: run.targets,
+    },
+    steps: serializedSteps.map((step) => ({
+      id: step.id,
+      key: step.key,
+      title: step.title,
+      descriptionMarkdown: step.descriptionMarkdown,
+      status: step.status,
+      position: step.position,
+    })),
+    briefs: serializedBriefs.map(toBriefInput),
+    decisions: serializedDecisions.map((decision) => ({
+      title: decision.title,
+      decisionMarkdown: decision.decisionMarkdown,
+      rationaleMarkdown: decision.rationaleMarkdown,
+      status: decision.status,
+    })),
+    criteria: serializedCriteria.map((criterion) => ({
+      description: criterion.description,
+      status: criterion.status,
+      position: criterion.position,
+    })),
+    checks: serializedChecks.map((check) => ({
+      name: check.name,
+      kind: check.kind,
+      level: check.level,
+      status: check.status,
+      summary: check.summary,
+    })),
+    openBriefs,
+    failingChecks,
+  })
+
+  return {
+    data: {
+      object: 'projects.implementation-handoff',
+      issue,
+      run: serializeImplementationRun(run),
+      steps: serializedSteps,
+      briefs: serializedBriefs,
+      decisions: serializedDecisions,
+      criteria: serializedCriteria,
+      checks: serializedChecks,
+      markdown,
+    },
+    error: null,
+  }
+}

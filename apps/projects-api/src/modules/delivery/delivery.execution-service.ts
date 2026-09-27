@@ -1,0 +1,465 @@
+import {
+  findDeliveryHarness,
+  findDeliveryRoute,
+  isDeliveryRouteForHarness,
+} from '@876/projects/delivery-catalog'
+import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  nowUnixSeconds,
+  nullableToDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import * as repository from './delivery.repository.js'
+import {
+  assertRunMutable,
+  resolveEnabledTenant,
+  resolveRun,
+  type ServiceResult,
+} from './delivery.service.js'
+import type {
+  CreateCheckBody,
+  CreateExecutionBody,
+  SubmitReportBody,
+  UpdateCheckBody,
+  UpdateExecutionBody,
+} from './delivery.schemas.js'
+import {
+  serializeAgentExecution,
+  serializeVerificationCheck,
+  type SerializedAgentExecution,
+  type SerializedVerificationCheck,
+} from './delivery.serializers.js'
+
+function now() {
+  return toDbUnixSeconds(nowUnixSeconds())
+}
+
+const TERMINAL_EXECUTION_STATUSES = new Set([
+  'completed',
+  'failed',
+  'canceled',
+  'quota-exhausted',
+  'killed',
+])
+
+async function resolveScopedStep(
+  tenantId: string,
+  runId: string,
+  stepId: string | null | undefined
+) {
+  if (stepId === null || stepId === undefined) return null
+  const step = await repository.retrieveStep(tenantId, stepId)
+  if (!step || step.runId !== runId)
+    return getError('projects/implementation-step-not-found')
+  return null
+}
+
+function invalidExecutionRoute(
+  harnessKey: string | null,
+  routeKey: string | null
+) {
+  if (!harnessKey || !routeKey) return null
+  if (!findDeliveryHarness(harnessKey) || !findDeliveryRoute(routeKey))
+    return null
+  if (isDeliveryRouteForHarness(harnessKey, routeKey)) return null
+  return getError('projects/invalid-execution-route')
+}
+
+async function resolveScopedBrief(
+  tenantId: string,
+  runId: string,
+  briefId: string | null | undefined
+) {
+  if (briefId === null || briefId === undefined) return null
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief || brief.runId !== runId)
+    return getError('projects/implementation-brief-not-found')
+  return null
+}
+
+export async function listExecutions(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<SerializedAgentExecution[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const rows = await repository.listExecutionsByRun(tenantId, run.data.id)
+  return { data: rows.map(serializeAgentExecution), error: null }
+}
+
+export async function createExecution(
+  organizationId: string,
+  runId: string,
+  body: CreateExecutionBody
+): Promise<ServiceResult<SerializedAgentExecution>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
+  if (stepError !== null) return { data: null, error: stepError }
+  const briefError = await resolveScopedBrief(
+    tenantId,
+    run.data.id,
+    body.briefId
+  )
+  if (briefError !== null) return { data: null, error: briefError }
+  if (body.parentExecutionId !== null && body.parentExecutionId !== undefined) {
+    const parent = await repository.retrieveExecution(
+      tenantId,
+      body.parentExecutionId
+    )
+    if (!parent || parent.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  const routeError = invalidExecutionRoute(
+    body.harnessKey ?? null,
+    body.routeKey ?? null
+  )
+  if (routeError !== null) return { data: null, error: routeError }
+  const timestamp = now()
+  const row = await repository.createExecution({
+    id: generateId('agentExecution'),
+    tenantId,
+    runId: run.data.id,
+    stepId: body.stepId ?? null,
+    briefId: body.briefId ?? null,
+    parentExecutionId: body.parentExecutionId ?? null,
+    role: body.role,
+    harnessKey: body.harnessKey ?? null,
+    harnessVersion: body.harnessVersion ?? null,
+    routeKey: body.routeKey ?? null,
+    rawProfile: body.rawProfile ?? null,
+    modelKey: body.modelKey ?? null,
+    rawModelIdentifier: body.rawModelIdentifier ?? null,
+    reasoningEffort: body.reasoningEffort ?? null,
+    rawReasoningEffort: body.rawReasoningEffort ?? null,
+    status: 'queued',
+    startedAt: nullableToDbUnixSeconds(body.startedAt),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeAgentExecution(row), error: null }
+}
+
+export async function retrieveExecution(
+  organizationId: string,
+  executionId: string
+): Promise<ServiceResult<SerializedAgentExecution>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const row = await repository.retrieveExecution(tenantId, executionId)
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  return { data: serializeAgentExecution(row), error: null }
+}
+
+export async function updateExecution(
+  organizationId: string,
+  executionId: string,
+  body: UpdateExecutionBody
+): Promise<ServiceResult<SerializedAgentExecution>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const existing = await repository.retrieveExecution(tenantId, executionId)
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  const run = await resolveRun(tenantId, existing.runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  const terminal =
+    body.status !== undefined && TERMINAL_EXECUTION_STATUSES.has(body.status)
+  const effectiveRouteKey =
+    body.routeKey !== undefined ? body.routeKey : existing.routeKey
+  const routeError = invalidExecutionRoute(
+    existing.harnessKey,
+    effectiveRouteKey
+  )
+  if (routeError !== null) return { data: null, error: routeError }
+  const row = await repository.updateExecution(existing.id, {
+    ...(body.status !== undefined ? { status: body.status } : {}),
+    ...(body.harnessVersion !== undefined
+      ? { harnessVersion: body.harnessVersion }
+      : {}),
+    ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
+    ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
+    ...(body.rawModelIdentifier !== undefined
+      ? { rawModelIdentifier: body.rawModelIdentifier }
+      : {}),
+    ...(body.rawReasoningEffort !== undefined
+      ? { rawReasoningEffort: body.rawReasoningEffort }
+      : {}),
+    ...(body.startedAt !== undefined
+      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+      : {}),
+    ...(body.finishedAt !== undefined
+      ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
+      : terminal && body.finishedAt === undefined
+        ? { finishedAt: now() }
+        : {}),
+    ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
+    ...(body.terminationReason !== undefined
+      ? { terminationReason: body.terminationReason }
+      : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeAgentExecution(row), error: null }
+}
+
+export async function submitExecutionReport(
+  organizationId: string,
+  executionId: string,
+  body: SubmitReportBody
+): Promise<ServiceResult<SerializedAgentExecution>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const existing = await repository.retrieveExecution(tenantId, executionId)
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  const run = await resolveRun(tenantId, existing.runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  const status =
+    body.status ??
+    (body.reportOutcome === 'completed'
+      ? 'completed'
+      : body.reportOutcome === 'failed'
+        ? 'failed'
+        : body.reportOutcome === 'partial'
+          ? 'running'
+          : existing.status)
+  const terminal = TERMINAL_EXECUTION_STATUSES.has(status)
+  const row = await repository.updateExecution(existing.id, {
+    status,
+    ...(body.reportMarkdown !== undefined
+      ? { reportMarkdown: body.reportMarkdown }
+      : {}),
+    ...(body.reportSummary !== undefined
+      ? { reportSummary: body.reportSummary }
+      : {}),
+    ...(body.reportOutcome !== undefined
+      ? { reportOutcome: body.reportOutcome }
+      : {}),
+    ...(terminal && existing.finishedAt === null
+      ? { finishedAt: now() }
+      : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeAgentExecution(row), error: null }
+}
+
+export async function acceptExecution(
+  organizationId: string,
+  executionId: string
+): Promise<ServiceResult<SerializedAgentExecution>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const existing = await repository.retrieveExecution(tenantId, executionId)
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  const run = await resolveRun(tenantId, existing.runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  if (existing.briefId) {
+    const brief = await repository.retrieveBrief(tenantId, existing.briefId)
+    if (brief && brief.runId === run.data.id && brief.status !== 'completed') {
+      await repository.updateBrief(brief.id, {
+        status: 'completed',
+        updatedAt: now(),
+      })
+    }
+  }
+  const row = await repository.updateExecution(existing.id, {
+    accepted: true,
+    updatedAt: now(),
+  })
+  return { data: serializeAgentExecution(row), error: null }
+}
+
+export async function listChecks(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<SerializedVerificationCheck[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const rows = await repository.listChecksByRun(tenantId, run.data.id)
+  return { data: rows.map(serializeVerificationCheck), error: null }
+}
+
+export async function createCheck(
+  organizationId: string,
+  runId: string,
+  body: CreateCheckBody
+): Promise<ServiceResult<SerializedVerificationCheck>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const run = await resolveRun(tenantId, runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+    const execution = await repository.retrieveExecution(
+      tenantId,
+      body.agentExecutionId
+    )
+    if (!execution || execution.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
+  if (stepError !== null) return { data: null, error: stepError }
+  const briefError = await resolveScopedBrief(
+    tenantId,
+    run.data.id,
+    body.briefId
+  )
+  if (briefError !== null) return { data: null, error: briefError }
+  if (body.executionId !== null && body.executionId !== undefined) {
+    const execution = await repository.retrieveExecution(
+      tenantId,
+      body.executionId
+    )
+    if (!execution || execution.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  const timestamp = now()
+  const row = await repository.createCheck({
+    id: generateId('verificationCheck'),
+    tenantId,
+    runId: run.data.id,
+    stepId: body.stepId ?? null,
+    briefId: body.briefId ?? null,
+    executionId: body.executionId ?? null,
+    name: body.name,
+    kind: body.kind,
+    level: body.level ?? 'worker',
+    command: body.command ?? '',
+    status: body.status ?? 'pending',
+    summary: body.summary ?? '',
+    testCount: body.testCount ?? null,
+    failureCount: body.failureCount ?? null,
+    durationMs: body.durationMs ?? null,
+    externalUrl: body.externalUrl ?? null,
+    verifiedAt: nullableToDbUnixSeconds(body.verifiedAt),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+  return { data: serializeVerificationCheck(row), error: null }
+}
+
+export async function retrieveCheck(
+  organizationId: string,
+  checkId: string
+): Promise<ServiceResult<SerializedVerificationCheck>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const row = await repository.retrieveCheck(tenantId, checkId)
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/verification-check-not-found'),
+    }
+  return { data: serializeVerificationCheck(row), error: null }
+}
+
+export async function updateCheck(
+  organizationId: string,
+  checkId: string,
+  body: UpdateCheckBody
+): Promise<ServiceResult<SerializedVerificationCheck>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const existing = await repository.retrieveCheck(tenantId, checkId)
+  if (!existing)
+    return {
+      data: null,
+      error: getError('projects/verification-check-not-found'),
+    }
+  const run = await resolveRun(tenantId, existing.runId)
+  if (run.error !== null) return run
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+    const execution = await repository.retrieveExecution(
+      tenantId,
+      body.agentExecutionId
+    )
+    if (!execution || execution.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/agent-execution-not-found'),
+      }
+  }
+  const marksVerified = body.status === 'passed' || body.status === 'failed'
+  const row = await repository.updateCheck(existing.id, {
+    ...(body.name !== undefined ? { name: body.name } : {}),
+    ...(body.status !== undefined ? { status: body.status } : {}),
+    ...(body.summary !== undefined ? { summary: body.summary } : {}),
+    ...(body.command !== undefined ? { command: body.command } : {}),
+    ...(body.testCount !== undefined ? { testCount: body.testCount } : {}),
+    ...(body.failureCount !== undefined
+      ? { failureCount: body.failureCount }
+      : {}),
+    ...(body.durationMs !== undefined ? { durationMs: body.durationMs } : {}),
+    ...(body.externalUrl !== undefined
+      ? { externalUrl: body.externalUrl }
+      : {}),
+    ...(body.verifiedAt !== undefined
+      ? { verifiedAt: nullableToDbUnixSeconds(body.verifiedAt) }
+      : marksVerified && existing.verifiedAt === null
+        ? { verifiedAt: now() }
+        : {}),
+    updatedAt: now(),
+  })
+  return { data: serializeVerificationCheck(row), error: null }
+}

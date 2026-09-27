@@ -4,7 +4,15 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { Config } from './config'
 import { toolError, type ToolResult } from './format'
 import {
+  handleAcceptanceCriteriaCreate,
+  handleAcceptanceCriteriaDelete,
+  handleAcceptanceCriteriaGet,
+  handleAcceptanceCriteriaList,
+  handleAcceptanceCriteriaUpdate,
   handleActivityList,
+  handleAgentExecutionCreate,
+  handleAgentExecutionReport,
+  handleAgentExecutionUpdate,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
@@ -20,6 +28,28 @@ import {
   handleIssueDevelopmentLinks,
   handleIssuesList,
   handleIssueUpdate,
+  handleImplementationBriefContext,
+  handleImplementationBriefsCreate,
+  handleImplementationBriefsDelete,
+  handleImplementationBriefsGet,
+  handleImplementationBriefsList,
+  handleImplementationBriefsUpdate,
+  handleImplementationContext,
+  handleImplementationDecisionsCreate,
+  handleImplementationDecisionsGet,
+  handleImplementationDecisionsList,
+  handleImplementationDecisionsUpdate,
+  handleImplementationHandoff,
+  handleImplementationRunsComplete,
+  handleImplementationRunsCreate,
+  handleImplementationRunsGet,
+  handleImplementationRunsList,
+  handleImplementationRunsUpdate,
+  handleImplementationStepsCreate,
+  handleImplementationStepsDelete,
+  handleImplementationStepsGet,
+  handleImplementationStepsList,
+  handleImplementationStepsUpdate,
   handleLabelCreate,
   handleCaptureCreate,
   handleCapturesList,
@@ -32,6 +62,10 @@ import {
   handleProjectGet,
   handleProjectsList,
   handleProjectUpdate,
+  handleRepositoriesCreate,
+  handleRepositoriesGet,
+  handleRepositoriesList,
+  handleRepositoriesUpdate,
   handleReportBudgetVariance,
   handleReportHealth,
   handleReportTime,
@@ -43,14 +77,28 @@ import {
   handleTimeEntriesList,
   handleTimeEntryCreate,
   handleTimeSummary,
+  handleVerificationCheckCreate,
+  handleVerificationCheckUpdate,
   handleWikiPageGet,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleWorkspaceGet,
 } from './handlers'
 import {
+  acceptanceCriteriaCreateSchema,
+  acceptanceCriteriaDeleteSchema,
+  acceptanceCriteriaGetSchema,
+  acceptanceCriteriaListOutputSchema,
+  acceptanceCriteriaListSchema,
+  acceptanceCriteriaUpdateSchema,
+  acceptanceCriterionDeletedOutputSchema,
+  acceptanceCriterionOutputSchema,
   activityListOutputSchema,
   activityListSchema,
+  agentExecutionCreateSchema,
+  agentExecutionOutputSchema,
+  agentExecutionReportSchema,
+  agentExecutionUpdateSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
   customRecordGetOutputSchema,
@@ -81,6 +129,41 @@ import {
   issuesListSchema,
   issueUpdateOutputSchema,
   issueUpdateSchema,
+  implementationBriefContextOutputSchema,
+  implementationBriefContextSchema,
+  implementationBriefDeletedOutputSchema,
+  implementationBriefOutputSchema,
+  implementationBriefsCreateSchema,
+  implementationBriefsDeleteSchema,
+  implementationBriefsGetSchema,
+  implementationBriefsListOutputSchema,
+  implementationBriefsListSchema,
+  implementationBriefsUpdateSchema,
+  implementationContextOutputSchema,
+  implementationContextSchema,
+  implementationDecisionsCreateSchema,
+  implementationDecisionsGetSchema,
+  implementationDecisionsListOutputSchema,
+  implementationDecisionsListSchema,
+  implementationDecisionsUpdateSchema,
+  implementationDecisionOutputSchema,
+  implementationHandoffOutputSchema,
+  implementationHandoffSchema,
+  implementationRunsCompleteSchema,
+  implementationRunsCreateSchema,
+  implementationRunsGetSchema,
+  implementationRunsListOutputSchema,
+  implementationRunsListSchema,
+  implementationRunsUpdateSchema,
+  implementationRunOutputSchema,
+  implementationStepsCreateSchema,
+  implementationStepsDeleteSchema,
+  implementationStepsGetSchema,
+  implementationStepsListOutputSchema,
+  implementationStepsListSchema,
+  implementationStepsUpdateSchema,
+  implementationStepDeletedOutputSchema,
+  implementationStepOutputSchema,
   labelCreateOutputSchema,
   labelCreateSchema,
   captureCreateOutputSchema,
@@ -105,6 +188,12 @@ import {
   projectsListSchema,
   projectUpdateOutputSchema,
   projectUpdateSchema,
+  repositoriesCreateSchema,
+  repositoriesGetSchema,
+  repositoriesListOutputSchema,
+  repositoriesListSchema,
+  repositoriesUpdateSchema,
+  repositoryOutputSchema,
   reportBudgetVarianceOutputSchema,
   reportBudgetVarianceSchema,
   reportHealthOutputSchema,
@@ -127,6 +216,9 @@ import {
   timeEntryCreateSchema,
   timeSummaryOutputSchema,
   timeSummaryQuerySchema,
+  verificationCheckCreateSchema,
+  verificationCheckOutputSchema,
+  verificationCheckUpdateSchema,
   wikiPageGetOutputSchema,
   wikiPageGetSchema,
   workflowStatesListOutputSchema,
@@ -736,5 +828,531 @@ export function registerProjectTools(
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleTimeEntryCreate(client, config, args))
+  )
+
+  // 38. repositories_list
+  server.registerTool(
+    'repositories_list',
+    {
+      description: 'List implementation repositories available for delivery runs.',
+      inputSchema: repositoriesListSchema,
+      outputSchema: repositoriesListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleRepositoriesList(client, config, args)
+    )
+  )
+
+  // 39. repositories_create
+  server.registerTool(
+    'repositories_create',
+    {
+      description:
+        'Register a repository for delivery runs. Requires the projects:write scope.',
+      inputSchema: repositoriesCreateSchema,
+      outputSchema: repositoryOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleRepositoriesCreate(client, config, args)
+    )
+  )
+
+  // 40. repositories_get
+  server.registerTool(
+    'repositories_get',
+    {
+      description: 'Retrieve one implementation repository with its provider details.',
+      inputSchema: repositoriesGetSchema,
+      outputSchema: repositoryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleRepositoriesGet(client, config, args))
+  )
+
+  // 41. repositories_update
+  server.registerTool(
+    'repositories_update',
+    {
+      description:
+        'Update an implementation repository. Requires the projects:write scope.',
+      inputSchema: repositoriesUpdateSchema,
+      outputSchema: repositoryOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleRepositoriesUpdate(client, config, args)
+    )
+  )
+
+  // 42. implementation_runs_list
+  server.registerTool(
+    'implementation_runs_list',
+    {
+      description: 'List implementation runs for an issue, ordered by run number.',
+      inputSchema: implementationRunsListSchema,
+      outputSchema: implementationRunsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationRunsList(client, config, args)
+    )
+  )
+
+  // 43. implementation_runs_create
+  server.registerTool(
+    'implementation_runs_create',
+    {
+      description:
+        'Start an implementation run for an issue. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+      inputSchema: implementationRunsCreateSchema,
+      outputSchema: implementationRunOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationRunsCreate(client, config, args)
+    )
+  )
+
+  // 44. implementation_runs_get
+  server.registerTool(
+    'implementation_runs_get',
+    {
+      description: 'Retrieve one implementation run with its current status and targets.',
+      inputSchema: implementationRunsGetSchema,
+      outputSchema: implementationRunOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationRunsGet(client, config, args)
+    )
+  )
+
+  // 45. implementation_runs_update
+  server.registerTool(
+    'implementation_runs_update',
+    {
+      description:
+        'Update an implementation run. Completed and canceled runs are immutable; finish a run with implementation_runs_complete instead. Requires the projects:write scope.',
+      inputSchema: implementationRunsUpdateSchema,
+      outputSchema: implementationRunOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationRunsUpdate(client, config, args)
+    )
+  )
+
+  // 46. implementation_runs_complete
+  server.registerTool(
+    'implementation_runs_complete',
+    {
+      description:
+        'Complete an implementation run. Fails while required verification checks are pending or failed, or acceptance criteria are unverified. Requires the projects:write scope.',
+      inputSchema: implementationRunsCompleteSchema,
+      outputSchema: implementationRunOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationRunsComplete(client, config, args)
+    )
+  )
+
+  // 47. implementation_context
+  server.registerTool(
+    'implementation_context',
+    {
+      description:
+        'Load the bounded run summary for an implementing agent: issue, run, targets, accepted decisions, criteria, step summary, development links, and verification status.',
+      inputSchema: implementationContextSchema,
+      outputSchema: implementationContextOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationContext(client, config, args)
+    )
+  )
+
+  // 48. implementation_handoff
+  server.registerTool(
+    'implementation_handoff',
+    {
+      description:
+        'Load the run handoff summary: where things stand, open briefs, failing checks, and next actions for continuing the run.',
+      inputSchema: implementationHandoffSchema,
+      outputSchema: implementationHandoffOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationHandoff(client, config, args)
+    )
+  )
+
+  // 49. implementation_steps_list
+  server.registerTool(
+    'implementation_steps_list',
+    {
+      description: 'List plan steps for an implementation run in position order.',
+      inputSchema: implementationStepsListSchema,
+      outputSchema: implementationStepsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationStepsList(client, config, args)
+    )
+  )
+
+  // 50. implementation_steps_create
+  server.registerTool(
+    'implementation_steps_create',
+    {
+      description:
+        'Add a plan step to an implementation run. Requires the projects:write scope.',
+      inputSchema: implementationStepsCreateSchema,
+      outputSchema: implementationStepOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationStepsCreate(client, config, args)
+    )
+  )
+
+  // 51. implementation_steps_get
+  server.registerTool(
+    'implementation_steps_get',
+    {
+      description: 'Retrieve one implementation step with its status and position.',
+      inputSchema: implementationStepsGetSchema,
+      outputSchema: implementationStepOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationStepsGet(client, config, args)
+    )
+  )
+
+  // 52. implementation_steps_update
+  server.registerTool(
+    'implementation_steps_update',
+    {
+      description:
+        'Update an implementation step. Requires the projects:write scope.',
+      inputSchema: implementationStepsUpdateSchema,
+      outputSchema: implementationStepOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationStepsUpdate(client, config, args)
+    )
+  )
+
+  // 53. implementation_steps_delete
+  server.registerTool(
+    'implementation_steps_delete',
+    {
+      description:
+        'Delete an implementation step. Requires the projects:write scope.',
+      inputSchema: implementationStepsDeleteSchema,
+      outputSchema: implementationStepDeletedOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationStepsDelete(client, config, args)
+    )
+  )
+
+  // 54. implementation_briefs_list
+  server.registerTool(
+    'implementation_briefs_list',
+    {
+      description: 'List dispatchable briefs for an implementation run.',
+      inputSchema: implementationBriefsListSchema,
+      outputSchema: implementationBriefsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefsList(client, config, args)
+    )
+  )
+
+  // 55. implementation_briefs_create
+  server.registerTool(
+    'implementation_briefs_create',
+    {
+      description:
+        'Create a dispatchable brief with scope, forbidden paths, and a recommended capability. Requires the projects:write scope.',
+      inputSchema: implementationBriefsCreateSchema,
+      outputSchema: implementationBriefOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefsCreate(client, config, args)
+    )
+  )
+
+  // 56. implementation_briefs_get
+  server.registerTool(
+    'implementation_briefs_get',
+    {
+      description: 'Retrieve one implementation brief with its scope and status.',
+      inputSchema: implementationBriefsGetSchema,
+      outputSchema: implementationBriefOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefsGet(client, config, args)
+    )
+  )
+
+  // 57. implementation_briefs_update
+  server.registerTool(
+    'implementation_briefs_update',
+    {
+      description:
+        'Update an implementation brief. Requires the projects:write scope.',
+      inputSchema: implementationBriefsUpdateSchema,
+      outputSchema: implementationBriefOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefsUpdate(client, config, args)
+    )
+  )
+
+  // 58. implementation_briefs_delete
+  server.registerTool(
+    'implementation_briefs_delete',
+    {
+      description:
+        'Delete an implementation brief. Requires the projects:write scope.',
+      inputSchema: implementationBriefsDeleteSchema,
+      outputSchema: implementationBriefDeletedOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefsDelete(client, config, args)
+    )
+  )
+
+  // 59. implementation_brief_context
+  server.registerTool(
+    'implementation_brief_context',
+    {
+      description:
+        'Load the bounded dispatch markdown for one brief: objective, accepted decisions, scope, read list, deliverables, forbidden paths, dependencies, acceptance criteria, verification, and the report contract. Prefer this over implementation_briefs_get when dispatching an implementing agent.',
+      inputSchema: implementationBriefContextSchema,
+      outputSchema: implementationBriefContextOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationBriefContext(client, config, args)
+    )
+  )
+
+  // 60. implementation_decisions_list
+  server.registerTool(
+    'implementation_decisions_list',
+    {
+      description: 'List decisions recorded for an implementation run.',
+      inputSchema: implementationDecisionsListSchema,
+      outputSchema: implementationDecisionsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationDecisionsList(client, config, args)
+    )
+  )
+
+  // 61. implementation_decisions_create
+  server.registerTool(
+    'implementation_decisions_create',
+    {
+      description:
+        'Record a decision for an implementation run. Requires the projects:write scope.',
+      inputSchema: implementationDecisionsCreateSchema,
+      outputSchema: implementationDecisionOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationDecisionsCreate(client, config, args)
+    )
+  )
+
+  // 62. implementation_decisions_get
+  server.registerTool(
+    'implementation_decisions_get',
+    {
+      description: 'Retrieve one implementation decision with its status and rationale.',
+      inputSchema: implementationDecisionsGetSchema,
+      outputSchema: implementationDecisionOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationDecisionsGet(client, config, args)
+    )
+  )
+
+  // 63. implementation_decisions_update
+  server.registerTool(
+    'implementation_decisions_update',
+    {
+      description:
+        'Update an implementation decision. Superseding requires supersededById pointing at another decision in the same run. Requires the projects:write scope.',
+      inputSchema: implementationDecisionsUpdateSchema,
+      outputSchema: implementationDecisionOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationDecisionsUpdate(client, config, args)
+    )
+  )
+
+  // 64. agent_execution_create
+  server.registerTool(
+    'agent_execution_create',
+    {
+      description:
+        'Record an agent execution (orchestrator, implementer, reviewer, researcher, or verifier) against a run. Requires the projects:write scope.',
+      inputSchema: agentExecutionCreateSchema,
+      outputSchema: agentExecutionOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionCreate(client, config, args)
+    )
+  )
+
+  // 65. agent_execution_update
+  server.registerTool(
+    'agent_execution_update',
+    {
+      description:
+        'Update an agent execution status or harness metadata. Requires the projects:write scope.',
+      inputSchema: agentExecutionUpdateSchema,
+      outputSchema: agentExecutionOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionUpdate(client, config, args)
+    )
+  )
+
+  // 66. agent_execution_report
+  server.registerTool(
+    'agent_execution_report',
+    {
+      description:
+        'Submit an execution report. A partial outcome keeps the execution running; completed or failed outcomes finish it. Requires the projects:write scope.',
+      inputSchema: agentExecutionReportSchema,
+      outputSchema: agentExecutionOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionReport(client, config, args)
+    )
+  )
+
+  // 67. verification_check_create
+  server.registerTool(
+    'verification_check_create',
+    {
+      description:
+        'Record a verification check (typecheck, lint, tests, build, or review) for a run. Requires the projects:write scope.',
+      inputSchema: verificationCheckCreateSchema,
+      outputSchema: verificationCheckOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleVerificationCheckCreate(client, config, args)
+    )
+  )
+
+  // 68. verification_check_update
+  server.registerTool(
+    'verification_check_update',
+    {
+      description:
+        'Update a verification check. Passing or failing stamps verifiedAt automatically; a failed check blocks run completion. Requires the projects:write scope.',
+      inputSchema: verificationCheckUpdateSchema,
+      outputSchema: verificationCheckOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleVerificationCheckUpdate(client, config, args)
+    )
+  )
+
+  // 69. acceptance_criteria_list
+  server.registerTool(
+    'acceptance_criteria_list',
+    {
+      description: 'List acceptance criteria for an issue in position order.',
+      inputSchema: acceptanceCriteriaListSchema,
+      outputSchema: acceptanceCriteriaListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAcceptanceCriteriaList(client, config, args)
+    )
+  )
+
+  // 70. acceptance_criteria_create
+  server.registerTool(
+    'acceptance_criteria_create',
+    {
+      description:
+        'Add an acceptance criterion to an issue. Every criterion must pass or be waived before the run completes. Requires the projects:write scope.',
+      inputSchema: acceptanceCriteriaCreateSchema,
+      outputSchema: acceptanceCriterionOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAcceptanceCriteriaCreate(client, config, args)
+    )
+  )
+
+  // 71. acceptance_criteria_get
+  server.registerTool(
+    'acceptance_criteria_get',
+    {
+      description: 'Retrieve one acceptance criterion with its verification status.',
+      inputSchema: acceptanceCriteriaGetSchema,
+      outputSchema: acceptanceCriterionOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAcceptanceCriteriaGet(client, config, args)
+    )
+  )
+
+  // 72. acceptance_criteria_update
+  server.registerTool(
+    'acceptance_criteria_update',
+    {
+      description:
+        'Update an acceptance criterion, including verification status and attribution. Requires the projects:write scope.',
+      inputSchema: acceptanceCriteriaUpdateSchema,
+      outputSchema: acceptanceCriterionOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAcceptanceCriteriaUpdate(client, config, args)
+    )
+  )
+
+  // 73. acceptance_criteria_delete
+  server.registerTool(
+    'acceptance_criteria_delete',
+    {
+      description:
+        'Delete an acceptance criterion. Requires the projects:write scope.',
+      inputSchema: acceptanceCriteriaDeleteSchema,
+      outputSchema: acceptanceCriterionDeletedOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAcceptanceCriteriaDelete(client, config, args)
+    )
   )
 }

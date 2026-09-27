@@ -1,0 +1,567 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type {
+  AcceptanceCriterion,
+  AgentExecution,
+  ImplementationBrief,
+  ImplementationDecision,
+  ImplementationRun,
+  ImplementationStep,
+  Repository,
+  VerificationCheck,
+} from '@876/projects/contracts'
+import { formatImplementationBrief } from '@876/projects/delivery-brief'
+
+import { config, createClient, mockIssue, textOf } from './handlers.test-fixtures'
+import {
+  handleAcceptanceCriteriaCreate,
+  handleAcceptanceCriteriaList,
+  handleAgentExecutionCreate,
+  handleAgentExecutionReport,
+  handleAgentExecutionUpdate,
+  handleImplementationBriefContext,
+  handleImplementationBriefsCreate,
+  handleImplementationContext,
+  handleImplementationDecisionsCreate,
+  handleImplementationHandoff,
+  handleImplementationRunsComplete,
+  handleImplementationRunsCreate,
+  handleImplementationRunsList,
+  handleImplementationStepsCreate,
+  handleRepositoriesCreate,
+  handleRepositoriesList,
+  handleVerificationCheckCreate,
+  handleVerificationCheckUpdate,
+} from './handlers'
+
+describe('delivery handlers', () => {
+  const { client } = createClient()
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const mockRun: ImplementationRun = {
+    object: 'projects.implementation-run',
+    id: 'imprun_1',
+    tenantId: 'tnt_123',
+    issueId: 'iss_123',
+    projectId: 'prj_console',
+    number: 1,
+    title: 'First run',
+    status: 'implementing',
+    strategy: 'delegated',
+    baseBranch: 'main',
+    workingBranch: 'feature/delivery',
+    targets: ['apps/projects-api'],
+    startedAt: null,
+    completedAt: null,
+    createdByUserId: null,
+    sourceRef: null,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const mockStep: ImplementationStep = {
+    object: 'projects.implementation-step',
+    id: 'impstp_1',
+    tenantId: 'tnt_123',
+    runId: 'imprun_1',
+    key: 'schema',
+    title: 'Schema',
+    descriptionMarkdown: 'Model the domain.',
+    status: 'planned',
+    position: 0,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const mockBrief: ImplementationBrief = {
+    object: 'projects.implementation-brief',
+    id: 'impbrf_1',
+    tenantId: 'tnt_123',
+    runId: 'imprun_1',
+    stepId: 'impstp_1',
+    key: 'schema-brief',
+    title: 'Schema brief',
+    bodyMarkdown: 'Write the Prisma schema.',
+    status: 'dispatched',
+    scopePaths: ['apps/projects-api/prisma'],
+    forbiddenPaths: ['apps/console'],
+    recommendedCapability: null,
+    position: 0,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const mockDecision: ImplementationDecision = {
+    object: 'projects.implementation-decision',
+    id: 'impdec_1',
+    tenantId: 'tnt_123',
+    runId: 'imprun_1',
+    stepId: null,
+    title: 'Use BigInt timestamps',
+    decisionMarkdown: 'Unix seconds as BigInt.',
+    rationaleMarkdown: 'Matches conventions.',
+    status: 'accepted',
+    supersededById: null,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const mockExecution: AgentExecution = {
+    object: 'projects.agent-execution',
+    id: 'agex_1',
+    tenantId: 'tnt_123',
+    runId: 'imprun_1',
+    stepId: null,
+    briefId: 'impbrf_1',
+    parentExecutionId: null,
+    role: 'implementer',
+    harnessKey: 'codex-cli',
+    harnessVersion: null,
+    routeKey: 'openrouter',
+    rawProfile: null,
+    modelKey: 'gpt-6-sol',
+    rawModelIdentifier: null,
+    reasoningEffort: null,
+    rawReasoningEffort: null,
+    status: 'completed',
+    startedAt: 1788400000,
+    finishedAt: 1788400100,
+    exitCode: 0,
+    terminationReason: null,
+    reportMarkdown: 'Done.',
+    reportSummary: 'Done.',
+    reportOutcome: 'completed',
+    accepted: false,
+    createdAt: 1788400000,
+    updatedAt: 1788400100,
+  }
+
+  const mockCheck: VerificationCheck = {
+    object: 'projects.verification-check',
+    id: 'verchk_1',
+    tenantId: 'tnt_123',
+    runId: 'imprun_1',
+    stepId: null,
+    briefId: null,
+    executionId: null,
+    name: 'typecheck',
+    kind: 'typecheck',
+    level: 'worker',
+    command: 'pnpm typecheck',
+    status: 'passed',
+    summary: 'Clean.',
+    testCount: null,
+    failureCount: null,
+    durationMs: null,
+    externalUrl: null,
+    verifiedAt: 1788400100,
+    createdAt: 1788400000,
+    updatedAt: 1788400100,
+  }
+
+  const mockCriterion: AcceptanceCriterion = {
+    object: 'projects.acceptance-criterion',
+    id: 'acccrt_1',
+    tenantId: 'tnt_123',
+    issueId: 'iss_123',
+    description: 'Schema validates',
+    position: 0,
+    status: 'passed',
+    verifiedAt: 1788400100,
+    verifiedByUserId: null,
+    verifiedByExecutionId: null,
+    createdAt: 1788400000,
+    updatedAt: 1788400100,
+  }
+
+  const mockRepository: Repository = {
+    object: 'projects.repository',
+    id: 'repo_1',
+    tenantId: 'tnt_123',
+    name: 'delivery',
+    url: 'https://example.test/delivery.git',
+    providerKey: 'github',
+    defaultBranch: 'main',
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  function listEnvelope<T>(items: T[]) {
+    return {
+      object: 'list' as const,
+      data: items,
+      has_more: false,
+      total_count: items.length,
+      url: '/v1/organizations/org_test_123/delivery',
+    }
+  }
+
+  it('repositories_list formats every repository', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.repositories, 'list')
+      .mockResolvedValueOnce({ data: listEnvelope([mockRepository]), error: null })
+    const result = await handleRepositoriesList(client, config, {})
+    expect(listSpy).toHaveBeenCalledWith('org_test_123')
+    expect(textOf(result)).toContain('delivery')
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('repositories_create forwards the input', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.repositories, 'create')
+      .mockResolvedValueOnce({ data: mockRepository, error: null })
+    const result = await handleRepositoriesCreate(client, config, {
+      name: 'delivery',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', { name: 'delivery' })
+    expect(textOf(result)).toContain('delivery')
+  })
+
+  it('implementation_runs_list scopes runs to the issue', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.runs, 'list')
+      .mockResolvedValueOnce({ data: listEnvelope([mockRun]), error: null })
+    const result = await handleImplementationRunsList(client, config, {
+      ref: 'CONSOLE-12',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12')
+    expect(textOf(result)).toContain('#1 First run')
+  })
+
+  it('implementation_runs_create separates the issue ref from the input', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.runs, 'create')
+      .mockResolvedValueOnce({ data: mockRun, error: null })
+    await handleImplementationRunsCreate(client, config, {
+      ref: 'CONSOLE-12',
+      title: 'First run',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
+      title: 'First run',
+    })
+  })
+
+  it('implementation_runs_complete finishes the run', async () => {
+    const completeSpy = vi
+      .spyOn(client.delivery.runs, 'complete')
+      .mockResolvedValueOnce({
+        data: { ...mockRun, status: 'completed' },
+        error: null,
+      })
+    const result = await handleImplementationRunsComplete(client, config, {
+      run: 'imprun_1',
+    })
+    expect(completeSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
+    expect(textOf(result)).toContain('[completed]')
+  })
+
+  it('implementation_context returns the run markdown', async () => {
+    const contextSpy = vi
+      .spyOn(client.delivery.runs, 'context')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.implementation-context',
+          issue: mockIssue,
+          run: mockRun,
+          steps: [mockStep],
+          briefs: [mockBrief],
+          decisions: [mockDecision],
+          dependencies: [],
+          criteria: [mockCriterion],
+          checks: [mockCheck],
+          executions: [mockExecution],
+          developmentLinks: [],
+          verification: { openChecks: [], openCriteria: [], canComplete: true },
+          markdown: '# CONSOLE-12 run 1 — First run',
+        },
+        error: null,
+      })
+    const result = await handleImplementationContext(client, config, {
+      run: 'imprun_1',
+    })
+    expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
+    expect(textOf(result)).toBe('# CONSOLE-12 run 1 — First run')
+  })
+
+  it('implementation_handoff returns the handoff markdown', async () => {
+    vi.spyOn(client.delivery.runs, 'handoff').mockResolvedValueOnce({
+      data: {
+        object: 'projects.implementation-handoff',
+        issue: mockIssue,
+        run: mockRun,
+        steps: [mockStep],
+        briefs: [mockBrief],
+        decisions: [mockDecision],
+        criteria: [mockCriterion],
+        checks: [mockCheck],
+        markdown: '# Handoff — CONSOLE-12 run 1',
+      },
+      error: null,
+    })
+    const result = await handleImplementationHandoff(client, config, {
+      run: 'imprun_1',
+    })
+    expect(textOf(result)).toBe('# Handoff — CONSOLE-12 run 1')
+  })
+
+  it('implementation_steps_create separates the run from the input', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.steps, 'create')
+      .mockResolvedValueOnce({ data: mockStep, error: null })
+    await handleImplementationStepsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'schema',
+      title: 'Schema',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      key: 'schema',
+      title: 'Schema',
+    })
+  })
+
+  it('implementation_briefs_create separates the run from the input', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.briefs, 'create')
+      .mockResolvedValueOnce({ data: mockBrief, error: null })
+    const result = await handleImplementationBriefsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'schema-brief',
+      title: 'Schema brief',
+      bodyMarkdown: 'Write the Prisma schema.',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      key: 'schema-brief',
+      title: 'Schema brief',
+      bodyMarkdown: 'Write the Prisma schema.',
+    })
+    expect(textOf(result)).toContain('schema-brief')
+  })
+
+  it('implementation_brief_context output stays within 12000 chars for a large fixture', async () => {
+    const filler = 'x'.repeat(5000)
+    const markdown = formatImplementationBrief({
+      issue: {
+        identifier: mockIssue.identifier,
+        title: mockIssue.title,
+        description: typeof mockIssue.description === 'string' ? mockIssue.description : null,
+      },
+      run: {
+        number: mockRun.number,
+        title: mockRun.title,
+        status: mockRun.status,
+        strategy: mockRun.strategy,
+        baseBranch: mockRun.baseBranch,
+        workingBranch: mockRun.workingBranch,
+        targets: mockRun.targets,
+      },
+      steps: Array.from({ length: 30 }, (_, index) => ({
+        id: `impstp_${index}`,
+        key: `step-${index}`,
+        title: `Step ${index} ${filler}`,
+        descriptionMarkdown: filler,
+        status: 'planned',
+        position: index,
+      })),
+      briefs: Array.from({ length: 30 }, (_, index) => ({
+        id: `impbrf_${index}`,
+        key: `brief-${index}`,
+        title: `Brief ${index} ${filler}`,
+        bodyMarkdown: filler,
+        status: 'ready',
+        stepId: null,
+        scopePaths: [`path/${index}`],
+        forbiddenPaths: [`forbidden/${index}`],
+        recommendedCapability: null,
+        position: index,
+      })),
+      decisions: [
+        {
+          title: mockDecision.title,
+          decisionMarkdown: mockDecision.decisionMarkdown,
+          rationaleMarkdown: mockDecision.rationaleMarkdown,
+          status: mockDecision.status,
+        },
+      ],
+      criteria: Array.from({ length: 40 }, (_, index) => ({
+        description: `Criterion ${index} ${filler}`,
+        status: 'pending',
+        position: index,
+      })),
+      checks: Array.from({ length: 20 }, (_, index) => ({
+        name: `check-${index}`,
+        kind: 'unit-test',
+        level: 'worker',
+        status: 'pending',
+        summary: filler,
+      })),
+    })
+    vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
+      data: {
+        object: 'projects.implementation-brief-context',
+        issue: mockIssue,
+        run: mockRun,
+        brief: mockBrief,
+        step: mockStep,
+        decisions: [mockDecision],
+        dependencies: [],
+        criteria: [mockCriterion],
+        checks: [mockCheck],
+        markdown,
+      },
+      error: null,
+    })
+    const result = await handleImplementationBriefContext(client, config, {
+      brief: 'impbrf_1',
+    })
+    expect(textOf(result).length).toBeLessThanOrEqual(12000)
+  })
+
+  it('implementation_decisions_create records the decision', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.decisions, 'create')
+      .mockResolvedValueOnce({ data: mockDecision, error: null })
+    const result = await handleImplementationDecisionsCreate(client, config, {
+      run: 'imprun_1',
+      title: 'Use BigInt timestamps',
+      decisionMarkdown: 'Unix seconds as BigInt.',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      title: 'Use BigInt timestamps',
+      decisionMarkdown: 'Unix seconds as BigInt.',
+    })
+    expect(textOf(result)).toContain('Use BigInt timestamps')
+  })
+
+  it('agent_execution_create records the execution', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.executions, 'create')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleAgentExecutionCreate(client, config, {
+      run: 'imprun_1',
+      role: 'implementer',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      role: 'implementer',
+    })
+    expect(textOf(result)).toContain('implementer')
+    expect(textOf(result)).toContain('via openrouter')
+  })
+
+  it('agent_execution_create passes route and profile through', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.executions, 'create')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleAgentExecutionCreate(client, config, {
+      run: 'imprun_1',
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      routeKey: 'muse',
+      rawProfile: 'muse',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      routeKey: 'muse',
+      rawProfile: 'muse',
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('agent_execution_update passes route and profile through', async () => {
+    const updateSpy = vi
+      .spyOn(client.delivery.executions, 'update')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleAgentExecutionUpdate(client, config, {
+      execution: 'agex_1',
+      routeKey: 'muse',
+      rawProfile: 'muse',
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      routeKey: 'muse',
+      rawProfile: 'muse',
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('agent_execution_report submits the report', async () => {
+    const reportSpy = vi
+      .spyOn(client.delivery.executions, 'report')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    await handleAgentExecutionReport(client, config, {
+      execution: 'agex_1',
+      reportOutcome: 'completed',
+      reportSummary: 'Done.',
+    })
+    expect(reportSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      reportOutcome: 'completed',
+      reportSummary: 'Done.',
+    })
+  })
+
+  it('verification_check_create records the check', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.verificationChecks, 'create')
+      .mockResolvedValueOnce({ data: mockCheck, error: null })
+    const result = await handleVerificationCheckCreate(client, config, {
+      run: 'imprun_1',
+      name: 'typecheck',
+      kind: 'typecheck',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      name: 'typecheck',
+      kind: 'typecheck',
+    })
+    expect(textOf(result)).toContain('typecheck')
+  })
+
+  it('verification_check_update forwards check results', async () => {
+    const updateSpy = vi
+      .spyOn(client.delivery.verificationChecks, 'update')
+      .mockResolvedValueOnce({ data: mockCheck, error: null })
+    await handleVerificationCheckUpdate(client, config, {
+      check: 'verchk_1',
+      status: 'passed',
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'verchk_1', {
+      status: 'passed',
+    })
+  })
+
+  it('acceptance_criteria_list scopes criteria to the issue', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.acceptanceCriteria, 'list')
+      .mockResolvedValueOnce({
+        data: listEnvelope([mockCriterion]),
+        error: null,
+      })
+    const result = await handleAcceptanceCriteriaList(client, config, {
+      ref: 'CONSOLE-12',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12')
+    expect(textOf(result)).toContain('Schema validates')
+  })
+
+  it('acceptance_criteria_create separates the issue ref from the input', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.acceptanceCriteria, 'create')
+      .mockResolvedValueOnce({ data: mockCriterion, error: null })
+    await handleAcceptanceCriteriaCreate(client, config, {
+      ref: 'CONSOLE-12',
+      description: 'Schema validates',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
+      description: 'Schema validates',
+    })
+  })
+
+  it('rejects unknown arguments on delivery tools', async () => {
+    const result = await handleImplementationRunsList(client, config, {
+      ref: 'CONSOLE-12',
+      unexpectedField: true,
+    })
+    expect(result.isError).toBe(true)
+  })
+})

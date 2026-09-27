@@ -18,6 +18,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
 
+import { IssueImplementationData } from './issue-implementation-data'
 import { IssueVisibilityData } from './issue-visibility-data'
 
 export async function IssueDetailData({
@@ -25,12 +26,14 @@ export async function IssueDetailData({
   userId,
   canEdit,
   canToggleVisibility,
+  canViewDelivery,
   issueRef,
 }: {
   orgId: string
   userId: string
   canEdit: boolean
   canToggleVisibility: boolean
+  canViewDelivery: boolean
   issueRef: string
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
@@ -65,7 +68,9 @@ export async function IssueDetailData({
     parent: issue.id,
     limit: 100,
   })
-  const commentsPromise = projects.comments.list(orgId, issue.id, { limit: 100 })
+  const commentsPromise = projects.comments.list(orgId, issue.id, {
+    limit: 100,
+  })
   const parentPromise = issue.parentIssueId
     ? projects.issues.retrieve(orgId, issue.parentIssueId)
     : Promise.resolve({ data: null, error: null })
@@ -178,6 +183,20 @@ export async function IssueDetailData({
           >
             <IssueLinksData orgId={orgId} issueRef={issue.identifier} />
           </Suspense>
+          {canViewDelivery ? (
+            <Suspense
+              fallback={
+                <div className="text-muted-foreground text-sm">
+                  Loading implementation…
+                </div>
+              }
+            >
+              <IssueImplementationData
+                orgId={orgId}
+                issueRef={issue.identifier}
+              />
+            </Suspense>
+          ) : null}
           <Suspense
             fallback={
               <div className="text-muted-foreground text-sm">

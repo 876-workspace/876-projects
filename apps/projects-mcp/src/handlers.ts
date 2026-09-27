@@ -7,6 +7,8 @@ import type {
   UpdateIssueInput,
   UpdateProjectInput,
 } from '@876/projects/contracts'
+import type { z } from 'zod'
+
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   formatAgentBrief,
@@ -16,16 +18,27 @@ import {
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
 import { getTimeOperatorClient, toTimeContext, unixToDateOnly } from './time-client'
 import {
+  formatAcceptanceCriterion,
+  formatAcceptanceCriterionList,
   formatActivityFeed,
   formatBudgetVarianceReport,
   formatComment,
   formatComments,
   formatCustomModuleList,
   formatCustomRecord,
+  formatAgentExecution,
   formatCustomRecordList,
   formatCycle,
   formatCycleList,
   formatHealthReport,
+  formatImplementationBrief,
+  formatImplementationBriefList,
+  formatImplementationDecision,
+  formatImplementationDecisionList,
+  formatImplementationRun,
+  formatImplementationRunList,
+  formatImplementationStep,
+  formatImplementationStepList,
   formatIssue,
   formatIssueEventList,
   formatIssueList,
@@ -36,6 +49,8 @@ import {
   formatPhaseList,
   formatProject,
   formatProjectList,
+  formatRepository,
+  formatRepositoryList,
   formatProjectTemplate,
   formatProjectTemplateList,
   formatTaskListList,
@@ -43,6 +58,7 @@ import {
   formatTimeEntryList,
   formatTimeReport,
   formatTimeSummary,
+  formatVerificationCheck,
   formatWikiPage,
   formatWorkloadReport,
   formatWorkReport,
@@ -97,6 +113,42 @@ import {
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
+  repositoriesListSchema,
+  repositoriesCreateSchema,
+  repositoriesGetSchema,
+  repositoriesUpdateSchema,
+  implementationRunsListSchema,
+  implementationRunsCreateSchema,
+  implementationRunsGetSchema,
+  implementationRunsUpdateSchema,
+  implementationRunsCompleteSchema,
+  implementationContextSchema,
+  implementationHandoffSchema,
+  implementationStepsListSchema,
+  implementationStepsCreateSchema,
+  implementationStepsGetSchema,
+  implementationStepsUpdateSchema,
+  implementationStepsDeleteSchema,
+  implementationBriefsListSchema,
+  implementationBriefsCreateSchema,
+  implementationBriefsGetSchema,
+  implementationBriefsUpdateSchema,
+  implementationBriefsDeleteSchema,
+  implementationBriefContextSchema,
+  implementationDecisionsListSchema,
+  implementationDecisionsCreateSchema,
+  implementationDecisionsGetSchema,
+  implementationDecisionsUpdateSchema,
+  agentExecutionCreateSchema,
+  agentExecutionUpdateSchema,
+  agentExecutionReportSchema,
+  verificationCheckCreateSchema,
+  verificationCheckUpdateSchema,
+  acceptanceCriteriaListSchema,
+  acceptanceCriteriaCreateSchema,
+  acceptanceCriteriaGetSchema,
+  acceptanceCriteriaUpdateSchema,
+  acceptanceCriteriaDeleteSchema,
 } from './schemas'
 
 async function resolveProjectId(
@@ -1670,5 +1722,682 @@ export async function handleTimeEntryCreate(
 
   return toolSuccess(formatTimeEntry(result.data), {
     timeEntry: result.data,
+  })
+}
+
+function invalidArguments(error: z.ZodError): ToolResult {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues
+      .map((i) => `${i.path.join('.')}: ${i.message}`)
+      .join(', '),
+  })
+}
+
+export async function handleRepositoriesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = repositoriesListSchema.safeParse(args ?? {})
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.repositories.list(config.organizationId)
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatRepositoryList(result.data), {
+    repositories: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleRepositoriesCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = repositoriesCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.repositories.create(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatRepository(result.data), {
+    repository: result.data,
+  })
+}
+
+export async function handleRepositoriesGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = repositoriesGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.repositories.retrieve(
+    config.organizationId,
+    parsed.data.repository
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatRepository(result.data), {
+    repository: result.data,
+  })
+}
+
+export async function handleRepositoriesUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = repositoriesUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { repository, ...input } = parsed.data
+  const result = await client.delivery.repositories.update(
+    config.organizationId,
+    repository,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatRepository(result.data), {
+    repository: result.data,
+  })
+}
+
+export async function handleImplementationRunsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationRunsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.list(
+    config.organizationId,
+    parsed.data.ref
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationRunList(result.data), {
+    runs: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleImplementationRunsCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationRunsCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { ref, ...input } = parsed.data
+  const result = await client.delivery.runs.create(
+    config.organizationId,
+    ref,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationRun(result.data), {
+    run: result.data,
+  })
+}
+
+export async function handleImplementationRunsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationRunsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.retrieve(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationRun(result.data), {
+    run: result.data,
+  })
+}
+
+export async function handleImplementationRunsUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationRunsUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.runs.update(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationRun(result.data), {
+    run: result.data,
+  })
+}
+
+export async function handleImplementationRunsComplete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationRunsCompleteSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.complete(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationRun(result.data), {
+    run: result.data,
+  })
+}
+
+export async function handleImplementationContext(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationContextSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.context(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(result.data.markdown, { context: result.data })
+}
+
+export async function handleImplementationHandoff(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationHandoffSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.handoff(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(result.data.markdown, { handoff: result.data })
+}
+
+export async function handleImplementationStepsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationStepsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.steps.list(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationStepList(result.data), {
+    steps: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleImplementationStepsCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationStepsCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.steps.create(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationStep(result.data), {
+    step: result.data,
+  })
+}
+
+export async function handleImplementationStepsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationStepsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.steps.retrieve(
+    config.organizationId,
+    parsed.data.step
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationStep(result.data), {
+    step: result.data,
+  })
+}
+
+export async function handleImplementationStepsUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationStepsUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { step, ...input } = parsed.data
+  const result = await client.delivery.steps.update(
+    config.organizationId,
+    step,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationStep(result.data), {
+    step: result.data,
+  })
+}
+
+export async function handleImplementationStepsDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationStepsDeleteSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.steps.delete(
+    config.organizationId,
+    parsed.data.step
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Deleted step ${result.data.id}.`, {
+    step: result.data,
+  })
+}
+
+export async function handleImplementationBriefsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationBriefsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.briefs.list(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationBriefList(result.data), {
+    briefs: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleImplementationBriefsCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationBriefsCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.briefs.create(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationBrief(result.data), {
+    brief: result.data,
+  })
+}
+
+export async function handleImplementationBriefsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationBriefsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.briefs.retrieve(
+    config.organizationId,
+    parsed.data.brief
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationBrief(result.data), {
+    brief: result.data,
+  })
+}
+
+export async function handleImplementationBriefsUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationBriefsUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { brief, ...input } = parsed.data
+  const result = await client.delivery.briefs.update(
+    config.organizationId,
+    brief,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationBrief(result.data), {
+    brief: result.data,
+  })
+}
+
+export async function handleImplementationBriefsDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationBriefsDeleteSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.briefs.delete(
+    config.organizationId,
+    parsed.data.brief
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Deleted brief ${result.data.id}.`, {
+    brief: result.data,
+  })
+}
+
+export async function handleImplementationBriefContext(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationBriefContextSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.briefs.context(
+    config.organizationId,
+    parsed.data.brief
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(result.data.markdown, { briefContext: result.data })
+}
+
+export async function handleImplementationDecisionsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationDecisionsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.decisions.list(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationDecisionList(result.data), {
+    decisions: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleImplementationDecisionsCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationDecisionsCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.decisions.create(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationDecision(result.data), {
+    decision: result.data,
+  })
+}
+
+export async function handleImplementationDecisionsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationDecisionsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.decisions.retrieve(
+    config.organizationId,
+    parsed.data.decision
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationDecision(result.data), {
+    decision: result.data,
+  })
+}
+
+export async function handleImplementationDecisionsUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationDecisionsUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { decision, ...input } = parsed.data
+  const result = await client.delivery.decisions.update(
+    config.organizationId,
+    decision,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatImplementationDecision(result.data), {
+    decision: result.data,
+  })
+}
+
+export async function handleAgentExecutionCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = agentExecutionCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.executions.create(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecution(result.data), {
+    execution: result.data,
+  })
+}
+
+export async function handleAgentExecutionUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = agentExecutionUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { execution, ...input } = parsed.data
+  const result = await client.delivery.executions.update(
+    config.organizationId,
+    execution,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecution(result.data), {
+    execution: result.data,
+  })
+}
+
+export async function handleAgentExecutionReport(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = agentExecutionReportSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { execution, ...input } = parsed.data
+  const result = await client.delivery.executions.report(
+    config.organizationId,
+    execution,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecution(result.data), {
+    execution: result.data,
+  })
+}
+
+export async function handleVerificationCheckCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = verificationCheckCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.verificationChecks.create(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatVerificationCheck(result.data), {
+    check: result.data,
+  })
+}
+
+export async function handleVerificationCheckUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = verificationCheckUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { check, ...input } = parsed.data
+  const result = await client.delivery.verificationChecks.update(
+    config.organizationId,
+    check,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatVerificationCheck(result.data), {
+    check: result.data,
+  })
+}
+
+export async function handleAcceptanceCriteriaList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = acceptanceCriteriaListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.acceptanceCriteria.list(
+    config.organizationId,
+    parsed.data.ref
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAcceptanceCriterionList(result.data), {
+    criteria: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleAcceptanceCriteriaCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = acceptanceCriteriaCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { ref, ...input } = parsed.data
+  const result = await client.delivery.acceptanceCriteria.create(
+    config.organizationId,
+    ref,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAcceptanceCriterion(result.data), {
+    criterion: result.data,
+  })
+}
+
+export async function handleAcceptanceCriteriaGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = acceptanceCriteriaGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.acceptanceCriteria.retrieve(
+    config.organizationId,
+    parsed.data.criterion
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAcceptanceCriterion(result.data), {
+    criterion: result.data,
+  })
+}
+
+export async function handleAcceptanceCriteriaUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = acceptanceCriteriaUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { criterion, ...input } = parsed.data
+  const result = await client.delivery.acceptanceCriteria.update(
+    config.organizationId,
+    criterion,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAcceptanceCriterion(result.data), {
+    criterion: result.data,
+  })
+}
+
+export async function handleAcceptanceCriteriaDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = acceptanceCriteriaDeleteSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.acceptanceCriteria.delete(
+    config.organizationId,
+    parsed.data.criterion
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Deleted criterion ${result.data.id}.`, {
+    criterion: result.data,
   })
 }

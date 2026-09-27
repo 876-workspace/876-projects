@@ -38,6 +38,14 @@
     "./integration": {
       "types": "./src/integration.ts",
       "default": "./src/integration.ts"
+    },
+    "./delivery-brief": {
+      "types": "./src/delivery-brief.ts",
+      "default": "./src/delivery-brief.ts"
+    },
+    "./delivery-catalog": {
+      "types": "./src/delivery-catalog.ts",
+      "default": "./src/delivery-catalog.ts"
     }
   },
   "scripts": {

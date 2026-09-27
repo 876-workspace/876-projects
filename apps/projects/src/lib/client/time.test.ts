@@ -32,7 +32,10 @@ function body(): Record<string, unknown> {
 describe('timeClient.createEntry', () => {
   it('posts the entry without naming a user', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'projects.time-entry' }, error: null }, 201)
+      jsonResponse(
+        { data: { object: 'projects.time-entry' }, error: null },
+        201
+      )
     )
 
     await timeClient.createEntry({
@@ -56,7 +59,10 @@ describe('timeClient.createEntry', () => {
       jsonResponse(
         {
           data: null,
-          error: { code: 'validation/invalid-request', message: 'Enter a project.' },
+          error: {
+            code: 'validation/invalid-request',
+            message: 'Enter a project.',
+          },
         },
         422
       )
@@ -191,9 +197,7 @@ describe('timeClient timesheets', () => {
 
 describe('timeClient current timer', () => {
   it('reads the running timer without a payload identity', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: null, error: null })
-    )
+    fetchMock.mockResolvedValue(jsonResponse({ data: null, error: null }))
 
     await timeClient.currentTimer()
 
@@ -204,7 +208,10 @@ describe('timeClient current timer', () => {
 
   it('discards the timer with an empty payload', async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'time-entry', id: 'tte_1', deleted: true }, error: null })
+      jsonResponse({
+        data: { object: 'time-entry', id: 'tte_1', deleted: true },
+        error: null,
+      })
     )
 
     await timeClient.discardTimer()

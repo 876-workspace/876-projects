@@ -32,6 +32,20 @@ import {
   workItemTypeSchema,
 } from '@876/projects/contracts'
 import { activityItemSchema, wikiPageSchema } from '@876/projects'
+import {
+  acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
+  agentExecutionSchema as agentExecutionPayloadSchema,
+  deletedSchema as deletedPayloadSchema,
+  implementationBriefContextSchema as implementationBriefContextPayloadSchema,
+    implementationBriefSchema as implementationBriefPayloadSchema,
+  implementationContextSchema as implementationContextPayloadSchema,
+    implementationDecisionSchema as implementationDecisionPayloadSchema,
+  implementationHandoffSchema as implementationHandoffPayloadSchema,
+    implementationRunSchema as implementationRunPayloadSchema,
+    implementationStepSchema as implementationStepPayloadSchema,
+    repositorySchema as repositoryPayloadSchema,
+  verificationCheckSchema as verificationCheckPayloadSchema,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 /**
@@ -1363,3 +1377,922 @@ export type CustomRecordGetArgs = z.infer<typeof customRecordGetSchema>
 export type ActivityListArgs = z.infer<typeof activityListSchema>
 export type WikiPageGetArgs = z.infer<typeof wikiPageGetSchema>
 export type TimeEntryCreateArgs = z.infer<typeof timeEntryCreateSchema>
+
+const deliveryRunRef = (description: string) =>
+  z.string().trim().min(1).describe(description)
+
+const deliveryRunStatuses = z.enum([
+  'proposed',
+  'planning',
+  'ready',
+  'implementing',
+  'verifying',
+  'blocked',
+  'completed',
+  'canceled',
+  'failed',
+])
+const deliveryRunStrategies = z.enum(['direct', 'delegated', 'mixed'])
+const deliveryStepStatuses = z.enum([
+  'planned',
+  'ready',
+  'running',
+  'blocked',
+  'completed',
+  'canceled',
+])
+const deliveryBriefStatuses = z.enum([
+  'draft',
+  'ready',
+  'dispatched',
+  'running',
+  'completed',
+  'failed',
+  'superseded',
+])
+const deliveryDecisionStatuses = z.enum([
+  'proposed',
+  'accepted',
+  'rejected',
+  'superseded',
+])
+const deliveryExecutionRoles = z.enum([
+  'orchestrator',
+  'implementer',
+  'reviewer',
+  'researcher',
+  'verifier',
+])
+const deliveryExecutionStatuses = z.enum([
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'canceled',
+  'quota-exhausted',
+  'killed',
+])
+const deliveryReportOutcomes = z.enum(['completed', 'partial', 'failed'])
+const deliveryCheckKinds = z.enum([
+  'typecheck',
+  'lint',
+  'unit-test',
+  'integration-test',
+  'build',
+  'migration',
+  'runtime',
+  'ui',
+  'security',
+  'manual-review',
+])
+const deliveryCheckLevels = z.enum(['worker', 'orchestrator', 'product'])
+const deliveryCheckStatuses = z.enum(['pending', 'passed', 'failed', 'skipped'])
+const deliveryCriterionStatuses = z.enum([
+  'pending',
+  'passed',
+  'failed',
+  'waived',
+])
+
+const deliveryAgentExecutionField = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe('Agent execution attributed with this mutation.')
+
+const deliveryTargetsField = z
+  .array(z.string().trim().min(1).max(500))
+  .max(50)
+  .optional()
+  .describe('Repository paths or packages this run touches.')
+
+const deliveryPathsField = (description: string) =>
+  z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .optional()
+    .describe(description)
+
+const deliveryStepIdField = (description: string) =>
+  z.string().trim().min(1).nullable().optional().describe(description)
+
+const deliveryTitleField = (description: string) =>
+  z.string().trim().min(1).max(300).optional().describe(description)
+
+const deliveryPositionField = (description: string) =>
+  z.number().int().min(0).optional().describe(description)
+
+const deliveryStatusField = <T extends z.ZodTypeAny>(
+  schema: T,
+  description: string
+) => schema.optional().describe(description)
+
+export const repositoriesListSchema = z.object({}).strict()
+export const repositoriesCreateSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Repository display name.'),
+    url: z.url().max(2000).optional().describe('Canonical repository URL.'),
+    providerKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Version-control provider key.'),
+    defaultBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Default branch name.'),
+  })
+  .strict()
+export const repositoriesGetSchema = z
+  .object({
+    repository: deliveryRunRef('The repository ID.'),
+  })
+  .strict()
+export const repositoriesUpdateSchema = z
+  .object({
+    repository: deliveryRunRef('The repository ID.'),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('New repository display name.'),
+    url: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New canonical repository URL, or null to clear it.'),
+    providerKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('New provider key, or null to clear it.'),
+    defaultBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New default branch, or null to clear it.'),
+  })
+  .strict()
+
+export const implementationRunsListSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the runs.'),
+  })
+  .strict()
+export const implementationRunsCreateSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the run.'),
+    title: z.string().trim().min(1).max(300).describe('Run title.'),
+    strategy: deliveryStatusField(
+      deliveryRunStrategies,
+      'Execution strategy for the run.'
+    ),
+    baseBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Branch the work starts from.'),
+    workingBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Branch the work lands on.'),
+    targets: deliveryTargetsField,
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe(
+        'Idempotent import key. Repeating a create with the same key returns the existing run.'
+      ),
+    createdByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('User requesting the run.'),
+  })
+  .strict()
+export const implementationRunsGetSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationRunsUpdateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    title: deliveryTitleField('New run title.'),
+    status: deliveryStatusField(
+      deliveryRunStatuses,
+      'New run status. Completed runs are immutable; use implementation_runs_complete to finish a run.'
+    ),
+    strategy: deliveryStatusField(
+      deliveryRunStrategies,
+      'New execution strategy.'
+    ),
+    baseBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New base branch, or null to clear it.'),
+    workingBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New working branch, or null to clear it.'),
+    targets: deliveryTargetsField,
+    startedAt: timestampSchema.describe('Run start time.'),
+    completedAt: timestampSchema.describe('Run completion time.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationRunsCompleteSchema = z
+  .object({
+    run: deliveryRunRef(
+      'The implementation run ID. Fails when required checks are pending or failed, or acceptance criteria are unverified.'
+    ),
+  })
+  .strict()
+export const implementationContextSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationHandoffSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+
+export const implementationStepsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationStepsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Kebab-case step key, unique within the run.'),
+    title: z.string().trim().min(1).max(300).describe('Step title.'),
+    descriptionMarkdown: z
+      .string()
+      .max(50000)
+      .optional()
+      .describe('Step details in Markdown.'),
+    status: deliveryStatusField(
+      deliveryStepStatuses,
+      'Initial step status.'
+    ),
+    position: deliveryPositionField('Zero-based plan position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationStepsGetSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+  })
+  .strict()
+export const implementationStepsUpdateSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+    title: deliveryTitleField('New step title.'),
+    descriptionMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('New step details, or null to clear them.'),
+    status: deliveryStatusField(deliveryStepStatuses, 'New step status.'),
+    position: deliveryPositionField('New zero-based plan position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationStepsDeleteSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+  })
+  .strict()
+
+export const implementationBriefsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationBriefsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Kebab-case brief key, unique within the run.'),
+    title: z.string().trim().min(1).max(300).describe('Brief title.'),
+    bodyMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .describe('Dispatchable brief body in Markdown.'),
+    stepId: deliveryStepIdField('Step this brief implements.'),
+    status: deliveryStatusField(
+      deliveryBriefStatuses,
+      'Initial brief status.'
+    ),
+    scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
+    forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Suggested harness capability for dispatch.'),
+    position: deliveryPositionField('Zero-based dispatch position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationBriefsGetSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+  })
+  .strict()
+export const implementationBriefsUpdateSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+    title: deliveryTitleField('New brief title.'),
+    bodyMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('New dispatchable brief body.'),
+    stepId: deliveryStepIdField('New implementing step, or null to detach.'),
+    status: deliveryStatusField(deliveryBriefStatuses, 'New brief status.'),
+    scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
+    forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New recommended capability, or null to clear it.'),
+    position: deliveryPositionField('New zero-based dispatch position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationBriefsDeleteSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+  })
+  .strict()
+export const implementationBriefContextSchema = z
+  .object({
+    brief: deliveryRunRef(
+      'The implementation brief ID. Returns the bounded dispatch markdown plus scope, dependencies, criteria, and checks.'
+    ),
+  })
+  .strict()
+
+export const implementationDecisionsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationDecisionsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    title: z.string().trim().min(1).max(300).describe('Decision title.'),
+    decisionMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50000)
+      .describe('The decision in Markdown.'),
+    rationaleMarkdown: z
+      .string()
+      .max(50000)
+      .optional()
+      .describe('Why this decision was made.'),
+    stepId: deliveryStepIdField('Step this decision belongs to.'),
+    status: deliveryStatusField(
+      deliveryDecisionStatuses,
+      'Initial decision status.'
+    ),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationDecisionsGetSchema = z
+  .object({
+    decision: deliveryRunRef('The implementation decision ID.'),
+  })
+  .strict()
+export const implementationDecisionsUpdateSchema = z
+  .object({
+    decision: deliveryRunRef('The implementation decision ID.'),
+    title: deliveryTitleField('New decision title.'),
+    decisionMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50000)
+      .optional()
+      .describe('New decision text.'),
+    rationaleMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('New rationale, or null to clear it.'),
+    stepId: deliveryStepIdField('New owning step, or null to detach.'),
+    status: deliveryStatusField(
+      deliveryDecisionStatuses,
+      'Superseding a decision requires supersededById pointing at a decision in the same run.'
+    ),
+    supersededById: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Decision that supersedes this one.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+
+const deliveryReasoningEffort = z
+  .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'ultra'])
+  .nullable()
+  .optional()
+  .describe('Normalized reasoning effort.')
+
+const deliveryHarnessField = (description: string) =>
+  z.string().trim().min(1).max(100).nullable().optional().describe(description)
+
+export const agentExecutionCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    role: deliveryExecutionRoles.describe('Agent role for this execution.'),
+    stepId: deliveryStepIdField('Step this execution works on.'),
+    briefId: deliveryStepIdField('Brief this execution implements.'),
+    parentExecutionId: deliveryStepIdField('Parent execution, if delegated.'),
+    harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
+    harnessVersion: deliveryHarnessField('Harness version.'),
+    routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
+    rawProfile: deliveryHarnessField(
+      'Harness profile string, such as muse.'
+    ),
+    modelKey: deliveryHarnessField('Catalog model key.'),
+    rawModelIdentifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Raw model identifier reported by the harness.'),
+    reasoningEffort: deliveryReasoningEffort,
+    rawReasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Raw harness reasoning setting.'),
+    startedAt: timestampSchema.describe('Execution start time.'),
+  })
+  .strict()
+export const agentExecutionUpdateSchema = z
+  .object({
+    execution: deliveryRunRef('The agent execution ID.'),
+    status: deliveryStatusField(
+      deliveryExecutionStatuses,
+      'New execution status.'
+    ),
+    harnessVersion: deliveryHarnessField('New harness version.'),
+    routeKey: deliveryHarnessField('New catalog route key, or null to clear it.'),
+    rawProfile: deliveryHarnessField(
+      'New harness profile string, or null to clear it.'
+    ),
+    rawModelIdentifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('New raw model identifier, or null to clear it.'),
+    rawReasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('New raw reasoning setting, or null to clear it.'),
+    startedAt: timestampSchema.describe('Execution start time.'),
+    finishedAt: timestampSchema.describe('Execution finish time.'),
+    exitCode: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .describe('Process exit code, or null to clear it.'),
+    terminationReason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .nullable()
+      .optional()
+      .describe('Why the execution stopped, or null to clear it.'),
+  })
+  .strict()
+export const agentExecutionReportSchema = z
+  .object({
+    execution: deliveryRunRef('The agent execution ID.'),
+    reportMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('Full execution report in Markdown.'),
+    reportSummary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(5000)
+      .optional()
+      .describe('Short report summary.'),
+    reportOutcome: deliveryStatusField(
+      deliveryReportOutcomes,
+      'Outcome: completed, partial (keeps running), or failed (marks failed).'
+    ),
+    status: deliveryStatusField(
+      deliveryExecutionStatuses,
+      'Explicit status override for the report.'
+    ),
+  })
+  .strict()
+
+const deliveryCountField = (description: string) =>
+  z.number().int().min(0).nullable().optional().describe(description)
+
+const deliveryExecutionIdField = (description: string) =>
+  z.string().trim().min(1).nullable().optional().describe(description)
+
+export const verificationCheckCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    name: z.string().trim().min(1).max(300).describe('Check name.'),
+    kind: deliveryCheckKinds.describe('What the check exercises.'),
+    level: deliveryStatusField(deliveryCheckLevels, 'Who runs the check.'),
+    command: z
+      .string()
+      .max(2000)
+      .optional()
+      .describe('Command that reproduces the check.'),
+    stepId: deliveryExecutionIdField('Step this check verifies.'),
+    briefId: deliveryExecutionIdField('Brief this check verifies.'),
+    executionId: deliveryExecutionIdField('Execution that produced the check.'),
+    status: deliveryStatusField(
+      deliveryCheckStatuses,
+      'Initial check status.'
+    ),
+    summary: z
+      .string()
+      .max(10000)
+      .optional()
+      .describe('Human-readable check summary.'),
+    testCount: deliveryCountField('Number of tests executed.'),
+    failureCount: deliveryCountField('Number of failing tests.'),
+    durationMs: deliveryCountField('Check duration in milliseconds.'),
+    externalUrl: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('External CI URL for the check.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const verificationCheckUpdateSchema = z
+  .object({
+    check: deliveryRunRef('The verification check ID.'),
+    name: deliveryTitleField('New check name.'),
+    status: deliveryStatusField(
+      deliveryCheckStatuses,
+      'Passing or failing stamps verifiedAt automatically.'
+    ),
+    summary: z
+      .string()
+      .max(10000)
+      .nullable()
+      .optional()
+      .describe('New check summary, or null to clear it.'),
+    command: z
+      .string()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New reproduce command, or null to clear it.'),
+    testCount: deliveryCountField('New test count, or null to clear it.'),
+    failureCount: deliveryCountField('New failure count, or null to clear it.'),
+    durationMs: deliveryCountField('New duration, or null to clear it.'),
+    externalUrl: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New external CI URL, or null to clear it.'),
+    verifiedAt: timestampSchema.describe('Manual verification time.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+
+export const acceptanceCriteriaListSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the criteria.'),
+  })
+  .strict()
+export const acceptanceCriteriaCreateSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the criteria.'),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('Acceptance criterion description.'),
+    position: deliveryPositionField('Zero-based criterion position.'),
+    status: deliveryStatusField(
+      deliveryCriterionStatuses,
+      'Initial criterion status.'
+    ),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const acceptanceCriteriaGetSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+  })
+  .strict()
+export const acceptanceCriteriaUpdateSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe('New criterion description.'),
+    status: deliveryStatusField(
+      deliveryCriterionStatuses,
+      'New criterion status.'
+    ),
+    verifiedAt: timestampSchema.describe('Verification time.'),
+    verifiedByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('User that verified the criterion.'),
+    verifiedByExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Execution that verified the criterion.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const acceptanceCriteriaDeleteSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+  })
+  .strict()
+
+export const repositoriesListOutputSchema = z.object({
+  repositories: z.array(repositoryPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const repositoryOutputSchema = z.object({
+  repository: repositoryPayloadSchema,
+})
+export const implementationRunsListOutputSchema = z.object({
+  runs: z.array(implementationRunPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationRunOutputSchema = z.object({
+  run: implementationRunPayloadSchema,
+})
+export const implementationContextOutputSchema = z.object({
+  context: implementationContextPayloadSchema,
+})
+export const implementationHandoffOutputSchema = z.object({
+  handoff: implementationHandoffPayloadSchema,
+})
+export const implementationStepsListOutputSchema = z.object({
+  steps: z.array(implementationStepPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationStepOutputSchema = z.object({
+  step: implementationStepPayloadSchema,
+})
+export const implementationStepDeletedOutputSchema = z.object({
+  step: deletedPayloadSchema,
+})
+export const implementationBriefsListOutputSchema = z.object({
+  briefs: z.array(implementationBriefPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationBriefOutputSchema = z.object({
+  brief: implementationBriefPayloadSchema,
+})
+export const implementationBriefDeletedOutputSchema = z.object({
+  brief: deletedPayloadSchema,
+})
+export const implementationBriefContextOutputSchema = z.object({
+  briefContext: implementationBriefContextPayloadSchema,
+})
+export const implementationDecisionsListOutputSchema = z.object({
+  decisions: z.array(implementationDecisionPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationDecisionOutputSchema = z.object({
+  decision: implementationDecisionPayloadSchema,
+})
+export const agentExecutionOutputSchema = z.object({
+  execution: agentExecutionPayloadSchema,
+})
+export const verificationCheckOutputSchema = z.object({
+  check: verificationCheckPayloadSchema,
+})
+export const acceptanceCriteriaListOutputSchema = z.object({
+  criteria: z.array(acceptanceCriterionPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const acceptanceCriterionOutputSchema = z.object({
+  criterion: acceptanceCriterionPayloadSchema,
+})
+export const acceptanceCriterionDeletedOutputSchema = z.object({
+  criterion: deletedPayloadSchema,
+})
+
+export type RepositoriesListArgs = z.infer<typeof repositoriesListSchema>
+export type RepositoriesCreateArgs = z.infer<typeof repositoriesCreateSchema>
+export type RepositoriesGetArgs = z.infer<typeof repositoriesGetSchema>
+export type RepositoriesUpdateArgs = z.infer<typeof repositoriesUpdateSchema>
+export type ImplementationRunsListArgs = z.infer<
+  typeof implementationRunsListSchema
+>
+export type ImplementationRunsCreateArgs = z.infer<
+  typeof implementationRunsCreateSchema
+>
+export type ImplementationRunsGetArgs = z.infer<
+  typeof implementationRunsGetSchema
+>
+export type ImplementationRunsUpdateArgs = z.infer<
+  typeof implementationRunsUpdateSchema
+>
+export type ImplementationRunsCompleteArgs = z.infer<
+  typeof implementationRunsCompleteSchema
+>
+export type ImplementationContextArgs = z.infer<
+  typeof implementationContextSchema
+>
+export type ImplementationHandoffArgs = z.infer<
+  typeof implementationHandoffSchema
+>
+export type ImplementationStepsListArgs = z.infer<
+  typeof implementationStepsListSchema
+>
+export type ImplementationStepsCreateArgs = z.infer<
+  typeof implementationStepsCreateSchema
+>
+export type ImplementationStepsGetArgs = z.infer<
+  typeof implementationStepsGetSchema
+>
+export type ImplementationStepsUpdateArgs = z.infer<
+  typeof implementationStepsUpdateSchema
+>
+export type ImplementationStepsDeleteArgs = z.infer<
+  typeof implementationStepsDeleteSchema
+>
+export type ImplementationBriefsListArgs = z.infer<
+  typeof implementationBriefsListSchema
+>
+export type ImplementationBriefsCreateArgs = z.infer<
+  typeof implementationBriefsCreateSchema
+>
+export type ImplementationBriefsGetArgs = z.infer<
+  typeof implementationBriefsGetSchema
+>
+export type ImplementationBriefsUpdateArgs = z.infer<
+  typeof implementationBriefsUpdateSchema
+>
+export type ImplementationBriefsDeleteArgs = z.infer<
+  typeof implementationBriefsDeleteSchema
+>
+export type ImplementationBriefContextArgs = z.infer<
+  typeof implementationBriefContextSchema
+>
+export type ImplementationDecisionsListArgs = z.infer<
+  typeof implementationDecisionsListSchema
+>
+export type ImplementationDecisionsCreateArgs = z.infer<
+  typeof implementationDecisionsCreateSchema
+>
+export type ImplementationDecisionsGetArgs = z.infer<
+  typeof implementationDecisionsGetSchema
+>
+export type ImplementationDecisionsUpdateArgs = z.infer<
+  typeof implementationDecisionsUpdateSchema
+>
+export type AgentExecutionCreateArgs = z.infer<
+  typeof agentExecutionCreateSchema
+>
+export type AgentExecutionUpdateArgs = z.infer<
+  typeof agentExecutionUpdateSchema
+>
+export type AgentExecutionReportArgs = z.infer<
+  typeof agentExecutionReportSchema
+>
+export type VerificationCheckCreateArgs = z.infer<
+  typeof verificationCheckCreateSchema
+>
+export type VerificationCheckUpdateArgs = z.infer<
+  typeof verificationCheckUpdateSchema
+>
+export type AcceptanceCriteriaListArgs = z.infer<
+  typeof acceptanceCriteriaListSchema
+>
+export type AcceptanceCriteriaCreateArgs = z.infer<
+  typeof acceptanceCriteriaCreateSchema
+>
+export type AcceptanceCriteriaGetArgs = z.infer<
+  typeof acceptanceCriteriaGetSchema
+>
+export type AcceptanceCriteriaUpdateArgs = z.infer<
+  typeof acceptanceCriteriaUpdateSchema
+>
+export type AcceptanceCriteriaDeleteArgs = z.infer<
+  typeof acceptanceCriteriaDeleteSchema
+>

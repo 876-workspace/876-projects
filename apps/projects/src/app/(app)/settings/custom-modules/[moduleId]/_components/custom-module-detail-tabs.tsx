@@ -39,7 +39,11 @@ export function CustomModuleDetailTabs({
 
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Custom module settings" className="flex flex-wrap gap-2">
+      <div
+        role="tablist"
+        aria-label="Custom module settings"
+        className="flex flex-wrap gap-2"
+      >
         {TABS.map((entry) => (
           <button
             key={entry.key}
