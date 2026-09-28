@@ -563,7 +563,7 @@ export function formatRepositoryList(list: RepositoryList): string {
 }
 
 export function formatImplementationRun(run: ImplementationRun): string {
-  return `#${run.number} ${run.title} [${run.status}] (${run.strategy})`
+  return `#${run.number} ${run.title} [${run.status}] (${run.strategy}) (ID: ${run.id})`
 }
 
 export function formatImplementationRunList(
@@ -574,7 +574,7 @@ export function formatImplementationRunList(
 }
 
 export function formatImplementationStep(step: ImplementationStep): string {
-  return `[${step.status}] ${step.key} — ${step.title}`
+  return `[${step.status}] ${step.key} — ${step.title} (ID: ${step.id})`
 }
 
 export function formatImplementationStepList(
@@ -585,7 +585,7 @@ export function formatImplementationStepList(
 }
 
 export function formatImplementationBrief(brief: ImplementationBrief): string {
-  return `[${brief.status}] ${brief.key} — ${brief.title}`
+  return `[${brief.status}] ${brief.key} — ${brief.title} (ID: ${brief.id})`
 }
 
 export function formatImplementationBriefList(
@@ -598,7 +598,7 @@ export function formatImplementationBriefList(
 export function formatImplementationDecision(
   decision: ImplementationDecision
 ): string {
-  return `[${decision.status}] ${decision.title}`
+  return `[${decision.status}] ${decision.title} (ID: ${decision.id})`
 }
 
 export function formatImplementationDecisionList(
@@ -615,11 +615,11 @@ export function formatAgentExecution(execution: AgentExecution): string {
   const route = execution.routeKey ?? execution.rawProfile
   const via = route ? ` via ${route}` : ''
   const outcome = execution.reportOutcome ? ` (${execution.reportOutcome})` : ''
-  return `${role} [${status}] ${model}${via}${outcome}`
+  return `${role} [${status}] ${model}${via}${outcome} (ID: ${execution.id})`
 }
 
 export function formatVerificationCheck(check: VerificationCheck): string {
-  return `[${check.status}] ${check.kind}/${check.level} ${check.name}`
+  return `[${check.status}] ${check.kind}/${check.level} ${check.name} (ID: ${check.id})`
 }
 
 export function formatAcceptanceCriterion(
