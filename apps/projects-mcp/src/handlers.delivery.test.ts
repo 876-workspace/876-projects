@@ -565,3 +565,46 @@ describe('delivery handlers', () => {
     expect(result.isError).toBe(true)
   })
 })
+
+describe('issue_development_link', () => {
+  const { client } = createClient()
+
+  it('sends the issue ref in the path and never in the strict API body', async () => {
+    const { handleIssueDevelopmentLink } = await import('./handlers')
+    const createSpy = vi
+      .spyOn(client.developmentLinks, 'create')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'development-link',
+          id: 'devlnk_1',
+          tenantId: 'tnt_123',
+          workItemId: 'iss_123',
+          kind: 'pull-request',
+          url: 'https://github.com/876-workspace/876/pull/727',
+          label: '#727',
+          externalId: null,
+          state: null,
+          implementationRunId: null,
+          repositoryId: null,
+          metadata: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        error: null,
+      })
+
+    const result = await handleIssueDevelopmentLink(client, config, {
+      ref: 'SHOP-1',
+      kind: 'pull-request',
+      url: 'https://github.com/876-workspace/876/pull/727',
+      label: '#727',
+    })
+
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'SHOP-1', {
+      kind: 'pull-request',
+      url: 'https://github.com/876-workspace/876/pull/727',
+      label: '#727',
+    })
+    expect(textOf(result)).toBe('pull-request: #727')
+  })
+})

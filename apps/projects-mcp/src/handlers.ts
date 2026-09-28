@@ -590,10 +590,12 @@ export async function handleIssueDevelopmentLink(
         .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
         .join(', '),
     })
+  // The API body is strict; the issue ref travels in the path only.
+  const { ref, ...input } = parsed.data
   const result = await client.developmentLinks.create(
     config.organizationId,
-    parsed.data.ref,
-    parsed.data
+    ref,
+    input
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
