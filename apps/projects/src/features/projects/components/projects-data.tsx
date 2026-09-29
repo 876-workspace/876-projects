@@ -13,6 +13,8 @@ export async function ProjectsData({
   const { orgId } = await requireProjectsContext()
   const result = await projects.projects.list(orgId, {
     status: status === 'all' ? undefined : status,
+    limit: 100,
+    signal: AbortSignal.timeout(10_000),
   })
 
   return (
