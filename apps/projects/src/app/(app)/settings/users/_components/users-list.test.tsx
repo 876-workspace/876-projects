@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
-import type { OrgMember } from '../_lib/types'
+import type { OrgMember } from '@/types/users'
 import { UsersList } from './users-list'
 
-const route = vi.hoisted(() => ({ segments: [] as string[], status: 'all' }))
+const route = vi.hoisted(() => ({
+  segments: [] as string[],
+  status: null as string | null,
+}))
 vi.mock('next/navigation', () => ({
   useSelectedLayoutSegments: () => route.segments,
   useSearchParams: () =>
-    new URLSearchParams(route.status === 'all' ? '' : `status=${route.status}`),
+    new URLSearchParams(route.status ? `status=${route.status}` : ''),
 }))
 
 function member(overrides: Partial<OrgMember> = {}): OrgMember {
@@ -31,8 +34,12 @@ function member(overrides: Partial<OrgMember> = {}): OrgMember {
 }
 
 describe('UsersList', () => {
-  it('renders the full table when no member is selected', () => {
+  beforeEach(() => {
     route.segments = []
+    route.status = null
+  })
+
+  it('renders the full table when no member is selected', () => {
     render(<UsersList members={[member()]} />)
     expect(
       screen.getByRole('columnheader', { name: 'Member' })
@@ -50,6 +57,7 @@ describe('UsersList', () => {
   })
   it('keeps a non-active status badge in the condensed row', () => {
     route.segments = ['mem_1']
+    route.status = 'suspended'
     render(<UsersList members={[member({ status: 'suspended' })]} />)
     expect(screen.getByText('suspended')).toBeInTheDocument()
   })
@@ -61,12 +69,27 @@ describe('UsersList', () => {
     ).toHaveAttribute('data-state', 'selected')
   })
   it('renders an empty roster state', () => {
-    route.segments = []
     render(<UsersList members={[]} />)
     expect(screen.getByText('No users')).toBeInTheDocument()
   })
+  it('shows only active members when the status param is absent', () => {
+    render(
+      <UsersList
+        members={[
+          member(),
+          member({
+            id: 'mem_2',
+            first_name: 'Grace',
+            last_name: 'Hopper',
+            status: 'suspended',
+          }),
+        ]}
+      />
+    )
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByText('Grace Hopper')).toBeNull()
+  })
   it('narrows rows by status', () => {
-    route.segments = []
     route.status = 'suspended'
     render(
       <UsersList
@@ -85,7 +108,6 @@ describe('UsersList', () => {
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument()
   })
   it('shows every row for the all status', () => {
-    route.segments = []
     route.status = 'all'
     render(
       <UsersList
@@ -104,12 +126,10 @@ describe('UsersList', () => {
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument()
   })
   it('renders an em dash for a missing position', () => {
-    route.segments = []
     render(<UsersList members={[member({ position: null })]} />)
     expect(screen.getByText('—')).toBeInTheDocument()
   })
   it('renders without throwing when email is missing', () => {
-    route.segments = []
     render(<UsersList members={[member({ email: null })]} />)
     expect(screen.getByText('@usr_1')).toBeInTheDocument()
   })

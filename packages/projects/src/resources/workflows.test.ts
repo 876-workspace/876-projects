@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { workflowBlueprintSchema } from '../types'
 import { createWorkflowsResource } from './workflows'
 
+import { testCredential } from '../test-credential'
+
 describe('workflows resource', () => {
-  const resource = createWorkflowsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createWorkflowsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

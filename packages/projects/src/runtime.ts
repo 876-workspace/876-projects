@@ -1,4 +1,6 @@
-import { readClientEnv, resolveClientBaseUrl } from '@876/core/client'
+import { resolveClientBaseUrl } from '@876/core/client'
+
+import type { ServiceCredential } from '@876/core/service-auth/client'
 
 import type { ClientOptions } from './types'
 
@@ -16,16 +18,20 @@ function resolveBaseUrl(baseUrl?: string): string {
   return 'http://localhost:4030'
 }
 
-function resolveInternalKey(internalKey?: string): string | undefined {
-  if (internalKey) return internalKey
-  const env = readClientEnv()
-  return env.PROJECTS_INTERNAL_KEY
+/**
+ * Service and operator clients authenticate with a first-party `credential`;
+ * the native session client authenticates with the signed-in user's
+ * `accessToken` and holds no service credential. The two are exclusive.
+ */
+export type RuntimeOptions = Omit<ClientOptions, 'credential'> & {
+  credential?: ServiceCredential
+  accessToken?: string
 }
 
-export function buildRuntime(options: ClientOptions) {
+export function buildRuntime(options: RuntimeOptions) {
   return {
     baseUrl: resolveBaseUrl(options.baseUrl),
-    internalKey: resolveInternalKey(options.internalKey),
+    credential: options.credential,
     accessToken: options.accessToken,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,

@@ -1,8 +1,8 @@
 import { BudgetVarianceTable } from '@876/projects-ui/reports/budget-variance-table'
 import { AppError } from '@876/ui/app-error'
 
-import type { ReportPeriod } from '@/lib/period'
-import { projects } from '@/lib/services/projects'
+import type { ReportPeriod } from '@/types/reporting'
+import { projects } from '@/lib/clients/projects'
 
 export async function BudgetVarianceData({
   orgId,

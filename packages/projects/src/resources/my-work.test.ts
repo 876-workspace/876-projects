@@ -8,8 +8,10 @@ import { buildRuntime } from '../runtime'
 import { myWorkSchema } from '../types'
 import { createMyWorkResource } from './my-work'
 
+import { testCredential } from '../test-credential'
+
 describe('my-work resource', () => {
-  const resource = createMyWorkResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createMyWorkResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

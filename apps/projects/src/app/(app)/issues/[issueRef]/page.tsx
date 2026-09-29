@@ -33,6 +33,7 @@ export default async function IssueDetailPage({ params }: Props) {
           userId={userId}
           canEdit={canAccess(access, 'issues.edit')}
           canToggleVisibility={canAccess(access, 'projects.edit')}
+          canViewDelivery={canAccess(access, 'delivery.view')}
           params={params}
         />
       </Suspense>
@@ -45,12 +46,14 @@ async function IssueDetailDataFromParams({
   userId,
   canEdit,
   canToggleVisibility,
+  canViewDelivery,
   params,
 }: {
   orgId: string
   userId: string
   canEdit: boolean
   canToggleVisibility: boolean
+  canViewDelivery: boolean
   params: Props['params']
 }) {
   const { issueRef } = await params
@@ -60,6 +63,7 @@ async function IssueDetailDataFromParams({
       userId={userId}
       canEdit={canEdit}
       canToggleVisibility={canToggleVisibility}
+      canViewDelivery={canViewDelivery}
       issueRef={issueRef}
     />
   )

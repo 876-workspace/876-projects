@@ -101,7 +101,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -114,7 +114,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   repository.listDiscussions.mockResolvedValue([])
@@ -126,7 +125,7 @@ beforeEach(() => {
 describe('discussion collection routes', () => {
   it('rejects discussion reads without the internal key', async () => {
     const { status } = await requestJson('GET', BASE, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -138,7 +137,7 @@ describe('discussion collection routes', () => {
       'POST',
       BASE,
       { title: 'T', body: 'B' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -213,7 +212,7 @@ describe('discussion collection routes', () => {
 describe('discussion item routes', () => {
   it('rejects discussion retrieval without the internal key', async () => {
     const { status } = await requestJson('GET', `${BASE}/dsc_1`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -225,7 +224,7 @@ describe('discussion item routes', () => {
       'PATCH',
       `${BASE}/dsc_1`,
       { title: 'New' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -234,7 +233,7 @@ describe('discussion item routes', () => {
 
   it('rejects discussion deletes without the internal key', async () => {
     const { status } = await requestJson('DELETE', `${BASE}/dsc_1`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -283,7 +282,7 @@ describe('discussion visibility routes', () => {
       'PATCH',
       `${BASE}/dsc_1/client-visibility`,
       { clientVisible: true },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -361,7 +360,7 @@ describe('discussion post routes', () => {
       'GET',
       `${BASE}/dsc_1/posts`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -373,7 +372,7 @@ describe('discussion post routes', () => {
       'POST',
       `${BASE}/dsc_1/posts`,
       { body: 'Hi', authorUserId: 'usr_author' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -385,7 +384,7 @@ describe('discussion post routes', () => {
       'PATCH',
       `${BASE}/dsc_1/posts/dpt_1`,
       { body: 'Edited', authorUserId: 'usr_author' },
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)
@@ -397,7 +396,7 @@ describe('discussion post routes', () => {
       'DELETE',
       `${BASE}/dsc_1/posts/dpt_1`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     expect(status).toBe(401)

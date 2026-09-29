@@ -82,6 +82,31 @@ async function entryLockError(
   return null
 }
 
+const MAX_ENTRY_DURATION_MINUTES = 525600
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'P2002'
+  )
+}
+
+function timerConflict(): ProjectsError {
+  return getError('projects/timer-conflict', {
+    description: 'Another timer is already running for this user.',
+  })
+}
+
+function invalidDuration(param: string): ProjectsError {
+  return getError('projects/invalid-request', {
+    param,
+    description:
+      'Time entries must have a positive duration of at most 525600 minutes.',
+  })
+}
+
 export async function listTimeEntries(
   organizationId: string,
   query: ListTimeEntriesQuery
@@ -128,6 +153,11 @@ export async function createTimeEntry(
         description: 'endedAt must be at or after startedAt.',
       }),
     }
+  const createdDuration =
+    body.durationMinutes ??
+    durationMinutesBetween(body.startedAt, body.endedAt)
+  if (createdDuration <= 0 || createdDuration > MAX_ENTRY_DURATION_MINUTES)
+    return { data: null, error: invalidDuration('durationMinutes') }
   const now = toDbUnixSeconds(nowUnixSeconds())
   const row = await repository.transaction(async (tx) => {
     const created = await tx.createTimeEntry({
@@ -140,14 +170,12 @@ export async function createTimeEntry(
       userId: body.userId,
       startedAt: toDbUnixSeconds(body.startedAt),
       endedAt: toDbUnixSeconds(body.endedAt),
-      durationMinutes:
-        body.durationMinutes ??
-        durationMinutesBetween(body.startedAt, body.endedAt),
+      durationMinutes: createdDuration,
       billable: body.billable ?? false,
       note: body.note ?? null,
       approvalStatus: 'draft',
       timesheetId: null,
-      createdBy: body.createdBy ?? body.userId,
+      createdBy: body.userId,
       createdAt: now,
       updatedAt: now,
     })
@@ -226,40 +254,68 @@ export async function updateTimeEntry(
       }),
     }
 
-  let durationMinutes = existing.durationMinutes
-  if (body.durationMinutes !== undefined) {
+  let durationMinutes: number | null
+  if (nextEnded === null) {
+    durationMinutes = null
+  } else if (
+    body.durationMinutes !== undefined &&
+    body.durationMinutes !== null
+  ) {
     durationMinutes = body.durationMinutes
-  } else if (body.startedAt !== undefined || body.endedAt !== undefined) {
-    durationMinutes =
-      nextEnded === null
-        ? null
-        : durationMinutesBetween(nextStarted, nextEnded)
+  } else {
+    durationMinutes = durationMinutesBetween(nextStarted, nextEnded)
+  }
+  if (
+    durationMinutes !== null &&
+    (durationMinutes <= 0 || durationMinutes > MAX_ENTRY_DURATION_MINUTES)
+  )
+    return { data: null, error: invalidDuration('durationMinutes') }
+
+  if (
+    body.endedAt === null &&
+    nullableFromDbUnixSeconds(existing.endedAt) !== null
+  ) {
+    const running = await repository.retrieveRunningEntry(
+      resolved.tenant.id,
+      existing.userId
+    )
+    if (running && running.id !== timeEntryId)
+      return { data: null, error: timerConflict() }
   }
 
-  const row = await repository.updateTimeEntry(
-    resolved.tenant.id,
-    timeEntryId,
-    {
-      projectId,
-      ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
-      ...(body.milestoneId !== undefined
-        ? { milestoneId: body.milestoneId }
-        : {}),
-      ...(body.taskListId !== undefined
-        ? { taskListId: body.taskListId }
-        : {}),
-      ...(body.startedAt !== undefined
-        ? { startedAt: toDbUnixSeconds(body.startedAt) }
-        : {}),
-      ...(body.endedAt !== undefined
-        ? { endedAt: body.endedAt === null ? null : toDbUnixSeconds(body.endedAt) }
-        : {}),
-      durationMinutes,
-      ...(body.billable !== undefined ? { billable: body.billable } : {}),
-      ...(body.note !== undefined ? { note: body.note } : {}),
-      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-    }
-  )
+  let row: TimeEntryRow
+  try {
+    row = await repository.updateTimeEntry(
+      resolved.tenant.id,
+      timeEntryId,
+      {
+        projectId,
+        ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
+        ...(body.milestoneId !== undefined
+          ? { milestoneId: body.milestoneId }
+          : {}),
+        ...(body.taskListId !== undefined
+          ? { taskListId: body.taskListId }
+          : {}),
+        ...(body.startedAt !== undefined
+          ? { startedAt: toDbUnixSeconds(body.startedAt) }
+          : {}),
+        ...(body.endedAt !== undefined
+          ? { endedAt: body.endedAt === null ? null : toDbUnixSeconds(body.endedAt) }
+          : {}),
+        durationMinutes,
+        ...(body.billable !== undefined ? { billable: body.billable } : {}),
+        ...(body.note !== undefined ? { note: body.note } : {}),
+        updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+      }
+    )
+  } catch (error) {
+    if (isUniqueViolation(error))
+      return { data: null, error: timerConflict() }
+    throw error
+  }
+  if (row.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/time-entry-not-found') }
   return { data: serializeTimeEntry(row), error: null }
 }
 
@@ -282,12 +338,18 @@ export async function removeTimeEntry(
   const locked = await entryLockError(resolved.tenant.id, existing)
   if (locked) return { data: null, error: locked }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  await repository.softDeleteTimeEntry(resolved.tenant.id, timeEntryId, {
-    deletedBy: userId,
-    deletionReason: null,
-    deletedAt: now,
-    updatedAt: now,
-  })
+  const deleted = await repository.softDeleteTimeEntry(
+    resolved.tenant.id,
+    timeEntryId,
+    {
+      deletedBy: userId,
+      deletionReason: null,
+      deletedAt: now,
+      updatedAt: now,
+    }
+  )
+  if (deleted.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/time-entry-not-found') }
   return {
     data: { object: 'projects.time-entry', id: timeEntryId, deleted: true },
     error: null,
@@ -310,21 +372,41 @@ export async function startTimer(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
   const moment = body.startedAt ?? nowUnixSeconds()
+  const running = await repository.retrieveRunningEntry(
+    resolved.tenant.id,
+    body.userId
+  )
+  if (running && moment < fromDbUnixSeconds(running.startedAt))
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'startedAt',
+        description:
+          'startedAt must be at or after the running timer startedAt.',
+      }),
+    }
   const now = toDbUnixSeconds(moment)
-  const result = await repository.startTimerAtomic({
-    id: generateId('timeEntry'),
-    tenantId: resolved.tenant.id,
-    userId: body.userId,
-    projectId: project.id,
-    issueId: body.issueId ?? null,
-    milestoneId: body.milestoneId ?? null,
-    taskListId: body.taskListId ?? null,
-    billable: body.billable ?? false,
-    note: body.note ?? null,
-    createdBy: body.userId,
-    startedAt: now,
-    now,
-  })
+  let result: Awaited<ReturnType<typeof repository.startTimerAtomic>>
+  try {
+    result = await repository.startTimerAtomic({
+      id: generateId('timeEntry'),
+      tenantId: resolved.tenant.id,
+      userId: body.userId,
+      projectId: project.id,
+      issueId: body.issueId ?? null,
+      milestoneId: body.milestoneId ?? null,
+      taskListId: body.taskListId ?? null,
+      billable: body.billable ?? false,
+      note: body.note ?? null,
+      createdBy: body.userId,
+      startedAt: now,
+      now,
+    })
+  } catch (error) {
+    if (isUniqueViolation(error))
+      return { data: null, error: timerConflict() }
+    throw error
+  }
   return {
     data: {
       stopped: result.stopped ? serializeTimeEntry(result.stopped) : null,
@@ -357,16 +439,26 @@ export async function stopTimer(
         description: 'endedAt must be at or after startedAt.',
       }),
     }
+  const locked = await entryLockError(resolved.tenant.id, running)
+  if (locked) return { data: null, error: locked }
+  const stoppedDuration = durationMinutesBetween(startedAt, endedAt)
+  if (
+    stoppedDuration <= 0 ||
+    stoppedDuration > MAX_ENTRY_DURATION_MINUTES
+  )
+    return { data: null, error: invalidDuration('endedAt') }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const row = await repository.updateTimeEntry(
+  const row = await repository.stopRunningEntry(
     resolved.tenant.id,
     running.id,
     {
       endedAt: toDbUnixSeconds(endedAt),
-      durationMinutes: durationMinutesBetween(startedAt, endedAt),
+      durationMinutes: stoppedDuration,
       updatedAt: now,
     }
   )
+  if (!row)
+    return { data: null, error: getError('projects/timer-not-found') }
   return { data: serializeTimeEntry(row), error: null }
 }
 
@@ -416,6 +508,22 @@ async function collectAttachableEntries(
             description: 'One of the entries is already attached to a timesheet.',
           }),
         }
+      if (entry.endedAt === null)
+        return {
+          entries: null,
+          error: getError('projects/invalid-request', {
+            param: 'entryIds',
+            description: 'Running time entries cannot be attached to a timesheet.',
+          }),
+        }
+      if (entry.approvalStatus !== 'draft')
+        return {
+          entries: null,
+          error: getError('projects/invalid-request', {
+            param: 'entryIds',
+            description: 'Only draft time entries can be attached to a timesheet.',
+          }),
+        }
       entries.push(entry)
     }
     return { entries, error: null }
@@ -426,7 +534,12 @@ async function collectAttachableEntries(
     to: periodEnd,
   })
   return {
-    entries: liveEntries(rows).filter((entry) => entry.timesheetId === null),
+    entries: liveEntries(rows).filter(
+      (entry) =>
+        entry.timesheetId === null &&
+        entry.endedAt !== null &&
+        entry.approvalStatus === 'draft'
+    ),
     error: null,
   }
 }
@@ -504,14 +617,23 @@ async function applyTimesheetTransition(
   to: string,
   actorUserId: string,
   note: string | null,
-  patch: Omit<Parameters<typeof repository.updateTimesheet>[2], 'updatedAt'>
-): Promise<SerializedTimesheetDetail> {
+  patch: Omit<
+    Parameters<typeof repository.updateTimesheetIfStatus>[2],
+    'updatedAt'
+  >
+): Promise<SerializedTimesheetDetail | null> {
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const updated = await repository.updateTimesheet(tenantId, sheet.id, {
-    ...patch,
-    status: to,
-    updatedAt: now,
-  })
+  const updated = await repository.updateTimesheetIfStatus(
+    tenantId,
+    sheet.id,
+    {
+      ...patch,
+      status: to,
+      updatedAt: now,
+    },
+    [sheet.status]
+  )
+  if (!updated) return null
   await repository.setEntriesApprovalForTimesheet(tenantId, sheet.id, to, now)
   await repository.createTimesheetEvent({
     id: generateId('timesheetEvent'),
@@ -548,7 +670,7 @@ export async function submitTimesheet(
       error: getError('projects/timesheet-transition-invalid'),
     }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const updated = await repository.updateTimesheet(
+  const updated = await repository.updateTimesheetIfStatus(
     resolved.tenant.id,
     sheet.id,
     {
@@ -557,8 +679,14 @@ export async function submitTimesheet(
       decidedAt: null,
       decidedBy: null,
       updatedAt: now,
-    }
+    },
+    ['draft', 'rejected']
   )
+  if (!updated)
+    return {
+      data: null,
+      error: getError('projects/timesheet-transition-invalid'),
+    }
   await repository.setEntriesApprovalForTimesheet(
     resolved.tenant.id,
     sheet.id,
@@ -606,17 +734,20 @@ export async function approveTimesheet(
       error: getError('projects/timesheet-self-approval'),
     }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  return {
-    data: await applyTimesheetTransition(
-      resolved.tenant.id,
-      sheet,
-      'approved',
-      body.decidedBy,
-      body.note ?? null,
-      { decidedAt: now, decidedBy: body.decidedBy }
-    ),
-    error: null,
-  }
+  const approved = await applyTimesheetTransition(
+    resolved.tenant.id,
+    sheet,
+    'approved',
+    body.decidedBy,
+    body.note ?? null,
+    { decidedAt: now, decidedBy: body.decidedBy }
+  )
+  if (!approved)
+    return {
+      data: null,
+      error: getError('projects/timesheet-transition-invalid'),
+    }
+  return { data: approved, error: null }
 }
 
 export async function rejectTimesheet(
@@ -646,17 +777,20 @@ export async function rejectTimesheet(
   if (!body.note || body.note.trim().length === 0)
     return { data: null, error: getError('projects/timesheet-note-required') }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  return {
-    data: await applyTimesheetTransition(
-      resolved.tenant.id,
-      sheet,
-      'rejected',
-      body.decidedBy,
-      body.note,
-      { decidedAt: now, decidedBy: body.decidedBy, note: body.note }
-    ),
-    error: null,
-  }
+  const rejected = await applyTimesheetTransition(
+    resolved.tenant.id,
+    sheet,
+    'rejected',
+    body.decidedBy,
+    body.note,
+    { decidedAt: now, decidedBy: body.decidedBy, note: body.note }
+  )
+  if (!rejected)
+    return {
+      data: null,
+      error: getError('projects/timesheet-transition-invalid'),
+    }
+  return { data: rejected, error: null }
 }
 
 export async function recallTimesheet(
@@ -681,15 +815,21 @@ export async function recallTimesheet(
       error: getError('projects/timesheet-transition-invalid'),
     }
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const updated = await repository.updateTimesheet(
+  const updated = await repository.updateTimesheetIfStatus(
     resolved.tenant.id,
     sheet.id,
     {
       status: 'draft',
       submittedAt: null,
       updatedAt: now,
-    }
+    },
+    ['submitted']
   )
+  if (!updated)
+    return {
+      data: null,
+      error: getError('projects/timesheet-transition-invalid'),
+    }
   await repository.setEntriesApprovalForTimesheet(
     resolved.tenant.id,
     sheet.id,

@@ -20,9 +20,10 @@ type Props = { searchParams: Promise<{ status?: string }> }
 export default async function ProjectsPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
   const { status } = await searchParams
-  const selectedStatus: ProjectFilterStatus = isProjectStatus(status)
-    ? status
-    : 'all'
+  // Active is the list's default: an absent value means Active, `all` is the
+  // explicit opt-out, and anything unrecognised falls back to Active.
+  const selectedStatus: ProjectFilterStatus =
+    status === 'all' ? 'all' : isProjectStatus(status) ? status : 'active'
 
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
@@ -33,6 +34,7 @@ export default async function ProjectsPage({ searchParams }: Props) {
             label="Projects"
             value={selectedStatus}
             options={PROJECT_STATUS_OPTIONS}
+            defaultValue="active"
           />
         }
         primaryLabel="Add"

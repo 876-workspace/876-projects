@@ -7,7 +7,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { WEBHOOK_EVENT_OPTIONS } from '@/lib/integration-mappers'
-import { integration } from '@/lib/services/integration'
+import { integration } from '@/lib/clients/integration'
 
 import { WebhookEditForm } from './_components/webhook-edit-form'
 
@@ -52,7 +52,7 @@ export default async function EditWebhookEndpointPage({ params }: Props) {
         className="mb-4"
       />
       <h1 className="876-page-title mb-2">Edit endpoint</h1>
-      <p className="text-muted-foreground mb-6 text-sm font-mono break-all">
+      <p className="text-muted-foreground mb-6 font-mono text-sm break-all">
         {result.data.url}
       </p>
       <div className="max-w-3xl">

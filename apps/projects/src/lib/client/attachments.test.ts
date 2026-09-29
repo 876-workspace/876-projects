@@ -9,6 +9,7 @@ const session = {
   sessionId: 'upl_1',
   fileId: 'file_1',
   uploadUrl: 'https://r2.example.test/signed',
+  uploadBody: 'raw',
   method: 'PUT',
   headers: { 'Content-Type': 'text/csv', 'Content-Length': '6' },
   expiresAt: 1_700_000_600,

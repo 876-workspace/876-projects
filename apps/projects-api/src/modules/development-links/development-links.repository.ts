@@ -1,0 +1,132 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
+import type { DevelopmentLinkRow } from './development-links.serializers.js'
+
+type PrismaDevelopmentLinkRow = {
+  id: string
+  tenantId: string
+  workItemId: string
+  kind: string
+  url: string
+  label: string | null
+  externalId: string
+  state: string | null
+  implementationRunId: string | null
+  repositoryId: string | null
+  metadata: Prisma.JsonValue | null
+  createdAt: bigint
+  updatedAt: bigint
+}
+
+function toMetadataRecord(value: Prisma.JsonValue | null): Record<string, unknown> | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'object' && !Array.isArray(value))
+    return value as Record<string, unknown>
+  return null
+}
+
+function toRow(row: PrismaDevelopmentLinkRow): DevelopmentLinkRow {
+  return { ...row, metadata: toMetadataRecord(row.metadata) }
+}
+
+function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+    return value
+  if (Array.isArray(value)) return value.map(toJsonValue)
+  if (typeof value === 'object') {
+    const converted: Record<string, Prisma.InputJsonValue | null> = {}
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>))
+      converted[key] = toJsonValue(entry)
+    return converted
+  }
+  return null
+}
+
+function toInputJson(
+  value: Record<string, unknown> | null | undefined
+): Prisma.NullableJsonNullValueInput | Prisma.InputJsonValue | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return Prisma.DbNull
+  return toJsonValue(value) ?? Prisma.DbNull
+}
+
+export type CreateDevelopmentLinkParams = Omit<
+  DevelopmentLinkRow,
+  'label' | 'externalId' | 'state' | 'metadata'
+> & {
+  label: string | null
+  externalId: string
+  state: string | null
+  metadata?: Record<string, unknown> | null
+}
+
+export async function list(
+  tenantId: string,
+  workItemId: string
+): Promise<DevelopmentLinkRow[]> {
+  const rows = await prisma.workItemDevelopmentLink.findMany({
+    where: { tenantId, workItemId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return (rows as PrismaDevelopmentLinkRow[]).map(toRow)
+}
+
+export async function retrieve(
+  tenantId: string,
+  id: string
+): Promise<DevelopmentLinkRow | null> {
+  const row = await prisma.workItemDevelopmentLink.findFirst({
+    where: { id, tenantId },
+  })
+  if (!row) return null
+  return toRow(row as PrismaDevelopmentLinkRow)
+}
+
+export async function upsert(
+  params: CreateDevelopmentLinkParams
+): Promise<DevelopmentLinkRow> {
+  const row = await prisma.workItemDevelopmentLink.upsert({
+    where: {
+      workItemId_kind_externalId: {
+        workItemId: params.workItemId,
+        kind: params.kind,
+        externalId: params.externalId,
+      },
+    },
+    create: { ...params, metadata: toInputJson(params.metadata) },
+    update: {
+      url: params.url,
+      label: params.label,
+      state: params.state,
+      implementationRunId: params.implementationRunId,
+      repositoryId: params.repositoryId,
+      metadata: toInputJson(params.metadata),
+      updatedAt: params.updatedAt,
+    },
+  })
+  return toRow(row as PrismaDevelopmentLinkRow)
+}
+
+export async function update(
+  tenantId: string,
+  id: string,
+  params: {
+    label?: string | null
+    state?: string | null
+    implementationRunId?: string | null
+    repositoryId?: string | null
+    metadata?: Record<string, unknown> | null
+    updatedAt: bigint
+  }
+): Promise<DevelopmentLinkRow> {
+  const row = await prisma.workItemDevelopmentLink.update({
+    where: { id },
+    data: { ...params, metadata: toInputJson(params.metadata) },
+  })
+  return toRow(row as PrismaDevelopmentLinkRow)
+}
+
+export async function hardDelete(tenantId: string, id: string): Promise<void> {
+  await prisma.workItemDevelopmentLink.delete({ where: { id } })
+}

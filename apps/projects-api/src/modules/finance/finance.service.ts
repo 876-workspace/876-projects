@@ -3,6 +3,7 @@ import {
   type BillingInvoiceCreateParams,
 } from '@876/billing/service'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { serviceCredential } from '../../platform/service-credential.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -65,7 +66,7 @@ async function resolveTenant(organizationId: string): Promise<TenantResolution> 
 function billing() {
   return create876BillingServiceClient({
     baseUrl: process.env.BILLING_API_URL,
-    apiKey: process.env.PROJECTS_API_876_KEY,
+    credential: serviceCredential(),
   })
 }
 
@@ -291,6 +292,8 @@ export async function updateBudget(
     merged.hours
   )
   if (invalid) return { data: null, error: invalid }
+  if (existing.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/budget-not-found') }
   const row = await repository.updateBudget(budgetId, {
     ...(body.amountMinor === undefined
       ? {}
@@ -311,6 +314,8 @@ export async function updateBudget(
     ...(body.userId === undefined ? {} : { userId: body.userId }),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
+  if (row.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/budget-not-found') }
   return { data: serializeBudget(row), error: null }
 }
 
@@ -428,6 +433,8 @@ export async function updateRate(
   const existing = await repository.retrieveRate(resolved.tenant.id, rateId)
   if (!existing || !rateVisibleInProject(existing, project.id))
     return { data: null, error: getError('projects/rate-not-found') }
+  if (existing.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/rate-not-found') }
   if (
     body.userId !== undefined &&
     existing.scope === 'project' &&
@@ -457,6 +464,8 @@ export async function updateRate(
       : { effectiveTo: nullableToDbUnixSeconds(body.effectiveTo) }),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
+  if (row.tenantId !== resolved.tenant.id)
+    return { data: null, error: getError('projects/rate-not-found') }
   return { data: serializeRate(row), error: null }
 }
 
@@ -685,7 +694,8 @@ export async function createInvoiceDraft(
       entry.approvalStatus === 'approved' &&
       entry.billable &&
       entry.durationMinutes !== null &&
-      entry.durationMinutes !== undefined
+      entry.durationMinutes !== undefined &&
+      entry.durationMinutes > 0
   )
   const idempotencyKey = buildInvoiceIdempotencyKey(
     resolved.tenant.id,
@@ -784,12 +794,17 @@ export async function createInvoiceDraft(
     }
 
   const invoiceId = created.data.id
-  await repository.markEntriesBilled(
+  const marked = await repository.markEntriesBilled(
     resolved.tenant.id,
     unbilled.map((entry) => entry.id),
     invoiceId,
     toDbUnixSeconds(nowUnixSeconds())
   )
+  if (marked !== unbilled.length)
+    return {
+      data: null,
+      error: getError('projects/entries-already-billed'),
+    }
   return {
     data: {
       object: 'projects.invoice-draft',

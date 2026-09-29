@@ -12,8 +12,10 @@ import {
 } from '../types'
 import { createTaskListsResource } from './task-lists'
 
+import { testCredential } from '../test-credential'
+
 describe('task-lists resource', () => {
-  const resource = createTaskListsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createTaskListsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

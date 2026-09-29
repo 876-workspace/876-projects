@@ -4,8 +4,8 @@ import {
   deleteWorkStructureResource,
   updateWorkStructureResource,
 } from '@/lib/api/work-structure'
-import { updatePhaseCustomFieldInputSchema } from '@/lib/phase-custom-field-inputs'
-import { projects } from '@/lib/services/projects'
+import { updatePhaseCustomFieldInputSchema } from '@/types/work-structure'
+import { projects } from '@/lib/clients/projects'
 
 export const runtime = 'nodejs'
 type Context = { params: Promise<{ id: string }> }

@@ -9,7 +9,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookEndpoint } from '@/lib/integration-mappers'
-import { integration } from '@/lib/services/integration'
+import { integration } from '@/lib/clients/integration'
 
 export const metadata = { title: 'Webhooks' }
 
@@ -33,8 +33,8 @@ export default async function WebhooksPage() {
         </Link>
       </div>
       <p className="text-muted-foreground mb-6 text-sm">
-        Signed https endpoints that receive project events. Rotate a secret when it
-        may have leaked — the new value is shown once.
+        Signed https endpoints that receive project events. Rotate a secret when
+        it may have leaked — the new value is shown once.
       </p>
       {result.error ? (
         <div className="mb-4">

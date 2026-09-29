@@ -1,7 +1,13 @@
 import express from 'express'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  createFakeServiceAuthenticator,
+  fakePrincipal,
+} from '@876/core/service-auth/fake'
 
 import { errorHandler } from '../error-handler.js'
+import { setServiceAuthenticatorForTests } from '../scoped-auth.js'
 
 class Unavailable extends Error {}
 
@@ -34,17 +40,17 @@ const { issuesService, commentsService, calendarService, automationService } =
 vi.mock('../../modules/issues/issues.service.js', () => issuesService)
 vi.mock('../../modules/comments/comments.service.js', () => commentsService)
 vi.mock('../../modules/calendar/calendar.service.js', () => calendarService)
-vi.mock('../../modules/automation/automation.service.js', () => automationService)
+vi.mock(
+  '../../modules/automation/automation.service.js',
+  () => automationService
+)
 
-const { createIssuesRouter } = await import(
-  '../../modules/issues/issues.routes.js'
-)
-const { createCalendarRouter } = await import(
-  '../../modules/calendar/calendar.routes.js'
-)
-const { createAutomationRouter } = await import(
-  '../../modules/automation/automation.routes.js'
-)
+const { createIssuesRouter } =
+  await import('../../modules/issues/issues.routes.js')
+const { createCalendarRouter } =
+  await import('../../modules/calendar/calendar.routes.js')
+const { createAutomationRouter } =
+  await import('../../modules/automation/automation.routes.js')
 
 const INTERNAL_KEY = 'test-internal-key'
 const ORG = 'org_1'
@@ -123,9 +129,17 @@ function allowSession(
   })
 }
 
+afterEach(() => {
+  setServiceAuthenticatorForTests(null)
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = INTERNAL_KEY
+  setServiceAuthenticatorForTests(
+    createFakeServiceAuthenticator({
+      [INTERNAL_KEY]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
+    })
+  )
   issuesService.list.mockResolvedValue(okList())
   issuesService.create.mockResolvedValue({
     data: { object: 'projects.issue', id: 'iss_1' },
@@ -154,23 +168,23 @@ describe('session tier', () => {
     expect(issuesService.list).not.toHaveBeenCalled()
   })
 
-  it('rejects an invalid internal key without trying the session', async () => {
+  it('rejects an invalid service token without trying the session', async () => {
     const response = await requestJson(
       'GET',
       `/v1/organizations/${ORG}/issues`,
       undefined,
-      { 'x-internal-key': 'wrong' }
+      { 'x-876-service-token': 'wrong' }
     )
     expect(response.status).toBe(401)
     expect(verifier.verifySessionToken).not.toHaveBeenCalled()
   })
 
-  it('keeps serving the internal key without touching session verification', async () => {
+  it('keeps serving a scoped service token without touching session verification', async () => {
     const response = await requestJson(
       'GET',
       `/v1/organizations/${ORG}/issues`,
       undefined,
-      { 'x-internal-key': INTERNAL_KEY }
+      { 'x-876-service-token': INTERNAL_KEY }
     )
     expect(response.status).toBe(200)
     expect(verifier.verifySessionToken).not.toHaveBeenCalled()

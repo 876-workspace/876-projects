@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { clientGrantListSchema, clientGrantSchema } from '../types'
 import { createClientGrantsResource } from './client-grants'
 
+import { testCredential } from '../test-credential'
+
 describe('client grants resource', () => {
-  const resource = createClientGrantsResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createClientGrantsResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

@@ -5,6 +5,7 @@ import {
 } from '@876/core/client'
 import { z } from 'zod'
 
+import { credentialHeaders } from './credential-headers'
 import type { Runtime } from './runtime'
 import type { ClientError, Result } from './types'
 
@@ -24,16 +25,6 @@ function reportInvalidResponse(stage: string, issues: unknown): void {
     `[projects/invalid-response] ${stage} failed validation:`,
     issues
   )
-}
-
-function credentialFor(
-  runtime: Runtime
-): { header: string; value: string } | null {
-  if (runtime.accessToken)
-    return { header: 'authorization', value: `Bearer ${runtime.accessToken}` }
-  if (runtime.internalKey)
-    return { header: 'x-internal-key', value: runtime.internalKey }
-  return null
 }
 
 function projectsClientError(
@@ -56,8 +47,8 @@ export async function request<T>(
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  const credential = credentialFor(runtime)
-  if (!credential)
+  const credential = await credentialHeaders(runtime)
+  if (!credential || credential.error)
     return { data: null, error: projectsClientError('projects/not-configured') }
 
   const response = await sendClientRequest(
@@ -66,7 +57,7 @@ export async function request<T>(
       ...init,
       headers: {
         ...init.headers,
-        [credential.header]: credential.value,
+        ...credential.data,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
       },
     }

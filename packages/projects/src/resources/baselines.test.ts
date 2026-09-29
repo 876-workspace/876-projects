@@ -13,8 +13,10 @@ import {
 } from '../types'
 import { createBaselinesResource } from './baselines'
 
+import { testCredential } from '../test-credential'
+
 describe('baselines resource', () => {
-  const resource = createBaselinesResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createBaselinesResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

@@ -8,7 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { availableLayoutFields } from '@/lib/layout-available-fields'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
 export const metadata = { title: 'Edit layout' }
 
@@ -33,7 +33,11 @@ export default async function EditLayoutPage({ params }: Props) {
   if (layout.error || !layout.data)
     return (
       <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb href="/settings/layouts" label="Layouts" className="mb-4" />
+        <PageBreadcrumb
+          href="/settings/layouts"
+          label="Layouts"
+          className="mb-4"
+        />
         <AppError
           title="The layout could not be loaded"
           error={
@@ -48,15 +52,26 @@ export default async function EditLayoutPage({ params }: Props) {
     )
 
   const loadError =
-    projectFields.error ?? phaseFields.error ?? workItemFields.error ?? types.error
+    projectFields.error ??
+    phaseFields.error ??
+    workItemFields.error ??
+    types.error
 
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings/layouts" label="Layouts" className="mb-4" />
+      <PageBreadcrumb
+        href="/settings/layouts"
+        label="Layouts"
+        className="mb-4"
+      />
       <h1 className="876-page-title mb-6">Edit layout</h1>
       {loadError ? (
         <div className="mb-4">
-          <AppError title="Some layout options could not be loaded" error={loadError} variant="banner" />
+          <AppError
+            title="Some layout options could not be loaded"
+            error={loadError}
+            variant="banner"
+          />
         </div>
       ) : null}
       <LayoutForm

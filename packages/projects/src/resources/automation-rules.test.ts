@@ -12,9 +12,11 @@ import {
 } from '../types'
 import { createAutomationRulesResource } from './automation-rules'
 
+import { testCredential } from '../test-credential'
+
 describe('automation-rules resource', () => {
   const resource = createAutomationRulesResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

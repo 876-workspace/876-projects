@@ -39,6 +39,10 @@
       "types": "./src/issue-detail.tsx",
       "default": "./src/issue-detail.tsx"
     },
+    "./issue-agent-actions": {
+      "types": "./src/issue-agent-actions.tsx",
+      "default": "./src/issue-agent-actions.tsx"
+    },
     "./issue-comments": {
       "types": "./src/issue-comments.tsx",
       "default": "./src/issue-comments.tsx"
@@ -70,22 +74,6 @@
     "./mobile-list": {
       "types": "./src/mobile-list.tsx",
       "default": "./src/mobile-list.tsx"
-    },
-    "./time-entry-list": {
-      "types": "./src/time-entry-list.tsx",
-      "default": "./src/time-entry-list.tsx"
-    },
-    "./timer-bar": {
-      "types": "./src/timer-bar.tsx",
-      "default": "./src/timer-bar.tsx"
-    },
-    "./timesheet-summary": {
-      "types": "./src/timesheet-summary.tsx",
-      "default": "./src/timesheet-summary.tsx"
-    },
-    "./timesheet-actions": {
-      "types": "./src/timesheet-actions.tsx",
-      "default": "./src/timesheet-actions.tsx"
     },
     "./finance/format-money": {
       "types": "./src/finance/format-money.ts",
@@ -326,6 +314,30 @@
     "./format-date": {
       "types": "./src/format-date.ts",
       "default": "./src/format-date.ts"
+    },
+    "./my-time-workspace": {
+      "types": "./src/my-time-workspace.tsx",
+      "default": "./src/my-time-workspace.tsx"
+    },
+    "./project-time-tab": {
+      "types": "./src/project-time-tab.tsx",
+      "default": "./src/project-time-tab.tsx"
+    },
+    "./time-approval-workspace": {
+      "types": "./src/time-approval-workspace.tsx",
+      "default": "./src/time-approval-workspace.tsx"
+    },
+    "./weekly-time-entry": {
+      "types": "./src/weekly-time-entry.tsx",
+      "default": "./src/weekly-time-entry.tsx"
+    },
+    "./projects-timer-footer": {
+      "types": "./src/projects-timer-footer.tsx",
+      "default": "./src/projects-timer-footer.tsx"
+    },
+    "./finance/billing-projection-panel": {
+      "types": "./src/finance/billing-projection-panel.tsx",
+      "default": "./src/finance/billing-projection-panel.tsx"
     }
   },
   "scripts": {
@@ -334,7 +346,11 @@
     "clean": "rm -rf .turbo"
   },
   "dependencies": {
+    "@876/billing": "workspace:*",
+    "@876/core": "workspace:*",
     "@876/projects": "workspace:*",
+    "@876/time": "workspace:*",
+    "@876/time-ui": "workspace:*",
     "@876/ui": "workspace:*"
   },
   "peerDependencies": {

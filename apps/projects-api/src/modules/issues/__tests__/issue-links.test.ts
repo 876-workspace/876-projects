@@ -420,7 +420,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -441,7 +441,6 @@ beforeEach(() => {
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockImplementation(
     async (_tenantId: string, id: string) => {
@@ -969,7 +968,7 @@ describe('issue relations', () => {
       'GET',
       `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}/relations`,
       undefined,
-      { 'x-internal-key': 'wrong-key' }
+      { 'x-876-service-token': 'wrong-key' }
     )
 
     // ASSERT

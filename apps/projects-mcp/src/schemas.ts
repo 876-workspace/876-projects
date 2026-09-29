@@ -10,6 +10,7 @@ import {
   issuePrioritySchema,
   issueSchema,
   labelSchema,
+  captureSchema,
   milestoneDetailSchema,
   milestoneSchema,
   projectHealthSchema,
@@ -31,6 +32,20 @@ import {
   workItemTypeSchema,
 } from '@876/projects/contracts'
 import { activityItemSchema, wikiPageSchema } from '@876/projects'
+import {
+  acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
+  agentExecutionSchema as agentExecutionPayloadSchema,
+  deletedSchema as deletedPayloadSchema,
+  implementationBriefContextSchema as implementationBriefContextPayloadSchema,
+    implementationBriefSchema as implementationBriefPayloadSchema,
+  implementationContextSchema as implementationContextPayloadSchema,
+    implementationDecisionSchema as implementationDecisionPayloadSchema,
+  implementationHandoffSchema as implementationHandoffPayloadSchema,
+    implementationRunSchema as implementationRunPayloadSchema,
+    implementationStepSchema as implementationStepPayloadSchema,
+    repositorySchema as repositoryPayloadSchema,
+  verificationCheckSchema as verificationCheckPayloadSchema,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 /**
@@ -62,7 +77,9 @@ export const timestampSchema = z
 export const nullableTimestampSchema = z
   .union([z.number().int().nonnegative(), z.string().trim().min(1), z.null()])
   .optional()
-  .describe('Unix timestamp in seconds, ISO-8601 date string, or null to clear.')
+  .describe(
+    'Unix timestamp in seconds, ISO-8601 date string, or null to clear.'
+  )
   .transform((val, ctx) => {
     if (val === undefined) return undefined
     if (val === null) return null
@@ -101,7 +118,11 @@ export const requiredTimestampSchema = z
  */
 export const customFieldValueArgsSchema = z
   .object({
-    fieldId: z.string().trim().min(1).describe('The configured custom-field ID (cf_...).'),
+    fieldId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The configured custom-field ID (cf_...).'),
     value: z
       .union([
         z.string(),
@@ -126,20 +147,36 @@ export const projectsListSchema = z
   .object({
     status: projectStatusSchema
       .optional()
-      .describe('Filter projects by status (planned, active, paused, completed, canceled).'),
-    lead: z.string().trim().min(1).optional().describe('Filter projects by lead user ID.'),
-    q: z.string().trim().min(1).optional().describe('Search query to filter projects by name.'),
+      .describe(
+        'Filter projects by status (planned, active, paused, completed, canceled).'
+      ),
+    lead: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter projects by lead user ID.'),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Search query to filter projects by name.'),
     includeArchived: z
       .boolean()
       .optional()
-      .describe('Whether to include archived projects in the results (default: false).'),
+      .describe(
+        'Whether to include archived projects in the results (default: false).'
+      ),
     limit: z
       .number()
       .int()
       .min(1)
       .max(100)
       .optional()
-      .describe('Maximum number of projects to return (1 to 100, default: 25).'),
+      .describe(
+        'Maximum number of projects to return (1 to 100, default: 25).'
+      ),
   })
   .strict()
 
@@ -149,7 +186,9 @@ export const projectGetSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique ID (prj_...) or key (such as CONSOLE) of the project to retrieve.'),
+      .describe(
+        'The unique ID (prj_...) or key (such as CONSOLE) of the project to retrieve.'
+      ),
   })
   .strict()
 
@@ -161,15 +200,30 @@ export const projectCreateSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Optional uppercase key identifier for the project (e.g. CONSOLE). Auto-generated if omitted.'),
-    description: z.string().trim().optional().describe('Optional markdown description of the project.'),
-    leadUserId: z.string().trim().min(1).optional().describe('Optional user ID of the project lead.'),
+      .describe(
+        'Optional uppercase key identifier for the project (e.g. CONSOLE). Auto-generated if omitted.'
+      ),
+    description: z
+      .string()
+      .trim()
+      .optional()
+      .describe('Optional markdown description of the project.'),
+    leadUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional user ID of the project lead.'),
     status: projectStatusSchema
       .optional()
-      .describe('Project status (planned, active, paused, completed, canceled; default: planned).'),
+      .describe(
+        'Project status (planned, active, paused, completed, canceled; default: planned).'
+      ),
     health: projectHealthSchema
       .optional()
-      .describe('Project health signal (on-track, at-risk, off-track; default: on-track).'),
+      .describe(
+        'Project health signal (on-track, at-risk, off-track; default: on-track).'
+      ),
     targetDate: timestampSchema.describe(
       'Target completion date as Unix timestamp seconds or ISO-8601 string.'
     ),
@@ -191,9 +245,21 @@ export const projectUpdateSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique ID (prj_...) or key (such as CONSOLE) of the project to update.'),
-    name: z.string().trim().min(1).optional().describe('New display name of the project.'),
-    key: z.string().trim().min(1).optional().describe('New uppercase key identifier for the project.'),
+      .describe(
+        'The unique ID (prj_...) or key (such as CONSOLE) of the project to update.'
+      ),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('New display name of the project.'),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('New uppercase key identifier for the project.'),
     description: z
       .string()
       .trim()
@@ -209,7 +275,9 @@ export const projectUpdateSchema = z
       .describe('New user ID of the project lead. Pass null to clear.'),
     status: projectStatusSchema
       .optional()
-      .describe('New project status (planned, active, paused, completed, canceled).'),
+      .describe(
+        'New project status (planned, active, paused, completed, canceled).'
+      ),
     health: projectHealthSchema
       .optional()
       .describe('New project health signal (on-track, at-risk, off-track).'),
@@ -230,7 +298,12 @@ export const projectUpdateSchema = z
 
 export const issuesListSchema = z
   .object({
-    project: z.string().trim().min(1).optional().describe('Filter issues by project ID or key (e.g. CONSOLE).'),
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter issues by project ID or key (e.g. CONSOLE).'),
     status: z
       .union([workflowStateKeySchema, z.array(workflowStateKeySchema)])
       .optional()
@@ -240,25 +313,43 @@ export const issuesListSchema = z
     priority: z
       .union([issuePrioritySchema, z.array(issuePrioritySchema)])
       .optional()
-      .describe('Filter by issue priority (none, low, medium, high, urgent). Also accepts an array of priorities.'),
-    assignee: z.string().trim().min(1).optional().describe('Filter issues assigned to a specific user ID.'),
+      .describe(
+        'Filter by issue priority (none, low, medium, high, urgent). Also accepts an array of priorities.'
+      ),
+    assignee: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter issues assigned to a specific user ID.'),
     label: z
       .union([z.string().trim().min(1), z.array(z.string().trim().min(1))])
       .optional()
-      .describe('Filter issues by label name or ID. Also accepts an array of label names or IDs.'),
-    parent: z.string().trim().min(1).optional().describe('Filter sub-issues by parent issue ID or identifier.'),
+      .describe(
+        'Filter issues by label name or ID. Also accepts an array of label names or IDs.'
+      ),
+    parent: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter sub-issues by parent issue ID or identifier.'),
     q: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Free-text search query matching title, identifier, or description.'),
+      .describe(
+        'Free-text search query matching title, identifier, or description.'
+      ),
     updatedSince: timestampSchema.describe(
       'Filter issues updated since a given time (Unix seconds or ISO-8601 date string).'
     ),
     order: issueOrderSchema
       .optional()
-      .describe('Sort order for issues (manual, updated, created, priority; default: updated).'),
+      .describe(
+        'Sort order for issues (manual, updated, created, priority; default: updated).'
+      ),
     limit: z
       .number()
       .int()
@@ -275,24 +366,53 @@ export const issueGetSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique issue ID (iss_...) or human-readable identifier (such as CONSOLE-12).'),
-    includeComments: z.boolean().optional().describe('Include the full comment thread (default: true).'),
+      .describe(
+        'The unique issue ID (iss_...) or human-readable identifier (such as CONSOLE-12).'
+      ),
+    includeComments: z
+      .boolean()
+      .optional()
+      .describe('Include the full comment thread (default: true).'),
+  })
+  .strict()
+
+export const issueBriefSchema = z
+  .object({
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The unique issue ID or human-readable identifier (such as CONSOLE-12).'
+      ),
   })
   .strict()
 
 export const issueCreateSchema = z
   .object({
-    title: z.string().trim().min(1).describe('Title of the issue describing the task or bug.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Title of the issue describing the task or bug.'),
     project: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'),
-    description: z.string().trim().optional().describe('Markdown description detailing the issue.'),
+      .describe(
+        'Project ID or key (e.g. CONSOLE) to create the issue in. If omitted, files in Triage.'
+      ),
+    description: z
+      .string()
+      .trim()
+      .optional()
+      .describe('Markdown description detailing the issue.'),
     status: workflowStateKeySchema
       .optional()
-      .describe('Configured workflow-state key. Omit to use the tenant default. Use workflow_states_list to discover valid keys.'),
+      .describe(
+        'Configured workflow-state key. Omit to use the tenant default. Use workflow_states_list to discover valid keys.'
+      ),
     typeKey: z
       .string()
       .trim()
@@ -306,16 +426,32 @@ export const issueCreateSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Optional milestone ID belonging to the target project. Use milestones_list to discover valid IDs.'),
+      .describe(
+        'Optional milestone ID belonging to the target project. Use milestones_list to discover valid IDs.'
+      ),
     customFields: z
       .array(customFieldValueArgsSchema)
       .optional()
-      .describe('Configured custom-field values. Required/type-scoped fields are enforced by the Projects API.'),
+      .describe(
+        'Configured custom-field values. Required/type-scoped fields are enforced by the Projects API.'
+      ),
     priority: issuePrioritySchema
       .optional()
-      .describe('Priority level (none, low, medium, high, urgent; default: none).'),
-    assigneeUserId: z.string().trim().min(1).optional().describe('User ID assigned to this issue.'),
-    parentIssue: z.string().trim().min(1).optional().describe('Parent issue ID or identifier if this is a sub-issue.'),
+      .describe(
+        'Priority level (none, low, medium, high, urgent; default: none).'
+      ),
+    assigneeUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('User ID assigned to this issue.'),
+    parentIssue: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Parent issue ID or identifier if this is a sub-issue.'),
     estimate: z
       .number()
       .int()
@@ -323,8 +459,13 @@ export const issueCreateSchema = z
       .max(100)
       .optional()
       .describe('Effort estimate points (integer between 0 and 100).'),
-    dueDate: timestampSchema.describe('Due date as Unix timestamp seconds or ISO-8601 string.'),
-    labels: z.array(z.string().trim().min(1)).optional().describe('Array of label names or IDs to attach to the issue.'),
+    dueDate: timestampSchema.describe(
+      'Due date as Unix timestamp seconds or ISO-8601 string.'
+    ),
+    labels: z
+      .array(z.string().trim().min(1))
+      .optional()
+      .describe('Array of label names or IDs to attach to the issue.'),
   })
   .strict()
 
@@ -334,31 +475,51 @@ export const issueUpdateSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique issue ID (iss_...) or identifier (such as CONSOLE-12) to update.'),
-    title: z.string().trim().min(1).optional().describe('Updated title of the issue.'),
-    project: z.string().trim().min(1).optional().describe('Move issue to another project by project ID or key.'),
+      .describe(
+        'The unique issue ID (iss_...) or identifier (such as CONSOLE-12) to update.'
+      ),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Updated title of the issue.'),
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Move issue to another project by project ID or key.'),
     description: z
       .string()
       .trim()
       .nullable()
       .optional()
-      .describe('Updated markdown description of the issue. Pass null to clear.'),
+      .describe(
+        'Updated markdown description of the issue. Pass null to clear.'
+      ),
     status: workflowStateKeySchema
       .optional()
-      .describe('Configured workflow-state key. Use workflow_states_list to discover valid keys.'),
+      .describe(
+        'Configured workflow-state key. Use workflow_states_list to discover valid keys.'
+      ),
     typeKey: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Configured work item type key. Use work_item_types_list to discover valid keys.'),
+      .describe(
+        'Configured work item type key. Use work_item_types_list to discover valid keys.'
+      ),
     milestoneId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
-      .describe('Milestone ID belonging to the target project. Pass null to clear it.'),
+      .describe(
+        'Milestone ID belonging to the target project. Pass null to clear it.'
+      ),
     customFields: z
       .array(customFieldValueArgsSchema)
       .optional()
@@ -389,14 +550,18 @@ export const issueUpdateSchema = z
       .max(100)
       .nullable()
       .optional()
-      .describe('Updated effort estimate points (0 to 100). Pass null to clear.'),
+      .describe(
+        'Updated effort estimate points (0 to 100). Pass null to clear.'
+      ),
     dueDate: nullableTimestampSchema.describe(
       'Updated due date as Unix timestamp seconds or ISO-8601 string. Pass null to clear.'
     ),
     labels: z
       .array(z.string().trim().min(1))
       .optional()
-      .describe('Updated list of label names or IDs to replace existing labels.'),
+      .describe(
+        'Updated list of label names or IDs to replace existing labels.'
+      ),
   })
   .strict()
 
@@ -406,15 +571,31 @@ export const issueCommentSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique issue ID or identifier (such as CONSOLE-12) to comment on.'),
-    body: z.string().trim().min(1).describe('Markdown text content of the comment.'),
+      .describe(
+        'The unique issue ID or identifier (such as CONSOLE-12) to comment on.'
+      ),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Markdown text content of the comment.'),
   })
   .strict()
 
 export const issueCommentsSchema = z
   .object({
-    issue: z.string().trim().min(1).describe('The issue ID or identifier (such as CONSOLE-12).'),
-    limit: z.number().int().min(1).max(100).optional().describe('Maximum comments to return (1 to 100).'),
+    issue: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The issue ID or identifier (such as CONSOLE-12).'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Maximum comments to return (1 to 100).'),
   })
   .strict()
 
@@ -424,7 +605,9 @@ export const issueEventsSchema = z
       .string()
       .trim()
       .min(1)
-      .describe('The unique issue ID or identifier (such as CONSOLE-12) whose activity history to retrieve.'),
+      .describe(
+        'The unique issue ID or identifier (such as CONSOLE-12) whose activity history to retrieve.'
+      ),
   })
   .strict()
 
@@ -433,8 +616,64 @@ export const labelsListSchema = z.object({}).strict()
 export const labelCreateSchema = z
   .object({
     name: z.string().trim().min(1).describe('Display name of the new label.'),
-    color: z.string().trim().min(1).optional().describe('Optional hex color code for the label (e.g. #3b82f6).'),
-    description: z.string().trim().optional().describe('Optional description explaining what this label is used for.'),
+    color: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional hex color code for the label (e.g. #3b82f6).'),
+    description: z
+      .string()
+      .trim()
+      .optional()
+      .describe('Optional description explaining what this label is used for.'),
+  })
+  .strict()
+
+export const captureCreateSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Short statement of the raw idea.'),
+    body: z
+      .string()
+      .trim()
+      .optional()
+      .describe('Optional notes or context for the idea.'),
+    projectKey: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional project key hint; this does not create an issue.'),
+  })
+  .strict()
+export const capturesListSchema = z
+  .object({
+    status: z
+      .enum(['inbox', 'promoted', 'discarded'])
+      .optional()
+      .describe('Optional capture lifecycle status; inbox is the default.'),
+  })
+  .strict()
+export const capturePromoteSchema = z
+  .object({
+    id: z.string().trim().min(1).describe('Capture ID to promote.'),
+    projectKey: z.string().trim().min(1).describe('Target project key or ID.'),
+    typeKey: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional work item type key.'),
+    status: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional target workflow status key.'),
   })
   .strict()
 
@@ -444,11 +683,17 @@ export const workflowStatesListSchema = z.object({}).strict()
 
 export const milestonesListSchema = z
   .object({
-    projectId: z.string().trim().min(1).describe('The unique project ID (prj_...) whose milestones to list.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The unique project ID (prj_...) whose milestones to list.'),
     status: z
       .enum(['open', 'completed', 'canceled'])
       .optional()
-      .describe('Optional milestone status filter (open, completed, canceled).'),
+      .describe(
+        'Optional milestone status filter (open, completed, canceled).'
+      ),
   })
   .strict()
 
@@ -459,7 +704,9 @@ export const phasesListSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Project ID scoping the phase list. Omit to list phases across the organization.'),
+      .describe(
+        'Project ID scoping the phase list. Omit to list phases across the organization.'
+      ),
     status: z
       .enum(['open', 'completed', 'canceled'])
       .optional()
@@ -484,7 +731,9 @@ export const cyclesListSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Project ID scoping the cycle list. Omit to list cycles across the organization.'),
+      .describe(
+        'Project ID scoping the cycle list. Omit to list cycles across the organization.'
+      ),
     status: z
       .enum(['upcoming', 'active', 'completed'])
       .optional()
@@ -494,7 +743,11 @@ export const cyclesListSchema = z
 
 export const cycleGetSchema = z
   .object({
-    cycle: z.string().trim().min(1).describe('Cycle ID whose details to retrieve.'),
+    cycle: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Cycle ID whose details to retrieve.'),
   })
   .strict()
 
@@ -514,19 +767,39 @@ export const taskListsListSchema = z
 
 export const timeEntriesListSchema = z
   .object({
-    userId: z.string().trim().min(1).optional().describe('Filter time entries by user ID.'),
-    projectId: z.string().trim().min(1).optional().describe('Filter time entries by project ID.'),
-    issueId: z.string().trim().min(1).optional().describe('Filter time entries by issue ID.'),
+    userId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter time entries by user ID.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter time entries by project ID.'),
+    issueId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter time entries by issue ID.'),
     from: timestampSchema.describe(
       'Filter entries started at or after this Unix timestamp in seconds or ISO-8601 date string.'
     ),
     to: timestampSchema.describe(
       'Filter entries started at or before this Unix timestamp in seconds or ISO-8601 date string.'
     ),
-    billable: z.boolean().optional().describe('Filter time entries by billable flag.'),
+    billable: z
+      .boolean()
+      .optional()
+      .describe('Filter time entries by billable flag.'),
     approvalStatus: timeApprovalStatusSchema
       .optional()
-      .describe('Filter time entries by approval status (draft, submitted, approved, rejected).'),
+      .describe(
+        'Filter time entries by approval status (draft, submitted, approved, rejected).'
+      ),
   })
   .strict()
 
@@ -541,9 +814,24 @@ export const timeSummaryQuerySchema = z
     to: requiredTimestampSchema.describe(
       'Summarize entries started at or before this Unix timestamp in seconds or ISO-8601 date string.'
     ),
-    userId: z.string().trim().min(1).optional().describe('Restrict the summary to one user ID.'),
-    projectId: z.string().trim().min(1).optional().describe('Restrict the summary to one project ID.'),
-    issueId: z.string().trim().min(1).optional().describe('Restrict the summary to one issue ID.'),
+    userId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Restrict the summary to one user ID.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Restrict the summary to one project ID.'),
+    issueId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Restrict the summary to one issue ID.'),
   })
   .strict()
 
@@ -568,7 +856,9 @@ export const reportHealthSchema = z.object({}).strict()
 
 export const reportTimeSchema = z
   .object({
-    groupBy: timeReportGroupSchema.describe('Group time rows by project, user, or issue.'),
+    groupBy: timeReportGroupSchema.describe(
+      'Group time rows by project, user, or issue.'
+    ),
     from: requiredTimestampSchema.describe(
       'Report window start as Unix timestamp in seconds or ISO-8601 date string.'
     ),
@@ -616,7 +906,11 @@ export const templatesListSchema = z.object({}).strict()
 
 export const templateGetSchema = z
   .object({
-    template: z.string().trim().min(1).describe('Project template ID whose details to retrieve.'),
+    template: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project template ID whose details to retrieve.'),
   })
   .strict()
 
@@ -624,7 +918,11 @@ export const customModulesListSchema = z.object({}).strict()
 
 export const customRecordsListSchema = z
   .object({
-    module: z.string().trim().min(1).describe('Custom module ID whose records to list.'),
+    module: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Custom module ID whose records to list.'),
     limit: z
       .number()
       .int()
@@ -644,24 +942,61 @@ export const customRecordsListSchema = z
       .min(1)
       .optional()
       .describe('Return records before this record ID for pagination.'),
-    status: z.string().trim().min(1).optional().describe('Filter records by status key.'),
-    projectId: z.string().trim().min(1).optional().describe('Filter records by project ID.'),
-    q: z.string().trim().min(1).optional().describe('Free-text search query matching record title.'),
-    fieldKey: z.string().trim().min(1).optional().describe('Filter records by a custom field key.'),
-    fieldValue: z.string().trim().min(1).optional().describe('Filter records by a custom field value.'),
+    status: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter records by status key.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter records by project ID.'),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Free-text search query matching record title.'),
+    fieldKey: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter records by a custom field key.'),
+    fieldValue: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter records by a custom field value.'),
   })
   .strict()
 
 export const customRecordGetSchema = z
   .object({
-    module: z.string().trim().min(1).describe('Custom module ID holding the record.'),
-    record: z.string().trim().min(1).describe('Custom record ID whose details to retrieve.'),
+    module: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Custom module ID holding the record.'),
+    record: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Custom record ID whose details to retrieve.'),
   })
   .strict()
 
 export const activityListSchema = z
   .object({
-    projectId: z.string().trim().min(1).describe('Project ID whose activity feed to retrieve.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID whose activity feed to retrieve.'),
     limit: z
       .number()
       .int()
@@ -669,24 +1004,66 @@ export const activityListSchema = z
       .max(100)
       .optional()
       .describe('Maximum number of activity items to return (1 to 100).'),
-    cursor: z.string().trim().min(1).optional().describe('Pagination cursor for older activity.'),
+    cursor: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Pagination cursor for older activity.'),
   })
   .strict()
 
 export const wikiPageGetSchema = z
   .object({
-    projectId: z.string().trim().min(1).describe('Project ID holding the wiki page.'),
-    page: z.string().trim().min(1).describe('Wiki page slug or ID whose details to retrieve.'),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID holding the wiki page.'),
+    page: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Wiki page slug or ID whose details to retrieve.'),
   })
   .strict()
 
 export const timeEntryCreateSchema = z
   .object({
-    userId: z.string().trim().min(1).optional().describe('User ID logging the time. Defaults to the configured default user.'),
-    projectId: z.string().trim().min(1).describe('Project ID the time was spent on.'),
-    issueId: z.string().trim().min(1).nullable().optional().describe('Issue ID the time was spent on.'),
-    milestoneId: z.string().trim().min(1).nullable().optional().describe('Milestone ID the time was spent on.'),
-    taskListId: z.string().trim().min(1).nullable().optional().describe('Task list ID the time was spent on.'),
+    userId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'User ID logging the time. Defaults to the configured default user.'
+      ),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID the time was spent on.'),
+    issueId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Issue ID the time was spent on.'),
+    milestoneId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Milestone ID the time was spent on.'),
+    taskListId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Task list ID the time was spent on.'),
     startedAt: requiredTimestampSchema.describe(
       'Entry start as Unix timestamp in seconds or ISO-8601 date string.'
     ),
@@ -698,9 +1075,17 @@ export const timeEntryCreateSchema = z
       .int()
       .min(1)
       .optional()
-      .describe('Explicit duration in minutes. Omit to derive it from the start and end.'),
+      .describe(
+        'Explicit duration in minutes. Omit to derive it from the start and end.'
+      ),
     billable: z.boolean().optional().describe('Whether the time is billable.'),
-    note: z.string().trim().min(1).nullable().optional().describe('Markdown note describing the work.'),
+    note: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Markdown note describing the work.'),
   })
   .strict()
 
@@ -747,6 +1132,75 @@ export const issueGetOutputSchema = z.object({
   comments: z.array(commentSchema).optional(),
 })
 
+export const issueBriefOutputSchema = z.object({
+  brief: z.string(),
+})
+
+export const issueDevelopmentLinkSchema = z
+  .object({
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The issue ID or identifier that owns the development record.'),
+    kind: z
+      .enum(['branch', 'pull-request', 'commit', 'deploy'])
+      .describe('The kind of development artifact.'),
+    url: z
+      .url()
+      .describe(
+        'The canonical URL of the branch, pull request, commit, or deployment.'
+      ),
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional human-readable display label.'),
+    externalId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Stable provider identifier used for idempotent re-recording.'),
+    state: z
+      .enum(['open', 'merged', 'closed', 'succeeded', 'failed'])
+      .optional()
+      .describe('Current provider state of the artifact.'),
+  })
+  .strict()
+export const issueDevelopmentLinksSchema = z
+  .object({
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The issue ID or identifier whose development records to list.'
+      ),
+  })
+  .strict()
+export const issueDevelopmentLinkOutputSchema = z.object({
+  developmentLink: z.object({
+    object: z.literal('development-link'),
+    id: z.string(),
+    tenantId: z.string(),
+    workItemId: z.string(),
+    kind: z.string(),
+    url: z.string(),
+    label: z.string().nullable(),
+    externalId: z.string().nullable(),
+    state: z.string().nullable(),
+    createdAt: z.number(),
+    updatedAt: z.number(),
+  }),
+})
+export const issueDevelopmentLinksOutputSchema = z.object({
+  developmentLinks: z.array(
+    issueDevelopmentLinkOutputSchema.shape.developmentLink
+  ),
+})
+
 export const issueCreateOutputSchema = z.object({
   issue: issueSchema,
 })
@@ -774,6 +1228,11 @@ export const labelsListOutputSchema = z.object({
 export const labelCreateOutputSchema = z.object({
   label: labelSchema,
 })
+export const captureCreateOutputSchema = z.object({ capture: captureSchema })
+export const capturesListOutputSchema = z.object({
+  captures: z.array(captureSchema),
+})
+export const capturePromoteOutputSchema = z.object({ issue: issueSchema })
 
 export const workItemTypesListOutputSchema = z.object({
   workItemTypes: z.array(workItemTypeSchema),
@@ -882,6 +1341,12 @@ export type IssuesListArgs = z.infer<typeof issuesListSchema>
 export type IssueGetArgs = z.infer<typeof issueGetSchema>
 export type IssueCreateArgs = z.infer<typeof issueCreateSchema>
 export type IssueUpdateArgs = z.infer<typeof issueUpdateSchema>
+export type IssueDevelopmentLinkArgs = z.infer<
+  typeof issueDevelopmentLinkSchema
+>
+export type IssueDevelopmentLinksArgs = z.infer<
+  typeof issueDevelopmentLinksSchema
+>
 export type IssueCommentArgs = z.infer<typeof issueCommentSchema>
 export type IssueCommentsArgs = z.infer<typeof issueCommentsSchema>
 export type IssueEventsArgs = z.infer<typeof issueEventsSchema>
@@ -900,7 +1365,9 @@ export type TimeSummaryQueryArgs = z.infer<typeof timeSummaryQuerySchema>
 export type ReportWorkArgs = z.infer<typeof reportWorkSchema>
 export type ReportHealthArgs = z.infer<typeof reportHealthSchema>
 export type ReportTimeArgs = z.infer<typeof reportTimeSchema>
-export type ReportBudgetVarianceArgs = z.infer<typeof reportBudgetVarianceSchema>
+export type ReportBudgetVarianceArgs = z.infer<
+  typeof reportBudgetVarianceSchema
+>
 export type ReportWorkloadArgs = z.infer<typeof reportWorkloadSchema>
 export type TemplatesListArgs = z.infer<typeof templatesListSchema>
 export type TemplateGetArgs = z.infer<typeof templateGetSchema>
@@ -910,3 +1377,922 @@ export type CustomRecordGetArgs = z.infer<typeof customRecordGetSchema>
 export type ActivityListArgs = z.infer<typeof activityListSchema>
 export type WikiPageGetArgs = z.infer<typeof wikiPageGetSchema>
 export type TimeEntryCreateArgs = z.infer<typeof timeEntryCreateSchema>
+
+const deliveryRunRef = (description: string) =>
+  z.string().trim().min(1).describe(description)
+
+const deliveryRunStatuses = z.enum([
+  'proposed',
+  'planning',
+  'ready',
+  'implementing',
+  'verifying',
+  'blocked',
+  'completed',
+  'canceled',
+  'failed',
+])
+const deliveryRunStrategies = z.enum(['direct', 'delegated', 'mixed'])
+const deliveryStepStatuses = z.enum([
+  'planned',
+  'ready',
+  'running',
+  'blocked',
+  'completed',
+  'canceled',
+])
+const deliveryBriefStatuses = z.enum([
+  'draft',
+  'ready',
+  'dispatched',
+  'running',
+  'completed',
+  'failed',
+  'superseded',
+])
+const deliveryDecisionStatuses = z.enum([
+  'proposed',
+  'accepted',
+  'rejected',
+  'superseded',
+])
+const deliveryExecutionRoles = z.enum([
+  'orchestrator',
+  'implementer',
+  'reviewer',
+  'researcher',
+  'verifier',
+])
+const deliveryExecutionStatuses = z.enum([
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'canceled',
+  'quota-exhausted',
+  'killed',
+])
+const deliveryReportOutcomes = z.enum(['completed', 'partial', 'failed'])
+const deliveryCheckKinds = z.enum([
+  'typecheck',
+  'lint',
+  'unit-test',
+  'integration-test',
+  'build',
+  'migration',
+  'runtime',
+  'ui',
+  'security',
+  'manual-review',
+])
+const deliveryCheckLevels = z.enum(['worker', 'orchestrator', 'product'])
+const deliveryCheckStatuses = z.enum(['pending', 'passed', 'failed', 'skipped'])
+const deliveryCriterionStatuses = z.enum([
+  'pending',
+  'passed',
+  'failed',
+  'waived',
+])
+
+const deliveryAgentExecutionField = z
+  .string()
+  .trim()
+  .min(1)
+  .optional()
+  .describe('Agent execution attributed with this mutation.')
+
+const deliveryTargetsField = z
+  .array(z.string().trim().min(1).max(500))
+  .max(50)
+  .optional()
+  .describe('Repository paths or packages this run touches.')
+
+const deliveryPathsField = (description: string) =>
+  z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .optional()
+    .describe(description)
+
+const deliveryStepIdField = (description: string) =>
+  z.string().trim().min(1).nullable().optional().describe(description)
+
+const deliveryTitleField = (description: string) =>
+  z.string().trim().min(1).max(300).optional().describe(description)
+
+const deliveryPositionField = (description: string) =>
+  z.number().int().min(0).optional().describe(description)
+
+const deliveryStatusField = <T extends z.ZodTypeAny>(
+  schema: T,
+  description: string
+) => schema.optional().describe(description)
+
+export const repositoriesListSchema = z.object({}).strict()
+export const repositoriesCreateSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Repository display name.'),
+    url: z.url().max(2000).optional().describe('Canonical repository URL.'),
+    providerKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Version-control provider key.'),
+    defaultBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Default branch name.'),
+  })
+  .strict()
+export const repositoriesGetSchema = z
+  .object({
+    repository: deliveryRunRef('The repository ID.'),
+  })
+  .strict()
+export const repositoriesUpdateSchema = z
+  .object({
+    repository: deliveryRunRef('The repository ID.'),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('New repository display name.'),
+    url: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New canonical repository URL, or null to clear it.'),
+    providerKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('New provider key, or null to clear it.'),
+    defaultBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New default branch, or null to clear it.'),
+  })
+  .strict()
+
+export const implementationRunsListSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the runs.'),
+  })
+  .strict()
+export const implementationRunsCreateSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the run.'),
+    title: z.string().trim().min(1).max(300).describe('Run title.'),
+    strategy: deliveryStatusField(
+      deliveryRunStrategies,
+      'Execution strategy for the run.'
+    ),
+    baseBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Branch the work starts from.'),
+    workingBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Branch the work lands on.'),
+    targets: deliveryTargetsField,
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe(
+        'Idempotent import key. Repeating a create with the same key returns the existing run.'
+      ),
+    createdByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('User requesting the run.'),
+  })
+  .strict()
+export const implementationRunsGetSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationRunsUpdateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    title: deliveryTitleField('New run title.'),
+    status: deliveryStatusField(
+      deliveryRunStatuses,
+      'New run status. Completed runs are immutable; use implementation_runs_complete to finish a run.'
+    ),
+    strategy: deliveryStatusField(
+      deliveryRunStrategies,
+      'New execution strategy.'
+    ),
+    baseBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New base branch, or null to clear it.'),
+    workingBranch: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New working branch, or null to clear it.'),
+    targets: deliveryTargetsField,
+    startedAt: timestampSchema.describe('Run start time.'),
+    completedAt: timestampSchema.describe('Run completion time.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationRunsCompleteSchema = z
+  .object({
+    run: deliveryRunRef(
+      'The implementation run ID. Fails when required checks are pending or failed, or acceptance criteria are unverified.'
+    ),
+  })
+  .strict()
+export const implementationContextSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationHandoffSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+
+export const implementationStepsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationStepsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Kebab-case step key, unique within the run.'),
+    title: z.string().trim().min(1).max(300).describe('Step title.'),
+    descriptionMarkdown: z
+      .string()
+      .max(50000)
+      .optional()
+      .describe('Step details in Markdown.'),
+    status: deliveryStatusField(
+      deliveryStepStatuses,
+      'Initial step status.'
+    ),
+    position: deliveryPositionField('Zero-based plan position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationStepsGetSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+  })
+  .strict()
+export const implementationStepsUpdateSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+    title: deliveryTitleField('New step title.'),
+    descriptionMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('New step details, or null to clear them.'),
+    status: deliveryStatusField(deliveryStepStatuses, 'New step status.'),
+    position: deliveryPositionField('New zero-based plan position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationStepsDeleteSchema = z
+  .object({
+    step: deliveryRunRef('The implementation step ID.'),
+  })
+  .strict()
+
+export const implementationBriefsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationBriefsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Kebab-case brief key, unique within the run.'),
+    title: z.string().trim().min(1).max(300).describe('Brief title.'),
+    bodyMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .describe('Dispatchable brief body in Markdown.'),
+    stepId: deliveryStepIdField('Step this brief implements.'),
+    status: deliveryStatusField(
+      deliveryBriefStatuses,
+      'Initial brief status.'
+    ),
+    scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
+    forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Suggested harness capability for dispatch.'),
+    position: deliveryPositionField('Zero-based dispatch position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationBriefsGetSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+  })
+  .strict()
+export const implementationBriefsUpdateSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+    title: deliveryTitleField('New brief title.'),
+    bodyMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('New dispatchable brief body.'),
+    stepId: deliveryStepIdField('New implementing step, or null to detach.'),
+    status: deliveryStatusField(deliveryBriefStatuses, 'New brief status.'),
+    scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
+    forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New recommended capability, or null to clear it.'),
+    position: deliveryPositionField('New zero-based dispatch position.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationBriefsDeleteSchema = z
+  .object({
+    brief: deliveryRunRef('The implementation brief ID.'),
+  })
+  .strict()
+export const implementationBriefContextSchema = z
+  .object({
+    brief: deliveryRunRef(
+      'The implementation brief ID. Returns the bounded dispatch markdown plus scope, dependencies, criteria, and checks.'
+    ),
+  })
+  .strict()
+
+export const implementationDecisionsListSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationDecisionsCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    title: z.string().trim().min(1).max(300).describe('Decision title.'),
+    decisionMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50000)
+      .describe('The decision in Markdown.'),
+    rationaleMarkdown: z
+      .string()
+      .max(50000)
+      .optional()
+      .describe('Why this decision was made.'),
+    stepId: deliveryStepIdField('Step this decision belongs to.'),
+    status: deliveryStatusField(
+      deliveryDecisionStatuses,
+      'Initial decision status.'
+    ),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const implementationDecisionsGetSchema = z
+  .object({
+    decision: deliveryRunRef('The implementation decision ID.'),
+  })
+  .strict()
+export const implementationDecisionsUpdateSchema = z
+  .object({
+    decision: deliveryRunRef('The implementation decision ID.'),
+    title: deliveryTitleField('New decision title.'),
+    decisionMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50000)
+      .optional()
+      .describe('New decision text.'),
+    rationaleMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('New rationale, or null to clear it.'),
+    stepId: deliveryStepIdField('New owning step, or null to detach.'),
+    status: deliveryStatusField(
+      deliveryDecisionStatuses,
+      'Superseding a decision requires supersededById pointing at a decision in the same run.'
+    ),
+    supersededById: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Decision that supersedes this one.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+
+const deliveryReasoningEffort = z
+  .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'ultra'])
+  .nullable()
+  .optional()
+  .describe('Normalized reasoning effort.')
+
+const deliveryHarnessField = (description: string) =>
+  z.string().trim().min(1).max(100).nullable().optional().describe(description)
+
+export const agentExecutionCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    role: deliveryExecutionRoles.describe('Agent role for this execution.'),
+    stepId: deliveryStepIdField('Step this execution works on.'),
+    briefId: deliveryStepIdField('Brief this execution implements.'),
+    parentExecutionId: deliveryStepIdField('Parent execution, if delegated.'),
+    harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
+    harnessVersion: deliveryHarnessField('Harness version.'),
+    routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
+    rawProfile: deliveryHarnessField(
+      'Harness profile string, such as muse.'
+    ),
+    modelKey: deliveryHarnessField('Catalog model key.'),
+    rawModelIdentifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Raw model identifier reported by the harness.'),
+    reasoningEffort: deliveryReasoningEffort,
+    rawReasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Raw harness reasoning setting.'),
+    startedAt: timestampSchema.describe('Execution start time.'),
+  })
+  .strict()
+export const agentExecutionUpdateSchema = z
+  .object({
+    execution: deliveryRunRef('The agent execution ID.'),
+    status: deliveryStatusField(
+      deliveryExecutionStatuses,
+      'New execution status.'
+    ),
+    harnessVersion: deliveryHarnessField('New harness version.'),
+    routeKey: deliveryHarnessField('New catalog route key, or null to clear it.'),
+    rawProfile: deliveryHarnessField(
+      'New harness profile string, or null to clear it.'
+    ),
+    rawModelIdentifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('New raw model identifier, or null to clear it.'),
+    rawReasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('New raw reasoning setting, or null to clear it.'),
+    startedAt: timestampSchema.describe('Execution start time.'),
+    finishedAt: timestampSchema.describe('Execution finish time.'),
+    exitCode: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .describe('Process exit code, or null to clear it.'),
+    terminationReason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .nullable()
+      .optional()
+      .describe('Why the execution stopped, or null to clear it.'),
+  })
+  .strict()
+export const agentExecutionReportSchema = z
+  .object({
+    execution: deliveryRunRef('The agent execution ID.'),
+    reportMarkdown: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('Full execution report in Markdown.'),
+    reportSummary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(5000)
+      .optional()
+      .describe('Short report summary.'),
+    reportOutcome: deliveryStatusField(
+      deliveryReportOutcomes,
+      'Outcome: completed, partial (keeps running), or failed (marks failed).'
+    ),
+    status: deliveryStatusField(
+      deliveryExecutionStatuses,
+      'Explicit status override for the report.'
+    ),
+  })
+  .strict()
+
+const deliveryCountField = (description: string) =>
+  z.number().int().min(0).nullable().optional().describe(description)
+
+const deliveryExecutionIdField = (description: string) =>
+  z.string().trim().min(1).nullable().optional().describe(description)
+
+export const verificationCheckCreateSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run ID.'),
+    name: z.string().trim().min(1).max(300).describe('Check name.'),
+    kind: deliveryCheckKinds.describe('What the check exercises.'),
+    level: deliveryStatusField(deliveryCheckLevels, 'Who runs the check.'),
+    command: z
+      .string()
+      .max(2000)
+      .optional()
+      .describe('Command that reproduces the check.'),
+    stepId: deliveryExecutionIdField('Step this check verifies.'),
+    briefId: deliveryExecutionIdField('Brief this check verifies.'),
+    executionId: deliveryExecutionIdField('Execution that produced the check.'),
+    status: deliveryStatusField(
+      deliveryCheckStatuses,
+      'Initial check status.'
+    ),
+    summary: z
+      .string()
+      .max(10000)
+      .optional()
+      .describe('Human-readable check summary.'),
+    testCount: deliveryCountField('Number of tests executed.'),
+    failureCount: deliveryCountField('Number of failing tests.'),
+    durationMs: deliveryCountField('Check duration in milliseconds.'),
+    externalUrl: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('External CI URL for the check.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const verificationCheckUpdateSchema = z
+  .object({
+    check: deliveryRunRef('The verification check ID.'),
+    name: deliveryTitleField('New check name.'),
+    status: deliveryStatusField(
+      deliveryCheckStatuses,
+      'Passing or failing stamps verifiedAt automatically.'
+    ),
+    summary: z
+      .string()
+      .max(10000)
+      .nullable()
+      .optional()
+      .describe('New check summary, or null to clear it.'),
+    command: z
+      .string()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New reproduce command, or null to clear it.'),
+    testCount: deliveryCountField('New test count, or null to clear it.'),
+    failureCount: deliveryCountField('New failure count, or null to clear it.'),
+    durationMs: deliveryCountField('New duration, or null to clear it.'),
+    externalUrl: z
+      .url()
+      .max(2000)
+      .nullable()
+      .optional()
+      .describe('New external CI URL, or null to clear it.'),
+    verifiedAt: timestampSchema.describe('Manual verification time.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+
+export const acceptanceCriteriaListSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the criteria.'),
+  })
+  .strict()
+export const acceptanceCriteriaCreateSchema = z
+  .object({
+    ref: deliveryRunRef('The issue ID or identifier that owns the criteria.'),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('Acceptance criterion description.'),
+    position: deliveryPositionField('Zero-based criterion position.'),
+    status: deliveryStatusField(
+      deliveryCriterionStatuses,
+      'Initial criterion status.'
+    ),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const acceptanceCriteriaGetSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+  })
+  .strict()
+export const acceptanceCriteriaUpdateSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe('New criterion description.'),
+    status: deliveryStatusField(
+      deliveryCriterionStatuses,
+      'New criterion status.'
+    ),
+    verifiedAt: timestampSchema.describe('Verification time.'),
+    verifiedByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('User that verified the criterion.'),
+    verifiedByExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Execution that verified the criterion.'),
+    agentExecutionId: deliveryAgentExecutionField,
+  })
+  .strict()
+export const acceptanceCriteriaDeleteSchema = z
+  .object({
+    criterion: deliveryRunRef('The acceptance criterion ID.'),
+  })
+  .strict()
+
+export const repositoriesListOutputSchema = z.object({
+  repositories: z.array(repositoryPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const repositoryOutputSchema = z.object({
+  repository: repositoryPayloadSchema,
+})
+export const implementationRunsListOutputSchema = z.object({
+  runs: z.array(implementationRunPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationRunOutputSchema = z.object({
+  run: implementationRunPayloadSchema,
+})
+export const implementationContextOutputSchema = z.object({
+  context: implementationContextPayloadSchema,
+})
+export const implementationHandoffOutputSchema = z.object({
+  handoff: implementationHandoffPayloadSchema,
+})
+export const implementationStepsListOutputSchema = z.object({
+  steps: z.array(implementationStepPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationStepOutputSchema = z.object({
+  step: implementationStepPayloadSchema,
+})
+export const implementationStepDeletedOutputSchema = z.object({
+  step: deletedPayloadSchema,
+})
+export const implementationBriefsListOutputSchema = z.object({
+  briefs: z.array(implementationBriefPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationBriefOutputSchema = z.object({
+  brief: implementationBriefPayloadSchema,
+})
+export const implementationBriefDeletedOutputSchema = z.object({
+  brief: deletedPayloadSchema,
+})
+export const implementationBriefContextOutputSchema = z.object({
+  briefContext: implementationBriefContextPayloadSchema,
+})
+export const implementationDecisionsListOutputSchema = z.object({
+  decisions: z.array(implementationDecisionPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationDecisionOutputSchema = z.object({
+  decision: implementationDecisionPayloadSchema,
+})
+export const agentExecutionOutputSchema = z.object({
+  execution: agentExecutionPayloadSchema,
+})
+export const verificationCheckOutputSchema = z.object({
+  check: verificationCheckPayloadSchema,
+})
+export const acceptanceCriteriaListOutputSchema = z.object({
+  criteria: z.array(acceptanceCriterionPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const acceptanceCriterionOutputSchema = z.object({
+  criterion: acceptanceCriterionPayloadSchema,
+})
+export const acceptanceCriterionDeletedOutputSchema = z.object({
+  criterion: deletedPayloadSchema,
+})
+
+export type RepositoriesListArgs = z.infer<typeof repositoriesListSchema>
+export type RepositoriesCreateArgs = z.infer<typeof repositoriesCreateSchema>
+export type RepositoriesGetArgs = z.infer<typeof repositoriesGetSchema>
+export type RepositoriesUpdateArgs = z.infer<typeof repositoriesUpdateSchema>
+export type ImplementationRunsListArgs = z.infer<
+  typeof implementationRunsListSchema
+>
+export type ImplementationRunsCreateArgs = z.infer<
+  typeof implementationRunsCreateSchema
+>
+export type ImplementationRunsGetArgs = z.infer<
+  typeof implementationRunsGetSchema
+>
+export type ImplementationRunsUpdateArgs = z.infer<
+  typeof implementationRunsUpdateSchema
+>
+export type ImplementationRunsCompleteArgs = z.infer<
+  typeof implementationRunsCompleteSchema
+>
+export type ImplementationContextArgs = z.infer<
+  typeof implementationContextSchema
+>
+export type ImplementationHandoffArgs = z.infer<
+  typeof implementationHandoffSchema
+>
+export type ImplementationStepsListArgs = z.infer<
+  typeof implementationStepsListSchema
+>
+export type ImplementationStepsCreateArgs = z.infer<
+  typeof implementationStepsCreateSchema
+>
+export type ImplementationStepsGetArgs = z.infer<
+  typeof implementationStepsGetSchema
+>
+export type ImplementationStepsUpdateArgs = z.infer<
+  typeof implementationStepsUpdateSchema
+>
+export type ImplementationStepsDeleteArgs = z.infer<
+  typeof implementationStepsDeleteSchema
+>
+export type ImplementationBriefsListArgs = z.infer<
+  typeof implementationBriefsListSchema
+>
+export type ImplementationBriefsCreateArgs = z.infer<
+  typeof implementationBriefsCreateSchema
+>
+export type ImplementationBriefsGetArgs = z.infer<
+  typeof implementationBriefsGetSchema
+>
+export type ImplementationBriefsUpdateArgs = z.infer<
+  typeof implementationBriefsUpdateSchema
+>
+export type ImplementationBriefsDeleteArgs = z.infer<
+  typeof implementationBriefsDeleteSchema
+>
+export type ImplementationBriefContextArgs = z.infer<
+  typeof implementationBriefContextSchema
+>
+export type ImplementationDecisionsListArgs = z.infer<
+  typeof implementationDecisionsListSchema
+>
+export type ImplementationDecisionsCreateArgs = z.infer<
+  typeof implementationDecisionsCreateSchema
+>
+export type ImplementationDecisionsGetArgs = z.infer<
+  typeof implementationDecisionsGetSchema
+>
+export type ImplementationDecisionsUpdateArgs = z.infer<
+  typeof implementationDecisionsUpdateSchema
+>
+export type AgentExecutionCreateArgs = z.infer<
+  typeof agentExecutionCreateSchema
+>
+export type AgentExecutionUpdateArgs = z.infer<
+  typeof agentExecutionUpdateSchema
+>
+export type AgentExecutionReportArgs = z.infer<
+  typeof agentExecutionReportSchema
+>
+export type VerificationCheckCreateArgs = z.infer<
+  typeof verificationCheckCreateSchema
+>
+export type VerificationCheckUpdateArgs = z.infer<
+  typeof verificationCheckUpdateSchema
+>
+export type AcceptanceCriteriaListArgs = z.infer<
+  typeof acceptanceCriteriaListSchema
+>
+export type AcceptanceCriteriaCreateArgs = z.infer<
+  typeof acceptanceCriteriaCreateSchema
+>
+export type AcceptanceCriteriaGetArgs = z.infer<
+  typeof acceptanceCriteriaGetSchema
+>
+export type AcceptanceCriteriaUpdateArgs = z.infer<
+  typeof acceptanceCriteriaUpdateSchema
+>
+export type AcceptanceCriteriaDeleteArgs = z.infer<
+  typeof acceptanceCriteriaDeleteSchema
+>

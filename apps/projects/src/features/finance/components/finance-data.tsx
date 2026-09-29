@@ -1,13 +1,13 @@
-import { BillingConfigSummary } from '@876/projects-ui/finance/billing-config-summary'
+import { BillingProjectionPanel } from '@876/projects-ui/finance/billing-projection-panel'
 import { BudgetList } from '@876/projects-ui/finance/budget-list'
-import { FinancialSummaryPanel } from '@876/projects-ui/finance/financial-summary-panel'
-import { RateList } from '@876/projects-ui/finance/rate-list'
 import { AppError } from '@876/ui/app-error'
 
+import { getAuthSession } from '@/lib/auth/session'
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
-import type { ReportPeriod } from '@/lib/period'
-import { projects } from '@/lib/services/projects'
+import { createBillingSessionClient } from '@/lib/clients/billing'
+import { projects } from '@/lib/clients/projects'
+import type { ReportPeriod } from '@/types/reporting'
 import { InvoiceDraftAction } from './invoice-draft-action'
 
 export async function FinanceData({
@@ -19,82 +19,62 @@ export async function FinanceData({
 }) {
   const { orgId, userId } = await requireProjectsContext()
   const decoded = decodeURIComponent(projectId)
-  const [billingResult, summaryResult, budgetsResult, ratesResult, access] =
-    await Promise.all([
-      projects.projectBilling.retrieve(orgId, decoded),
-      projects.projectBilling.financialSummary(orgId, decoded, period),
-      projects.budgets.list(orgId, decoded),
-      projects.rates.list(orgId, decoded),
-      resolveAccessContext(userId, orgId),
-    ])
+  const session = await getAuthSession()
+  const accessToken = session.user !== null ? (session.accessToken ?? undefined) : undefined
+  const billing = createBillingSessionClient(orgId, accessToken)
 
-  if (billingResult.error || !billingResult.data)
-    return (
-      <AppError
-        title="Billing settings could not be loaded"
-        error={
-          billingResult.error ?? {
-            code: 'projects/billing-unavailable',
-            message: 'Billing settings could not be loaded.',
-          }
-        }
-        variant="banner"
-      />
-    )
+  const [billingProjectsResult, budgetsResult, access] = await Promise.all([
+    billing.projects.list(),
+    projects.budgets.list(orgId, decoded),
+    resolveAccessContext(userId, orgId),
+  ])
 
-  const billing = billingResult.data
-  const canEdit =
-    access.status === 'ok' && canAccess(access.context, 'projects.edit')
-  const canInvoice =
-    canEdit &&
-    billing.billingMethod !== 'non-billable' &&
-    billing.billingCustomerId !== null
+  const loadError = billingProjectsResult.error ?? budgetsResult.error
+  const linked = (billingProjectsResult.data?.data ?? []).find(
+    (project) => project.projectsProjectId === decoded
+  ) ?? null
+  const profitability = linked
+    ? await billing.projects.profitability(linked.id).then((result) =>
+        result.error ? null : result.data
+      )
+    : null
+
+  const canEdit = access.status === 'ok' && canAccess(access.context, 'projects.edit')
   const base = `/projects/${encodeURIComponent(projectId)}/finance`
+  const currency = linked?.currency ?? 'USD'
+  const invoiceHref = `${process.env.NEXT_PUBLIC_BILLING_URL ?? '/billing'}/invoices/new?project=${encodeURIComponent(linked?.id ?? decoded)}&from=${period.from}&to=${period.to}`
+  const booksHref = `${process.env.NEXT_PUBLIC_BILLING_URL ?? '/billing'}/projects/${encodeURIComponent(linked?.id ?? decoded)}`
 
   return (
     <div className="space-y-4">
-      {(summaryResult.error ?? budgetsResult.error ?? ratesResult.error) ? (
-        <AppError
-          title="Some finance data could not be loaded"
-          error={
-            (summaryResult.error ??
-              budgetsResult.error ??
-              ratesResult.error) as { code: string; message: string }
-          }
-          variant="banner"
-        />
+      {loadError ? (
+        <AppError title="Some finance data could not be loaded" error={loadError} variant="banner" />
       ) : null}
-      <BillingConfigSummary
-        billing={billing}
-        editHref={`${base}/billing/edit`}
-        canEdit={canEdit}
+      <BillingProjectionPanel
+        project={linked}
+        profitability={profitability}
+        invoiceHref={invoiceHref}
+        booksHref={booksHref}
       />
-      {summaryResult.data ? (
-        <FinancialSummaryPanel
-          summary={summaryResult.data}
-          currency={billing.currency}
-        />
-      ) : null}
       <InvoiceDraftAction
         projectId={decoded}
         from={period.from}
         to={period.to}
-        canInvoice={canInvoice}
-        unpricedMinutes={summaryResult.data?.unpricedMinutes ?? null}
+        canInvoice={canEdit && linked !== null && linked.billingBasis !== 'non-billable'}
+        unpricedMinutes={null}
+        invoiceHref={invoiceHref}
+        booksHref={booksHref}
       />
       <BudgetList
         budgets={budgetsResult.data?.data ?? []}
-        currency={billing.currency}
+        currency={currency}
         newHref={`${base}/budgets/new`}
         editBaseHref={`${base}/budgets`}
         canEdit={canEdit}
       />
-      <RateList
-        rates={ratesResult.data?.data ?? []}
-        newHref={`${base}/rates/new`}
-        editBaseHref={`${base}/rates`}
-        canEdit={canEdit}
-      />
+      <p className="text-muted-foreground text-xs">
+        Hour budgets stay in Projects. Money, rates, and invoices live in Billing.
+      </p>
     </div>
   )
 }

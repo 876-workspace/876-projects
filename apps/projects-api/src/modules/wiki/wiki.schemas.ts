@@ -33,11 +33,27 @@ export const listPagesQuerySchema = z.strictObject({
   parentPageId: z.string().trim().min(1).nullable().optional(),
 })
 
+export const WIKI_PAGE_KINDS = [
+  'document',
+  'specification',
+  'implementation-plan',
+  'investigation',
+  'architecture',
+  'decision-record',
+  'runbook',
+  'handoff',
+  'postmortem',
+] as const
+export const wikiPageKindSchema = z.enum(WIKI_PAGE_KINDS)
+
 export const createPageBodySchema = z.strictObject({
   title: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(100000),
   slug: slugSchema.optional(),
   parentPageId: z.string().trim().min(1).nullable().optional(),
+  issueId: z.string().trim().min(1).nullable().optional(),
+  implementationRunId: z.string().trim().min(1).nullable().optional(),
+  kind: wikiPageKindSchema.nullable().optional(),
   authorUserId: z.string().trim().min(1).optional(),
 })
 
@@ -46,6 +62,9 @@ export const updatePageBodySchema = z
     title: z.string().trim().min(1).max(300).optional(),
     body: z.string().trim().min(1).max(100000).optional(),
     parentPageId: z.string().trim().min(1).nullable().optional(),
+    issueId: z.string().trim().min(1).nullable().optional(),
+    implementationRunId: z.string().trim().min(1).nullable().optional(),
+    kind: wikiPageKindSchema.nullable().optional(),
     authorUserId: z.string().trim().min(1).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {

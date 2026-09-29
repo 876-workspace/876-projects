@@ -41,6 +41,11 @@ model TimeEntry {
   // Prisma cannot express partial indexes, so the schema carries no
   // attribute for it; the service stops the previous timer before starting
   // a new one and the database remains the final backstop.
+  // NOTE: migration 20261001000000_time_tracking_hardening adds status,
+  // duration, and window CHECK backstops plus the
+  // projects_time_entries_tenant_approval_start_idx and
+  // projects_timesheets_tenant_user_status_idx covering indexes. Prisma
+  // cannot express CHECK constraints either, so they live in SQL only.
 }
 
 model Timesheet {

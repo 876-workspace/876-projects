@@ -1,10 +1,7 @@
 'use client'
 
-import type { TimeEntry } from '@876/projects/contracts'
-import {
-  TimeEntryList,
-  type TimeEntryListRow,
-} from '@876/projects-ui/time-entry-list'
+import type { TimeEntry } from '@876/time'
+import { TimeEntryTable } from '@876/time-ui/time-entry-table'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,15 +18,15 @@ import { useState } from 'react'
 
 import { timeClient } from '@/lib/client/time'
 
-import { TimeEntryForm, type TimeEntryProjectOption } from './time-entry-form'
+import { TimeEntryForm } from './time-entry-form'
+import type { ProjectsTimeRow } from './time-entry-rows'
+import type { TimeEntryProjectOption } from '@/types/time'
 
 type Props = {
-  rows: readonly TimeEntryListRow[]
+  rows: readonly ProjectsTimeRow[]
   projects: readonly TimeEntryProjectOption[]
-  /** The page without `?entry=`, so the form can open and close on the URL. */
   baseHref: string
   defaultDate: string
-  /** Set when the page is about one project: the form offers no project picker. */
   projectId?: string | null
   canEdit: boolean
   createOpen: boolean
@@ -39,15 +36,9 @@ type Props = {
 
 function withEntryParam(baseHref: string, value: string): string {
   const separator = baseHref.includes('?') ? '&' : '?'
-
   return `${baseHref}${separator}entry=${encodeURIComponent(value)}`
 }
 
-/**
- * The entry table and its two editors: the inline form, and a confirmation for
- * the only destructive action. Both live on the URL, so a reload reopens what
- * the user was doing.
- */
 export function TimeEntriesPanel({
   rows,
   projects,
@@ -60,18 +51,16 @@ export function TimeEntriesPanel({
   emptyTitle,
 }: Props) {
   const router = useRouter()
-  const [deleting, setDeleting] = useState<TimeEntryListRow | null>(null)
+  const [deleting, setDeleting] = useState<ProjectsTimeRow | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
 
   async function confirmDelete() {
     if (!deleting || pending) return
-
     setPending(true)
     setError(null)
     const result = await timeClient.deleteEntry(deleting.id)
     setPending(false)
-
     if (result.error || !result.data) {
       setError(
         result.error ?? {
@@ -81,10 +70,16 @@ export function TimeEntriesPanel({
       )
       return
     }
-
     setDeleting(null)
     router.refresh()
   }
+
+  if (rows.length === 0 && !createOpen && !editingEntry)
+    return (
+      <div className="space-y-4">
+        <p className="text-muted-foreground text-sm">{emptyTitle}</p>
+      </div>
+    )
 
   return (
     <div className="space-y-4">
@@ -98,19 +93,18 @@ export function TimeEntriesPanel({
           entry={editingEntry}
         />
       ) : null}
-
-      <TimeEntryList
+      <TimeEntryTable
         entries={rows}
-        issuesBaseHref="/issues"
-        canEdit={canEdit}
-        onEdit={(row) => router.push(withEntryParam(baseHref, row.id))}
-        onDelete={(row) => {
+        detailBaseHref={baseHref}
+        actions={{ edit: canEdit, clone: canEdit, remove: canEdit }}
+        onEdit={(id) => router.push(withEntryParam(baseHref, id))}
+        onClone={(id) => router.push(withEntryParam(baseHref, id))}
+        onDelete={(id) => {
+          const row = rows.find((entry) => entry.id === id) ?? null
           setError(null)
           setDeleting(row)
         }}
-        emptyTitle={emptyTitle}
       />
-
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
@@ -127,19 +121,11 @@ export function TimeEntriesPanel({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? (
-            <AppError
-              title="The entry could not be deleted"
-              error={error}
-              variant="form"
-            />
+            <AppError title="The entry could not be deleted" error={error} variant="form" />
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={pending}
-              onClick={confirmDelete}
-            >
+            <AlertDialogAction variant="destructive" disabled={pending} onClick={confirmDelete}>
               {pending ? 'Deleting…' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>

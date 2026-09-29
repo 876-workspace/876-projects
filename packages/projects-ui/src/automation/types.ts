@@ -1,4 +1,4 @@
-/** Canonical automation + blueprint contracts — phase 13 plan §Binding decisions. */
+/** Canonical automation and blueprint contracts for transitions, rules, and runs. */
 
 type Transition = {
   id: string | null

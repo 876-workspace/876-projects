@@ -1,3 +1,4 @@
+import { credentialHeaders } from '../credential-headers'
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {
@@ -51,7 +52,8 @@ async function requestText(
   path: string,
   signal?: AbortSignal
 ): Promise<Result<string>> {
-  if (!runtime.internalKey)
+  const credential = await credentialHeaders(runtime)
+  if (!credential || credential.error)
     return {
       data: null,
       error: {
@@ -62,7 +64,7 @@ async function requestText(
   const response = await runtime.fetch(`${runtime.baseUrl}${path}`, {
     method: 'GET',
     headers: {
-      'x-internal-key': runtime.internalKey,
+      ...credential.data,
       ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
     },
     signal,

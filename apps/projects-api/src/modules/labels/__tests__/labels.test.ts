@@ -50,12 +50,12 @@ const {
     hardDelete: vi.fn(),
   },
   // `labels.service.ts` reaches `tenants/index.js`, whose service now calls
-  // `work-structure.service.ts` to backfill a pre-Phase-2 tenant on
+  // `work-structure.service.ts` to backfill a tenant with no work-structure rows on
   // `ensure()`. That file also imports the projects and issues modules for
   // unrelated resources, and every one of those repositories connects to
   // the DB pool at module-eval time — so each must be mocked here too.
   workStructureRepo: { seedPreset: vi.fn() },
-  // Phase-2 added milestone detail/list repositories that connect to the DB
+  // Milestone detail/list repositories connect to the DB
   // pool at module-eval time via `work-structure.routes.ts`. Mock them here
   // too, or importing `labels.service.js` throws
   // `PROJECTS_DATABASE_URL is not configured` before a single test runs.
@@ -231,7 +231,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -250,9 +250,10 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
 })
 
@@ -464,12 +465,12 @@ describe('labels module', () => {
     })
   })
 
-  it('rejects unauthorized HTTP requests when x-internal-key is missing or invalid', async () => {
+  it('rejects unauthorized HTTP requests when the scoped credential is missing or invalid', async () => {
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_test_1/labels',
       undefined,
-      { 'x-internal-key': 'invalid-key' }
+      { 'x-876-service-token': 'invalid-key' }
     )
 
     expect(response.status).toBe(401)

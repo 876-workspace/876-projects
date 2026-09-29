@@ -7,8 +7,10 @@ import { buildRuntime } from '../runtime'
 import { followerListSchema, followerSchema, unfollowResultSchema } from '../types'
 import { createFollowersResource } from './followers'
 
+import { testCredential } from '../test-credential'
+
 describe('followers resource', () => {
-  const resource = createFollowersResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createFollowersResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

@@ -1,19 +1,17 @@
 import { formatDate, formatDateTime } from '@876/core/timestamps'
 import type {
   DueReminder,
-  MyWork,
   MyWorkIssue,
   ProjectEvent,
-  Result,
 } from '@876/projects/contracts'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Skeleton } from '@876/ui/skeleton'
 import Link from 'next/link'
 
 import { formatReminderTiming } from '@/features/projects/reminder-timing'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
-export type MyWorkResult = Result<MyWork>
+import type { MyWorkResult } from '@/types/issues'
 
 /**
  * One request, three boundaries: the page starts this promise and hands the same

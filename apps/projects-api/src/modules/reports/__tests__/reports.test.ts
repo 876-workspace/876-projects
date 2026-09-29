@@ -397,7 +397,6 @@ beforeEach(() => {
   entrySequence = 0
   vi.useFakeTimers()
   vi.setSystemTime(new Date(NOW * 1000))
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   repository.listCapacities.mockResolvedValue([])
   repository.retrieveCapacity.mockResolvedValue(null)

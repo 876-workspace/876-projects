@@ -49,8 +49,8 @@ export function IntegrationCreateForm() {
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-sm">
-          {clientName === null ? 'Client created.' : `“${clientName}” created.`} Copy
-          the secret now — it will not be shown again.
+          {clientName === null ? 'Client created.' : `“${clientName}” created.`}{' '}
+          Copy the secret now — it will not be shown again.
         </p>
         <OneTimeSecret secret={secret} />
         <div>

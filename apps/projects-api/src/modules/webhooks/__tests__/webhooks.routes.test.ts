@@ -15,7 +15,7 @@ async function requestJson(
   method: string,
   path: string,
   body?: unknown,
-  key = 'test-internal-key'
+  key = 'scoped-test-token'
 ) {
   const app = express()
   app.use(express.json())
@@ -28,7 +28,7 @@ async function requestJson(
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
       method,
-      headers: { 'content-type': 'application/json', 'x-internal-key': key },
+      headers: { 'content-type': 'application/json', 'x-876-service-token': key },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     return { status: response.status, body: await response.json() }
@@ -39,7 +39,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
 })
 
 describe('webhooks internal routes', () => {

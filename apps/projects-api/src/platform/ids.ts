@@ -6,6 +6,8 @@ export const ENTITY_PREFIXES = {
   projectMember: 'prjmem_',
   issue: 'iss_',
   label: 'lbl_',
+  capture: 'cap_',
+  developmentLink: 'devl_',
   comment: 'cmt_',
   issueEvent: 'isev_',
   workItemType: 'wit_',
@@ -61,6 +63,17 @@ export const ENTITY_PREFIXES = {
   webhookDelivery: 'whdl_',
   importJob: 'impj_',
   importJobRow: 'impr_',
+  repository: 'repo_',
+  projectRepository: 'prjrepo_',
+  implementationRun: 'imprun_',
+  implementationStep: 'impstp_',
+  implementationBrief: 'impbrf_',
+  implementationDependency: 'impdep_',
+  implementationDecision: 'impdec_',
+  agentExecution: 'agex_',
+  verificationCheck: 'verchk_',
+  acceptanceCriterion: 'acccrt_',
+  organizationModule: 'orgmod_', 
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

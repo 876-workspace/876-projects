@@ -433,7 +433,7 @@ export async function clearCustomFieldValue(
  * reached without importing `work-structure.service.ts` — that file also
  * imports the projects and issues modules for unrelated resources, and both
  * reach the DB-connecting pool at module-eval time. `tenants.service.ts`
- * calls this directly to backfill a pre-Phase-2 tenant on `ensure()`.
+ * calls this directly to backfill a tenant with no work-structure rows on `ensure()`.
  */
 export async function seedPreset(
   tenantId: string,

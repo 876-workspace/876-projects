@@ -7,9 +7,11 @@ import { buildRuntime } from '../runtime'
 import { notificationListSchema, notificationSchema } from '../types'
 import { createNotificationsResource } from './notifications'
 
+import { testCredential } from '../test-credential'
+
 describe('notifications resource', () => {
   const resource = createNotificationsResource(
-    buildRuntime({ internalKey: 'key' })
+    buildRuntime({ credential: testCredential().credential })
   )
   const requestMock = vi.mocked(request)
 

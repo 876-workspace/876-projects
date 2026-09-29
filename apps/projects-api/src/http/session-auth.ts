@@ -5,7 +5,12 @@ import {
   SessionIdentityUnavailable,
   verifySessionToken,
 } from '../platform/session-verifier.js'
-import { secretsMatch } from './internal-auth.js'
+import {
+  API_KEY_HEADER,
+  SERVICE_TOKEN_HEADER,
+} from '@876/core/service-auth/claims'
+
+import { requireInternalKey } from './internal-auth.js'
 import { sendProjectsError } from './result.js'
 
 export type SessionRequirement = {
@@ -102,24 +107,24 @@ export function requireSessionAccess(
 }
 
 /**
- * Accepts the existing internal credential or a verified user session on one
- * route. A presented internal key must be valid — an invalid key never falls
- * through to session handling, so a misconfigured first-party caller stays
- * loud instead of silently changing authority. Internal callers keep
- * attesting their actor through `x-actor-permissions` as before.
+ * Accepts a first-party service credential or a verified user session on one
+ * route. A presented service credential is always judged by the internal
+ * guard, so an invalid or under-scoped token never falls through to session
+ * handling: a misconfigured first-party caller stays loud instead of silently
+ * changing authority. Internal callers keep attesting their actor through
+ * `x-actor-permissions` as before.
  */
 export function requireInternalKeyOrSession(
   requirement: SessionRequirement
 ): RequestHandler {
   const session = requireSessionAccess(requirement)
   return (req: Request, res: Response, next: NextFunction) => {
-    const provided = req.header('x-internal-key')?.trim()
-    if (!provided) return session(req, res, next)
+    const presentsServiceCredential = [
+      SERVICE_TOKEN_HEADER,
+      API_KEY_HEADER,
+    ].some((name) => req.header(name)?.trim())
 
-    const expected = process.env.PROJECTS_INTERNAL_KEY
-    if (!expected || !secretsMatch(provided, expected))
-      return sendProjectsError(res, 'projects/unauthorized')
-
-    next()
+    if (presentsServiceCredential) return requireInternalKey(req, res, next)
+    return session(req, res, next)
   }
 }

@@ -1,4 +1,4 @@
-/** Canonical template contracts — plans/sep/16-projects-phase-11/plan.md §Contracts. */
+/** Canonical template contracts for project templates and previews. */
 
 type ProjectTemplate = {
   object: 'projects.project-template'

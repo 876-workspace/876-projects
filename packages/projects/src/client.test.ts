@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { failingCredential, testCredential } from './test-credential'
+
 vi.mock('server-only', () => ({}))
 
 import { create876ProjectsClient } from './client'
@@ -15,7 +17,6 @@ describe('client / runtime', () => {
     delete process.env.PROJECTS_URL
     delete process.env.NEXT_PUBLIC_PROJECTS_API_URL
     delete process.env.NEXT_PUBLIC_PROJECTS_URL
-    delete process.env.PROJECTS_INTERNAL_KEY
   })
 
   afterEach(() => {
@@ -25,7 +26,7 @@ describe('client / runtime', () => {
   it('create876ProjectsClient exposes all resource namespaces', () => {
     const client = create876ProjectsClient({
       baseUrl: 'http://test.api',
-      internalKey: 'key_1',
+      credential: testCredential().credential,
     })
     expect(Object.keys(client).sort()).toEqual([
       'activity',
@@ -34,12 +35,15 @@ describe('client / runtime', () => {
       'budgets',
       'calendar',
       'capacity',
+      'captures',
       'clientGrants',
       'comments',
       'customFieldValues',
       'customFields',
       'customModules',
       'cycles',
+      'delivery',
+      'developmentLinks',
       'discussions',
       'events',
       'followers',
@@ -74,7 +78,7 @@ describe('client / runtime', () => {
   it('exposes the workflow automation namespaces', () => {
     const client = create876ProjectsClient({
       baseUrl: 'http://test.api',
-      internalKey: 'key_1',
+      credential: testCredential().credential,
     })
     expect(Object.keys(client.workflows).sort()).toEqual([
       'getBlueprint',
@@ -97,28 +101,25 @@ describe('client / runtime', () => {
 
   it('the runtime falls back to PROJECTS_API_URL when baseUrl is absent', () => {
     process.env.PROJECTS_API_URL = 'http://env-api.test'
-    const runtime = buildRuntime({})
+    const runtime = buildRuntime({ credential: testCredential().credential })
     expect(runtime.baseUrl).toBe('http://env-api.test')
-  })
-
-  it('the runtime falls back to PROJECTS_INTERNAL_KEY when internalKey is absent', () => {
-    process.env.PROJECTS_INTERNAL_KEY = 'env-internal-key'
-    const runtime = buildRuntime({})
-    expect(runtime.internalKey).toBe('env-internal-key')
   })
 
   it('an explicit baseUrl overrides the environment variable', () => {
     process.env.PROJECTS_API_URL = 'http://env-api.test'
-    const runtime = buildRuntime({ baseUrl: 'http://explicit-api.test/' })
+    const runtime = buildRuntime({
+      baseUrl: 'http://explicit-api.test/',
+      credential: testCredential().credential,
+    })
     expect(runtime.baseUrl).toBe('http://explicit-api.test')
   })
 
   it('the runtime falls back to localhost:4030 when both baseUrl and env are absent', () => {
-    const runtime = buildRuntime({})
+    const runtime = buildRuntime({ credential: testCredential().credential })
     expect(runtime.baseUrl).toBe('http://localhost:4030')
   })
 
-  it('the request sends x-internal-key with the resolved key', async () => {
+  it('the request sends the service token headers', async () => {
     const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -138,7 +139,7 @@ describe('client / runtime', () => {
 
     const client = create876ProjectsClient({
       baseUrl: 'http://projects.test',
-      internalKey: 'test-internal-key',
+      credential: testCredential().credential,
       requestId: 'req_xyz',
       fetch: mockFetch,
     })
@@ -160,7 +161,7 @@ describe('client / runtime', () => {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'test-internal-key',
+          'x-876-service-token': 'tok_test_projects',
           'x-request-id': 'req_xyz',
         },
       }
@@ -170,11 +171,11 @@ describe('client / runtime', () => {
   it('gives the operator the service surface plus platform administration resources', () => {
     const operatorClient = create876ProjectsOperatorClient({
       baseUrl: 'http://test.api',
-      internalKey: 'key_1',
+      credential: testCredential().credential,
     })
     const serviceClient = create876ProjectsServiceClient({
       baseUrl: 'http://test.api',
-      internalKey: 'key_1',
+      credential: testCredential().credential,
     })
 
     const adminResources = [
@@ -190,9 +191,10 @@ describe('client / runtime', () => {
       expect(Object.keys(serviceClient)).not.toContain(key)
   })
 
-  it('returns projects/not-configured when internalKey is missing', async () => {
+  it('returns projects/not-configured when the credential rejects', async () => {
     const client = create876ProjectsClient({
       baseUrl: 'http://projects.test',
+      credential: failingCredential().credential,
     })
     const result = await client.tenants.retrieve('org_1')
     expect(result).toEqual({
@@ -224,7 +226,7 @@ describe('client / runtime', () => {
 
     const client = create876ProjectsClient({
       baseUrl: 'http://projects.test',
-      internalKey: 'key_1',
+      credential: testCredential().credential,
       fetch: mockFetch,
     })
 
@@ -245,7 +247,7 @@ describe('client / runtime', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-internal-key': 'key_1',
+          'x-876-service-token': 'tok_test_projects',
         },
         body: JSON.stringify({ organizationId: 'org_99' }),
       }

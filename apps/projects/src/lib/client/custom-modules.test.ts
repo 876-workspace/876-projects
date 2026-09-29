@@ -20,7 +20,9 @@ function jsonResponse(payload: unknown) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubGlobal('fetch', fetchMock)
-  fetchMock.mockResolvedValue(jsonResponse({ data: { id: 'resource_1' }, error: null }))
+  fetchMock.mockResolvedValue(
+    jsonResponse({ data: { id: 'resource_1' }, error: null })
+  )
 })
 
 function lastCall(): { url: unknown; init: RequestInit } {
@@ -94,13 +96,20 @@ describe('custom module browser clients', () => {
       targetId: 'issue_1',
       relation: 'relates-to',
     })
-    expect(lastCall().url).toBe('/api/custom-modules/cmod_1/records/cmodr_1/links')
+    expect(lastCall().url).toBe(
+      '/api/custom-modules/cmod_1/records/cmodr_1/links'
+    )
     await customModuleLinksClient.remove('cmod_1', 'cmodr_1', 'cmodl_1')
-    expect(lastCall().url).toBe('/api/custom-modules/cmod_1/records/cmodr_1/links/cmodl_1')
+    expect(lastCall().url).toBe(
+      '/api/custom-modules/cmod_1/records/cmodr_1/links/cmodl_1'
+    )
   })
 
   it('manages dashboard widgets through the same-origin routes', async () => {
-    await dashboardWidgetsClient.create({ kind: 'record-count', moduleId: 'cmod_1' })
+    await dashboardWidgetsClient.create({
+      kind: 'record-count',
+      moduleId: 'cmod_1',
+    })
     expect(lastCall().url).toBe('/api/dashboard-widgets')
     await dashboardWidgetsClient.update('dshw_1', { position: 2 })
     expect(lastCall().url).toBe('/api/dashboard-widgets/dshw_1')

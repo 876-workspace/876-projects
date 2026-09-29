@@ -19,9 +19,10 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 37 tools', async () => {
+  it('builds server with instructions and registers all 79 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
 
     const client = new Client({ name: 'test-client', version: '1.0.0' })
@@ -30,17 +31,53 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(37)
+    expect(toolsRes.tools.length).toBe(79)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
+      'acceptance_criteria_create',
+      'acceptance_criteria_delete',
+      'acceptance_criteria_get',
+      'acceptance_criteria_list',
+      'acceptance_criteria_update',
       'activity_list',
+      'agent_execution_create',
+      'agent_execution_report',
+      'agent_execution_update',
+      'capture_create',
+      'capture_promote',
+      'captures_list',
       'custom_modules_list',
       'custom_record_get',
       'custom_records_list',
       'cycle_get',
       'cycles_list',
+      'implementation_brief_context',
+      'implementation_briefs_create',
+      'implementation_briefs_delete',
+      'implementation_briefs_get',
+      'implementation_briefs_list',
+      'implementation_briefs_update',
+      'implementation_context',
+      'implementation_decisions_create',
+      'implementation_decisions_get',
+      'implementation_decisions_list',
+      'implementation_decisions_update',
+      'implementation_handoff',
+      'implementation_runs_complete',
+      'implementation_runs_create',
+      'implementation_runs_get',
+      'implementation_runs_list',
+      'implementation_runs_update',
+      'implementation_steps_create',
+      'implementation_steps_delete',
+      'implementation_steps_get',
+      'implementation_steps_list',
+      'implementation_steps_update',
+      'issue_brief',
       'issue_comment',
       'issue_comments',
       'issue_create',
+      'issue_development_link',
+      'issue_development_links',
       'issue_events',
       'issue_get',
       'issue_update',
@@ -59,12 +96,18 @@ describe('server', () => {
       'report_time',
       'report_work',
       'report_workload',
+      'repositories_create',
+      'repositories_get',
+      'repositories_list',
+      'repositories_update',
       'task_lists_list',
       'template_get',
       'templates_list',
       'time_entries_list',
       'time_entry_create',
       'time_summary',
+      'verification_check_create',
+      'verification_check_update',
       'wiki_page_get',
       'work_item_types_list',
       'workflow_states_list',
@@ -77,7 +120,8 @@ describe('server', () => {
 
   it('advertises accurate annotations on each tool', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
 
     const client = new Client({ name: 'test-client', version: '1.0.0' })
@@ -92,6 +136,8 @@ describe('server', () => {
       'project_get',
       'issues_list',
       'issue_get',
+      'issue_brief',
+      'issue_development_links',
       'issue_comments',
       'issue_events',
       'labels_list',
@@ -117,15 +163,37 @@ describe('server', () => {
       'custom_record_get',
       'activity_list',
       'wiki_page_get',
+      'repositories_list',
+      'repositories_get',
+      'implementation_runs_list',
+      'implementation_runs_get',
+      'implementation_context',
+      'implementation_handoff',
+      'implementation_steps_list',
+      'implementation_steps_get',
+      'implementation_briefs_list',
+      'implementation_briefs_get',
+      'implementation_brief_context',
+      'implementation_decisions_list',
+      'implementation_decisions_get',
+      'acceptance_criteria_list',
+      'acceptance_criteria_get',
     ]
 
     for (const name of readOnlyTools) {
       const tool = toolMap.get(name)
       expect(tool, `tool ${name} should exist`).toBeDefined()
       expect(tool?.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(true)
-      expect(tool?.annotations?.destructiveHint, `${name} destructiveHint`).toBe(false)
-      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(true)
-      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false)
+      expect(
+        tool?.annotations?.destructiveHint,
+        `${name} destructiveHint`
+      ).toBe(false)
+      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(
+        true
+      )
+      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(
+        false
+      )
     }
 
     const creationTools = [
@@ -133,25 +201,70 @@ describe('server', () => {
       'issue_create',
       'issue_comment',
       'label_create',
+      'capture_create',
+      'capture_promote',
+      'issue_development_link',
       'time_entry_create',
+      'repositories_create',
+      'implementation_runs_create',
+      'implementation_steps_create',
+      'implementation_briefs_create',
+      'implementation_decisions_create',
+      'agent_execution_create',
+      'verification_check_create',
+      'acceptance_criteria_create',
     ]
     for (const name of creationTools) {
       const tool = toolMap.get(name)
       expect(tool, `tool ${name} should exist`).toBeDefined()
-      expect(tool?.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(false)
-      expect(tool?.annotations?.destructiveHint, `${name} destructiveHint`).toBe(false)
-      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(false)
-      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false)
+      expect(tool?.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(
+        false
+      )
+      expect(
+        tool?.annotations?.destructiveHint,
+        `${name} destructiveHint`
+      ).toBe(false)
+      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(
+        false
+      )
+      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(
+        false
+      )
     }
 
-    const updateTools = ['project_update', 'issue_update']
+    const updateTools = [
+      'project_update',
+      'issue_update',
+      'repositories_update',
+      'implementation_runs_update',
+      'implementation_runs_complete',
+      'implementation_steps_update',
+      'implementation_steps_delete',
+      'implementation_briefs_update',
+      'implementation_briefs_delete',
+      'implementation_decisions_update',
+      'agent_execution_update',
+      'agent_execution_report',
+      'verification_check_update',
+      'acceptance_criteria_update',
+      'acceptance_criteria_delete',
+    ]
     for (const name of updateTools) {
       const tool = toolMap.get(name)
       expect(tool, `tool ${name} should exist`).toBeDefined()
-      expect(tool?.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(false)
-      expect(tool?.annotations?.destructiveHint, `${name} destructiveHint`).toBe(true)
-      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(false)
-      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(false)
+      expect(tool?.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(
+        false
+      )
+      expect(
+        tool?.annotations?.destructiveHint,
+        `${name} destructiveHint`
+      ).toBe(true)
+      expect(tool?.annotations?.idempotentHint, `${name} idempotentHint`).toBe(
+        false
+      )
+      expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(
+        false
+      )
     }
 
     await client.close()
@@ -160,7 +273,8 @@ describe('server', () => {
 
   it('advertises outputSchema and inputSchema for every tool with rich metadata', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
 
     const client = new Client({ name: 'test-client', version: '1.0.0' })
@@ -168,14 +282,18 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(37)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(37)
+    expect(toolsRes.tools.length).toBe(79)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(79)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
-      expect(tool.inputSchema.type, `${tool.name} inputSchema.type`).toBe('object')
+      expect(tool.inputSchema.type, `${tool.name} inputSchema.type`).toBe(
+        'object'
+      )
       expect(tool.outputSchema, `${tool.name} outputSchema`).toBeDefined()
-      expect(tool.outputSchema?.type, `${tool.name} outputSchema.type`).toBe('object')
+      expect(tool.outputSchema?.type, `${tool.name} outputSchema.type`).toBe(
+        'object'
+      )
       expect(
         tool.description?.trim().length,
         `${tool.name} description`
@@ -207,21 +325,19 @@ describe('server', () => {
     const toolMap = new Map(toolsRes.tools.map((tool) => [tool.name, tool]))
 
     const issuesList = toolMap.get('issues_list')
-    const issuesListProps = (issuesList?.inputSchema.properties ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >
+    const issuesListProps = (issuesList?.inputSchema.properties ??
+      {}) as Record<string, Record<string, unknown>>
     expect(issuesListProps.status?.enum).toBeUndefined()
     expect(issuesListProps.status?.description).toContain(
       'configured workflow-state key'
     )
-    expect(issuesListProps.status?.description).toContain('workflow_states_list')
+    expect(issuesListProps.status?.description).toContain(
+      'workflow_states_list'
+    )
 
     const issueCreate = toolMap.get('issue_create')
-    const issueCreateProps = (issueCreate?.inputSchema.properties ?? {}) as Record<
-      string,
-      Record<string, unknown>
-    >
+    const issueCreateProps = (issueCreate?.inputSchema.properties ??
+      {}) as Record<string, Record<string, unknown>>
     expect(issueCreateProps.priority?.enum).toEqual([
       'none',
       'low',
@@ -316,7 +432,8 @@ describe('server', () => {
     })
 
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)
@@ -350,7 +467,8 @@ describe('server', () => {
     })
 
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)
@@ -376,10 +494,13 @@ describe('server', () => {
     vi.spyOn(operatorClient.projects, 'list').mockRejectedValue(
       new Error(privateDetail)
     )
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const errorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
 
     const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)

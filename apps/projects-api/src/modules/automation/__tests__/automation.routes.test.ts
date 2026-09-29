@@ -53,7 +53,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -66,7 +66,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   workflowsService.getBlueprint.mockResolvedValue({
     data: {
       object: 'projects.workflow-blueprint',
@@ -153,7 +152,7 @@ describe('blueprint routes', () => {
       'GET',
       `${ORG}/workflows/wit_1/blueprint`,
       undefined,
-      { 'x-internal-key': 'wrong' }
+      { 'x-876-service-token': 'wrong' }
     )
 
     expect(status).toBe(401)
@@ -254,7 +253,7 @@ describe('drain route', () => {
       'POST',
       '/internal/automation/drain',
       {},
-      { 'x-internal-key': 'wrong' }
+      { 'x-876-service-token': 'wrong' }
     )
 
     expect(status).toBe(401)
@@ -267,7 +266,7 @@ describe('drain route', () => {
       '/internal/automation/drain',
       undefined,
       {
-        'x-internal-key': '',
+        'x-876-service-token': '',
         authorization: 'Bearer test-cron-secret',
       }
     )
@@ -284,7 +283,7 @@ describe('drain route', () => {
       '/internal/automation/drain',
       undefined,
       {
-        'x-internal-key': '',
+        'x-876-service-token': '',
         authorization: 'Bearer wrong',
       }
     )
@@ -301,7 +300,7 @@ describe('drain route', () => {
       '/internal/automation/drain',
       undefined,
       {
-        'x-internal-key': '',
+        'x-876-service-token': '',
         authorization: 'Bearer ',
       }
     )

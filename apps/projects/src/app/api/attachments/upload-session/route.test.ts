@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
 }))
-vi.mock('@/lib/services/storage', () => ({
+vi.mock('@/lib/clients/storage', () => ({
   storage: {
     uploads: { create: mocks.uploadsCreate, complete: vi.fn() },
     files: {},
@@ -23,6 +23,7 @@ const session = {
   id: 'upl_1',
   file_id: 'file_1',
   upload_url: 'https://r2.example.test/signed',
+  upload_body: 'raw',
   method: 'PUT' as const,
   headers: { 'Content-Type': 'application/pdf', 'Content-Length': '2048' },
   expires_at: 1_700_000_600,
@@ -103,6 +104,7 @@ describe('POST /api/attachments/upload-session', () => {
         sessionId: 'upl_1',
         fileId: 'file_1',
         uploadUrl: 'https://r2.example.test/signed',
+        uploadBody: 'raw',
         method: 'PUT',
         headers: {
           'Content-Type': 'application/pdf',
@@ -179,7 +181,7 @@ describe('POST /api/attachments/upload-session', () => {
       data: null,
       error: {
         code: 'storage/not-configured',
-        message: 'Configure the Storage service internal key.',
+        message: 'Files are not available right now.',
       },
     })
 

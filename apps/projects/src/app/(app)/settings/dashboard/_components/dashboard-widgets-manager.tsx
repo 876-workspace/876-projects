@@ -75,12 +75,21 @@ export function DashboardWidgetsManager({
     const target = ordered[index + offset]
     if (!target) return
     setError(null)
-    const first = await dashboardWidgetsClient.update(widget.id, { position: target.position })
+    const first = await dashboardWidgetsClient.update(widget.id, {
+      position: target.position,
+    })
     if (first.error || !first.data) {
-      setError(first.error ?? { code: 'projects/widget-reorder-failed', message: 'Widgets could not be reordered.' })
+      setError(
+        first.error ?? {
+          code: 'projects/widget-reorder-failed',
+          message: 'Widgets could not be reordered.',
+        }
+      )
       return
     }
-    const second = await dashboardWidgetsClient.update(target.id, { position: widget.position })
+    const second = await dashboardWidgetsClient.update(target.id, {
+      position: widget.position,
+    })
     if (second.error) {
       setError(second.error)
       return
@@ -94,19 +103,27 @@ export function DashboardWidgetsManager({
 
   return (
     <div className="space-y-6">
-      {error ? <AppError title="Widgets not saved" error={error} variant="banner" /> : null}
+      {error ? (
+        <AppError title="Widgets not saved" error={error} variant="banner" />
+      ) : null}
       {ordered.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No widgets yet. Add the first one below.</p>
+        <p className="text-muted-foreground text-sm">
+          No widgets yet. Add the first one below.
+        </p>
       ) : (
         <ul className="divide-y rounded-xl border">
           {ordered.map((widget, index) => (
-            <li key={widget.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <li
+              key={widget.id}
+              className="flex items-center justify-between gap-3 px-4 py-3"
+            >
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {moduleName(widget.moduleId)} · {widget.kind}
                 </p>
                 <p className="text-muted-foreground truncate text-xs">
-                  {widget.userId === null ? 'Shared' : 'Personal'} · position {widget.position}
+                  {widget.userId === null ? 'Shared' : 'Personal'} · position{' '}
+                  {widget.position}
                 </p>
               </div>
               <div className="flex shrink-0 gap-1">
@@ -175,7 +192,11 @@ export function DashboardWidgetsManager({
           </FormRow>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormRow label="Title" htmlFor="widget-title" hint="Optional. Defaults to the module name.">
+          <FormRow
+            label="Title"
+            htmlFor="widget-title"
+            hint="Optional. Defaults to the module name."
+          >
             <Input
               id="widget-title"
               value={title}
@@ -183,7 +204,11 @@ export function DashboardWidgetsManager({
               placeholder="Risks by status"
             />
           </FormRow>
-          <FormRow label="Shared" htmlFor="widget-shared" hint="Shared widgets show for everyone.">
+          <FormRow
+            label="Shared"
+            htmlFor="widget-shared"
+            hint="Shared widgets show for everyone."
+          >
             <Checkbox
               id="widget-shared"
               checked={shared}

@@ -6,7 +6,7 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
 export const metadata = { title: 'Layouts' }
 
@@ -25,11 +25,15 @@ export default async function LayoutsPage() {
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
       <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
       <h1 className="876-page-title mb-2">Layouts</h1>
-      {layouts.error ?? types.error ? (
+      {(layouts.error ?? types.error) ? (
         <div className="mb-4">
           <AppError
             title="Layouts could not be loaded"
-            error={(layouts.error ?? types.error) as NonNullable<typeof layouts.error>}
+            error={
+              (layouts.error ?? types.error) as NonNullable<
+                typeof layouts.error
+              >
+            }
             variant="banner"
           />
         </div>

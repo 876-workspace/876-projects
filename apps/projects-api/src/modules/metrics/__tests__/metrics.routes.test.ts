@@ -13,7 +13,7 @@ const { createMetricsInternalRouter } = await import(
   '../metrics.internal-routes.js'
 )
 
-async function requestJson(path: string, key = 'test-internal-key') {
+async function requestJson(path: string, key = 'scoped-test-token') {
   const app = express()
   app.use(express.json())
   app.use('/internal', createMetricsInternalRouter())
@@ -24,7 +24,7 @@ async function requestJson(path: string, key = 'test-internal-key') {
   if (!address || typeof address === 'string') throw new Error('No port')
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
-      headers: { 'x-internal-key': key },
+      headers: { 'x-876-service-token': key },
     })
     return { status: response.status, body: await response.json() }
   } finally {
@@ -34,7 +34,6 @@ async function requestJson(path: string, key = 'test-internal-key') {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
 })
 
 describe('metrics internal routes', () => {

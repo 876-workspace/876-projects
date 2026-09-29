@@ -81,7 +81,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         'x-user-id': 'usr_client',
         ...headers,
       },
@@ -95,7 +95,6 @@ async function requestJson(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   projectsMod.resolveProject.mockResolvedValue(project)
   grantsRepo.resolveActiveGrant.mockResolvedValue(grant)
@@ -124,7 +123,7 @@ beforeEach(() => {
 describe('portal guard', () => {
   it('rejects portal reads without the internal key', async () => {
     const { status, body } = await requestJson('GET', `${BASE}/issues`, undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
 
     expect(status).toBe(401)
@@ -201,7 +200,7 @@ describe.each([
   (_label, path, serviceFn) => {
     it('requires the internal key', async () => {
       const { status } = await requestJson('GET', path, undefined, {
-        'x-internal-key': 'wrong-key',
+        'x-876-service-token': 'wrong-key',
       })
 
       expect(status).toBe(401)

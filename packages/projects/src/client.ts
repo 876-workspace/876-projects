@@ -8,6 +8,9 @@ import { createIssuesResource } from './resources/issues'
 import { createIssueDependenciesResource } from './resources/issue-dependencies'
 import { createIssueRelationsResource } from './resources/issue-relations'
 import { createLabelsResource } from './resources/labels'
+import { createCapturesResource } from './resources/captures'
+import { createDevelopmentLinksResource } from './resources/development-links'
+import { createDeliveryResource } from './resources/delivery'
 import { createLayoutsResource } from './resources/layouts'
 import { createProjectCustomFieldsResource } from './resources/project-custom-fields'
 import { createBaselinesResource } from './resources/baselines'
@@ -43,7 +46,7 @@ import { createWorkItemTypesResource } from './resources/work-item-types'
 import { buildRuntime } from './runtime'
 import type { ClientOptions } from './types'
 
-export function create876ProjectsClient(options: ClientOptions = {}) {
+export function create876ProjectsClient(options: ClientOptions) {
   const runtime = buildRuntime(options)
   return {
     tenants: createTenantsResource(runtime),
@@ -53,6 +56,9 @@ export function create876ProjectsClient(options: ClientOptions = {}) {
     issueRelations: createIssueRelationsResource(runtime),
     issueDependencies: createIssueDependenciesResource(runtime),
     labels: createLabelsResource(runtime),
+    captures: createCapturesResource(runtime),
+    developmentLinks: createDevelopmentLinksResource(runtime),
+    delivery: createDeliveryResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),
     comments: createCommentsResource(runtime),

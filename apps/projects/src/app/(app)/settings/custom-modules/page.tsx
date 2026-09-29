@@ -9,7 +9,7 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
 export const metadata = { title: 'Custom modules' }
 
@@ -27,7 +27,8 @@ export default async function CustomModulesPage() {
       ])
       return {
         fieldCount: fields.data?.data.length ?? 0,
-        recordCount: records.data?.total_count ?? records.data?.data.length ?? 0,
+        recordCount:
+          records.data?.total_count ?? records.data?.data.length ?? 0,
       }
     })
   )

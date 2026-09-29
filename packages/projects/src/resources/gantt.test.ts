@@ -8,8 +8,10 @@ import { buildRuntime } from '../runtime'
 import { ganttSchema } from '../types'
 import { createGanttResource } from './gantt'
 
+import { testCredential } from '../test-credential'
+
 describe('gantt resource', () => {
-  const resource = createGanttResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createGanttResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

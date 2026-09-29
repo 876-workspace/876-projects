@@ -207,6 +207,7 @@ const {
     retrieveRunningEntry: vi.fn(),
     updateTimeEntry: vi.fn(),
     softDeleteTimeEntry: vi.fn(),
+    stopRunningEntry: vi.fn(),
     startTimerAtomic: vi.fn(),
     listTimesheetEntries: vi.fn(),
     attachEntriesToTimesheet: vi.fn(),
@@ -216,6 +217,7 @@ const {
     listTimesheets: vi.fn(),
     retrieveTimesheet: vi.fn(),
     updateTimesheet: vi.fn(),
+    updateTimesheetIfStatus: vi.fn(),
     createTimesheetEvent: vi.fn(),
     listTimesheetEvents: vi.fn(),
   },
@@ -369,7 +371,7 @@ async function requestJson(path: string, method: string, body?: unknown) {
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -389,7 +391,6 @@ beforeEach(() => {
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
@@ -406,6 +407,10 @@ beforeEach(() => {
       entryRow({ id, ...patch })
   )
   timeRepo.softDeleteTimeEntry.mockResolvedValue(entryRow())
+  timeRepo.stopRunningEntry.mockImplementation(
+    async (tenantId: string, id: string, patch: Record<string, unknown>) =>
+      entryRow({ id, ...patch })
+  )
   timeRepo.startTimerAtomic.mockImplementation(
     async (params: Record<string, unknown>) => ({
       stopped: null,
@@ -420,6 +425,10 @@ beforeEach(() => {
   timeRepo.listTimesheets.mockResolvedValue([])
   timeRepo.retrieveTimesheet.mockResolvedValue(null)
   timeRepo.updateTimesheet.mockImplementation(
+    async (_tenantId: string, id: string, patch: Record<string, unknown>) =>
+      timesheetRow({ id, ...patch })
+  )
+  timeRepo.updateTimesheetIfStatus.mockImplementation(
     async (_tenantId: string, id: string, patch: Record<string, unknown>) =>
       timesheetRow({ id, ...patch })
   )
@@ -1036,7 +1045,7 @@ describe('timers', () => {
     })
 
     expect(result.error).toBeNull()
-    expect(timeRepo.updateTimeEntry).toHaveBeenCalledWith(
+    expect(timeRepo.stopRunningEntry).toHaveBeenCalledWith(
       tenant.id,
       'tme_running_1',
       expect.objectContaining({ durationMinutes: 60 })
@@ -1053,7 +1062,7 @@ describe('timers', () => {
       endedAt: T0 + 90,
     })
 
-    expect(timeRepo.updateTimeEntry).toHaveBeenCalledWith(
+    expect(timeRepo.stopRunningEntry).toHaveBeenCalledWith(
       tenant.id,
       'tme_running_1',
       expect.objectContaining({
@@ -1087,7 +1096,7 @@ describe('timers', () => {
       message: 'There is no running timer for this user.',
       httpStatus: 404,
     })
-    expect(timeRepo.updateTimeEntry).not.toHaveBeenCalled()
+    expect(timeRepo.stopRunningEntry).not.toHaveBeenCalled()
   })
 
   it('reports a missing timer over HTTP with a 404', async () => {
@@ -1110,7 +1119,7 @@ describe('timers', () => {
       tenant.id,
       'usr_2'
     )
-    expect(timeRepo.updateTimeEntry).not.toHaveBeenCalled()
+    expect(timeRepo.stopRunningEntry).not.toHaveBeenCalled()
   })
 
   it('returns the current running timer', async () => {
@@ -1163,7 +1172,7 @@ describe('timers', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/invalid-request')
-    expect(timeRepo.updateTimeEntry).not.toHaveBeenCalled()
+    expect(timeRepo.stopRunningEntry).not.toHaveBeenCalled()
   })
 })
 
@@ -1418,7 +1427,7 @@ describe('timesheets', () => {
   it('submits a draft timesheet and writes the transition event', async () => {
     const submitted = timesheetRow({ status: 'submitted' })
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-    timeRepo.updateTimesheet.mockResolvedValueOnce(submitted)
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(submitted)
     timeRepo.listTimesheetEntries.mockResolvedValueOnce([
       entryRow({ timesheetId: 'tsh_1', approvalStatus: 'submitted' }),
     ])
@@ -1450,7 +1459,7 @@ describe('timesheets', () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'rejected' })
     )
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
 
@@ -1478,7 +1487,7 @@ describe('timesheets', () => {
       message: 'Only the timesheet owner can perform this action.',
       httpStatus: 403,
     })
-    expect(timeRepo.updateTimesheet).not.toHaveBeenCalled()
+    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
   it('refuses submit from an approved timesheet', async () => {
@@ -1500,7 +1509,7 @@ describe('timesheets', () => {
 
   it('submits over HTTP', async () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(timesheetRow())
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
 
@@ -1516,7 +1525,7 @@ describe('timesheets', () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'approved', decidedBy: 'usr_lead' })
     )
     timeRepo.listTimesheetEntries.mockResolvedValueOnce([
@@ -1559,7 +1568,7 @@ describe('timesheets', () => {
       message: 'The submitter cannot approve their own timesheet.',
       httpStatus: 403,
     })
-    expect(timeRepo.updateTimesheet).not.toHaveBeenCalled()
+    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
   it('refuses approval from a draft timesheet', async () => {
@@ -1592,7 +1601,7 @@ describe('timesheets', () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'rejected', note: 'Missing Friday entries' })
     )
 
@@ -1628,7 +1637,7 @@ describe('timesheets', () => {
 
     expect(response.status).toBe(400)
     expect(response.body.error.code).toBe('projects/invalid-request')
-    expect(timeRepo.updateTimesheet).not.toHaveBeenCalled()
+    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
   it('refuses self-rejection by the submitter', async () => {
@@ -1643,14 +1652,14 @@ describe('timesheets', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/timesheet-self-approval')
-    expect(timeRepo.updateTimesheet).not.toHaveBeenCalled()
+    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
   it('recalls a submitted timesheet back to draft as the owner', async () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'draft' })
     )
     timeRepo.listTimesheetEntries.mockResolvedValueOnce([
@@ -1689,7 +1698,7 @@ describe('timesheets', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/timesheet-forbidden')
-    expect(timeRepo.updateTimesheet).not.toHaveBeenCalled()
+    expect(timeRepo.updateTimesheetIfStatus).not.toHaveBeenCalled()
   })
 
   it('refuses recall from an approved timesheet', async () => {
@@ -1709,7 +1718,7 @@ describe('timesheets', () => {
     timeRepo.retrieveTimesheet.mockResolvedValueOnce(
       timesheetRow({ status: 'submitted' })
     )
-    timeRepo.updateTimesheet.mockResolvedValueOnce(
+    timeRepo.updateTimesheetIfStatus.mockResolvedValueOnce(
       timesheetRow({ status: 'draft' })
     )
 

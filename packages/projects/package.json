@@ -15,6 +15,10 @@
       "types": "./src/contracts.ts",
       "default": "./src/contracts.ts"
     },
+    "./agent-brief": {
+      "types": "./src/agent-brief.ts",
+      "default": "./src/agent-brief.ts"
+    },
     "./service": {
       "types": "./src/service-client.ts",
       "default": "./src/service-client.ts"
@@ -38,6 +42,14 @@
     "./session": {
       "types": "./src/session.ts",
       "default": "./src/session.ts"
+    },
+    "./delivery-brief": {
+      "types": "./src/delivery-brief.ts",
+      "default": "./src/delivery-brief.ts"
+    },
+    "./delivery-catalog": {
+      "types": "./src/delivery-catalog.ts",
+      "default": "./src/delivery-catalog.ts"
     }
   },
   "scripts": {

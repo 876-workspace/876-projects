@@ -3,7 +3,7 @@ import type { ProjectFilterStatus } from '@876/projects-ui/status-options'
 import { AppError } from '@876/ui/app-error'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
 export async function ProjectsData({
   status,
@@ -13,6 +13,8 @@ export async function ProjectsData({
   const { orgId } = await requireProjectsContext()
   const result = await projects.projects.list(orgId, {
     status: status === 'all' ? undefined : status,
+    limit: 100,
+    signal: AbortSignal.timeout(10_000),
   })
 
   return (

@@ -13,8 +13,10 @@ import {
 } from '../types'
 import { createWikiResource } from './wiki'
 
+import { testCredential } from '../test-credential'
+
 describe('wiki resource', () => {
-  const resource = createWikiResource(buildRuntime({ internalKey: 'key' }))
+  const resource = createWikiResource(buildRuntime({ credential: testCredential().credential }))
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())

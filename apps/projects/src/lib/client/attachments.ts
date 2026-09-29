@@ -4,9 +4,10 @@ import type {
   AttachmentLinkRef,
   AttachmentResourceRef,
   AttachmentUploadSession,
-} from '@/lib/attachments'
+} from '@/types/attachments'
 
-import { request, type ClientResult } from './request'
+import { request } from './request'
+import type { ClientResult } from '@/types/client'
 
 type UploadSessionParams = AttachmentResourceRef & {
   fileName: string
@@ -41,8 +42,14 @@ function putToSignedUrl(
     const xhr = new XMLHttpRequest()
     xhr.open(session.method, session.uploadUrl, true)
 
-    for (const [name, value] of Object.entries(session.headers))
+    for (const [name, value] of Object.entries(session.headers)) {
+      if (
+        session.uploadBody === 'multipart' &&
+        /^(content-type|content-length)$/i.test(name)
+      )
+        continue
       xhr.setRequestHeader(name, value)
+    }
 
     if (onProgress)
       xhr.upload.addEventListener('progress', (event) => {
@@ -62,7 +69,13 @@ function putToSignedUrl(
       reject(new DOMException('Upload aborted', 'AbortError'))
     )
 
-    xhr.send(file)
+    if (session.uploadBody === 'multipart') {
+      const form = new FormData()
+      form.append('file', file)
+      xhr.send(form)
+    } else {
+      xhr.send(file)
+    }
   })
 }
 

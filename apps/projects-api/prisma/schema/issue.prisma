@@ -49,9 +49,11 @@ model Issue {
   predecessorLinks IssueDependency[] @relation("IssueDependencyPredecessor")
   successorLinks IssueDependency[] @relation("IssueDependencySuccessor")
   baselineItems ProjectBaselineItem[]
-  projectEvents ProjectEvent[]
-  reminders Reminder[]
+  projectEventLinks ProjectEventLink[]
   timeEntries TimeEntry[]
+  developmentLinks WorkItemDevelopmentLink[]
+  implementationRuns ImplementationRun[]
+  acceptanceCriteria IssueAcceptanceCriterion[]
 
   @@unique([tenantId, identifier])
   @@unique([projectId, number])

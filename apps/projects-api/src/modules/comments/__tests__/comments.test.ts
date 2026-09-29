@@ -99,7 +99,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -113,7 +113,6 @@ async function requestJson(
 beforeEach(() => {
   vi.clearAllMocks()
   delete process.env.DELETION_MODE
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
   tenantsRepo.resolveTenant.mockResolvedValue(tenant)
   issuesRepo.resolveIssue.mockResolvedValue(mockIssueRow)
 })
@@ -300,12 +299,12 @@ describe('comments module', () => {
     expect(remove.status).toBe(200)
   })
 
-  it('rejects unauthorized HTTP requests when x-internal-key is invalid', async () => {
+  it('rejects unauthorized HTTP requests when the scoped credential is invalid', async () => {
     const response = await requestJson(
       'GET',
       `/v1/organizations/org_test_1/issues/${mockIssueRow.id}/comments`,
       undefined,
-      { 'x-internal-key': 'invalid-key' }
+      { 'x-876-service-token': 'invalid-key' }
     )
 
     expect(response.status).toBe(401)

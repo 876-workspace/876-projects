@@ -31,11 +31,7 @@ export interface SessionClientOptions {
 export function create876ProjectsSessionClient(
   options: SessionClientOptions = {}
 ) {
-  const runtime = {
-    ...buildRuntime(options),
-    accessToken: options.accessToken,
-    internalKey: undefined,
-  }
+  const runtime = buildRuntime(options)
   return {
     projects: createProjectsResource(runtime),
     issues: createIssuesResource(runtime),

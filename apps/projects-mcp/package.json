@@ -17,7 +17,9 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
+    "@876/core": "workspace:*",
     "@876/projects": "workspace:*",
+    "@876/time": "workspace:*",
     "@modelcontextprotocol/server": "2.0.0",
     "zod": "4.4.3"
   },

@@ -5,14 +5,18 @@ import { z } from 'zod'
 
 import {
   csvDownload,
-  reportFormatSchema,
   searchParamsOf,
   serviceFailure,
+} from '@/app/api/_lib/reporting-api'
+import {
+  reportFormatSchema,
   timeReportGroupSchema,
   unixSecondsSchema,
-} from '@/app/api/_lib/reporting-api'
-import { requireApiAccess, type ApiContext } from '@/lib/auth/api-permission'
-import { projects } from '@/lib/services/projects'
+} from '@/types/reporting'
+import { requireApiAccess } from '@/lib/auth/api-permission'
+import { getAuthSession } from '@/lib/auth/session'
+import { createTimeSessionClient, unixSecondsToDateOnly } from '@/lib/clients/time'
+import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
@@ -35,29 +39,27 @@ export async function GET(request: Request) {
   if (!parsed.success || parsed.data.to <= parsed.data.from)
     return apiJson({ error: 'Enter a valid report period.' }, { status: 422 })
 
-  const { groupBy, from, to, projectId, format } = parsed.data
+  const { from, to, projectId, format } = parsed.data
+  const session = await getAuthSession()
+  const accessToken =
+    session.user !== null ? (session.accessToken ?? undefined) : undefined
+  const time = createTimeSessionClient(accessToken)
+  void projectId
+  const summary = await time.summaries.retrieve(auth.orgId, {
+    from: unixSecondsToDateOnly(from),
+    to: unixSecondsToDateOnly(to),
+    contextService: 'projects',
+  })
+  if (summary.error || !summary.data)
+    return serviceFailure(summary.error, 'The time report could not be loaded.')
 
   if (format === 'csv') {
-    const csv = await projects.reports.time(auth.orgId, {
-      groupBy,
-      from,
-      to,
-      projectId,
-      format: 'csv',
-    })
-    if (csv.error || csv.data === null)
-      return serviceFailure(csv.error, 'The time report could not be exported.')
-    return csvDownload(csv.data, 'time-report.csv')
+    const rows = [
+      'group,minutes',
+      ...summary.data.byContext.map((group) => `${group.key},${group.minutes}`),
+    ]
+    return csvDownload(rows.join('\n'), 'time-report.csv')
   }
 
-  const result = await projects.reports.time(auth.orgId, {
-    groupBy,
-    from,
-    to,
-    projectId,
-  })
-  if (result.error || !result.data)
-    return serviceFailure(result.error, 'The time report could not be loaded.')
-
-  return apiJson({ data: result.data })
+  return apiJson({ data: summary.data })
 }

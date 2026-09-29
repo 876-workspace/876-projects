@@ -73,6 +73,23 @@ describe('GET /callback', () => {
       expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
     })
 
+    it('forwards the secret key in X-876-API-Key when exchanging the code', async () => {
+      vi.resetModules()
+      process.env.API_876_SECRET_KEY = '876_sk_test_secret'
+      const { GET: freshGet } = await import('./route')
+      mocks.hasEstablishedSession.mockResolvedValue(false)
+      mocks.fetchApiBridge.mockResolvedValue(sessionResponse())
+
+      await freshGet(createRequest('?code=auth_code_1'))
+
+      const [, init] = mocks.fetchApiBridge.mock.calls[0] as [
+        string,
+        { headers: Record<string, string>; body: string },
+      ]
+      expect(init.headers['X-876-API-Key']).toBe('876_sk_test_secret')
+      delete process.env.API_876_SECRET_KEY
+    })
+
     it('honours the return-to cookie the login page set', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {

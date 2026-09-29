@@ -6,6 +6,7 @@
 /* Shared product-UI packages. */
 @source '../../../../packages/access-ui/src/**/*.{ts,tsx}';
 @source '../../../../packages/projects-ui/src/**/*.{ts,tsx}';
+@source '../../../../packages/time-ui/src/**/*.{ts,tsx}';
 
 /* ─────────────────────────────────────────────────────────────────────────
    CRM-specific overrides only — everything else comes from 876.css.

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { AccessAppEntry } from '@876/access-ui/types'
 
-import type { AppMembership, AppRole } from '../../_lib/types'
+import type { AppMembership, AppRole } from '@/types/users'
 import MemberAccessPage from './page'
 
 const mocks = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 vi.mock('@/lib/auth/app-access', () => ({
   resolveCrmAccessViewer: mocks.resolveViewer,
 }))
-vi.mock('@/lib/services/workspace', () => ({
+vi.mock('@/lib/clients/workspace', () => ({
   getWorkspace: mocks.getWorkspace,
 }))
 vi.mock('../../_data', () => ({

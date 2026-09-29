@@ -8,7 +8,7 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/services/projects'
+import { projects } from '@/lib/clients/projects'
 
 import { CustomModuleDetailTabs } from './_components/custom-module-detail-tabs'
 
@@ -32,7 +32,11 @@ export default async function CustomModuleDetailPage({ params }: Props) {
   if (module.error || !module.data) {
     return (
       <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb href="/settings/custom-modules" label="Custom modules" className="mb-4" />
+        <PageBreadcrumb
+          href="/settings/custom-modules"
+          label="Custom modules"
+          className="mb-4"
+        />
         <AppError
           title="The custom module could not be loaded"
           error={
@@ -49,7 +53,8 @@ export default async function CustomModuleDetailPage({ params }: Props) {
 
   const entity = customModuleLayoutEntity(module.data.key) as LayoutEntity
   const layouts = await projects.layouts.list(orgId, { entity })
-  const layout = layouts.data?.data.find((entry) => entry.entity === entity) ?? null
+  const layout =
+    layouts.data?.data.find((entry) => entry.entity === entity) ?? null
 
   const availableFields = [
     { fieldKey: 'title', label: 'Title' },
@@ -61,16 +66,25 @@ export default async function CustomModuleDetailPage({ params }: Props) {
 
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings/custom-modules" label="Custom modules" className="mb-4" />
+      <PageBreadcrumb
+        href="/settings/custom-modules"
+        label="Custom modules"
+        className="mb-4"
+      />
       <h1 className="876-page-title mb-2">{module.data.pluralName}</h1>
       <p className="text-muted-foreground mb-6 font-mono text-xs">
-        {module.data.key} · {module.data.scope === 'org' ? 'Organization' : 'Project'} scope
+        {module.data.key} ·{' '}
+        {module.data.scope === 'org' ? 'Organization' : 'Project'} scope
       </p>
-      {fields.error ?? statuses.error ? (
+      {(fields.error ?? statuses.error) ? (
         <div className="mb-4">
           <AppError
             title="Some module settings could not be loaded"
-            error={(fields.error ?? statuses.error) as NonNullable<typeof fields.error>}
+            error={
+              (fields.error ?? statuses.error) as NonNullable<
+                typeof fields.error
+              >
+            }
             variant="banner"
           />
         </div>

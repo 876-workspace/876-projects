@@ -1,15 +1,9 @@
 /**
  * The single error-code → HTTP status table for the Projects app.
  *
- * The Projects service returns `{ data, error }` values whose codes are stable,
- * so the mapping lives in one place rather than being restated per route — a
- * code the service grows later degrades to 400 rather than to a wrong specific.
- * Explicit entries keep their current status; any other `*-not-found` code
- * answers 404; anything unknown answers 400.
- *
- * `storage/route-not-found` is explicitly 500: it means this app's own route
- * key is wrong, which is a server fault and not the caller's, so the explicit
- * entry wins over the `*-not-found` rule.
+ * Covers both the legacy Projects service and the shared Time service.
+ * Time owns that work happened; Projects maps its `time/*` codes here so
+ * browser routes keep stable HTTP semantics after the cutover.
  */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/project-not-found': 404,
@@ -59,6 +53,23 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'storage/unauthorized': 502,
   'storage/provider-error': 502,
   'storage/route-not-found': 500,
+  'time/unauthorized': 401,
+  'time/forbidden': 403,
+  'time/time-entry-not-found': 404,
+  'time/time-entry-forbidden': 403,
+  'time/entry-locked': 409,
+  'time/timer-not-found': 404,
+  'time/timer-already-running': 409,
+  'time/timer-conflict': 409,
+  'time/timesheet-not-found': 404,
+  'time/timesheet-forbidden': 403,
+  'time/invalid-transition': 409,
+  'time/transition-invalid': 409,
+  'time/self-approval': 403,
+  'time/note-required': 422,
+  'time/invalid-request': 422,
+  'time/not-configured': 503,
+  'time/invalid-response': 502,
 }
 
 export function projectsErrorStatus(code: string): number {

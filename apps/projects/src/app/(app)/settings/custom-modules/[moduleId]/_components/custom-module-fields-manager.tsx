@@ -99,15 +99,22 @@ export function CustomModuleFieldsManager({
 
   return (
     <div className="space-y-6">
-      {error ? <AppError title="Fields not saved" error={error} variant="banner" /> : null}
+      {error ? (
+        <AppError title="Fields not saved" error={error} variant="banner" />
+      ) : null}
       {initial.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No fields yet. Add the first one below.</p>
+        <p className="text-muted-foreground text-sm">
+          No fields yet. Add the first one below.
+        </p>
       ) : (
         <ul className="divide-y rounded-xl border">
           {[...initial]
             .sort((a, b) => a.position - b.position)
             .map((field) => (
-              <li key={field.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={field.id}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{field.label}</p>
                   <p className="text-muted-foreground truncate font-mono text-xs">
@@ -171,7 +178,11 @@ export function CustomModuleFieldsManager({
           </FormRow>
         </div>
         {optionField ? (
-          <FormRow label="Options" htmlFor="module-field-options" hint="One option per line.">
+          <FormRow
+            label="Options"
+            htmlFor="module-field-options"
+            hint="One option per line."
+          >
             <Textarea
               id="module-field-options"
               value={optionsText}

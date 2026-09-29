@@ -4,12 +4,12 @@ import { apiJson } from '@876/core/api'
 
 import {
   attachmentErrorResponse,
-  attachmentUploadSessionRequestSchema,
   attachmentValidationResponse,
   requireAttachmentAccess,
 } from '../_lib/attachments-api'
 import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
-import { storage } from '@/lib/services/storage'
+import { storage } from '@/lib/clients/storage'
+import { attachmentUploadSessionRequestSchema } from '@/types/attachments'
 
 export const runtime = 'nodejs'
 
@@ -53,6 +53,7 @@ export async function POST(request: Request) {
         sessionId: session.id,
         fileId: session.file_id,
         uploadUrl: session.upload_url,
+        uploadBody: session.upload_body,
         method: session.method,
         headers: session.headers,
         expiresAt: session.expires_at,

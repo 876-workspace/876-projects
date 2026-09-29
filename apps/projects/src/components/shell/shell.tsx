@@ -13,12 +13,14 @@ import {
   AppShellMain,
   AppShellSidebarArea,
 } from '@876/ui/app-shell'
+import { AnnouncementRegion } from '@876/ui/announcements'
 import { SidebarTrigger } from '@876/ui/sidebar'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/core/access'
 
 import { Sidebar } from './sidebar'
+import type { SidebarTimerProject } from './sidebar-timer'
 import { NotificationBell } from './notification-bell'
 import { GlobalAdd, FloatingGlobalAdd } from './global-add'
 import { MobileNav } from './mobile-nav'
@@ -36,6 +38,7 @@ export async function Shell({
   uiFeatures,
   navigation,
   notificationCount = 0,
+  timerProjects = [],
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -45,6 +48,7 @@ export async function Shell({
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
   notificationCount?: number
+  timerProjects?: readonly SidebarTimerProject[]
 }) {
   const sidebarCookie = (await cookies()).get('sidebar_state')
   const defaultSidebarOpen = sidebarCookie
@@ -59,9 +63,18 @@ export async function Shell({
     <AppShell defaultOpen={defaultSidebarOpen}>
       <NavProgress />
       <AppShellSidebarArea>
-        <Sidebar navigation={navigation} />
+        <Sidebar navigation={navigation} timerProjects={timerProjects} />
       </AppShellSidebarArea>
-      <AppShellContent className="relative">
+      {/*
+        The floating add button is feature-gated, so whether a page has a
+        second way to add is only known here, at runtime. Marking the region
+        lets the toolbar drop its own phone primary when the FAB is present
+        and keep it when the flag is off, instead of every page guessing.
+      */}
+      <AppShellContent
+        className="relative"
+        data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}
+      >
         <AppShellHeader className="hidden sm:flex">
           <SidebarTrigger />
 
@@ -114,6 +127,8 @@ export async function Shell({
             />
           </div>
         </AppShellHeader>
+
+        <AnnouncementRegion />
         <AppShellBody>
           <AppShellMain className="pt-[env(safe-area-inset-top)] pb-28 sm:pt-0 sm:pb-0">
             {children}

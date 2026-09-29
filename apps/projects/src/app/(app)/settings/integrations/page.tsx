@@ -9,7 +9,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { toUiIntegrationClient } from '@/lib/integration-mappers'
-import { integration } from '@/lib/services/integration'
+import { integration } from '@/lib/clients/integration'
 
 import { IntegrationClientsManager } from './_components/integration-clients-manager'
 
@@ -35,8 +35,8 @@ export default async function IntegrationsPage() {
         </Link>
       </div>
       <p className="text-muted-foreground mb-6 text-sm">
-        Integration clients call the Projects API with scoped credentials. Secrets
-        are shown once when a client is created and never again.
+        Integration clients call the Projects API with scoped credentials.
+        Secrets are shown once when a client is created and never again.
       </p>
       {result.error ? (
         <div className="mb-4">

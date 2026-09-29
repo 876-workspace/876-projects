@@ -1,4 +1,4 @@
-/** Canonical report contracts — plans/sep/16-projects-phase-10/plan.md §5. */
+/** Canonical report contracts for work, health, time, budget, and workload reports. */
 
 type ReportPeriod = { from: number; to: number } // unix seconds, to exclusive
 type CountRow = { key: string; label: string; count: number }

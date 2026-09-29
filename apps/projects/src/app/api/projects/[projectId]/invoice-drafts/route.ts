@@ -1,47 +1,33 @@
 import 'server-only'
 
 import { apiJson } from '@876/core/api'
-import { z } from 'zod'
 
-import { requireApiAccess, type ApiContext } from '@/lib/auth/api-permission'
-import { projects } from '@/lib/services/projects'
+import { requireApiAccess } from '@/lib/auth/api-permission'
+import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
 type Context = { params: Promise<{ projectId: string }> }
 
-const createInvoiceDraftSchema = z.strictObject({
-  from: z.number().int().min(0),
-  to: z.number().int().min(0),
-})
-
-function errorStatus(code: string): 400 | 404 {
-  return code === 'projects/project-not-found' ? 404 : 400
-}
-
-export async function POST(request: Request, { params }: Context) {
+/**
+ * Gone: invoice drafts are created in Billing (Invoice/Books) now. Projects
+ * keeps hour budgets only; the finance overview links to the linked Billing
+ * project. This route stays so old callers get a clear 410, not a 404.
+ */
+export async function POST(_request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
     module: 'projects',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
 
-  const body = await request.json().catch(() => null)
-  const parsed = createInvoiceDraftSchema.safeParse(body)
-  if (!parsed.success || parsed.data.to <= parsed.data.from)
-    return apiJson({ error: 'Enter a valid period with from before to.' }, { status: 422 })
-
   const { projectId } = await params
-  const result = await projects.projectBilling.createInvoiceDraft(
-    auth.orgId,
-    decodeURIComponent(projectId),
-    parsed.data
+  void projectId
+  return apiJson(
+    {
+      error:
+        'Invoice drafts moved to Billing. Create the invoice from the project finance page, which links to Invoice and Books.',
+    },
+    { status: 410 }
   )
-  if (result.error)
-    return apiJson(
-      { error: result.error.message },
-      { status: errorStatus(result.error.code) }
-    )
-
-  return apiJson({ data: result.data }, { status: 201 })
 }

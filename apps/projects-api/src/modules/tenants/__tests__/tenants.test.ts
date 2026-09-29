@@ -44,13 +44,13 @@ const {
     createWithTriageProject: vi.fn(),
   },
   // `tenants.service.ts` calls `work-structure.service.ts`'s `seedPreset` to
-  // backfill a pre-Phase-2 tenant on `ensure()`. That file also imports the
+  // backfill a tenant with no work-structure rows on `ensure()`. That file also imports the
   // projects and issues modules for unrelated resources, and every one of
   // those repositories connects to the DB pool at module-eval time — so each
   // must be mocked here too, or importing `tenants.service.js` throws
   // `PROJECTS_DATABASE_URL is not configured` before a single test runs.
   workStructureRepo: { seedPreset: vi.fn() },
-  // Phase-2 added milestone detail/list repositories that connect to the DB
+  // Milestone detail/list repositories connect to the DB
   // pool at module-eval time via `work-structure.routes.ts`. Mock them here
   // too for the same reason.
   milestoneDetailsRepo: {
@@ -225,7 +225,7 @@ async function requestJson(
       method,
       headers: {
         'content-type': 'application/json',
-        'x-internal-key': 'test-internal-key',
+        'x-876-service-token': 'scoped-test-token',
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -244,9 +244,10 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
-  process.env.PROJECTS_INTERNAL_KEY = 'test-internal-key'
 })
 
 describe('tenants module', () => {
@@ -473,7 +474,7 @@ describe('tenants module', () => {
 
   it('rejects unauthorized requests with projects/unauthorized when internal key is invalid', async () => {
     const response = await requestJson('GET', '/v1/tenants/org_1', undefined, {
-      'x-internal-key': 'wrong-key',
+      'x-876-service-token': 'wrong-key',
     })
     expect(response.status).toBe(401)
     expect(response.body).toEqual({

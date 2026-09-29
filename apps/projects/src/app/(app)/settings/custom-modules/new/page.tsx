@@ -10,7 +10,11 @@ export default async function NewCustomModulePage() {
 
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings/custom-modules" label="Custom modules" className="mb-4" />
+      <PageBreadcrumb
+        href="/settings/custom-modules"
+        label="Custom modules"
+        className="mb-4"
+      />
       <h1 className="876-page-title mb-2">New custom module</h1>
       <CustomModuleCreateForm />
     </div>
