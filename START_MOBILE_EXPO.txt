@@ -1,0 +1,73 @@
+# 876 Projects Mobile — run in Expo Go on iOS (remote Hetzner host)
+# Host: this server (/root/projects/876), branch feature/projects-mobile (merged with main 2026-09-29).
+# Verified: iOS bundle compiles, typecheck + tests pass, Google sign-in reaches the WorkOS authorize URL,
+# the redesigned app renders in Expo Go on a real iPhone. Native sign-in end to end is the item under test.
+# App docs: apps/projects-mobile/README.md. Run notes: docs/delivery/projects-mobile-ios-design/plan.md.
+
+## 0. What runs where (all on this server)
+#   Core API      :4000  -> https://api-dev.87six.dev              (Cloudflare named tunnel; user's `tsx watch` terminal)
+#   Enterprise    :3001  -> https://enterprise-dev.87six.dev       (Cloudflare named tunnel)
+#   Metro         :8081  -> https://<random>.trycloudflare.com     (Cloudflare quick tunnel)
+# Expo's own --tunnel (ngrok) fails here and LAN/QR discovery is blocked, so Metro uses a quick tunnel.
+# The named tunnel's routes live in the Cloudflare dashboard (CLOUDFLARE_API_TOKEN in .env is invalid), so Metro
+# cannot get an 87six.dev hostname until a route to localhost:8081 is added there.
+
+## 1. One-time app env (apps/projects-mobile/.env, gitignored)
+EXPO_PUBLIC_OAUTH_CLIENT_ID=876_projects_mobile
+EXPO_PUBLIC_OAUTH_ISSUER=https://api-dev.87six.dev
+EXPO_PUBLIC_876_AUTHORIZE_URL=https://enterprise-dev.87six.dev/api/oauth/native-authorize
+# (Production hosts in .env.example do not resolve / native-authorize is not deployed to prod yet.)
+
+## 2. Start the stack
+# Core on :4000 must be running the merged code. Check:
+curl -s https://api-dev.87six.dev/health
+
+# Enterprise (its /api/oauth/native-authorize route is the sign-in proxy for the app):
+cd /root/projects/876/apps/enterprise && pnpm dev            # :3001
+
+# Metro tunnel — note the printed https://<random>.trycloudflare.com URL:
+cloudflared tunnel --no-autoupdate --url http://localhost:8081
+
+# Metro for Expo Go (--go targets Expo Go, not a dev client). Use the URL printed above. NOT CI=1:
+cd /root/projects/876/apps/projects-mobile
+EXPO_PACKAGER_PROXY_URL=https://<random>.trycloudflare.com EXPO_NO_TELEMETRY=1 \
+  NODE_OPTIONS=--max-old-space-size=900 npx expo start --go --port 8081
+# CI=1 disables reloads, so code fixes are never served. The React Native DevTools "electron ... --no-sandbox"
+# error at startup is harmless noise (running as root).
+
+# Warm the bundle before the phone asks: the first cold build takes ~160 s and the phone gives up.
+curl -s -o /dev/null "https://<random>.trycloudflare.com/apps/projects-mobile/index.ts.bundle?platform=ios&dev=true&hot=false&lazy=true&transform.engine=hermes&transform.bytecode=1&transform.routerRoot=app&unstable_transformProfile=hermes-stable"
+
+## 3. Open it on the iPhone
+# Scan START_MOBILE_EXPO_QR.png with the iPhone Camera app (or tap the link from Notes/Messages).
+# This Expo Go has no manual-URL field. The link is  exps://<random>.trycloudflare.com
+# (exps = https; exp://host:443 fails with "plain HTTP request was sent to HTTPS port").
+# Regenerate the QR after the tunnel URL changes. Expo Go must support SDK 57.
+# If Expo Go is signed in to an Expo account it asks the server to `npx expo login` as that account:
+# sign out of Expo Go (Settings) or log in on the server.
+# Tap "Continue with 876" -> system browser opens enterprise-dev.87six.dev/api/oauth/native-authorize
+# -> sign in (email or Google) -> returns to the app via com.efesto.projects://oauth/callback.
+
+## 4. How sign-in is wired (and what broke)
+# Core's /oauth/authorize only honours the asserted user for a PLATFORM-boundary API key sent as x-876-api-key.
+# The Enterprise proxy sends its own API_876_KEY there. It used to send x-internal-key, which main retired, and the
+# app showed "Sign-in failed: authorize_failed".
+# Any app key rejected with `api-key/invalid` on this host means the checkout is behind main: main moved API keys to a
+# scoped system and the shared database was migrated. Merge main; do not mint keys from old code.
+
+## 5. Gotchas
+# - The quick-tunnel URL changes every time cloudflared restarts; re-run Metro with the new URL and regenerate the QR.
+# - Dev and prod share one database: you are signing in against real data.
+# - The native-authorize route builds its /login redirect with requestUrl() (public origin) and imports the workspace client
+#   from @/lib/clients (main renamed lib/services).
+# - Never use the global `crypto` in the app: Hermes has none ("Property 'crypto' doesn't exist"). AuthRequest.state is used.
+# - 7.7 GB host: Core + Enterprise dev + Metro + cloudflared + a delegate + typecheck can trigger the OOM killer.
+#   Stop Metro and Enterprise before a merge or a big install; run one check at a time.
+# - Expo Go cannot run a real dev build. A standalone iOS build needs a Mac (expo run:ios) or EAS Build
+#   with an Apple Developer account; this Linux host cannot build iOS.
+# - Do not `pkill -f "expo start"` from a shell whose own command line contains that text; it kills the shell.
+#   Kill by PID from `ss -ltnp | grep -E ':(8081|3001)'`.
+
+## 6. Stop
+# Kill the Metro, cloudflared quick-tunnel and Enterprise dev processes by PID.
+# Leave Core (:4000) and the named cloudflared service running.
