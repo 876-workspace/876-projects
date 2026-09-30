@@ -39,6 +39,10 @@
       "types": "./src/integration.ts",
       "default": "./src/integration.ts"
     },
+    "./session": {
+      "types": "./src/session.ts",
+      "default": "./src/session.ts"
+    },
     "./delivery-brief": {
       "types": "./src/delivery-brief.ts",
       "default": "./src/delivery-brief.ts"

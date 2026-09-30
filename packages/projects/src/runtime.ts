@@ -1,5 +1,7 @@
 import { resolveClientBaseUrl } from '@876/core/client'
 
+import type { ServiceCredential } from '@876/core/service-auth/client'
+
 import type { ClientOptions } from './types'
 
 const BaseUrlEnvKeys = [
@@ -16,10 +18,21 @@ function resolveBaseUrl(baseUrl?: string): string {
   return 'http://localhost:4030'
 }
 
-export function buildRuntime(options: ClientOptions) {
+/**
+ * Service and operator clients authenticate with a first-party `credential`;
+ * the native session client authenticates with the signed-in user's
+ * `accessToken` and holds no service credential. The two are exclusive.
+ */
+export type RuntimeOptions = Omit<ClientOptions, 'credential'> & {
+  credential?: ServiceCredential
+  accessToken?: string
+}
+
+export function buildRuntime(options: RuntimeOptions) {
   return {
     baseUrl: resolveBaseUrl(options.baseUrl),
     credential: options.credential,
+    accessToken: options.accessToken,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
   }

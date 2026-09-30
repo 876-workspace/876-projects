@@ -5,6 +5,7 @@ import {
 } from '@876/core/client'
 import { z } from 'zod'
 
+import { credentialHeaders } from './credential-headers'
 import type { Runtime } from './runtime'
 import type { ClientError, Result } from './types'
 
@@ -20,7 +21,10 @@ const envelopeSchema = z.object({
 
 function reportInvalidResponse(stage: string, issues: unknown): void {
   if (typeof window !== 'undefined') return
-  console.error(`[projects/invalid-response] ${stage} failed validation:`, issues)
+  console.error(
+    `[projects/invalid-response] ${stage} failed validation:`,
+    issues
+  )
 }
 
 function projectsClientError(
@@ -38,15 +42,13 @@ function projectsClientError(
   }
 }
 
-const PROJECTS_AUDIENCE = 'projects' as const
-
 export async function request<T>(
   runtime: Runtime,
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  const credential = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
-  if (credential.error)
+  const credential = await credentialHeaders(runtime)
+  if (!credential || credential.error)
     return { data: null, error: projectsClientError('projects/not-configured') }
 
   const response = await sendClientRequest(

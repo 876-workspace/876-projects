@@ -378,6 +378,10 @@ export const PROJECTS_ERRORS = {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,
   },
+  'projects/identity-unavailable': {
+    message: 'Access could not be verified. Try again shortly.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/event-not-found': {
     message: 'The event could not be found.',
     httpStatus: 404 as HttpStatusCode,

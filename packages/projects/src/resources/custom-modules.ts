@@ -1,3 +1,4 @@
+import { credentialHeaders } from '../credential-headers'
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {
@@ -46,15 +47,13 @@ function widgetsRoot(organizationId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/dashboard-widgets`
 }
 
-const PROJECTS_AUDIENCE = 'projects' as const
-
 async function requestText(
   runtime: Runtime,
   path: string,
   signal?: AbortSignal
 ): Promise<Result<string>> {
-  const credential = await runtime.credential.headersFor(PROJECTS_AUDIENCE)
-  if (credential.error)
+  const credential = await credentialHeaders(runtime)
+  if (!credential || credential.error)
     return {
       data: null,
       error: {
