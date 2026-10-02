@@ -8,7 +8,7 @@ export default defineConfig({
   platform: 'node',
   sourcemap: true,
   clean: true,
-  noExternal: ['@876/projects'],
+  noExternal: ['@876/projects', '@876/core', '@876/time'],
   esbuildOptions(options) {
     options.conditions = [...(options.conditions ?? []), 'react-server']
   },
