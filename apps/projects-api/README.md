@@ -27,6 +27,18 @@ domain boundary; the service itself does not change execution status.
 
 ## Verification
 
+Execution lifecycle policy lives in `delivery.lifecycle.ts`. Granular status
+updates require queued work to start before completion or failure; terminal
+executions cannot restart. Identical status retries are permitted. Timestamp
+automation only fills missing values and preserves previously recorded times.
+Repository status comparisons prevent a stale writer from changing an execution
+after another transition wins. Missing timestamps are also filled atomically.
+
+The existing report convenience operation still implicitly starts queued work
+when submitting a completed/failed report. It cannot revive a terminal execution.
+Parent validation checks the full ancestry against tenant and run boundaries and
+rejects self-parenting and cycles. Retries create new executions.
+
 ```bash
 pnpm --filter @876/projects-api typecheck
 pnpm --filter @876/projects-api test
@@ -54,4 +66,5 @@ docker stop 876-delivery-report-test
 The dedicated Vitest configuration rejects other database hosts, ports and
 names. It verifies concurrent sequence assignment, identical submission retries,
 legacy preservation, latest-final projection and tenant isolation against real
-PostgreSQL. The test container and its data are disposable.
+PostgreSQL, plus conflicting execution transitions and timestamp writes. The
+test container and its data are disposable.
