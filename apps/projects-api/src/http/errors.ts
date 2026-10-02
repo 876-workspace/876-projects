@@ -73,6 +73,19 @@ export const PROJECTS_ERRORS = {
     message: 'The execution report could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/invalid-execution-transition': {
+    message:
+      'This execution status transition is not allowed. A retry requires a new execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-parent-run-mismatch': {
+    message: 'Parent and child executions must belong to the same run.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-parent-cycle': {
+    message: 'Execution parent relationships cannot contain cycles.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/execution-report-final': {
     message: 'This report is immutable. Submit a new report to supersede it.',
     httpStatus: 409 as HttpStatusCode,

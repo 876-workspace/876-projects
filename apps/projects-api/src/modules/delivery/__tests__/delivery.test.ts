@@ -23,6 +23,7 @@ const { tenantsMod, projectsMod, issuesMod, repository } = vi.hoisted(() => ({
     retrieveExecution: vi.fn(),
     createExecution: vi.fn(),
     updateExecution: vi.fn(),
+    updateExecutionIfStatus: vi.fn(),
   },
 }))
 
@@ -297,18 +298,16 @@ describe('implementation runs', () => {
 
 describe('dependencies', () => {
   it('rejects edges that close a cycle', () => {
-    const edges = [
-      { fromType: 'step', fromId: 'b', toType: 'step', toId: 'a' },
-    ]
-    expect(
-      planService.wouldCreateCycle(edges, 'step', 'a', 'step', 'b')
-    ).toBe(true)
-    expect(
-      planService.wouldCreateCycle(edges, 'step', 'a', 'step', 'a')
-    ).toBe(true)
-    expect(
-      planService.wouldCreateCycle(edges, 'step', 'c', 'step', 'b')
-    ).toBe(false)
+    const edges = [{ fromType: 'step', fromId: 'b', toType: 'step', toId: 'a' }]
+    expect(planService.wouldCreateCycle(edges, 'step', 'a', 'step', 'b')).toBe(
+      true
+    )
+    expect(planService.wouldCreateCycle(edges, 'step', 'a', 'step', 'a')).toBe(
+      true
+    )
+    expect(planService.wouldCreateCycle(edges, 'step', 'c', 'step', 'b')).toBe(
+      false
+    )
   })
 
   it('returns dependency-cycle for a cyclic edge', async () => {
@@ -350,20 +349,212 @@ describe('decisions', () => {
 })
 
 describe('executions', () => {
+  it('rejects self-parenting before any lookup', async () => {
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'agex_1',
+      'agex_1'
+    )
+    expect(error?.code).toBe('projects/execution-parent-cycle')
+    expect(repository.retrieveExecution).not.toHaveBeenCalled()
+  })
+
+  it('does not resolve a parent outside the tenant', async () => {
+    repository.retrieveExecution.mockResolvedValue(null)
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'foreign'
+    )
+    expect(error?.code).toBe('projects/agent-execution-not-found')
+    expect(repository.retrieveExecution).toHaveBeenCalledWith(
+      tenant.id,
+      'foreign'
+    )
+  })
+
+  it('rejects an execution parent from a different run', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ runId: 'other-run' })
+    )
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'agex_1'
+    )
+    expect(error?.code).toBe('projects/execution-parent-run-mismatch')
+  })
+
+  it('rejects a cycle anywhere in the ancestry', async () => {
+    repository.retrieveExecution.mockImplementation(async (_tenant, id) =>
+      executionRow({ id, parentExecutionId: id === 'a' ? 'b' : 'a' })
+    )
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'a'
+    )
+    expect(error?.code).toBe('projects/execution-parent-cycle')
+    expect(repository.retrieveExecution).toHaveBeenCalledTimes(2)
+  })
+
+  it('validates each nested ancestor against the run', async () => {
+    repository.retrieveExecution
+      .mockResolvedValueOnce(executionRow({ id: 'a', parentExecutionId: 'b' }))
+      .mockResolvedValueOnce(executionRow({ id: 'b', runId: 'foreign-run' }))
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'a'
+    )
+    expect(error?.code).toBe('projects/execution-parent-run-mismatch')
+  })
+
+  it('accepts a valid nested delegation chain', async () => {
+    repository.retrieveExecution
+      .mockResolvedValueOnce(executionRow({ id: 'a', parentExecutionId: 'b' }))
+      .mockResolvedValueOnce(executionRow({ id: 'b', parentExecutionId: null }))
+    const error = await executionService.validateExecutionParent(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'a'
+    )
+    expect(error).toBeNull()
+    expect(repository.retrieveExecution.mock.calls).toEqual([
+      [tenant.id, 'a'],
+      [tenant.id, 'b'],
+    ])
+  })
+
+  it.each(['completed', 'failed', 'canceled', 'quota-exhausted', 'killed'])(
+    'cannot restart a terminal %s execution',
+    async (status) => {
+      repository.retrieveExecution.mockResolvedValue(executionRow({ status }))
+      repository.retrieveRun.mockResolvedValue(runRow())
+      const result = await executionService.updateExecution('org_1', 'agex_1', {
+        status: 'running',
+      })
+      expect(result.error?.code).toBe('projects/invalid-execution-transition')
+      expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+    }
+  )
+
+  it('automates a missing start timestamp', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'queued', startedAt: null })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(executionRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'running',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
+      'agex_1',
+      'queued',
+      expect.objectContaining({
+        status: 'running',
+        startedAt: expect.any(BigInt),
+      })
+    )
+  })
+
+  it('does not overwrite a terminal finish on an identical status retry', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'completed', finishedAt: CREATED_AT })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(
+      executionRow({ status: 'completed', finishedAt: CREATED_AT })
+    )
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+      finishedAt: null,
+      startedAt: null,
+    })
+    expect(result.error).toBeNull()
+    const patch = repository.updateExecutionIfStatus.mock.calls[0][3]
+    expect(patch).not.toHaveProperty('finishedAt')
+    expect(patch).not.toHaveProperty('startedAt')
+  })
+
+  it('refuses a conflicting concurrent status write', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(null)
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+    })
+    expect(result.error?.code).toBe('projects/invalid-execution-transition')
+  })
+
+  it('preserves queued final-report convenience behavior with an implicit start', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'queued', startedAt: null })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(
+      executionRow({ status: 'completed' })
+    )
+    const result = await executionService.submitExecutionReport(
+      'org_1',
+      'agex_1',
+      { reportOutcome: 'completed', reportMarkdown: 'finished' }
+    )
+    expect(result.error).toBeNull()
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
+      'agex_1',
+      'queued',
+      expect.objectContaining({
+        status: 'completed',
+        startedAt: expect.any(BigInt),
+        finishedAt: expect.any(BigInt),
+      })
+    )
+  })
+
+  it('does not convert a failed execution to completed through its report', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'failed' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.submitExecutionReport(
+      'org_1',
+      'agex_1',
+      { reportOutcome: 'completed' }
+    )
+    expect(result.error?.code).toBe('projects/invalid-execution-transition')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
   it('maps a partial report outcome to running', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
     repository.retrieveRun.mockResolvedValue(runRow())
-    repository.updateExecution.mockResolvedValue(
+    repository.updateExecutionIfStatus.mockResolvedValue(
       executionRow({ reportOutcome: 'partial' })
     )
     const result = await executionService.submitExecutionReport(
       'org_1',
       'agex_1',
-      { reportOutcome: 'partial', reportMarkdown: 'progress', reportSummary: 'wip' }
+      {
+        reportOutcome: 'partial',
+        reportMarkdown: 'progress',
+        reportSummary: 'wip',
+      }
     )
     expect(result.error).toBeNull()
-    expect(repository.updateExecution).toHaveBeenCalledWith(
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
       'agex_1',
+      'running',
       expect.objectContaining({ status: 'running' })
     )
   })
@@ -427,7 +618,7 @@ describe('executions', () => {
       routeKey: 'cline-free',
     })
     expect(result.error?.code).toBe('projects/invalid-execution-route')
-    expect(repository.updateExecution).not.toHaveBeenCalled()
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
   })
 
   it('stores an unknown raw route string on update', async () => {
@@ -435,7 +626,7 @@ describe('executions', () => {
       executionRow({ harnessKey: 'codex-cli' })
     )
     repository.retrieveRun.mockResolvedValue(runRow())
-    repository.updateExecution.mockResolvedValue(
+    repository.updateExecutionIfStatus.mockResolvedValue(
       executionRow({ routeKey: 'future-route', rawProfile: 'p1' })
     )
     const result = await executionService.updateExecution('org_1', 'agex_1', {
@@ -443,8 +634,10 @@ describe('executions', () => {
       rawProfile: 'p1',
     })
     expect(result.error).toBeNull()
-    expect(repository.updateExecution).toHaveBeenCalledWith(
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
       'agex_1',
+      'running',
       expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' })
     )
     expect(result.data?.routeKey).toBe('future-route')
@@ -455,15 +648,17 @@ describe('executions', () => {
       executionRow({ harnessKey: 'codex-cli', routeKey: 'muse' })
     )
     repository.retrieveRun.mockResolvedValue(runRow())
-    repository.updateExecution.mockResolvedValue(
+    repository.updateExecutionIfStatus.mockResolvedValue(
       executionRow({ routeKey: null })
     )
     const result = await executionService.updateExecution('org_1', 'agex_1', {
       routeKey: null,
     })
     expect(result.error).toBeNull()
-    expect(repository.updateExecution).toHaveBeenCalledWith(
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
       'agex_1',
+      'running',
       expect.objectContaining({ routeKey: null })
     )
   })
@@ -474,9 +669,7 @@ describe('executions', () => {
     )
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.retrieveBrief.mockResolvedValue(briefRow())
-    repository.updateBrief.mockResolvedValue(
-      briefRow({ status: 'completed' })
-    )
+    repository.updateBrief.mockResolvedValue(briefRow({ status: 'completed' }))
     repository.updateExecution.mockResolvedValue(
       executionRow({ accepted: true })
     )

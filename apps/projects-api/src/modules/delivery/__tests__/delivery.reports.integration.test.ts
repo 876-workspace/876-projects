@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
+import { updateExecutionIfStatus } from '../delivery.repository.js'
 import {
   createExecutionReport,
   finalizeExecutionReport,
@@ -95,6 +96,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           reportMarkdown: null,
           reportSummary: null,
           reportOutcome: null,
+          status: 'queued',
+          startedAt: null,
+          finishedAt: null,
         },
       })
     })
@@ -117,6 +121,68 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
     }
+
+    it('allows only one conflicting execution transition to win', async () => {
+      const results = await Promise.all([
+        updateExecutionIfStatus(tenantId, executionId, 'queued', {
+          status: 'running',
+          startedAt: 10n,
+          updatedAt: stamp,
+        }),
+        updateExecutionIfStatus(tenantId, executionId, 'queued', {
+          status: 'killed',
+          finishedAt: 20n,
+          updatedAt: stamp,
+        }),
+      ])
+      expect(results.filter((result) => result !== null)).toHaveLength(1)
+      expect(results.filter((result) => result === null)).toHaveLength(1)
+      const execution = await prisma.agentExecution.findUniqueOrThrow({
+        where: { id: executionId },
+      })
+      if (execution.status === 'running') {
+        expect(execution.startedAt).not.toBeNull()
+        expect(execution.finishedAt).toBeNull()
+      } else {
+        expect(execution.status).toBe('killed')
+        expect(execution.startedAt).toBeNull()
+        expect(execution.finishedAt).not.toBeNull()
+      }
+    })
+
+    it('fills a missing timestamp atomically even on same-status writes', async () => {
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: { status: 'running' },
+      })
+      const results = await Promise.all([
+        updateExecutionIfStatus(tenantId, executionId, 'running', {
+          startedAt: 10n,
+          updatedAt: stamp,
+        }),
+        updateExecutionIfStatus(tenantId, executionId, 'running', {
+          startedAt: 20n,
+          updatedAt: stamp,
+        }),
+      ])
+      const successful = results.filter((row) => row !== null)
+      expect(successful).toHaveLength(1)
+      expect(
+        (
+          await prisma.agentExecution.findUniqueOrThrow({
+            where: { id: executionId },
+          })
+        ).startedAt
+      ).toBe(successful[0].startedAt)
+      expect(
+        await updateExecutionIfStatus(
+          'foreign-tenant',
+          executionId,
+          'running',
+          { status: 'failed', updatedAt: stamp }
+        )
+      ).toBeNull()
+    })
 
     it('serializes simultaneous sequence allocation without duplicate reports', async () => {
       const results = await Promise.all(

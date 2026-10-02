@@ -513,6 +513,25 @@ export async function updateExecution(
   return row as AgentExecutionRow
 }
 
+export async function updateExecutionIfStatus(
+  tenantId: string,
+  id: string,
+  expectedStatus: string,
+  params: Parameters<typeof updateExecution>[1]
+): Promise<AgentExecutionRow | null> {
+  const rows = await prisma.agentExecution.updateManyAndReturn({
+    where: {
+      tenantId,
+      id,
+      status: expectedStatus,
+      ...(params.startedAt !== undefined ? { startedAt: null } : {}),
+      ...(params.finishedAt !== undefined ? { finishedAt: null } : {}),
+    },
+    data: params,
+  })
+  return rows[0] ?? null
+}
+
 export async function listChecksByRun(
   tenantId: string,
   runId: string
