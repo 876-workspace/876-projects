@@ -1,0 +1,57 @@
+# Projects API
+
+The owning Express service for Projects data and Delivery provenance. Routes
+and controllers adapt transport; services own policy; repositories alone own
+database queries and transactions. Shared wire contracts live in
+`@876/projects/contracts`.
+
+## Delivery reports
+
+`delivery.report-service.ts` owns report submission, finalization, supersession
+and retry semantics. `delivery.report-repository.ts` serializes writes by
+locking the tenant-scoped run and execution before assigning a report sequence.
+Report writes and the latest-final compatibility projection share a transaction.
+An identical source retry returns its existing report; changed content produces
+a registered source-conflict error.
+
+Final reports are immutable. Corrections create a new report referencing the
+superseded report from the same execution. Final status and failed outcome can
+coexist. Before an execution's first new report, legacy Markdown is preserved
+as a first-class historical report so compatibility projection cannot erase it.
+Unknown historical outcomes remain null.
+
+Report-library queries select summaries and attribution without Markdown bodies,
+apply filters server-side and use bounded cursor pagination. Submission date
+filters are inclusive Unix seconds. HTTP/SDK/MCP operations are added after the
+domain boundary; the service itself does not change execution status.
+
+## Verification
+
+```bash
+pnpm --filter @876/projects-api typecheck
+pnpm --filter @876/projects-api test
+pnpm --filter @876/projects-api lint
+```
+
+The regular suite mocks repositories and uses a closed-port database URL.
+The real report database suite requires an isolated PostgreSQL instance on
+loopback port 55438 with database `delivery_test`:
+
+```bash
+docker run --rm -d --name 876-delivery-report-test --memory=256m \
+  --tmpfs /var/lib/postgresql/data:size=128m \
+  -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=delivery_test \
+  -p 127.0.0.1:55438:5432 postgres:17-alpine
+
+PROJECTS_DIRECT_DATABASE_URL=postgresql://postgres@127.0.0.1:55438/delivery_test \
+PROJECTS_DATABASE_URL=postgresql://postgres@127.0.0.1:55438/delivery_test \
+  pnpm --filter @876/projects-api exec prisma migrate deploy
+
+pnpm --filter @876/projects-api test:delivery-db
+docker stop 876-delivery-report-test
+```
+
+The dedicated Vitest configuration rejects other database hosts, ports and
+names. It verifies concurrent sequence assignment, identical submission retries,
+legacy preservation, latest-final projection and tenant isolation against real
+PostgreSQL. The test container and its data are disposable.

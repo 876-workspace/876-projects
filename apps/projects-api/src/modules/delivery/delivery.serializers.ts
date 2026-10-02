@@ -1,10 +1,55 @@
 import {
+  agentExecutionReportSchema,
+  agentExecutionReportSummarySchema,
+  type AgentExecutionReport,
+  type AgentExecutionReportSummary,
+} from '@876/projects/contracts'
+import type {
+  ExecutionReportRow,
+  ExecutionReportSummaryRow,
+} from './delivery.report-repository.js'
+import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
 
 type DbTime = bigint | number
 type NullableDbTime = bigint | number | null
+
+export function serializeAgentExecutionReport(
+  row: ExecutionReportRow
+): AgentExecutionReport {
+  return agentExecutionReportSchema.parse({
+    ...row,
+    object: 'projects.agent-execution-report',
+    submittedAt: fromDbUnixSeconds(row.submittedAt),
+    finalizedAt: nullableFromDbUnixSeconds(row.finalizedAt),
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
+  })
+}
+
+export function serializeAgentExecutionReportSummary(
+  row: ExecutionReportSummaryRow
+): AgentExecutionReportSummary {
+  const { execution, ...report } = row
+  const { run, ...attribution } = execution
+  return agentExecutionReportSummarySchema.parse({
+    ...report,
+    ...attribution,
+    object: 'projects.agent-execution-report',
+    runId: run.id,
+    runNumber: run.number,
+    issueId: run.issueId,
+    issueIdentifier: run.issue.identifier,
+    projectId: run.projectId,
+    projectKey: run.project.key,
+    submittedAt: fromDbUnixSeconds(report.submittedAt),
+    finalizedAt: nullableFromDbUnixSeconds(report.finalizedAt),
+    createdAt: fromDbUnixSeconds(report.createdAt),
+    updatedAt: fromDbUnixSeconds(report.updatedAt),
+  })
+}
 
 export type RepositoryRow = {
   id: string

@@ -42,7 +42,8 @@ async function resolveTenant(
   organizationId: string
 ): Promise<ServiceResult<TenantRow>> {
   const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
   return { data: tenant, error: null }
 }
 
@@ -50,8 +51,7 @@ export async function requireDeliveryEnabled(
   tenantId: string
 ): Promise<ProjectsError | null> {
   const state = await repository.getModuleState(tenantId, DELIVERY_MODULE_KEY)
-  if (state && !state.isEnabled)
-    return getError('projects/delivery-disabled')
+  if (state && !state.isEnabled) return getError('projects/delivery-disabled')
   return null
 }
 
@@ -79,10 +79,16 @@ export async function resolveRun(
 }
 
 export function runIsMutable(run: { status: string }): boolean {
-  return run.status !== 'completed' && run.status !== 'canceled'
+  return (
+    run.status !== 'completed' &&
+    run.status !== 'canceled' &&
+    run.status !== 'failed'
+  )
 }
 
-export function assertRunMutable(run: { status: string }): ProjectsError | null {
+export function assertRunMutable(run: {
+  status: string
+}): ProjectsError | null {
   if (!runIsMutable(run)) return getError('projects/run-immutable')
   return null
 }
@@ -221,7 +227,9 @@ export async function updateRepository(
 export async function deleteRepository(
   organizationId: string,
   repositoryId: string
-): Promise<ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>> {
+): Promise<
+  ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>
+> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveRepository(
@@ -274,7 +282,8 @@ export async function linkProjectRepository(
     project.id,
     repoRow.id
   )
-  if (existing) return { data: serializeProjectRepository(existing), error: null }
+  if (existing)
+    return { data: serializeProjectRepository(existing), error: null }
   const timestamp = now()
   const row = await repository.createProjectRepository({
     id: generateId('projectRepository'),
@@ -441,8 +450,7 @@ export async function updateRun(
 }
 
 export type CompletionBlocker =
-  | { kind: 'checks'; ids: string[] }
-  | { kind: 'criteria'; ids: string[] }
+  { kind: 'checks'; ids: string[] } | { kind: 'criteria'; ids: string[] }
 
 export async function completeRun(
   organizationId: string,
@@ -456,10 +464,7 @@ export async function completeRun(
     return { data: null, error: getError('projects/run-immutable') }
 
   const blockers: CompletionBlocker[] = []
-  const checks = await repository.listChecksByRun(
-    resolved.data.id,
-    run.data.id
-  )
+  const checks = await repository.listChecksByRun(resolved.data.id, run.data.id)
   const openChecks = checks.filter(
     (check) => check.status === 'pending' || check.status === 'failed'
   )
@@ -544,10 +549,7 @@ export async function retrieveCriterion(
 ): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
-  const row = await repository.retrieveCriterion(
-    resolved.data.id,
-    criterionId
-  )
+  const row = await repository.retrieveCriterion(resolved.data.id, criterionId)
   if (!row)
     return {
       data: null,
@@ -592,7 +594,10 @@ export async function updateCriterion(
         error: getError('projects/agent-execution-not-found'),
       }
   }
-  if (body.verifiedByExecutionId !== null && body.verifiedByExecutionId !== undefined) {
+  if (
+    body.verifiedByExecutionId !== null &&
+    body.verifiedByExecutionId !== undefined
+  ) {
     const execution = await repository.retrieveExecution(
       resolved.data.id,
       body.verifiedByExecutionId
@@ -613,7 +618,9 @@ export async function updateCriterion(
       }
   }
   const marksVerified =
-    body.status === 'passed' || body.status === 'failed' || body.status === 'waived'
+    body.status === 'passed' ||
+    body.status === 'failed' ||
+    body.status === 'waived'
   const row = await repository.updateCriterion(existing.id, {
     ...(body.description !== undefined
       ? { description: body.description }
@@ -665,4 +672,3 @@ export async function deleteCriterion(
     error: null,
   }
 }
-
