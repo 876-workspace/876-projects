@@ -24,6 +24,11 @@ import type {
   UpdateCheckBody,
   UpdateExecutionBody,
 } from './delivery.schemas.js'
+import { executionStatusSchema } from './delivery.schemas.js'
+import {
+  canTransitionExecution,
+  executionLifecycleTimestamps,
+} from './delivery.lifecycle.js'
 import {
   serializeAgentExecution,
   serializeVerificationCheck,
@@ -35,13 +40,26 @@ function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
-const TERMINAL_EXECUTION_STATUSES = new Set([
-  'completed',
-  'failed',
-  'canceled',
-  'quota-exhausted',
-  'killed',
-])
+export async function validateExecutionParent(
+  tenantId: string,
+  runId: string,
+  executionId: string,
+  parentExecutionId: string | null | undefined
+) {
+  const visited = new Set([executionId])
+  let ancestorId = parentExecutionId
+  while (ancestorId) {
+    if (visited.has(ancestorId))
+      return getError('projects/execution-parent-cycle')
+    visited.add(ancestorId)
+    const ancestor = await repository.retrieveExecution(tenantId, ancestorId)
+    if (!ancestor) return getError('projects/agent-execution-not-found')
+    if (ancestor.runId !== runId)
+      return getError('projects/execution-parent-run-mismatch')
+    ancestorId = ancestor.parentExecutionId
+  }
+  return null
+}
 
 async function resolveScopedStep(
   tenantId: string,
@@ -113,17 +131,14 @@ export async function createExecution(
     body.briefId
   )
   if (briefError !== null) return { data: null, error: briefError }
-  if (body.parentExecutionId !== null && body.parentExecutionId !== undefined) {
-    const parent = await repository.retrieveExecution(
-      tenantId,
-      body.parentExecutionId
-    )
-    if (!parent || parent.runId !== run.data.id)
-      return {
-        data: null,
-        error: getError('projects/agent-execution-not-found'),
-      }
-  }
+  const executionId = generateId('agentExecution')
+  const parentError = await validateExecutionParent(
+    tenantId,
+    run.data.id,
+    executionId,
+    body.parentExecutionId
+  )
+  if (parentError) return { data: null, error: parentError }
   const routeError = invalidExecutionRoute(
     body.harnessKey ?? null,
     body.routeKey ?? null
@@ -131,7 +146,7 @@ export async function createExecution(
   if (routeError !== null) return { data: null, error: routeError }
   const timestamp = now()
   const row = await repository.createExecution({
-    id: generateId('agentExecution'),
+    id: executionId,
     tenantId,
     runId: run.data.id,
     stepId: body.stepId ?? null,
@@ -190,8 +205,17 @@ export async function updateExecution(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
-  const terminal =
-    body.status !== undefined && TERMINAL_EXECUTION_STATUSES.has(body.status)
+  const status = body.status ?? executionStatusSchema.parse(existing.status)
+  if (
+    !canTransitionExecution(
+      executionStatusSchema.parse(existing.status),
+      status
+    )
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   const effectiveRouteKey =
     body.routeKey !== undefined ? body.routeKey : existing.routeKey
   const routeError = invalidExecutionRoute(
@@ -199,33 +223,45 @@ export async function updateExecution(
     effectiveRouteKey
   )
   if (routeError !== null) return { data: null, error: routeError }
-  const row = await repository.updateExecution(existing.id, {
-    ...(body.status !== undefined ? { status: body.status } : {}),
-    ...(body.harnessVersion !== undefined
-      ? { harnessVersion: body.harnessVersion }
-      : {}),
-    ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
-    ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
-    ...(body.rawModelIdentifier !== undefined
-      ? { rawModelIdentifier: body.rawModelIdentifier }
-      : {}),
-    ...(body.rawReasoningEffort !== undefined
-      ? { rawReasoningEffort: body.rawReasoningEffort }
-      : {}),
-    ...(body.startedAt !== undefined
-      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
-      : {}),
-    ...(body.finishedAt !== undefined
-      ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
-      : terminal && body.finishedAt === undefined
-        ? { finishedAt: now() }
+  const timestamp = now()
+  const row = await repository.updateExecutionIfStatus(
+    tenantId,
+    existing.id,
+    existing.status,
+    {
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.harnessVersion !== undefined
+        ? { harnessVersion: body.harnessVersion }
         : {}),
-    ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
-    ...(body.terminationReason !== undefined
-      ? { terminationReason: body.terminationReason }
-      : {}),
-    updatedAt: now(),
-  })
+      ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
+      ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
+      ...(body.rawModelIdentifier !== undefined
+        ? { rawModelIdentifier: body.rawModelIdentifier }
+        : {}),
+      ...(body.rawReasoningEffort !== undefined
+        ? { rawReasoningEffort: body.rawReasoningEffort }
+        : {}),
+      ...executionLifecycleTimestamps(
+        existing,
+        {
+          status,
+          startedAt: nullableToDbUnixSeconds(body.startedAt),
+          finishedAt: nullableToDbUnixSeconds(body.finishedAt),
+        },
+        timestamp
+      ),
+      ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
+      ...(body.terminationReason !== undefined
+        ? { terminationReason: body.terminationReason }
+        : {}),
+      updatedAt: timestamp,
+    }
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   return { data: serializeAgentExecution(row), error: null }
 }
 
@@ -257,23 +293,53 @@ export async function submitExecutionReport(
         : body.reportOutcome === 'partial'
           ? 'running'
           : existing.status)
-  const terminal = TERMINAL_EXECUTION_STATUSES.has(status)
-  const row = await repository.updateExecution(existing.id, {
-    status,
-    ...(body.reportMarkdown !== undefined
-      ? { reportMarkdown: body.reportMarkdown }
-      : {}),
-    ...(body.reportSummary !== undefined
-      ? { reportSummary: body.reportSummary }
-      : {}),
-    ...(body.reportOutcome !== undefined
-      ? { reportOutcome: body.reportOutcome }
-      : {}),
-    ...(terminal && existing.finishedAt === null
-      ? { finishedAt: now() }
-      : {}),
-    updatedAt: now(),
-  })
+  const before = executionStatusSchema.parse(existing.status)
+  // The existing report convenience operation implicitly starts queued work.
+  // Keep that compatibility path while granular status updates remain strict.
+  const implicitStart =
+    before === 'queued' && (status === 'completed' || status === 'failed')
+  if (
+    !canTransitionExecution(
+      implicitStart ? 'running' : before,
+      executionStatusSchema.parse(status)
+    )
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
+  const timestamp = now()
+  const row = await repository.updateExecutionIfStatus(
+    tenantId,
+    existing.id,
+    existing.status,
+    {
+      status,
+      ...(body.reportMarkdown !== undefined
+        ? { reportMarkdown: body.reportMarkdown }
+        : {}),
+      ...(body.reportSummary !== undefined
+        ? { reportSummary: body.reportSummary }
+        : {}),
+      ...(body.reportOutcome !== undefined
+        ? { reportOutcome: body.reportOutcome }
+        : {}),
+      ...executionLifecycleTimestamps(
+        existing,
+        {
+          status,
+          ...(implicitStart ? { startedAt: timestamp } : {}),
+        },
+        timestamp
+      ),
+      updatedAt: timestamp,
+    }
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   return { data: serializeAgentExecution(row), error: null }
 }
 
