@@ -17,6 +17,10 @@ import {
   criterionStatusSchema,
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
+import {
+  completionBlockerSchema,
+  type CompletionBlocker,
+} from './delivery-provenance-types'
 
 export * from './delivery-enums'
 export * from './delivery-provenance-types'
@@ -25,6 +29,7 @@ export { createListSchema } from './list-schema'
 export interface ClientError {
   code: string
   message: string
+  blockers?: CompletionBlocker[]
 }
 
 export type Result<T> =
@@ -3689,6 +3694,7 @@ export const implementationContextSchema = z.object({
     openChecks: z.array(z.string()),
     openCriteria: z.array(z.string()),
     canComplete: z.boolean(),
+    blockers: z.array(completionBlockerSchema).optional(),
   }),
   markdown: z.string(),
 })
