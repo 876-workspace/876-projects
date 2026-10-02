@@ -1,5 +1,14 @@
 export { create876ProjectsClient } from './client'
 export type { ProjectsClient } from './client'
+export * from './delivery-provenance-types'
+export type {
+  RunStatus,
+  RunStrategy,
+  ExecutionRole,
+  ExecutionStatus,
+  ReportOutcome,
+  ReasoningEffort,
+} from './delivery-enums'
 
 export {
   deletedSchema,

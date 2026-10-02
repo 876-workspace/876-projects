@@ -12,7 +12,12 @@ import type {
 } from '@876/projects/contracts'
 import { formatImplementationBrief } from '@876/projects/delivery-brief'
 
-import { config, createClient, mockIssue, textOf } from './handlers.test-fixtures'
+import {
+  config,
+  createClient,
+  mockIssue,
+  textOf,
+} from './handlers.test-fixtures'
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaList,
@@ -117,6 +122,9 @@ describe('delivery handlers', () => {
     stepId: null,
     briefId: 'impbrf_1',
     parentExecutionId: null,
+    sourceRef: null,
+    modelProviderKey: null,
+    gatewayProviderKey: null,
     role: 'implementer',
     harnessKey: 'codex-cli',
     harnessVersion: null,
@@ -135,6 +143,9 @@ describe('delivery handlers', () => {
     reportSummary: 'Done.',
     reportOutcome: 'completed',
     accepted: false,
+    acceptedAt: null,
+    acceptedByUserId: null,
+    acceptedByExecutionId: null,
     createdAt: 1788400000,
     updatedAt: 1788400100,
   }
@@ -202,7 +213,10 @@ describe('delivery handlers', () => {
   it('repositories_list formats every repository', async () => {
     const listSpy = vi
       .spyOn(client.delivery.repositories, 'list')
-      .mockResolvedValueOnce({ data: listEnvelope([mockRepository]), error: null })
+      .mockResolvedValueOnce({
+        data: listEnvelope([mockRepository]),
+        error: null,
+      })
     const result = await handleRepositoriesList(client, config, {})
     expect(listSpy).toHaveBeenCalledWith('org_test_123')
     expect(textOf(result)).toContain('delivery')
@@ -346,7 +360,10 @@ describe('delivery handlers', () => {
       issue: {
         identifier: mockIssue.identifier,
         title: mockIssue.title,
-        description: typeof mockIssue.description === 'string' ? mockIssue.description : null,
+        description:
+          typeof mockIssue.description === 'string'
+            ? mockIssue.description
+            : null,
       },
       run: {
         number: mockRun.number,
@@ -585,6 +602,7 @@ describe('issue_development_link', () => {
           externalId: null,
           state: null,
           implementationRunId: null,
+          agentExecutionId: null,
           repositoryId: null,
           metadata: null,
           createdAt: 1,

@@ -63,3 +63,32 @@ import { ISSUE_STATUSES, type Issue } from '@876/projects/contracts'
 - Every call returns `{ data, error }`. Expected failures are values; do not
   rethrow them.
 - Timestamps are Unix seconds as `number`.
+
+## Delivery provenance contracts
+
+The canonical delivery chain is Issue → Implementation Run → Step/Brief →
+Agent Execution → Agent Execution Report → Verification and development
+evidence. Executions record workers; reports record their claims. A report
+claim does not replace an independently recorded verification check.
+
+`@876/projects/contracts` exports the report, event, active-work and AI-delivery
+analytics schemas and types. The foundation introduces these contracts before
+their API/SDK operations are implemented; it does not yet expose new report
+resource methods.
+
+Report lifecycle (`partial`, `final`, `superseded`) is independent of outcome
+(`completed`, `partial`, `failed`). A final failed report is valid. Historical
+reports may have a null outcome when the original data did not record one.
+Report-library summaries omit `bodyMarkdown`; report detail contracts retain
+it. Pagination uses the existing list envelope.
+
+Execution attribution keeps model vendor, harness and gateway route distinct.
+Provider snapshots and acceptance actor/time fields are nullable so historical
+unknowns remain unknown. During the additive rollout, the execution and
+development-link parsers default newly introduced nullable fields to null when
+reading older API responses. Existing execution report fields remain a
+compatibility projection until all consumers migrate to first-class reports.
+
+Projects stores structured provenance and useful reports. Git remains source
+history; agent transcripts, chain-of-thought and raw process logs are outside
+the Delivery domain.

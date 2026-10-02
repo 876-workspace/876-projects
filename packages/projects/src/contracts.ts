@@ -1,3 +1,4 @@
+export * from './delivery-provenance-types'
 export {
   deletedSchema,
   ISSUE_STATUSES,
