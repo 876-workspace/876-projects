@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { updateExecutionIfStatus } from '../delivery.repository.js'
+import { completeRun } from '../delivery.service.js'
+import { acceptExecution, createCheck } from '../delivery.execution-service.js'
 import {
   createExecutionReport,
   finalizeExecutionReport,
@@ -90,6 +92,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
     beforeEach(async () => {
       await prisma.agentExecutionReport.deleteMany({ where: { tenantId } })
+      await prisma.verificationCheck.deleteMany({ where: { tenantId } })
+      await prisma.issueAcceptanceCriterion.deleteMany({ where: { tenantId } })
+      await prisma.agentExecution.deleteMany({
+        where: { tenantId, id: { not: executionId } },
+      })
+      await prisma.implementationBrief.deleteMany({ where: { tenantId } })
+      await prisma.implementationRun.update({
+        where: { id: runId },
+        data: { status: 'implementing', strategy: 'direct', completedAt: null },
+      })
       await prisma.agentExecution.update({
         where: { id: executionId },
         data: {
@@ -99,6 +111,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           status: 'queued',
           startedAt: null,
           finishedAt: null,
+          briefId: null,
+          accepted: false,
+          acceptedAt: null,
+          acceptedByUserId: null,
+          acceptedByExecutionId: null,
         },
       })
     })
@@ -121,6 +138,112 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
     }
+
+    it('blocks completion without final evidence and completes a final failed worker', async () => {
+      await prisma.implementationRun.update({
+        where: { id: runId },
+        data: { status: 'verifying' },
+      })
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: { status: 'failed' },
+      })
+      const blocked = await completeRun(organizationId, runId)
+      expect(blocked.error?.blockers).toEqual([
+        { kind: 'reports', ids: [executionId] },
+      ])
+      await createExecutionReport(
+        organizationId,
+        executionId,
+        createExecutionReportBodySchema.parse({
+          status: 'final',
+          outcome: 'failed',
+          bodyMarkdown: 'Work failed honestly.',
+        })
+      )
+      const result = await completeRun(organizationId, runId)
+      expect(result.error).toBeNull()
+      expect(result.data?.status).toBe('completed')
+      expect(
+        (
+          await prisma.agentExecution.findUniqueOrThrow({
+            where: { id: executionId },
+          })
+        ).status
+      ).toBe('failed')
+    })
+
+    it('atomically records acceptance and completes its brief without overwriting actor history', async () => {
+      await prisma.implementationBrief.create({
+        data: {
+          id: 'acceptance_brief',
+          tenantId,
+          runId,
+          key: 'accept',
+          title: 'Accept',
+          bodyMarkdown: 'Review',
+          scopePaths: [],
+          forbiddenPaths: [],
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: { briefId: 'acceptance_brief' },
+      })
+      const first = await acceptExecution(organizationId, executionId, {
+        acceptedByUserId: 'user',
+      })
+      expect(first.data).toMatchObject({
+        accepted: true,
+        acceptedByUserId: 'user',
+        acceptedByExecutionId: null,
+      })
+      expect(first.data?.acceptedAt).not.toBeNull()
+      expect(
+        (
+          await prisma.implementationBrief.findUniqueOrThrow({
+            where: { id: 'acceptance_brief' },
+          })
+        ).status
+      ).toBe('completed')
+      const retried = await acceptExecution(organizationId, executionId, {
+        acceptedByUserId: 'other-user',
+      })
+      expect(retried.data).toEqual(first.data)
+    })
+
+    it('serializes new verification evidence with run completion', async () => {
+      await submit('completion:final')
+      await prisma.implementationRun.update({
+        where: { id: runId },
+        data: { status: 'verifying' },
+      })
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: { status: 'completed' },
+      })
+      const [completion, check] = await Promise.all([
+        completeRun(organizationId, runId),
+        createCheck(organizationId, runId, {
+          name: 'Concurrent check',
+          kind: 'unit-test',
+          status: 'pending',
+        }),
+      ])
+      expect((completion.data !== null) !== (check.data !== null)).toBe(true)
+      if (completion.data) {
+        expect(check.error?.code).toBe('projects/run-immutable')
+        expect(
+          await prisma.verificationCheck.count({ where: { tenantId } })
+        ).toBe(0)
+      } else {
+        expect(completion.error?.blockers).toEqual([
+          { kind: 'checks', ids: [check.data?.id] },
+        ])
+      }
+    })
 
     it('allows only one conflicting execution transition to win', async () => {
       const results = await Promise.all([

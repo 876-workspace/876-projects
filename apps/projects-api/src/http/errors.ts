@@ -1,4 +1,5 @@
 import type { HttpStatusCode } from '@876/core'
+import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
   'projects/capture-not-found': {
@@ -77,6 +78,15 @@ export const PROJECTS_ERRORS = {
     message:
       'This execution status transition is not allowed. A retry requires a new execution.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/invalid-run-transition': {
+    message: 'This implementation run status transition is not allowed.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-acceptance-actor-invalid': {
+    message:
+      'The accepting execution must be a different execution in the same run.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/execution-parent-run-mismatch': {
     message: 'Parent and child executions must belong to the same run.',
@@ -609,11 +619,13 @@ export type ProjectsError = {
   httpStatus: HttpStatusCode
   description?: string
   param?: string
+  blockers?: CompletionBlocker[]
 }
 
 export type ErrorOptions = {
   param?: string
   description?: string
+  blockers?: CompletionBlocker[]
 }
 
 export function getError(
@@ -627,6 +639,7 @@ export function getError(
     httpStatus: definition.httpStatus,
     ...(options?.param ? { param: options.param } : {}),
     ...(options?.description ? { description: options.description } : {}),
+    ...(options?.blockers ? { blockers: options.blockers } : {}),
   }
 }
 

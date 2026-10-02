@@ -346,9 +346,13 @@ export const aiDeliveryRetryReportSchema = z.object({
 })
 export type AiDeliveryRetryReport = z.infer<typeof aiDeliveryRetryReportSchema>
 
-export type CompletionBlocker =
-  | { kind: 'checks'; ids: string[] }
-  | { kind: 'criteria'; ids: string[] }
-  | { kind: 'executions'; ids: string[] }
-  | { kind: 'reports'; ids: string[] }
-  | { kind: 'orchestrator'; ids: string[] }
+export const completionBlockerSchema = z.object({
+  kind: z.enum(['checks', 'criteria', 'executions', 'reports', 'orchestrator']),
+  ids: z.array(z.string()),
+})
+export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
+
+export type AcceptAgentExecutionInput = {
+  acceptedByUserId?: string | null
+  acceptedByExecutionId?: string | null
+}

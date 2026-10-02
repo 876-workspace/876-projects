@@ -9,6 +9,33 @@ import { buildRuntime } from './runtime'
 import { create876ProjectsServiceClient } from './service-client'
 
 describe('client / runtime', () => {
+  it('preserves structured completion blockers through the request envelope', async () => {
+    const error = {
+      code: 'projects/completion-blocked',
+      message: 'Outstanding delivery evidence.',
+      blockers: [
+        { kind: 'reports', ids: ['execution'] },
+        { kind: 'orchestrator', ids: ['run'] },
+      ],
+    }
+    const mockFetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ data: null, error }), {
+          status: 409,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    const client = create876ProjectsClient({
+      baseUrl: 'https://projects.test',
+      credential: testCredential().credential,
+      fetch: mockFetch,
+    })
+    expect(await client.delivery.runs.complete('org', 'run')).toEqual({
+      data: null,
+      error,
+    })
+  })
   const originalEnv = process.env
 
   beforeEach(() => {

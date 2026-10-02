@@ -11,6 +11,11 @@ const { tenantsMod, projectsMod, issuesMod, repository } = vi.hoisted(() => ({
     createNumberedRun: vi.fn(),
     retrieveRun: vi.fn(),
     updateRun: vi.fn(),
+    withRunCompletionWrite: vi.fn(),
+    completeLockedRun: vi.fn(),
+    withExecutionAcceptanceWrite: vi.fn(),
+    acceptLockedExecution: vi.fn(),
+    acceptanceActor: vi.fn(),
     listChecksByRun: vi.fn(),
     listCriteriaByIssue: vi.fn(),
     retrieveStep: vi.fn(),
@@ -22,7 +27,6 @@ const { tenantsMod, projectsMod, issuesMod, repository } = vi.hoisted(() => ({
     createDependency: vi.fn(),
     retrieveExecution: vi.fn(),
     createExecution: vi.fn(),
-    updateExecution: vi.fn(),
     updateExecutionIfStatus: vi.fn(),
   },
 }))
@@ -121,26 +125,6 @@ function stepRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-function briefRow(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'impbrf_1',
-    tenantId: tenant.id,
-    runId: 'imprun_1',
-    stepId: null,
-    key: 'checkout-brief',
-    title: 'Checkout brief',
-    bodyMarkdown: 'Do the work',
-    status: 'dispatched',
-    scopePaths: ['apps/876'],
-    forbiddenPaths: [],
-    recommendedCapability: null,
-    position: 0,
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-    ...overrides,
-  }
-}
-
 function decisionRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'impdec_1',
@@ -166,6 +150,9 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     stepId: null,
     briefId: null,
     parentExecutionId: null,
+    sourceRef: null,
+    modelProviderKey: null,
+    gatewayProviderKey: null,
     role: 'implementer',
     harnessKey: 'codex-cli',
     harnessVersion: null,
@@ -184,6 +171,9 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     reportSummary: null,
     reportOutcome: null,
     accepted: false,
+    acceptedAt: null,
+    acceptedByUserId: null,
+    acceptedByExecutionId: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -196,9 +186,59 @@ beforeEach(() => {
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
   repository.getModuleState.mockResolvedValue(null)
   repository.retrieveRunBySourceRef.mockResolvedValue(null)
+  repository.withExecutionAcceptanceWrite.mockImplementation(
+    async (_tenant, _run, _execution, operation) =>
+      operation({
+        run: await repository.retrieveRun(),
+        execution: await repository.retrieveExecution(),
+        actor: repository.acceptanceActor,
+        accept: repository.acceptLockedExecution,
+      })
+  )
+  repository.withRunCompletionWrite.mockImplementation(
+    async (_tenant, _run, operation) =>
+      operation({
+        run: await repository.retrieveRun(),
+        state: async () => ({
+          run: await repository.retrieveRun(),
+          checks: await repository.listChecksByRun(),
+          criteria: await repository.listCriteriaByIssue(),
+          executions: [],
+          reports: [],
+        }),
+        complete: repository.completeLockedRun,
+      })
+  )
 })
 
 describe('implementation runs', () => {
+  it('refuses a jump from ready to verifying', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await service.updateRun('org_1', 'imprun_1', {
+      status: 'verifying',
+    })
+    expect(result.error?.code).toBe('projects/invalid-run-transition')
+    expect(repository.updateRun).not.toHaveBeenCalled()
+  })
+  it.each(['completed', 'canceled', 'failed'])(
+    'keeps %s runs immutable',
+    async (status) => {
+      repository.retrieveRun.mockResolvedValue(runRow({ status }))
+      const result = await service.updateRun('org_1', 'imprun_1', {
+        status: 'planning',
+      })
+      expect(result.error?.code).toBe('projects/run-immutable')
+      expect(repository.updateRun).not.toHaveBeenCalled()
+    }
+  )
+  it('blocks completion before verifying even with resolved evidence', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.listChecksByRun.mockResolvedValue([])
+    repository.listCriteriaByIssue.mockResolvedValue([])
+    const result = await service.completeRun('org_1', 'imprun_1')
+    expect(result.error?.code).toBe('projects/invalid-run-transition')
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
+  })
   it('numbers a new run from its issue', async () => {
     repository.createNumberedRun.mockResolvedValue(runRow())
     const result = await service.createRun('org_1', 'PROJ-1', {
@@ -261,7 +301,7 @@ describe('implementation runs', () => {
   })
 
   it('completes when checks pass and criteria are satisfied', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([
       checkRow(),
       checkRow({ id: 'verchk_2', status: 'skipped' }),
@@ -270,12 +310,13 @@ describe('implementation runs', () => {
       criterionRow(),
       criterionRow({ id: 'acccrt_2', status: 'waived' }),
     ])
-    repository.updateRun.mockResolvedValue(runRow({ status: 'completed' }))
+    repository.completeLockedRun.mockResolvedValue(
+      runRow({ status: 'completed' })
+    )
     const result = await service.completeRun('org_1', 'imprun_1')
     expect(result.error).toBeNull()
-    expect(repository.updateRun).toHaveBeenCalledWith(
-      'imprun_1',
-      expect.objectContaining({ status: 'completed' })
+    expect(repository.completeLockedRun).toHaveBeenCalledWith(
+      expect.any(BigInt)
     )
     expect(result.data?.status).toBe('completed')
   })
@@ -349,6 +390,91 @@ describe('decisions', () => {
 })
 
 describe('executions', () => {
+  it('records an explicit human acceptance actor', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.acceptLockedExecution.mockResolvedValue(
+      executionRow({
+        accepted: true,
+        acceptedAt: CREATED_AT,
+        acceptedByUserId: 'user',
+      })
+    )
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'user',
+    })
+    expect(result.data).toMatchObject({
+      accepted: true,
+      acceptedAt: Number(CREATED_AT),
+      acceptedByUserId: 'user',
+      acceptedByExecutionId: null,
+    })
+    expect(repository.acceptLockedExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acceptedByUserId: 'user',
+        acceptedByExecutionId: null,
+      })
+    )
+  })
+  it('records a same-run execution acceptance actor', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.acceptanceActor.mockResolvedValue(
+      executionRow({ id: 'orchestrator' })
+    )
+    repository.acceptLockedExecution.mockResolvedValue(
+      executionRow({ accepted: true, acceptedByExecutionId: 'orchestrator' })
+    )
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByExecutionId: 'orchestrator',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.acceptanceActor).toHaveBeenCalledWith('orchestrator')
+    expect(repository.acceptLockedExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acceptedByUserId: null,
+        acceptedByExecutionId: 'orchestrator',
+      })
+    )
+  })
+  it('rejects simultaneous human and execution acceptance actors', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'user',
+      acceptedByExecutionId: 'orchestrator',
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(repository.acceptLockedExecution).not.toHaveBeenCalled()
+  })
+  it('rejects an acceptance actor outside the run/tenant scope', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.acceptanceActor.mockResolvedValue(null)
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByExecutionId: 'foreign',
+    })
+    expect(result.error?.code).toBe(
+      'projects/execution-acceptance-actor-invalid'
+    )
+    expect(repository.acceptLockedExecution).not.toHaveBeenCalled()
+  })
+  it('does not invent an actor or timestamp for historical acceptance', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ accepted: true })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'new-user',
+    })
+    expect(result.data).toMatchObject({
+      accepted: true,
+      acceptedAt: null,
+      acceptedByUserId: null,
+      acceptedByExecutionId: null,
+    })
+    expect(repository.acceptLockedExecution).not.toHaveBeenCalled()
+  })
   it('rejects self-parenting before any lookup', async () => {
     const error = await executionService.validateExecutionParent(
       tenant.id,
@@ -663,22 +789,28 @@ describe('executions', () => {
     )
   })
 
-  it('marks the linked brief completed when accepting', async () => {
+  it('accepts through the atomic execution/brief boundary', async () => {
     repository.retrieveExecution.mockResolvedValue(
       executionRow({ briefId: 'impbrf_1' })
     )
     repository.retrieveRun.mockResolvedValue(runRow())
-    repository.retrieveBrief.mockResolvedValue(briefRow())
-    repository.updateBrief.mockResolvedValue(briefRow({ status: 'completed' }))
-    repository.updateExecution.mockResolvedValue(
+    repository.acceptLockedExecution.mockResolvedValue(
       executionRow({ accepted: true })
     )
     const result = await executionService.acceptExecution('org_1', 'agex_1')
     expect(result.error).toBeNull()
-    expect(repository.updateBrief).toHaveBeenCalledWith(
-      'impbrf_1',
-      expect.objectContaining({ status: 'completed' })
+    expect(repository.withExecutionAcceptanceWrite).toHaveBeenCalledWith(
+      tenant.id,
+      'imprun_1',
+      'agex_1',
+      expect.any(Function)
     )
+    expect(repository.acceptLockedExecution).toHaveBeenCalledWith({
+      acceptedAt: expect.any(BigInt),
+      acceptedByUserId: null,
+      acceptedByExecutionId: null,
+      updatedAt: expect.any(BigInt),
+    })
     expect(result.data?.accepted).toBe(true)
   })
 })

@@ -1,6 +1,8 @@
 import {
   agentExecutionReportSchema,
   agentExecutionReportSummarySchema,
+  agentExecutionSchema,
+  type AgentExecution,
   type AgentExecutionReport,
   type AgentExecutionReportSummary,
 } from '@876/projects/contracts'
@@ -153,6 +155,9 @@ export type AgentExecutionRow = {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  sourceRef: string | null
+  modelProviderKey: string | null
+  gatewayProviderKey: string | null
   role: string
   harnessKey: string | null
   harnessVersion: string | null
@@ -171,6 +176,9 @@ export type AgentExecutionRow = {
   reportSummary: string | null
   reportOutcome: string | null
   accepted: boolean
+  acceptedAt: NullableDbTime
+  acceptedByUserId: string | null
+  acceptedByExecutionId: string | null
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -322,35 +330,7 @@ export type SerializedImplementationDecision = {
   updatedAt: number
 }
 
-export type SerializedAgentExecution = {
-  object: 'projects.agent-execution'
-  id: string
-  tenantId: string
-  runId: string
-  stepId: string | null
-  briefId: string | null
-  parentExecutionId: string | null
-  role: string
-  harnessKey: string | null
-  harnessVersion: string | null
-  routeKey: string | null
-  rawProfile: string | null
-  modelKey: string | null
-  rawModelIdentifier: string | null
-  reasoningEffort: string | null
-  rawReasoningEffort: string | null
-  status: string
-  startedAt: number | null
-  finishedAt: number | null
-  exitCode: number | null
-  terminationReason: string | null
-  reportMarkdown: string | null
-  reportSummary: string | null
-  reportOutcome: string | null
-  accepted: boolean
-  createdAt: number
-  updatedAt: number
-}
+export type SerializedAgentExecution = AgentExecution
 
 export type SerializedVerificationCheck = {
   object: 'projects.verification-check'
@@ -528,35 +508,15 @@ export function serializeImplementationDecision(
 export function serializeAgentExecution(
   row: AgentExecutionRow
 ): SerializedAgentExecution {
-  return {
+  return agentExecutionSchema.parse({
+    ...row,
     object: 'projects.agent-execution',
-    id: row.id,
-    tenantId: row.tenantId,
-    runId: row.runId,
-    stepId: row.stepId,
-    briefId: row.briefId,
-    parentExecutionId: row.parentExecutionId,
-    role: row.role,
-    harnessKey: row.harnessKey,
-    harnessVersion: row.harnessVersion,
-    routeKey: row.routeKey,
-    rawProfile: row.rawProfile,
-    modelKey: row.modelKey,
-    rawModelIdentifier: row.rawModelIdentifier,
-    reasoningEffort: row.reasoningEffort,
-    rawReasoningEffort: row.rawReasoningEffort,
-    status: row.status,
     startedAt: nullableFromDbUnixSeconds(row.startedAt),
     finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
-    exitCode: row.exitCode,
-    terminationReason: row.terminationReason,
-    reportMarkdown: row.reportMarkdown,
-    reportSummary: row.reportSummary,
-    reportOutcome: row.reportOutcome,
-    accepted: row.accepted,
+    acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
-  }
+  })
 }
 
 export function serializeVerificationCheck(

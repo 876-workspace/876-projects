@@ -1,4 +1,31 @@
-import type { ExecutionStatus } from '@876/projects/contracts'
+import type { ExecutionStatus, RunStatus } from '@876/projects/contracts'
+
+const RUN_TRANSITIONS: Partial<Record<RunStatus, ReadonlySet<RunStatus>>> = {
+  proposed: new Set(['planning', 'canceled', 'failed']),
+  planning: new Set(['ready', 'blocked', 'canceled', 'failed']),
+  ready: new Set(['implementing', 'blocked', 'canceled', 'failed']),
+  implementing: new Set(['verifying', 'blocked', 'canceled', 'failed']),
+  verifying: new Set(['completed', 'blocked', 'canceled', 'failed']),
+  blocked: new Set([
+    'planning',
+    'ready',
+    'implementing',
+    'verifying',
+    'canceled',
+    'failed',
+  ]),
+}
+
+export function isTerminalRunStatus(status: string): boolean {
+  return status === 'completed' || status === 'canceled' || status === 'failed'
+}
+
+export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
+  return (
+    !isTerminalRunStatus(from) &&
+    (from === to || (RUN_TRANSITIONS[from]?.has(to) ?? false))
+  )
+}
 
 const EXECUTION_TRANSITIONS: Partial<
   Record<ExecutionStatus, ReadonlySet<ExecutionStatus>>

@@ -39,6 +39,25 @@ when submitting a completed/failed report. It cannot revive a terminal execution
 Parent validation checks the full ancestry against tenant and run boundaries and
 rejects self-parenting and cycles. Retries create new executions.
 
+Run status follows proposed → planning → ready → implementing → verifying →
+completed, with explicit block/resume and cancellation/failure paths. Terminal
+runs are immutable. Completion evaluates every verification, criterion, active
+execution, required final report and orchestrator blocker together. Delegated
+runs, and mixed runs containing delegates, require an orchestrator's final
+orchestration report. Completed/failed executions require final reports;
+canceled/quota-exhausted/killed attempts may remain unreported.
+
+Completion and evidence writes share a run lock; criteria writes share an issue
+lock with completion's criterion snapshot. Responses expose typed `blockers`
+through the standard error envelope without internal HTTP fields. Context uses
+the same blocker resolver. Completion requires the run to be verifying.
+
+Acceptance records the explicit human or same-run execution actor and timestamp,
+and updates the linked brief transactionally. Repeated acceptance preserves the
+original actor and time. Historical accepted rows stay unknown where attribution
+is unavailable. The existing actor-less internal acceptance operation remains
+compatible; new actor inputs are exposed in the API/SDK phase.
+
 ```bash
 pnpm --filter @876/projects-api typecheck
 pnpm --filter @876/projects-api test
