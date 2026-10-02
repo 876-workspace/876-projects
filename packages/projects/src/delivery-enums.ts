@@ -1,0 +1,110 @@
+import { z } from 'zod'
+
+export const RUN_STATUSES = [
+  'proposed',
+  'planning',
+  'ready',
+  'implementing',
+  'verifying',
+  'blocked',
+  'completed',
+  'canceled',
+  'failed',
+] as const
+export const runStatusSchema = z.enum(RUN_STATUSES)
+export const RUN_STRATEGIES = ['direct', 'delegated', 'mixed'] as const
+export const runStrategySchema = z.enum(RUN_STRATEGIES)
+export const STEP_STATUSES = [
+  'planned',
+  'ready',
+  'running',
+  'blocked',
+  'completed',
+  'canceled',
+] as const
+export const stepStatusSchema = z.enum(STEP_STATUSES)
+export const BRIEF_STATUSES = [
+  'draft',
+  'ready',
+  'dispatched',
+  'running',
+  'completed',
+  'failed',
+  'superseded',
+] as const
+export const briefStatusSchema = z.enum(BRIEF_STATUSES)
+export const DEPENDENCY_NODE_TYPES = ['step', 'brief'] as const
+export const dependencyNodeTypeSchema = z.enum(DEPENDENCY_NODE_TYPES)
+export const DECISION_STATUSES = [
+  'proposed',
+  'accepted',
+  'rejected',
+  'superseded',
+] as const
+export const decisionStatusSchema = z.enum(DECISION_STATUSES)
+export const EXECUTION_ROLES = [
+  'orchestrator',
+  'implementer',
+  'reviewer',
+  'researcher',
+  'verifier',
+] as const
+export const executionRoleSchema = z.enum(EXECUTION_ROLES)
+export const REASONING_EFFORTS = [
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'ultra',
+] as const
+export const reasoningEffortSchema = z.enum(REASONING_EFFORTS)
+export const EXECUTION_STATUSES = [
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'canceled',
+  'quota-exhausted',
+  'killed',
+] as const
+export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
+export const REPORT_OUTCOMES = ['completed', 'partial', 'failed'] as const
+export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES)
+export const CHECK_KINDS = [
+  'typecheck',
+  'lint',
+  'unit-test',
+  'integration-test',
+  'build',
+  'migration',
+  'runtime',
+  'ui',
+  'security',
+  'manual-review',
+] as const
+export const checkKindSchema = z.enum(CHECK_KINDS)
+export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
+export const checkLevelSchema = z.enum(CHECK_LEVELS)
+export const CHECK_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'skipped',
+] as const
+export const checkStatusSchema = z.enum(CHECK_STATUSES)
+export const CRITERION_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'waived',
+] as const
+export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
+
+export type RunStatus = z.infer<typeof runStatusSchema>
+export type RunStrategy = z.infer<typeof runStrategySchema>
+export type ExecutionRole = z.infer<typeof executionRoleSchema>
+export type ExecutionStatus = z.infer<typeof executionStatusSchema>
+export type ReportOutcome = z.infer<typeof reportOutcomeSchema>
+export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>

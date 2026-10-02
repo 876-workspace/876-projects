@@ -1,5 +1,26 @@
 import type { ServiceCredential } from '@876/core/service-auth/client'
 import { z } from 'zod'
+import {
+  runStatusSchema,
+  runStrategySchema,
+  stepStatusSchema,
+  briefStatusSchema,
+  dependencyNodeTypeSchema,
+  decisionStatusSchema,
+  executionRoleSchema,
+  reasoningEffortSchema,
+  executionStatusSchema,
+  reportOutcomeSchema,
+  checkKindSchema,
+  checkLevelSchema,
+  checkStatusSchema,
+  criterionStatusSchema,
+} from './delivery-enums'
+import { createListSchema } from './list-schema'
+
+export * from './delivery-enums'
+export * from './delivery-provenance-types'
+export { createListSchema } from './list-schema'
 
 export interface ClientError {
   code: string
@@ -517,6 +538,7 @@ export const developmentLinkSchema = z.object({
   externalId: z.string().nullable(),
   state: developmentLinkStateSchema.nullable(),
   implementationRunId: z.string().nullable(),
+  agentExecutionId: z.string().nullable().default(null),
   repositoryId: z.string().nullable(),
   metadata: z.record(z.string(), z.unknown()).nullable(),
   createdAt: z.number(),
@@ -525,6 +547,7 @@ export const developmentLinkSchema = z.object({
 export const developmentLinkListSchema = createListSchema(developmentLinkSchema)
 export type DevelopmentLink = z.infer<typeof developmentLinkSchema>
 export type CreateDevelopmentLinkInput = {
+  agentExecutionId?: string | null
   kind: z.infer<typeof developmentLinkKindSchema>
   url: string
   label?: string | null
@@ -535,6 +558,7 @@ export type CreateDevelopmentLinkInput = {
   metadata?: Record<string, unknown> | null
 }
 export type UpdateDevelopmentLinkInput = {
+  agentExecutionId?: string | null
   label?: string | null
   state?: z.infer<typeof developmentLinkStateSchema> | null
   implementationRunId?: string | null
@@ -774,16 +798,6 @@ export const deletedSchema = z.object({
   deleted: z.literal(true),
 })
 export type Deleted = z.infer<typeof deletedSchema>
-
-export function createListSchema<T extends z.ZodTypeAny>(itemSchema: T) {
-  return z.object({
-    object: z.literal('list'),
-    data: z.array(itemSchema),
-    has_more: z.boolean(),
-    total_count: z.number().nullable(),
-    url: z.string(),
-  })
-}
 
 export const listEnvelopeSchema = z.object({
   object: z.literal('list'),
@@ -3242,98 +3256,6 @@ export interface ListDashboardWidgetsQuery {
   userId?: string
 }
 
-export const RUN_STATUSES = [
-  'proposed',
-  'planning',
-  'ready',
-  'implementing',
-  'verifying',
-  'blocked',
-  'completed',
-  'canceled',
-  'failed',
-] as const
-export const runStatusSchema = z.enum(RUN_STATUSES)
-export const RUN_STRATEGIES = ['direct', 'delegated', 'mixed'] as const
-export const runStrategySchema = z.enum(RUN_STRATEGIES)
-export const STEP_STATUSES = [
-  'planned',
-  'ready',
-  'running',
-  'blocked',
-  'completed',
-  'canceled',
-] as const
-export const stepStatusSchema = z.enum(STEP_STATUSES)
-export const BRIEF_STATUSES = [
-  'draft',
-  'ready',
-  'dispatched',
-  'running',
-  'completed',
-  'failed',
-  'superseded',
-] as const
-export const briefStatusSchema = z.enum(BRIEF_STATUSES)
-export const DEPENDENCY_NODE_TYPES = ['step', 'brief'] as const
-export const dependencyNodeTypeSchema = z.enum(DEPENDENCY_NODE_TYPES)
-export const DECISION_STATUSES = [
-  'proposed',
-  'accepted',
-  'rejected',
-  'superseded',
-] as const
-export const decisionStatusSchema = z.enum(DECISION_STATUSES)
-export const EXECUTION_ROLES = [
-  'orchestrator',
-  'implementer',
-  'reviewer',
-  'researcher',
-  'verifier',
-] as const
-export const executionRoleSchema = z.enum(EXECUTION_ROLES)
-export const REASONING_EFFORTS = [
-  'none',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'ultra',
-] as const
-export const reasoningEffortSchema = z.enum(REASONING_EFFORTS)
-export const EXECUTION_STATUSES = [
-  'queued',
-  'running',
-  'completed',
-  'failed',
-  'canceled',
-  'quota-exhausted',
-  'killed',
-] as const
-export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
-export const REPORT_OUTCOMES = ['completed', 'partial', 'failed'] as const
-export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES)
-export const CHECK_KINDS = [
-  'typecheck',
-  'lint',
-  'unit-test',
-  'integration-test',
-  'build',
-  'migration',
-  'runtime',
-  'ui',
-  'security',
-  'manual-review',
-] as const
-export const checkKindSchema = z.enum(CHECK_KINDS)
-export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
-export const checkLevelSchema = z.enum(CHECK_LEVELS)
-export const CHECK_STATUSES = ['pending', 'passed', 'failed', 'skipped'] as const
-export const checkStatusSchema = z.enum(CHECK_STATUSES)
-export const CRITERION_STATUSES = ['pending', 'passed', 'failed', 'waived'] as const
-export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
-
 export const repositorySchema = z.object({
   object: z.literal('projects.repository'),
   id: z.string(),
@@ -3439,7 +3361,9 @@ export type ImplementationStep = z.infer<typeof implementationStepSchema>
 export const implementationStepListSchema = createListSchema(
   implementationStepSchema
 )
-export type ImplementationStepList = z.infer<typeof implementationStepListSchema>
+export type ImplementationStepList = z.infer<
+  typeof implementationStepListSchema
+>
 export type CreateImplementationStepInput = {
   key: string
   title: string
@@ -3546,7 +3470,9 @@ export const implementationDecisionSchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
 })
-export type ImplementationDecision = z.infer<typeof implementationDecisionSchema>
+export type ImplementationDecision = z.infer<
+  typeof implementationDecisionSchema
+>
 export const implementationDecisionListSchema = createListSchema(
   implementationDecisionSchema
 )
@@ -3579,6 +3505,9 @@ export const agentExecutionSchema = z.object({
   stepId: z.string().nullable(),
   briefId: z.string().nullable(),
   parentExecutionId: z.string().nullable(),
+  sourceRef: z.string().nullable().default(null),
+  modelProviderKey: z.string().nullable().default(null),
+  gatewayProviderKey: z.string().nullable().default(null),
   role: executionRoleSchema,
   harnessKey: z.string().nullable(),
   harnessVersion: z.string().nullable(),
@@ -3597,6 +3526,9 @@ export const agentExecutionSchema = z.object({
   reportSummary: z.string().nullable(),
   reportOutcome: reportOutcomeSchema.nullable(),
   accepted: z.boolean(),
+  acceptedAt: z.number().nullable().default(null),
+  acceptedByUserId: z.string().nullable().default(null),
+  acceptedByExecutionId: z.string().nullable().default(null),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3604,6 +3536,9 @@ export type AgentExecution = z.infer<typeof agentExecutionSchema>
 export const agentExecutionListSchema = createListSchema(agentExecutionSchema)
 export type AgentExecutionList = z.infer<typeof agentExecutionListSchema>
 export type CreateAgentExecutionInput = {
+  sourceRef?: string | null
+  modelProviderKey?: string | null
+  gatewayProviderKey?: string | null
   role: z.infer<typeof executionRoleSchema>
   stepId?: string | null
   briefId?: string | null
