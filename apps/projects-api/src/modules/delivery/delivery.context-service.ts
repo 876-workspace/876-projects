@@ -32,6 +32,8 @@ import {
 } from './delivery.serializers.js'
 import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
 import type { SerializedIssue } from '../issues/issues.serializers.js'
+import { resolveCompletionBlockers } from './delivery.completion.js'
+import type { CompletionBlocker } from '@876/projects/contracts'
 
 export type RunContextPayload = {
   object: 'projects.implementation-context'
@@ -49,6 +51,7 @@ export type RunContextPayload = {
     openChecks: string[]
     openCriteria: string[]
     canComplete: boolean
+    blockers: CompletionBlocker[]
   }
   markdown: string
 }
@@ -80,7 +83,8 @@ export type RunHandoffPayload = {
 
 async function resolveEnabledRunContext(organizationId: string, runId: string) {
   const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return { tenant: null, error: getError('projects/tenant-not-found') }
+  if (!tenant)
+    return { tenant: null, error: getError('projects/tenant-not-found') }
   const disabled = await requireDeliveryEnabled(tenant.id)
   if (disabled !== null) return { tenant: null, error: disabled }
   const run = await resolveRun(tenant.id, runId)
@@ -111,25 +115,44 @@ export async function getRunContext(
   runId: string
 ): Promise<ServiceResult<RunContextPayload>> {
   const resolved = await resolveEnabledRunContext(organizationId, runId)
-  if (resolved.error !== null)
-    return { data: null, error: resolved.error }
+  if (resolved.error !== null) return { data: null, error: resolved.error }
   const { tenant, run, issue } = resolved
   if (!tenant || !run || !issue)
-    return { data: null, error: getError('projects/implementation-run-not-found') }
+    return {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
 
-  const [steps, briefs, decisions, dependencies, criteria, checks, executions, links] =
-    await Promise.all([
-      repository.listStepsByRun(tenant.id, run.id),
-      repository.listBriefsByRun(tenant.id, run.id),
-      repository.listDecisionsByRun(tenant.id, run.id),
-      repository.listDependenciesByRun(tenant.id, run.id),
-      repository.listCriteriaByIssue(tenant.id, run.issueId),
-      repository.listChecksByRun(tenant.id, run.id),
-      repository.listExecutionsByRun(tenant.id, run.id),
-      developmentLinks.list(organizationId, run.issueId),
-    ])
+  const [
+    steps,
+    briefs,
+    decisions,
+    dependencies,
+    criteria,
+    checks,
+    executions,
+    links,
+    reports,
+  ] = await Promise.all([
+    repository.listStepsByRun(tenant.id, run.id),
+    repository.listBriefsByRun(tenant.id, run.id),
+    repository.listDecisionsByRun(tenant.id, run.id),
+    repository.listDependenciesByRun(tenant.id, run.id),
+    repository.listCriteriaByIssue(tenant.id, run.issueId),
+    repository.listChecksByRun(tenant.id, run.id),
+    repository.listExecutionsByRun(tenant.id, run.id),
+    developmentLinks.list(organizationId, run.issueId),
+    repository.listCompletionReportsByRun(tenant.id, run.id),
+  ])
 
   const serializedSteps = steps.map(serializeImplementationStep)
+  const blockers = resolveCompletionBlockers({
+    run,
+    checks,
+    criteria,
+    executions,
+    reports,
+  })
   const serializedBriefs = briefs.map(serializeImplementationBrief)
   const serializedDecisions = decisions.map(serializeImplementationDecision)
   const serializedDependencies = dependencies.map(
@@ -138,8 +161,7 @@ export async function getRunContext(
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
   const serializedChecks = checks.map(serializeVerificationCheck)
   const serializedExecutions = executions.map(serializeAgentExecution)
-  const serializedLinks =
-    links.error === null ? links.data : []
+  const serializedLinks = links.error === null ? links.data : []
 
   const openChecks = serializedChecks
     .filter((check) => check.status === 'pending' || check.status === 'failed')
@@ -223,7 +245,8 @@ export async function getRunContext(
       verification: {
         openChecks,
         openCriteria,
-        canComplete: openChecks.length === 0 && openCriteria.length === 0,
+        canComplete: run.status === 'verifying' && blockers.length === 0,
+        blockers,
       },
       markdown,
     },
@@ -236,7 +259,8 @@ export async function getBriefContext(
   briefId: string
 ): Promise<ServiceResult<BriefContextPayload>> {
   const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
   const disabled = await requireDeliveryEnabled(tenant.id)
   if (disabled !== null) return { data: null, error: disabled }
   const briefRow = await repository.retrieveBrief(tenant.id, briefId)
@@ -272,13 +296,13 @@ export async function getBriefContext(
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
   const briefChecks = checks
     .map(serializeVerificationCheck)
-    .filter(
-      (check) => check.briefId === briefRow.id || check.briefId === null
-    )
+    .filter((check) => check.briefId === briefRow.id || check.briefId === null)
   const step =
     serializedBrief.stepId === null
       ? null
-      : (serializedSteps.find((candidate) => candidate.id === serializedBrief.stepId) ?? null)
+      : (serializedSteps.find(
+          (candidate) => candidate.id === serializedBrief.stepId
+        ) ?? null)
 
   const markdown = formatImplementationBrief({
     issue: {
@@ -353,11 +377,13 @@ export async function getRunHandoff(
   runId: string
 ): Promise<ServiceResult<RunHandoffPayload>> {
   const resolved = await resolveEnabledRunContext(organizationId, runId)
-  if (resolved.error !== null)
-    return { data: null, error: resolved.error }
+  if (resolved.error !== null) return { data: null, error: resolved.error }
   const { tenant, run, issue } = resolved
   if (!tenant || !run || !issue)
-    return { data: null, error: getError('projects/implementation-run-not-found') }
+    return {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
 
   const [steps, briefs, decisions, criteria, checks] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),

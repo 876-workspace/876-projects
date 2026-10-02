@@ -3,6 +3,7 @@ import {
   findDeliveryRoute,
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
+import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -166,6 +167,7 @@ export async function createExecution(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeAgentExecution(row), error: null }
 }
 
@@ -345,7 +347,8 @@ export async function submitExecutionReport(
 
 export async function acceptExecution(
   organizationId: string,
-  executionId: string
+  executionId: string,
+  actor: AcceptAgentExecutionInput = {}
 ): Promise<ServiceResult<SerializedAgentExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -359,22 +362,41 @@ export async function acceptExecution(
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
-  if (existing.briefId) {
-    const brief = await repository.retrieveBrief(tenantId, existing.briefId)
-    if (brief && brief.runId === run.data.id && brief.status !== 'completed') {
-      await repository.updateBrief(brief.id, {
-        status: 'completed',
-        updatedAt: now(),
+  if (actor.acceptedByUserId && actor.acceptedByExecutionId)
+    return { data: null, error: getError('projects/invalid-request') }
+  const result = await repository.withExecutionAcceptanceWrite(
+    tenantId,
+    run.data.id,
+    executionId,
+    async (store) => {
+      if (store.execution.accepted)
+        return { data: serializeAgentExecution(store.execution), error: null }
+      const immutable = assertRunMutable(store.run)
+      if (immutable) return { data: null, error: immutable }
+      if (actor.acceptedByExecutionId) {
+        const acceptanceActor = await store.actor(actor.acceptedByExecutionId)
+        if (!acceptanceActor || acceptanceActor.id === executionId)
+          return {
+            data: null,
+            error: getError('projects/execution-acceptance-actor-invalid'),
+          }
+      }
+      const timestamp = now()
+      const row = await store.accept({
+        acceptedAt: timestamp,
+        acceptedByUserId: actor.acceptedByUserId ?? null,
+        acceptedByExecutionId: actor.acceptedByExecutionId ?? null,
+        updatedAt: timestamp,
       })
+      return { data: serializeAgentExecution(row), error: null }
     }
-  }
-  const row = await repository.updateExecution(existing.id, {
-    accepted: true,
-    updatedAt: now(),
-  })
-  return { data: serializeAgentExecution(row), error: null }
+  )
+  return (
+    result ?? {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  )
 }
 
 export async function listChecks(
@@ -456,6 +478,7 @@ export async function createCheck(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeVerificationCheck(row), error: null }
 }
 
@@ -507,7 +530,7 @@ export async function updateCheck(
       }
   }
   const marksVerified = body.status === 'passed' || body.status === 'failed'
-  const row = await repository.updateCheck(existing.id, {
+  const row = await repository.updateCheck(tenantId, existing.id, {
     ...(body.name !== undefined ? { name: body.name } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.summary !== undefined ? { summary: body.summary } : {}),
@@ -527,5 +550,6 @@ export async function updateCheck(
         : {}),
     updatedAt: now(),
   })
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeVerificationCheck(row), error: null }
 }
