@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  executionReportKindSchema,
+  executionReportStatusSchema,
+} from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -99,10 +103,20 @@ export const checkKindSchema = z.enum(CHECK_KINDS)
 export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
 export const checkLevelSchema = z.enum(CHECK_LEVELS)
 
-export const CHECK_STATUSES = ['pending', 'passed', 'failed', 'skipped'] as const
+export const CHECK_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'skipped',
+] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
 
-export const CRITERION_STATUSES = ['pending', 'passed', 'failed', 'waived'] as const
+export const CRITERION_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'waived',
+] as const
 export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
 
 export const TERMINAL_RUN_STATUSES = ['completed', 'canceled'] as const
@@ -154,6 +168,76 @@ export const executionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   executionId: z.string().trim().min(1),
 })
+
+export const executionReportParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  reportId: z.string().trim().min(1),
+})
+
+export const createExecutionReportBodySchema = z
+  .strictObject({
+    kind: executionReportKindSchema.optional(),
+    title: z.string().trim().min(1).max(300).optional(),
+    summary: z.string().max(5000).optional(),
+    bodyMarkdown: z.string().min(1).max(100000),
+    status: z.enum(['partial', 'final']).default('partial'),
+    outcome: reportOutcomeSchema.nullable().optional(),
+    sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+    supersedesReportId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((body) => body.status !== 'final' || body.outcome != null, {
+    message: 'A final report requires an outcome.',
+    path: ['outcome'],
+  })
+
+export const finalizeExecutionReportBodySchema = z.strictObject({
+  outcome: reportOutcomeSchema,
+  title: z.string().trim().min(1).max(300).optional(),
+  summary: z.string().max(5000).optional(),
+  bodyMarkdown: z.string().min(1).max(100000).optional(),
+})
+
+export type CreateExecutionReportBody = z.infer<
+  typeof createExecutionReportBodySchema
+>
+export type FinalizeExecutionReportBody = z.infer<
+  typeof finalizeExecutionReportBodySchema
+>
+
+const reportFilter = <T extends z.ZodType>(schema: T) =>
+  z.union([schema, z.array(schema).min(1).max(30)]).optional()
+
+export const listExecutionReportsQuerySchema = z
+  .strictObject({
+    projectId: z.string().trim().min(1).optional(),
+    issueId: z.string().trim().min(1).optional(),
+    runId: z.string().trim().min(1).optional(),
+    executionId: z.string().trim().min(1).optional(),
+    kind: reportFilter(executionReportKindSchema),
+    role: reportFilter(executionRoleSchema),
+    modelKey: reportFilter(z.string().trim().min(1).max(200)),
+    modelProviderKey: reportFilter(z.string().trim().min(1).max(200)),
+    harnessKey: reportFilter(z.string().trim().min(1).max(200)),
+    routeKey: reportFilter(z.string().trim().min(1).max(200)),
+    status: reportFilter(executionReportStatusSchema),
+    outcome: reportFilter(reportOutcomeSchema),
+    submittedFrom: z.coerce.number().int().nonnegative().optional(),
+    submittedTo: z.coerce.number().int().nonnegative().optional(),
+    q: z.string().trim().min(1).max(300).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    starting_after: z.string().trim().min(1).optional(),
+  })
+  .refine(
+    (query) =>
+      query.submittedFrom === undefined ||
+      query.submittedTo === undefined ||
+      query.submittedFrom <= query.submittedTo,
+    { message: 'Invalid submission date range.', path: ['submittedTo'] }
+  )
+
+export type ListExecutionReportsQuery = z.infer<
+  typeof listExecutionReportsQuerySchema
+>
 
 export const checkParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -284,8 +368,17 @@ export const createBriefBodySchema = z.strictObject({
   stepId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  forbiddenPaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  recommendedCapability: z.string().trim().min(1).max(200).nullable().optional(),
+  forbiddenPaths: z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .optional(),
+  recommendedCapability: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .nullable()
+    .optional(),
   position: z.number().int().min(0).optional(),
   ...agentExecutionIdField,
 })

@@ -1,0 +1,351 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  ExecutionReportRow,
+  ReportWriteStore,
+} from '../delivery.report-repository.js'
+
+const mocks = vi.hoisted(() => ({
+  reports: {
+    withReportWrite: vi.fn(),
+    retrieveExecutionReport: vi.fn(),
+    listReportsByExecution: vi.fn(),
+  },
+  delivery: {
+    getModuleState: vi.fn(),
+    retrieveExecution: vi.fn(),
+    retrieveRun: vi.fn(),
+  },
+  tenant: vi.fn(),
+}))
+vi.mock('../delivery.report-repository.js', () => mocks.reports)
+vi.mock('../delivery.repository.js', () => mocks.delivery)
+vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
+vi.mock('../../projects/index.js', () => ({ resolveProject: vi.fn() }))
+vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+const service = await import('../delivery.report-service.js')
+const { createExecutionReportBodySchema, finalizeExecutionReportBodySchema } =
+  await import('../delivery.schemas.js')
+
+const timestamp = 1700000000n
+function report(
+  overrides: Partial<ExecutionReportRow> = {}
+): ExecutionReportRow {
+  return {
+    id: 'agexrpt_1',
+    tenantId: 'tenant_1',
+    executionId: 'agex_1',
+    sequence: 1,
+    kind: 'implementation',
+    status: 'partial',
+    outcome: null,
+    title: 'Implementation Report',
+    summary: '',
+    bodyMarkdown: 'Progress',
+    sourceRef: null,
+    supersedesReportId: null,
+    submittedAt: timestamp,
+    finalizedAt: null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    ...overrides,
+  }
+}
+let rows: ExecutionReportRow[]
+let store: ReportWriteStore
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  rows = []
+  mocks.tenant.mockResolvedValue({ id: 'tenant_1' })
+  mocks.delivery.getModuleState.mockResolvedValue(null)
+  mocks.delivery.retrieveExecution.mockResolvedValue({
+    id: 'agex_1',
+    runId: 'run_1',
+  })
+  mocks.delivery.retrieveRun.mockResolvedValue({ id: 'run_1' })
+  store = {
+    execution: {
+      id: 'agex_1',
+      tenantId: 'tenant_1',
+      runId: 'run_1',
+      role: 'implementer',
+      reportMarkdown: null,
+      reportSummary: null,
+      reportOutcome: null,
+      finishedAt: null,
+      updatedAt: timestamp,
+    },
+    run: { id: 'run_1', tenantId: 'tenant_1', status: 'implementing' },
+    report: vi.fn(
+      async (id) =>
+        rows.find((row) => row.id === id && row.executionId === 'agex_1') ??
+        null
+    ),
+    source: vi.fn(
+      async (ref) => rows.find((row) => row.sourceRef === ref) ?? null
+    ),
+    hasReports: vi.fn(async () => rows.length > 0),
+    create: vi.fn(async (data) => {
+      const row = report({ ...data, sequence: rows.length + 1 })
+      rows.push(row)
+      return row
+    }),
+    update: vi.fn(async (id, data) => {
+      const row = rows.find((row) => row.id === id)
+      if (!row) throw new Error('Test report missing')
+      Object.assign(row, data)
+      return row
+    }),
+    refreshProjection: vi.fn(async () => {}),
+  }
+  mocks.reports.withReportWrite.mockImplementation(
+    async (
+      _tenant: string,
+      _execution: string,
+      operation: (store: ReportWriteStore) => Promise<unknown>
+    ) => operation(store)
+  )
+  mocks.reports.retrieveExecutionReport.mockImplementation(
+    async (tenantId: string, id: string) =>
+      rows.find((row) => row.id === id && row.tenantId === tenantId) ?? null
+  )
+})
+
+function create(overrides: Record<string, unknown> = {}) {
+  return service.createExecutionReport(
+    'org_1',
+    'agex_1',
+    createExecutionReportBodySchema.parse({
+      bodyMarkdown: 'Progress',
+      ...overrides,
+    })
+  )
+}
+
+describe('execution report domain', () => {
+  it('enforces final outcome inside the service independently of HTTP validation', async () => {
+    const result = await service.createExecutionReport('org_1', 'agex_1', {
+      bodyMarkdown: 'Missing outcome',
+      status: 'final',
+    })
+    expect(result.error?.code).toBe(
+      'projects/execution-report-outcome-required'
+    )
+    expect(mocks.reports.withReportWrite).not.toHaveBeenCalled()
+  })
+
+  it('preserves a legacy report before projecting a new final report', async () => {
+    store.execution.reportMarkdown = 'Historical evidence'
+    store.execution.reportSummary = 'Historical summary'
+    const result = await create({ status: 'final', outcome: 'completed' })
+    expect(result.data?.sequence).toBe(2)
+    expect(rows[0]).toMatchObject({
+      sequence: 1,
+      status: 'final',
+      outcome: null,
+      bodyMarkdown: 'Historical evidence',
+      summary: 'Historical summary',
+      sourceRef: 'legacy-agent-execution-report:agex_1',
+      submittedAt: timestamp,
+    })
+    expect(rows).toHaveLength(2)
+  })
+
+  it('defaults to a partial implementation report without completing the execution', async () => {
+    const result = await create()
+    expect(result.data).toMatchObject({
+      object: 'projects.agent-execution-report',
+      sequence: 1,
+      kind: 'implementation',
+      status: 'partial',
+      outcome: null,
+      finalizedAt: null,
+    })
+    expect(store.refreshProjection).not.toHaveBeenCalled()
+    expect(store.execution).not.toHaveProperty('status')
+  })
+
+  it.each([
+    ['orchestrator', 'orchestration'],
+    ['implementer', 'implementation'],
+    ['reviewer', 'review'],
+    ['researcher', 'research'],
+    ['verifier', 'verification'],
+  ])('infers %s as %s explicitly', (role, kind) => {
+    expect(service.defaultReportKind(role)).toBe(kind)
+  })
+
+  it('allows explicit report kind and final failure outcome', async () => {
+    const result = await create({
+      kind: 'investigation',
+      status: 'final',
+      outcome: 'failed',
+    })
+    expect(result.data).toMatchObject({
+      kind: 'investigation',
+      status: 'final',
+      outcome: 'failed',
+    })
+    expect(result.data?.finalizedAt).toBeTypeOf('number')
+    expect(store.refreshProjection).toHaveBeenCalledOnce()
+  })
+
+  it('returns an identical source retry even after the run closes', async () => {
+    const first = await create({ sourceRef: 'worker:partial:1' })
+    store.run.status = 'completed'
+    const retry = await create({ sourceRef: 'worker:partial:1' })
+    expect(retry).toEqual(first)
+    expect(store.create).toHaveBeenCalledOnce()
+  })
+
+  it('rejects source reuse with changed content', async () => {
+    await create({ sourceRef: 'worker:report' })
+    const result = await create({
+      sourceRef: 'worker:report',
+      bodyMarkdown: 'Different',
+    })
+    expect(result.error?.code).toBe('projects/execution-report-source-conflict')
+    expect(rows).toHaveLength(1)
+  })
+
+  it('rejects an execution missing from the tenant-scoped transaction', async () => {
+    mocks.reports.withReportWrite.mockResolvedValue(null)
+    expect((await create()).error?.code).toBe(
+      'projects/agent-execution-not-found'
+    )
+    expect(mocks.reports.withReportWrite).toHaveBeenCalledWith(
+      'tenant_1',
+      'agex_1',
+      expect.any(Function)
+    )
+  })
+
+  it.each(['completed', 'canceled', 'failed'])(
+    'blocks new reports on a %s run',
+    async (status) => {
+      store.run.status = status
+      expect((await create()).error?.code).toBe('projects/run-immutable')
+      expect(store.create).not.toHaveBeenCalled()
+    }
+  )
+
+  it('supersedes earlier reports without deleting or overwriting their content', async () => {
+    rows.push(report({ status: 'final', outcome: 'failed' }))
+    const result = await create({
+      status: 'final',
+      outcome: 'completed',
+      bodyMarkdown: 'Corrected',
+      supersedesReportId: 'agexrpt_1',
+    })
+    expect(result.data).toMatchObject({
+      sequence: 2,
+      supersedesReportId: 'agexrpt_1',
+      status: 'final',
+    })
+    expect(rows[0]).toMatchObject({
+      status: 'superseded',
+      bodyMarkdown: 'Progress',
+      outcome: 'failed',
+    })
+    expect(rows).toHaveLength(2)
+    expect(store.refreshProjection).toHaveBeenCalledOnce()
+  })
+
+  it('rejects cross-execution supersession', async () => {
+    rows.push(report({ executionId: 'agex_other' }))
+    expect(
+      (await create({ supersedesReportId: 'agexrpt_1' })).error?.code
+    ).toBe('projects/execution-report-supersession-invalid')
+    expect(store.create).not.toHaveBeenCalled()
+  })
+
+  it('finalizes partial reports and permits only identical finalization retries', async () => {
+    rows.push(report())
+    const first = await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
+      outcome: 'failed',
+      bodyMarkdown: 'Final failure',
+    })
+    expect(first.data).toMatchObject({
+      status: 'final',
+      outcome: 'failed',
+      bodyMarkdown: 'Final failure',
+    })
+    store.run.status = 'completed'
+    expect(
+      await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
+        outcome: 'failed',
+      })
+    ).toEqual(first)
+    expect(
+      (
+        await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
+          outcome: 'completed',
+        })
+      ).error?.code
+    ).toBe('projects/execution-report-final')
+    expect(store.update).toHaveBeenCalledOnce()
+  })
+
+  it('does not finalize superseded historical reports', async () => {
+    rows.push(report({ status: 'superseded' }))
+    expect(
+      (
+        await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
+          outcome: 'completed',
+        })
+      ).error?.code
+    ).toBe('projects/execution-report-final')
+    expect(store.update).not.toHaveBeenCalled()
+  })
+
+  it('retrieves reports only from the enabled tenant', async () => {
+    rows.push(report({ tenantId: 'other_tenant' }))
+    expect(
+      (await service.retrieveExecutionReport('org_1', 'agexrpt_1')).error?.code
+    ).toBe('projects/execution-report-not-found')
+  })
+
+  it('caps execution report listing and rejects foreign execution cursors', async () => {
+    mocks.reports.listReportsByExecution.mockResolvedValue([report()])
+    await service.listReportsByExecution('org_1', 'agex_1', { limit: 500 })
+    expect(mocks.reports.listReportsByExecution).toHaveBeenCalledWith(
+      'tenant_1',
+      'agex_1',
+      { limit: 100 }
+    )
+    rows.push(report({ executionId: 'other_execution' }))
+    expect(
+      (
+        await service.listReportsByExecution('org_1', 'agex_1', {
+          startingAfter: 'agexrpt_1',
+        })
+      ).error?.code
+    ).toBe('projects/execution-report-not-found')
+  })
+})
+
+describe('report request validation', () => {
+  it('requires an outcome for final submissions while preserving partial defaults', () => {
+    expect(
+      createExecutionReportBodySchema.safeParse({
+        bodyMarkdown: 'Report',
+        status: 'final',
+      }).success
+    ).toBe(false)
+    expect(
+      createExecutionReportBodySchema.parse({ bodyMarkdown: 'Report' }).status
+    ).toBe('partial')
+    expect(
+      finalizeExecutionReportBodySchema.safeParse({ outcome: null }).success
+    ).toBe(false)
+  })
+
+  it.each([
+    { bodyMarkdown: 'x'.repeat(100001) },
+    { bodyMarkdown: 'Report', summary: 'x'.repeat(5001) },
+    { bodyMarkdown: 'Report', title: 'x'.repeat(301) },
+    { bodyMarkdown: 'Report', sourceRef: 'x'.repeat(301) },
+  ])('bounds report content and source references', (input) => {
+    expect(createExecutionReportBodySchema.safeParse(input).success).toBe(false)
+  })
+})

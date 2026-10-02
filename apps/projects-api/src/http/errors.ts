@@ -69,6 +69,28 @@ export const PROJECTS_ERRORS = {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/execution-report-not-found': {
+    message: 'The execution report could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/execution-report-final': {
+    message: 'This report is immutable. Submit a new report to supersede it.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-report-outcome-required': {
+    message: 'A new final execution report requires an outcome.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-report-source-conflict': {
+    message:
+      'This report source reference already identifies different content.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-report-supersession-invalid': {
+    message:
+      'A report can only supersede an existing report from the same execution.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/invalid-execution-route': {
     message: 'This route is not available for this harness.',
     httpStatus: 422 as HttpStatusCode,
