@@ -205,7 +205,27 @@ export type FinalizeExecutionReportBody = z.infer<
 >
 
 const reportFilter = <T extends z.ZodType>(schema: T) =>
-  z.union([schema, z.array(schema).min(1).max(30)]).optional()
+  z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.includes(',')
+        ? value.split(',')
+        : value,
+    z.union([schema, z.array(schema).min(1).max(30)]).optional()
+  )
+
+export const listReportHistoryQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  starting_after: z.string().trim().min(1).optional(),
+})
+
+export const acceptExecutionBodySchema = z
+  .strictObject({
+    acceptedByUserId: z.string().trim().min(1).nullable().optional(),
+    acceptedByExecutionId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((body) => !(body.acceptedByUserId && body.acceptedByExecutionId), {
+    message: 'Use one acceptance actor.',
+  })
 
 export const listExecutionReportsQuerySchema = z
   .strictObject({

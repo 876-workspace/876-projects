@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     withReportWrite: vi.fn(),
     retrieveExecutionReport: vi.fn(),
     listReportsByExecution: vi.fn(),
+    listReportsByRun: vi.fn(),
+    retrieveReportInRun: vi.fn(),
   },
   delivery: {
     getModuleState: vi.fn(),
@@ -303,6 +305,36 @@ describe('execution report domain', () => {
     expect(
       (await service.retrieveExecutionReport('org_1', 'agexrpt_1')).error?.code
     ).toBe('projects/execution-report-not-found')
+  })
+
+  it('caps run report history and returns a continuation flag', async () => {
+    mocks.reports.listReportsByRun.mockResolvedValue([
+      report(),
+      report({ id: 'second', sequence: 2 }),
+    ])
+    const result = await service.listReportsByRun('org_1', 'run_1', {
+      limit: 1,
+    })
+    expect(result.data?.items).toHaveLength(1)
+    expect(result.data?.hasMore).toBe(true)
+    expect(mocks.reports.listReportsByRun).toHaveBeenCalledWith(
+      'tenant_1',
+      'run_1',
+      { limit: 1 }
+    )
+  })
+  it('rejects report cursors outside the tenant and run', async () => {
+    mocks.reports.retrieveReportInRun.mockResolvedValue(null)
+    const result = await service.listReportsByRun('org_1', 'run_1', {
+      startingAfter: 'foreign',
+    })
+    expect(result.error?.code).toBe('projects/execution-report-not-found')
+    expect(mocks.reports.retrieveReportInRun).toHaveBeenCalledWith(
+      'tenant_1',
+      'run_1',
+      'foreign'
+    )
+    expect(mocks.reports.listReportsByRun).not.toHaveBeenCalled()
   })
 
   it('caps execution report listing and rejects foreign execution cursors', async () => {

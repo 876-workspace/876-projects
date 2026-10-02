@@ -142,6 +142,31 @@ export function listReportsByExecution(
   })
 }
 
+export function retrieveReportInRun(
+  tenantId: string,
+  runId: string,
+  id: string
+) {
+  return prisma.agentExecutionReport.findFirst({
+    where: { tenantId, id, execution: { tenantId, runId } },
+  })
+}
+
+export function listReportsByRun(
+  tenantId: string,
+  runId: string,
+  options: { limit: number; startingAfter?: string }
+) {
+  return prisma.agentExecutionReport.findMany({
+    where: { tenantId, execution: { tenantId, runId } },
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+    take: options.limit + 1,
+    ...(options.startingAfter
+      ? { cursor: { id: options.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
 const REPORT_SUMMARY_SELECT = {
   id: true,
   tenantId: true,

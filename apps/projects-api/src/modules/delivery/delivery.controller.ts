@@ -3,8 +3,15 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as contextService from './delivery.context-service.js'
 import * as executionService from './delivery.execution-service.js'
+import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
 import {
+  acceptExecutionBodySchema,
+  createExecutionReportBodySchema,
+  executionReportParamsSchema,
+  finalizeExecutionReportBodySchema,
+  listExecutionReportsQuerySchema,
+  listReportHistoryQuerySchema,
   briefParamsSchema,
   checkParamsSchema,
   createBriefBodySchema,
@@ -163,8 +170,7 @@ export async function createRun(req: Request, res: Response) {
     params.issueRef,
     createRunBodySchema.parse(req.body)
   )
-  if (result.error !== null)
-    return sendProjectsResult(res, result)
+  if (result.error !== null) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
     { data: result.data.run, error: null },
@@ -383,10 +389,7 @@ export async function retrieveDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await planService.retrieveDecision(
-      params.organizationId,
-      params.decisionId
-    )
+    await planService.retrieveDecision(params.organizationId, params.decisionId)
   )
 }
 
@@ -465,7 +468,86 @@ export async function acceptExecution(req: Request, res: Response) {
     res,
     await executionService.acceptExecution(
       params.organizationId,
-      params.executionId
+      params.executionId,
+      acceptExecutionBodySchema.parse(req.body ?? {})
+    )
+  )
+}
+
+export async function listExecutionReports(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await reportService.listExecutionReports(
+      params.organizationId,
+      listExecutionReportsQuerySchema.parse(req.query)
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/reports`
+  )
+}
+
+export async function listReportsByRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const query = listReportHistoryQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await reportService.listReportsByRun(params.organizationId, params.runId, {
+      limit: query.limit,
+      startingAfter: query.starting_after,
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/reports`
+  )
+}
+
+export async function listReportsByExecution(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const query = listReportHistoryQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await reportService.listReportsByExecution(
+      params.organizationId,
+      params.executionId,
+      {
+        limit: query.limit,
+        startingAfter: query.starting_after,
+      }
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/executions/${params.executionId}/reports`
+  )
+}
+
+export async function createExecutionReport(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await reportService.createExecutionReport(
+      params.organizationId,
+      params.executionId,
+      createExecutionReportBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function retrieveExecutionReport(req: Request, res: Response) {
+  const params = executionReportParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await reportService.retrieveExecutionReport(
+      params.organizationId,
+      params.reportId
+    )
+  )
+}
+
+export async function finalizeExecutionReport(req: Request, res: Response) {
+  const params = executionReportParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await reportService.finalizeExecutionReport(
+      params.organizationId,
+      params.reportId,
+      finalizeExecutionReportBodySchema.parse(req.body)
     )
   )
 }

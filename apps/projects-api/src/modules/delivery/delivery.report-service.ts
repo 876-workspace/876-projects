@@ -329,3 +329,45 @@ export async function listReportsByExecution(
     error: null,
   }
 }
+
+export async function listReportsByRun(
+  organizationId: string,
+  runId: string,
+  options: { limit?: number; startingAfter?: string } = {}
+): Promise<
+  ServiceResult<{
+    items: AgentExecutionReport[]
+    hasMore: boolean
+    totalCount: null
+  }>
+> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return tenant
+  const run = await resolveRun(tenant.data.id, runId)
+  if (run.error !== null) return run
+  if (
+    options.startingAfter &&
+    !(await repository.retrieveReportInRun(
+      tenant.data.id,
+      runId,
+      options.startingAfter
+    ))
+  )
+    return {
+      data: null,
+      error: getError('projects/execution-report-not-found'),
+    }
+  const limit = Math.min(Math.max(options.limit ?? 25, 1), 100)
+  const rows = await repository.listReportsByRun(tenant.data.id, runId, {
+    ...options,
+    limit,
+  })
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeAgentExecutionReport),
+      hasMore: rows.length > limit,
+      totalCount: null,
+    },
+    error: null,
+  }
+}
