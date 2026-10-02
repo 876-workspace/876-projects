@@ -1,15 +1,15 @@
 model Repository {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  name         String
-  url          String?
-  providerKey  String? @map("provider_key")
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  name          String
+  url           String?
+  providerKey   String? @map("provider_key")
   defaultBranch String? @map("default_branch")
-  createdAt    BigInt  @map("created_at")
-  updatedAt    BigInt  @map("updated_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
 
-  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  projectLinks ProjectRepository[]
+  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projectLinks     ProjectRepository[]
   developmentLinks WorkItemDevelopmentLink[]
 
   @@index([tenantId, name])
@@ -52,9 +52,9 @@ model ImplementationRun {
   createdAt       BigInt   @map("created_at")
   updatedAt       BigInt   @map("updated_at")
 
-  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue        Issue                   @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  project      Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue        Issue                      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  project      Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   steps        ImplementationStep[]
   briefs       ImplementationBrief[]
   dependencies ImplementationDependency[]
@@ -81,8 +81,8 @@ model ImplementationStep {
   createdAt           BigInt @map("created_at")
   updatedAt           BigInt @map("updated_at")
 
-  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run        ImplementationRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tenant     Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run        ImplementationRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
   briefs     ImplementationBrief[]
   decisions  ImplementationDecision[]
   executions AgentExecution[]
@@ -109,8 +109,8 @@ model ImplementationBrief {
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
-  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run        ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run        ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
   step       ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
   executions AgentExecution[]
   checks     VerificationCheck[]
@@ -130,7 +130,7 @@ model ImplementationDependency {
   toId      String @map("to_id")
   createdAt BigInt @map("created_at")
 
-  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run    ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@unique([runId, fromType, fromId, toType, toId])
@@ -151,10 +151,10 @@ model ImplementationDecision {
   createdAt         BigInt  @map("created_at")
   updatedAt         BigInt  @map("updated_at")
 
-  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run          ImplementationRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step         ImplementationStep?  @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  supersededBy ImplementationDecision? @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  tenant       Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          ImplementationRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step         ImplementationStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  supersededBy ImplementationDecision?  @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
   supersedes   ImplementationDecision[] @relation("DecisionSupersede")
 
   @@index([tenantId, runId])
@@ -162,72 +162,112 @@ model ImplementationDecision {
 }
 
 model AgentExecution {
-  id                   String  @id
-  tenantId             String  @map("tenant_id")
-  runId                String  @map("run_id")
-  stepId               String? @map("step_id")
-  briefId              String? @map("brief_id")
-  parentExecutionId    String? @map("parent_execution_id")
-  role                 String
-  harnessKey           String? @map("harness_key")
-  harnessVersion       String? @map("harness_version")
-  routeKey             String? @map("route_key")
-  rawProfile           String? @map("raw_profile")
-  modelKey             String? @map("model_key")
-  rawModelIdentifier   String? @map("raw_model_identifier")
-  reasoningEffort      String? @map("reasoning_effort")
-  rawReasoningEffort   String? @map("raw_reasoning_effort")
-  status               String  @default("queued")
-  startedAt            BigInt? @map("started_at")
-  finishedAt           BigInt? @map("finished_at")
-  exitCode             Int?    @map("exit_code")
-  terminationReason    String? @map("termination_reason")
-  reportMarkdown       String? @map("report_markdown")
-  reportSummary        String? @map("report_summary")
-  reportOutcome        String? @map("report_outcome")
-  accepted             Boolean @default(false)
-  createdAt            BigInt  @map("created_at")
-  updatedAt            BigInt  @map("updated_at")
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  runId                 String  @map("run_id")
+  stepId                String? @map("step_id")
+  briefId               String? @map("brief_id")
+  parentExecutionId     String? @map("parent_execution_id")
+  sourceRef             String? @map("source_ref")
+  modelProviderKey      String? @map("model_provider_key")
+  gatewayProviderKey    String? @map("gateway_provider_key")
+  role                  String
+  harnessKey            String? @map("harness_key")
+  harnessVersion        String? @map("harness_version")
+  routeKey              String? @map("route_key")
+  rawProfile            String? @map("raw_profile")
+  modelKey              String? @map("model_key")
+  rawModelIdentifier    String? @map("raw_model_identifier")
+  reasoningEffort       String? @map("reasoning_effort")
+  rawReasoningEffort    String? @map("raw_reasoning_effort")
+  status                String  @default("queued")
+  startedAt             BigInt? @map("started_at")
+  finishedAt            BigInt? @map("finished_at")
+  exitCode              Int?    @map("exit_code")
+  terminationReason     String? @map("termination_reason")
+  reportMarkdown        String? @map("report_markdown")
+  reportSummary         String? @map("report_summary")
+  reportOutcome         String? @map("report_outcome")
+  accepted              Boolean @default(false)
+  acceptedAt            BigInt? @map("accepted_at")
+  acceptedByUserId      String? @map("accepted_by_user_id")
+  acceptedByExecutionId String? @map("accepted_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run      ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step     ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  brief    ImplementationBrief? @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  parent   AgentExecution?    @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
-  children AgentExecution[]   @relation("ExecutionTree")
-  checks   VerificationCheck[]
+  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run              ImplementationRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step             ImplementationStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  brief            ImplementationBrief?      @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  parent           AgentExecution?           @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
+  children         AgentExecution[]          @relation("ExecutionTree")
+  reports          AgentExecutionReport[]
+  developmentLinks WorkItemDevelopmentLink[]
+  checks           VerificationCheck[]
 
+  @@unique([tenantId, sourceRef])
+  @@index([parentExecutionId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
   @@map("projects_agent_executions")
 }
 
-model VerificationCheck {
-  id          String  @id
-  tenantId    String  @map("tenant_id")
-  runId       String  @map("run_id")
-  stepId      String? @map("step_id")
-  briefId     String? @map("brief_id")
-  executionId String? @map("execution_id")
-  name        String
-  kind        String
-  level       String  @default("worker")
-  command     String  @default("")
-  status      String  @default("pending")
-  summary     String  @default("")
-  testCount   Int?    @map("test_count")
-  failureCount Int?   @map("failure_count")
-  durationMs  Int?    @map("duration_ms")
-  externalUrl String? @map("external_url")
-  verifiedAt  BigInt? @map("verified_at")
-  createdAt   BigInt  @map("created_at")
-  updatedAt   BigInt  @map("updated_at")
+model AgentExecutionReport {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  executionId        String  @map("execution_id")
+  sequence           Int
+  kind               String
+  status             String  @default("partial")
+  outcome            String?
+  title              String
+  summary            String  @default("")
+  bodyMarkdown       String  @map("body_markdown")
+  sourceRef          String? @map("source_ref")
+  supersedesReportId String? @map("supersedes_report_id")
+  submittedAt        BigInt  @map("submitted_at")
+  finalizedAt        BigInt? @map("finalized_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
 
-  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run       ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step      ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution    AgentExecution         @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  supersedes   AgentExecutionReport?  @relation("ExecutionReportSupersession", fields: [supersedesReportId], references: [id], onDelete: SetNull)
+  supersededBy AgentExecutionReport[] @relation("ExecutionReportSupersession")
+
+  @@unique([executionId, sequence])
+  @@unique([executionId, sourceRef])
+  @@index([tenantId, executionId])
+  @@index([tenantId, submittedAt])
+  @@map("projects_agent_execution_reports")
+}
+
+model VerificationCheck {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  runId        String  @map("run_id")
+  stepId       String? @map("step_id")
+  briefId      String? @map("brief_id")
+  executionId  String? @map("execution_id")
+  name         String
+  kind         String
+  level        String  @default("worker")
+  command      String  @default("")
+  status       String  @default("pending")
+  summary      String  @default("")
+  testCount    Int?    @map("test_count")
+  failureCount Int?    @map("failure_count")
+  durationMs   Int?    @map("duration_ms")
+  externalUrl  String? @map("external_url")
+  verifiedAt   BigInt? @map("verified_at")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run       ImplementationRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step      ImplementationStep?  @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief     ImplementationBrief? @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  execution AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  execution AgentExecution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, runId])
   @@map("projects_verification_checks")
