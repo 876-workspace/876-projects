@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
 function context(
   permissions: string[],
   features: string[] = [],
-  modules: string[] = ['projects', 'issues']
+  modules: string[] = ['projects', 'issues', 'delivery']
 ): AccessContext {
   return {
     subject: { userId: 'user_1' },
@@ -85,6 +85,7 @@ describe('Projects navigation access binding', () => {
       '/calendar',
       '/my-work',
       '/time',
+      '/delivery',
       '/reports',
       '/issues',
       '/board',
@@ -93,6 +94,23 @@ describe('Projects navigation access binding', () => {
       '/settings/users',
       '/settings',
     ])
+  })
+
+  it('shows Delivery only with both its entitlement and view permission', () => {
+    const hrefs = (access: AccessContext) =>
+      resolveNavigation(navConfig, access).flatMap((group) =>
+        group.entries.map(({ href }) => href)
+      )
+
+    expect(hrefs(context(['delivery.view'], [], ['delivery']))).toEqual([
+      '/delivery',
+    ])
+    expect(
+      hrefs(context(['delivery.view'], [], ['projects', 'issues']))
+    ).not.toContain('/delivery')
+    expect(hrefs(context(['projects.view'], [], ['delivery']))).not.toContain(
+      '/delivery'
+    )
   })
 
   it('shows only the dashboard to a dashboard-only member', () => {

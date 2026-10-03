@@ -62,6 +62,14 @@ export const navConfig = defineNavigation([
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
+        key: 'delivery',
+        title: 'Delivery',
+        href: '/delivery',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: { module: 'delivery', permission: 'delivery.view' },
+      },
+      {
         key: 'reports',
         title: 'Reports',
         href: '/reports',

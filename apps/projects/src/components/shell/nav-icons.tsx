@@ -29,6 +29,7 @@ export const NAV_ICONS: Record<string, IconComponent> = {
   calendar: CalendarDaysIcon,
   'my-work': InboxIcon,
   time: Clock,
+  delivery: RectangleStackIcon,
   reports: ChartBarIcon,
   issues: ExclamationCircleIcon,
   board: RectangleStackIcon,
