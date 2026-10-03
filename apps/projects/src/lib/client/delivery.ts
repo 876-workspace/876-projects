@@ -2,9 +2,9 @@
 
 import type { DeliveryModuleState } from '@876/projects/contracts'
 
+import type { ActiveDeliveryWorkList } from '@876/projects'
 import { request } from './request'
 
-/** Delivery writes go through this app's routes, scoped by the sealed session. */
 export const deliveryClient = {
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {
@@ -12,5 +12,13 @@ export const deliveryClient = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ isEnabled }),
     })
+  },
+  active(limit: number, signal?: AbortSignal) {
+    return request<ActiveDeliveryWorkList>(
+      `/api/delivery/active?limit=${limit}`,
+      {
+        signal,
+      }
+    )
   },
 }
