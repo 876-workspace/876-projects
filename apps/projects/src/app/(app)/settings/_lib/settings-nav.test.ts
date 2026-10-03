@@ -66,6 +66,7 @@ describe('settings navigation registry', () => {
     ).map((item) => item.href)
 
     expect(available).toEqual([
+      '/settings/github',
       '/settings/work-item-types',
       '/settings/workflow-states',
       '/settings/workflows',

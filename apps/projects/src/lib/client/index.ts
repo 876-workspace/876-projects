@@ -1,3 +1,4 @@
+import { externalWorkItemsClient } from './external-work-items'
 import { appMemberships } from './app-memberships'
 import { baselinesClient } from './baselines'
 import { cyclesClient } from './cycles'
@@ -48,6 +49,7 @@ import { taskListsClient } from './task-lists'
 import { templatesClient } from './templates'
 
 export const client = {
+  externalWorkItems: externalWorkItemsClient,
   appMemberships,
   onboarding,
   projects: projectsClient,

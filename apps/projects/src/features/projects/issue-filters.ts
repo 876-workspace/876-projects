@@ -49,6 +49,11 @@ export function parseIssueFilters(
   params: IssueSearchParams,
   defaultGroup: IssueGroupBy = 'none'
 ): ParsedIssueFilters {
+  const github = ['linked', 'not-linked', 'open', 'closed'].includes(
+    params.github ?? ''
+  )
+    ? params.github
+    : undefined
   const q = trimmed(params.q)
   const project = trimmed(params.project)
   const assignee = trimmed(params.assignee)
@@ -61,6 +66,7 @@ export function parseIssueFilters(
   return {
     query: {
       q,
+      github,
       project,
       assignee,
       label,
@@ -71,6 +77,7 @@ export function parseIssueFilters(
     },
     values: {
       q,
+      github,
       project,
       assignee,
       label,
