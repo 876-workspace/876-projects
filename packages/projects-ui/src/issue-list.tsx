@@ -69,7 +69,7 @@ function IssueCell({
       avatar={issue.projectKey.slice(0, 2)}
       avatarClassName={issueStatusTone(issue.status)}
       title={issue.title}
-      subtitle={`${issue.identifier} · ${formatIssueStatus(issue.status)}`}
+      subtitle={`${issue.identifier} · ${formatIssueStatus(issue.status)}${issue.externalWorkItems?.length ? ` · GitHub #${issue.externalWorkItems[0].number}` : ''}`}
       meta={formatDate(issue.dueDate ?? issue.updatedAt)}
     />
   )
@@ -121,6 +121,15 @@ export function IssueTableRow({
           <span className="text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300">
             {issue.title}
           </span>
+          {issue.externalWorkItems?.map((link) => (
+            <span
+              key={`${link.repository}#${link.number}`}
+              className="text-muted-foreground ml-2 text-xs"
+              title={`${link.repository} · ${link.state}`}
+            >
+              GitHub #{link.number}
+            </span>
+          ))}
           {issue.labels && issue.labels.length > 0 ? (
             <div className="mt-1 flex flex-wrap gap-1">
               {issue.labels.map((label) => (

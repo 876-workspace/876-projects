@@ -80,5 +80,11 @@ model Tenant {
   acceptanceCriteria            IssueAcceptanceCriterion[]
   organizationModules           OrganizationModule[]
 
+  externalWorkItems ExternalWorkItemLink[]
+  externalPublications ExternalPublication[]
+  githubInstallations GitHubWorkspaceInstallation[]
+  githubConnections GitHubRepositoryConnection[]
+  githubProjectConfigs GitHubProjectConfig[]
+
   @@map("projects_tenants")
 }

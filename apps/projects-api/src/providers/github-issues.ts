@@ -1,0 +1,337 @@
+import { importPKCS8, SignJWT } from 'jose'
+import { z } from 'zod'
+import type { ExternalIssue } from '@876/projects/external-work-items'
+import type { ProjectsErrorCode } from '../http/errors.js'
+import type {
+  AuthorizedExternalRepository,
+  ExternalIssueProvider,
+} from '../types/external-issue-provider.js'
+
+export class GitHubProviderError extends Error {
+  constructor(
+    readonly code: ProjectsErrorCode,
+    readonly outcomeUnknown = false
+  ) {
+    super(code)
+  }
+}
+
+const repositorySchema = z.object({
+  id: z.number().int().positive(),
+  full_name: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  default_branch: z.string(),
+})
+const typeSchema = z.object({
+  id: z.number().int().positive(),
+  node_id: z.string(),
+  name: z.string(),
+})
+const issueSchema = z.object({
+  id: z.number().int().positive(),
+  number: z.number().int().positive(),
+  node_id: z.string(),
+  title: z.string(),
+  body: z.string().nullable(),
+  state: z.enum(['open', 'closed']),
+  html_url: z.url({ protocol: /^https$/, hostname: /^github\.com$/ }),
+  updated_at: z.iso.datetime(),
+  labels: z.array(z.object({ name: z.string() })),
+  type: typeSchema.nullable().optional(),
+  pull_request: z.unknown().optional(),
+})
+const tokenSchema = z.object({
+  token: z.string(),
+  permissions: z.record(z.string(), z.string()),
+})
+
+async function request(
+  path: string,
+  token: string,
+  method = 'GET',
+  body?: unknown
+): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(`https://api.github.com${path}`, {
+      method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2026-03-10',
+        'content-type': 'application/json',
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  } catch {
+    throw new GitHubProviderError(
+      'projects/github-unavailable',
+      method !== 'GET'
+    )
+  }
+  if (!response.ok) {
+    if (response.status === 403) {
+      const detail = z
+        .object({ message: z.string() })
+        .safeParse(await response.json().catch(() => null))
+      if (
+        detail.success &&
+        /secondary rate limit|rate limit exceeded/i.test(detail.data.message)
+      )
+        throw new GitHubProviderError('projects/github-rate-limited')
+    }
+    if (
+      response.status === 429 ||
+      response.headers.get('x-ratelimit-remaining') === '0' ||
+      (response.status === 403 && response.headers.has('retry-after'))
+    )
+      throw new GitHubProviderError('projects/github-rate-limited')
+    if (response.status === 401 || response.status === 403)
+      throw new GitHubProviderError('projects/github-permission-required')
+    if (response.status === 404)
+      throw new GitHubProviderError('projects/github-issue-not-found')
+    if (response.status === 422)
+      throw new GitHubProviderError('projects/github-validation-failed')
+    throw new GitHubProviderError(
+      'projects/github-unavailable',
+      method !== 'GET'
+    )
+  }
+  try {
+    return await response.json()
+  } catch {
+    throw new GitHubProviderError(
+      'projects/github-invalid-response',
+      method !== 'GET'
+    )
+  }
+}
+
+async function appToken() {
+  const appId = process.env.PROJECTS_GITHUB_APP_ID
+  const privateKey = process.env.PROJECTS_GITHUB_APP_PRIVATE_KEY
+  if (!appId || !privateKey)
+    throw new GitHubProviderError('projects/github-not-configured')
+  const key = await importPKCS8(
+    privateKey.replace(/\\n/g, '\n'),
+    'RS256'
+  ).catch(() => {
+    throw new GitHubProviderError('projects/github-not-configured')
+  })
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'RS256' })
+    .setIssuer(appId)
+    .setIssuedAt(Math.floor(Date.now() / 1000) - 60)
+    .setExpirationTime(Math.floor(Date.now() / 1000) + 540)
+    .sign(key)
+}
+
+export async function inspectGitHubInstallation(installationId: string) {
+  const raw = await request(
+    `/app/installations/${encodeURIComponent(installationId)}`,
+    await appToken()
+  )
+  const parsed = z
+    .object({
+      id: z.number().int().positive().positive(),
+      account: z.object({
+        id: z.number().int().positive().positive(),
+        login: z.string(),
+      }),
+    })
+    .safeParse(raw)
+  if (!parsed.success || String(parsed.data.id) !== installationId)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  return {
+    accountId: String(parsed.data.account.id),
+    accountLogin: parsed.data.account.login,
+  }
+}
+
+async function installationToken(installationId: string, repositoryId: string) {
+  const jwt = await appToken()
+  const raw = await request(
+    `/app/installations/${encodeURIComponent(installationId)}/access_tokens`,
+    jwt,
+    'POST',
+    {
+      repository_ids: [Number(repositoryId)],
+    }
+  )
+  const parsed = tokenSchema.safeParse(raw)
+  if (!parsed.success)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  return parsed.data
+}
+
+function normalizeIssue(
+  raw: unknown,
+  repository: AuthorizedExternalRepository
+): ExternalIssue {
+  const parsed = issueSchema.safeParse(raw)
+  if (!parsed.success)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  const issue = parsed.data
+  if (issue.pull_request !== undefined)
+    throw new GitHubProviderError('projects/github-validation-failed')
+  return {
+    provider: 'github',
+    externalId: String(issue.id),
+    number: issue.number,
+    nodeId: issue.node_id,
+    repositoryId: repository.id,
+    repository: repository.name,
+    title: issue.title,
+    body: issue.body ?? '',
+    state: issue.state,
+    type: issue.type?.name ?? null,
+    typeId: issue.type?.node_id ?? null,
+    url: issue.html_url,
+    updatedAt: Math.floor(Date.parse(issue.updated_at) / 1000),
+    labels: issue.labels.map((label) => label.name),
+  }
+}
+
+export async function createGitHubIssueProvider(connection: {
+  installationId: string
+  githubRepositoryId: string
+}): Promise<ExternalIssueProvider> {
+  const credential = await installationToken(
+    connection.installationId,
+    connection.githubRepositoryId
+  )
+  const rawRepository = repositorySchema.safeParse(
+    await request(
+      `/repositories/${encodeURIComponent(connection.githubRepositoryId)}`,
+      credential.token
+    )
+  )
+  if (!rawRepository.success)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  const remote = rawRepository.data
+  if (String(remote.id) !== connection.githubRepositoryId)
+    throw new GitHubProviderError('projects/github-repository-unauthorized')
+  const root = `/repos/${remote.full_name.split('/').map(encodeURIComponent).join('/')}`
+  const issuesPermission = credential.permissions.issues
+  let issueTypes: { id: string; name: string }[] = []
+  let typesReadable = true
+  try {
+    const parsed = z
+      .array(typeSchema)
+      .safeParse(await request(`${root}/issue-types`, credential.token))
+    if (!parsed.success)
+      throw new GitHubProviderError('projects/github-invalid-response')
+    issueTypes = parsed.data.map((type) => ({
+      id: type.node_id,
+      name: type.name,
+    }))
+  } catch (error) {
+    if (
+      !(error instanceof GitHubProviderError) ||
+      ![
+        'projects/github-permission-required',
+        'projects/github-issue-not-found',
+      ].includes(error.code)
+    )
+      throw error
+    typesReadable = false
+  }
+  const repository: AuthorizedExternalRepository = {
+    id: String(remote.id),
+    name: remote.full_name,
+    defaultBranch: remote.default_branch,
+    issueTypes,
+    capabilities: {
+      issues: {
+        read: issuesPermission === 'read' || issuesPermission === 'write',
+        write: issuesPermission === 'write',
+      },
+      issueTypes: {
+        read: typesReadable,
+        write:
+          typesReadable &&
+          issuesPermission === 'write' &&
+          issueTypes.length > 0,
+      },
+      issueFields: { read: false, write: false },
+    },
+  }
+  const read = async (path: string) =>
+    normalizeIssue(await request(path, credential.token), repository)
+  return {
+    repository,
+    getIssue: (number) => read(`${root}/issues/${number}`),
+    async searchIssues(title) {
+      // Search open and closed issues; similarity is a candidate, never identity.
+      const terms = title
+        .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 8)
+        .join(' ')
+      const q = `repo:${remote.full_name} is:issue in:title ${terms}`
+      const parsed = z
+        .object({ items: z.array(issueSchema) })
+        .safeParse(
+          await request(
+            `/search/issues?q=${encodeURIComponent(q)}&per_page=20`,
+            credential.token
+          )
+        )
+      if (!parsed.success)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      return parsed.data.items
+        .filter((item) => item.pull_request === undefined)
+        .map((item) => normalizeIssue(item, repository))
+    },
+    async recoverPublication(token, since) {
+      // Repository listing avoids relying on eventually indexed GitHub search.
+      const marker = `876-projects-publication: ${token};`
+      for (let page = 1; page <= 100; page++) {
+        const raw = await request(
+          `${root}/issues?state=all&since=${encodeURIComponent(new Date((since - 120) * 1000).toISOString())}&per_page=100&page=${page}`,
+          credential.token
+        )
+        const parsed = z.array(issueSchema).safeParse(raw)
+        if (!parsed.success)
+          throw new GitHubProviderError('projects/github-invalid-response')
+        const matches = parsed.data.filter(
+          (item) =>
+            item.pull_request === undefined && item.body?.includes(marker)
+        )
+        if (matches.length > 1)
+          throw new GitHubProviderError('projects/github-publication-conflict')
+        if (matches[0]) return normalizeIssue(matches[0], repository)
+        if (parsed.data.length < 100) return null
+      }
+      throw new GitHubProviderError('projects/github-publication-pending')
+    },
+    async createIssue(title, body) {
+      if (!repository.capabilities.issues.write)
+        throw new GitHubProviderError('projects/github-permission-required')
+      const raw = await request(`${root}/issues`, credential.token, 'POST', {
+        title,
+        body,
+      })
+      try {
+        return normalizeIssue(raw, repository)
+      } catch {
+        throw new GitHubProviderError('projects/github-invalid-response', true)
+      }
+    },
+    async updateIssue(number, input) {
+      if (!repository.capabilities.issues.write)
+        throw new GitHubProviderError('projects/github-permission-required')
+      return normalizeIssue(
+        await request(
+          `${root}/issues/${number}`,
+          credential.token,
+          'PATCH',
+          input
+        ),
+        repository
+      )
+    },
+  }
+}

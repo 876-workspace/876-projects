@@ -5,6 +5,12 @@ export const SETTINGS_GROUPS: SettingsHubGroup[] = [
     label: 'Workspace',
     items: [
       {
+        label: 'GitHub issue tracking',
+        icon: 'integrations',
+        availability: 'available',
+        href: '/settings/github',
+      },
+      {
         label: 'Work item types',
         icon: 'categories',
         availability: 'available',

@@ -55,6 +55,9 @@ model Issue {
   implementationRuns ImplementationRun[]
   acceptanceCriteria IssueAcceptanceCriterion[]
 
+  externalWorkItems ExternalWorkItemLink[]
+  externalPublications ExternalPublication[]
+
   @@unique([tenantId, identifier])
   @@unique([projectId, number])
   @@index([tenantId, status])

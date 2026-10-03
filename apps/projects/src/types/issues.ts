@@ -10,6 +10,7 @@ import type {
 export type IssueGroupBy = 'none' | IssueBoardGroupBy
 
 export type IssueSearchParams = {
+  github?: 'linked' | 'not-linked' | 'open' | 'closed'
   q?: string
   project?: string
   status?: string

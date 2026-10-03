@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 79 tools', async () => {
+  it('builds server with instructions and registers all 89 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(82)
+    expect(toolsRes.tools.length).toBe(89)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
       'acceptance_criteria_create',
       'acceptance_criteria_delete',
@@ -53,6 +53,13 @@ describe('server', () => {
       'custom_records_list',
       'cycle_get',
       'cycles_list',
+      'github_issue_get',
+      'github_issue_link',
+      'github_issue_preview',
+      'github_issue_publish',
+      'github_issue_refresh',
+      'github_issue_unlink',
+      'github_issue_update',
       'implementation_brief_context',
       'implementation_briefs_create',
       'implementation_briefs_delete',
@@ -134,6 +141,8 @@ describe('server', () => {
     const toolMap = new Map(toolsRes.tools.map((tool) => [tool.name, tool]))
 
     const readOnlyTools = [
+      'github_issue_preview',
+      'github_issue_get',
       'workspace_get',
       'projects_list',
       'project_get',
@@ -195,7 +204,7 @@ describe('server', () => {
         true
       )
       expect(tool?.annotations?.openWorldHint, `${name} openWorldHint`).toBe(
-        false
+        name.startsWith('github_')
       )
     }
 
@@ -271,6 +280,16 @@ describe('server', () => {
       )
     }
 
+    for (const name of [
+      'github_issue_publish',
+      'github_issue_link',
+      'github_issue_refresh',
+      'github_issue_update',
+      'github_issue_unlink',
+    ]) {
+      expect(toolMap.get(name)?.annotations?.readOnlyHint).toBe(false)
+      expect(toolMap.get(name)?.annotations?.openWorldHint).toBe(true)
+    }
     await client.close()
     await server.close()
   })
@@ -286,8 +305,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(82)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(82)
+    expect(toolsRes.tools.length).toBe(89)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(89)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

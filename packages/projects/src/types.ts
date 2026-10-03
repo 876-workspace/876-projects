@@ -1,3 +1,4 @@
+import { externalTrackingReferenceSchema } from './types/external-work-item'
 import type { ServiceCredential } from '@876/core/service-auth/client'
 import { z } from 'zod'
 import {
@@ -476,6 +477,7 @@ export const projectSchema = z.object({
 export type Project = z.infer<typeof projectSchema>
 
 export const issueSchema = z.object({
+  externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   object: z.literal('projects.issue'),
   id: z.string(),
   tenantId: z.string(),
@@ -1078,6 +1080,7 @@ export interface AddProjectMemberInput {
 }
 
 export interface ListIssuesQuery {
+  github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
@@ -3696,6 +3699,7 @@ export const implementationContextSchema = z.object({
     canComplete: z.boolean(),
     blockers: z.array(completionBlockerSchema).optional(),
   }),
+  externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   markdown: z.string(),
 })
 export type ImplementationContext = z.infer<typeof implementationContextSchema>
@@ -3725,6 +3729,7 @@ export const implementationHandoffSchema = z.object({
   decisions: z.array(implementationDecisionSchema),
   criteria: z.array(acceptanceCriterionSchema),
   checks: z.array(verificationCheckSchema),
+  externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   markdown: z.string(),
 })
 export type ImplementationHandoff = z.infer<typeof implementationHandoffSchema>

@@ -1,3 +1,7 @@
+import {
+  formatExternalTracking,
+  type ExternalTrackingReference,
+} from './external-work-items'
 import type { Comment, DevelopmentLink, Issue } from './contracts'
 
 export type AgentBriefAttachment = {
@@ -18,6 +22,7 @@ export type AgentBriefInput = {
   parentIssue?: Issue | null
   subIssues?: readonly Issue[]
   links?: readonly AgentBriefLink[]
+  externalWorkItems?: readonly ExternalTrackingReference[]
   developmentLinks?: readonly DevelopmentLink[]
   attachments?: readonly AgentBriefAttachment[]
   projectName?: string | null
@@ -172,6 +177,8 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     sections.pop()
   }
 
+  const tracking = formatExternalTracking(input.externalWorkItems ?? [])
+  if (tracking) sections.push('', tracking)
   sections.push(
     '',
     '---',

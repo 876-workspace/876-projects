@@ -1,3 +1,4 @@
+import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import {
   IssueDetailBody,
   IssueDetailHeader,
@@ -131,6 +132,7 @@ export async function IssueDetailData({
       .filter((state) => state.category === 'completed')
       .map((state) => state.key),
     appOrigin,
+    externalWorkItems: issue.externalWorkItems,
   })
 
   return (
@@ -230,6 +232,23 @@ export async function IssueDetailData({
         </div>
         <aside className="space-y-6">
           <IssueMetaRail {...detailProps} />
+          <Suspense
+            fallback={
+              <p className="text-muted-foreground text-sm">
+                Loading external tracking…
+              </p>
+            }
+          >
+            <ExternalTrackingData
+              orgId={orgId}
+              issueRef={issue.identifier}
+              projectId={issue.projectId}
+              title={issue.title}
+              canEdit={canEdit}
+              internalCategory={issue.state?.category}
+              internalTypeKey={issue.typeKey}
+            />
+          </Suspense>
           <Suspense
             fallback={
               <div className="text-muted-foreground text-sm">

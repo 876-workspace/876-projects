@@ -434,6 +434,91 @@ export const PROJECTS_ERRORS = {
     message: 'The import payload could not be parsed.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/external-work-item-not-found': {
+    message: 'The external work item relationship could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/github-installation-missing': {
+    message:
+      'A workspace administrator must register this GitHub App installation before connecting repositories.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-not-configured': {
+    message: 'GitHub App integration is not configured.',
+    httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/github-repository-not-connected': {
+    message: 'Connect an authorized GitHub repository first.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-repository-selection-required': {
+    message: 'Select an associated repository explicitly.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-repository-unauthorized': {
+    message: 'The installation cannot access this repository.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-permission-required': {
+    message: 'The GitHub installation needs Issues access for this operation.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-issue-not-found': {
+    message: 'The GitHub issue is unavailable or does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/github-type-mapping-required': {
+    message:
+      'Select a formal Bug, Feature or Task type or configure a mapping.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-publication-disabled': {
+    message: 'GitHub publication is disabled for this project.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/github-sensitive-content': {
+    message: 'Sensitive work cannot be published through normal GitHub issues.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-formal-document-required': {
+    message: 'Provide reviewed formal issue content before publication.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/github-possible-duplicates': {
+    message:
+      'Review possible duplicate issues and link existing work or explicitly continue.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-external-issue-already-linked': {
+    message: 'This GitHub issue is already mapped to another work item.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-publication-pending': {
+    message:
+      'A publication is active or its remote outcome is uncertain. Retry recovery; do not create another issue.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-publication-conflict': {
+    message:
+      'GitHub content changed. Review current content before an explicit overwrite.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/github-unavailable': {
+    message: 'GitHub is temporarily unavailable. Retry the operation.',
+    httpStatus: 502 as HttpStatusCode,
+  },
+  'projects/github-rate-limited': {
+    message: 'GitHub rate limit reached. Retry after its limit resets.',
+    httpStatus: 429 as HttpStatusCode,
+  },
+  'projects/github-invalid-response': {
+    message: 'GitHub returned an unexpected response.',
+    httpStatus: 502 as HttpStatusCode,
+  },
+  'projects/github-validation-failed': {
+    message: 'GitHub rejected the requested issue metadata.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/internal-error': {
     message: 'Something went wrong. Please try again.',
     httpStatus: 500 as HttpStatusCode,

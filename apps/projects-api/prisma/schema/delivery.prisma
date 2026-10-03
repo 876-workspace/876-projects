@@ -12,6 +12,10 @@ model Repository {
   projectLinks     ProjectRepository[]
   developmentLinks WorkItemDevelopmentLink[]
 
+  externalWorkItems ExternalWorkItemLink[]
+  externalPublications ExternalPublication[]
+  githubConnection GitHubRepositoryConnection?
+
   @@index([tenantId, name])
   @@map("projects_repositories")
 }

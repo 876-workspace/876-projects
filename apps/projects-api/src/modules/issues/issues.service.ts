@@ -44,7 +44,10 @@ export type IssueMutationContext = {
   causationDepth?: number
 }
 
-function mutationActor(context: IssueMutationContext | undefined, fallback: string | null): string | null {
+function mutationActor(
+  context: IssueMutationContext | undefined,
+  fallback: string | null
+): string | null {
   return context?.automationRuleId
     ? `automation:${context.automationRuleId}`
     : fallback
@@ -61,12 +64,10 @@ function issueLayoutIncoming(
 ): layouts.LayoutFieldInput {
   const incoming: layouts.LayoutFieldInput = {}
   if (body.title !== undefined) incoming.title = body.title
-  if (body.description !== undefined)
-    incoming.description = body.description
+  if (body.description !== undefined) incoming.description = body.description
   if (body.status !== undefined) incoming.state = body.status
   if (body.priority !== undefined) incoming.priority = body.priority
-  if (body.assigneeUserId !== undefined)
-    incoming.assignee = body.assigneeUserId
+  if (body.assigneeUserId !== undefined) incoming.assignee = body.assigneeUserId
   if (body.dueDate !== undefined) incoming.dueDate = body.dueDate
   if (body.plannedStartDate !== undefined)
     incoming.startDate = body.plannedStartDate
@@ -220,6 +221,7 @@ export async function list(
     project: query.project,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
+    github: query.github,
     status,
     priority,
     assignee: query.assignee,
@@ -241,6 +243,7 @@ export async function list(
     project: query.project,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
+    github: query.github,
     status,
     priority,
     assignee: query.assignee,
@@ -698,8 +701,7 @@ export async function update(
     startDate: unixOrNull(existing.plannedStartDate),
     estimate: existing.estimate,
     labels:
-      layoutEnrichment.get(existing.id)?.labels?.map((label) => label.id) ??
-      [],
+      layoutEnrichment.get(existing.id)?.labels?.map((label) => label.id) ?? [],
     phase: existing.milestoneId,
     taskList: existing.taskListId ?? null,
     ...storedCustomFields,
@@ -1060,7 +1062,12 @@ export async function listDueSoon(
   toSeconds: number
 ): Promise<
   ServiceResult<
-    Array<{ id: string; projectId: string; status: string; dueDate: number | null }>
+    Array<{
+      id: string
+      projectId: string
+      status: string
+      dueDate: number | null
+    }>
   >
 > {
   const tenantResolution = await resolveTenant(organizationId)

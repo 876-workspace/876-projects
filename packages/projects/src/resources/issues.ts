@@ -18,6 +18,7 @@ function root(organizationId: string) {
 function toQueryString(params?: ListIssuesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
+  if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
   if (params.status) {
     const val = Array.isArray(params.status)
@@ -59,10 +60,7 @@ function toQueryString(params?: ListIssuesQuery): string {
 
 export function createIssuesResource(runtime: Runtime) {
   return {
-    list(
-      organizationId: string,
-      query: ListIssuesQuery & RequestOptions = {}
-    ) {
+    list(organizationId: string, query: ListIssuesQuery & RequestOptions = {}) {
       return request(
         runtime,
         {

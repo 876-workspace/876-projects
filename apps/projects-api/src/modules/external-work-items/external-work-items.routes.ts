@@ -1,0 +1,45 @@
+import { Router } from 'express'
+import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { externalWorkItemsOpenApi } from './external-work-items.docs.js'
+import * as controller from './external-work-items.controller.js'
+
+export function createExternalWorkItemsRouter() {
+  const router = Router({ mergeParams: true })
+  const read = requireInternalKeyOrSession({
+    module: 'issues',
+    permission: 'issues.view',
+  })
+  const write = requireInternalKeyOrSession({
+    module: 'issues',
+    permission: 'issues.edit',
+  })
+  router.get('/github/openapi', read, (_req, res) =>
+    res.json(externalWorkItemsOpenApi)
+  )
+  router.put(
+    '/github/installation',
+    requireInternalKey,
+    controller.registerInstallation
+  )
+  router.get('/issues/:issueRef/external-work-items', read, controller.list)
+  router.post('/issues/:issueRef/github/preview', read, controller.preview)
+  router.post('/issues/:issueRef/github/publish', write, controller.publish)
+  router.post('/issues/:issueRef/github/link', write, controller.link)
+  router.get('/issues/:issueRef/github/:id', read, controller.get)
+  router.post('/issues/:issueRef/github/:id/refresh', write, controller.refresh)
+  router.patch('/issues/:issueRef/github/:id', write, controller.update)
+  router.delete('/issues/:issueRef/github/:id', write, controller.unlink)
+  router.get('/projects/:projectId/github', read, controller.getConfig)
+  router.put(
+    '/projects/:projectId/github',
+    requireInternalKey,
+    controller.saveConfig
+  )
+  router.put(
+    '/repositories/:repositoryId/github',
+    requireInternalKey,
+    controller.connect
+  )
+  return router
+}

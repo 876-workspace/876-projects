@@ -50,6 +50,14 @@
     "./delivery-catalog": {
       "types": "./src/delivery-catalog.ts",
       "default": "./src/delivery-catalog.ts"
+    },
+    "./formal-issue": {
+      "types": "./src/formal-issue.ts",
+      "default": "./src/formal-issue.ts"
+    },
+    "./external-work-items": {
+      "types": "./src/external-work-items.ts",
+      "default": "./src/external-work-items.ts"
     }
   },
   "scripts": {

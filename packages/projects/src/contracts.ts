@@ -1,3 +1,4 @@
+export * from './types/external-work-item'
 export * from './delivery-provenance-types'
 export {
   deletedSchema,

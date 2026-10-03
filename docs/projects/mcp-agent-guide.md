@@ -110,3 +110,65 @@ env_vars = [
 ]
 default_tools_approval_mode = "writes"
 ```
+
+## Selective formal GitHub publication
+
+Every meaningful implementation change must remain tracked in 876 Projects.
+GitHub Issues are a selected formal repository-facing subset, never a required
+Delivery stage. Not every Projects work item should have a GitHub issue.
+
+A formal GitHub issue represents independently meaningful repository work that
+another developer can understand months later without implementation history.
+Ask whether it describes a durable problem, capability, or substantial technical
+objective; whether someone would search the Issues tab for it; whether it stands
+alone outside a run; and whether discussion is useful beyond this session.
+Use explicit reasons, never a numerical worthiness score.
+
+Use Bug for a meaningful defect in existing behavior, Feature for a meaningful
+new capability, and Task for a substantial engineering or operational objective.
+An internal type alone does not imply publication. Tiny fixes, typos, lint,
+formatting, imports, generated updates, small tests/refactors, incidental indexes,
+routine dependency updates, implementation steps, briefs, agent assignments,
+verification follow-ups and internal orchestration normally remain 876-only.
+Only promote initiative children with standalone formal value.
+
+Default publication policy is `suggest`: recommend separately from creation.
+`manual` requires explicit user action; `disabled` prevents publication;
+`automatic` is opt-in and must never be enabled globally by default. Do not
+bulk-publish historical work. Search existing open and closed GitHub issues
+before creation and prefer linking the same work over duplicating it.
+
+GitHub describes WHAT, WHY, expected behavior, scope and completion criteria.
+Projects Delivery owns HOW, order, files, agents, plans, decisions, briefs,
+reports, execution provenance, test commands and verification evidence. Never
+copy a complete Projects description or implementation plan blindly. Publish
+only reviewed formal content and appropriate requirement-level criteria; keep
+security-sensitive work, credentials and private customer/incident data internal.
+
+Use a reviewed preview before publication unless publication content was already
+explicitly approved. Discover actual repositories and types; never invent IDs or
+issue numbers. Use explicit mappings for custom internal types, labels and fields.
+Repository selection comes from configured associations, never from a title.
+
+GitHub open/closed state is an independent external snapshot. Closing GitHub does
+not complete a Projects issue or run; Projects completion does not automatically
+close GitHub. Do not close/reopen remotely without a request or an intentional
+linked-PR workflow. Unlink removes only the relationship. External work items,
+development links and Delivery remain separate concepts.
+
+For a PR targeting the default branch that fully resolves a linked formal issue,
+use `Fixes #243` (or `Fixes owner/repository#243`). Partial/intermediate PRs use
+`Refs #243`. Reference multiple formal issues intentionally. Continue recording
+PRs as Projects development links; an internal issue does not imply a GitHub
+closing reference.
+
+The durable hierarchy is Projects work/Delivery records; gitignored
+`.876/delivery/` execution scratch; temporary `docs/delivery/<feature>/` PR
+review projections; durable `docs/architecture/**`; selected formal GitHub
+Issues; and actual implementation review in GitHub PRs. `plans/**` is a
+read-only historical archive, not a destination for new planning.
+
+The formal domain standard is available at `@876/projects/formal-issue`.
+The Projects MCP tool catalog includes the GitHub publication and relationship
+tools described above; use those tools instead of bypassing Projects policy with
+raw GitHub API calls.

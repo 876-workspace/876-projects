@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:delivery-db": "vitest run --config vitest.delivery-db.config.ts",
     "lint": "eslint src",
-    "generate": "node scripts/prisma-generate.mjs"
+    "generate": "node scripts/prisma-generate.mjs",
+    "test:github-db": "vitest run --config vitest.github-db.config.ts"
   },
   "dependencies": {
     "@876/billing": "workspace:*",

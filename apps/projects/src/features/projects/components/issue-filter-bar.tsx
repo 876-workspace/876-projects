@@ -49,7 +49,8 @@ export const ORDER_LABELS: Record<string, string> = {
   manual: 'Manual',
 }
 
-type FilterParam = 'project' | 'priority' | 'assignee' | 'label' | 'order' | 'group'
+type FilterParam =
+  'github' | 'project' | 'priority' | 'assignee' | 'label' | 'order' | 'group'
 
 type Chip = { key: string; label: string; href: string }
 
@@ -109,6 +110,12 @@ export function IssueFilterBar({
   }
 
   const chips: Chip[] = []
+  if (values.github)
+    chips.push({
+      key: 'github',
+      label: `GitHub: ${values.github}`,
+      href: hrefWithout('github'),
+    })
   if (values.project) {
     const projectName =
       projects.find((project) => project.id === values.project)?.name ??
@@ -164,8 +171,10 @@ export function IssueFilterBar({
     })
   }
 
-  const triggerLabel = chips.length > 0 ? `Filters · ${chips.length}` : 'Filters'
+  const triggerLabel =
+    chips.length > 0 ? `Filters · ${chips.length}` : 'Filters'
   const current = {
+    github: values.github ?? '',
     project: values.project ?? '',
     priority: values.priority ?? '',
     assignee: values.assignee ?? '',
@@ -280,6 +289,17 @@ function FilterFields({
 }) {
   return (
     <div className="grid gap-3">
+      <FilterSelect
+        label="GitHub"
+        value={current.github}
+        onChange={(value) => onSelect('github', value)}
+      >
+        <option value="">All work items</option>
+        <option value="linked">Linked</option>
+        <option value="not-linked">Not linked</option>
+        <option value="open">Open</option>
+        <option value="closed">Closed</option>
+      </FilterSelect>
       <FilterSelect
         label="Project"
         value={current.project}

@@ -8,6 +8,8 @@ export const ENTITY_PREFIXES = {
   label: 'lbl_',
   capture: 'cap_',
   developmentLink: 'devl_',
+  externalWorkItem: 'extwi_',
+  externalPublication: 'extpub_',
   comment: 'cmt_',
   issueEvent: 'isev_',
   workItemType: 'wit_',

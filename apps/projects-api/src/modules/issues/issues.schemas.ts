@@ -32,6 +32,7 @@ export const issueOrderSchema = z.enum([
 
 export const listIssuesQuerySchema = z
   .strictObject({
+    github: z.enum(['linked', 'not-linked', 'open', 'closed']).optional(),
     project: z.string().trim().min(1).optional(),
     milestoneId: z.string().trim().min(1).optional(),
     typeKey: z.string().trim().min(1).optional(),
