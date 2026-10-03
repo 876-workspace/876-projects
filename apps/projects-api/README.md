@@ -87,3 +87,16 @@ names. It verifies concurrent sequence assignment, identical submission retries,
 legacy preservation, latest-final projection and tenant isolation against real
 PostgreSQL, plus conflicting execution transitions and timestamp writes. The
 test container and its data are disposable.
+
+## Formal GitHub issue tracking
+
+The `external-work-items` module owns selective GitHub publication, durable retry
+reservations, external snapshots and signed inbound issue webhooks. Provider calls
+remain in `src/providers/github-issues.ts`; credentials never reach the typed client.
+See [architecture and setup](../../docs/architecture/projects-formal-github-issues.md)
+for App installation registration, environment secrets, policy and API ownership.
+
+Run `pnpm --filter @876/projects-api test:github-db` against the guarded isolated
+loopback database for concurrency and atomicity coverage. For migrations set both
+`PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` explicitly: migration
+commands use the latter. Never rely on a runtime-only override to select a test DB.

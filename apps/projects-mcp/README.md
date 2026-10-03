@@ -19,12 +19,12 @@ For AI agent protocols, reading/writing guidelines, and system prompt snippets, 
 
 Set these variables in `apps/projects-mcp/.env` or in the MCP client definition:
 
-| Variable                   | Required | Purpose                                                                                                         |
-| -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`). |
-| `PROJECTS_INTERNAL_KEY`    | Yes      | Operator secret sent in the `x-internal-key` header.                                                            |
-| `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                             |
-| `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                       |
+| Variable                   | Required | Purpose                                                                                                                       |
+| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
+| `PROJECTS_INTERNAL_KEY`    | Yes      | Operator secret sent in the `x-internal-key` header.                                                                          |
+| `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
+| `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
 | `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
 
 Startup fails with exit code 1 if any required variable is missing. The target organization must already have a provisioned tenant (`POST /v1/tenants/ensure`).
@@ -63,25 +63,25 @@ therefore silently override this default for every MCP client you launch.
 
 ## Available Tools
 
-| Tool                   | Annotations              | Purpose                                                                                    |
-| ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| `workspace_get`        | `readOnly`, `idempotent` | Retrieve tenant details and projects with open-issue counts.                               |
-| `projects_list`        | `readOnly`, `idempotent` | List and filter projects by status, lead, query, or archive status.                        |
-| `project_get`          | `readOnly`, `idempotent` | Retrieve details for a project by ID or key.                                               |
-| `project_create`       | mutable                  | Create a new project.                                                                      |
-| `project_update`       | mutable, `destructive`   | Update or clear project metadata, status, health, dates, lead, or defaults.                |
-| `issues_list`          | `readOnly`, `idempotent` | List and filter issues by project, status, priority, assignee, label, or update timestamp. |
-| `issue_get`            | `readOnly`, `idempotent` | Retrieve full issue details, description, and comments.                                    |
-| `issue_create`         | mutable                  | Create a new issue in a project or Triage.                                                 |
-| `issue_update`         | mutable, `destructive`   | Update, replace, or clear issue fields, assignments, labels, and work structure.           |
-| `issue_comment`        | mutable                  | Add a comment to an issue.                                                                 |
-| `issue_comments`       | `readOnly`, `idempotent` | Read an issue's comment thread oldest first.                                               |
-| `issue_events`         | `readOnly`, `idempotent` | Retrieve chronological lifecycle and audit events for an issue.                            |
-| `labels_list`          | `readOnly`, `idempotent` | List all configured labels in the workspace.                                               |
-| `label_create`         | mutable                  | Create a new issue label.                                                                  |
-| `work_item_types_list` | `readOnly`, `idempotent` | List active work item types before assigning a type to an issue.                           |
-| `workflow_states_list` | `readOnly`, `idempotent` | List active workflow states before assigning a state to an issue.                          |
-| `milestones_list`      | `readOnly`, `idempotent` | List a project's milestones, optionally filtered by status.                                |
+| Tool                     | Annotations              | Purpose                                                                                    |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------ |
+| `workspace_get`          | `readOnly`, `idempotent` | Retrieve tenant details and projects with open-issue counts.                               |
+| `projects_list`          | `readOnly`, `idempotent` | List and filter projects by status, lead, query, or archive status.                        |
+| `project_get`            | `readOnly`, `idempotent` | Retrieve details for a project by ID or key.                                               |
+| `project_create`         | mutable                  | Create a new project.                                                                      |
+| `project_update`         | mutable, `destructive`   | Update or clear project metadata, status, health, dates, lead, or defaults.                |
+| `issues_list`            | `readOnly`, `idempotent` | List and filter issues by project, status, priority, assignee, label, or update timestamp. |
+| `issue_get`              | `readOnly`, `idempotent` | Retrieve full issue details, description, and comments.                                    |
+| `issue_create`           | mutable                  | Create a new issue in a project or Triage.                                                 |
+| `issue_update`           | mutable, `destructive`   | Update, replace, or clear issue fields, assignments, labels, and work structure.           |
+| `issue_comment`          | mutable                  | Add a comment to an issue.                                                                 |
+| `issue_comments`         | `readOnly`, `idempotent` | Read an issue's comment thread oldest first.                                               |
+| `issue_events`           | `readOnly`, `idempotent` | Retrieve chronological lifecycle and audit events for an issue.                            |
+| `labels_list`            | `readOnly`, `idempotent` | List all configured labels in the workspace.                                               |
+| `label_create`           | mutable                  | Create a new issue label.                                                                  |
+| `work_item_types_list`   | `readOnly`, `idempotent` | List active work item types before assigning a type to an issue.                           |
+| `workflow_states_list`   | `readOnly`, `idempotent` | List active workflow states before assigning a state to an issue.                          |
+| `milestones_list`        | `readOnly`, `idempotent` | List a project's milestones, optionally filtered by status.                                |
 | `phases_list`            | `readOnly`, `idempotent` | List project phases (milestones), optionally filtered by project and status.               |
 | `phase_get`              | `readOnly`, `idempotent` | Retrieve one project phase by ID.                                                          |
 | `cycles_list`            | `readOnly`, `idempotent` | List cycles, optionally filtered by project and status.                                    |
@@ -144,3 +144,28 @@ default_tools_approval_mode = "writes"
 ## Work structure discovery
 
 Use `work_item_types_list` and `workflow_states_list` before creating or updating an issue so its type and state keys are valid. For a project's milestones, call `milestones_list` with its ID, for example `{ "projectId": "prj_console", "status": "open" }`.
+
+## Formal GitHub tracking
+
+Projects is the authoritative internal tracker. GitHub is a selective formal
+publication layer for standalone bugs, features and significant tasks. Tiny
+fixes and Delivery execution details remain internal. See
+[the agent guide](../../docs/projects/mcp-agent-guide.md#selective-formal-github-publication).
+The formal renderer lives at `@876/projects/formal-issue`; publication API and
+MCP tools are implemented in the Projects external-work-items modules described
+below.
+
+## GitHub issue integration
+
+The seven Projects-aware tools are `github_issue_preview`, `github_issue_publish`,
+`github_issue_link`, `github_issue_get`, `github_issue_refresh`,
+`github_issue_update`, and `github_issue_unlink`. Preview/get are read-only; all
+other operations require `projects:write`, including local snapshot refresh.
+Publication requires an existing work item and reviewed structured formal content.
+Possible duplicates require conscious acknowledgement; uncertain creation retries
+recover the original publication rather than creating another issue. Updates need
+the current hash from get and explicit approval to overwrite direct GitHub edits.
+GitHub state, bodies and discussions never own internal Delivery state.
+
+Configure workspace App installations and project repository/type mappings before
+use. See [integration architecture](../../docs/architecture/projects-formal-github-issues.md).
