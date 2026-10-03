@@ -16,7 +16,11 @@ import {
 } from '@876/projects/agent-brief'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
-import { getTimeOperatorClient, toTimeContext, unixToDateOnly } from './time-client'
+import {
+  getTimeOperatorClient,
+  toTimeContext,
+  unixToDateOnly,
+} from './time-client'
 import {
   formatAcceptanceCriterion,
   formatAcceptanceCriterionList,
@@ -27,6 +31,8 @@ import {
   formatCustomModuleList,
   formatCustomRecord,
   formatAgentExecution,
+  formatAgentExecutionReport,
+  formatAgentExecutionReportList,
   formatCustomRecordList,
   formatCycle,
   formatCycleList,
@@ -141,7 +147,10 @@ import {
   implementationDecisionsUpdateSchema,
   agentExecutionCreateSchema,
   agentExecutionUpdateSchema,
+  agentExecutionReportGetSchema,
   agentExecutionReportSchema,
+  agentExecutionReportSubmitSchema,
+  agentExecutionReportsListSchema,
   verificationCheckCreateSchema,
   verificationCheckUpdateSchema,
   acceptanceCriteriaListSchema,
@@ -1222,7 +1231,8 @@ export async function handleTimeEntriesList(
         const trimmed = value.trim()
         if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed
         const parsedDate = Date.parse(trimmed)
-        if (!Number.isNaN(parsedDate)) return new Date(parsedDate).toISOString().slice(0, 10)
+        if (!Number.isNaN(parsedDate))
+          return new Date(parsedDate).toISOString().slice(0, 10)
         const asNumber = Number(trimmed)
         if (Number.isSafeInteger(asNumber)) return unixToDateOnly(asNumber)
         return undefined
@@ -1230,9 +1240,15 @@ export async function handleTimeEntriesList(
       return undefined
     }
     const timeResult = await timeClient.entries.list(config.organizationId, {
-      ...(parsed.data.userId !== undefined ? { workerId: parsed.data.userId } : {}),
-      ...(toDateOnly(parsed.data.from) ? { from: toDateOnly(parsed.data.from) as string } : {}),
-      ...(toDateOnly(parsed.data.to) ? { to: toDateOnly(parsed.data.to) as string } : {}),
+      ...(parsed.data.userId !== undefined
+        ? { workerId: parsed.data.userId }
+        : {}),
+      ...(toDateOnly(parsed.data.from)
+        ? { from: toDateOnly(parsed.data.from) as string }
+        : {}),
+      ...(toDateOnly(parsed.data.to)
+        ? { to: toDateOnly(parsed.data.to) as string }
+        : {}),
       ...context,
       ...(parsed.data.approvalStatus !== undefined
         ? { approvalStatus: parsed.data.approvalStatus }
@@ -1241,10 +1257,14 @@ export async function handleTimeEntriesList(
     if (timeResult.error !== null) return toolError(timeResult.error)
     const lines = timeResult.data.data.map((entry) => {
       const contextId = entry.contextId ?? entry.parentContextId ?? ''
-      const duration = entry.durationMinutes !== null ? ` ${entry.durationMinutes}m` : ''
+      const duration =
+        entry.durationMinutes !== null ? ` ${entry.durationMinutes}m` : ''
       return `${entry.id.padEnd(16)} @${entry.workerId.padEnd(16)} ${contextId}${duration}  ${entry.workDate}`
     })
-    const text = lines.length === 0 ? '0 time entries found.' : `${lines.length} time entries:\n${lines.join('\n')}`
+    const text =
+      lines.length === 0
+        ? '0 time entries found.'
+        : `${lines.length} time entries:\n${lines.join('\n')}`
     return toolSuccess(text, { timeEntries: timeResult.data.data })
   }
 
@@ -2267,6 +2287,62 @@ export async function handleAgentExecutionReport(
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatAgentExecution(result.data), {
     execution: result.data,
+  })
+}
+
+export async function handleAgentExecutionReportsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionReportsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.reports.list(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecutionReportList(result.data), {
+    reports: result.data.data,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleAgentExecutionReportGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionReportGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.reports.retrieve(
+    config.organizationId,
+    parsed.data.report
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecutionReport(result.data), {
+    report: result.data,
+  })
+}
+
+export async function handleAgentExecutionReportSubmit(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = agentExecutionReportSubmitSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { execution, ...input } = parsed.data
+  const created = await client.delivery.executions.reports.create(
+    config.organizationId,
+    execution,
+    input
+  )
+  if (created.error !== null) return toolError(created.error)
+  return toolSuccess(formatAgentExecutionReport(created.data), {
+    report: created.data,
   })
 }
 

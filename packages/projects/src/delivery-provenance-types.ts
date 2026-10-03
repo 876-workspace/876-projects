@@ -1,0 +1,379 @@
+import { z } from 'zod'
+
+import {
+  executionRoleSchema,
+  executionStatusSchema,
+  reportOutcomeSchema,
+  runStatusSchema,
+  runStrategySchema,
+  stepStatusSchema,
+  type ExecutionRole,
+  type ReportOutcome,
+} from './delivery-enums'
+import { createListSchema } from './list-schema'
+
+export const EXECUTION_REPORT_KINDS = [
+  'orchestration',
+  'implementation',
+  'review',
+  'research',
+  'verification',
+  'investigation',
+  'handoff',
+  'general',
+] as const
+export const executionReportKindSchema = z.enum(EXECUTION_REPORT_KINDS)
+export type ExecutionReportKind = z.infer<typeof executionReportKindSchema>
+export const EXECUTION_REPORT_STATUSES = [
+  'partial',
+  'final',
+  'superseded',
+] as const
+export const executionReportStatusSchema = z.enum(EXECUTION_REPORT_STATUSES)
+export type ExecutionReportStatus = z.infer<typeof executionReportStatusSchema>
+
+export const agentExecutionReportSchema = z.object({
+  object: z.literal('projects.agent-execution-report'),
+  id: z.string(),
+  tenantId: z.string(),
+  executionId: z.string(),
+  sequence: z.number().int().positive(),
+  kind: executionReportKindSchema,
+  status: executionReportStatusSchema,
+  outcome: reportOutcomeSchema.nullable(),
+  title: z.string(),
+  summary: z.string(),
+  bodyMarkdown: z.string(),
+  sourceRef: z.string().nullable(),
+  supersedesReportId: z.string().nullable(),
+  submittedAt: z.number(),
+  finalizedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AgentExecutionReport = z.infer<typeof agentExecutionReportSchema>
+export const agentExecutionReportListSchema = createListSchema(
+  agentExecutionReportSchema
+)
+export type AgentExecutionReportList = z.infer<
+  typeof agentExecutionReportListSchema
+>
+
+export const agentExecutionReportSummarySchema = agentExecutionReportSchema
+  .omit({ bodyMarkdown: true })
+  .extend({
+    modelKey: z.string().nullable(),
+    rawModelIdentifier: z.string().nullable(),
+    modelProviderKey: z.string().nullable(),
+    harnessKey: z.string().nullable(),
+    routeKey: z.string().nullable(),
+    role: executionRoleSchema,
+    issueId: z.string(),
+    issueIdentifier: z.string(),
+    projectId: z.string(),
+    projectKey: z.string(),
+    runId: z.string(),
+    runNumber: z.number().int().positive(),
+  })
+export type AgentExecutionReportSummary = z.infer<
+  typeof agentExecutionReportSummarySchema
+>
+export const agentExecutionReportSummaryListSchema = createListSchema(
+  agentExecutionReportSummarySchema
+)
+export type AgentExecutionReportSummaryList = z.infer<
+  typeof agentExecutionReportSummaryListSchema
+>
+
+export interface CreateAgentExecutionReportInput {
+  kind?: ExecutionReportKind
+  title?: string
+  summary?: string
+  bodyMarkdown: string
+  status?: 'partial' | 'final'
+  outcome?: ReportOutcome | null
+  sourceRef?: string | null
+  supersedesReportId?: string | null
+}
+export interface FinalizeAgentExecutionReportInput {
+  outcome: ReportOutcome
+  title?: string
+  summary?: string
+  bodyMarkdown?: string
+}
+export interface ListAgentExecutionReportsQuery {
+  projectId?: string
+  issueId?: string
+  runId?: string
+  executionId?: string
+  kind?: ExecutionReportKind | ExecutionReportKind[]
+  role?: ExecutionRole | ExecutionRole[]
+  modelKey?: string | string[]
+  modelProviderKey?: string | string[]
+  harnessKey?: string | string[]
+  routeKey?: string | string[]
+  status?: ExecutionReportStatus | ExecutionReportStatus[]
+  outcome?: ReportOutcome | ReportOutcome[]
+  submittedFrom?: number
+  submittedTo?: number
+  q?: string
+  limit?: number
+  startingAfter?: string
+}
+
+export const DELIVERY_EVENT_ACTOR_TYPES = [
+  'user',
+  'execution',
+  'system',
+] as const
+export const deliveryEventActorTypeSchema = z.enum(DELIVERY_EVENT_ACTOR_TYPES)
+export type DeliveryEventActorType = z.infer<
+  typeof deliveryEventActorTypeSchema
+>
+export const DELIVERY_EVENT_SUBJECT_TYPES = [
+  'run',
+  'step',
+  'brief',
+  'execution',
+  'report',
+  'decision',
+  'verification',
+  'development-link',
+] as const
+export const deliveryEventSubjectTypeSchema = z.enum(
+  DELIVERY_EVENT_SUBJECT_TYPES
+)
+export type DeliveryEventSubjectType = z.infer<
+  typeof deliveryEventSubjectTypeSchema
+>
+export const DELIVERY_EVENT_TYPES = [
+  'run.created',
+  'run.status-changed',
+  'run.completed',
+  'run.failed',
+  'step.created',
+  'step.status-changed',
+  'brief.created',
+  'brief.dispatched',
+  'execution.created',
+  'execution.started',
+  'execution.completed',
+  'execution.failed',
+  'execution.canceled',
+  'execution.quota-exhausted',
+  'execution.killed',
+  'execution.accepted',
+  'report.submitted',
+  'report.finalized',
+  'report.superseded',
+  'decision.created',
+  'decision.accepted',
+  'decision.rejected',
+  'decision.superseded',
+  'verification.created',
+  'verification.passed',
+  'verification.failed',
+  'verification.skipped',
+  'development-link.created',
+] as const
+export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
+export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>
+export const deliveryEventSchema = z.object({
+  object: z.literal('projects.delivery-event'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  issueId: z.string(),
+  runId: z.string(),
+  subjectType: deliveryEventSubjectTypeSchema,
+  subjectId: z.string(),
+  stepId: z.string().nullable(),
+  briefId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  reportId: z.string().nullable(),
+  eventType: deliveryEventTypeSchema,
+  actorType: deliveryEventActorTypeSchema,
+  actorUserId: z.string().nullable(),
+  actorExecutionId: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()).nullable(),
+  occurredAt: z.number(),
+  createdAt: z.number(),
+})
+export type DeliveryEvent = z.infer<typeof deliveryEventSchema>
+export const deliveryEventListSchema = createListSchema(deliveryEventSchema)
+export type DeliveryEventList = z.infer<typeof deliveryEventListSchema>
+
+export const activeExecutionSummarySchema = z.object({
+  id: z.string(),
+  role: executionRoleSchema,
+  status: executionStatusSchema,
+  modelKey: z.string().nullable(),
+  rawModelIdentifier: z.string().nullable(),
+  harnessKey: z.string().nullable(),
+  routeKey: z.string().nullable(),
+  startedAt: z.number().nullable(),
+  lastActivityAt: z.number(),
+  reportStatus: executionReportStatusSchema.nullable(),
+})
+export type ActiveExecutionSummary = z.infer<
+  typeof activeExecutionSummarySchema
+>
+export const activeDeliveryWorkSchema = z.object({
+  object: z.literal('projects.active-delivery-work'),
+  issue: z.object({
+    id: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+    status: z.string(),
+    assigneeUserId: z.string().nullable(),
+  }),
+  project: z.object({ id: z.string(), key: z.string(), name: z.string() }),
+  run: z
+    .object({
+      id: z.string(),
+      number: z.number().int().positive(),
+      title: z.string(),
+      status: runStatusSchema,
+      strategy: runStrategySchema,
+      startedAt: z.number().nullable(),
+    })
+    .nullable(),
+  currentStep: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      title: z.string(),
+      status: stepStatusSchema,
+    })
+    .nullable(),
+  orchestrator: activeExecutionSummarySchema.nullable(),
+  activeExecutions: z.array(activeExecutionSummarySchema),
+  branch: z.string().nullable(),
+  latestActivity: z.object({
+    type: deliveryEventTypeSchema.nullable(),
+    at: z.number(),
+  }),
+  blocked: z.boolean(),
+})
+export type ActiveDeliveryWork = z.infer<typeof activeDeliveryWorkSchema>
+export const activeDeliveryWorkListSchema = createListSchema(
+  activeDeliveryWorkSchema
+)
+export type ActiveDeliveryWorkList = z.infer<
+  typeof activeDeliveryWorkListSchema
+>
+export interface ListActiveDeliveryWorkQuery {
+  projectId?: string
+  assigneeUserId?: string
+  limit?: number
+  startingAfter?: string
+}
+
+const count = z.number().int().nonnegative()
+export const aiDeliveryOverviewSchema = z.object({
+  object: z.literal('projects.ai-delivery-overview'),
+  period: z.object({ from: z.number(), to: z.number() }),
+  totals: z.object({
+    runs: count,
+    orchestratedRuns: count,
+    executions: count,
+    completedExecutions: count,
+    failedExecutions: count,
+    reports: count,
+    finalReports: count,
+    executionsMissingFinalReport: count,
+    verificationPassed: count,
+    verificationFailed: count,
+    distinctProjects: count,
+    distinctIssues: count,
+  }),
+})
+export type AiDeliveryOverview = z.infer<typeof aiDeliveryOverviewSchema>
+export const aiDeliveryUsageRowSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  executions: count,
+  orchestrator: count,
+  implementer: count,
+  reviewer: count,
+  researcher: count,
+  verifier: count,
+  completed: count,
+  failed: count,
+  finalReports: count,
+  averageDurationMs: z.number().nonnegative().nullable(),
+  distinctRuns: count,
+  distinctIssues: count,
+})
+export type AiDeliveryUsageRow = z.infer<typeof aiDeliveryUsageRowSchema>
+export const aiDeliveryUsageReportSchema = z.object({
+  object: z.literal('projects.ai-delivery-usage-report'),
+  dimension: z.enum(['model', 'provider', 'harness', 'route']),
+  from: z.number(),
+  to: z.number(),
+  rows: z.array(aiDeliveryUsageRowSchema),
+})
+export type AiDeliveryUsageReport = z.infer<typeof aiDeliveryUsageReportSchema>
+export const aiOrchestrationReportSchema = z.object({
+  object: z.literal('projects.ai-orchestration-report'),
+  from: z.number(),
+  to: z.number(),
+  totals: z.object({
+    executions: count,
+    runs: count,
+    childExecutions: count,
+    averageChildrenPerOrchestrator: z.number().nonnegative(),
+  }),
+  models: z.array(aiDeliveryUsageRowSchema),
+  harnesses: z.array(aiDeliveryUsageRowSchema),
+})
+export type AiOrchestrationReport = z.infer<typeof aiOrchestrationReportSchema>
+export const aiDeliveryRetryRowSchema = z.object({
+  modelKey: z.string().nullable(),
+  harnessKey: z.string().nullable(),
+  executions: count,
+  retryExecutions: count,
+  quotaExhausted: count,
+  failed: count,
+  killed: count,
+})
+export type AiDeliveryRetryRow = z.infer<typeof aiDeliveryRetryRowSchema>
+export const aiDeliveryRetryReportSchema = z.object({
+  object: z.literal('projects.ai-delivery-retry-report'),
+  from: z.number(),
+  to: z.number(),
+  rows: z.array(aiDeliveryRetryRowSchema),
+})
+export type AiDeliveryRetryReport = z.infer<typeof aiDeliveryRetryReportSchema>
+
+export const aiDeliveryOutcomeRowSchema = z.object({
+  modelKey: z.string().nullable(),
+  harnessKey: z.string().nullable(),
+  routeKey: z.string().nullable(),
+  role: executionRoleSchema,
+  status: executionStatusSchema.nullable(),
+  outcome: reportOutcomeSchema.nullable(),
+  accepted: z.boolean(),
+  count,
+})
+export const aiDeliveryOutcomeReportSchema = z.object({
+  object: z.literal('projects.ai-delivery-outcome-report'),
+  from: z.number(),
+  to: z.number(),
+  executions: z.array(aiDeliveryOutcomeRowSchema),
+  reports: z.array(aiDeliveryOutcomeRowSchema),
+})
+export type AiDeliveryOutcomeReport = z.infer<
+  typeof aiDeliveryOutcomeReportSchema
+>
+
+export const completionBlockerSchema = z.object({
+  kind: z.enum(['checks', 'criteria', 'executions', 'reports', 'orchestrator']),
+  ids: z.array(z.string()),
+})
+export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
+
+export type AcceptAgentExecutionInput = {
+  acceptedByUserId?: string | null
+  acceptedByExecutionId?: string | null
+}

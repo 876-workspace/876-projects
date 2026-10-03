@@ -21,8 +21,38 @@ describe('reports resource', () => {
 
   beforeEach(() => requestMock.mockReset())
 
+  it('exposes each AI aggregate with tenant, period and project filters', async () => {
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
+    const operations = {
+      overview: resource.aiDelivery.overview,
+      outcomes: resource.aiDelivery.outcomes,
+      orchestration: resource.aiDelivery.orchestration,
+      retries: resource.aiDelivery.retries,
+      'usage/model': resource.aiDelivery.usage.model,
+      'usage/provider': resource.aiDelivery.usage.provider,
+      'usage/harness': resource.aiDelivery.usage.harness,
+      'usage/route': resource.aiDelivery.usage.route,
+    }
+    for (const [name, operation] of Object.entries(operations)) {
+      await operation('org 1', { from: 100, to: 200, projectId: 'project' })
+      expect(requestMock).toHaveBeenLastCalledWith(
+        expect.anything(),
+        {
+          method: 'GET',
+          path: `/v1/organizations/org%201/reports/ai-delivery/${name}?from=100&to=200&projectId=project`,
+          signal: undefined,
+        },
+        expect.anything()
+      )
+    }
+  })
+
   it('fetches the work report with period and project filters', async () => {
-    const resource = createReportsResource(buildRuntime({ credential: testCredential().credential }))
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
     await resource.work('org 1', {
       projectId: 'prj_1',
       from: 1000,
@@ -40,11 +70,14 @@ describe('reports resource', () => {
   })
 
   it('fetches the work report as CSV text through fetch', async () => {
-    const fetchMock = vi.fn(async () =>
-      new Response('section,key,label,count\r\n', { status: 200 })
+    const fetchMock = vi.fn(
+      async () => new Response('section,key,label,count\r\n', { status: 200 })
     )
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential, fetch: fetchMock })
+      buildRuntime({
+        credential: testCredential().credential,
+        fetch: fetchMock,
+      })
     )
     const result = await resource.work('org 1', {
       from: 1000,
@@ -63,7 +96,9 @@ describe('reports resource', () => {
   })
 
   it('fetches the health report', async () => {
-    const resource = createReportsResource(buildRuntime({ credential: testCredential().credential }))
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
     await resource.health('org 1')
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -77,7 +112,9 @@ describe('reports resource', () => {
   })
 
   it('fetches the time report with grouping and filters', async () => {
-    const resource = createReportsResource(buildRuntime({ credential: testCredential().credential }))
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
     await resource.time('org 1', {
       groupBy: 'user',
       from: 1000,
@@ -96,7 +133,9 @@ describe('reports resource', () => {
   })
 
   it('fetches the budget variance report', async () => {
-    const resource = createReportsResource(buildRuntime({ credential: testCredential().credential }))
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
     await resource.budgetVariance('org 1', { from: 1000, to: 2000 })
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -110,7 +149,9 @@ describe('reports resource', () => {
   })
 
   it('fetches the workload report', async () => {
-    const resource = createReportsResource(buildRuntime({ credential: testCredential().credential }))
+    const resource = createReportsResource(
+      buildRuntime({ credential: testCredential().credential })
+    )
     await resource.workload('org 1', { from: 1000, to: 2000 })
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -135,7 +176,10 @@ describe('reports resource', () => {
         )
     )
     const resource = createReportsResource(
-      buildRuntime({ credential: testCredential().credential, fetch: fetchMock })
+      buildRuntime({
+        credential: testCredential().credential,
+        fetch: fetchMock,
+      })
     )
     const result = await resource.health('org 1', { format: 'csv' })
     expect(result).toEqual({
@@ -180,7 +224,12 @@ describe('reports resource', () => {
         groupBy: 'project',
         period: { from: 1000, to: 2000 },
         data: [
-          { key: 'prj_1', label: 'Alpha', billableMinutes: 60, nonBillableMinutes: 30 },
+          {
+            key: 'prj_1',
+            label: 'Alpha',
+            billableMinutes: 60,
+            nonBillableMinutes: 30,
+          },
         ],
       }).success
     ).toBe(true)

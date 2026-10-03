@@ -276,13 +276,20 @@ vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../../finance/finance.repository.js', () => financeRepo)
 vi.mock('../reports.repository.js', () => repository)
-vi.mock('@876/billing/service', () => ({ create876BillingServiceClient: vi.fn() }))
+vi.mock('@876/billing/service', () => ({
+  create876BillingServiceClient: vi.fn(),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
   '../../custom-fields/project-custom-fields.repository.js',
   () => projectCustomFieldsRepo
 )
+const aiRepository = vi.hoisted(() => ({
+  retrieveAiUsage: vi.fn(),
+  retrieveAiOverview: vi.fn(),
+}))
+vi.mock('../reports.ai-repository.js', () => aiRepository)
 const service = await import('../reports.service.js')
 
 const NOW = 1788000000
@@ -391,7 +398,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   issueSequence = 0
   entrySequence = 0
@@ -677,7 +686,9 @@ describe('health report', () => {
 
   it('reports off-track when the budget is consumed past 100%', async () => {
     repository.listReportProjects.mockResolvedValue([projectRow()])
-    repository.listReportIssues.mockResolvedValue([issueRow({ status: 'todo' })])
+    repository.listReportIssues.mockResolvedValue([
+      issueRow({ status: 'todo' }),
+    ])
     repository.listReportBudgets.mockResolvedValue([
       budgetRow({ amountMinor: 10000, thresholdPercent: 80 }),
     ])
@@ -693,7 +704,9 @@ describe('health report', () => {
 
   it('reports at-risk when spend passes the budget threshold', async () => {
     repository.listReportProjects.mockResolvedValue([projectRow()])
-    repository.listReportIssues.mockResolvedValue([issueRow({ status: 'todo' })])
+    repository.listReportIssues.mockResolvedValue([
+      issueRow({ status: 'todo' }),
+    ])
     repository.listReportBudgets.mockResolvedValue([
       budgetRow({ amountMinor: 10000, thresholdPercent: 80 }),
     ])
@@ -719,7 +732,9 @@ describe('health report', () => {
     ])
     repository.listReportIssues.mockResolvedValue([])
     const result = await service.getHealthReport('org_rep_1')
-    expect(result.data?.data?.map((row) => row.projectId)).toEqual(['prj_alpha'])
+    expect(result.data?.data?.map((row) => row.projectId)).toEqual([
+      'prj_alpha',
+    ])
   })
 
   it('excludes soft-deleted issues from health counts', async () => {
@@ -746,7 +761,11 @@ describe('time report', () => {
     ])
     repository.listReportTimeEntries.mockResolvedValue([
       entryRow({ projectId: 'prj_alpha', durationMinutes: 60, billable: true }),
-      entryRow({ projectId: 'prj_alpha', durationMinutes: 30, billable: false }),
+      entryRow({
+        projectId: 'prj_alpha',
+        durationMinutes: 30,
+        billable: false,
+      }),
       entryRow({ projectId: 'prj_beta', durationMinutes: 15, billable: true }),
     ])
     const result = await service.getTimeReport('org_rep_1', {
@@ -758,8 +777,18 @@ describe('time report', () => {
     expect(result.data?.object).toBe('projects.time-report')
     expect(result.data?.groupBy).toBe('project')
     expect(result.data?.data).toEqual([
-      { key: 'prj_alpha', label: 'Alpha', billableMinutes: 60, nonBillableMinutes: 30 },
-      { key: 'prj_beta', label: 'Beta', billableMinutes: 15, nonBillableMinutes: 0 },
+      {
+        key: 'prj_alpha',
+        label: 'Alpha',
+        billableMinutes: 60,
+        nonBillableMinutes: 30,
+      },
+      {
+        key: 'prj_beta',
+        label: 'Beta',
+        billableMinutes: 15,
+        nonBillableMinutes: 0,
+      },
     ])
   })
 
@@ -775,8 +804,18 @@ describe('time report', () => {
       to: 1788100000,
     })
     expect(result.data?.data).toEqual([
-      { key: 'usr_1', label: 'usr_1', billableMinutes: 75, nonBillableMinutes: 0 },
-      { key: 'usr_2', label: 'usr_2', billableMinutes: 0, nonBillableMinutes: 45 },
+      {
+        key: 'usr_1',
+        label: 'usr_1',
+        billableMinutes: 75,
+        nonBillableMinutes: 0,
+      },
+      {
+        key: 'usr_2',
+        label: 'usr_2',
+        billableMinutes: 0,
+        nonBillableMinutes: 45,
+      },
     ])
   })
 
@@ -794,8 +833,18 @@ describe('time report', () => {
       to: 1788100000,
     })
     expect(result.data?.data).toEqual([
-      { key: 'iss_a', label: 'ALPHA-7', billableMinutes: 60, nonBillableMinutes: 0 },
-      { key: 'unassigned', label: 'unassigned', billableMinutes: 0, nonBillableMinutes: 20 },
+      {
+        key: 'iss_a',
+        label: 'ALPHA-7',
+        billableMinutes: 60,
+        nonBillableMinutes: 0,
+      },
+      {
+        key: 'unassigned',
+        label: 'unassigned',
+        billableMinutes: 0,
+        nonBillableMinutes: 20,
+      },
     ])
   })
 
@@ -809,14 +858,23 @@ describe('time report', () => {
       to: 1788100000,
     })
     expect(result.data?.data).toEqual([
-      { key: 'usr_1', label: 'usr_1', billableMinutes: 0, nonBillableMinutes: 0 },
+      {
+        key: 'usr_1',
+        label: 'usr_1',
+        billableMinutes: 0,
+        nonBillableMinutes: 0,
+      },
     ])
   })
 
   it('excludes soft-deleted entries', async () => {
     repository.listReportTimeEntries.mockResolvedValue([
       entryRow({ userId: 'usr_1', durationMinutes: 60 }),
-      entryRow({ userId: 'usr_1', durationMinutes: 60, deletedAt: BigInt(NOW - 5) }),
+      entryRow({
+        userId: 'usr_1',
+        durationMinutes: 60,
+        deletedAt: BigInt(NOW - 5),
+      }),
     ])
     const result = await service.getTimeReport('org_rep_1', {
       groupBy: 'user',
@@ -824,7 +882,12 @@ describe('time report', () => {
       to: 1788100000,
     })
     expect(result.data?.data).toEqual([
-      { key: 'usr_1', label: 'usr_1', billableMinutes: 60, nonBillableMinutes: 0 },
+      {
+        key: 'usr_1',
+        label: 'usr_1',
+        billableMinutes: 60,
+        nonBillableMinutes: 0,
+      },
     ])
   })
 
@@ -1083,19 +1146,21 @@ describe('workload report', () => {
 describe('member capacity', () => {
   it('creates capacity for a user', async () => {
     repository.listCapacities.mockResolvedValue([])
-    repository.createCapacity.mockImplementation(async (params: Record<string, unknown>) => ({
-      id: params.id,
-      tenantId: params.tenantId,
-      userId: params.userId,
-      minutesPerWeek: params.minutesPerWeek,
-      effectiveFrom: params.effectiveFrom,
-      effectiveTo: params.effectiveTo ?? null,
-      deletedAt: null,
-      deletedBy: null,
-      deletionReason: null,
-      createdAt: params.createdAt,
-      updatedAt: params.updatedAt,
-    }))
+    repository.createCapacity.mockImplementation(
+      async (params: Record<string, unknown>) => ({
+        id: params.id,
+        tenantId: params.tenantId,
+        userId: params.userId,
+        minutesPerWeek: params.minutesPerWeek,
+        effectiveFrom: params.effectiveFrom,
+        effectiveTo: params.effectiveTo ?? null,
+        deletedAt: null,
+        deletedBy: null,
+        deletionReason: null,
+        createdAt: params.createdAt,
+        updatedAt: params.updatedAt,
+      })
+    )
     const result = await service.createCapacity('org_rep_1', {
       userId: 'usr_1',
       minutesPerWeek: 2400,
@@ -1132,13 +1197,18 @@ describe('member capacity', () => {
 
   it('allows adjacent ranges that only touch at the boundary', async () => {
     repository.listCapacities.mockResolvedValue([
-      capacityRow({ effectiveFrom: 1787800000n, effectiveTo: BigInt(1787900000) }),
+      capacityRow({
+        effectiveFrom: 1787800000n,
+        effectiveTo: BigInt(1787900000),
+      }),
     ])
-    repository.createCapacity.mockImplementation(async (params: Record<string, unknown>) => ({
-      ...capacityRow(),
-      ...params,
-      effectiveTo: params.effectiveTo ?? null,
-    }))
+    repository.createCapacity.mockImplementation(
+      async (params: Record<string, unknown>) => ({
+        ...capacityRow(),
+        ...params,
+        effectiveTo: params.effectiveTo ?? null,
+      })
+    )
     const result = await service.createCapacity('org_rep_1', {
       userId: 'usr_1',
       minutesPerWeek: 1200,
@@ -1159,11 +1229,13 @@ describe('member capacity', () => {
           }),
         ].filter((row) => !filter.userId || row.userId === filter.userId)
     )
-    repository.createCapacity.mockImplementation(async (params: Record<string, unknown>) => ({
-      ...capacityRow(),
-      ...params,
-      effectiveTo: params.effectiveTo ?? null,
-    }))
+    repository.createCapacity.mockImplementation(
+      async (params: Record<string, unknown>) => ({
+        ...capacityRow(),
+        ...params,
+        effectiveTo: params.effectiveTo ?? null,
+      })
+    )
     const result = await service.createCapacity('org_rep_1', {
       userId: 'usr_1',
       minutesPerWeek: 1200,
@@ -1269,5 +1341,47 @@ describe('member capacity', () => {
     expect(repository.listCapacities).toHaveBeenCalledWith(tenant.id, {
       userId: 'usr_1',
     })
+  })
+})
+
+describe('AI report service', () => {
+  it('does not aggregate for missing tenant or invalid period', async () => {
+    tenantsRepo.retrieveByOrganization.mockResolvedValue(null)
+    const missing = await service.getAiOverview('missing', {
+      from: 100,
+      to: 200,
+    })
+    expect(missing.error?.code).toBe('projects/tenant-not-found')
+    expect(aiRepository.retrieveAiOverview).not.toHaveBeenCalled()
+    const invalid = await service.getAiOverview('org_rep_1', {
+      from: 200,
+      to: 100,
+    })
+    expect(invalid.error?.code).toBe('projects/invalid-period')
+  })
+  it('resolves catalog display without changing unknown historical keys', async () => {
+    aiRepository.retrieveAiUsage.mockResolvedValue([
+      { key: 'codex-cli', label: 'codex-cli', executions: 1 },
+      { key: 'retired-harness', label: 'retired-harness', executions: 2 },
+    ])
+    const result = await service.getAiUsage(
+      'org_rep_1',
+      { from: 100, to: 200 },
+      'harness'
+    )
+    expect(aiRepository.retrieveAiUsage).toHaveBeenCalledWith(
+      tenant.id,
+      { from: 100, to: 200 },
+      'harness'
+    )
+    expect(result.data?.rows[0]?.label).not.toBe('codex-cli')
+    expect(result.data?.rows[1]?.label).toBe('retired-harness')
+  })
+  it('propagates aggregate failures instead of presenting zero counts', async () => {
+    const failure = new Error('Aggregate unavailable')
+    aiRepository.retrieveAiOverview.mockRejectedValue(failure)
+    await expect(
+      service.getAiOverview('org_rep_1', { from: 100, to: 200 })
+    ).rejects.toBe(failure)
   })
 })

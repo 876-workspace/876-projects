@@ -71,9 +71,11 @@ export const ENTITY_PREFIXES = {
   implementationDependency: 'impdep_',
   implementationDecision: 'impdec_',
   agentExecution: 'agex_',
+  agentExecutionReport: 'agexrpt_',
+  deliveryEvent: 'delevt_',
   verificationCheck: 'verchk_',
   acceptanceCriterion: 'acccrt_',
-  organizationModule: 'orgmod_', 
+  organizationModule: 'orgmod_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

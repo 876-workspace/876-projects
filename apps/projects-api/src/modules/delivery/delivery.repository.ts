@@ -1,5 +1,8 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { deliveryEventData } from './delivery.event-repository.js'
+import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import type { RunCompletionState } from './delivery.completion.js'
 import type {
   AcceptanceCriterionRow,
   AgentExecutionRow,
@@ -189,7 +192,9 @@ export async function createNumberedRun(params: {
 }
 
 export async function updateRun(
+  tenantId: string,
   id: string,
+  expectedStatus: string,
   params: {
     title?: string
     status?: string
@@ -201,12 +206,104 @@ export async function updateRun(
     completedAt?: bigint | null
     updatedAt: bigint
   }
-): Promise<ImplementationRunRow> {
-  const row = await prisma.implementationRun.update({
-    where: { id },
-    data: params,
+): Promise<ImplementationRunRow | null> {
+  return withRunTransaction(tenantId, id, async (tx, run) => {
+    if (run.status !== expectedStatus || isTerminalRunStatus(run.status))
+      return null
+    return tx.implementationRun.update({
+      where: { tenantId, id },
+      data: params,
+    })
   })
-  return row as ImplementationRunRow
+}
+
+// Repository-only transaction primitive. Services receive domain operations,
+// never a Prisma client. Evidence writes serialize with run completion here.
+export async function withRunTransaction<T>(
+  tenantId: string,
+  runId: string,
+  operation: (
+    tx: Prisma.TransactionClient,
+    run: ImplementationRunRow
+  ) => Promise<T>
+): Promise<T | null> {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id FROM projects_implementation_runs
+      WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE
+    `)
+    if (!locked.length) return null
+    const run = await tx.implementationRun.findFirst({
+      where: { tenantId, id: runId },
+    })
+    if (!run) return null
+    return operation(tx, run)
+  })
+}
+
+export function listCompletionReportsByRun(tenantId: string, runId: string) {
+  return prisma.agentExecutionReport.findMany({
+    where: { tenantId, execution: { tenantId, runId } },
+    select: { executionId: true, kind: true, status: true },
+  })
+}
+
+export function withRunCompletionWrite<T>(
+  tenantId: string,
+  runId: string,
+  operation: (store: {
+    run: ImplementationRunRow
+    state(): Promise<RunCompletionState>
+    complete(timestamp: bigint): Promise<ImplementationRunRow>
+  }) => Promise<T>
+) {
+  return withRunTransaction(tenantId, runId, async (tx, run) =>
+    operation({
+      run,
+      state: async () => {
+        await tx.$queryRaw(Prisma.sql`
+          SELECT id FROM projects_issues
+          WHERE tenant_id = ${tenantId} AND id = ${run.issueId} FOR SHARE
+        `)
+        const [checks, criteria, executions, reports] = await Promise.all([
+          tx.verificationCheck.findMany({
+            where: { tenantId, runId },
+            orderBy: { id: 'asc' },
+            select: { id: true, status: true },
+          }),
+          tx.issueAcceptanceCriterion.findMany({
+            where: { tenantId, issueId: run.issueId },
+            orderBy: { id: 'asc' },
+            select: { id: true, status: true },
+          }),
+          tx.agentExecution.findMany({
+            where: { tenantId, runId },
+            orderBy: { id: 'asc' },
+            select: {
+              id: true,
+              status: true,
+              role: true,
+              parentExecutionId: true,
+            },
+          }),
+          tx.agentExecutionReport.findMany({
+            where: { tenantId, execution: { tenantId, runId } },
+            select: { executionId: true, kind: true, status: true },
+          }),
+        ])
+        return { run, checks, criteria, executions, reports }
+      },
+      complete: (timestamp) =>
+        tx.implementationRun.update({
+          where: { id: runId, tenantId },
+          data: {
+            status: 'completed',
+            completedAt: timestamp,
+            updatedAt: timestamp,
+          },
+        }),
+    })
+  )
 }
 
 export async function listStepsByRun(
@@ -461,6 +558,16 @@ export async function retrieveExecution(
   return row as AgentExecutionRow | null
 }
 
+export async function retrieveExecutionBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<AgentExecutionRow | null> {
+  const row = await prisma.agentExecution.findFirst({
+    where: { tenantId, sourceRef },
+  })
+  return row as AgentExecutionRow | null
+}
+
 export async function createExecution(params: {
   id: string
   tenantId: string
@@ -468,7 +575,10 @@ export async function createExecution(params: {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  sourceRef: string | null
   role: string
+  modelProviderKey?: string | null
+  gatewayProviderKey?: string | null
   harnessKey: string | null
   harnessVersion: string | null
   routeKey: string | null
@@ -481,36 +591,201 @@ export async function createExecution(params: {
   startedAt: bigint | null
   createdAt: bigint
   updatedAt: bigint
-}): Promise<AgentExecutionRow> {
-  const row = await prisma.agentExecution.create({ data: params })
-  return row as AgentExecutionRow
+  event?: {
+    id: string
+    eventType: string
+    actorType: string
+    actorUserId?: string | null
+    actorExecutionId?: string | null
+    metadata?: Prisma.InputJsonObject | null
+    occurredAt: bigint
+  } | null
+}): Promise<AgentExecutionRow | null> {
+  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+    const { event, ...data } = params
+    const row = await tx.agentExecution.create({ data })
+    if (event) {
+      const { id, ...draft } = event
+      await tx.deliveryEvent.create({
+        data: {
+          ...deliveryEventData(
+            params.tenantId,
+            run.projectId,
+            run.issueId,
+            params.runId,
+            id,
+            {
+              ...draft,
+              subjectType: 'execution',
+              subjectId: row.id,
+              stepId: data.stepId,
+              briefId: data.briefId,
+              executionId: row.id,
+            }
+          ),
+          metadata: draft.metadata ?? undefined,
+        },
+      })
+    }
+    return row
+  })
 }
 
-export async function updateExecution(
+export type ExecutionUpdate = {
+  status?: string
+  harnessVersion?: string | null
+  routeKey?: string | null
+  rawProfile?: string | null
+  rawModelIdentifier?: string | null
+  rawReasoningEffort?: string | null
+  startedAt?: bigint | null
+  finishedAt?: bigint | null
+  exitCode?: number | null
+  terminationReason?: string | null
+  reportMarkdown?: string | null
+  reportSummary?: string | null
+  reportOutcome?: string | null
+  updatedAt: bigint
+}
+
+export async function updateExecutionIfStatus(
+  tenantId: string,
   id: string,
-  params: {
-    status?: string
-    harnessVersion?: string | null
-    routeKey?: string | null
-    rawProfile?: string | null
-    rawModelIdentifier?: string | null
-    rawReasoningEffort?: string | null
-    startedAt?: bigint | null
-    finishedAt?: bigint | null
-    exitCode?: number | null
-    terminationReason?: string | null
-    reportMarkdown?: string | null
-    reportSummary?: string | null
-    reportOutcome?: string | null
-    accepted?: boolean
-    updatedAt: bigint
-  }
-): Promise<AgentExecutionRow> {
-  const row = await prisma.agentExecution.update({
-    where: { id },
-    data: params,
+  expectedStatus: string,
+  params: ExecutionUpdate,
+  event?: {
+    id: string
+    eventType: string
+    actorType: string
+    actorUserId?: string | null
+    actorExecutionId?: string | null
+    metadata?: Prisma.InputJsonObject | null
+    occurredAt: bigint
+  } | null
+): Promise<AgentExecutionRow | null> {
+  const execution = await prisma.agentExecution.findFirst({
+    where: { tenantId, id },
+    select: { runId: true, stepId: true, briefId: true },
   })
-  return row as AgentExecutionRow
+  if (!execution) return null
+  return withRunTransaction(tenantId, execution.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+    const rows = await tx.agentExecution.updateManyAndReturn({
+      where: {
+        tenantId,
+        id,
+        status: expectedStatus,
+        ...(params.startedAt !== undefined ? { startedAt: null } : {}),
+        ...(params.finishedAt !== undefined ? { finishedAt: null } : {}),
+      },
+      data: params,
+    })
+    const row = rows[0] ?? null
+    if (row && event) {
+      const { id: eventId, ...draft } = event
+      await tx.deliveryEvent.create({
+        data: {
+          ...deliveryEventData(
+            tenantId,
+            run.projectId,
+            run.issueId,
+            execution.runId,
+            eventId,
+            {
+              ...draft,
+              subjectType: 'execution',
+              subjectId: row.id,
+              stepId: execution.stepId,
+              briefId: execution.briefId,
+              executionId: row.id,
+            }
+          ),
+          metadata: draft.metadata ?? undefined,
+        },
+      })
+    }
+    return row
+  })
+}
+
+export function withExecutionAcceptanceWrite<T>(
+  tenantId: string,
+  runId: string,
+  executionId: string,
+  operation: (store: {
+    run: ImplementationRunRow
+    execution: AgentExecutionRow
+    recordEvent(event: {
+      id: string
+      eventType: string
+      actorType: string
+      actorUserId?: string | null
+      actorExecutionId?: string | null
+      metadata?: Prisma.InputJsonObject | null
+      occurredAt: bigint
+    }): Promise<void>
+    actor(id: string): Promise<AgentExecutionRow | null>
+    accept(data: {
+      acceptedAt: bigint
+      acceptedByUserId: string | null
+      acceptedByExecutionId: string | null
+      updatedAt: bigint
+    }): Promise<AgentExecutionRow>
+  }) => Promise<T>
+) {
+  return withRunTransaction(tenantId, runId, async (tx, run) => {
+    const execution = await tx.agentExecution.findFirst({
+      where: { tenantId, runId, id: executionId },
+    })
+    if (!execution) return null
+    return operation({
+      run,
+      execution,
+      recordEvent: async (event) => {
+        const { id: eventId, ...draft } = event
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              tenantId,
+              run.projectId,
+              run.issueId,
+              runId,
+              eventId,
+              {
+                ...draft,
+                subjectType: 'execution',
+                subjectId: execution.id,
+                stepId: execution.stepId,
+                briefId: execution.briefId,
+                executionId: execution.id,
+              }
+            ),
+            metadata: draft.metadata ?? undefined,
+          },
+        })
+      },
+      actor: (id) =>
+        tx.agentExecution.findFirst({ where: { tenantId, runId, id } }),
+      accept: async (data) => {
+        const row = await tx.agentExecution.update({
+          where: { tenantId, id: executionId, runId },
+          data: { ...data, accepted: true },
+        })
+        if (execution.briefId)
+          await tx.implementationBrief.updateMany({
+            where: {
+              tenantId,
+              runId,
+              id: execution.briefId,
+              status: { not: 'completed' },
+            },
+            data: { status: 'completed', updatedAt: data.updatedAt },
+          })
+        return row
+      },
+    })
+  })
 }
 
 export async function listChecksByRun(
@@ -554,12 +829,15 @@ export async function createCheck(params: {
   verifiedAt: bigint | null
   createdAt: bigint
   updatedAt: bigint
-}): Promise<VerificationCheckRow> {
-  const row = await prisma.verificationCheck.create({ data: params })
-  return row as VerificationCheckRow
+}): Promise<VerificationCheckRow | null> {
+  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+    return tx.verificationCheck.create({ data: params })
+  })
 }
 
 export async function updateCheck(
+  tenantId: string,
   id: string,
   params: {
     name?: string
@@ -573,17 +851,24 @@ export async function updateCheck(
     verifiedAt?: bigint | null
     updatedAt: bigint
   }
-): Promise<VerificationCheckRow> {
-  const { summary, command, ...rest } = params
-  const row = await prisma.verificationCheck.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(summary !== undefined ? { summary: summary ?? '' } : {}),
-      ...(command !== undefined ? { command: command ?? '' } : {}),
-    },
+): Promise<VerificationCheckRow | null> {
+  const check = await prisma.verificationCheck.findFirst({
+    where: { tenantId, id },
+    select: { runId: true },
   })
-  return row as VerificationCheckRow
+  if (!check) return null
+  return withRunTransaction(tenantId, check.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+    const { summary, command, ...rest } = params
+    return tx.verificationCheck.update({
+      where: { tenantId, id },
+      data: {
+        ...rest,
+        ...(summary !== undefined ? { summary: summary ?? '' } : {}),
+        ...(command !== undefined ? { command: command ?? '' } : {}),
+      },
+    })
+  })
 }
 
 export async function listCriteriaByIssue(
@@ -616,12 +901,29 @@ export async function createCriterion(params: {
   status: string
   createdAt: bigint
   updatedAt: bigint
-}): Promise<AcceptanceCriterionRow> {
-  const row = await prisma.issueAcceptanceCriterion.create({ data: params })
-  return row as AcceptanceCriterionRow
+}): Promise<AcceptanceCriterionRow | null> {
+  return withIssueCriteriaTransaction(params.tenantId, params.issueId, (tx) =>
+    tx.issueAcceptanceCriterion.create({ data: params })
+  )
+}
+
+async function withIssueCriteriaTransaction<T>(
+  tenantId: string,
+  issueId: string,
+  operation: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T | null> {
+  return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id FROM projects_issues
+      WHERE tenant_id = ${tenantId} AND id = ${issueId} FOR UPDATE
+    `)
+    if (!locked.length) return null
+    return operation(tx)
+  })
 }
 
 export async function updateCriterion(
+  tenantId: string,
   id: string,
   params: {
     description?: string
@@ -632,14 +934,27 @@ export async function updateCriterion(
     verifiedByExecutionId?: string | null
     updatedAt: bigint
   }
-): Promise<AcceptanceCriterionRow> {
-  const row = await prisma.issueAcceptanceCriterion.update({
-    where: { id },
-    data: params,
-  })
-  return row as AcceptanceCriterionRow
+): Promise<AcceptanceCriterionRow | null> {
+  const criterion = await retrieveCriterion(tenantId, id)
+  if (!criterion) return null
+  return withIssueCriteriaTransaction(tenantId, criterion.issueId, (tx) =>
+    tx.issueAcceptanceCriterion.update({
+      where: { tenantId, id },
+      data: params,
+    })
+  )
 }
 
-export async function deleteCriterion(id: string): Promise<void> {
-  await prisma.issueAcceptanceCriterion.delete({ where: { id } })
+export async function deleteCriterion(
+  tenantId: string,
+  id: string
+): Promise<boolean> {
+  const criterion = await retrieveCriterion(tenantId, id)
+  if (!criterion) return false
+  const result = await withIssueCriteriaTransaction(
+    tenantId,
+    criterion.issueId,
+    (tx) => tx.issueAcceptanceCriterion.deleteMany({ where: { tenantId, id } })
+  )
+  return result !== null && result.count > 0
 }

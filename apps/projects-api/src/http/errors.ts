@@ -1,4 +1,5 @@
 import type { HttpStatusCode } from '@876/core'
+import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
   'projects/capture-not-found': {
@@ -68,6 +69,65 @@ export const PROJECTS_ERRORS = {
   'projects/agent-execution-not-found': {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/execution-report-not-found': {
+    message: 'The execution report could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/invalid-execution-transition': {
+    message:
+      'This execution status transition is not allowed. A retry requires a new execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/invalid-run-transition': {
+    message: 'This implementation run status transition is not allowed.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-acceptance-actor-invalid': {
+    message:
+      'The accepting execution must be a different execution in the same run.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-parent-run-mismatch': {
+    message: 'Parent and child executions must belong to the same run.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-parent-cycle': {
+    message: 'Execution parent relationships cannot contain cycles.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-report-final': {
+    message: 'This report is immutable. Submit a new report to supersede it.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-report-outcome-required': {
+    message: 'A new final execution report requires an outcome.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-source-conflict': {
+    message:
+      'This execution source reference is already used by another execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/development-link-run-mismatch': {
+    message:
+      'The implementation run does not belong to the development link issue.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/development-link-execution-mismatch': {
+    message:
+      'The agent execution does not belong to the development link run and issue.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/execution-report-source-conflict': {
+    message:
+      'This report source reference already identifies different content.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-report-supersession-invalid': {
+    message:
+      'A report can only supersede an existing report from the same execution.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/invalid-execution-route': {
     message: 'This route is not available for this harness.',
@@ -574,11 +634,13 @@ export type ProjectsError = {
   httpStatus: HttpStatusCode
   description?: string
   param?: string
+  blockers?: CompletionBlocker[]
 }
 
 export type ErrorOptions = {
   param?: string
   description?: string
+  blockers?: CompletionBlocker[]
 }
 
 export function getError(
@@ -592,6 +654,7 @@ export function getError(
     httpStatus: definition.httpStatus,
     ...(options?.param ? { param: options.param } : {}),
     ...(options?.description ? { description: options.description } : {}),
+    ...(options?.blockers ? { blockers: options.blockers } : {}),
   }
 }
 

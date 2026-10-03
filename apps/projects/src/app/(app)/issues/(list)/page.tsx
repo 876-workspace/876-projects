@@ -8,6 +8,7 @@ import { Suspense } from 'react'
 
 import { IssueFilterBar } from '@/features/projects/components/issue-filter-bar'
 import { IssuesData } from '@/features/projects/components/issues-data'
+import { ActiveNowData } from '@/features/delivery/components/active-now-data'
 import { parseIssueFilters } from '@/features/projects/issue-filters'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -15,7 +16,11 @@ import {
   loadWorkflowStateOptions,
   resolveIssueStatus,
 } from '@/features/projects/workflow-state-options'
-import { requireAppAccess, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import type { IssueSearchParams } from '@/types/issues'
 
@@ -24,15 +29,19 @@ export const metadata: Metadata = { title: 'Issues' }
 type Props = { searchParams: Promise<IssueSearchParams> }
 
 export default async function IssuesPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'issues', permission: 'issues.view' })
+  const access = await requireAppAccess({
+    module: 'issues',
+    permission: 'issues.view',
+  })
   const { orgId } = await requireProjectsContext()
   const filters = parseIssueFilters(await searchParams)
-  const [stateOptions, projectList, labelList, memberResult] = await Promise.all([
-    loadWorkflowStateOptions(orgId),
-    projects.projects.list(orgId, { limit: 100 }),
-    projects.labels.list(orgId),
-    loadMemberLabels(orgId),
-  ])
+  const [stateOptions, projectList, labelList, memberResult] =
+    await Promise.all([
+      loadWorkflowStateOptions(orgId),
+      projects.projects.list(orgId, { limit: 100 }),
+      projects.labels.list(orgId),
+      loadMemberLabels(orgId),
+    ])
   const states = stateOptions.states
   const resolved = resolveIssueStatus(filters.values.status, states)
   const statusOptions = buildIssueStatusOptions(states)
@@ -88,6 +97,15 @@ export default async function IssuesPage({ searchParams }: Props) {
       >
         <IssuesData query={query} groupBy={filters.groupBy} />
       </Suspense>
+      {canAccessModule(access, 'delivery') &&
+      canAccess(access, 'delivery.view') ? (
+        <section aria-label="Active now" className="mt-8 space-y-2">
+          <h2 className="text-base font-semibold">Active now</h2>
+          <Suspense fallback={null}>
+            <ActiveNowData orgId={orgId} limit={5} />
+          </Suspense>
+        </section>
+      ) : null}
     </div>
   )
 }

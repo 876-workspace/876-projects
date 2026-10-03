@@ -1,8 +1,10 @@
 import {
   findDeliveryHarness,
+  findDeliveryModel,
   findDeliveryRoute,
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
+import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -11,6 +13,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   assertRunMutable,
   resolveEnabledTenant,
@@ -24,8 +27,14 @@ import type {
   UpdateCheckBody,
   UpdateExecutionBody,
 } from './delivery.schemas.js'
+import { executionStatusSchema } from './delivery.schemas.js'
+import {
+  canTransitionExecution,
+  executionLifecycleTimestamps,
+} from './delivery.lifecycle.js'
 import {
   serializeAgentExecution,
+  type AgentExecutionRow,
   serializeVerificationCheck,
   type SerializedAgentExecution,
   type SerializedVerificationCheck,
@@ -35,13 +44,53 @@ function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
-const TERMINAL_EXECUTION_STATUSES = new Set([
-  'completed',
-  'failed',
-  'canceled',
-  'quota-exhausted',
-  'killed',
-])
+const EXECUTION_STATUS_EVENTS = {
+  running: 'execution.started',
+  completed: 'execution.completed',
+  failed: 'execution.failed',
+  canceled: 'execution.canceled',
+  'quota-exhausted': 'execution.quota-exhausted',
+  killed: 'execution.killed',
+} as const
+
+function executionTransitionEvent(
+  fromStatus: string,
+  toStatus: string,
+  occurredAt: bigint
+) {
+  if (fromStatus === toStatus) return null
+  const eventType =
+    EXECUTION_STATUS_EVENTS[toStatus as keyof typeof EXECUTION_STATUS_EVENTS]
+  if (!eventType) return null
+  return {
+    id: generateId('deliveryEvent'),
+    eventType,
+    actorType: 'system',
+    metadata: { fromStatus, toStatus },
+    occurredAt,
+  }
+}
+
+export async function validateExecutionParent(
+  tenantId: string,
+  runId: string,
+  executionId: string,
+  parentExecutionId: string | null | undefined
+) {
+  const visited = new Set([executionId])
+  let ancestorId = parentExecutionId
+  while (ancestorId) {
+    if (visited.has(ancestorId))
+      return getError('projects/execution-parent-cycle')
+    visited.add(ancestorId)
+    const ancestor = await repository.retrieveExecution(tenantId, ancestorId)
+    if (!ancestor) return getError('projects/agent-execution-not-found')
+    if (ancestor.runId !== runId)
+      return getError('projects/execution-parent-run-mismatch')
+    ancestorId = ancestor.parentExecutionId
+  }
+  return null
+}
 
 async function resolveScopedStep(
   tenantId: string,
@@ -113,45 +162,113 @@ export async function createExecution(
     body.briefId
   )
   if (briefError !== null) return { data: null, error: briefError }
-  if (body.parentExecutionId !== null && body.parentExecutionId !== undefined) {
-    const parent = await repository.retrieveExecution(
-      tenantId,
-      body.parentExecutionId
-    )
-    if (!parent || parent.runId !== run.data.id)
-      return {
-        data: null,
-        error: getError('projects/agent-execution-not-found'),
-      }
-  }
+  const executionId = generateId('agentExecution')
+  const parentError = await validateExecutionParent(
+    tenantId,
+    run.data.id,
+    executionId,
+    body.parentExecutionId
+  )
+  if (parentError) return { data: null, error: parentError }
   const routeError = invalidExecutionRoute(
     body.harnessKey ?? null,
     body.routeKey ?? null
   )
   if (routeError !== null) return { data: null, error: routeError }
+  if (body.sourceRef) {
+    const existing = await repository.retrieveExecutionBySourceRef(
+      tenantId,
+      body.sourceRef
+    )
+    if (existing) {
+      if (!sameExecutionIntent(existing, run.data.id, body))
+        return {
+          data: null,
+          error: getError('projects/execution-source-conflict'),
+        }
+      return { data: serializeAgentExecution(existing), error: null }
+    }
+  }
   const timestamp = now()
-  const row = await repository.createExecution({
-    id: generateId('agentExecution'),
-    tenantId,
-    runId: run.data.id,
-    stepId: body.stepId ?? null,
-    briefId: body.briefId ?? null,
-    parentExecutionId: body.parentExecutionId ?? null,
-    role: body.role,
-    harnessKey: body.harnessKey ?? null,
-    harnessVersion: body.harnessVersion ?? null,
-    routeKey: body.routeKey ?? null,
-    rawProfile: body.rawProfile ?? null,
-    modelKey: body.modelKey ?? null,
-    rawModelIdentifier: body.rawModelIdentifier ?? null,
-    reasoningEffort: body.reasoningEffort ?? null,
-    rawReasoningEffort: body.rawReasoningEffort ?? null,
-    status: 'queued',
-    startedAt: nullableToDbUnixSeconds(body.startedAt),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  })
+  const creationEvent = {
+    id: generateId('deliveryEvent'),
+    eventType: 'execution.created',
+    actorType: 'system',
+    metadata: { role: body.role },
+    occurredAt: timestamp,
+  }
+  let row: Awaited<ReturnType<typeof repository.createExecution>>
+  try {
+    row = await repository.createExecution({
+      id: executionId,
+      tenantId,
+      runId: run.data.id,
+      stepId: body.stepId ?? null,
+      briefId: body.briefId ?? null,
+      parentExecutionId: body.parentExecutionId ?? null,
+      sourceRef: body.sourceRef ?? null,
+      event: creationEvent,
+      role: body.role,
+      harnessKey: body.harnessKey ?? null,
+      harnessVersion: body.harnessVersion ?? null,
+      routeKey: body.routeKey ?? null,
+      rawProfile: body.rawProfile ?? null,
+      modelKey: body.modelKey ?? null,
+      modelProviderKey: body.modelKey
+        ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
+        : null,
+      gatewayProviderKey: body.routeKey
+        ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
+        : null,
+      rawModelIdentifier: body.rawModelIdentifier ?? null,
+      reasoningEffort: body.reasoningEffort ?? null,
+      rawReasoningEffort: body.rawReasoningEffort ?? null,
+      status: 'queued',
+      startedAt: nullableToDbUnixSeconds(body.startedAt),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+  } catch (error) {
+    if (!body.sourceRef || (error as { code?: unknown }).code !== 'P2002')
+      throw error
+    const raced = await repository.retrieveExecutionBySourceRef(
+      tenantId,
+      body.sourceRef
+    )
+    if (!raced || !sameExecutionIntent(raced, run.data.id, body))
+      return {
+        data: null,
+        error: getError('projects/execution-source-conflict'),
+      }
+    return { data: serializeAgentExecution(raced), error: null }
+  }
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeAgentExecution(row), error: null }
+}
+
+function sameExecutionIntent(
+  execution: AgentExecutionRow,
+  runId: string,
+  body: CreateExecutionBody
+) {
+  const fields = [
+    'stepId',
+    'briefId',
+    'parentExecutionId',
+    'harnessKey',
+    'harnessVersion',
+    'routeKey',
+    'rawProfile',
+    'modelKey',
+    'rawModelIdentifier',
+    'reasoningEffort',
+    'rawReasoningEffort',
+  ] as const
+  return (
+    execution.runId === runId &&
+    execution.role === body.role &&
+    fields.every((field) => execution[field] === (body[field] ?? null))
+  )
 }
 
 export async function retrieveExecution(
@@ -190,8 +307,17 @@ export async function updateExecution(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
-  const terminal =
-    body.status !== undefined && TERMINAL_EXECUTION_STATUSES.has(body.status)
+  const status = body.status ?? executionStatusSchema.parse(existing.status)
+  if (
+    !canTransitionExecution(
+      executionStatusSchema.parse(existing.status),
+      status
+    )
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   const effectiveRouteKey =
     body.routeKey !== undefined ? body.routeKey : existing.routeKey
   const routeError = invalidExecutionRoute(
@@ -199,33 +325,48 @@ export async function updateExecution(
     effectiveRouteKey
   )
   if (routeError !== null) return { data: null, error: routeError }
-  const row = await repository.updateExecution(existing.id, {
-    ...(body.status !== undefined ? { status: body.status } : {}),
-    ...(body.harnessVersion !== undefined
-      ? { harnessVersion: body.harnessVersion }
-      : {}),
-    ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
-    ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
-    ...(body.rawModelIdentifier !== undefined
-      ? { rawModelIdentifier: body.rawModelIdentifier }
-      : {}),
-    ...(body.rawReasoningEffort !== undefined
-      ? { rawReasoningEffort: body.rawReasoningEffort }
-      : {}),
-    ...(body.startedAt !== undefined
-      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
-      : {}),
-    ...(body.finishedAt !== undefined
-      ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
-      : terminal && body.finishedAt === undefined
-        ? { finishedAt: now() }
+  const timestamp = now()
+  const row = await repository.updateExecutionIfStatus(
+    tenantId,
+    existing.id,
+    existing.status,
+    {
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.harnessVersion !== undefined
+        ? { harnessVersion: body.harnessVersion }
         : {}),
-    ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
-    ...(body.terminationReason !== undefined
-      ? { terminationReason: body.terminationReason }
-      : {}),
-    updatedAt: now(),
-  })
+      ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
+      ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
+      ...(body.rawModelIdentifier !== undefined
+        ? { rawModelIdentifier: body.rawModelIdentifier }
+        : {}),
+      ...(body.rawReasoningEffort !== undefined
+        ? { rawReasoningEffort: body.rawReasoningEffort }
+        : {}),
+      ...executionLifecycleTimestamps(
+        existing,
+        {
+          status,
+          startedAt: nullableToDbUnixSeconds(body.startedAt),
+          finishedAt: nullableToDbUnixSeconds(body.finishedAt),
+        },
+        timestamp
+      ),
+      ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
+      ...(body.terminationReason !== undefined
+        ? { terminationReason: body.terminationReason }
+        : {}),
+      updatedAt: timestamp,
+    },
+    body.status !== undefined
+      ? executionTransitionEvent(existing.status, status, timestamp)
+      : null
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   return { data: serializeAgentExecution(row), error: null }
 }
 
@@ -257,29 +398,61 @@ export async function submitExecutionReport(
         : body.reportOutcome === 'partial'
           ? 'running'
           : existing.status)
-  const terminal = TERMINAL_EXECUTION_STATUSES.has(status)
-  const row = await repository.updateExecution(existing.id, {
-    status,
-    ...(body.reportMarkdown !== undefined
-      ? { reportMarkdown: body.reportMarkdown }
-      : {}),
-    ...(body.reportSummary !== undefined
-      ? { reportSummary: body.reportSummary }
-      : {}),
-    ...(body.reportOutcome !== undefined
-      ? { reportOutcome: body.reportOutcome }
-      : {}),
-    ...(terminal && existing.finishedAt === null
-      ? { finishedAt: now() }
-      : {}),
-    updatedAt: now(),
-  })
+  const before = executionStatusSchema.parse(existing.status)
+  // The existing report convenience operation implicitly starts queued work.
+  // Keep that compatibility path while granular status updates remain strict.
+  const implicitStart =
+    before === 'queued' && (status === 'completed' || status === 'failed')
+  if (
+    !canTransitionExecution(
+      implicitStart ? 'running' : before,
+      executionStatusSchema.parse(status)
+    )
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
+  const timestamp = now()
+  const row = await repository.updateExecutionIfStatus(
+    tenantId,
+    existing.id,
+    existing.status,
+    {
+      status,
+      ...(body.reportMarkdown !== undefined
+        ? { reportMarkdown: body.reportMarkdown }
+        : {}),
+      ...(body.reportSummary !== undefined
+        ? { reportSummary: body.reportSummary }
+        : {}),
+      ...(body.reportOutcome !== undefined
+        ? { reportOutcome: body.reportOutcome }
+        : {}),
+      ...executionLifecycleTimestamps(
+        existing,
+        {
+          status,
+          ...(implicitStart ? { startedAt: timestamp } : {}),
+        },
+        timestamp
+      ),
+      updatedAt: timestamp,
+    },
+    executionTransitionEvent(existing.status, status, timestamp)
+  )
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
   return { data: serializeAgentExecution(row), error: null }
 }
 
 export async function acceptExecution(
   organizationId: string,
-  executionId: string
+  executionId: string,
+  actor: AcceptAgentExecutionInput = {}
 ): Promise<ServiceResult<SerializedAgentExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -293,22 +466,53 @@ export async function acceptExecution(
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
-  if (existing.briefId) {
-    const brief = await repository.retrieveBrief(tenantId, existing.briefId)
-    if (brief && brief.runId === run.data.id && brief.status !== 'completed') {
-      await repository.updateBrief(brief.id, {
-        status: 'completed',
-        updatedAt: now(),
+  if (actor.acceptedByUserId && actor.acceptedByExecutionId)
+    return { data: null, error: getError('projects/invalid-request') }
+  const result = await repository.withExecutionAcceptanceWrite(
+    tenantId,
+    run.data.id,
+    executionId,
+    async (store) => {
+      if (store.execution.accepted)
+        return { data: serializeAgentExecution(store.execution), error: null }
+      const immutable = assertRunMutable(store.run)
+      if (immutable) return { data: null, error: immutable }
+      if (actor.acceptedByExecutionId) {
+        const acceptanceActor = await store.actor(actor.acceptedByExecutionId)
+        if (!acceptanceActor || acceptanceActor.id === executionId)
+          return {
+            data: null,
+            error: getError('projects/execution-acceptance-actor-invalid'),
+          }
+      }
+      const timestamp = now()
+      const row = await store.accept({
+        acceptedAt: timestamp,
+        acceptedByUserId: actor.acceptedByUserId ?? null,
+        acceptedByExecutionId: actor.acceptedByExecutionId ?? null,
+        updatedAt: timestamp,
       })
+      await store.recordEvent({
+        id: generateId('deliveryEvent'),
+        eventType: 'execution.accepted',
+        actorType: actor.acceptedByUserId
+          ? 'user'
+          : actor.acceptedByExecutionId
+            ? 'execution'
+            : 'system',
+        actorUserId: actor.acceptedByUserId ?? null,
+        actorExecutionId: actor.acceptedByExecutionId ?? null,
+        occurredAt: timestamp,
+      })
+      return { data: serializeAgentExecution(row), error: null }
     }
-  }
-  const row = await repository.updateExecution(existing.id, {
-    accepted: true,
-    updatedAt: now(),
-  })
-  return { data: serializeAgentExecution(row), error: null }
+  )
+  return (
+    result ?? {
+      data: null,
+      error: getError('projects/agent-execution-not-found'),
+    }
+  )
 }
 
 export async function listChecks(
@@ -390,6 +594,20 @@ export async function createCheck(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.data.projectId,
+    issueId: run.data.issueId,
+    runId: run.data.id,
+    subjectType: 'verification',
+    subjectId: row.id,
+    stepId: row.stepId,
+    briefId: row.briefId,
+    executionId: row.executionId,
+    eventType: 'verification.created',
+    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+    metadata: { kind: row.kind, level: row.level },
+  })
   return { data: serializeVerificationCheck(row), error: null }
 }
 
@@ -441,7 +659,7 @@ export async function updateCheck(
       }
   }
   const marksVerified = body.status === 'passed' || body.status === 'failed'
-  const row = await repository.updateCheck(existing.id, {
+  const row = await repository.updateCheck(tenantId, existing.id, {
     ...(body.name !== undefined ? { name: body.name } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.summary !== undefined ? { summary: body.summary } : {}),
@@ -461,5 +679,26 @@ export async function updateCheck(
         : {}),
     updatedAt: now(),
   })
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
+  const checkEvent =
+    body.status === 'passed' ||
+    body.status === 'failed' ||
+    body.status === 'skipped'
+      ? (`verification.${body.status}` as const)
+      : null
+  if (checkEvent && body.status !== existing.status)
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'verification',
+      subjectId: row.id,
+      stepId: row.stepId,
+      briefId: row.briefId,
+      executionId: row.executionId,
+      eventType: checkEvent,
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: existing.status, toStatus: row.status },
+    })
   return { data: serializeVerificationCheck(row), error: null }
 }

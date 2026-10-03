@@ -1,0 +1,327 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { Prisma } from '../../../db/generated/prisma/client.js'
+import { buildActiveWorkQuery } from '../delivery.active-repository.js'
+import { prisma, disconnectDb } from '../../../db/index.js'
+import { listActiveWork } from '../delivery.active-service.js'
+const stamp = 1700000000n
+const tenantId = 'active_db_test_tenant'
+const org = 'active_db_test_org'
+const projectId = 'active_db_test_project'
+let nextIssue = 0
+
+// Enabled only by the guarded loopback configuration. Fixtures never touch a
+// tenant other than the two explicitly created by this suite.
+describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
+  'active work database semantics',
+  () => {
+    beforeAll(async () => {
+      for (const [id, organizationId] of [
+        [tenantId, org],
+        ['active_db_other_tenant', 'active_db_other_org'],
+      ]) {
+        await prisma.tenant.create({
+          data: { id, organizationId, createdAt: stamp, updatedAt: stamp },
+        })
+      }
+      await prisma.project.create({
+        data: {
+          id: projectId,
+          tenantId,
+          name: 'Active test',
+          key: 'ACTTEST',
+          slug: 'active-test',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.workflowState.create({
+        data: {
+          id: 'active_started_state',
+          tenantId,
+          key: 'active-started',
+          name: 'Started',
+          category: 'started',
+          color: '#2563eb',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+    })
+    beforeEach(async () => {
+      await prisma.deliveryEvent.deleteMany({ where: { tenantId } })
+      await prisma.issue.deleteMany({ where: { tenantId } })
+      nextIssue = 0
+    })
+    afterAll(async () => {
+      await prisma.tenant.deleteMany({
+        where: { id: { in: [tenantId, 'active_db_other_tenant'] } },
+      })
+      await disconnectDb()
+    })
+    async function issue(started = false) {
+      const number = ++nextIssue
+      return prisma.issue.create({
+        data: {
+          id: `active_issue_${number}`,
+          tenantId,
+          projectId,
+          number,
+          identifier: `ACTTEST-${number}`,
+          title: `Issue ${number}`,
+          status: started ? 'in-progress' : 'todo',
+          workflowStateId: started ? 'active_started_state' : null,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+    }
+    async function run(issueId: string, status = 'implementing', number = 1) {
+      return prisma.implementationRun.create({
+        data: {
+          id: `active_run_${issueId}_${number}`,
+          tenantId,
+          projectId,
+          issueId,
+          number,
+          title: 'Active attempt',
+          status,
+          workingBranch: 'feature/active-test',
+          targets: [],
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+    }
+    async function execution(
+      runId: string,
+      id = 'active_execution',
+      status = 'running',
+      role = 'implementer'
+    ) {
+      return prisma.agentExecution.create({
+        data: {
+          id,
+          tenantId,
+          runId,
+          role,
+          status,
+          modelKey: 'unknown-future-model',
+          rawModelIdentifier: 'Future Model',
+          harnessKey: 'codex-cli',
+          routeKey: 'native',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+    }
+    it('prioritizes running over queued and implementing with deterministic activity', async () => {
+      const plain = await run((await issue()).id)
+      const queued = await run((await issue()).id)
+      const running = await run((await issue()).id, 'planning')
+      await execution(queued.id, 'active_queued', 'queued')
+      await execution(running.id, 'active_running')
+      const result = await listActiveWork(org, { limit: 25 })
+      expect(result.data?.items.map((item) => item.run?.id)).toEqual([
+        running.id,
+        queued.id,
+        plain.id,
+      ])
+    })
+    it('returns coherent workers, root orchestrator, current step and latest report/activity without bodies', async () => {
+      const parent = await issue()
+      const attempt = await run(parent.id)
+      await execution(
+        attempt.id,
+        'active_orchestrator',
+        'running',
+        'orchestrator'
+      )
+      await execution(attempt.id, 'active_worker')
+      await prisma.implementationStep.create({
+        data: {
+          id: 'active_step',
+          tenantId,
+          runId: attempt.id,
+          key: 'implement',
+          title: 'Implement API',
+          status: 'running',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.agentExecutionReport.create({
+        data: {
+          id: 'active_report',
+          tenantId,
+          executionId: 'active_worker',
+          sequence: 1,
+          kind: 'implementation',
+          status: 'partial',
+          title: 'Progress',
+          bodyMarkdown: 'PRIVATE BODY',
+          submittedAt: stamp,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.deliveryEvent.create({
+        data: {
+          id: 'active_event',
+          tenantId,
+          projectId,
+          issueId: parent.id,
+          runId: attempt.id,
+          executionId: 'active_worker',
+          subjectType: 'execution',
+          subjectId: 'active_worker',
+          eventType: 'execution.started',
+          actorType: 'system',
+          occurredAt: stamp + 120n,
+          createdAt: stamp + 120n,
+        },
+      })
+      const result = await listActiveWork(org, { limit: 1 })
+      const item = result.data?.items[0]
+      expect(item).toMatchObject({
+        branch: 'feature/active-test',
+        orchestrator: { id: 'active_orchestrator' },
+        currentStep: { id: 'active_step' },
+        latestActivity: { type: 'execution.started', at: Number(stamp + 120n) },
+      })
+      expect(item?.activeExecutions.map((x) => x.id)).toEqual([
+        'active_orchestrator',
+        'active_worker',
+      ])
+      expect(item?.activeExecutions[1]).toMatchObject({
+        reportStatus: 'partial',
+        lastActivityAt: Number(stamp + 120n),
+        modelKey: 'unknown-future-model',
+      })
+      expect(JSON.stringify(item)).not.toContain('PRIVATE BODY')
+    })
+    it.each(['verifying', 'blocked', 'planning', 'ready'])(
+      'keeps a %s run active without workers',
+      async (status) => {
+        const attempt = await run((await issue()).id, status)
+        const result = await listActiveWork(org, {})
+        expect(result.data?.items[0]).toMatchObject({
+          run: { id: attempt.id, status },
+          blocked: status === 'blocked',
+          activeExecutions: [],
+        })
+      }
+    )
+    it('removes completed workers when their proposed run has no remaining active work', async () => {
+      const attempt = await run((await issue()).id, 'proposed')
+      const worker = await execution(attempt.id)
+      expect((await listActiveWork(org, {})).data?.items).toHaveLength(1)
+      await prisma.agentExecution.update({
+        where: { id: worker.id },
+        data: { status: 'completed' },
+      })
+      expect((await listActiveWork(org, {})).data?.items).toEqual([])
+    })
+    it.each(['completed', 'canceled', 'failed'])(
+      'excludes terminal %s runs even with stale active executions',
+      async (status) => {
+        const attempt = await run((await issue()).id, status)
+        await execution(attempt.id)
+        expect((await listActiveWork(org, {})).data?.items).toEqual([])
+      }
+    )
+    it('includes workflow-started issues without a run and excludes soft-deleted work', async () => {
+      const started = await issue(true)
+      const deleted = await issue(true)
+      await prisma.issue.update({
+        where: { id: deleted.id },
+        data: { deletedAt: stamp },
+      })
+      expect((await listActiveWork(org, {})).data?.items).toMatchObject([
+        { issue: { id: started.id }, run: null, orchestrator: null },
+      ])
+    })
+    it('chooses one best run per issue rather than duplicating issue rows', async () => {
+      const parent = await issue()
+      await run(parent.id, 'implementing', 1)
+      const latest = await run(parent.id, 'verifying', 2)
+      await execution(latest.id)
+      const result = await listActiveWork(org, {})
+      expect(result.data?.items).toHaveLength(1)
+      expect(result.data?.items[0].run?.id).toBe(latest.id)
+    })
+    it('filters project/assignee and pages by issue id, scoped to tenant', async () => {
+      const first = await issue()
+      const second = await issue()
+      await run(first.id)
+      await run(second.id)
+      await prisma.issue.update({
+        where: { id: second.id },
+        data: { assigneeUserId: 'user_2' },
+      })
+      const page = await listActiveWork(org, { projectId, limit: 1 })
+      expect(page.data?.hasMore).toBe(true)
+      const next = await listActiveWork(org, {
+        projectId,
+        limit: 1,
+        startingAfter: first.id,
+      })
+      expect(next.data?.items.map((x) => x.issue.id)).toEqual([second.id])
+      expect(
+        (await listActiveWork(org, { assigneeUserId: 'user_2' })).data?.items
+      ).toMatchObject([{ issue: { id: second.id } }])
+      expect(
+        (await listActiveWork('active_db_other_org', {})).data?.items
+      ).toEqual([])
+    })
+    it('measures the selected-page query on 200 deterministic active issues', async () => {
+      const rows = Array.from({ length: 200 }, (_, index) => ({
+        id: `active_perf_issue_${index}`,
+        tenantId,
+        projectId,
+        number: index + 1,
+        identifier: `ACTTEST-${index + 1}`,
+        title: 'Measured active work',
+        createdAt: stamp,
+        updatedAt: stamp,
+      }))
+      await prisma.issue.createMany({ data: rows })
+      await prisma.implementationRun.createMany({
+        data: rows.map((row) => ({
+          id: `active_perf_run_${row.number}`,
+          tenantId,
+          projectId,
+          issueId: row.id,
+          number: 1,
+          title: 'Measured attempt',
+          status: 'implementing',
+          targets: [],
+          createdAt: stamp,
+          updatedAt: stamp,
+        })),
+      })
+      const plans = await prisma.$queryRaw<
+        {
+          'QUERY PLAN': {
+            'Execution Time': number
+            'Planning Time': number
+            Plan: { 'Actual Rows': number }
+          }[]
+        }[]
+      >(Prisma.sql`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${buildActiveWorkQuery(tenantId, { limit: 25 })}
+    `)
+      const plan = plans[0]['QUERY PLAN'][0]
+      expect(plan.Plan['Actual Rows']).toBe(26)
+      expect(Number.isFinite(plan['Execution Time'])).toBe(true)
+      console.info(
+        'Active Work EXPLAIN fixture',
+        JSON.stringify({
+          activeIssues: 200,
+          returnedRows: plan.Plan['Actual Rows'],
+          planningMs: plan['Planning Time'],
+          executionMs: plan['Execution Time'],
+        })
+      )
+    })
+  }
+)

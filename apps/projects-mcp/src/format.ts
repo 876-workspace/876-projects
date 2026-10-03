@@ -4,6 +4,9 @@ import type {
   AcceptanceCriterion,
   AcceptanceCriterionList,
   AgentExecution,
+  AgentExecutionReport,
+  AgentExecutionReportSummary,
+  AgentExecutionReportSummaryList,
   BudgetVarianceReport,
   Comment,
   CustomModule,
@@ -299,7 +302,10 @@ export function formatMilestoneList(list: MilestoneList): string {
 }
 
 export function formatPhase(phase: MilestoneDetail): string {
-  const lines: string[] = [`${phase.key}: ${phase.name}`, `Status: ${phase.status}`]
+  const lines: string[] = [
+    `${phase.key}: ${phase.name}`,
+    `Status: ${phase.status}`,
+  ]
   if (phase.description) {
     lines.push(`\nDescription:\n${phase.description}`)
   }
@@ -349,8 +355,12 @@ export function formatCycleList(cycles: readonly Cycle[]): string {
 }
 
 export function formatTaskList(taskList: TaskList): string {
-  const lines: string[] = [taskList.name, `Progress: ${taskList.progress.completed}/${taskList.progress.total}`]
-  if (taskList.description) lines.push(`\nDescription:\n${taskList.description}`)
+  const lines: string[] = [
+    taskList.name,
+    `Progress: ${taskList.progress.completed}/${taskList.progress.total}`,
+  ]
+  if (taskList.description)
+    lines.push(`\nDescription:\n${taskList.description}`)
   if (taskList.ownerUserId) lines.push(`Owner: @${taskList.ownerUserId}`)
   const targetDate = formatDate(taskList.targetDate)
   if (targetDate) lines.push(`Target Date: ${targetDate}`)
@@ -361,7 +371,8 @@ export function formatTaskListList(taskLists: readonly TaskList[]): string {
   if (taskLists.length === 0) return '0 task lists found.'
   const header = `${taskLists.length} task list${taskLists.length === 1 ? '' : 's'}:`
   const lines = taskLists.map(
-    (taskList) => `${taskList.name.padEnd(28)} ${taskList.progress.completed}/${taskList.progress.total} items`
+    (taskList) =>
+      `${taskList.name.padEnd(28)} ${taskList.progress.completed}/${taskList.progress.total} items`
   )
   return [header, ...lines].join('\n')
 }
@@ -386,7 +397,10 @@ export function formatTimeEntryList(entries: readonly TimeEntry[]): string {
   const header = `${entries.length} time entr${entries.length === 1 ? 'y' : 'ies'}:`
   const lines = entries.map((entry) => {
     const started = formatDate(entry.startedAt)
-    const duration = entry.durationMinutes !== null && entry.durationMinutes !== undefined ? ` ${entry.durationMinutes}m` : ''
+    const duration =
+      entry.durationMinutes !== null && entry.durationMinutes !== undefined
+        ? ` ${entry.durationMinutes}m`
+        : ''
     return `${entry.id.padEnd(16)} @${entry.userId.padEnd(16)} ${entry.projectId}${duration}${started ? `  ${started}` : ''}`
   })
   return [header, ...lines].join('\n')
@@ -398,26 +412,35 @@ export function formatTimeSummary(summary: TimeSummary): string {
     lines.push('  No time recorded.')
   } else {
     for (const group of summary.groups) {
-      lines.push(`  ${(group.key ?? 'unassigned').padEnd(20)} ${group.totalMinutes}m (${group.entryCount} entries)`)
+      lines.push(
+        `  ${(group.key ?? 'unassigned').padEnd(20)} ${group.totalMinutes}m (${group.entryCount} entries)`
+      )
     }
   }
-  lines.push(`Total: ${summary.totals.totalMinutes}m across ${summary.totals.entryCount} entries`)
+  lines.push(
+    `Total: ${summary.totals.totalMinutes}m across ${summary.totals.entryCount} entries`
+  )
   return lines.join('\n')
 }
 
 export function formatWorkReport(report: WorkReport): string {
-  const lines: string[] = [`Work report: ${report.total} items (${report.overdue} overdue)`]
+  const lines: string[] = [
+    `Work report: ${report.total} items (${report.overdue} overdue)`,
+  ]
   if (report.byState.length > 0) {
     lines.push('By state:')
-    for (const row of report.byState) lines.push(`  ${row.key.padEnd(20)} ${row.count}`)
+    for (const row of report.byState)
+      lines.push(`  ${row.key.padEnd(20)} ${row.count}`)
   }
   if (report.byType.length > 0) {
     lines.push('By type:')
-    for (const row of report.byType) lines.push(`  ${row.key.padEnd(20)} ${row.count}`)
+    for (const row of report.byType)
+      lines.push(`  ${row.key.padEnd(20)} ${row.count}`)
   }
   if (report.byAssignee.length > 0) {
     lines.push('By assignee:')
-    for (const row of report.byAssignee) lines.push(`  ${(row.key || 'unassigned').padEnd(20)} ${row.count}`)
+    for (const row of report.byAssignee)
+      lines.push(`  ${(row.key || 'unassigned').padEnd(20)} ${row.count}`)
   }
   return lines.join('\n')
 }
@@ -426,7 +449,8 @@ export function formatHealthReport(report: HealthReport): string {
   if (report.data.length === 0) return '0 projects in the health report.'
   const header = `${report.data.length} project${report.data.length === 1 ? '' : 's'}:`
   const lines = report.data.map(
-    (row) => `${row.name.padEnd(24)} ${row.health.padEnd(10)} open:${row.openItems} overdue:${row.overdue}`
+    (row) =>
+      `${row.name.padEnd(24)} ${row.health.padEnd(10)} open:${row.openItems} overdue:${row.overdue}`
   )
   return [header, ...lines].join('\n')
 }
@@ -437,14 +461,19 @@ export function formatTimeReport(report: TimeReport): string {
     lines.push('  No time recorded.')
   } else {
     for (const row of report.data) {
-      lines.push(`  ${row.key.padEnd(20)} billable:${row.billableMinutes}m non-billable:${row.nonBillableMinutes}m`)
+      lines.push(
+        `  ${row.key.padEnd(20)} billable:${row.billableMinutes}m non-billable:${row.nonBillableMinutes}m`
+      )
     }
   }
   return lines.join('\n')
 }
 
-export function formatBudgetVarianceReport(report: BudgetVarianceReport): string {
-  if (report.data.length === 0) return '0 projects in the budget variance report.'
+export function formatBudgetVarianceReport(
+  report: BudgetVarianceReport
+): string {
+  if (report.data.length === 0)
+    return '0 projects in the budget variance report.'
   const header = `${report.data.length} project${report.data.length === 1 ? '' : 's'}:`
   const lines = report.data.map(
     (row) => `${row.name.padEnd(24)} actual:${row.actualMinutes}m`
@@ -456,31 +485,45 @@ export function formatWorkloadReport(report: WorkloadReport): string {
   if (report.data.length === 0) return '0 members in the workload report.'
   const header = `${report.data.length} member${report.data.length === 1 ? '' : 's'}:`
   const lines = report.data.map(
-    (row) => `@${row.userId.padEnd(18)} open:${row.assignedOpenItems} logged:${row.loggedMinutes}m planned:${row.plannedMinutes}m`
+    (row) =>
+      `@${row.userId.padEnd(18)} open:${row.assignedOpenItems} logged:${row.loggedMinutes}m planned:${row.plannedMinutes}m`
   )
   return [header, ...lines].join('\n')
 }
 
 export function formatProjectTemplate(template: ProjectTemplate): string {
-  const lines: string[] = [`${template.key}: ${template.name}`, `Version: ${template.currentVersion}`]
-  if (template.description) lines.push(`\nDescription:\n${template.description}`)
+  const lines: string[] = [
+    `${template.key}: ${template.name}`,
+    `Version: ${template.currentVersion}`,
+  ]
+  if (template.description)
+    lines.push(`\nDescription:\n${template.description}`)
   lines.push(
     `Counts: ${template.counts.phases} phases, ${template.counts.taskLists} task lists, ${template.counts.workItems} work items`
   )
   return lines.join('\n')
 }
 
-export function formatProjectTemplateList(templates: readonly ProjectTemplate[]): string {
+export function formatProjectTemplateList(
+  templates: readonly ProjectTemplate[]
+): string {
   if (templates.length === 0) return '0 templates found.'
   const header = `${templates.length} template${templates.length === 1 ? '' : 's'}:`
-  const lines = templates.map((template) => `${template.key.padEnd(20)} v${template.currentVersion}  ${template.name}`)
+  const lines = templates.map(
+    (template) =>
+      `${template.key.padEnd(20)} v${template.currentVersion}  ${template.name}`
+  )
   return [header, ...lines].join('\n')
 }
 
-export function formatCustomModuleList(modules: readonly CustomModule[]): string {
+export function formatCustomModuleList(
+  modules: readonly CustomModule[]
+): string {
   if (modules.length === 0) return '0 custom modules configured.'
   const header = `${modules.length} custom module${modules.length === 1 ? '' : 's'}:`
-  const lines = modules.map((module) => `${module.key.padEnd(20)} ${module.pluralName}`)
+  const lines = modules.map(
+    (module) => `${module.key.padEnd(20)} ${module.pluralName}`
+  )
   return [header, ...lines].join('\n')
 }
 
@@ -493,10 +536,15 @@ export function formatCustomRecord(record: CustomRecord): string {
   return lines.join('\n')
 }
 
-export function formatCustomRecordList(records: readonly CustomRecord[]): string {
+export function formatCustomRecordList(
+  records: readonly CustomRecord[]
+): string {
   if (records.length === 0) return '0 records found.'
   const header = `${records.length} record${records.length === 1 ? '' : 's'}:`
-  const lines = records.map((record) => `${record.id.padEnd(16)} ${record.statusKey.padEnd(14)} ${record.title}`)
+  const lines = records.map(
+    (record) =>
+      `${record.id.padEnd(16)} ${record.statusKey.padEnd(14)} ${record.title}`
+  )
   return [header, ...lines].join('\n')
 }
 
@@ -510,7 +558,10 @@ export function formatActivityFeed(feed: ActivityFeed): string {
 export function formatActivityItem(item: ActivityItem): string {
   const dateStr = formatDate(item.createdAt)
   const actorStr = item.actorUserId ? ` by @${item.actorUserId}` : ''
-  const changeStr = item.fromValue || item.toValue ? `: ${item.fromValue ?? 'none'} -> ${item.toValue ?? 'none'}` : ''
+  const changeStr =
+    item.fromValue || item.toValue
+      ? `: ${item.fromValue ?? 'none'} -> ${item.toValue ?? 'none'}`
+      : ''
   return `[${dateStr}] ${item.type}${actorStr}${changeStr}`
 }
 
@@ -611,11 +662,26 @@ export function formatImplementationDecisionList(
 export function formatAgentExecution(execution: AgentExecution): string {
   const role = execution.role
   const status = execution.status
-  const model = execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
+  const model =
+    execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
   const route = execution.routeKey ?? execution.rawProfile
   const via = route ? ` via ${route}` : ''
   const outcome = execution.reportOutcome ? ` (${execution.reportOutcome})` : ''
   return `${role} [${status}] ${model}${via}${outcome} (ID: ${execution.id})`
+}
+
+export function formatAgentExecutionReport(
+  report: AgentExecutionReport | AgentExecutionReportSummary
+): string {
+  const outcome = report.outcome ? ` (${report.outcome})` : ''
+  return `[${report.status}] ${report.kind} ${report.title}${outcome} (ID: ${report.id}, seq ${report.sequence})`
+}
+
+export function formatAgentExecutionReportList(
+  list: AgentExecutionReportSummaryList
+): string {
+  if (list.data.length === 0) return '0 execution reports found.'
+  return list.data.map(formatAgentExecutionReport).join('\n')
 }
 
 export function formatVerificationCheck(check: VerificationCheck): string {

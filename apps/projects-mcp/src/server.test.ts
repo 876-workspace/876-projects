@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(79)
+    expect(toolsRes.tools.length).toBe(82)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
       'acceptance_criteria_create',
       'acceptance_criteria_delete',
@@ -41,6 +41,9 @@ describe('server', () => {
       'activity_list',
       'agent_execution_create',
       'agent_execution_report',
+      'agent_execution_report_get',
+      'agent_execution_report_submit',
+      'agent_execution_reports_list',
       'agent_execution_update',
       'capture_create',
       'capture_promote',
@@ -211,6 +214,7 @@ describe('server', () => {
       'implementation_briefs_create',
       'implementation_decisions_create',
       'agent_execution_create',
+      'agent_execution_report_submit',
       'verification_check_create',
       'acceptance_criteria_create',
     ]
@@ -282,8 +286,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(79)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(79)
+    expect(toolsRes.tools.length).toBe(82)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(82)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

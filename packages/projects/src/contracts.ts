@@ -1,3 +1,4 @@
+export * from './delivery-provenance-types'
 export {
   deletedSchema,
   ISSUE_STATUSES,
@@ -530,3 +531,11 @@ export type {
 } from './types'
 export * from './layout-rules'
 export * from './milestone-details'
+export type {
+  RunStatus,
+  RunStrategy,
+  ExecutionRole,
+  ExecutionStatus,
+  ReportOutcome,
+  ReasoningEffort,
+} from './delivery-enums'

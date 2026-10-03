@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  executionReportKindSchema,
+  executionReportStatusSchema,
+} from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -99,10 +103,20 @@ export const checkKindSchema = z.enum(CHECK_KINDS)
 export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
 export const checkLevelSchema = z.enum(CHECK_LEVELS)
 
-export const CHECK_STATUSES = ['pending', 'passed', 'failed', 'skipped'] as const
+export const CHECK_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'skipped',
+] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
 
-export const CRITERION_STATUSES = ['pending', 'passed', 'failed', 'waived'] as const
+export const CRITERION_STATUSES = [
+  'pending',
+  'passed',
+  'failed',
+  'waived',
+] as const
 export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
 
 export const TERMINAL_RUN_STATUSES = ['completed', 'canceled'] as const
@@ -154,6 +168,103 @@ export const executionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   executionId: z.string().trim().min(1),
 })
+
+export const executionReportParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  reportId: z.string().trim().min(1),
+})
+
+export const createExecutionReportBodySchema = z
+  .strictObject({
+    kind: executionReportKindSchema.optional(),
+    title: z.string().trim().min(1).max(300).optional(),
+    summary: z.string().max(5000).optional(),
+    bodyMarkdown: z.string().min(1).max(100000),
+    status: z.enum(['partial', 'final']).default('partial'),
+    outcome: reportOutcomeSchema.nullable().optional(),
+    sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+    supersedesReportId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((body) => body.status !== 'final' || body.outcome != null, {
+    message: 'A final report requires an outcome.',
+    path: ['outcome'],
+  })
+
+export const finalizeExecutionReportBodySchema = z.strictObject({
+  outcome: reportOutcomeSchema,
+  title: z.string().trim().min(1).max(300).optional(),
+  summary: z.string().max(5000).optional(),
+  bodyMarkdown: z.string().min(1).max(100000).optional(),
+})
+
+export type CreateExecutionReportBody = z.infer<
+  typeof createExecutionReportBodySchema
+>
+export type FinalizeExecutionReportBody = z.infer<
+  typeof finalizeExecutionReportBodySchema
+>
+
+const reportFilter = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.includes(',')
+        ? value.split(',')
+        : value,
+    z.union([schema, z.array(schema).min(1).max(30)]).optional()
+  )
+
+export const listReportHistoryQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  starting_after: z.string().trim().min(1).optional(),
+})
+
+export const listActivityQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  starting_after: z.string().trim().min(1).optional(),
+})
+
+export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>
+
+export const acceptExecutionBodySchema = z
+  .strictObject({
+    acceptedByUserId: z.string().trim().min(1).nullable().optional(),
+    acceptedByExecutionId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((body) => !(body.acceptedByUserId && body.acceptedByExecutionId), {
+    message: 'Use one acceptance actor.',
+  })
+
+export const listExecutionReportsQuerySchema = z
+  .strictObject({
+    projectId: z.string().trim().min(1).optional(),
+    issueId: z.string().trim().min(1).optional(),
+    runId: z.string().trim().min(1).optional(),
+    executionId: z.string().trim().min(1).optional(),
+    kind: reportFilter(executionReportKindSchema),
+    role: reportFilter(executionRoleSchema),
+    modelKey: reportFilter(z.string().trim().min(1).max(200)),
+    modelProviderKey: reportFilter(z.string().trim().min(1).max(200)),
+    harnessKey: reportFilter(z.string().trim().min(1).max(200)),
+    routeKey: reportFilter(z.string().trim().min(1).max(200)),
+    status: reportFilter(executionReportStatusSchema),
+    outcome: reportFilter(reportOutcomeSchema),
+    submittedFrom: z.coerce.number().int().nonnegative().optional(),
+    submittedTo: z.coerce.number().int().nonnegative().optional(),
+    q: z.string().trim().min(1).max(300).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    starting_after: z.string().trim().min(1).optional(),
+  })
+  .refine(
+    (query) =>
+      query.submittedFrom === undefined ||
+      query.submittedTo === undefined ||
+      query.submittedFrom <= query.submittedTo,
+    { message: 'Invalid submission date range.', path: ['submittedTo'] }
+  )
+
+export type ListExecutionReportsQuery = z.infer<
+  typeof listExecutionReportsQuerySchema
+>
 
 export const checkParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -284,8 +395,17 @@ export const createBriefBodySchema = z.strictObject({
   stepId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  forbiddenPaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  recommendedCapability: z.string().trim().min(1).max(200).nullable().optional(),
+  forbiddenPaths: z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .optional(),
+  recommendedCapability: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .nullable()
+    .optional(),
   position: z.number().int().min(0).optional(),
   ...agentExecutionIdField,
 })
@@ -348,6 +468,7 @@ export const updateDecisionBodySchema = z
 
 export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
@@ -463,3 +584,17 @@ export type CreateCheckBody = z.infer<typeof createCheckBodySchema>
 export type UpdateCheckBody = z.infer<typeof updateCheckBodySchema>
 export type CreateCriterionBody = z.infer<typeof createCriterionBodySchema>
 export type UpdateCriterionBody = z.infer<typeof updateCriterionBodySchema>
+
+export const listActiveWorkQuerySchema = z
+  .strictObject({
+    projectId: z.string().trim().min(1).optional(),
+    assigneeUserId: z.string().trim().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    startingAfter: z.string().trim().min(1).optional(),
+    starting_after: z.string().trim().min(1).optional(),
+  })
+  .transform(({ starting_after, ...query }) => ({
+    ...query,
+    startingAfter: query.startingAfter ?? starting_after,
+  }))
+export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>

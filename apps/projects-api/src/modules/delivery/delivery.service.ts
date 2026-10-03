@@ -9,6 +9,11 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './delivery.repository.js'
+import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
+import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
+import { runStatusSchema } from './delivery.schemas.js'
+import { resolveCompletionBlockers } from './delivery.completion.js'
+export type { CompletionBlocker } from '@876/projects/contracts'
 import type {
   CreateCriterionBody,
   CreateRepositoryBody,
@@ -42,7 +47,8 @@ async function resolveTenant(
   organizationId: string
 ): Promise<ServiceResult<TenantRow>> {
   const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
   return { data: tenant, error: null }
 }
 
@@ -50,8 +56,7 @@ export async function requireDeliveryEnabled(
   tenantId: string
 ): Promise<ProjectsError | null> {
   const state = await repository.getModuleState(tenantId, DELIVERY_MODULE_KEY)
-  if (state && !state.isEnabled)
-    return getError('projects/delivery-disabled')
+  if (state && !state.isEnabled) return getError('projects/delivery-disabled')
   return null
 }
 
@@ -79,10 +84,12 @@ export async function resolveRun(
 }
 
 export function runIsMutable(run: { status: string }): boolean {
-  return run.status !== 'completed' && run.status !== 'canceled'
+  return !isTerminalRunStatus(run.status)
 }
 
-export function assertRunMutable(run: { status: string }): ProjectsError | null {
+export function assertRunMutable(run: {
+  status: string
+}): ProjectsError | null {
   if (!runIsMutable(run)) return getError('projects/run-immutable')
   return null
 }
@@ -221,7 +228,9 @@ export async function updateRepository(
 export async function deleteRepository(
   organizationId: string,
   repositoryId: string
-): Promise<ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>> {
+): Promise<
+  ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>
+> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveRepository(
@@ -274,7 +283,8 @@ export async function linkProjectRepository(
     project.id,
     repoRow.id
   )
-  if (existing) return { data: serializeProjectRepository(existing), error: null }
+  if (existing)
+    return { data: serializeProjectRepository(existing), error: null }
   const timestamp = now()
   const row = await repository.createProjectRepository({
     id: generateId('projectRepository'),
@@ -377,6 +387,18 @@ export async function createRun(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  await emitDeliveryEvent(resolved.data.id, {
+    projectId: issue.projectId,
+    issueId: issue.id,
+    runId: row.id,
+    subjectType: 'run',
+    subjectId: row.id,
+    eventType: 'run.created',
+    actorType: body.createdByUserId ? 'user' : 'system',
+    actorUserId: body.createdByUserId ?? null,
+    actorExecutionId: null,
+    metadata: { strategy: row.strategy },
+  })
   return {
     data: { run: serializeImplementationRun(row), created: true },
     error: null,
@@ -413,6 +435,8 @@ export async function updateRun(
           description: 'Complete a run through the completion endpoint.',
         }),
       }
+    if (!canTransitionRun(runStatusSchema.parse(run.data.status), body.status))
+      return { data: null, error: getError('projects/invalid-run-transition') }
   }
   const attribution = await validateAgentExecution(
     resolved.data.id,
@@ -420,29 +444,43 @@ export async function updateRun(
     body.agentExecutionId
   )
   if (attribution !== null) return { data: null, error: attribution }
-  const row = await repository.updateRun(run.data.id, {
-    ...(body.title !== undefined ? { title: body.title } : {}),
-    ...(body.status !== undefined ? { status: body.status } : {}),
-    ...(body.strategy !== undefined ? { strategy: body.strategy } : {}),
-    ...(body.baseBranch !== undefined ? { baseBranch: body.baseBranch } : {}),
-    ...(body.workingBranch !== undefined
-      ? { workingBranch: body.workingBranch }
-      : {}),
-    ...(body.targets !== undefined ? { targets: body.targets } : {}),
-    ...(body.startedAt !== undefined
-      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
-      : {}),
-    ...(body.completedAt !== undefined
-      ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
-      : {}),
-    updatedAt: now(),
-  })
+  const row = await repository.updateRun(
+    resolved.data.id,
+    run.data.id,
+    run.data.status,
+    {
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.strategy !== undefined ? { strategy: body.strategy } : {}),
+      ...(body.baseBranch !== undefined ? { baseBranch: body.baseBranch } : {}),
+      ...(body.workingBranch !== undefined
+        ? { workingBranch: body.workingBranch }
+        : {}),
+      ...(body.targets !== undefined ? { targets: body.targets } : {}),
+      ...(body.startedAt !== undefined
+        ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+        : {}),
+      ...(body.completedAt !== undefined
+        ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
+        : {}),
+      updatedAt: now(),
+    }
+  )
+  if (!row)
+    return { data: null, error: getError('projects/invalid-run-transition') }
+  if (body.status !== undefined && body.status !== run.data.status)
+    await emitDeliveryEvent(resolved.data.id, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: row.id,
+      subjectType: 'run',
+      subjectId: row.id,
+      eventType: body.status === 'failed' ? 'run.failed' : 'run.status-changed',
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: run.data.status, toStatus: body.status },
+    })
   return { data: serializeImplementationRun(row), error: null }
 }
-
-export type CompletionBlocker =
-  | { kind: 'checks'; ids: string[] }
-  | { kind: 'criteria'; ids: string[] }
 
 export async function completeRun(
   organizationId: string,
@@ -452,51 +490,46 @@ export async function completeRun(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
-  if (!runIsMutable(run.data))
-    return { data: null, error: getError('projects/run-immutable') }
-
-  const blockers: CompletionBlocker[] = []
-  const checks = await repository.listChecksByRun(
+  const result = await repository.withRunCompletionWrite(
     resolved.data.id,
-    run.data.id
-  )
-  const openChecks = checks.filter(
-    (check) => check.status === 'pending' || check.status === 'failed'
-  )
-  if (openChecks.length > 0)
-    blockers.push({ kind: 'checks', ids: openChecks.map((check) => check.id) })
-
-  const criteria = await repository.listCriteriaByIssue(
-    resolved.data.id,
-    run.data.issueId
-  )
-  const openCriteria = criteria.filter(
-    (criterion) =>
-      criterion.status !== 'passed' && criterion.status !== 'waived'
-  )
-  if (openCriteria.length > 0)
-    blockers.push({
-      kind: 'criteria',
-      ids: openCriteria.map((criterion) => criterion.id),
-    })
-
-  if (blockers.length > 0)
-    return {
-      data: null,
-      error: getError('projects/completion-blocked', {
-        description: blockers
-          .map((blocker) => `${blocker.kind}: ${blocker.ids.join(', ')}`)
-          .join('; '),
-      }),
+    run.data.id,
+    async (store) => {
+      const immutable = assertRunMutable(store.run)
+      if (immutable) return { data: null, error: immutable }
+      const blockers = resolveCompletionBlockers(await store.state())
+      if (blockers.length)
+        return {
+          data: null,
+          error: getError('projects/completion-blocked', { blockers }),
+        }
+      if (
+        !canTransitionRun(runStatusSchema.parse(store.run.status), 'completed')
+      )
+        return {
+          data: null,
+          error: getError('projects/invalid-run-transition'),
+        }
+      const row = await store.complete(now())
+      return { data: serializeImplementationRun(row), error: null }
     }
-
-  const timestamp = now()
-  const row = await repository.updateRun(run.data.id, {
-    status: 'completed',
-    completedAt: timestamp,
-    updatedAt: timestamp,
-  })
-  return { data: serializeImplementationRun(row), error: null }
+  )
+  if (result?.data)
+    await emitDeliveryEvent(resolved.data.id, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: result.data.id,
+      subjectType: 'run',
+      subjectId: result.data.id,
+      eventType: 'run.completed',
+      actorType: 'system',
+      metadata: { strategy: result.data.strategy },
+    })
+  return (
+    result ?? {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
+  )
 }
 
 export async function listCriteria(
@@ -535,6 +568,7 @@ export async function createCriterion(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (!row) return { data: null, error: getError('projects/issue-not-found') }
   return { data: serializeAcceptanceCriterion(row), error: null }
 }
 
@@ -544,10 +578,7 @@ export async function retrieveCriterion(
 ): Promise<ServiceResult<SerializedAcceptanceCriterion>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
-  const row = await repository.retrieveCriterion(
-    resolved.data.id,
-    criterionId
-  )
+  const row = await repository.retrieveCriterion(resolved.data.id, criterionId)
   if (!row)
     return {
       data: null,
@@ -592,7 +623,10 @@ export async function updateCriterion(
         error: getError('projects/agent-execution-not-found'),
       }
   }
-  if (body.verifiedByExecutionId !== null && body.verifiedByExecutionId !== undefined) {
+  if (
+    body.verifiedByExecutionId !== null &&
+    body.verifiedByExecutionId !== undefined
+  ) {
     const execution = await repository.retrieveExecution(
       resolved.data.id,
       body.verifiedByExecutionId
@@ -613,8 +647,10 @@ export async function updateCriterion(
       }
   }
   const marksVerified =
-    body.status === 'passed' || body.status === 'failed' || body.status === 'waived'
-  const row = await repository.updateCriterion(existing.id, {
+    body.status === 'passed' ||
+    body.status === 'failed' ||
+    body.status === 'waived'
+  const row = await repository.updateCriterion(resolved.data.id, existing.id, {
     ...(body.description !== undefined
       ? { description: body.description }
       : {}),
@@ -631,6 +667,11 @@ export async function updateCriterion(
       : {}),
     updatedAt: now(),
   })
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/acceptance-criterion-not-found'),
+    }
   return { data: serializeAcceptanceCriterion(row), error: null }
 }
 
@@ -655,7 +696,15 @@ export async function deleteCriterion(
       data: null,
       error: getError('projects/acceptance-criterion-not-found'),
     }
-  await repository.deleteCriterion(existing.id)
+  const deleted = await repository.deleteCriterion(
+    resolved.data.id,
+    existing.id
+  )
+  if (!deleted)
+    return {
+      data: null,
+      error: getError('projects/acceptance-criterion-not-found'),
+    }
   return {
     data: {
       object: 'projects.acceptance-criterion',
@@ -665,4 +714,3 @@ export async function deleteCriterion(
     error: null,
   }
 }
-

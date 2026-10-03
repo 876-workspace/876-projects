@@ -8,10 +8,12 @@ import { z } from 'zod'
 import { credentialHeaders } from './credential-headers'
 import type { Runtime } from './runtime'
 import type { ClientError, Result } from './types'
+import { completionBlockerSchema } from './delivery-provenance-types'
 
 const errorSchema = z.object({
   code: z.string(),
   message: z.string(),
+  blockers: z.array(completionBlockerSchema).optional(),
 })
 
 const envelopeSchema = z.object({
