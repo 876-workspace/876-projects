@@ -1,0 +1,52 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+const mocks = vi.hoisted(() => ({ projects: vi.fn() }))
+vi.mock('@/lib/clients/projects', () => ({
+  projects: { projects: { list: mocks.projects } },
+}))
+const { ReportLibraryFilters } = await import('./report-library-filters')
+beforeEach(() =>
+  mocks.projects.mockResolvedValue({
+    data: { data: [{ id: 'project', name: 'Projects' }] },
+    error: null,
+  })
+)
+it('uses named tenant project choices and preserves filters while resetting pagination', async () => {
+  render(
+    await ReportLibraryFilters({
+      orgId: 'org',
+      searchParams: Promise.resolve({
+        q: 'retry',
+        projectId: 'project',
+        outcome: 'failed',
+        startingAfter: 'old',
+      }),
+    })
+  )
+  expect(mocks.projects).toHaveBeenCalledWith('org')
+  expect(screen.getByLabelText('Project')).toHaveValue('project')
+  expect(screen.getByRole('option', { name: 'Projects' })).toHaveValue(
+    'project'
+  )
+  expect(screen.getByLabelText('Search')).toHaveValue('retry')
+  expect(screen.getByLabelText('Outcome')).toHaveValue('failed')
+  expect(screen.getByRole('form', { name: 'Report filters' })).toHaveAttribute(
+    'method',
+    'get'
+  )
+  expect(document.querySelector('[name="startingAfter"]')).toBeNull()
+})
+it('keeps selected historical project and surfaces choice failure', async () => {
+  mocks.projects.mockResolvedValue({
+    data: null,
+    error: { code: 'projects/not-found', message: 'Unavailable' },
+  })
+  render(
+    await ReportLibraryFilters({
+      orgId: 'org',
+      searchParams: Promise.resolve({ projectId: 'historical' }),
+    })
+  )
+  expect(screen.getByLabelText('Project')).toHaveValue('historical')
+  expect(screen.getByText('Project choices unavailable')).toBeInTheDocument()
+})

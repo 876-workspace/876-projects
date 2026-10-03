@@ -346,6 +346,27 @@ export const aiDeliveryRetryReportSchema = z.object({
 })
 export type AiDeliveryRetryReport = z.infer<typeof aiDeliveryRetryReportSchema>
 
+export const aiDeliveryOutcomeRowSchema = z.object({
+  modelKey: z.string().nullable(),
+  harnessKey: z.string().nullable(),
+  routeKey: z.string().nullable(),
+  role: executionRoleSchema,
+  status: executionStatusSchema.nullable(),
+  outcome: reportOutcomeSchema.nullable(),
+  accepted: z.boolean(),
+  count,
+})
+export const aiDeliveryOutcomeReportSchema = z.object({
+  object: z.literal('projects.ai-delivery-outcome-report'),
+  from: z.number(),
+  to: z.number(),
+  executions: z.array(aiDeliveryOutcomeRowSchema),
+  reports: z.array(aiDeliveryOutcomeRowSchema),
+})
+export type AiDeliveryOutcomeReport = z.infer<
+  typeof aiDeliveryOutcomeReportSchema
+>
+
 export const completionBlockerSchema = z.object({
   kind: z.enum(['checks', 'criteria', 'executions', 'reports', 'orchestrator']),
   ids: z.array(z.string()),

@@ -1,9 +1,36 @@
-import type { CreateCapacityInput, UpdateCapacityInput } from '@876/projects'
+import type {
+  CreateCapacityInput,
+  UpdateCapacityInput,
+  GetWorkReportQuery,
+} from '@876/projects'
 import { z } from 'zod'
 
 export type ReportPeriod = { from: number; to: number }
-
+export type AiDeliveryReportQuery = Pick<
+  GetWorkReportQuery,
+  'from' | 'to' | 'projectId'
+>
+export const aiDeliveryExportSchema = z.enum([
+  'overview',
+  'outcomes',
+  'orchestration',
+  'retries',
+  'usage/model',
+  'usage/provider',
+  'usage/harness',
+  'usage/route',
+])
+export type AiDeliveryExport = z.infer<typeof aiDeliveryExportSchema>
+export const aiDeliveryProjectSchema = z.string().trim().min(1).max(200)
 export const unixSecondsSchema = z.coerce.number().int().nonnegative()
+export const aiDeliveryExportQuerySchema = z
+  .strictObject({
+    from: unixSecondsSchema,
+    to: unixSecondsSchema,
+    projectId: aiDeliveryProjectSchema.optional(),
+  })
+  .refine((query) => query.to > query.from)
+
 export const reportFormatSchema = z.enum(['json', 'csv'])
 export const timeReportGroupSchema = z.enum(['project', 'user', 'issue'])
 
@@ -30,6 +57,7 @@ export const REPORT_LINKS = [
     href: '/reports/budget-variance',
   },
   { key: 'workload', label: 'Workload', href: '/reports/workload' },
+  { key: 'ai-delivery', label: 'AI Delivery', href: '/reports/ai-delivery' },
 ] as const
 
 export type ReportKey = (typeof REPORT_LINKS)[number]['key']

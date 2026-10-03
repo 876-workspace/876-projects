@@ -1,6 +1,7 @@
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
 import {
   assertRunMutable,
@@ -57,7 +58,12 @@ function nodeKey(type: string, id: string): string {
 }
 
 export function wouldCreateCycle(
-  edges: ReadonlyArray<{ fromType: string; fromId: string; toType: string; toId: string }>,
+  edges: ReadonlyArray<{
+    fromType: string
+    fromId: string
+    toType: string
+    toId: string
+  }>,
   fromType: string,
   fromId: string,
   toType: string,
@@ -133,6 +139,16 @@ export async function createStep(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.data.projectId,
+    issueId: run.data.issueId,
+    runId: run.data.id,
+    subjectType: 'step',
+    subjectId: row.id,
+    stepId: row.id,
+    eventType: 'step.created',
+    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+  })
   return { data: serializeImplementationStep(row), error: null }
 }
 
@@ -187,6 +203,18 @@ export async function updateStep(
     ...(body.position !== undefined ? { position: body.position } : {}),
     updatedAt: now(),
   })
+  if (body.status !== undefined && body.status !== existing.status)
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'step',
+      subjectId: row.id,
+      stepId: row.id,
+      eventType: 'step.status-changed',
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: existing.status, toStatus: row.status },
+    })
   return { data: serializeImplementationStep(row), error: null }
 }
 
@@ -244,7 +272,8 @@ async function resolveBriefStep(
   runId: string,
   stepId: string | null | undefined
 ): Promise<ServiceResult<{ id: string } | null>> {
-  if (stepId === null || stepId === undefined) return { data: null, error: null }
+  if (stepId === null || stepId === undefined)
+    return { data: null, error: null }
   const step = await repository.retrieveStep(tenantId, stepId)
   if (!step || step.runId !== runId)
     return {
@@ -292,6 +321,17 @@ export async function createBrief(
     position: body.position ?? existing.length,
     createdAt: timestamp,
     updatedAt: timestamp,
+  })
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.data.projectId,
+    issueId: run.data.issueId,
+    runId: run.data.id,
+    subjectType: 'brief',
+    subjectId: row.id,
+    stepId: row.stepId,
+    briefId: row.id,
+    eventType: 'brief.created',
+    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
   })
   return { data: serializeImplementationBrief(row), error: null }
 }
@@ -359,6 +399,18 @@ export async function updateBrief(
     ...(body.position !== undefined ? { position: body.position } : {}),
     updatedAt: now(),
   })
+  if (body.status === 'dispatched' && existing.status !== 'dispatched')
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'brief',
+      subjectId: row.id,
+      stepId: row.stepId,
+      briefId: row.id,
+      eventType: 'brief.dispatched',
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+    })
   return { data: serializeImplementationBrief(row), error: null }
 }
 
@@ -436,7 +488,12 @@ export async function createDependency(
     body.fromType,
     body.fromId
   )
-  const toExists = await resolveNode(tenantId, run.data.id, body.toType, body.toId)
+  const toExists = await resolveNode(
+    tenantId,
+    run.data.id,
+    body.toType,
+    body.toId
+  )
   if (!fromExists || !toExists)
     return {
       data: null,
@@ -552,6 +609,16 @@ export async function createDecision(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.data.projectId,
+    issueId: run.data.issueId,
+    runId: run.data.id,
+    subjectType: 'decision',
+    subjectId: row.id,
+    stepId: row.stepId,
+    eventType: 'decision.created',
+    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+  })
   return { data: serializeImplementationDecision(row), error: null }
 }
 
@@ -619,11 +686,16 @@ export async function updateDecision(
       return {
         data: null,
         error: getError('projects/invalid-request', {
-          description: 'A decision can only be superseded by another decision in the same run.',
+          description:
+            'A decision can only be superseded by another decision in the same run.',
         }),
       }
   }
-  if (body.status === 'superseded' && body.supersededById === undefined && existing.supersededById === null)
+  if (
+    body.status === 'superseded' &&
+    body.supersededById === undefined &&
+    existing.supersededById === null
+  )
     return {
       data: null,
       error: getError('projects/invalid-request', {
@@ -645,5 +717,23 @@ export async function updateDecision(
       : {}),
     updatedAt: now(),
   })
+  const decisionEvent =
+    body.status === 'accepted' ||
+    body.status === 'rejected' ||
+    body.status === 'superseded'
+      ? (`decision.${body.status}` as const)
+      : null
+  if (decisionEvent && body.status !== existing.status)
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'decision',
+      subjectId: row.id,
+      stepId: row.stepId,
+      eventType: decisionEvent,
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: existing.status, toStatus: row.status },
+    })
   return { data: serializeImplementationDecision(row), error: null }
 }

@@ -5,6 +5,32 @@ import * as controller from './reports.controller.js'
 
 export function createReportsRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.get(
+    '/reports/ai-delivery/outcomes',
+    requireInternalKey,
+    controller.getAiOutcomes
+  )
+
+  router.get(
+    '/reports/ai-delivery/overview',
+    requireInternalKey,
+    controller.getAiOverview
+  )
+  router.get(
+    '/reports/ai-delivery/usage/:dimension',
+    requireInternalKey,
+    controller.getAiUsage
+  )
+  router.get(
+    '/reports/ai-delivery/orchestration',
+    requireInternalKey,
+    controller.getAiOrchestration
+  )
+  router.get(
+    '/reports/ai-delivery/retries',
+    requireInternalKey,
+    controller.getAiRetries
+  )
 
   router.get('/reports/work', requireInternalKey, controller.getWorkReport)
   router.get('/reports/health', requireInternalKey, controller.getHealthReport)

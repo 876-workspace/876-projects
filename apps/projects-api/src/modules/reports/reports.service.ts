@@ -14,6 +14,21 @@ import {
 } from '../finance/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './reports.repository.js'
+import * as aiRepository from './reports.ai-repository.js'
+import type {
+  AiDeliveryOverview,
+  AiDeliveryUsageReport,
+  AiOrchestrationReport,
+  AiDeliveryRetryReport,
+  AiDeliveryOutcomeReport,
+} from '@876/projects/contracts'
+import {
+  findDeliveryModel,
+  findDeliveryProvider,
+  findDeliveryHarness,
+  findDeliveryRoute,
+} from '@876/projects/delivery-catalog'
+import type { AiDeliveryReportQuery } from './reports.schemas.js'
 import type {
   BudgetVarianceQuery,
   CreateCapacityBody,
@@ -55,11 +70,115 @@ import {
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
+export function getAiOutcomes(
+  organizationId: string,
+  query: AiDeliveryReportQuery
+): Promise<ServiceResult<AiDeliveryOutcomeReport>> {
+  return resolveAiReport(organizationId, query, async (tenantId) => ({
+    object: 'projects.ai-delivery-outcome-report',
+    from: query.from,
+    to: query.to,
+    ...(await aiRepository.retrieveAiOutcomes(tenantId, query)),
+  }))
+}
+
+async function resolveAiReport<T>(
+  organizationId: string,
+  query: AiDeliveryReportQuery,
+  aggregate: (tenantId: string) => Promise<T>
+): Promise<ServiceResult<T>> {
+  const period = checkPeriod(query)
+  if (period.error) return { data: null, error: period.error }
+  const tenant = await resolveTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  return { data: await aggregate(tenant.tenant.id), error: null }
+}
+
+function labelAiUsage(
+  rows: AiDeliveryUsageReport['rows'],
+  dimension: aiRepository.AiUsageDimension
+) {
+  const lookup = {
+    model: findDeliveryModel,
+    provider: findDeliveryProvider,
+    harness: findDeliveryHarness,
+    route: findDeliveryRoute,
+  }[dimension]
+  return rows.map((row) => ({
+    ...row,
+    label:
+      lookup(row.key)?.name ?? (row.key === 'unknown' ? 'Unknown' : row.key),
+  }))
+}
+
+export function getAiOverview(
+  organizationId: string,
+  query: AiDeliveryReportQuery
+): Promise<ServiceResult<AiDeliveryOverview>> {
+  return resolveAiReport(organizationId, query, async (tenantId) => ({
+    object: 'projects.ai-delivery-overview',
+    period: { from: query.from, to: query.to },
+    totals: await aiRepository.retrieveAiOverview(tenantId, query),
+  }))
+}
+
+export function getAiUsage(
+  organizationId: string,
+  query: AiDeliveryReportQuery,
+  dimension: aiRepository.AiUsageDimension
+): Promise<ServiceResult<AiDeliveryUsageReport>> {
+  return resolveAiReport(organizationId, query, async (tenantId) => ({
+    object: 'projects.ai-delivery-usage-report',
+    dimension,
+    from: query.from,
+    to: query.to,
+    rows: labelAiUsage(
+      await aiRepository.retrieveAiUsage(tenantId, query, dimension),
+      dimension
+    ),
+  }))
+}
+
+export function getAiOrchestration(
+  organizationId: string,
+  query: AiDeliveryReportQuery
+): Promise<ServiceResult<AiOrchestrationReport>> {
+  return resolveAiReport(organizationId, query, async (tenantId) => {
+    const [totals, models, harnesses] = await Promise.all([
+      aiRepository.retrieveAiOrchestration(tenantId, query),
+      aiRepository.retrieveAiUsage(tenantId, query, 'model', true),
+      aiRepository.retrieveAiUsage(tenantId, query, 'harness', true),
+    ])
+    return {
+      object: 'projects.ai-orchestration-report',
+      from: query.from,
+      to: query.to,
+      totals,
+      models: labelAiUsage(models, 'model'),
+      harnesses: labelAiUsage(harnesses, 'harness'),
+    }
+  })
+}
+
+export function getAiRetries(
+  organizationId: string,
+  query: AiDeliveryReportQuery
+): Promise<ServiceResult<AiDeliveryRetryReport>> {
+  return resolveAiReport(organizationId, query, async (tenantId) => ({
+    object: 'projects.ai-delivery-retry-report',
+    from: query.from,
+    to: query.to,
+    rows: await aiRepository.retrieveAiRetries(tenantId, query),
+  }))
+}
+
 type TenantResolution =
   | { tenant: { id: string }; error: null }
   | { tenant: null; error: ProjectsError }
 
-async function resolveTenant(organizationId: string): Promise<TenantResolution> {
+async function resolveTenant(
+  organizationId: string
+): Promise<TenantResolution> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { tenant: null, error: getError('projects/tenant-not-found') }
@@ -67,8 +186,7 @@ async function resolveTenant(organizationId: string): Promise<TenantResolution> 
 }
 
 type PeriodCheck =
-  | { period: ReportPeriod; error: null }
-  | { period: null; error: ProjectsError }
+  { period: ReportPeriod; error: null } | { period: null; error: ProjectsError }
 
 function checkPeriod(query: { from: number; to: number }): PeriodCheck {
   const period = toReportPeriod(query)
@@ -104,9 +222,7 @@ function toRateInput(row: ReportRateRow): RateInput {
   }
 }
 
-function entryInputFor(
-  entry: ReportTimeEntryRow
-): PricedEntryInput {
+function entryInputFor(entry: ReportTimeEntryRow): PricedEntryInput {
   return {
     minutes: entry.durationMinutes ?? 0,
     billable: entry.billable,
@@ -142,8 +258,12 @@ export async function getWorkReport(
     await repository.listReportIssues(resolved.tenant.id, { projectId })
   )
   const now = nowUnixSeconds()
-  const stateLabels = new Map(issues.map((issue) => [issue.status, issue.status]))
-  const typeLabels = new Map(issues.map((issue) => [issue.typeKey, issue.typeKey]))
+  const stateLabels = new Map(
+    issues.map((issue) => [issue.status, issue.status])
+  )
+  const typeLabels = new Map(
+    issues.map((issue) => [issue.typeKey, issue.typeKey])
+  )
   const assigneeLabels = new Map<string, string>()
   for (const issue of issues) {
     const key = issue.assigneeUserId ?? 'unassigned'
@@ -193,23 +313,21 @@ export async function getHealthReport(
   const now = nowUnixSeconds()
 
   const data: ProjectHealthRow[] = projects
-    .filter((project) => project.archivedAt === null || project.archivedAt === undefined)
+    .filter(
+      (project) =>
+        project.archivedAt === null || project.archivedAt === undefined
+    )
     .map((project) => {
       const projectIssues = live.filter(
         (issue) => issue.projectId === project.id
       )
       const open = projectIssues.filter(isOpenIssue)
-      const overdue = open.filter((issue) =>
-        isOverdueIssue(issue, now)
-      ).length
+      const overdue = open.filter((issue) => isOverdueIssue(issue, now)).length
       const closed = projectIssues.length - open.length
       const projectEntries = priced.filter(
         (entry) => entry.projectId === project.id
       )
-      const { totals } = priceEntries(
-        projectEntries.map(entryInputFor),
-        rates
-      )
+      const { totals } = priceEntries(projectEntries.map(entryInputFor), rates)
       let budgetConsumedPercent: number | null = null
       let budgetOverThreshold = false
       let budgetOverBudget = false
@@ -297,12 +415,17 @@ export async function getTimeReport(
     repository.listReportIssues(tenantId, { projectId }),
   ])
   const live = liveEntries(entries)
-  const projectNames = new Map(projects.map((project) => [project.id, project.name]))
+  const projectNames = new Map(
+    projects.map((project) => [project.id, project.name])
+  )
   const issueLabels = new Map(
     liveIssues(issues).map((issue) => [issue.id, issue.identifier])
   )
 
-  const groups = new Map<string, { label: string; billable: number; nonBillable: number }>()
+  const groups = new Map<
+    string,
+    { label: string; billable: number; nonBillable: number }
+  >()
   for (const entry of live) {
     const minutes = entry.durationMinutes ?? 0
     let key: string
@@ -315,7 +438,9 @@ export async function getTimeReport(
       label = entry.userId
     } else {
       key = entry.issueId ?? 'unassigned'
-      label = entry.issueId ? (issueLabels.get(entry.issueId) ?? entry.issueId) : 'unassigned'
+      label = entry.issueId
+        ? (issueLabels.get(entry.issueId) ?? entry.issueId)
+        : 'unassigned'
     }
     const bucket = groups.get(key) ?? { label, billable: 0, nonBillable: 0 }
     if (entry.billable) bucket.billable += minutes
@@ -380,7 +505,8 @@ export async function getBudgetVarianceReport(
       (budget) => budget.projectId === project.id && budget.scope === 'project'
     )
     const amountBudgets = projectBudgets.filter(
-      (budget) => budget.amountMinor !== null && budget.amountMinor !== undefined
+      (budget) =>
+        budget.amountMinor !== null && budget.amountMinor !== undefined
     )
     const hoursBudgets = projectBudgets.filter(
       (budget) => budget.hours !== null && budget.hours !== undefined
@@ -395,10 +521,7 @@ export async function getBudgetVarianceReport(
     const projectEntries = priced.filter(
       (entry) => entry.projectId === project.id
     )
-    const { totals } = priceEntries(
-      projectEntries.map(entryInputFor),
-      rates
-    )
+    const { totals } = priceEntries(projectEntries.map(entryInputFor), rates)
     const comparison = plannedVsActual(budgetTotal, totals.costMinor)
     return {
       projectId: project.id,
@@ -455,7 +578,11 @@ export async function getWorkloadReport(
 
   const [issues, entries, capacities] = await Promise.all([
     repository.listReportIssues(tenantId, { projectId }),
-    repository.listReportTimeEntries(tenantId, { projectId, from: period.from, to: period.to }),
+    repository.listReportTimeEntries(tenantId, {
+      projectId,
+      from: period.from,
+      to: period.to,
+    }),
     repository.listCapacities(tenantId, {}),
   ])
   const open = liveIssues(issues).filter(isOpenIssue)
@@ -467,32 +594,28 @@ export async function getWorkloadReport(
   }
   for (const entry of priced) userIds.add(entry.userId)
 
-  const data: WorkloadRow[] = [...userIds]
-    .sort()
-    .map((userId) => {
-      const assigned = open.filter(
-        (issue) => issue.assigneeUserId === userId
-      )
-      const loggedMinutes = priced
-        .filter((entry) => entry.userId === userId)
-        .reduce((sum, entry) => sum + (entry.durationMinutes ?? 0), 0)
-      const capacity = capacityEffectiveAt(capacities, userId, period.from)
-      const capacityMinutes =
-        capacity === null
-          ? null
-          : capacityMinutesForPeriod(capacity.minutesPerWeek, period)
-      return {
-        userId,
-        label: userId,
-        assignedOpenItems: assigned.length,
-        // Issues carry a points estimate, not an effort duration; summing
-        // points as minutes would invent a number. Zero until effort exists.
-        plannedMinutes: 0,
-        loggedMinutes,
-        capacityMinutes,
-        utilisationPercent: utilisationPercentFor(loggedMinutes, capacityMinutes),
-      }
-    })
+  const data: WorkloadRow[] = [...userIds].sort().map((userId) => {
+    const assigned = open.filter((issue) => issue.assigneeUserId === userId)
+    const loggedMinutes = priced
+      .filter((entry) => entry.userId === userId)
+      .reduce((sum, entry) => sum + (entry.durationMinutes ?? 0), 0)
+    const capacity = capacityEffectiveAt(capacities, userId, period.from)
+    const capacityMinutes =
+      capacity === null
+        ? null
+        : capacityMinutesForPeriod(capacity.minutesPerWeek, period)
+    return {
+      userId,
+      label: userId,
+      assignedOpenItems: assigned.length,
+      // Issues carry a points estimate, not an effort duration; summing
+      // points as minutes would invent a number. Zero until effort exists.
+      plannedMinutes: 0,
+      loggedMinutes,
+      capacityMinutes,
+      utilisationPercent: utilisationPercentFor(loggedMinutes, capacityMinutes),
+    }
+  })
 
   return {
     data: { object: 'projects.workload-report', period, data },

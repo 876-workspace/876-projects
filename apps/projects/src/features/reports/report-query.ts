@@ -1,4 +1,8 @@
-import type { ReportPeriod } from '@/types/reporting'
+import type {
+  ReportPeriod,
+  AiDeliveryExport,
+  AiDeliveryReportQuery,
+} from '@/types/reporting'
 
 import {
   REPORT_GROUPS,
@@ -54,4 +58,11 @@ export function csvExportHref(
     groupBy: params.groupBy,
     format: 'csv',
   })}`
+}
+
+export function aiDeliveryExportHref(
+  report: AiDeliveryExport,
+  period: AiDeliveryReportQuery
+): string {
+  return `/api/reports/ai-delivery/${report}${query({ from: period.from, to: period.to, projectId: period.projectId })}`
 }

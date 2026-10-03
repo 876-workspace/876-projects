@@ -1,0 +1,109 @@
+import 'server-only'
+import { projects } from '@/lib/clients/projects'
+import type {
+  DeliveryRunQuery,
+  DeliveryRunResult,
+  DeliveryRunSources,
+} from '@/types/delivery-run-detail'
+
+export function startDeliveryRun(
+  orgId: string,
+  runId: string,
+  query: DeliveryRunQuery = {}
+): DeliveryRunSources {
+  const delivery = projects.delivery
+  const run = delivery.runs.retrieve(orgId, runId)
+  const sources: DeliveryRunSources = {
+    run,
+    issue: run.then((result) =>
+      result.error
+        ? result
+        : projects.issues.retrieve(orgId, result.data.issueId)
+    ),
+    project: run.then((result) =>
+      result.error
+        ? result
+        : projects.projects.retrieve(orgId, result.data.projectId)
+    ),
+    criteria: run.then((result) =>
+      result.error
+        ? result
+        : delivery.acceptanceCriteria.list(orgId, result.data.issueId)
+    ),
+    development: run.then((result) =>
+      result.error
+        ? result
+        : projects.developmentLinks.list(orgId, result.data.issueId)
+    ),
+    steps: delivery.steps.list(orgId, runId),
+    briefs: delivery.briefs.list(orgId, runId),
+    decisions: delivery.decisions.list(orgId, runId),
+    executions: delivery.executions.list(orgId, runId),
+    checks: delivery.verificationChecks.list(orgId, runId),
+    reports: delivery.reports.listByRun(orgId, runId, {
+      limit: 100,
+      startingAfter: query.reportCursor,
+    }),
+    activity: delivery.runs.activity(orgId, runId, {
+      limit: 50,
+      startingAfter: query.activityCursor,
+    }),
+  }
+  // Observe eager reads immediately. Each section still awaits its original
+  // promise and exposes unexpected failures through its render boundary.
+  void Promise.allSettled(Object.values(sources))
+  return sources
+}
+
+export async function loadDeliveryRun(
+  orgId: string,
+  runId: string,
+  query: DeliveryRunQuery = {}
+): Promise<DeliveryRunResult> {
+  const source = startDeliveryRun(orgId, runId, query)
+  const [
+    run,
+    issue,
+    project,
+    criteria,
+    development,
+    steps,
+    briefs,
+    decisions,
+    executions,
+    checks,
+    reports,
+    activity,
+  ] = await Promise.all([
+    source.run,
+    source.issue,
+    source.project,
+    source.criteria,
+    source.development,
+    source.steps,
+    source.briefs,
+    source.decisions,
+    source.executions,
+    source.checks,
+    source.reports,
+    source.activity,
+  ])
+  if (run.error) return run
+  return {
+    data: {
+      run: run.data,
+      issue,
+      project,
+      criteria,
+      development,
+      steps,
+      briefs,
+      decisions,
+      executions,
+      checks,
+      reports,
+      activity,
+    },
+    error: null,
+  }
+}

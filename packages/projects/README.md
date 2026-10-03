@@ -72,9 +72,11 @@ evidence. Executions record workers; reports record their claims. A report
 claim does not replace an independently recorded verification check.
 
 `@876/projects/contracts` exports the report, event, active-work and AI-delivery
-analytics schemas and types. The foundation introduces these contracts before
-their API/SDK operations are implemented; it does not yet expose new report
-resource methods.
+analytics schemas and types. Report operations are implemented end to end:
+`delivery.reports.*` (global/run-scoped list, retrieve, finalize),
+`delivery.executions.reports.*` (history, create) and `delivery.runs.activity()`
+for the run timeline. Delivery events record the same lifecycle for live and
+historical inspection.
 
 Report lifecycle (`partial`, `final`, `superseded`) is independent of outcome
 (`completed`, `partial`, `failed`). A final failed report is valid. Historical

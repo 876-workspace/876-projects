@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { updateExecutionIfStatus } from '../delivery.repository.js'
@@ -90,6 +92,124 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
     })
+    it('backfills reports idempotently and snapshots executions independently of reports', async () => {
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: {
+          reportMarkdown: 'Historical report',
+          reportOutcome: null,
+          modelKey: 'gpt-6-sol',
+          routeKey: 'openrouter',
+          modelProviderKey: null,
+          gatewayProviderKey: null,
+        },
+      })
+      await prisma.agentExecution.create({
+        data: {
+          id: 'delivery_db_no_report',
+          tenantId,
+          runId,
+          role: 'implementer',
+          modelKey: 'gpt-6-sol',
+          routeKey: 'openrouter',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.agentExecution.create({
+        data: {
+          id: 'delivery_db_existing_report',
+          tenantId,
+          runId,
+          role: 'reviewer',
+          modelKey: 'removed-model',
+          modelProviderKey: 'historical-vendor',
+          harnessKey: 'removed-harness',
+          routeKey: 'removed-route',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.agentExecutionReport.create({
+        data: {
+          id: 'delivery_db_existing_report_id',
+          tenantId,
+          executionId: 'delivery_db_existing_report',
+          sequence: 1,
+          kind: 'review',
+          status: 'final',
+          title: 'Existing',
+          bodyMarkdown: 'Keep this',
+          submittedAt: stamp,
+          finalizedAt: stamp,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const execute = promisify(execFile)
+      const env = {
+        ...process.env,
+        PROJECTS_DIRECT_DATABASE_URL: process.env.PROJECTS_DATABASE_URL,
+      }
+      const dry = await execute(
+        'pnpm',
+        [
+          'exec',
+          'tsx',
+          '-C',
+          'react-server',
+          'scripts/backfill-execution-reports.ts',
+        ],
+        { env }
+      )
+      expect(dry.stdout).toContain('Reports that would migrate: 1')
+      expect(
+        await prisma.agentExecutionReport.count({ where: { executionId } })
+      ).toBe(0)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await execute(
+          'pnpm',
+          [
+            'exec',
+            'tsx',
+            '-C',
+            'react-server',
+            'scripts/backfill-execution-reports.ts',
+            '--apply',
+          ],
+          { env }
+        )
+      }
+      const report = await prisma.agentExecutionReport.findFirstOrThrow({
+        where: { executionId },
+      })
+      expect(report).toMatchObject({
+        sequence: 1,
+        status: 'final',
+        outcome: null,
+        bodyMarkdown: 'Historical report',
+      })
+      expect(
+        await prisma.agentExecutionReport.count({ where: { executionId } })
+      ).toBe(1)
+      for (const id of [executionId, 'delivery_db_no_report']) {
+        expect(
+          await prisma.agentExecution.findUniqueOrThrow({ where: { id } })
+        ).toMatchObject({
+          modelProviderKey: 'openai',
+          gatewayProviderKey: 'openrouter',
+        })
+      }
+      expect(
+        await prisma.agentExecution.findUniqueOrThrow({
+          where: { id: 'delivery_db_existing_report' },
+        })
+      ).toMatchObject({
+        modelProviderKey: 'historical-vendor',
+        gatewayProviderKey: null,
+      })
+    }, 30000)
+
     beforeEach(async () => {
       await prisma.agentExecutionReport.deleteMany({ where: { tenantId } })
       await prisma.verificationCheck.deleteMany({ where: { tenantId } })

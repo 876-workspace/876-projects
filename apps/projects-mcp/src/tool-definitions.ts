@@ -12,6 +12,9 @@ import {
   handleActivityList,
   handleAgentExecutionCreate,
   handleAgentExecutionReport,
+  handleAgentExecutionReportGet,
+  handleAgentExecutionReportSubmit,
+  handleAgentExecutionReportsList,
   handleAgentExecutionUpdate,
   handleCustomModulesList,
   handleCustomRecordGet,
@@ -97,7 +100,12 @@ import {
   activityListSchema,
   agentExecutionCreateSchema,
   agentExecutionOutputSchema,
+  agentExecutionReportGetSchema,
+  agentExecutionReportOutputSchema,
   agentExecutionReportSchema,
+  agentExecutionReportSubmitSchema,
+  agentExecutionReportsListOutputSchema,
+  agentExecutionReportsListSchema,
   agentExecutionUpdateSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
@@ -834,7 +842,8 @@ export function registerProjectTools(
   server.registerTool(
     'repositories_list',
     {
-      description: 'List implementation repositories available for delivery runs.',
+      description:
+        'List implementation repositories available for delivery runs.',
       inputSchema: repositoriesListSchema,
       outputSchema: repositoriesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -863,7 +872,8 @@ export function registerProjectTools(
   server.registerTool(
     'repositories_get',
     {
-      description: 'Retrieve one implementation repository with its provider details.',
+      description:
+        'Retrieve one implementation repository with its provider details.',
       inputSchema: repositoriesGetSchema,
       outputSchema: repositoryOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -890,7 +900,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_runs_list',
     {
-      description: 'List implementation runs for an issue, ordered by run number.',
+      description:
+        'List implementation runs for an issue, ordered by run number.',
       inputSchema: implementationRunsListSchema,
       outputSchema: implementationRunsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -919,7 +930,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_runs_get',
     {
-      description: 'Retrieve one implementation run with its current status and targets.',
+      description:
+        'Retrieve one implementation run with its current status and targets.',
       inputSchema: implementationRunsGetSchema,
       outputSchema: implementationRunOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -993,7 +1005,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_steps_list',
     {
-      description: 'List plan steps for an implementation run in position order.',
+      description:
+        'List plan steps for an implementation run in position order.',
       inputSchema: implementationStepsListSchema,
       outputSchema: implementationStepsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1022,7 +1035,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_steps_get',
     {
-      description: 'Retrieve one implementation step with its status and position.',
+      description:
+        'Retrieve one implementation step with its status and position.',
       inputSchema: implementationStepsGetSchema,
       outputSchema: implementationStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1095,7 +1109,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_briefs_get',
     {
-      description: 'Retrieve one implementation brief with its scope and status.',
+      description:
+        'Retrieve one implementation brief with its scope and status.',
       inputSchema: implementationBriefsGetSchema,
       outputSchema: implementationBriefOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1183,7 +1198,8 @@ export function registerProjectTools(
   server.registerTool(
     'implementation_decisions_get',
     {
-      description: 'Retrieve one implementation decision with its status and rationale.',
+      description:
+        'Retrieve one implementation decision with its status and rationale.',
       inputSchema: implementationDecisionsGetSchema,
       outputSchema: implementationDecisionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1238,7 +1254,8 @@ export function registerProjectTools(
     )
   )
 
-  // 66. agent_execution_report
+  // 66. agent_execution_report (compatibility: legacy projection writer;
+  // prefer agent_execution_report_submit for first-class reports)
   server.registerTool(
     'agent_execution_report',
     {
@@ -1250,6 +1267,50 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAgentExecutionReport(client, config, args)
+    )
+  )
+
+  // 66a. agent_execution_reports_list
+  server.registerTool(
+    'agent_execution_reports_list',
+    {
+      description:
+        'List first-class execution reports with project, issue, run, execution, kind, role, model, harness, route, outcome, status, and date filters. Returns summaries without report bodies.',
+      inputSchema: agentExecutionReportsListSchema,
+      outputSchema: agentExecutionReportsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionReportsList(client, config, args)
+    )
+  )
+
+  // 66b. agent_execution_report_get
+  server.registerTool(
+    'agent_execution_report_get',
+    {
+      description: 'Retrieve a single first-class execution report by ID.',
+      inputSchema: agentExecutionReportGetSchema,
+      outputSchema: agentExecutionReportOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionReportGet(client, config, args)
+    )
+  )
+
+  // 66c. agent_execution_report_submit
+  server.registerTool(
+    'agent_execution_report_submit',
+    {
+      description:
+        'Submit a first-class execution report (partial or final). Retrying with the same sourceRef returns the existing report instead of duplicating it. Requires the projects:write scope.',
+      inputSchema: agentExecutionReportSubmitSchema,
+      outputSchema: agentExecutionReportOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionReportSubmit(client, config, args)
     )
   )
 
@@ -1316,7 +1377,8 @@ export function registerProjectTools(
   server.registerTool(
     'acceptance_criteria_get',
     {
-      description: 'Retrieve one acceptance criterion with its verification status.',
+      description:
+        'Retrieve one acceptance criterion with its verification status.',
       inputSchema: acceptanceCriteriaGetSchema,
       outputSchema: acceptanceCriterionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

@@ -1,5 +1,6 @@
 import {
   findDeliveryHarness,
+  findDeliveryModel,
   findDeliveryRoute,
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
@@ -12,6 +13,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   assertRunMutable,
   resolveEnabledTenant,
@@ -32,6 +34,7 @@ import {
 } from './delivery.lifecycle.js'
 import {
   serializeAgentExecution,
+  type AgentExecutionRow,
   serializeVerificationCheck,
   type SerializedAgentExecution,
   type SerializedVerificationCheck,
@@ -39,6 +42,33 @@ import {
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
+}
+
+const EXECUTION_STATUS_EVENTS = {
+  running: 'execution.started',
+  completed: 'execution.completed',
+  failed: 'execution.failed',
+  canceled: 'execution.canceled',
+  'quota-exhausted': 'execution.quota-exhausted',
+  killed: 'execution.killed',
+} as const
+
+function executionTransitionEvent(
+  fromStatus: string,
+  toStatus: string,
+  occurredAt: bigint
+) {
+  if (fromStatus === toStatus) return null
+  const eventType =
+    EXECUTION_STATUS_EVENTS[toStatus as keyof typeof EXECUTION_STATUS_EVENTS]
+  if (!eventType) return null
+  return {
+    id: generateId('deliveryEvent'),
+    eventType,
+    actorType: 'system',
+    metadata: { fromStatus, toStatus },
+    occurredAt,
+  }
 }
 
 export async function validateExecutionParent(
@@ -145,30 +175,100 @@ export async function createExecution(
     body.routeKey ?? null
   )
   if (routeError !== null) return { data: null, error: routeError }
+  if (body.sourceRef) {
+    const existing = await repository.retrieveExecutionBySourceRef(
+      tenantId,
+      body.sourceRef
+    )
+    if (existing) {
+      if (!sameExecutionIntent(existing, run.data.id, body))
+        return {
+          data: null,
+          error: getError('projects/execution-source-conflict'),
+        }
+      return { data: serializeAgentExecution(existing), error: null }
+    }
+  }
   const timestamp = now()
-  const row = await repository.createExecution({
-    id: executionId,
-    tenantId,
-    runId: run.data.id,
-    stepId: body.stepId ?? null,
-    briefId: body.briefId ?? null,
-    parentExecutionId: body.parentExecutionId ?? null,
-    role: body.role,
-    harnessKey: body.harnessKey ?? null,
-    harnessVersion: body.harnessVersion ?? null,
-    routeKey: body.routeKey ?? null,
-    rawProfile: body.rawProfile ?? null,
-    modelKey: body.modelKey ?? null,
-    rawModelIdentifier: body.rawModelIdentifier ?? null,
-    reasoningEffort: body.reasoningEffort ?? null,
-    rawReasoningEffort: body.rawReasoningEffort ?? null,
-    status: 'queued',
-    startedAt: nullableToDbUnixSeconds(body.startedAt),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  })
+  const creationEvent = {
+    id: generateId('deliveryEvent'),
+    eventType: 'execution.created',
+    actorType: 'system',
+    metadata: { role: body.role },
+    occurredAt: timestamp,
+  }
+  let row: Awaited<ReturnType<typeof repository.createExecution>>
+  try {
+    row = await repository.createExecution({
+      id: executionId,
+      tenantId,
+      runId: run.data.id,
+      stepId: body.stepId ?? null,
+      briefId: body.briefId ?? null,
+      parentExecutionId: body.parentExecutionId ?? null,
+      sourceRef: body.sourceRef ?? null,
+      event: creationEvent,
+      role: body.role,
+      harnessKey: body.harnessKey ?? null,
+      harnessVersion: body.harnessVersion ?? null,
+      routeKey: body.routeKey ?? null,
+      rawProfile: body.rawProfile ?? null,
+      modelKey: body.modelKey ?? null,
+      modelProviderKey: body.modelKey
+        ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
+        : null,
+      gatewayProviderKey: body.routeKey
+        ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
+        : null,
+      rawModelIdentifier: body.rawModelIdentifier ?? null,
+      reasoningEffort: body.reasoningEffort ?? null,
+      rawReasoningEffort: body.rawReasoningEffort ?? null,
+      status: 'queued',
+      startedAt: nullableToDbUnixSeconds(body.startedAt),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+  } catch (error) {
+    if (!body.sourceRef || (error as { code?: unknown }).code !== 'P2002')
+      throw error
+    const raced = await repository.retrieveExecutionBySourceRef(
+      tenantId,
+      body.sourceRef
+    )
+    if (!raced || !sameExecutionIntent(raced, run.data.id, body))
+      return {
+        data: null,
+        error: getError('projects/execution-source-conflict'),
+      }
+    return { data: serializeAgentExecution(raced), error: null }
+  }
   if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeAgentExecution(row), error: null }
+}
+
+function sameExecutionIntent(
+  execution: AgentExecutionRow,
+  runId: string,
+  body: CreateExecutionBody
+) {
+  const fields = [
+    'stepId',
+    'briefId',
+    'parentExecutionId',
+    'harnessKey',
+    'harnessVersion',
+    'routeKey',
+    'rawProfile',
+    'modelKey',
+    'rawModelIdentifier',
+    'reasoningEffort',
+    'rawReasoningEffort',
+  ] as const
+  return (
+    execution.runId === runId &&
+    execution.role === body.role &&
+    fields.every((field) => execution[field] === (body[field] ?? null))
+  )
 }
 
 export async function retrieveExecution(
@@ -257,7 +357,10 @@ export async function updateExecution(
         ? { terminationReason: body.terminationReason }
         : {}),
       updatedAt: timestamp,
-    }
+    },
+    body.status !== undefined
+      ? executionTransitionEvent(existing.status, status, timestamp)
+      : null
   )
   if (!row)
     return {
@@ -335,7 +438,8 @@ export async function submitExecutionReport(
         timestamp
       ),
       updatedAt: timestamp,
-    }
+    },
+    executionTransitionEvent(existing.status, status, timestamp)
   )
   if (!row)
     return {
@@ -387,6 +491,18 @@ export async function acceptExecution(
         acceptedByUserId: actor.acceptedByUserId ?? null,
         acceptedByExecutionId: actor.acceptedByExecutionId ?? null,
         updatedAt: timestamp,
+      })
+      await store.recordEvent({
+        id: generateId('deliveryEvent'),
+        eventType: 'execution.accepted',
+        actorType: actor.acceptedByUserId
+          ? 'user'
+          : actor.acceptedByExecutionId
+            ? 'execution'
+            : 'system',
+        actorUserId: actor.acceptedByUserId ?? null,
+        actorExecutionId: actor.acceptedByExecutionId ?? null,
+        occurredAt: timestamp,
       })
       return { data: serializeAgentExecution(row), error: null }
     }
@@ -479,6 +595,19 @@ export async function createCheck(
     updatedAt: timestamp,
   })
   if (!row) return { data: null, error: getError('projects/run-immutable') }
+  await emitDeliveryEvent(tenantId, {
+    projectId: run.data.projectId,
+    issueId: run.data.issueId,
+    runId: run.data.id,
+    subjectType: 'verification',
+    subjectId: row.id,
+    stepId: row.stepId,
+    briefId: row.briefId,
+    executionId: row.executionId,
+    eventType: 'verification.created',
+    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+    metadata: { kind: row.kind, level: row.level },
+  })
   return { data: serializeVerificationCheck(row), error: null }
 }
 
@@ -551,5 +680,25 @@ export async function updateCheck(
     updatedAt: now(),
   })
   if (!row) return { data: null, error: getError('projects/run-immutable') }
+  const checkEvent =
+    body.status === 'passed' ||
+    body.status === 'failed' ||
+    body.status === 'skipped'
+      ? (`verification.${body.status}` as const)
+      : null
+  if (checkEvent && body.status !== existing.status)
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'verification',
+      subjectId: row.id,
+      stepId: row.stepId,
+      briefId: row.briefId,
+      executionId: row.executionId,
+      eventType: checkEvent,
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: existing.status, toStatus: row.status },
+    })
   return { data: serializeVerificationCheck(row), error: null }
 }

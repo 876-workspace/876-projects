@@ -1,40 +1,77 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenantsMod, projectsMod, issuesMod, repository } = vi.hoisted(() => ({
-  tenantsMod: { resolveTenant: vi.fn() },
-  projectsMod: { resolveProject: vi.fn() },
-  issuesMod: { retrieve: vi.fn() },
-  repository: {
-    getModuleState: vi.fn(),
-    saveModuleState: vi.fn(),
-    retrieveRunBySourceRef: vi.fn(),
-    createNumberedRun: vi.fn(),
-    retrieveRun: vi.fn(),
-    updateRun: vi.fn(),
-    withRunCompletionWrite: vi.fn(),
-    completeLockedRun: vi.fn(),
-    withExecutionAcceptanceWrite: vi.fn(),
-    acceptLockedExecution: vi.fn(),
-    acceptanceActor: vi.fn(),
-    listChecksByRun: vi.fn(),
-    listCriteriaByIssue: vi.fn(),
-    retrieveStep: vi.fn(),
-    retrieveBrief: vi.fn(),
-    updateBrief: vi.fn(),
-    retrieveDecision: vi.fn(),
-    updateDecision: vi.fn(),
-    listDependenciesByRun: vi.fn(),
-    createDependency: vi.fn(),
-    retrieveExecution: vi.fn(),
-    createExecution: vi.fn(),
-    updateExecutionIfStatus: vi.fn(),
-  },
-}))
+const { tenantsMod, projectsMod, issuesMod, repository, eventWrite } =
+  vi.hoisted(() => ({
+    tenantsMod: { resolveTenant: vi.fn() },
+    projectsMod: { resolveProject: vi.fn() },
+    issuesMod: { retrieve: vi.fn() },
+    repository: {
+      getModuleState: vi.fn(),
+      saveModuleState: vi.fn(),
+      retrieveRunBySourceRef: vi.fn(),
+      createNumberedRun: vi.fn(),
+      retrieveRun: vi.fn(),
+      updateRun: vi.fn(),
+      withRunCompletionWrite: vi.fn(),
+      completeLockedRun: vi.fn(),
+      withExecutionAcceptanceWrite: vi.fn(),
+      acceptLockedExecution: vi.fn(),
+      acceptanceActor: vi.fn(),
+      listChecksByRun: vi.fn(),
+      listCriteriaByIssue: vi.fn(),
+      retrieveStep: vi.fn(),
+      retrieveBrief: vi.fn(),
+      updateBrief: vi.fn(),
+      retrieveDecision: vi.fn(),
+      updateDecision: vi.fn(),
+      listDependenciesByRun: vi.fn(),
+      createDependency: vi.fn(),
+      retrieveExecution: vi.fn(),
+      retrieveExecutionBySourceRef: vi.fn(),
+      createExecution: vi.fn(),
+      updateExecutionIfStatus: vi.fn(),
+    },
+    eventWrite: {
+      emitDeliveryEvent: vi.fn(),
+      resolveEventActor: vi.fn(
+        (input: {
+          acceptedByUserId?: string | null
+          acceptedByExecutionId?: string | null
+          agentExecutionId?: string | null
+        }) => {
+          if (input.acceptedByUserId)
+            return {
+              actorType: 'user',
+              actorUserId: input.acceptedByUserId,
+              actorExecutionId: null,
+            }
+          if (input.acceptedByExecutionId)
+            return {
+              actorType: 'execution',
+              actorUserId: null,
+              actorExecutionId: input.acceptedByExecutionId,
+            }
+          if (input.agentExecutionId)
+            return {
+              actorType: 'execution',
+              actorUserId: null,
+              actorExecutionId: input.agentExecutionId,
+            }
+          return {
+            actorType: 'system',
+            actorUserId: null,
+            actorExecutionId: null,
+          }
+        }
+      ),
+    },
+  }))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.event-write.js', () => eventWrite)
 
 const service = await import('../delivery.service.js')
 const planService = await import('../delivery.plan-service.js')
@@ -186,11 +223,13 @@ beforeEach(() => {
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
   repository.getModuleState.mockResolvedValue(null)
   repository.retrieveRunBySourceRef.mockResolvedValue(null)
+  repository.retrieveExecutionBySourceRef.mockResolvedValue(null)
   repository.withExecutionAcceptanceWrite.mockImplementation(
     async (_tenant, _run, _execution, operation) =>
       operation({
         run: await repository.retrieveRun(),
         execution: await repository.retrieveExecution(),
+        recordEvent: vi.fn(async () => {}),
         actor: repository.acceptanceActor,
         accept: repository.acceptLockedExecution,
       })
@@ -249,6 +288,29 @@ describe('implementation runs', () => {
     expect(result.data?.created).toBe(true)
     expect(repository.createNumberedRun).toHaveBeenCalledWith(
       expect.objectContaining({ issueId: issue.id, projectId: issue.projectId })
+    )
+    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        eventType: 'run.created',
+        subjectType: 'run',
+      })
+    )
+  })
+
+  it('emits run.status-changed on a status update', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'ready' }))
+    repository.updateRun.mockResolvedValue(runRow({ status: 'implementing' }))
+    const result = await service.updateRun('org_1', 'imprun_1', {
+      status: 'implementing',
+    })
+    expect(result.error).toBeNull()
+    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        eventType: 'run.status-changed',
+        metadata: { fromStatus: 'ready', toStatus: 'implementing' },
+      })
     )
   })
 
@@ -319,6 +381,10 @@ describe('implementation runs', () => {
       expect.any(BigInt)
     )
     expect(result.data?.status).toBe('completed')
+    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ eventType: 'run.completed' })
+    )
   })
 
   it('returns delivery-disabled when the module is off', async () => {
@@ -437,6 +503,50 @@ describe('executions', () => {
       })
     )
   })
+  it('emits execution.created on create', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.createExecution.mockResolvedValue(executionRow())
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({ eventType: 'execution.created' }),
+      })
+    )
+  })
+
+  it('emits execution.accepted with the acceptance actor', async () => {
+    const recordEvent = vi.fn(async () => {})
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.withExecutionAcceptanceWrite.mockImplementationOnce(
+      async (_tenant, _run, _execution, operation) =>
+        operation({
+          run: runRow(),
+          execution: executionRow(),
+          recordEvent,
+          actor: repository.acceptanceActor,
+          accept: repository.acceptLockedExecution,
+        })
+    )
+    repository.acceptLockedExecution.mockResolvedValue(
+      executionRow({ accepted: true, acceptedByUserId: 'user' })
+    )
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'user',
+    })
+    expect(result.error).toBeNull()
+    expect(recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'execution.accepted',
+        actorType: 'user',
+        actorUserId: 'user',
+      })
+    )
+  })
+
   it('rejects simultaneous human and execution acceptance actors', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
     repository.retrieveRun.mockResolvedValue(runRow())
@@ -588,7 +698,8 @@ describe('executions', () => {
       expect.objectContaining({
         status: 'running',
         startedAt: expect.any(BigInt),
-      })
+      }),
+      expect.objectContaining({ eventType: 'execution.started' })
     )
   })
 
@@ -643,7 +754,8 @@ describe('executions', () => {
         status: 'completed',
         startedAt: expect.any(BigInt),
         finishedAt: expect.any(BigInt),
-      })
+      }),
+      expect.objectContaining({ eventType: 'execution.completed' })
     )
   })
 
@@ -681,7 +793,8 @@ describe('executions', () => {
       tenant.id,
       'agex_1',
       'running',
-      expect.objectContaining({ status: 'running' })
+      expect.objectContaining({ status: 'running' }),
+      null
     )
   })
 
@@ -702,6 +815,90 @@ describe('executions', () => {
     )
     expect(result.data?.routeKey).toBe('muse')
     expect(result.data?.rawProfile).toBe('muse')
+  })
+
+  it.each([
+    ['gpt-6-sol', 'openrouter', 'openai', 'openrouter'],
+    ['removed-model', 'unknown-route', null, null],
+  ])(
+    'captures known provider snapshots and preserves unknown identities (%s)',
+    async (modelKey, routeKey, modelProviderKey, gatewayProviderKey) => {
+      repository.retrieveRun.mockResolvedValue(runRow())
+      repository.createExecution.mockResolvedValue(executionRow())
+      await executionService.createExecution('org_1', 'imprun_1', {
+        role: 'implementer',
+        modelKey,
+        routeKey,
+      })
+      expect(repository.createExecution).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modelKey,
+          routeKey,
+          modelProviderKey,
+          gatewayProviderKey,
+        })
+      )
+    }
+  )
+
+  it('rejects reuse of an execution sourceRef for a different assignment', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(
+      executionRow({ sourceRef: 'worker:1' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'reviewer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+    })
+    expect(result.error?.code).toBe('projects/execution-source-conflict')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('returns the existing execution for a repeated sourceRef', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(
+      executionRow({ id: 'agex_9', sourceRef: 'worker:1' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe('agex_9')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('rejects a sourceRef already used by another run', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(
+      executionRow({ id: 'agex_9', runId: 'imprun_9', sourceRef: 'worker:1' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+    })
+    expect(result.error?.code).toBe('projects/execution-source-conflict')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('returns the raced execution when sourceRef creation collides', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecutionBySourceRef
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(
+        executionRow({ id: 'agex_9', sourceRef: 'worker:1' })
+      )
+    repository.createExecution.mockRejectedValue({ code: 'P2002' })
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe('agex_9')
   })
 
   it('rejects a route outside the harness routes', async () => {
@@ -764,7 +961,8 @@ describe('executions', () => {
       tenant.id,
       'agex_1',
       'running',
-      expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' })
+      expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' }),
+      null
     )
     expect(result.data?.routeKey).toBe('future-route')
   })
@@ -785,7 +983,8 @@ describe('executions', () => {
       tenant.id,
       'agex_1',
       'running',
-      expect.objectContaining({ routeKey: null })
+      expect.objectContaining({ routeKey: null }),
+      null
     )
   })
 

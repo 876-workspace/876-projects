@@ -12,13 +12,16 @@ type PrismaDevelopmentLinkRow = {
   externalId: string
   state: string | null
   implementationRunId: string | null
+  agentExecutionId: string | null
   repositoryId: string | null
   metadata: Prisma.JsonValue | null
   createdAt: bigint
   updatedAt: bigint
 }
 
-function toMetadataRecord(value: Prisma.JsonValue | null): Record<string, unknown> | null {
+function toMetadataRecord(
+  value: Prisma.JsonValue | null
+): Record<string, unknown> | null {
   if (value === null || value === undefined) return null
   if (typeof value === 'object' && !Array.isArray(value))
     return value as Record<string, unknown>
@@ -31,7 +34,11 @@ function toRow(row: PrismaDevelopmentLinkRow): DevelopmentLinkRow {
 
 function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
   if (value === null || value === undefined) return null
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  )
     return value
   if (Array.isArray(value)) return value.map(toJsonValue)
   if (typeof value === 'object') {
@@ -100,6 +107,7 @@ export async function upsert(
       label: params.label,
       state: params.state,
       implementationRunId: params.implementationRunId,
+      agentExecutionId: params.agentExecutionId,
       repositoryId: params.repositoryId,
       metadata: toInputJson(params.metadata),
       updatedAt: params.updatedAt,
@@ -115,18 +123,19 @@ export async function update(
     label?: string | null
     state?: string | null
     implementationRunId?: string | null
+    agentExecutionId?: string | null
     repositoryId?: string | null
     metadata?: Record<string, unknown> | null
     updatedAt: bigint
   }
 ): Promise<DevelopmentLinkRow> {
   const row = await prisma.workItemDevelopmentLink.update({
-    where: { id },
+    where: { id, tenantId },
     data: { ...params, metadata: toInputJson(params.metadata) },
   })
   return toRow(row as PrismaDevelopmentLinkRow)
 }
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
-  await prisma.workItemDevelopmentLink.delete({ where: { id } })
+  await prisma.workItemDevelopmentLink.delete({ where: { id, tenantId } })
 }

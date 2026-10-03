@@ -1,6 +1,14 @@
 import { credentialHeaders } from '../credential-headers'
 import { request } from '../request'
 import type { Runtime } from '../runtime'
+import type { z } from 'zod'
+import {
+  aiDeliveryOverviewSchema,
+  aiDeliveryOutcomeReportSchema,
+  aiDeliveryUsageReportSchema,
+  aiOrchestrationReportSchema,
+  aiDeliveryRetryReportSchema,
+} from '../delivery-provenance-types'
 import {
   budgetVarianceReportSchema,
   healthReportSchema,
@@ -62,7 +70,8 @@ async function requestText(
           error: {
             code: payload.error.code,
             message:
-              payload.error.message ?? 'The Projects service returned an error.',
+              payload.error.message ??
+              'The Projects service returned an error.',
           },
         }
     } catch {
@@ -194,5 +203,52 @@ export function createReportsResource(runtime: Runtime) {
     )
   }
 
-  return { work, health, time, budgetVariance, workload }
+  function aiReport<T>(name: string, schema: z.ZodType<T>) {
+    async function retrieve(
+      orgId: string,
+      query: GetWorkReportQuery & RequestOptions & { format: 'csv' }
+    ): Promise<Result<string>>
+    async function retrieve(
+      orgId: string,
+      query: GetWorkReportQuery & RequestOptions
+    ): Promise<Result<T>>
+    async function retrieve(
+      orgId: string,
+      query: GetWorkReportQuery & RequestOptions
+    ): Promise<Result<T | string>> {
+      const search = new URLSearchParams({
+        from: String(query.from),
+        to: String(query.to),
+      })
+      if (query.projectId) search.set('projectId', query.projectId)
+      const path = `${root(orgId)}/reports/ai-delivery/${name}?${search}${formatSuffix(query.format)}`
+      if (query.format === 'csv')
+        return requestText(runtime, path, query.signal)
+      return request(
+        runtime,
+        { method: 'GET', path, signal: query.signal },
+        schema
+      )
+    }
+    return retrieve
+  }
+  return {
+    work,
+    health,
+    time,
+    budgetVariance,
+    workload,
+    aiDelivery: {
+      outcomes: aiReport('outcomes', aiDeliveryOutcomeReportSchema),
+      overview: aiReport('overview', aiDeliveryOverviewSchema),
+      orchestration: aiReport('orchestration', aiOrchestrationReportSchema),
+      retries: aiReport('retries', aiDeliveryRetryReportSchema),
+      usage: {
+        model: aiReport('usage/model', aiDeliveryUsageReportSchema),
+        provider: aiReport('usage/provider', aiDeliveryUsageReportSchema),
+        harness: aiReport('usage/harness', aiDeliveryUsageReportSchema),
+        route: aiReport('usage/route', aiDeliveryUsageReportSchema),
+      },
+    },
+  }
 }

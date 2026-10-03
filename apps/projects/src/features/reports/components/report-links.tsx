@@ -12,12 +12,24 @@ import { REPORT_LINKS } from '@/types/reporting'
 export function ReportLinks({
   current,
   period,
+  projectId,
 }: {
   current: ReportKey | null
   period: ReportPeriod
+  projectId?: string
 }) {
   return (
     <nav aria-label="Reports" className="flex flex-wrap items-center gap-4">
+      <Link
+        href={
+          projectId
+            ? `/reports/delivery?projectId=${encodeURIComponent(projectId)}`
+            : '/reports/delivery'
+        }
+        className="text-sm font-medium underline underline-offset-4"
+      >
+        Delivery report library
+      </Link>
       {REPORT_LINKS.map((link) =>
         link.key === current ? (
           <span

@@ -72,6 +72,7 @@ export const ENTITY_PREFIXES = {
   implementationDecision: 'impdec_',
   agentExecution: 'agex_',
   agentExecutionReport: 'agexrpt_',
+  deliveryEvent: 'delevt_',
   verificationCheck: 'verchk_',
   acceptanceCriterion: 'acccrt_',
   organizationModule: 'orgmod_',
