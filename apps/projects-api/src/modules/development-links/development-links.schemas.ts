@@ -32,6 +32,7 @@ export const createDevelopmentLinkBodySchema = z.strictObject({
   externalId: z.string().trim().min(1).max(200).nullable().optional(),
   state: developmentLinkStateSchema.nullable().optional(),
   implementationRunId: z.string().trim().min(1).nullable().optional(),
+  agentExecutionId: z.string().trim().min(1).nullable().optional(),
   repositoryId: z.string().trim().min(1).nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 })
@@ -41,6 +42,7 @@ export const updateDevelopmentLinkBodySchema = z
     label: z.string().trim().min(1).max(200).nullable().optional(),
     state: developmentLinkStateSchema.nullable().optional(),
     implementationRunId: z.string().trim().min(1).nullable().optional(),
+    agentExecutionId: z.string().trim().min(1).nullable().optional(),
     repositoryId: z.string().trim().min(1).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   })

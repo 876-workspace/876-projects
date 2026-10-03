@@ -1,6 +1,7 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as delivery from '../delivery/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
@@ -28,6 +29,44 @@ async function resolveIssue(organizationId: string, issueRef: string) {
   return result.error === null ? result.data : null
 }
 
+async function validateAttribution(
+  organizationId: string,
+  issueId: string,
+  implementationRunId: string | null | undefined,
+  agentExecutionId: string | null | undefined,
+  repositoryId: string | null | undefined
+): Promise<ProjectsError | null> {
+  if (repositoryId) {
+    const result = await delivery.retrieveRepository(
+      organizationId,
+      repositoryId
+    )
+    if (result.error !== null) return result.error
+  }
+  if (implementationRunId) {
+    const result = await delivery.retrieveRun(
+      organizationId,
+      implementationRunId
+    )
+    if (result.error !== null) return result.error
+    if (result.data.issueId !== issueId)
+      return getError('projects/development-link-run-mismatch')
+  }
+  if (!agentExecutionId) return null
+  const execution = await delivery.retrieveExecution(
+    organizationId,
+    agentExecutionId
+  )
+  if (execution.error !== null) return execution.error
+  if (implementationRunId && execution.data.runId !== implementationRunId)
+    return getError('projects/development-link-execution-mismatch')
+  const run = await delivery.retrieveRun(organizationId, execution.data.runId)
+  if (run.error !== null) return run.error
+  if (run.data.issueId !== issueId)
+    return getError('projects/development-link-execution-mismatch')
+  return null
+}
+
 export async function list(
   organizationId: string,
   issueRef: string
@@ -49,6 +88,14 @@ export async function create(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const issue = await resolveIssue(organizationId, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const attribution = await validateAttribution(
+    organizationId,
+    issue.id,
+    body.implementationRunId,
+    body.agentExecutionId,
+    body.repositoryId
+  )
+  if (attribution !== null) return { data: null, error: attribution }
   const now = toDbUnixSeconds(nowUnixSeconds())
   const row = await repository.upsert({
     id: generateId('developmentLink'),
@@ -60,6 +107,7 @@ export async function create(
     externalId: body.externalId ?? body.url,
     state: body.state ?? null,
     implementationRunId: body.implementationRunId ?? null,
+    agentExecutionId: body.agentExecutionId ?? null,
     repositoryId: body.repositoryId ?? null,
     metadata: body.metadata ?? null,
     createdAt: now,
@@ -81,11 +129,32 @@ export async function update(
       data: null,
       error: getError('projects/development-link-not-found'),
     }
+  const issue = await resolveIssue(organizationId, existing.workItemId)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const effectiveRunId =
+    body.implementationRunId !== undefined
+      ? body.implementationRunId
+      : existing.implementationRunId
+  const effectiveExecutionId =
+    body.agentExecutionId !== undefined
+      ? body.agentExecutionId
+      : existing.agentExecutionId
+  const attribution = await validateAttribution(
+    organizationId,
+    issue.id,
+    effectiveRunId,
+    effectiveExecutionId,
+    body.repositoryId !== undefined ? body.repositoryId : existing.repositoryId
+  )
+  if (attribution !== null) return { data: null, error: attribution }
   const row = await repository.update(resolved.tenant.id, id, {
     ...(body.label !== undefined ? { label: body.label } : {}),
     ...(body.state !== undefined ? { state: body.state } : {}),
     ...(body.implementationRunId !== undefined
       ? { implementationRunId: body.implementationRunId }
+      : {}),
+    ...(body.agentExecutionId !== undefined
+      ? { agentExecutionId: body.agentExecutionId }
       : {}),
     ...(body.repositoryId !== undefined
       ? { repositoryId: body.repositoryId }
