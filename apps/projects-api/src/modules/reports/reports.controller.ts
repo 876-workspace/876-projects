@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as service from './reports.service.js'
 import {
+  toCsv,
   budgetVarianceReportToCsv,
   healthReportToCsv,
   timeReportToCsv,
@@ -10,6 +11,8 @@ import {
   workReportToCsv,
 } from './reports.serializers.js'
 import {
+  aiDeliveryReportQuerySchema,
+  aiDeliveryUsageParamsSchema,
   budgetVarianceQuerySchema,
   capacityParamsSchema,
   createCapacityBodySchema,
@@ -24,6 +27,126 @@ import {
 
 function wantsCsv(query: { format?: string }): boolean {
   return query.format === 'csv'
+}
+
+export async function getAiOutcomes(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = aiDeliveryReportQuerySchema.parse(req.query)
+  const result = await service.getAiOutcomes(params.organizationId, query)
+  if (wantsCsv(query) && !result.error) {
+    const headers = [
+      'modelKey',
+      'harnessKey',
+      'routeKey',
+      'role',
+      'status',
+      'outcome',
+      'accepted',
+      'count',
+    ] as const
+    const rows = (['executions', 'reports'] as const).flatMap((subject) =>
+      result.data[subject].map((row) => [
+        subject,
+        ...headers.map((key) =>
+          typeof row[key] === 'boolean' ? String(row[key]) : row[key]
+        ),
+      ])
+    )
+    return res.type('text/csv').send(toCsv(['subject', ...headers], rows))
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function getAiOverview(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = aiDeliveryReportQuerySchema.parse(req.query)
+  const result = await service.getAiOverview(params.organizationId, query)
+  if (wantsCsv(query) && !result.error)
+    return res
+      .type('text/csv')
+      .send(toCsv(['metric', 'count'], Object.entries(result.data.totals)))
+  return sendProjectsResult(res, result)
+}
+
+export async function getAiUsage(req: Request, res: Response) {
+  const params = aiDeliveryUsageParamsSchema.parse(req.params)
+  const query = aiDeliveryReportQuerySchema.parse(req.query)
+  const result = await service.getAiUsage(
+    params.organizationId,
+    query,
+    params.dimension
+  )
+  if (wantsCsv(query) && !result.error) {
+    const rows = result.data.rows
+    const headers = [
+      'key',
+      'label',
+      'executions',
+      'orchestrator',
+      'implementer',
+      'reviewer',
+      'researcher',
+      'verifier',
+      'completed',
+      'failed',
+      'finalReports',
+      'averageDurationMs',
+      'distinctRuns',
+      'distinctIssues',
+    ] as const
+    return res.type('text/csv').send(
+      toCsv(
+        [...headers],
+        rows.map((row) => headers.map((key) => row[key]))
+      )
+    )
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function getAiOrchestration(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = aiDeliveryReportQuerySchema.parse(req.query)
+  const result = await service.getAiOrchestration(params.organizationId, query)
+  if (wantsCsv(query) && !result.error) {
+    const rows: Array<Array<string | number | null>> = Object.entries(
+      result.data.totals
+    ).map(([key, value]) => ['total', key, key, value])
+    for (const [dimension, entries] of [
+      ['model', result.data.models],
+      ['harness', result.data.harnesses],
+    ] as const)
+      for (const entry of entries)
+        rows.push([dimension, entry.key, entry.label, entry.executions])
+    return res
+      .type('text/csv')
+      .send(toCsv(['section', 'key', 'label', 'count'], rows))
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function getAiRetries(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = aiDeliveryReportQuerySchema.parse(req.query)
+  const result = await service.getAiRetries(params.organizationId, query)
+  if (wantsCsv(query) && !result.error) {
+    const headers = [
+      'modelKey',
+      'harnessKey',
+      'executions',
+      'retryExecutions',
+      'quotaExhausted',
+      'failed',
+      'killed',
+    ] as const
+    return res.type('text/csv').send(
+      toCsv(
+        [...headers],
+        result.data.rows.map((row) => headers.map((key) => row[key]))
+      )
+    )
+  }
+  return sendProjectsResult(res, result)
 }
 
 export async function getWorkReport(req: Request, res: Response) {
@@ -82,7 +205,10 @@ export async function getWorkloadReport(req: Request, res: Response) {
   const result = await service.getWorkloadReport(params.organizationId, query)
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
-    return res.status(200).type('text/csv').send(workloadReportToCsv(result.data))
+    return res
+      .status(200)
+      .type('text/csv')
+      .send(workloadReportToCsv(result.data))
   }
   return sendProjectsResult(res, result)
 }

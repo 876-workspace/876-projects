@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { aiDeliveryUsageReportSchema } from '@876/projects/contracts'
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -26,6 +27,17 @@ export const workReportQuerySchema = z.strictObject({
   format: formatSchema.optional(),
 })
 export type WorkReportQuery = z.infer<typeof workReportQuerySchema>
+
+// AI reports follow the existing half-open [from, to) reporting period.
+export const aiDeliveryReportQuerySchema = workReportQuerySchema.refine(
+  (query) => query.to > query.from,
+  { message: 'to must be after from' }
+)
+export type AiDeliveryReportQuery = z.infer<typeof aiDeliveryReportQuerySchema>
+
+export const aiDeliveryUsageParamsSchema = organizationParamsSchema.extend({
+  dimension: aiDeliveryUsageReportSchema.shape.dimension,
+})
 
 export const healthReportQuerySchema = z.strictObject({
   format: formatSchema.optional(),
@@ -84,18 +96,20 @@ const capacityRangeSchema = z
     { message: 'effectiveTo must be after effectiveFrom' }
   )
 
-export const createCapacityBodySchema = z.strictObject({
-  userId: z.string().trim().min(1),
-  minutesPerWeek: z.number().int().positive().max(10080),
-  effectiveFrom: unixSecondsSchema,
-  effectiveTo: unixSecondsSchema.nullable().optional(),
-}).refine(
-  (data) =>
-    data.effectiveTo === undefined ||
-    data.effectiveTo === null ||
-    data.effectiveTo > data.effectiveFrom,
-  { message: 'effectiveTo must be after effectiveFrom' }
-)
+export const createCapacityBodySchema = z
+  .strictObject({
+    userId: z.string().trim().min(1),
+    minutesPerWeek: z.number().int().positive().max(10080),
+    effectiveFrom: unixSecondsSchema,
+    effectiveTo: unixSecondsSchema.nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.effectiveTo === undefined ||
+      data.effectiveTo === null ||
+      data.effectiveTo > data.effectiveFrom,
+    { message: 'effectiveTo must be after effectiveFrom' }
+  )
 export type CreateCapacityBody = z.infer<typeof createCapacityBodySchema>
 
 export const updateCapacityBodySchema = z
