@@ -1,0 +1,43 @@
+import type { Metadata } from 'next'
+import { Suspense } from 'react'
+import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import { RunDetailData } from '@/features/delivery/components/run-detail-data'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
+import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
+
+export const metadata: Metadata = { title: 'Delivery run' }
+
+export default async function DeliveryRunPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ runId: string }>
+  searchParams: Promise<DeliveryRunQuery>
+}) {
+  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const { orgId } = await requireProjectsContext()
+  return (
+    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
+      <PageBreadcrumb href="/issues" label="Issues" className="mb-4" />
+      <ResourceToolbar title="Delivery run" refresh />
+      <Suspense
+        fallback={
+          <div className="mt-4 grid gap-4" aria-label="Loading delivery run">
+            <div className="bg-muted h-10 animate-pulse rounded" />
+            <div className="bg-muted h-52 animate-pulse rounded" />
+          </div>
+        }
+      >
+        <RunDetailData
+          orgId={orgId}
+          params={params}
+          searchParams={searchParams}
+        />
+      </Suspense>
+    </div>
+  )
+}
