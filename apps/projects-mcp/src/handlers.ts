@@ -570,6 +570,7 @@ export async function handleIssueBrief(
 
   const brief = formatAgentBrief({
     issue,
+    externalWorkItems: issue.externalWorkItems,
     comments: commentsResult.data?.data,
     parentIssue: parentResult?.data,
     subIssues: subIssuesResult.data?.data,

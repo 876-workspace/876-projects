@@ -1,3 +1,4 @@
+import { registerGitHubTools } from './github-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -281,6 +282,8 @@ export function registerProjectTools(
   client: ProjectsOperatorClient,
   config: Config
 ): void {
+  registerGitHubTools(server, client, config)
+
   // 1. workspace_get
   server.registerTool(
     'workspace_get',
