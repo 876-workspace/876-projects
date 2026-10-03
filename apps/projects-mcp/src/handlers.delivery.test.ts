@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AcceptanceCriterion,
   AgentExecution,
+  AgentExecutionReport,
+  AgentExecutionReportSummaryList,
   ImplementationBrief,
   ImplementationDecision,
   ImplementationRun,
@@ -23,6 +25,9 @@ import {
   handleAcceptanceCriteriaList,
   handleAgentExecutionCreate,
   handleAgentExecutionReport,
+  handleAgentExecutionReportGet,
+  handleAgentExecutionReportSubmit,
+  handleAgentExecutionReportsList,
   handleAgentExecutionUpdate,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
@@ -148,6 +153,50 @@ describe('delivery handlers', () => {
     acceptedByExecutionId: null,
     createdAt: 1788400000,
     updatedAt: 1788400100,
+  }
+
+  const mockReport: AgentExecutionReport = {
+    object: 'projects.agent-execution-report',
+    id: 'agexrpt_1',
+    tenantId: 'tnt_123',
+    executionId: 'agex_1',
+    sequence: 1,
+    kind: 'implementation',
+    status: 'final',
+    outcome: 'completed',
+    title: 'Variant inventory implementation',
+    summary: 'Implemented inventory tracking and tests.',
+    bodyMarkdown: '## Completed\n- API contracts',
+    sourceRef: null,
+    supersedesReportId: null,
+    submittedAt: 1788400100,
+    finalizedAt: 1788400100,
+    createdAt: 1788400100,
+    updatedAt: 1788400100,
+  }
+
+  const mockReportList: AgentExecutionReportSummaryList = {
+    object: 'list',
+    data: [
+      {
+        ...mockReport,
+        modelKey: 'gpt-6-sol',
+        rawModelIdentifier: null,
+        modelProviderKey: null,
+        harnessKey: 'codex-cli',
+        routeKey: 'openrouter',
+        role: 'implementer',
+        issueId: 'iss_123',
+        issueIdentifier: 'CONSOLE-12',
+        projectId: 'prj_console',
+        projectKey: 'CONSOLE',
+        runId: 'imprun_1',
+        runNumber: 1,
+      },
+    ],
+    has_more: false,
+    total_count: null,
+    url: '/v1/organizations/org_test_123/delivery/reports',
   }
 
   const mockCheck: VerificationCheck = {
@@ -518,6 +567,69 @@ describe('delivery handlers', () => {
     })
   })
 
+  it('agent_execution_create passes sourceRef through for idempotency', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.executions, 'create')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    await handleAgentExecutionCreate(client, config, {
+      run: 'imprun_1',
+      role: 'implementer',
+      sourceRef: 'codex:run-xyz',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      role: 'implementer',
+      sourceRef: 'codex:run-xyz',
+    })
+  })
+
+  it('agent_execution_reports_list passes filters through', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.reports, 'list')
+      .mockResolvedValueOnce({ data: mockReportList, error: null })
+    const result = await handleAgentExecutionReportsList(client, config, {
+      kind: 'implementation',
+      status: 'final',
+      limit: 10,
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      kind: 'implementation',
+      status: 'final',
+      limit: 10,
+    })
+    expect(textOf(result)).toContain('Variant inventory implementation')
+  })
+
+  it('agent_execution_report_get retrieves the report', async () => {
+    const retrieveSpy = vi
+      .spyOn(client.delivery.reports, 'retrieve')
+      .mockResolvedValueOnce({ data: mockReport, error: null })
+    const result = await handleAgentExecutionReportGet(client, config, {
+      report: 'agexrpt_1',
+    })
+    expect(retrieveSpy).toHaveBeenCalledWith('org_test_123', 'agexrpt_1')
+    expect(textOf(result)).toContain('agexrpt_1')
+  })
+
+  it('agent_execution_report_submit creates a first-class report', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.executions.reports, 'create')
+      .mockResolvedValueOnce({ data: mockReport, error: null })
+    const result = await handleAgentExecutionReportSubmit(client, config, {
+      execution: 'agex_1',
+      bodyMarkdown: '## Completed\n- API contracts',
+      status: 'final',
+      outcome: 'completed',
+      sourceRef: 'codex-run-123:final',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      bodyMarkdown: '## Completed\n- API contracts',
+      status: 'final',
+      outcome: 'completed',
+      sourceRef: 'codex-run-123:final',
+    })
+    expect(textOf(result)).toContain('agexrpt_1')
+  })
+
   it('verification_check_create records the check', async () => {
     const createSpy = vi
       .spyOn(client.delivery.verificationChecks, 'create')
@@ -616,12 +728,18 @@ describe('issue_development_link', () => {
       kind: 'pull-request',
       url: 'https://github.com/876-workspace/876/pull/727',
       label: '#727',
+      implementationRunId: 'imprun_1',
+      agentExecutionId: 'agex_1',
+      repositoryId: 'repo_1',
     })
 
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'SHOP-1', {
       kind: 'pull-request',
       url: 'https://github.com/876-workspace/876/pull/727',
       label: '#727',
+      implementationRunId: 'imprun_1',
+      agentExecutionId: 'agex_1',
+      repositoryId: 'repo_1',
     })
     expect(textOf(result)).toBe('pull-request: #727')
   })

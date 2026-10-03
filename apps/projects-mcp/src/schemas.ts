@@ -34,16 +34,18 @@ import {
 import { activityItemSchema, wikiPageSchema } from '@876/projects'
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
+  agentExecutionReportSchema as agentExecutionReportPayloadSchema,
+  agentExecutionReportSummarySchema as agentExecutionReportSummaryPayloadSchema,
   agentExecutionSchema as agentExecutionPayloadSchema,
   deletedSchema as deletedPayloadSchema,
   implementationBriefContextSchema as implementationBriefContextPayloadSchema,
-    implementationBriefSchema as implementationBriefPayloadSchema,
+  implementationBriefSchema as implementationBriefPayloadSchema,
   implementationContextSchema as implementationContextPayloadSchema,
-    implementationDecisionSchema as implementationDecisionPayloadSchema,
+  implementationDecisionSchema as implementationDecisionPayloadSchema,
   implementationHandoffSchema as implementationHandoffPayloadSchema,
-    implementationRunSchema as implementationRunPayloadSchema,
-    implementationStepSchema as implementationStepPayloadSchema,
-    repositorySchema as repositoryPayloadSchema,
+  implementationRunSchema as implementationRunPayloadSchema,
+  implementationStepSchema as implementationStepPayloadSchema,
+  repositorySchema as repositoryPayloadSchema,
   verificationCheckSchema as verificationCheckPayloadSchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
@@ -1167,6 +1169,26 @@ export const issueDevelopmentLinkSchema = z
       .enum(['open', 'merged', 'closed', 'succeeded', 'failed'])
       .optional()
       .describe('Current provider state of the artifact.'),
+    implementationRunId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Implementation run that owns this artifact.'),
+    repositoryId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Tenant-scoped repository containing the artifact.'),
+    agentExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Agent execution that produced the artifact. Must belong to the same run and issue.'
+      ),
   })
   .strict()
 export const issueDevelopmentLinksSchema = z
@@ -1191,6 +1213,7 @@ export const issueDevelopmentLinkOutputSchema = z.object({
     label: z.string().nullable(),
     externalId: z.string().nullable(),
     state: z.string().nullable(),
+    agentExecutionId: z.string().nullable().optional(),
     createdAt: z.number(),
     updatedAt: z.number(),
   }),
@@ -1681,10 +1704,7 @@ export const implementationStepsCreateSchema = z
       .max(50000)
       .optional()
       .describe('Step details in Markdown.'),
-    status: deliveryStatusField(
-      deliveryStepStatuses,
-      'Initial step status.'
-    ),
+    status: deliveryStatusField(deliveryStepStatuses, 'Initial step status.'),
     position: deliveryPositionField('Zero-based plan position.'),
     agentExecutionId: deliveryAgentExecutionField,
   })
@@ -1737,10 +1757,7 @@ export const implementationBriefsCreateSchema = z
       .max(100000)
       .describe('Dispatchable brief body in Markdown.'),
     stepId: deliveryStepIdField('Step this brief implements.'),
-    status: deliveryStatusField(
-      deliveryBriefStatuses,
-      'Initial brief status.'
-    ),
+    status: deliveryStatusField(deliveryBriefStatuses, 'Initial brief status.'),
     scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),
     forbiddenPaths: deliveryPathsField('Paths the implementer must not touch.'),
     recommendedCapability: z
@@ -1875,19 +1892,42 @@ const deliveryReasoningEffort = z
 const deliveryHarnessField = (description: string) =>
   z.string().trim().min(1).max(100).nullable().optional().describe(description)
 
+const deliveryReportKinds = z.enum([
+  'orchestration',
+  'implementation',
+  'review',
+  'research',
+  'verification',
+  'investigation',
+  'handoff',
+  'general',
+])
+const deliveryReportStatuses = z.enum(['partial', 'final', 'superseded'])
+const deliveryReportLifecycleStatuses = z.enum(['partial', 'final'])
+
+const deliveryOptionalText = (description: string, max: number) =>
+  z.string().trim().min(1).max(max).optional().describe(description)
+
 export const agentExecutionCreateSchema = z
   .object({
     run: deliveryRunRef('The implementation run ID.'),
     role: deliveryExecutionRoles.describe('Agent role for this execution.'),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe(
+        'Idempotency reference for this execution. Repeating a create with the same sourceRef returns the existing execution.'
+      ),
     stepId: deliveryStepIdField('Step this execution works on.'),
     briefId: deliveryStepIdField('Brief this execution implements.'),
     parentExecutionId: deliveryStepIdField('Parent execution, if delegated.'),
     harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
     harnessVersion: deliveryHarnessField('Harness version.'),
     routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
-    rawProfile: deliveryHarnessField(
-      'Harness profile string, such as muse.'
-    ),
+    rawProfile: deliveryHarnessField('Harness profile string, such as muse.'),
     modelKey: deliveryHarnessField('Catalog model key.'),
     rawModelIdentifier: z
       .string()
@@ -1917,7 +1957,9 @@ export const agentExecutionUpdateSchema = z
       'New execution status.'
     ),
     harnessVersion: deliveryHarnessField('New harness version.'),
-    routeKey: deliveryHarnessField('New catalog route key, or null to clear it.'),
+    routeKey: deliveryHarnessField(
+      'New catalog route key, or null to clear it.'
+    ),
     rawProfile: deliveryHarnessField(
       'New harness profile string, or null to clear it.'
     ),
@@ -1982,6 +2024,123 @@ export const agentExecutionReportSchema = z
     ),
   })
   .strict()
+export const agentExecutionReportsListSchema = z
+  .object({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter by project ID.'),
+    issueId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Filter by issue ID.'),
+    runId: deliveryRunRef('Filter by implementation run.').optional(),
+    executionId: deliveryRunRef('Filter by agent execution.').optional(),
+    kind: z
+      .union([deliveryReportKinds, z.array(deliveryReportKinds).min(1).max(8)])
+      .optional()
+      .describe('Filter by report kind.'),
+    role: z
+      .union([
+        deliveryExecutionRoles,
+        z.array(deliveryExecutionRoles).min(1).max(5),
+      ])
+      .optional()
+      .describe('Filter by execution role.'),
+    modelKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Filter by model key.'),
+    harnessKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Filter by harness key.'),
+    routeKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Filter by route key.'),
+    status: z
+      .union([
+        deliveryReportStatuses,
+        z.array(deliveryReportStatuses).min(1).max(3),
+      ])
+      .optional()
+      .describe('Filter by report status.'),
+    outcome: deliveryStatusField(
+      deliveryReportOutcomes,
+      'Filter by report outcome.'
+    ),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('Search report titles and summaries.'),
+    limit: z.number().int().min(1).max(100).optional().describe('Page size.'),
+    startingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Report ID cursor for pagination.'),
+  })
+  .strict()
+export const agentExecutionReportGetSchema = z
+  .object({
+    report: deliveryRunRef('The execution report ID.'),
+  })
+  .strict()
+export const agentExecutionReportSubmitSchema = z
+  .object({
+    execution: deliveryRunRef('The agent execution ID.'),
+    bodyMarkdown: z
+      .string()
+      .min(1)
+      .max(100000)
+      .describe('Full execution report in Markdown.'),
+    title: deliveryOptionalText('Report title.', 300),
+    summary: z.string().max(5000).optional().describe('Short report summary.'),
+    kind: deliveryReportKinds
+      .optional()
+      .describe('Report kind. Defaults from the execution role server-side.'),
+    status: deliveryReportLifecycleStatuses
+      .optional()
+      .describe('Partial (default) or final. Final requires an outcome.'),
+    outcome: deliveryStatusField(
+      deliveryReportOutcomes,
+      'Report outcome. Required when status is final.'
+    ),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe(
+        'Idempotency reference. Retrying with the same sourceRef returns the existing report.'
+      ),
+    supersedesReportId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Report this submission supersedes.'),
+  })
+  .strict()
 
 const deliveryCountField = (description: string) =>
   z.number().int().min(0).nullable().optional().describe(description)
@@ -2003,10 +2162,7 @@ export const verificationCheckCreateSchema = z
     stepId: deliveryExecutionIdField('Step this check verifies.'),
     briefId: deliveryExecutionIdField('Brief this check verifies.'),
     executionId: deliveryExecutionIdField('Execution that produced the check.'),
-    status: deliveryStatusField(
-      deliveryCheckStatuses,
-      'Initial check status.'
-    ),
+    status: deliveryStatusField(deliveryCheckStatuses, 'Initial check status.'),
     summary: z
       .string()
       .max(10000)
@@ -2180,6 +2336,14 @@ export const implementationDecisionOutputSchema = z.object({
 })
 export const agentExecutionOutputSchema = z.object({
   execution: agentExecutionPayloadSchema,
+})
+export const agentExecutionReportOutputSchema = z.object({
+  report: agentExecutionReportPayloadSchema,
+})
+export const agentExecutionReportsListOutputSchema = z.object({
+  reports: z.array(agentExecutionReportSummaryPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
 })
 export const verificationCheckOutputSchema = z.object({
   check: verificationCheckPayloadSchema,
