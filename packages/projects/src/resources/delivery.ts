@@ -1,6 +1,17 @@
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {
+  activeDeliveryWorkListSchema,
+  type ListActiveDeliveryWorkQuery,
+  agentExecutionReportListSchema,
+  agentExecutionReportSchema,
+  agentExecutionReportSummaryListSchema,
+  deliveryEventListSchema,
+  type CreateAgentExecutionReportInput,
+  type FinalizeAgentExecutionReportInput,
+  type ListAgentExecutionReportsQuery,
+} from '../delivery-provenance-types'
+import {
   acceptanceCriterionListSchema,
   acceptanceCriterionSchema,
   agentExecutionListSchema,
@@ -51,12 +62,65 @@ function base(organizationId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/delivery`
 }
 
+function joinFilter(value: string | string[]): string {
+  return Array.isArray(value) ? value.join(',') : value
+}
+
+function toReportListQueryString(
+  params?: ListAgentExecutionReportsQuery & RequestOptions
+): string {
+  if (!params) return ''
+  const search = new URLSearchParams()
+  if (params.projectId) search.set('projectId', params.projectId)
+  if (params.issueId) search.set('issueId', params.issueId)
+  if (params.runId) search.set('runId', params.runId)
+  if (params.executionId) search.set('executionId', params.executionId)
+  if (params.kind) search.set('kind', joinFilter(params.kind))
+  if (params.role) search.set('role', joinFilter(params.role))
+  if (params.modelKey) search.set('modelKey', joinFilter(params.modelKey))
+  if (params.modelProviderKey)
+    search.set('modelProviderKey', joinFilter(params.modelProviderKey))
+  if (params.harnessKey) search.set('harnessKey', joinFilter(params.harnessKey))
+  if (params.routeKey) search.set('routeKey', joinFilter(params.routeKey))
+  if (params.status) search.set('status', joinFilter(params.status))
+  if (params.outcome) search.set('outcome', joinFilter(params.outcome))
+  if (typeof params.submittedFrom === 'number')
+    search.set('submittedFrom', String(params.submittedFrom))
+  if (typeof params.submittedTo === 'number')
+    search.set('submittedTo', String(params.submittedTo))
+  if (params.q) search.set('q', params.q)
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
+  if (params.startingAfter) search.set('starting_after', params.startingAfter)
+
+  const qs = search.toString().replace(/%2C/g, ',')
+  return qs ? `?${qs}` : ''
+}
+
+function toReportHistoryQueryString(params?: {
+  limit?: number
+  startingAfter?: string
+}): string {
+  if (!params) return ''
+  const search = new URLSearchParams()
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
+  if (params.startingAfter) search.set('starting_after', params.startingAfter)
+
+  const qs = search.toString()
+  return qs ? `?${qs}` : ''
+}
+
 export function createDeliveryResource(runtime: Runtime) {
   const repositories = {
     list(organizationId: string, options: RequestOptions = {}) {
       return request(
         runtime,
-        { method: 'GET', path: `${base(organizationId)}/repositories`, signal: options.signal },
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/repositories`,
+          signal: options.signal,
+        },
         repositoryListSchema
       )
     },
@@ -76,7 +140,11 @@ export function createDeliveryResource(runtime: Runtime) {
         repositorySchema
       )
     },
-    retrieve(organizationId: string, repositoryId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      repositoryId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -137,7 +205,11 @@ export function createDeliveryResource(runtime: Runtime) {
         deletedSchema
       )
     },
-    listByProject(organizationId: string, projectId: string, options: RequestOptions = {}) {
+    listByProject(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -151,7 +223,11 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   const runs = {
-    list(organizationId: string, issueRef: string, options: RequestOptions = {}) {
+    list(
+      organizationId: string,
+      issueRef: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -179,7 +255,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationRunSchema
       )
     },
-    retrieve(organizationId: string, runId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -207,7 +287,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationRunSchema
       )
     },
-    complete(organizationId: string, runId: string, options: RequestOptions = {}) {
+    complete(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -218,7 +302,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationRunSchema
       )
     },
-    context(organizationId: string, runId: string, options: RequestOptions = {}) {
+    context(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -229,7 +317,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationContextSchema
       )
     },
-    handoff(organizationId: string, runId: string, options: RequestOptions = {}) {
+    handoff(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -238,6 +330,21 @@ export function createDeliveryResource(runtime: Runtime) {
           signal: options.signal,
         },
         implementationHandoffSchema
+      )
+    },
+    activity(
+      organizationId: string,
+      runId: string,
+      query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/activity${toReportHistoryQueryString(query)}`,
+          signal: query.signal,
+        },
+        deliveryEventListSchema
       )
     },
   }
@@ -271,7 +378,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationStepSchema
       )
     },
-    retrieve(organizationId: string, stepId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      stepId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -299,7 +410,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationStepSchema
       )
     },
-    delete(organizationId: string, stepId: string, options: RequestOptions = {}) {
+    delete(
+      organizationId: string,
+      stepId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -341,7 +456,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationBriefSchema
       )
     },
-    retrieve(organizationId: string, briefId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -369,7 +488,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationBriefSchema
       )
     },
-    delete(organizationId: string, briefId: string, options: RequestOptions = {}) {
+    delete(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -380,7 +503,11 @@ export function createDeliveryResource(runtime: Runtime) {
         deletedSchema
       )
     },
-    context(organizationId: string, briefId: string, options: RequestOptions = {}) {
+    context(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -422,7 +549,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationDependencySchema
       )
     },
-    delete(organizationId: string, dependencyId: string, options: RequestOptions = {}) {
+    delete(
+      organizationId: string,
+      dependencyId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -464,7 +595,11 @@ export function createDeliveryResource(runtime: Runtime) {
         implementationDecisionSchema
       )
     },
-    retrieve(organizationId: string, decisionId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      decisionId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -523,7 +658,11 @@ export function createDeliveryResource(runtime: Runtime) {
         agentExecutionSchema
       )
     },
-    retrieve(organizationId: string, executionId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      executionId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -568,7 +707,45 @@ export function createDeliveryResource(runtime: Runtime) {
         agentExecutionSchema
       )
     },
-    accept(organizationId: string, executionId: string, options: RequestOptions = {}) {
+    reports: {
+      list(
+        organizationId: string,
+        executionId: string,
+        query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/reports${toReportHistoryQueryString(query)}`,
+            signal: query.signal,
+          },
+          agentExecutionReportListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        executionId: string,
+        input: CreateAgentExecutionReportInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/reports`,
+            body: input,
+            signal: options.signal,
+          },
+          agentExecutionReportSchema
+        )
+      },
+    },
+    accept(
+      organizationId: string,
+      executionId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -610,7 +787,11 @@ export function createDeliveryResource(runtime: Runtime) {
         verificationCheckSchema
       )
     },
-    retrieve(organizationId: string, checkId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      checkId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -641,7 +822,11 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   const acceptanceCriteria = {
-    list(organizationId: string, issueRef: string, options: RequestOptions = {}) {
+    list(
+      organizationId: string,
+      issueRef: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -669,7 +854,11 @@ export function createDeliveryResource(runtime: Runtime) {
         acceptanceCriterionSchema
       )
     },
-    retrieve(organizationId: string, criterionId: string, options: RequestOptions = {}) {
+    retrieve(
+      organizationId: string,
+      criterionId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -697,7 +886,11 @@ export function createDeliveryResource(runtime: Runtime) {
         acceptanceCriterionSchema
       )
     },
-    delete(organizationId: string, criterionId: string, options: RequestOptions = {}) {
+    delete(
+      organizationId: string,
+      criterionId: string,
+      options: RequestOptions = {}
+    ) {
       return request(
         runtime,
         {
@@ -711,15 +904,48 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   return {
+    active: {
+      list(
+        organizationId: string,
+        query: ListActiveDeliveryWorkQuery = {},
+        options: RequestOptions = {}
+      ) {
+        const params = new URLSearchParams()
+        if (query.projectId) params.set('projectId', query.projectId)
+        if (query.assigneeUserId)
+          params.set('assigneeUserId', query.assigneeUserId)
+        if (query.limit !== undefined) params.set('limit', String(query.limit))
+        if (query.startingAfter)
+          params.set('starting_after', query.startingAfter)
+        const suffix = params.size ? `?${params}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/active${suffix}`,
+            signal: options.signal,
+          },
+          activeDeliveryWorkListSchema
+        )
+      },
+    },
     moduleState: {
       retrieve(organizationId: string, options: RequestOptions = {}) {
         return request(
           runtime,
-          { method: 'GET', path: `${base(organizationId)}/module-state`, signal: options.signal },
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/module-state`,
+            signal: options.signal,
+          },
           deliveryModuleStateSchema
         )
       },
-      update(organizationId: string, isEnabled: boolean, options: RequestOptions = {}) {
+      update(
+        organizationId: string,
+        isEnabled: boolean,
+        options: RequestOptions = {}
+      ) {
         return request(
           runtime,
           {
@@ -739,6 +965,69 @@ export function createDeliveryResource(runtime: Runtime) {
     dependencies,
     decisions,
     executions,
+    reports: {
+      list(
+        organizationId: string,
+        query: ListAgentExecutionReportsQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/reports${toReportListQueryString(query)}`,
+            signal: query.signal,
+          },
+          agentExecutionReportSummaryListSchema
+        )
+      },
+      listByRun(
+        organizationId: string,
+        runId: string,
+        query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/reports${toReportHistoryQueryString(query)}`,
+            signal: query.signal,
+          },
+          agentExecutionReportSummaryListSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        reportId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}`,
+            signal: options.signal,
+          },
+          agentExecutionReportSchema
+        )
+      },
+      finalize(
+        organizationId: string,
+        reportId: string,
+        input: FinalizeAgentExecutionReportInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}/finalize`,
+            body: input,
+            signal: options.signal,
+          },
+          agentExecutionReportSchema
+        )
+      },
+    },
     verificationChecks,
     acceptanceCriteria,
   }
