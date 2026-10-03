@@ -1,4 +1,5 @@
 import 'server-only'
+import { createExternalWorkItemsResource } from './resources/external-work-items'
 
 import { createCommentsResource } from './resources/comments'
 import { createCustomFieldsResource } from './resources/custom-fields'
@@ -58,6 +59,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     labels: createLabelsResource(runtime),
     captures: createCapturesResource(runtime),
     developmentLinks: createDevelopmentLinksResource(runtime),
+    externalWorkItems: createExternalWorkItemsResource(runtime),
     delivery: createDeliveryResource(runtime),
     layouts: createLayoutsResource(runtime),
     projectCustomFields: createProjectCustomFieldsResource(runtime),

@@ -1,4 +1,8 @@
 import {
+  formatExternalTracking,
+  type ExternalTrackingReference,
+} from '@876/projects/external-work-items'
+import {
   formatImplementationBrief,
   formatImplementationHandoff,
 } from '@876/projects/delivery-brief'
@@ -37,6 +41,7 @@ import type { CompletionBlocker } from '@876/projects/contracts'
 
 export type RunContextPayload = {
   object: 'projects.implementation-context'
+  externalWorkItems: ExternalTrackingReference[]
   issue: SerializedIssue
   run: SerializedImplementationRun
   steps: SerializedImplementationStep[]
@@ -71,6 +76,7 @@ export type BriefContextPayload = {
 
 export type RunHandoffPayload = {
   object: 'projects.implementation-handoff'
+  externalWorkItems: ExternalTrackingReference[]
   issue: SerializedIssue
   run: SerializedImplementationRun
   steps: SerializedImplementationStep[]
@@ -173,6 +179,8 @@ export async function getRunContext(
     )
     .map((criterion) => criterion.id)
 
+  const tracking = issue.externalWorkItems ?? []
+
   const markdown = formatImplementationBrief({
     issue: {
       identifier: issue.identifier,
@@ -248,7 +256,10 @@ export async function getRunContext(
         canComplete: run.status === 'verifying' && blockers.length === 0,
         blockers,
       },
-      markdown,
+      externalWorkItems: tracking,
+      markdown: [markdown, formatExternalTracking(tracking)]
+        .filter(Boolean)
+        .join('\n\n'),
     },
     error: null,
   }
@@ -412,6 +423,8 @@ export async function getRunHandoff(
     .filter((check) => check.status === 'pending' || check.status === 'failed')
     .map((check) => `${check.name} (${check.kind}/${check.level})`)
 
+  const tracking = issue.externalWorkItems ?? []
+
   const markdown = formatImplementationHandoff({
     issue: {
       identifier: issue.identifier,
@@ -468,7 +481,10 @@ export async function getRunHandoff(
       decisions: serializedDecisions,
       criteria: serializedCriteria,
       checks: serializedChecks,
-      markdown,
+      externalWorkItems: tracking,
+      markdown: [markdown, formatExternalTracking(tracking)]
+        .filter(Boolean)
+        .join('\n\n'),
     },
     error: null,
   }

@@ -1,3 +1,4 @@
+import type { ExternalTrackingReference } from '@876/projects/external-work-items'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -12,6 +13,14 @@ import type {
 } from '../work-structure/index.js'
 
 export type IssueRow = {
+  externalWorkItems?: Array<{
+    provider: string
+    repositoryName: string | null
+    externalNumber: number | null
+    externalType: string | null
+    externalState: string
+    url: string
+  }>
   id: string
   tenantId: string
   projectId: string
@@ -67,6 +76,7 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  externalWorkItems?: ExternalTrackingReference[]
   object: 'projects.issue'
   id: string
   tenantId: string
@@ -155,6 +165,18 @@ export function serializeIssue(
 
   return {
     object: 'projects.issue',
+    ...(row.externalWorkItems
+      ? {
+          externalWorkItems: row.externalWorkItems.map((link) => ({
+            provider: link.provider,
+            repository: link.repositoryName,
+            number: link.externalNumber,
+            type: link.externalType,
+            state: link.externalState,
+            url: link.url,
+          })),
+        }
+      : {}),
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,

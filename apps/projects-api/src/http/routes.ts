@@ -1,4 +1,8 @@
 import { Router } from 'express'
+import {
+  createExternalWorkItemsRouter,
+  createGitHubWebhookRouter,
+} from '../modules/external-work-items/index.js'
 
 import { createCalendarRouter } from '../modules/calendar/calendar.routes.js'
 import { createFinanceRouter } from '../modules/finance/finance.routes.js'
@@ -42,6 +46,7 @@ import { createPortalRouter } from '../modules/portal/portal.routes.js'
 
 export function buildRoutes() {
   const router = Router()
+  router.use(createGitHubWebhookRouter())
   router.use('/v1/tenants', createTenantsRouter())
   router.use(
     '/v1/organizations/:organizationId/projects',
@@ -56,6 +61,10 @@ export function buildRoutes() {
   router.use(
     '/v1/organizations/:organizationId',
     createDevelopmentLinksRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    createExternalWorkItemsRouter()
   )
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
   router.use('/v1/organizations/:organizationId', createCalendarRouter())

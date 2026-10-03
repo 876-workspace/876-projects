@@ -18,14 +18,12 @@ describe('client / runtime', () => {
         { kind: 'orchestrator', ids: ['run'] },
       ],
     }
-    const mockFetch = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ data: null, error }), {
-          status: 409,
-          headers: { 'content-type': 'application/json' },
-        })
-      )
+    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ data: null, error }), {
+        status: 409,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
     const client = create876ProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
@@ -73,6 +71,7 @@ describe('client / runtime', () => {
       'developmentLinks',
       'discussions',
       'events',
+      'externalWorkItems',
       'followers',
       'gantt',
       'issueDependencies',

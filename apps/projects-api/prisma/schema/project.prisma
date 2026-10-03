@@ -41,6 +41,8 @@ model Project {
   projectRepositories ProjectRepository[]
   implementationRuns ImplementationRun[]
 
+  githubConfig GitHubProjectConfig?
+
   @@unique([tenantId, key])
   @@unique([tenantId, slug])
   @@index([tenantId, status])

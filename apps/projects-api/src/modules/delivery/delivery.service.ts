@@ -157,7 +157,7 @@ export async function setModuleState(
 export async function listRepositories(
   organizationId: string
 ): Promise<ServiceResult<SerializedRepository[]>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const rows = await repository.listRepositories(resolved.data.id)
   return { data: rows.map(serializeRepository), error: null }
@@ -167,7 +167,7 @@ export async function createRepository(
   organizationId: string,
   body: CreateRepositoryBody
 ): Promise<ServiceResult<SerializedRepository>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const timestamp = now()
   const row = await repository.createRepository({
@@ -187,7 +187,7 @@ export async function retrieveRepository(
   organizationId: string,
   repositoryId: string
 ): Promise<ServiceResult<SerializedRepository>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const row = await repository.retrieveRepository(
     resolved.data.id,
@@ -203,7 +203,7 @@ export async function updateRepository(
   repositoryId: string,
   body: UpdateRepositoryBody
 ): Promise<ServiceResult<SerializedRepository>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveRepository(
     resolved.data.id,
@@ -231,7 +231,7 @@ export async function deleteRepository(
 ): Promise<
   ServiceResult<{ object: 'projects.repository'; id: string; deleted: true }>
 > {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const existing = await repository.retrieveRepository(
     resolved.data.id,
@@ -250,7 +250,7 @@ export async function listProjectRepositories(
   organizationId: string,
   projectId: string
 ): Promise<ServiceResult<SerializedProjectRepository[]>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const project = await projects.resolveProject(resolved.data.id, projectId)
   if (!project)
@@ -267,7 +267,7 @@ export async function linkProjectRepository(
   repositoryId: string,
   projectId: string
 ): Promise<ServiceResult<SerializedProjectRepository>> {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const repoRow = await repository.retrieveRepository(
     resolved.data.id,
@@ -308,7 +308,7 @@ export async function unlinkProjectRepository(
     deleted: true
   }>
 > {
-  const resolved = await resolveEnabledTenant(organizationId)
+  const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const project = await projects.resolveProject(resolved.data.id, projectId)
   if (!project)

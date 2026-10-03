@@ -4,6 +4,10 @@
     {
       "path": "/internal/automation/drain",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/internal/github/webhooks/process",
+      "schedule": "*/5 * * * *"
     }
   ],
   "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs @876/projects-api"

@@ -3,6 +3,7 @@ import type { LabelRow } from '../labels/labels.serializers.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 
 export type ListIssuesOptions = {
+  github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   milestoneId?: string
   typeKey?: string
@@ -21,6 +22,7 @@ export type ListIssuesOptions = {
 }
 
 export type CountIssuesOptions = {
+  github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   milestoneId?: string
   typeKey?: string
@@ -127,6 +129,7 @@ export type TransactionRepo = {
 export function buildWhereClause(
   tenantId: string,
   options: {
+    github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
     milestoneId?: string
     typeKey?: string
@@ -143,6 +146,17 @@ export function buildWhereClause(
   const where: Record<string, unknown> = { tenantId }
 
   if (!options.includeDeleted) where.deletedAt = null
+  if (options.github) {
+    const external = {
+      tenantId,
+      provider: 'github',
+      ...(options.github === 'open' || options.github === 'closed'
+        ? { externalState: options.github }
+        : {}),
+    }
+    where.externalWorkItems =
+      options.github === 'not-linked' ? { none: external } : { some: external }
+  }
 
   if (options.project) {
     if (options.project.startsWith('prj_')) {
@@ -238,6 +252,16 @@ export async function list(
     take: options.endingBefore ? -(options.limit + 1) : options.limit + 1,
     orderBy,
     include: {
+      externalWorkItems: {
+        select: {
+          provider: true,
+          repositoryName: true,
+          externalNumber: true,
+          externalType: true,
+          externalState: true,
+          url: true,
+        },
+      },
       project: {
         select: { key: true },
       },
@@ -272,6 +296,16 @@ export async function retrieve(
   const row = await prisma.issue.findFirst({
     where: { tenantId, id },
     include: {
+      externalWorkItems: {
+        select: {
+          provider: true,
+          repositoryName: true,
+          externalNumber: true,
+          externalType: true,
+          externalState: true,
+          url: true,
+        },
+      },
       project: { select: { key: true } },
       labels: {
         include: { label: true },
@@ -289,6 +323,16 @@ export async function retrieveByIdentifier(
   const row = await prisma.issue.findUnique({
     where: { tenantId_identifier: { tenantId, identifier } },
     include: {
+      externalWorkItems: {
+        select: {
+          provider: true,
+          repositoryName: true,
+          externalNumber: true,
+          externalType: true,
+          externalState: true,
+          url: true,
+        },
+      },
       project: { select: { key: true } },
       labels: {
         include: { label: true },
