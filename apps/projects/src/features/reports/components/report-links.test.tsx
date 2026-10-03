@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { REPORT_LINKS } from '@/types/reporting'
+
 import { ReportLinks } from './report-links'
 
 const PERIOD = { from: 1788220800, to: 1790812800 }
@@ -29,6 +31,16 @@ describe('ReportLinks', () => {
   it('offers every report on the dashboard, where none is current', () => {
     render(<ReportLinks current={null} period={PERIOD} />)
 
-    expect(screen.getAllByRole('link')).toHaveLength(4)
+    // REPORT_LINKS plus the hardcoded delivery library link.
+    expect(screen.getAllByRole('link')).toHaveLength(REPORT_LINKS.length + 1)
   })
+})
+
+it('preserves project scope when entering report history', () => {
+  render(
+    <ReportLinks current="ai-delivery" period={PERIOD} projectId="prj_1" />
+  )
+  expect(
+    screen.getByRole('link', { name: 'Delivery report library' })
+  ).toHaveAttribute('href', '/reports/delivery?projectId=prj_1')
 })
