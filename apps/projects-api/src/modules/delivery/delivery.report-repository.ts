@@ -2,6 +2,10 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { AgentExecutionReport } from '@876/projects/contracts'
 import type { ListExecutionReportsQuery } from './delivery.schemas.js'
+import {
+  deliveryEventData,
+  type DeliveryEventDraft,
+} from './delivery.event-repository.js'
 
 export type ExecutionReportRow = Omit<
   AgentExecutionReport,
@@ -82,6 +86,24 @@ export async function withReportWrite<T>(
       },
       update: (id, data) =>
         tx.agentExecutionReport.update({ where: { id, ...scope }, data }),
+      recordEvent: async (event) => {
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              tenantId,
+              execution.run.projectId,
+              execution.run.issueId,
+              execution.runId,
+              event.id,
+              {
+                ...event,
+                executionId: event.executionId ?? executionId,
+              }
+            ),
+            metadata: event.metadata ?? undefined,
+          },
+        })
+      },
       refreshProjection: async (updatedAt) => {
         const latest = await tx.agentExecutionReport.findFirst({
           where: { ...scope, status: 'final' },
@@ -107,6 +129,8 @@ export type ReportWriteStore = {
     id: string
     tenantId: string
     runId: string
+    stepId: string | null
+    briefId: string | null
     role: string
     reportMarkdown: string | null
     reportSummary: string | null
@@ -120,6 +144,7 @@ export type ReportWriteStore = {
   hasReports(): Promise<boolean>
   create(data: ReportInsert): Promise<ExecutionReportRow>
   update(id: string, data: ReportUpdate): Promise<ExecutionReportRow>
+  recordEvent(event: DeliveryEventDraft & { id: string }): Promise<void>
   refreshProjection(updatedAt: bigint): Promise<void>
 }
 

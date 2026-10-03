@@ -104,6 +104,21 @@ export const PROJECTS_ERRORS = {
     message: 'A new final execution report requires an outcome.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/execution-source-conflict': {
+    message:
+      'This execution source reference is already used by another execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/development-link-run-mismatch': {
+    message:
+      'The implementation run does not belong to the development link issue.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/development-link-execution-mismatch': {
+    message:
+      'The agent execution does not belong to the development link run and issue.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/execution-report-source-conflict': {
     message:
       'This report source reference already identifies different content.',

@@ -80,31 +80,54 @@ export async function listExecutionReports(
   }
 }
 
-function reportTitle(kind: ExecutionReportKind) {
+export function reportTitle(kind: ExecutionReportKind) {
   return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} Report`
 }
 
-export async function preserveLegacyExecutionReport(
-  store: repository.ReportWriteStore
+export type LegacyExecutionReportSource = {
+  id: string
+  role: string
+  reportMarkdown: string | null
+  reportSummary: string | null
+  reportOutcome: string | null
+  finishedAt: bigint | null
+  updatedAt: bigint
+}
+
+export function legacyBackfillSourceRef(executionId: string) {
+  return `legacy-agent-execution-report:${executionId}`
+}
+
+export function buildLegacyBackfillReport(
+  execution: LegacyExecutionReportSource
 ) {
-  const execution = store.execution
-  if (execution.reportMarkdown === null || (await store.hasReports())) return
+  if (execution.reportMarkdown === null) return null
   const timestamp = execution.finishedAt ?? execution.updatedAt
   const kind = defaultReportKind(execution.role)
-  return store.create({
-    id: generateId('agentExecutionReport'),
+  return {
     kind,
-    status: 'final',
+    status: 'final' as const,
     outcome: execution.reportOutcome,
     title: reportTitle(kind),
     summary: execution.reportSummary ?? '',
     bodyMarkdown: execution.reportMarkdown,
-    sourceRef: `legacy-agent-execution-report:${execution.id}`,
+    sourceRef: legacyBackfillSourceRef(execution.id),
     supersedesReportId: null,
     submittedAt: timestamp,
     finalizedAt: timestamp,
     createdAt: timestamp,
     updatedAt: timestamp,
+  }
+}
+
+export async function preserveLegacyExecutionReport(
+  store: repository.ReportWriteStore
+) {
+  const mapped = buildLegacyBackfillReport(store.execution)
+  if (!mapped || (await store.hasReports())) return
+  return store.create({
+    id: generateId('agentExecutionReport'),
+    ...mapped,
   })
 }
 
@@ -196,6 +219,47 @@ export async function createExecutionReport(
         })
       if (row.status === 'final' || superseded)
         await store.refreshProjection(timestamp)
+      await store.recordEvent({
+        id: generateId('deliveryEvent'),
+        subjectType: 'report',
+        subjectId: row.id,
+        stepId: store.execution.stepId,
+        briefId: store.execution.briefId,
+        executionId: store.execution.id,
+        reportId: row.id,
+        eventType: 'report.submitted',
+        actorType: 'system',
+        metadata: { sequence: row.sequence, kind, status: row.status },
+        occurredAt: timestamp,
+      })
+      if (row.status === 'final')
+        await store.recordEvent({
+          id: generateId('deliveryEvent'),
+          subjectType: 'report',
+          subjectId: row.id,
+          stepId: store.execution.stepId,
+          briefId: store.execution.briefId,
+          executionId: store.execution.id,
+          reportId: row.id,
+          eventType: 'report.finalized',
+          actorType: 'system',
+          metadata: { sequence: row.sequence, kind, outcome: row.outcome },
+          occurredAt: timestamp,
+        })
+      if (superseded)
+        await store.recordEvent({
+          id: generateId('deliveryEvent'),
+          subjectType: 'report',
+          subjectId: superseded.id,
+          stepId: store.execution.stepId,
+          briefId: store.execution.briefId,
+          executionId: store.execution.id,
+          reportId: superseded.id,
+          eventType: 'report.superseded',
+          actorType: 'system',
+          metadata: { supersededBySequence: row.sequence },
+          occurredAt: timestamp,
+        })
       return { data: serializeAgentExecutionReport(row), error: null }
     }
   )
@@ -271,6 +335,19 @@ export async function finalizeExecutionReport(
         updatedAt: timestamp,
       })
       await store.refreshProjection(timestamp)
+      await store.recordEvent({
+        id: generateId('deliveryEvent'),
+        subjectType: 'report',
+        subjectId: final.id,
+        stepId: store.execution.stepId,
+        briefId: store.execution.briefId,
+        executionId: store.execution.id,
+        reportId: final.id,
+        eventType: 'report.finalized',
+        actorType: 'system',
+        metadata: { sequence: final.sequence, outcome: final.outcome },
+        occurredAt: timestamp,
+      })
       return { data: serializeAgentExecutionReport(final), error: null }
     }
   )

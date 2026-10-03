@@ -1,5 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import type { RunCompletionState } from './delivery.completion.js'
 import type {
@@ -557,6 +558,16 @@ export async function retrieveExecution(
   return row as AgentExecutionRow | null
 }
 
+export async function retrieveExecutionBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<AgentExecutionRow | null> {
+  const row = await prisma.agentExecution.findFirst({
+    where: { tenantId, sourceRef },
+  })
+  return row as AgentExecutionRow | null
+}
+
 export async function createExecution(params: {
   id: string
   tenantId: string
@@ -564,7 +575,10 @@ export async function createExecution(params: {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  sourceRef: string | null
   role: string
+  modelProviderKey?: string | null
+  gatewayProviderKey?: string | null
   harnessKey: string | null
   harnessVersion: string | null
   routeKey: string | null
@@ -577,10 +591,44 @@ export async function createExecution(params: {
   startedAt: bigint | null
   createdAt: bigint
   updatedAt: bigint
+  event?: {
+    id: string
+    eventType: string
+    actorType: string
+    actorUserId?: string | null
+    actorExecutionId?: string | null
+    metadata?: Prisma.InputJsonObject | null
+    occurredAt: bigint
+  } | null
 }): Promise<AgentExecutionRow | null> {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
-    return tx.agentExecution.create({ data: params })
+    const { event, ...data } = params
+    const row = await tx.agentExecution.create({ data })
+    if (event) {
+      const { id, ...draft } = event
+      await tx.deliveryEvent.create({
+        data: {
+          ...deliveryEventData(
+            params.tenantId,
+            run.projectId,
+            run.issueId,
+            params.runId,
+            id,
+            {
+              ...draft,
+              subjectType: 'execution',
+              subjectId: row.id,
+              stepId: data.stepId,
+              briefId: data.briefId,
+              executionId: row.id,
+            }
+          ),
+          metadata: draft.metadata ?? undefined,
+        },
+      })
+    }
+    return row
   })
 }
 
@@ -605,11 +653,20 @@ export async function updateExecutionIfStatus(
   tenantId: string,
   id: string,
   expectedStatus: string,
-  params: ExecutionUpdate
+  params: ExecutionUpdate,
+  event?: {
+    id: string
+    eventType: string
+    actorType: string
+    actorUserId?: string | null
+    actorExecutionId?: string | null
+    metadata?: Prisma.InputJsonObject | null
+    occurredAt: bigint
+  } | null
 ): Promise<AgentExecutionRow | null> {
   const execution = await prisma.agentExecution.findFirst({
     where: { tenantId, id },
-    select: { runId: true },
+    select: { runId: true, stepId: true, briefId: true },
   })
   if (!execution) return null
   return withRunTransaction(tenantId, execution.runId, async (tx, run) => {
@@ -624,7 +681,31 @@ export async function updateExecutionIfStatus(
       },
       data: params,
     })
-    return rows[0] ?? null
+    const row = rows[0] ?? null
+    if (row && event) {
+      const { id: eventId, ...draft } = event
+      await tx.deliveryEvent.create({
+        data: {
+          ...deliveryEventData(
+            tenantId,
+            run.projectId,
+            run.issueId,
+            execution.runId,
+            eventId,
+            {
+              ...draft,
+              subjectType: 'execution',
+              subjectId: row.id,
+              stepId: execution.stepId,
+              briefId: execution.briefId,
+              executionId: row.id,
+            }
+          ),
+          metadata: draft.metadata ?? undefined,
+        },
+      })
+    }
+    return row
   })
 }
 
@@ -635,6 +716,15 @@ export function withExecutionAcceptanceWrite<T>(
   operation: (store: {
     run: ImplementationRunRow
     execution: AgentExecutionRow
+    recordEvent(event: {
+      id: string
+      eventType: string
+      actorType: string
+      actorUserId?: string | null
+      actorExecutionId?: string | null
+      metadata?: Prisma.InputJsonObject | null
+      occurredAt: bigint
+    }): Promise<void>
     actor(id: string): Promise<AgentExecutionRow | null>
     accept(data: {
       acceptedAt: bigint
@@ -652,6 +742,29 @@ export function withExecutionAcceptanceWrite<T>(
     return operation({
       run,
       execution,
+      recordEvent: async (event) => {
+        const { id: eventId, ...draft } = event
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              tenantId,
+              run.projectId,
+              run.issueId,
+              runId,
+              eventId,
+              {
+                ...draft,
+                subjectType: 'execution',
+                subjectId: execution.id,
+                stepId: execution.stepId,
+                briefId: execution.briefId,
+                executionId: execution.id,
+              }
+            ),
+            metadata: draft.metadata ?? undefined,
+          },
+        })
+      },
       actor: (id) =>
         tx.agentExecution.findFirst({ where: { tenantId, runId, id } }),
       accept: async (data) => {

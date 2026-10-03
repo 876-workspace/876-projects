@@ -9,6 +9,7 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './delivery.repository.js'
+import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
 import { resolveCompletionBlockers } from './delivery.completion.js'
@@ -386,6 +387,18 @@ export async function createRun(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  await emitDeliveryEvent(resolved.data.id, {
+    projectId: issue.projectId,
+    issueId: issue.id,
+    runId: row.id,
+    subjectType: 'run',
+    subjectId: row.id,
+    eventType: 'run.created',
+    actorType: body.createdByUserId ? 'user' : 'system',
+    actorUserId: body.createdByUserId ?? null,
+    actorExecutionId: null,
+    metadata: { strategy: row.strategy },
+  })
   return {
     data: { run: serializeImplementationRun(row), created: true },
     error: null,
@@ -455,6 +468,17 @@ export async function updateRun(
   )
   if (!row)
     return { data: null, error: getError('projects/invalid-run-transition') }
+  if (body.status !== undefined && body.status !== run.data.status)
+    await emitDeliveryEvent(resolved.data.id, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: row.id,
+      subjectType: 'run',
+      subjectId: row.id,
+      eventType: body.status === 'failed' ? 'run.failed' : 'run.status-changed',
+      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      metadata: { fromStatus: run.data.status, toStatus: body.status },
+    })
   return { data: serializeImplementationRun(row), error: null }
 }
 
@@ -489,6 +513,17 @@ export async function completeRun(
       return { data: serializeImplementationRun(row), error: null }
     }
   )
+  if (result?.data)
+    await emitDeliveryEvent(resolved.data.id, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: result.data.id,
+      subjectType: 'run',
+      subjectId: result.data.id,
+      eventType: 'run.completed',
+      actorType: 'system',
+      metadata: { strategy: result.data.strategy },
+    })
   return (
     result ?? {
       data: null,

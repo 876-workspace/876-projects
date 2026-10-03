@@ -70,6 +70,8 @@ beforeEach(() => {
       id: 'agex_1',
       tenantId: 'tenant_1',
       runId: 'run_1',
+      stepId: null,
+      briefId: null,
       role: 'implementer',
       reportMarkdown: null,
       reportSummary: null,
@@ -99,6 +101,7 @@ beforeEach(() => {
       return row
     }),
     refreshProjection: vi.fn(async () => {}),
+    recordEvent: vi.fn(async () => {}),
   }
   mocks.reports.withReportWrite.mockImplementation(
     async (
@@ -151,6 +154,31 @@ describe('execution report domain', () => {
       submittedAt: timestamp,
     })
     expect(rows).toHaveLength(2)
+  })
+
+  it('emits submitted and finalized events for a final report', async () => {
+    const result = await create({ status: 'final', outcome: 'completed' })
+    expect(result.error).toBeNull()
+    const types = vi
+      .mocked(store.recordEvent)
+      .mock.calls.map((call) => call[0].eventType)
+    expect(types).toEqual(['report.submitted', 'report.finalized'])
+    expect(store.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subjectType: 'report',
+        reportId: result.data?.id,
+        executionId: 'agex_1',
+      })
+    )
+  })
+
+  it('emits only a submitted event for a partial report', async () => {
+    const result = await create()
+    expect(result.error).toBeNull()
+    const types = vi
+      .mocked(store.recordEvent)
+      .mock.calls.map((call) => call[0].eventType)
+    expect(types).toEqual(['report.submitted'])
   })
 
   it('defaults to a partial implementation report without completing the execution', async () => {
@@ -353,6 +381,63 @@ describe('execution report domain', () => {
         })
       ).error?.code
     ).toBe('projects/execution-report-not-found')
+  })
+})
+
+describe('legacy backfill mapping', () => {
+  const base = {
+    id: 'agex_1',
+    role: 'implementer',
+    reportSummary: 'Done.',
+    reportOutcome: 'completed' as const,
+    finishedAt: 1700000001n,
+    updatedAt: 1700000002n,
+  }
+
+  it('maps a legacy execution to a final first-class report', () => {
+    const mapped = service.buildLegacyBackfillReport({
+      ...base,
+      reportMarkdown: 'Done.',
+    })
+    expect(mapped).toMatchObject({
+      kind: 'implementation',
+      status: 'final',
+      outcome: 'completed',
+      title: 'Implementation Report',
+      summary: 'Done.',
+      bodyMarkdown: 'Done.',
+      sourceRef: 'legacy-agent-execution-report:agex_1',
+      supersedesReportId: null,
+      submittedAt: 1700000001n,
+      finalizedAt: 1700000001n,
+    })
+  })
+
+  it('falls back to updatedAt and preserves a null outcome without inventing completed', () => {
+    const mapped = service.buildLegacyBackfillReport({
+      ...base,
+      reportMarkdown: 'Done.',
+      reportOutcome: null,
+      finishedAt: null,
+    })
+    expect(mapped?.outcome).toBeNull()
+    expect(mapped?.submittedAt).toBe(1700000002n)
+  })
+
+  it('returns null when no legacy markdown exists', () => {
+    expect(
+      service.buildLegacyBackfillReport({ ...base, reportMarkdown: null })
+    ).toBeNull()
+  })
+
+  it('infers the orchestration kind from the orchestrator role', () => {
+    const mapped = service.buildLegacyBackfillReport({
+      ...base,
+      role: 'orchestrator',
+      reportMarkdown: 'Done.',
+    })
+    expect(mapped?.kind).toBe('orchestration')
+    expect(mapped?.title).toBe('Orchestration Report')
   })
 })
 

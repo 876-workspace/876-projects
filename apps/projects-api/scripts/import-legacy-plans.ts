@@ -29,6 +29,10 @@ import * as projectsService from '../src/modules/projects/index.js'
 import * as issuesService from '../src/modules/issues/index.js'
 import * as deliveryRuns from '../src/modules/delivery/delivery.service.js'
 import * as deliveryRepo from '../src/modules/delivery/delivery.repository.js'
+import {
+  buildLegacyBackfillReport,
+  legacyBackfillSourceRef,
+} from '../src/modules/delivery/delivery.report-service.js'
 import * as wikiService from '../src/modules/wiki/index.js'
 import * as devLinksService from '../src/modules/development-links/index.js'
 import * as labelsService from '../src/modules/labels/index.js'
@@ -535,6 +539,7 @@ async function createCompletedExecution(params: {
     stepId: null,
     briefId: params.briefId,
     parentExecutionId: null,
+    sourceRef: null,
     role: 'implementer',
     harnessKey: params.harnessKey,
     harnessVersion: null,
@@ -564,6 +569,41 @@ async function createCompletedExecution(params: {
       .delete({ where: { id: row.id } })
       .catch(() => null)
     throw e
+  }
+  // New imports write first-class reports directly instead of relying on a
+  // later migration pass. Idempotent on the deterministic legacy sourceRef.
+  const legacyRef = legacyBackfillSourceRef(row.id)
+  const existingReport = await prisma.agentExecutionReport
+    .findFirst({ where: { executionId: row.id, sourceRef: legacyRef } })
+    .catch(() => null)
+  if (!existingReport) {
+    const mapped = buildLegacyBackfillReport({
+      id: row.id,
+      role: 'implementer',
+      reportMarkdown: params.reportMarkdown,
+      reportSummary: params.reportSummary,
+      reportOutcome: 'completed',
+      finishedAt: now,
+      updatedAt: now,
+    })
+    if (mapped) {
+      const count = await prisma.agentExecutionReport
+        .count({ where: { executionId: row.id } })
+        .catch(() => 0)
+      await prisma.agentExecutionReport
+        .create({
+          data: {
+            id: generateId('agentExecutionReport'),
+            tenantId: TENANT_ID,
+            executionId: row.id,
+            sequence: count + 1,
+            ...mapped,
+          },
+        })
+        .catch((e: { code?: unknown }) => {
+          if (e.code !== 'P2002') throw e
+        })
+    }
   }
 }
 

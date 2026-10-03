@@ -6,6 +6,8 @@ import * as controller from './delivery.controller.js'
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
 
+  router.get('/delivery/active', requireInternalKey, controller.listActiveWork)
+
   router.get(
     '/delivery/module-state',
     requireInternalKey,
@@ -122,6 +124,11 @@ export function createDeliveryRouter(): Router {
     '/delivery/runs/:runId/handoff',
     requireInternalKey,
     controller.getRunHandoff
+  )
+  router.get(
+    '/delivery/runs/:runId/activity',
+    requireInternalKey,
+    controller.getRunActivity
   )
 
   router.get(

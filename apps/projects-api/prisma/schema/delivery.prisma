@@ -242,6 +242,43 @@ model AgentExecutionReport {
   @@map("projects_agent_execution_reports")
 }
 
+model DeliveryEvent {
+  id        String @id
+  tenantId  String @map("tenant_id")
+
+  projectId String @map("project_id")
+  issueId   String @map("issue_id")
+  runId     String @map("run_id")
+
+  subjectType String @map("subject_type")
+  subjectId   String @map("subject_id")
+
+  stepId      String? @map("step_id")
+  briefId     String? @map("brief_id")
+  executionId String? @map("execution_id")
+  reportId    String? @map("report_id")
+
+  eventType String @map("event_type")
+
+  actorType        String @map("actor_type")
+  actorUserId      String? @map("actor_user_id")
+  actorExecutionId String? @map("actor_execution_id")
+
+  metadata Json?
+
+  occurredAt BigInt @map("occurred_at")
+  createdAt  BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, occurredAt])
+  @@index([tenantId, runId, occurredAt])
+  @@index([tenantId, issueId, occurredAt])
+  @@index([tenantId, executionId, occurredAt])
+
+  @@map("projects_delivery_events")
+}
+
 model VerificationCheck {
   id           String  @id
   tenantId     String  @map("tenant_id")

@@ -218,6 +218,13 @@ export const listReportHistoryQuerySchema = z.strictObject({
   starting_after: z.string().trim().min(1).optional(),
 })
 
+export const listActivityQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  starting_after: z.string().trim().min(1).optional(),
+})
+
+export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>
+
 export const acceptExecutionBodySchema = z
   .strictObject({
     acceptedByUserId: z.string().trim().min(1).nullable().optional(),
@@ -461,6 +468,7 @@ export const updateDecisionBodySchema = z
 
 export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
@@ -576,3 +584,17 @@ export type CreateCheckBody = z.infer<typeof createCheckBodySchema>
 export type UpdateCheckBody = z.infer<typeof updateCheckBodySchema>
 export type CreateCriterionBody = z.infer<typeof createCriterionBodySchema>
 export type UpdateCriterionBody = z.infer<typeof updateCriterionBodySchema>
+
+export const listActiveWorkQuerySchema = z
+  .strictObject({
+    projectId: z.string().trim().min(1).optional(),
+    assigneeUserId: z.string().trim().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    startingAfter: z.string().trim().min(1).optional(),
+    starting_after: z.string().trim().min(1).optional(),
+  })
+  .transform(({ starting_after, ...query }) => ({
+    ...query,
+    startingAfter: query.startingAfter ?? starting_after,
+  }))
+export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>

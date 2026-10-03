@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import * as activeService from './delivery.active-service.js'
 import * as contextService from './delivery.context-service.js'
+import * as eventService from './delivery.event-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
@@ -10,6 +12,8 @@ import {
   createExecutionReportBodySchema,
   executionReportParamsSchema,
   finalizeExecutionReportBodySchema,
+  listActivityQuerySchema,
+  listActiveWorkQuerySchema,
   listExecutionReportsQuerySchema,
   listReportHistoryQuerySchema,
   briefParamsSchema,
@@ -219,6 +223,19 @@ export async function getRunHandoff(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await contextService.getRunHandoff(params.organizationId, params.runId)
+  )
+}
+
+export async function getRunActivity(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const query = listActivityQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await eventService.listRunActivity(params.organizationId, params.runId, {
+      limit: query.limit,
+      ...(query.starting_after ? { startingAfter: query.starting_after } : {}),
+    }),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/activity`
   )
 }
 
@@ -641,5 +658,17 @@ export async function deleteCriterion(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.deleteCriterion(params.organizationId, params.criterionId)
+  )
+}
+
+export async function listActiveWork(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await activeService.listActiveWork(
+      params.organizationId,
+      listActiveWorkQuerySchema.parse(req.query)
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/active`
   )
 }

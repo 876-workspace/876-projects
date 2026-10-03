@@ -17,8 +17,14 @@ const reports = vi.hoisted(() => ({
   retrieveExecutionReport: vi.fn(),
   finalizeExecutionReport: vi.fn(),
 }))
+const active = vi.hoisted(() => ({ listActiveWork: vi.fn() }))
+vi.mock('../delivery.active-service.js', () => active)
 const acceptance = vi.hoisted(() => vi.fn())
+const activity = vi.hoisted(() => ({
+  listRunActivity: vi.fn(),
+}))
 vi.mock('../delivery.report-service.js', () => reports)
+vi.mock('../delivery.event-service.js', () => activity)
 vi.mock('../delivery.execution-service.js', () => ({
   acceptExecution: acceptance,
 }))
@@ -46,6 +52,10 @@ function post(path: string, body: object) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  active.listActiveWork.mockResolvedValue({
+    data: { items: [], hasMore: false, totalCount: null },
+    error: null,
+  })
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -64,6 +74,10 @@ beforeEach(() => {
       error: null,
     })
   }
+  activity.listRunActivity.mockResolvedValue({
+    data: { items: [{ id: 'delevt_1' }], hasMore: false, totalCount: null },
+    error: null,
+  })
   acceptance.mockResolvedValue({
     data: { id: 'worker', accepted: true },
     error: null,
@@ -215,4 +229,58 @@ describe('execution report HTTP contract', () => {
     ).toBe(400)
     expect(acceptance).not.toHaveBeenCalled()
   })
+  it('serves the run activity timeline through the standard list envelope', async () => {
+    const response = await get('/runs/imprun_1/activity?limit=10')
+    expect(response.status).toBe(200)
+    expect(activity.listRunActivity).toHaveBeenCalledWith('org', 'imprun_1', {
+      limit: 10,
+    })
+    expect(response.body.data).toEqual({
+      object: 'list',
+      data: [{ id: 'delevt_1' }],
+      has_more: false,
+      total_count: null,
+      url: base + '/runs/imprun_1/activity',
+    })
+  })
+})
+
+describe('active work HTTP contract', () => {
+  it('uses route-local scope checks and a standard bounded list', async () => {
+    expect((await request(app()).get(base + '/active')).status).toBe(401)
+    expect(
+      (
+        await request(app())
+          .get(base + '/active')
+          .set('x-876-service-token', 'other')
+      ).status
+    ).toBe(403)
+    const response = await get(
+      '/active?projectId=prj_1&assigneeUserId=user_1&limit=5&starting_after=iss_1'
+    )
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: null,
+        url: base + '/active',
+      },
+      error: null,
+    })
+    expect(active.listActiveWork).toHaveBeenCalledWith('org', {
+      projectId: 'prj_1',
+      assigneeUserId: 'user_1',
+      limit: 5,
+      startingAfter: 'iss_1',
+    })
+  })
+  it.each(['limit=0', 'limit=101', 'unknown=true'])(
+    'rejects invalid query %s before service',
+    async (query) => {
+      expect((await get('/active?' + query)).status).toBe(400)
+      expect(active.listActiveWork).not.toHaveBeenCalled()
+    }
+  )
 })
