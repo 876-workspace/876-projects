@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { IssueDetailData } from './_components/issue-detail-data'
 import { IssueDetailSkeleton } from './_components/issue-detail-skeleton'
 import { canAccess } from '@/lib/auth/access-context'
@@ -10,14 +9,17 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 
-type Props = { params: Promise<{ issueRef: string }> }
+type Props = {
+  params: Promise<{ issueRef: string }>
+  searchParams: Promise<{ run?: string }>
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { issueRef } = await params
   return { title: decodeURIComponent(issueRef).toUpperCase() }
 }
 
-export default async function IssueDetailPage({ params }: Props) {
+export default async function IssueDetailPage({ params, searchParams }: Props) {
   const access = await requireAppAccess({
     module: 'issues',
     permission: 'issues.view',
@@ -25,8 +27,7 @@ export default async function IssueDetailPage({ params }: Props) {
   const { orgId, userId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/issues" label="Issues" className="mb-4" />
+    <div className="min-w-0 min-[1100px]:flex min-[1100px]:h-full min-[1100px]:min-h-0 min-[1100px]:flex-col min-[1100px]:overflow-hidden">
       <Suspense fallback={<IssueDetailSkeleton />}>
         <IssueDetailDataFromParams
           orgId={orgId}
@@ -35,6 +36,7 @@ export default async function IssueDetailPage({ params }: Props) {
           canToggleVisibility={canAccess(access, 'projects.edit')}
           canViewDelivery={canAccess(access, 'delivery.view')}
           params={params}
+          searchParams={searchParams}
         />
       </Suspense>
     </div>
@@ -48,6 +50,7 @@ async function IssueDetailDataFromParams({
   canToggleVisibility,
   canViewDelivery,
   params,
+  searchParams,
 }: {
   orgId: string
   userId: string
@@ -55,8 +58,10 @@ async function IssueDetailDataFromParams({
   canToggleVisibility: boolean
   canViewDelivery: boolean
   params: Props['params']
+  searchParams: Props['searchParams']
 }) {
   const { issueRef } = await params
+  const { run } = await searchParams
   return (
     <IssueDetailData
       orgId={orgId}
@@ -65,6 +70,7 @@ async function IssueDetailDataFromParams({
       canToggleVisibility={canToggleVisibility}
       canViewDelivery={canViewDelivery}
       issueRef={issueRef}
+      runId={run}
     />
   )
 }

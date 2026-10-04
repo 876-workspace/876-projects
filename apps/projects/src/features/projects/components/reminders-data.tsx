@@ -17,18 +17,26 @@ export async function RemindersData({
   target,
   title = 'Reminders',
   base = 'the due date',
+  variant = 'card',
 }: {
   orgId: string
   userId: string
   target: ReminderTarget
   title?: string
+  variant?: 'card' | 'embedded'
   base?: string
 }) {
   const result = await projects.reminders.list(orgId, userId)
   const loadError: AppErrorValue | null = result.error
 
   return (
-    <section className="876-card space-y-4 p-5 sm:p-6">
+    <section
+      className={
+        variant === 'embedded'
+          ? 'space-y-3 border-t pt-5'
+          : '876-card space-y-4 p-5 sm:p-6'
+      }
+    >
       <h2 className="text-base font-semibold">{title}</h2>
       <RemindersPanel
         target={target}

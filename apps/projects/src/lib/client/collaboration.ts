@@ -91,6 +91,12 @@ export const discussionsClient = {
 }
 
 export const wikiClient = {
+  retrieve(projectId: string, pageRef: string, signal?: AbortSignal) {
+    return request<WikiPage>(
+      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
+      { signal }
+    )
+  },
   create(
     projectId: string,
     params: {

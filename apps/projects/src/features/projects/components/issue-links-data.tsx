@@ -48,9 +48,11 @@ async function loadWorkItemOptions(
 export async function IssueLinksData({
   orgId,
   issueRef,
+  variant = 'standalone',
 }: {
   orgId: string
   issueRef: string
+  variant?: 'standalone' | 'workspace' | 'inspector'
 }) {
   const [issueResult, relationsResult, dependenciesResult] = await Promise.all([
     projects.issues.retrieve(orgId, issueRef),
@@ -125,6 +127,7 @@ export async function IssueLinksData({
 
   return (
     <IssueLinksPanel
+      variant={variant}
       issueRef={issue.identifier}
       issueId={issue.id}
       projectId={issue.projectId}

@@ -116,6 +116,7 @@ function resolveGitHubType(
 }
 
 export function ExternalTrackingPanel({
+  variant = 'standalone',
   issueRef,
   title,
   projectId,
@@ -126,6 +127,7 @@ export function ExternalTrackingPanel({
   internalCategory,
   internalTypeKey,
 }: {
+  variant?: 'standalone' | 'inspector'
   issueRef: string
   title: string
   projectId: string
@@ -286,7 +288,11 @@ export function ExternalTrackingPanel({
   }
   return (
     <section
-      className="space-y-3 rounded-lg border p-4"
+      className={
+        variant === 'inspector'
+          ? 'space-y-3 border-t pt-5'
+          : 'space-y-3 rounded-lg border p-4'
+      }
       aria-label="External tracking"
     >
       <h2 className="font-semibold">External tracking</h2>

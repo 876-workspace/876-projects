@@ -8,6 +8,8 @@ import { commentsClient } from '@/lib/client'
 
 export function IssueCommentsData({
   issueRef,
+  variant = 'cards',
+  userLabels = {},
   comments,
   currentUserId,
   visibilityById,
@@ -15,6 +17,8 @@ export function IssueCommentsData({
   canToggleClientVisibility,
 }: {
   issueRef: string
+  variant?: 'cards' | 'thread'
+  userLabels?: Readonly<Record<string, string>>
   comments: readonly Comment[]
   currentUserId?: string | null
   visibilityById?: Readonly<Record<string, boolean>>
@@ -26,13 +30,13 @@ export function IssueCommentsData({
     canToggleClientVisibility === true &&
     visibilityBasePath !== undefined &&
     visibilityById !== undefined
-      ? comments.filter(
-          (comment) => visibilityById[comment.id] !== undefined
-        )
+      ? comments.filter((comment) => visibilityById[comment.id] !== undefined)
       : []
   return (
     <div className="space-y-4">
       <IssueComments
+        variant={variant}
+        userLabels={userLabels}
         comments={comments}
         currentUserId={currentUserId}
         onCreateComment={(body) => commentsClient.create({ issueRef, body })}

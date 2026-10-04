@@ -48,6 +48,15 @@ vi.mock('@/features/projects/components/issue-comments-loader', () => ({
 vi.mock('@/features/projects/components/attachments-data', () => ({
   AttachmentsData: () => <div>Attachments panel</div>,
 }))
+vi.mock('@/features/projects/components/external-tracking-data', () => ({
+  ExternalTrackingData: () => <div>External tracking</div>,
+}))
+vi.mock('@/features/projects/components/reminders-data', () => ({
+  RemindersData: () => <div>Reminders</div>,
+}))
+vi.mock('./issue-implementation-data', () => ({
+  IssueImplementationData: () => <div>Delivery projection</div>,
+}))
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound')
@@ -111,12 +120,18 @@ async function renderDetail(issue: Issue) {
       canToggleVisibility: false,
       canViewDelivery: false,
       issueRef: 'CONSOLE-2',
+      variant: 'inspector',
     })
   )
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
   mocks.listIssues.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listEvents.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
@@ -132,7 +147,7 @@ describe('IssueDetailData', () => {
     await renderDetail(makeIssue({ blocked: true }))
 
     const blocked = screen.getAllByText('Blocked')
-    expect(blocked).toHaveLength(2)
+    expect(blocked).toHaveLength(1)
     expect(blocked[0]).toBeInTheDocument()
   })
 
@@ -149,6 +164,7 @@ describe('IssueDetailData', () => {
     expect(mocks.linksData).toHaveBeenCalledWith({
       orgId: 'org_1',
       issueRef: 'CONSOLE-2',
+      variant: 'inspector',
     })
   })
 

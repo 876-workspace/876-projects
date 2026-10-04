@@ -113,11 +113,13 @@ export async function AttachmentsData({
   resourceType,
   resourceId,
   canEdit,
+  variant = 'card',
 }: AttachmentResourceRef & {
   orgId: string
   userId: string
   projectId: string | null
   canEdit: boolean
+  variant?: 'card' | 'workspace'
 }) {
   const caller = attachmentCaller({ orgId, userId })
   const [listed, members] = await Promise.all([
@@ -192,6 +194,7 @@ export async function AttachmentsData({
         />
       ) : null}
       <AttachmentsPanel
+        variant={variant}
         resourceType={resourceType}
         resourceId={resourceId}
         rows={rows}

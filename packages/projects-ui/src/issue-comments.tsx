@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@876/ui/alert-dialog'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
+import { Avatar, AvatarFallback } from '@876/ui/avatar'
 import { Button } from '@876/ui/button'
 import {
   DropdownMenu,
@@ -37,6 +38,8 @@ type DeleteResult = {
 }
 
 export type IssueCommentsProps = {
+  variant?: 'cards' | 'thread'
+  userLabels?: Readonly<Record<string, string>>
   comments: readonly Comment[]
   currentUserId?: string | null
   onCreateComment: (body: string) => Promise<CommentResult>
@@ -45,6 +48,8 @@ export type IssueCommentsProps = {
 }
 
 export function IssueComments({
+  variant = 'cards',
+  userLabels = {},
   comments,
   currentUserId,
   onCreateComment,
@@ -102,6 +107,8 @@ export function IssueComments({
         <div className="space-y-3">
           {items.map((comment) => (
             <CommentItem
+              variant={variant}
+              userLabels={userLabels}
               key={comment.id}
               comment={comment}
               canModify={
@@ -159,6 +166,8 @@ export function IssueComments({
 }
 
 function CommentItem({
+  variant,
+  userLabels = {},
   comment,
   canModify,
   onUpdateComment,
@@ -166,6 +175,8 @@ function CommentItem({
   onUpdated,
   onDeleted,
 }: {
+  variant?: 'cards' | 'thread'
+  userLabels?: Readonly<Record<string, string>>
   comment: Comment
   canModify: boolean
   onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
@@ -222,9 +233,29 @@ function CommentItem({
   }
 
   return (
-    <article className="876-card p-4">
+    <article
+      className={
+        variant === 'thread' ? 'border-b py-4 last:border-b-0' : '876-card p-4'
+      }
+    >
       <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
-        <span className="font-mono">{comment.authorUserId ?? 'Unknown'}</span>
+        <span className="flex items-center gap-2">
+          {variant === 'thread' ? (
+            <Avatar size="sm">
+              <AvatarFallback>
+                {(comment.authorUserId
+                  ? (userLabels[comment.authorUserId] ?? comment.authorUserId)
+                  : '?'
+                ).slice(0, 2)}
+              </AvatarFallback>
+            </Avatar>
+          ) : null}
+          <span>
+            {comment.authorUserId
+              ? (userLabels[comment.authorUserId] ?? comment.authorUserId)
+              : 'Unknown'}
+          </span>
+        </span>
         <div className="flex items-center gap-2">
           <span>{formatDateTime(comment.createdAt)}</span>
           {(canEdit || canDelete) && !editing ? (
@@ -341,7 +372,11 @@ function CommentItem({
           </div>
         </section>
       ) : (
-        <Markdown content={comment.body} className="mt-2" />
+        <Markdown
+          minimumHeadingLevel={3}
+          content={comment.body}
+          className="mt-2"
+        />
       )}
     </article>
   )

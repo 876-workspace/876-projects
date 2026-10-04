@@ -5,6 +5,7 @@ import { ExternalTrackingPanel } from './external-tracking-panel'
 export async function ExternalTrackingData({
   orgId,
   issueRef,
+  variant = 'standalone',
   projectId,
   title,
   canEdit,
@@ -13,6 +14,7 @@ export async function ExternalTrackingData({
 }: {
   orgId: string
   issueRef: string
+  variant?: 'standalone' | 'inspector'
   projectId: string
   title: string
   canEdit: boolean
@@ -45,6 +47,7 @@ export async function ExternalTrackingData({
   )
   return (
     <ExternalTrackingPanel
+      variant={variant}
       issueRef={issueRef}
       title={title}
       projectId={projectId}

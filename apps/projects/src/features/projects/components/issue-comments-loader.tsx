@@ -12,11 +12,15 @@ import { listIssueCommentVisibility } from '@/lib/visibility'
 export async function IssueCommentsLoader({
   orgId,
   issueRef,
+  variant = 'cards',
+  userLabels = {},
   currentUserId,
   canToggleClientVisibility,
 }: {
   orgId: string
   issueRef: string
+  variant?: 'cards' | 'thread'
+  userLabels?: Readonly<Record<string, string>>
   currentUserId?: string | null
   canToggleClientVisibility?: boolean
 }) {
@@ -35,6 +39,8 @@ export async function IssueCommentsLoader({
   if (canToggleClientVisibility !== true) {
     return (
       <IssueCommentsData
+        variant={variant}
+        userLabels={userLabels}
         issueRef={issueRef}
         comments={result.data?.data ?? []}
         currentUserId={currentUserId}
@@ -45,6 +51,8 @@ export async function IssueCommentsLoader({
   const visibilityById = await listIssueCommentVisibility(orgId, issueRef)
   return (
     <IssueCommentsData
+      variant={variant}
+      userLabels={userLabels}
       issueRef={issueRef}
       comments={result.data?.data ?? []}
       currentUserId={currentUserId}

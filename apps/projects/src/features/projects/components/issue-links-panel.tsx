@@ -7,6 +7,13 @@ import type {
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Button } from '@876/ui/button'
 import { FormRow } from '@876/ui/form-row'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@876/ui/sheet'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
 import Link from 'next/link'
@@ -29,6 +36,7 @@ type ScheduleSuggestionView = {
 }
 
 type Props = {
+  variant?: 'standalone' | 'workspace' | 'inspector'
   issueRef: string
   issueId: string
   /** The project the work item belongs to, which the pickers search first. */
@@ -165,6 +173,7 @@ function pickerPlaceholder(status: WorkItemSearchStatus): string {
  * through the ordinary issue update.
  */
 export function IssueLinksPanel({
+  variant = 'standalone',
   issueRef,
   issueId,
   projectId,
@@ -347,7 +356,7 @@ export function IssueLinksPanel({
     router.refresh()
   }
 
-  return (
+  const panel = (
     <div className="space-y-6">
       {error ? (
         <AppError
@@ -357,7 +366,13 @@ export function IssueLinksPanel({
         />
       ) : null}
 
-      <section className="876-card space-y-4 p-5 sm:p-6">
+      <section
+        className={
+          variant === 'standalone'
+            ? '876-card space-y-4 p-5 sm:p-6'
+            : 'space-y-4 border-t pt-5'
+        }
+      >
         <h2 className="text-base font-semibold">Relationships</h2>
         {relations.length === 0 ? (
           <p className="text-muted-foreground text-sm">No relationships yet.</p>
@@ -462,7 +477,13 @@ export function IssueLinksPanel({
         </div>
       </section>
 
-      <section className="876-card space-y-4 p-5 sm:p-6">
+      <section
+        className={
+          variant === 'standalone'
+            ? '876-card space-y-4 p-5 sm:p-6'
+            : 'space-y-4 border-t pt-5'
+        }
+      >
         <h2 className="text-base font-semibold">Dependencies</h2>
 
         <div className="space-y-2">
@@ -650,6 +671,52 @@ export function IssueLinksPanel({
         </div>
       </section>
     </div>
+  )
+  if (variant !== 'inspector') return panel
+  return (
+    <section className="space-y-3 border-t pt-5">
+      <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+        Relationships and dependencies
+      </h2>
+      <ul className="space-y-2 text-sm">
+        {relations.map((link) => (
+          <li key={link.id} className="flex gap-2">
+            <span className="text-muted-foreground">{relationLabel(link)}</span>
+            <Link
+              className="text-primary hover:underline"
+              href={`/issues/${link.item.identifier}`}
+            >
+              {link.item.identifier}
+            </Link>
+          </li>
+        ))}
+        {dependencies.map((link) => (
+          <li key={link.id} className="flex gap-2">
+            <span className="text-muted-foreground">{link.role}</span>
+            <Link
+              className="text-primary hover:underline"
+              href={`/issues/${link.item.identifier}`}
+            >
+              {link.item.identifier}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!relations.length && !dependencies.length ? (
+        <p className="text-muted-foreground text-sm">No linked work items.</p>
+      ) : null}
+      <Sheet>
+        <SheetTrigger render={<Button variant="outline" size="sm" />}>
+          View / edit all
+        </SheetTrigger>
+        <SheetContent className="sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>Work item links</SheetTitle>
+          </SheetHeader>
+          <div className="min-h-0 overflow-y-auto px-5 pb-5">{panel}</div>
+        </SheetContent>
+      </Sheet>
+    </section>
   )
 }
 

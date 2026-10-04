@@ -10,6 +10,13 @@ import type {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  listBriefs: vi.fn(),
+  listReports: vi.fn(),
+  listDecisions: vi.fn(),
+  listDevelopment: vi.fn(),
+  listWiki: vi.fn(),
+  listRepositories: vi.fn(),
+  listRepositoryLinks: vi.fn(),
   listRuns: vi.fn(),
   listSteps: vi.fn(),
   listExecutions: vi.fn(),
@@ -18,7 +25,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
+    wiki: { summaries: mocks.listWiki },
+    developmentLinks: { list: mocks.listDevelopment },
     delivery: {
+      briefs: { list: mocks.listBriefs },
+      reports: { listByRun: mocks.listReports },
+      decisions: { list: mocks.listDecisions },
+      repositories: {
+        list: mocks.listRepositories,
+        listByProject: mocks.listRepositoryLinks,
+      },
       runs: { list: mocks.listRuns },
       steps: { list: mocks.listSteps },
       executions: { list: mocks.listExecutions },
@@ -167,6 +183,7 @@ async function renderSection() {
 describe('IssueImplementationData', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    for (const mock of Object.values(mocks)) mock.mockResolvedValue(list([]))
     mocks.listSteps.mockResolvedValue(list([makeStep()]))
     mocks.listExecutions.mockResolvedValue(list([makeExecution()]))
     mocks.listChecks.mockResolvedValue(list([makeCheck()]))
@@ -192,7 +209,7 @@ describe('IssueImplementationData', () => {
 
     await renderSection()
 
-    expect(screen.getByText('No implementation runs')).toBeInTheDocument()
+    expect(screen.getByText('No implementation runs yet.')).toBeInTheDocument()
     expect(mocks.listSteps).not.toHaveBeenCalled()
   })
 
@@ -206,10 +223,10 @@ describe('IssueImplementationData', () => {
 
     await renderSection()
 
-    expect(screen.getByText('Run #2')).toBeInTheDocument()
-    expect(screen.getByText('Verifying')).toBeInTheDocument()
-    expect(screen.getByText('1 earlier run')).toBeInTheDocument()
-    expect(screen.getByText('1 / 1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Run #2/ })).toBeInTheDocument()
+    expect(screen.getByText('verifying')).toBeInTheDocument()
+    expect(screen.getByText('Run history / choose run')).toBeInTheDocument()
+    expect(screen.getByText(/1 \/ 1 steps/)).toBeInTheDocument()
     expect(screen.getByText('Codex CLI')).toBeInTheDocument()
     expect(screen.getByText('via Muse')).toBeInTheDocument()
     expect(screen.getByText('1936 tests')).toBeInTheDocument()
@@ -225,9 +242,9 @@ describe('IssueImplementationData', () => {
 
     await renderSection()
 
-    expect(screen.getByText('Run #1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Run #1/ })).toBeInTheDocument()
     expect(
-      screen.getByText('Some implementation details could not be loaded')
+      screen.getByText('Some Delivery evidence is unavailable')
     ).toBeInTheDocument()
   })
 })

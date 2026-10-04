@@ -1,9 +1,20 @@
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import {
+  IssueActivity,
   IssueDetailBody,
   IssueDetailHeader,
   IssueMetaRail,
 } from '@876/projects-ui/issue-detail'
+import {
+  IssueWorkspace,
+  IssueWorkspaceMasthead,
+  IssueWorkspaceBody,
+  IssueWorkspaceMain,
+  IssueWorkspaceInspector,
+  IssueWorkspaceSection,
+  IssueSectionNav,
+  IssueWorkspaceDetailsButton,
+} from '@876/projects-ui/issue-workspace'
 import { IssueAgentActions } from '@876/projects-ui/issue-agent-actions'
 import { formatAgentBrief } from '@876/projects/agent-brief'
 import { AppError } from '@876/ui/app-error'
@@ -29,6 +40,7 @@ export async function IssueDetailData({
   canToggleVisibility,
   canViewDelivery,
   issueRef,
+  runId,
 }: {
   orgId: string
   userId: string
@@ -36,6 +48,7 @@ export async function IssueDetailData({
   canToggleVisibility: boolean
   canViewDelivery: boolean
   issueRef: string
+  runId?: string
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
@@ -117,6 +130,8 @@ export async function IssueDetailData({
     subIssues: subIssuesResult.data?.data ?? [],
     customFields: fieldsResult.data?.data ?? [],
     userLabels: membersResult.labels,
+    followerUserIds:
+      followResult.data?.data.map((follower) => follower.userId) ?? [],
     issuesHref: '/issues',
     projectHref: `/projects/${issue.projectId}`,
   }
@@ -136,55 +151,54 @@ export async function IssueDetailData({
   })
 
   return (
-    <div className="space-y-6">
-      <IssueDetailHeader
-        issue={issue}
-        editHref={`/issues/${issue.identifier}/edit`}
-        actions={
-          <>
-            <IssueVisibilityData
-              issueRef={issue.identifier}
-              issueTitle={issue.title}
-              canToggleVisibility={canToggleVisibility}
-              following={following}
-              visible={visible}
-            />
-            <IssueStatusSelect
-              issueRef={issue.identifier}
-              currentStatus={issue.status}
-              statuses={(statesResult.data?.data ?? []).map((state) => ({
-                key: state.key,
-                label: state.name,
-              }))}
-              canEdit={canEdit}
-            />
-            <IssueAgentActions
-              issueRef={issue.identifier}
-              brief={agentBrief}
-              issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
-            />
-          </>
-        }
-      />
-      {enrichmentError ? (
-        <AppError
-          title="Some issue details could not be loaded"
-          error={enrichmentError}
-          variant="banner"
+    <IssueWorkspace>
+      <IssueWorkspaceMasthead>
+        <IssueDetailHeader
+          issue={issue}
+          editHref={`/issues/${issue.identifier}/edit`}
+          actions={
+            <>
+              <IssueWorkspaceDetailsButton />
+              <IssueVisibilityData
+                issueRef={issue.identifier}
+                issueTitle={issue.title}
+                canToggleVisibility={canToggleVisibility}
+                following={following}
+                visible={visible}
+              />
+              <IssueStatusSelect
+                issueRef={issue.identifier}
+                currentStatus={issue.status}
+                statuses={(statesResult.data?.data ?? []).map((state) => ({
+                  key: state.key,
+                  label: state.name,
+                }))}
+                canEdit={canEdit}
+              />
+              <IssueAgentActions
+                issueRef={issue.identifier}
+                brief={agentBrief}
+                issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
+              />
+            </>
+          }
         />
-      ) : null}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <IssueDetailBody {...detailProps} />
-          <Suspense
-            fallback={
-              <div className="text-muted-foreground text-sm">
-                Loading relationships and dependencies…
-              </div>
-            }
-          >
-            <IssueLinksData orgId={orgId} issueRef={issue.identifier} />
-          </Suspense>
+        <IssueSectionNav delivery={canViewDelivery} />
+      </IssueWorkspaceMasthead>
+      <IssueWorkspaceBody>
+        <IssueWorkspaceMain>
+          {enrichmentError ? (
+            <AppError
+              title="Some issue details could not be loaded"
+              error={enrichmentError}
+              variant="banner"
+            />
+          ) : null}
+          <IssueDetailBody
+            {...detailProps}
+            showWorkStructure={false}
+            showActivity={false}
+          />
           {canViewDelivery ? (
             <Suspense
               fallback={
@@ -194,76 +208,105 @@ export async function IssueDetailData({
               }
             >
               <IssueImplementationData
+                runId={runId}
                 orgId={orgId}
                 issueRef={issue.identifier}
               />
             </Suspense>
           ) : null}
-          <Suspense
-            fallback={
-              <div className="text-muted-foreground text-sm">
-                Loading comments…
-              </div>
-            }
-          >
-            <IssueCommentsLoader
-              orgId={orgId}
-              issueRef={issue.identifier}
-              currentUserId={userId}
-              canToggleClientVisibility={canToggleVisibility}
-            />
-          </Suspense>
-          <Suspense
-            fallback={
-              <div className="text-muted-foreground text-sm">
-                Loading attachments…
-              </div>
-            }
-          >
-            <AttachmentsData
-              orgId={orgId}
-              userId={userId}
-              projectId={issue.projectId}
-              resourceType="issue"
-              resourceId={issue.id}
-              canEdit={canEdit}
-            />
-          </Suspense>
-        </div>
-        <aside className="space-y-6">
-          <IssueMetaRail {...detailProps} />
-          <Suspense
-            fallback={
-              <p className="text-muted-foreground text-sm">
-                Loading external tracking…
-              </p>
-            }
-          >
-            <ExternalTrackingData
-              orgId={orgId}
-              issueRef={issue.identifier}
-              projectId={issue.projectId}
-              title={issue.title}
-              canEdit={canEdit}
-              internalCategory={issue.state?.category}
-              internalTypeKey={issue.typeKey}
-            />
-          </Suspense>
-          <Suspense
-            fallback={
-              <div className="text-muted-foreground text-sm">
-                Loading reminders…
-              </div>
-            }
-          >
-            <RemindersData
-              orgId={orgId}
-              userId={userId}
-              target={{ issueId: issue.id }}
-            />
-          </Suspense>
-        </aside>
-      </div>
-    </div>
+          <IssueActivity
+            events={detailProps.events}
+            userLabels={detailProps.userLabels}
+          />
+          <IssueWorkspaceSection id="discussion" title="Discussion">
+            <Suspense
+              fallback={
+                <div className="text-muted-foreground text-sm">
+                  Loading comments…
+                </div>
+              }
+            >
+              <IssueCommentsLoader
+                orgId={orgId}
+                issueRef={issue.identifier}
+                currentUserId={userId}
+                canToggleClientVisibility={canToggleVisibility}
+                variant="thread"
+                userLabels={membersResult.labels}
+              />
+            </Suspense>
+          </IssueWorkspaceSection>
+          <IssueWorkspaceSection id="files" title="Files">
+            <Suspense
+              fallback={
+                <div className="text-muted-foreground text-sm">
+                  Loading attachments…
+                </div>
+              }
+            >
+              <AttachmentsData
+                orgId={orgId}
+                userId={userId}
+                projectId={issue.projectId}
+                resourceType="issue"
+                resourceId={issue.id}
+                canEdit={canEdit}
+                variant="workspace"
+              />
+            </Suspense>
+          </IssueWorkspaceSection>
+        </IssueWorkspaceMain>
+        <IssueWorkspaceInspector>
+          <div className="space-y-6">
+            <IssueMetaRail {...detailProps} variant="inspector" />
+            <Suspense
+              fallback={
+                <p className="text-muted-foreground text-sm">
+                  Loading relationships and dependencies…
+                </p>
+              }
+            >
+              <IssueLinksData
+                orgId={orgId}
+                issueRef={issue.identifier}
+                variant="inspector"
+              />
+            </Suspense>
+            <Suspense
+              fallback={
+                <p className="text-muted-foreground text-sm">
+                  Loading external tracking…
+                </p>
+              }
+            >
+              <ExternalTrackingData
+                orgId={orgId}
+                issueRef={issue.identifier}
+                projectId={issue.projectId}
+                title={issue.title}
+                canEdit={canEdit}
+                internalCategory={issue.state?.category}
+                internalTypeKey={issue.typeKey}
+                variant="inspector"
+              />
+            </Suspense>
+            <Suspense
+              fallback={
+                <div className="text-muted-foreground text-sm">
+                  Loading reminders…
+                </div>
+              }
+            >
+              <RemindersData
+                orgId={orgId}
+                userId={userId}
+                target={{ issueId: issue.id }}
+                variant="embedded"
+              />
+            </Suspense>
+          </div>
+        </IssueWorkspaceInspector>
+      </IssueWorkspaceBody>
+    </IssueWorkspace>
   )
 }

@@ -222,7 +222,7 @@ describe('IssueDetail', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
     expect(screen.getAllByText('CONSOLE')).toHaveLength(2)
-    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'CONSOLE' })).toBeNull()
   })
 
   it('back navigation, on render, exposes no Back link', () => {
@@ -240,7 +240,9 @@ describe('IssueDetail', () => {
   it('activity, with events, lists each event actor and type', () => {
     render(<IssueDetail issue={makeIssue()} events={[statusEvent]} />)
 
-    expect(screen.getAllByText('Activity')).toHaveLength(2)
+    expect(
+      screen.getByRole('heading', { name: 'Activity', level: 2 })
+    ).toBeInTheDocument()
     expect(screen.getAllByText('user_ben').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Status Changed')).toHaveLength(2)
   })
@@ -263,7 +265,9 @@ describe('IssueDetail', () => {
   it('activity, without events, shows an explicit empty state', () => {
     render(<IssueDetail issue={makeIssue()} events={[]} />)
 
-    expect(screen.getAllByText('Activity')).toHaveLength(2)
+    expect(
+      screen.getByRole('heading', { name: 'Activity', level: 2 })
+    ).toBeInTheDocument()
     expect(screen.getAllByText('No activity yet.')).toHaveLength(1)
   })
 
@@ -520,8 +524,12 @@ describe('Issue detail composition', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
     expect(screen.getByText('CONSOLE · CONSOLE-12')).toBeInTheDocument()
-    expect(screen.getAllByText('Description')).toHaveLength(2)
-    expect(screen.getAllByText('Details')).toHaveLength(2)
+    expect(
+      screen.getByRole('heading', { name: 'Description', level: 2 })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Details', level: 2 })
+    ).toBeInTheDocument()
   })
 
   it('renders no lg right-margin alignment class', () => {
@@ -532,5 +540,48 @@ describe('Issue detail composition', () => {
         element.className.toString().includes('lg:mr-')
       )
     ).toBe(false)
+  })
+})
+
+describe('Issue workspace presentation', () => {
+  afterEach(cleanup)
+  it('keeps a single title and actions without a card wrapper', () => {
+    const { container } = render(
+      <IssueDetailHeader
+        issue={makeIssue()}
+        actions={<button>Follow</button>}
+        editHref="/edit"
+      />
+    )
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      '/edit'
+    )
+    expect(container.querySelector('header')).not.toHaveClass('sm:876-card')
+  })
+  it('places work structure in the inspector while leaving description prose intact', () => {
+    const issue = makeIssue()
+    const { container } = render(
+      <>
+        <IssueDetailBody
+          issue={issue}
+          showWorkStructure={false}
+          showActivity={false}
+        />
+        <IssueMetaRail
+          issue={issue}
+          variant="inspector"
+          userLabels={{ user_ana: 'Ana' }}
+        />
+      </>
+    )
+    expect(
+      screen.getAllByRole('heading', { name: 'Work structure' })
+    ).toHaveLength(1)
+    expect(screen.getByText('Ana')).toBeInTheDocument()
+    expect(screen.getByText('SidebarShell')).toBeInTheDocument()
+    expect(container.querySelector('[id=overview]')).not.toHaveClass('876-card')
   })
 })

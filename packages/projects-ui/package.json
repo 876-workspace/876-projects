@@ -338,6 +338,10 @@
     "./finance/billing-projection-panel": {
       "types": "./src/finance/billing-projection-panel.tsx",
       "default": "./src/finance/billing-projection-panel.tsx"
+    },
+    "./issue-workspace": {
+      "types": "./src/issue-workspace.tsx",
+      "default": "./src/issue-workspace.tsx"
     }
   },
   "scripts": {

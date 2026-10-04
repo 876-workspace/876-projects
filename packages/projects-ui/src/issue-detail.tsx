@@ -1,12 +1,9 @@
 import Link from 'next/link'
 import type { CustomField, Issue, IssueEvent } from '@876/projects/contracts'
 import { Badge } from '@876/ui/badge'
+import { Avatar, AvatarFallback, AvatarGroup } from '@876/ui/avatar'
 import { buttonVariants } from '@876/ui/button'
-import {
-  DetailCardFact,
-  DetailCardFacts,
-  DetailCardSection,
-} from '@876/ui/detail-card'
+import { DetailCardFact, DetailCardFacts } from '@876/ui/detail-card'
 import { Clock, Pencil } from '@876/ui/icons'
 import { Markdown } from '@876/ui/markdown'
 import type { ReactNode } from 'react'
@@ -15,6 +12,7 @@ import { formatDateTime } from './format-date'
 import { MobileList, MobileListCell } from './mobile-list'
 import { IssuePriorityBadge } from './priority-badges'
 import { IssueStatusBadge } from './status-badges'
+import { IssueWorkspaceSection } from './issue-workspace'
 
 export type IssueDetailHeaderProps = {
   issue: Issue
@@ -28,12 +26,18 @@ export type IssueDetailBodyProps = {
   subIssues?: readonly Issue[]
   userLabels?: Readonly<Record<string, string>>
   issuesHref?: string
+  showWorkStructure?: boolean
+  showActivity?: boolean
 }
 export type IssueMetaRailProps = {
   issue: Issue
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
   projectHref?: string
+  parentIssue?: Issue | null
+  issuesHref?: string
+  variant?: 'card' | 'inspector'
+  followerUserIds?: readonly string[]
 }
 export type IssueDetailProps = IssueDetailHeaderProps &
   IssueDetailBodyProps &
@@ -59,14 +63,16 @@ function userLabel(
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-border/60 sm:876-card -mx-4 border-t px-4 py-5 sm:mx-0 sm:border-0 sm:p-6">
-      <div className="text-muted-foreground mb-4 text-xs font-medium tracking-wide uppercase sm:hidden">
-        {title}
-      </div>
-      <div className="[&_[data-slot=detail-card-section-title]]:hidden sm:[&_[data-slot=detail-card-section-title]]:block">
-        <DetailCardSection title={title}>{children}</DetailCardSection>
-      </div>
-    </section>
+    <IssueWorkspaceSection
+      id={
+        title === 'Description'
+          ? 'overview'
+          : title.toLowerCase().replaceAll(' ', '-')
+      }
+      title={title}
+    >
+      {children}
+    </IssueWorkspaceSection>
   )
 }
 
@@ -118,13 +124,22 @@ export function IssueDetailHeader({
   actions,
 }: IssueDetailHeaderProps) {
   return (
-    <header className="border-border/60 sm:876-card -mx-4 border-y px-4 py-5 sm:mx-0 sm:border sm:p-6">
+    <header className="pb-3">
       <div className="space-y-3">
+        <nav
+          aria-label="Issue breadcrumb"
+          className="text-muted-foreground text-xs"
+        >
+          <Link href="/issues" className="hover:underline">
+            Projects
+          </Link>{' '}
+          / {issue.projectKey} / {issue.identifier}
+        </nav>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-info font-mono text-xs font-semibold tracking-wide">
             {issue.projectKey} · {issue.identifier}
           </span>
-          <span className="hidden items-center gap-2 sm:flex">
+          <span className="flex items-center gap-2">
             <IssueStatusBadge status={issue.status} />
             <IssuePriorityBadge priority={issue.priority} />
             {issue.blocked ? (
@@ -136,7 +151,7 @@ export function IssueDetailHeader({
           {issue.title}
         </h1>
         {actions || editHref ? (
-          <div className="border-border/60 bg-background/95 sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+          <div className="flex flex-wrap items-center gap-2">
             {actions}
             {editHref ? (
               <Link
@@ -161,6 +176,8 @@ export function IssueDetailBody({
   subIssues = [],
   userLabels = {},
   issuesHref,
+  showWorkStructure = true,
+  showActivity = true,
 }: IssueDetailBodyProps) {
   return (
     <div className="space-y-6">
@@ -168,6 +185,7 @@ export function IssueDetailBody({
         {issue.description ? (
           <Markdown
             content={issue.description}
+            minimumHeadingLevel={3}
             className="-mx-4 px-4 text-[0.9375rem] leading-7 sm:mx-0 sm:max-w-3xl sm:px-0"
           />
         ) : (
@@ -176,43 +194,45 @@ export function IssueDetailBody({
           </p>
         )}
       </Section>
-      <Section title="Work structure">
-        <DetailCardFacts className="grid-cols-1 gap-y-5 sm:grid-cols-2">
-          <DetailCardFact
-            label="Type"
-            value={issue.type?.name ?? issue.typeKey}
-          />
-          <DetailCardFact
-            label="Workflow state"
-            value={issue.state?.name ?? issue.status}
-          />
-          <DetailCardFact
-            label="Phase"
-            value={issue.milestone?.name ?? 'No phase'}
-          />
-          <DetailCardFact
-            label="Parent"
-            mono={Boolean(issue.parentIssueId && !parentIssue)}
-            value={
-              parentIssue && issuesHref ? (
-                <Link
-                  href={`${issuesHref}/${parentIssue.identifier}`}
-                  className="text-sky-600 hover:underline dark:text-sky-400"
-                >
-                  <span className="font-mono text-xs">
-                    {parentIssue.identifier}
-                  </span>{' '}
-                  — {parentIssue.title}
-                </Link>
-              ) : parentIssue ? (
-                `${parentIssue.identifier} — ${parentIssue.title}`
-              ) : (
-                (issue.parentIssueId ?? 'No parent')
-              )
-            }
-          />
-        </DetailCardFacts>
-      </Section>
+      {showWorkStructure ? (
+        <Section title="Work structure">
+          <DetailCardFacts className="grid-cols-1 gap-y-5 sm:grid-cols-2">
+            <DetailCardFact
+              label="Type"
+              value={issue.type?.name ?? issue.typeKey}
+            />
+            <DetailCardFact
+              label="Workflow state"
+              value={issue.state?.name ?? issue.status}
+            />
+            <DetailCardFact
+              label="Phase"
+              value={issue.milestone?.name ?? 'No phase'}
+            />
+            <DetailCardFact
+              label="Parent"
+              mono={Boolean(issue.parentIssueId && !parentIssue)}
+              value={
+                parentIssue && issuesHref ? (
+                  <Link
+                    href={`${issuesHref}/${parentIssue.identifier}`}
+                    className="text-sky-600 hover:underline dark:text-sky-400"
+                  >
+                    <span className="font-mono text-xs">
+                      {parentIssue.identifier}
+                    </span>{' '}
+                    — {parentIssue.title}
+                  </Link>
+                ) : parentIssue ? (
+                  `${parentIssue.identifier} — ${parentIssue.title}`
+                ) : (
+                  (issue.parentIssueId ?? 'No parent')
+                )
+              }
+            />
+          </DetailCardFacts>
+        </Section>
+      ) : null}
       {subIssues.length || issue.subIssueCount ? (
         <Section title={`Sub-items (${issue.subIssueCount})`}>
           {subIssues.length ? (
@@ -274,29 +294,49 @@ export function IssueDetailBody({
           )}
         </Section>
       ) : null}
-      <Section title="Activity">
-        {events.length ? (
-          <>
-            <div className="hidden sm:block">
-              <Timeline events={events} userLabels={userLabels} />
-            </div>
-            <details className="sm:hidden">
-              <summary className="text-foreground cursor-pointer text-sm font-medium">
-                Show recent activity
-              </summary>
-              <div className="mt-4">
-                <Timeline events={events.slice(0, 5)} userLabels={userLabels} />
+      {showActivity ? (
+        <Section title="Activity">
+          {events.length ? (
+            <>
+              <div className="hidden sm:block">
+                <Timeline events={events} userLabels={userLabels} />
               </div>
-            </details>
-          </>
-        ) : (
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Clock aria-hidden="true" className="size-4" />
-            No activity yet.
-          </div>
-        )}
-      </Section>
+              <details className="sm:hidden">
+                <summary className="text-foreground cursor-pointer text-sm font-medium">
+                  Show recent activity
+                </summary>
+                <div className="mt-4">
+                  <Timeline
+                    events={events.slice(0, 5)}
+                    userLabels={userLabels}
+                  />
+                </div>
+              </details>
+            </>
+          ) : (
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <Clock aria-hidden="true" className="size-4" />
+              No activity yet.
+            </div>
+          )}
+        </Section>
+      ) : null}
     </div>
+  )
+}
+
+export function IssueActivity({
+  events = [],
+  userLabels = {},
+}: Pick<IssueDetailBodyProps, 'events' | 'userLabels'>) {
+  return (
+    <Section title="Activity">
+      {events.length ? (
+        <Timeline events={events} userLabels={userLabels} />
+      ) : (
+        <p className="text-muted-foreground text-sm">No activity yet.</p>
+      )}
+    </Section>
   )
 }
 
@@ -314,6 +354,10 @@ export function IssueMetaRail({
   customFields = [],
   userLabels = {},
   projectHref,
+  parentIssue = null,
+  issuesHref,
+  variant = 'card',
+  followerUserIds = [],
 }: IssueMetaRailProps) {
   const fieldLabels = new Map(
     customFields.map((field) => [field.id, field.label])
@@ -371,6 +415,160 @@ export function IssueMetaRail({
       <DetailCardFact label="Created" value={formatDateTime(issue.createdAt)} />
     </>
   )
+  if (variant === 'inspector')
+    return (
+      <div className="space-y-6 [&_dd]:min-w-0 [&_dd]:break-words">
+        <section>
+          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+            People
+          </h2>
+          <dl>
+            <MobileFact
+              label="Assignee"
+              value={userLabel(issue.assigneeUserId, userLabels)}
+            />
+            <MobileFact
+              label="Creator"
+              value={
+                issue.creatorUserId
+                  ? userLabel(issue.creatorUserId, userLabels)
+                  : 'Author not recorded'
+              }
+            />
+            <MobileFact
+              label="Followers"
+              value={
+                followerUserIds.length ? (
+                  <AvatarGroup>
+                    {followerUserIds.slice(0, 5).map((id) => (
+                      <Avatar
+                        key={id}
+                        size="sm"
+                        title={userLabel(id, userLabels)}
+                        aria-label={userLabel(id, userLabels)}
+                      >
+                        <AvatarFallback>
+                          {userLabel(id, userLabels).slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
+                    ))}
+                    {followerUserIds.length > 5 ? (
+                      <span className="text-xs">
+                        +{followerUserIds.length - 5}
+                      </span>
+                    ) : null}
+                  </AvatarGroup>
+                ) : (
+                  'None'
+                )
+              }
+            />
+          </dl>
+        </section>
+        <section>
+          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+            Planning
+          </h2>
+          <dl>
+            <MobileFact label="Project" value={project} />
+            <MobileFact
+              label="Estimate"
+              value={
+                issue.estimate === null
+                  ? 'No estimate'
+                  : `${issue.estimate} points`
+              }
+            />
+            <MobileFact
+              label="Started"
+              value={formatDateTime(issue.startedAt)}
+            />
+            <MobileFact label="Due" value={formatDateTime(issue.dueDate)} />
+            <MobileFact
+              label="Updated"
+              value={formatDateTime(issue.updatedAt)}
+            />
+            {issue.completedAt ? (
+              <MobileFact
+                label="Completed"
+                value={formatDateTime(issue.completedAt)}
+              />
+            ) : null}
+            {issue.canceledAt ? (
+              <MobileFact
+                label="Canceled"
+                value={formatDateTime(issue.canceledAt)}
+              />
+            ) : null}
+          </dl>
+        </section>
+        <section>
+          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+            Work structure
+          </h2>
+          <dl>
+            <MobileFact
+              label="Type"
+              value={issue.type?.name ?? issue.typeKey}
+            />
+            <MobileFact
+              label="Workflow"
+              value={issue.state?.name ?? issue.status}
+            />
+            <MobileFact
+              label="Phase"
+              value={issue.milestone?.name ?? 'No phase'}
+            />
+            <MobileFact
+              label="Parent"
+              value={
+                parentIssue && issuesHref ? (
+                  <Link
+                    className="text-primary hover:underline"
+                    href={`${issuesHref}/${parentIssue.identifier}`}
+                  >
+                    {parentIssue.identifier}
+                  </Link>
+                ) : (
+                  (issue.parentIssueId ?? 'No parent')
+                )
+              }
+            />
+            <MobileFact label="Sub-items" value={issue.subIssueCount} />
+          </dl>
+        </section>
+        {issue.labels.length ? (
+          <section>
+            <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+              Labels
+            </h2>
+            <div className="flex flex-wrap gap-1">
+              {issue.labels.map((label) => (
+                <Badge key={label.id} variant="outline">
+                  {label.name}
+                </Badge>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        {issue.customFields.length ? (
+          <section>
+            <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
+              Custom fields
+            </h2>
+            <dl>
+              {issue.customFields.map((field) => (
+                <MobileFact
+                  key={field.id}
+                  label={fieldLabels.get(field.fieldId) ?? field.fieldKey}
+                  value={formatCustomFieldValue(field.value)}
+                />
+              ))}
+            </dl>
+          </section>
+        ) : null}
+      </div>
+    )
   return (
     <div className="space-y-6">
       <Section title="Details">
