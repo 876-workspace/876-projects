@@ -117,6 +117,8 @@ export type ImplementationBriefRow = {
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
+  authoredByExecutionId: string | null
+  authoredByUserId: string | null
   recommendedCapability: string | null
   position: number
   createdAt: DbTime
@@ -297,6 +299,8 @@ export type SerializedImplementationBrief = {
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
+  authoredByExecutionId: string | null
+  authoredByUserId: string | null
   recommendedCapability: string | null
   position: number
   createdAt: number
@@ -464,6 +468,8 @@ export function serializeImplementationBrief(
     scopePaths: [...row.scopePaths],
     forbiddenPaths: [...row.forbiddenPaths],
     recommendedCapability: row.recommendedCapability,
+    authoredByExecutionId: row.authoredByExecutionId ?? null,
+    authoredByUserId: row.authoredByUserId ?? null,
     position: row.position,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

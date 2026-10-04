@@ -318,6 +318,8 @@ export async function createBrief(
     scopePaths: body.scopePaths ?? [],
     forbiddenPaths: body.forbiddenPaths ?? [],
     recommendedCapability: body.recommendedCapability ?? null,
+    authoredByExecutionId: body.agentExecutionId ?? null,
+    authoredByUserId: body.authoredByUserId ?? null,
     position: body.position ?? existing.length,
     createdAt: timestamp,
     updatedAt: timestamp,

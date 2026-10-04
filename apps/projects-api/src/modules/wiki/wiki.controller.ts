@@ -32,6 +32,20 @@ export async function listPages(req: Request, res: Response) {
   )
 }
 
+export async function listPageSummaries(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = listPagesQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listPageSummaries(
+      params.organizationId,
+      params.projectId,
+      query
+    ),
+    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/wiki/summaries`
+  )
+}
+
 export async function createPage(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const body = createPageBodySchema.parse(req.body)
@@ -119,7 +133,8 @@ export async function restoreRevision(req: Request, res: Response) {
       params.projectId,
       params.pageRef,
       body.revisionId,
-      body.authorUserId ?? null
+      body.authorUserId ?? null,
+      body.authorExecutionId
     )
   )
 }

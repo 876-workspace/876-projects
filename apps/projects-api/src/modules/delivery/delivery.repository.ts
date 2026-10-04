@@ -402,6 +402,8 @@ export async function createBrief(params: {
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
+  authoredByExecutionId: string | null
+  authoredByUserId: string | null
   recommendedCapability: string | null
   position: number
   createdAt: bigint

@@ -109,6 +109,8 @@ model ImplementationBrief {
   scopePaths            String[] @map("scope_paths")
   forbiddenPaths        String[] @map("forbidden_paths")
   recommendedCapability String?  @map("recommended_capability")
+  authoredByExecutionId String? @map("authored_by_execution_id")
+  authoredByUserId String? @map("authored_by_user_id")
   position              Int      @default(0)
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
@@ -116,11 +118,13 @@ model ImplementationBrief {
   tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run        ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
   step       ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  authoredByExecution AgentExecution? @relation("BriefAuthor", fields: [authoredByExecutionId], references: [id], onDelete: SetNull)
   executions AgentExecution[]
   checks     VerificationCheck[]
 
   @@unique([runId, key])
   @@index([tenantId, runId])
+  @@index([tenantId, authoredByExecutionId])
   @@map("projects_implementation_briefs")
 }
 
@@ -202,6 +206,8 @@ model AgentExecution {
   tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run              ImplementationRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
   step             ImplementationStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  authoredBriefs   ImplementationBrief[] @relation("BriefAuthor")
+  authoredWikiRevisions WikiRevision[] @relation("WikiRevisionAuthor")
   brief            ImplementationBrief?      @relation(fields: [briefId], references: [id], onDelete: SetNull)
   parent           AgentExecution?           @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
   children         AgentExecution[]          @relation("ExecutionTree")

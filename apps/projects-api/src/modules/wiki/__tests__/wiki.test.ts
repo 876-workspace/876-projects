@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenantsMod, projectsMod, collaborationMocks, repository } = vi.hoisted(
-  () => ({
+const { tenantsMod, projectsMod, collaborationMocks, repository, deliveryMod } =
+  vi.hoisted(() => ({
+    deliveryMod: { retrieveExecution: vi.fn(), retrieveRun: vi.fn() },
     tenantsMod: { resolveTenant: vi.fn() },
     projectsMod: { resolveProject: vi.fn() },
     collaborationMocks: {
@@ -21,8 +22,7 @@ const { tenantsMod, projectsMod, collaborationMocks, repository } = vi.hoisted(
       listRevisions: vi.fn(),
       retrieveRevision: vi.fn(),
     },
-  })
-)
+  }))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
@@ -38,6 +38,7 @@ vi.mock('../../collaboration/index.js', async () => {
   }
 })
 vi.mock('../wiki.repository.js', () => repository)
+vi.mock('../../delivery/index.js', () => deliveryMod)
 
 const service = await import('../wiki.service.js')
 const slugUtils = await import('../wiki.slug.js')
@@ -137,10 +138,12 @@ describe('wiki service', () => {
 
   it('appends a revision on content change but not on moves alone', async () => {
     repository.retrievePageById.mockResolvedValue(pageRow())
-    repository.updatePage.mockImplementation(async (id: string, patch: unknown) => ({
-      ...pageRow(),
-      ...(patch as Record<string, unknown>),
-    }))
+    repository.updatePage.mockImplementation(
+      async (id: string, patch: unknown) => ({
+        ...pageRow(),
+        ...(patch as Record<string, unknown>),
+      })
+    )
 
     await service.updatePage('org_1', project.id, 'wpg_1', {
       body: 'Version two',
@@ -240,5 +243,88 @@ describe('wiki service', () => {
       )
     ).toBe(false)
     expect(slugUtils.wouldCreateCycle([], 'a', 'a')).toBe(true)
+  })
+})
+
+describe('Wiki execution revision authorship', () => {
+  beforeEach(() => {
+    repository.retrievePageBySlug.mockResolvedValue(null)
+    repository.createPage.mockResolvedValue(pageRow())
+    repository.createRevision.mockResolvedValue({
+      ...revisionRow,
+      authorUserId: null,
+      authorExecutionId: 'execution',
+    })
+    deliveryMod.retrieveExecution.mockResolvedValue({
+      data: { id: 'execution', runId: 'run' },
+      error: null,
+    })
+    deliveryMod.retrieveRun.mockResolvedValue({
+      data: { projectId: project.id },
+      error: null,
+    })
+  })
+  it('persists the author execution on a new canonical revision', async () => {
+    const result = await service.createPage('org_1', project.id, {
+      title: 'Plan',
+      body: 'Plan content',
+      implementationRunId: 'run',
+      authorExecutionId: 'execution',
+    })
+    expect(result.error).toBeNull()
+    expect(deliveryMod.retrieveExecution).toHaveBeenCalledWith(
+      'org_1',
+      'execution'
+    )
+    expect(repository.createRevision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorUserId: null,
+        authorExecutionId: 'execution',
+      })
+    )
+  })
+  it('rejects an execution from another run before creating the page', async () => {
+    deliveryMod.retrieveExecution.mockResolvedValue({
+      data: { id: 'execution', runId: 'other-run' },
+      error: null,
+    })
+    const result = await service.createPage('org_1', project.id, {
+      title: 'Plan',
+      body: 'Plan content',
+      implementationRunId: 'run',
+      authorExecutionId: 'execution',
+    })
+    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(repository.createPage).not.toHaveBeenCalled()
+  })
+  it('rejects an execution unavailable in this tenant', async () => {
+    deliveryMod.retrieveExecution.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/agent-execution-not-found',
+        message: 'Not found',
+        httpStatus: 404,
+      },
+    })
+    const result = await service.createPage('org_1', project.id, {
+      title: 'Plan',
+      body: 'Plan content',
+      authorExecutionId: 'execution',
+    })
+    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(repository.createPage).not.toHaveBeenCalled()
+  })
+  it('rejects an execution from another project on an unbound document', async () => {
+    deliveryMod.retrieveRun.mockResolvedValue({
+      data: { projectId: 'other-project' },
+      error: null,
+    })
+    const result = await service.createPage('org_1', project.id, {
+      title: 'Plan',
+      body: 'Plan content',
+      authorExecutionId: 'execution',
+    })
+    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(repository.createPage).not.toHaveBeenCalled()
   })
 })

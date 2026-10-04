@@ -21,6 +21,8 @@ const { tenantsMod, projectsMod, issuesMod, repository, eventWrite } =
       listCriteriaByIssue: vi.fn(),
       retrieveStep: vi.fn(),
       retrieveBrief: vi.fn(),
+      listBriefsByRun: vi.fn(),
+      createBrief: vi.fn(),
       updateBrief: vi.fn(),
       retrieveDecision: vi.fn(),
       updateDecision: vi.fn(),
@@ -1011,5 +1013,59 @@ describe('executions', () => {
       updatedAt: expect.any(BigInt),
     })
     expect(result.data?.accepted).toBe(true)
+  })
+})
+
+describe('immutable brief creation authorship', () => {
+  beforeEach(() => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'implementing' }))
+    repository.listBriefsByRun.mockResolvedValue([])
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.createBrief.mockImplementation(async (row) => row)
+  })
+  it('retains the existing event actor and persists the validated execution as author', async () => {
+    const result = await planService.createBrief('org_1', 'imprun_1', {
+      key: 'workspace',
+      title: 'Build workspace',
+      bodyMarkdown: 'Implementation brief',
+      agentExecutionId: 'agex_1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.authoredByExecutionId).toBe('agex_1')
+    expect(repository.createBrief).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authoredByExecutionId: 'agex_1',
+        authoredByUserId: null,
+      })
+    )
+    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        eventType: 'brief.created',
+        actorExecutionId: 'agex_1',
+      })
+    )
+  })
+  it('does not invent a creator when attribution is absent', async () => {
+    const result = await planService.createBrief('org_1', 'imprun_1', {
+      key: 'workspace',
+      title: 'Build workspace',
+      bodyMarkdown: 'Implementation brief',
+    })
+    expect(result.data?.authoredByExecutionId).toBeNull()
+    expect(result.data?.authoredByUserId).toBeNull()
+  })
+  it('rejects authorship by an execution from a different run before creating a brief', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ runId: 'other-run' })
+    )
+    const result = await planService.createBrief('org_1', 'imprun_1', {
+      key: 'workspace',
+      title: 'Build workspace',
+      bodyMarkdown: 'Implementation brief',
+      agentExecutionId: 'agex_1',
+    })
+    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(repository.createBrief).not.toHaveBeenCalled()
   })
 })

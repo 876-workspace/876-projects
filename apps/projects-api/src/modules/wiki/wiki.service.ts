@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
+import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './wiki.repository.js'
@@ -12,6 +13,7 @@ import type {
 } from './wiki.schemas.js'
 import {
   serializeWikiPage,
+  serializeWikiPageSummary,
   serializeWikiRevision,
   type SerializedWikiPage,
   type SerializedWikiRevision,
@@ -65,7 +67,7 @@ async function resolvePage(
 async function pageDetail(page: WikiPageRow): Promise<SerializedWikiPage> {
   const latest = await repository.latestRevision(page.id)
   const count = await repository.countRevisions(page.id)
-  return serializeWikiPage(page, latest?.body ?? '', count)
+  return serializeWikiPage(page, latest?.body ?? '', count, latest)
 }
 
 async function resolveParent(
@@ -89,6 +91,64 @@ async function resolveParent(
   return null
 }
 
+async function validateRevisionAuthor(
+  organizationId: string,
+  projectId: string,
+  runId: string | null | undefined,
+  executionId: string | undefined
+): Promise<ProjectsError | null> {
+  if (!executionId) return null
+  const execution = await delivery.retrieveExecution(
+    organizationId,
+    executionId
+  )
+  if (execution.error) return execution.error
+  if (runId && execution.data.runId !== runId)
+    return getError('projects/agent-execution-not-found')
+  const run = await delivery.retrieveRun(organizationId, execution.data.runId)
+  if (run.error) return run.error
+  return run.data.projectId === projectId
+    ? null
+    : getError('projects/agent-execution-not-found')
+}
+
+export async function listPageSummaries(
+  organizationId: string,
+  projectIdOrKey: string,
+  query: ListPagesQuery
+): Promise<
+  ServiceResult<{
+    items: Omit<
+      SerializedWikiPage,
+      'body' | 'revisionCount' | 'authorUserId' | 'authorExecutionId'
+    >[]
+    hasMore: boolean
+    totalCount: null
+  }>
+> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await resolveProject(tenant.id, projectIdOrKey)
+  if (project.error) return { data: null, error: project.error }
+  const limit = query.limit ?? 25
+  const rows = await repository.listPages(tenant.id, project.project.id, {
+    limit,
+    startingAfter: query.starting_after,
+    parentPageId: query.parentPageId,
+    issueId: query.issueId,
+    implementationRunId: query.implementationRunId,
+  })
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeWikiPageSummary),
+      hasMore: rows.length > limit,
+      totalCount: null,
+    },
+    error: null,
+  }
+}
+
 export async function listPages(
   organizationId: string,
   projectIdOrKey: string,
@@ -108,6 +168,8 @@ export async function listPages(
     {
       limit,
       startingAfter: query.starting_after,
+      issueId: query.issueId,
+      implementationRunId: query.implementationRunId,
       ...(query.parentPageId !== undefined
         ? { parentPageId: query.parentPageId }
         : {}),
@@ -150,6 +212,13 @@ export async function createPage(
   )
   if (parentError) return { data: null, error: parentError }
 
+  const authorError = await validateRevisionAuthor(
+    organizationId,
+    project.id,
+    body.implementationRunId,
+    body.authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
   const timestamp = now()
   const created = await repository.createPage({
     id: generateId('wikiPage'),
@@ -171,6 +240,7 @@ export async function createPage(
     title: body.title,
     body: body.body,
     authorUserId: body.authorUserId ?? null,
+    authorExecutionId: body.authorExecutionId ?? null,
     createdAt: timestamp,
   })
 
@@ -255,9 +325,17 @@ export async function updatePage(
     if (parentError) return { data: null, error: parentError }
   }
 
+  const authorError = await validateRevisionAuthor(
+    organizationId,
+    page.projectId,
+    body.implementationRunId === undefined
+      ? page.implementationRunId
+      : body.implementationRunId,
+    body.authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
   const nextTitle = body.title ?? page.title
-  const contentChanged =
-    body.title !== undefined || body.body !== undefined;
+  const contentChanged = body.title !== undefined || body.body !== undefined
   const timestamp = now()
 
   const updated = await repository.updatePage(page.id, {
@@ -282,6 +360,7 @@ export async function updatePage(
       title: nextTitle,
       body: body.body ?? latest?.body ?? '',
       authorUserId: body.authorUserId ?? null,
+      authorExecutionId: body.authorExecutionId ?? null,
       createdAt: timestamp,
     })
   }
@@ -337,7 +416,11 @@ export async function removePage(
   else await repository.softDeletePage(resolution.page.id, now())
 
   return {
-    data: { object: 'projects.wiki-page', id: resolution.page.id, deleted: true },
+    data: {
+      object: 'projects.wiki-page',
+      id: resolution.page.id,
+      deleted: true,
+    },
     error: null,
   }
 }
@@ -416,7 +499,8 @@ export async function restoreRevision(
   projectIdOrKey: string,
   pageRef: string,
   revisionId: string,
-  authorUserId?: string | null
+  authorUserId?: string | null,
+  authorExecutionId?: string
 ): Promise<ServiceResult<SerializedWikiPage>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -442,6 +526,13 @@ export async function restoreRevision(
       error: getError('projects/wiki-revision-not-found'),
     }
 
+  const authorError = await validateRevisionAuthor(
+    organizationId,
+    resolution.page.projectId,
+    resolution.page.implementationRunId,
+    authorExecutionId
+  )
+  if (authorError) return { data: null, error: authorError }
   const timestamp = now()
   await repository.createRevision({
     id: generateId('wikiRevision'),
@@ -450,6 +541,7 @@ export async function restoreRevision(
     title: revision.title,
     body: revision.body,
     authorUserId: authorUserId ?? null,
+    authorExecutionId: authorExecutionId ?? null,
     createdAt: timestamp,
   })
   const updated = await repository.updatePage(resolution.page.id, {

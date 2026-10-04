@@ -90,6 +90,7 @@ model WikiPage {
 
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
+  @@index([tenantId, implementationRunId, updatedAt])
   @@map("projects_wiki_pages")
 }
 
@@ -100,12 +101,15 @@ model WikiRevision {
   title        String
   body         String
   authorUserId String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
   createdAt    BigInt  @map("created_at")
 
   tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   page   WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  authorExecution AgentExecution? @relation("WikiRevisionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
 
   @@index([pageId, createdAt])
+  @@index([tenantId, authorExecutionId])
   @@map("projects_wiki_revisions")
 }
 

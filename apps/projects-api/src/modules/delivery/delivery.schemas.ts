@@ -381,34 +381,39 @@ export const updateStepBodySchema = z
     message: 'At least one step field must be provided.',
   })
 
-export const createBriefBodySchema = z.strictObject({
-  key: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-      message: 'A brief key must be kebab-case.',
-    }),
-  title: requiredText(300),
-  bodyMarkdown: z.string().trim().min(1).max(100000),
-  stepId: z.string().trim().min(1).nullable().optional(),
-  status: briefStatusSchema.optional(),
-  scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  forbiddenPaths: z
-    .array(z.string().trim().min(1).max(500))
-    .max(100)
-    .optional(),
-  recommendedCapability: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .nullable()
-    .optional(),
-  position: z.number().int().min(0).optional(),
-  ...agentExecutionIdField,
-})
+export const createBriefBodySchema = z
+  .strictObject({
+    authoredByUserId: z.string().trim().min(1).nullable().optional(),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+        message: 'A brief key must be kebab-case.',
+      }),
+    title: requiredText(300),
+    bodyMarkdown: z.string().trim().min(1).max(100000),
+    stepId: z.string().trim().min(1).nullable().optional(),
+    status: briefStatusSchema.optional(),
+    scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
+    forbiddenPaths: z
+      .array(z.string().trim().min(1).max(500))
+      .max(100)
+      .optional(),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional(),
+    position: z.number().int().min(0).optional(),
+    ...agentExecutionIdField,
+  })
+  .refine((body) => !(body.authoredByUserId && body.agentExecutionId), {
+    message: 'Choose one brief author.',
+  })
 
 export const updateBriefBodySchema = z
   .strictObject({

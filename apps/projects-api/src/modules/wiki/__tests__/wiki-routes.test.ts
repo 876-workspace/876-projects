@@ -212,9 +212,14 @@ describe('wiki collection routes', () => {
 
 describe('wiki item routes', () => {
   it('rejects page retrieval without the internal key', async () => {
-    const { status } = await requestJson('GET', `${BASE}/launch-plan`, undefined, {
-      'x-876-service-token': 'wrong-key',
-    })
+    const { status } = await requestJson(
+      'GET',
+      `${BASE}/launch-plan`,
+      undefined,
+      {
+        'x-876-service-token': 'wrong-key',
+      }
+    )
 
     expect(status).toBe(401)
     expect(repository.retrievePageById).not.toHaveBeenCalled()
@@ -273,11 +278,13 @@ describe('wiki item routes', () => {
   })
 
   it('updates a page title over HTTP', async () => {
-    repository.updatePage.mockImplementation(async (id: string, patch: unknown) => ({
-      ...pageRow(),
-      id,
-      ...(patch as Record<string, unknown>),
-    }))
+    repository.updatePage.mockImplementation(
+      async (id: string, patch: unknown) => ({
+        ...pageRow(),
+        id,
+        ...(patch as Record<string, unknown>),
+      })
+    )
 
     const { status, body } = await requestJson('PATCH', `${BASE}/wpg_1`, {
       title: 'Renamed Plan',
@@ -382,9 +389,13 @@ describe('wiki revision routes', () => {
     repository.retrieveRevision.mockResolvedValue(revisionRow())
     repository.updatePage.mockImplementation(async () => pageRow())
 
-    const { status, body } = await requestJson('POST', `${BASE}/wpg_1/restore`, {
-      revisionId: 'wrv_1',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/wpg_1/restore`,
+      {
+        revisionId: 'wrv_1',
+      }
+    )
 
     expect(status).toBe(200)
     expect(body.data.object).toBe('projects.wiki-page')
@@ -396,12 +407,78 @@ describe('wiki revision routes', () => {
   it('restores against a missing revision as 404', async () => {
     repository.retrieveRevision.mockResolvedValue(null)
 
-    const { status, body } = await requestJson('POST', `${BASE}/wpg_1/restore`, {
-      revisionId: 'wrv_missing',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/wpg_1/restore`,
+      {
+        revisionId: 'wrv_missing',
+      }
+    )
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/wiki-revision-not-found')
+    expect(repository.createRevision).not.toHaveBeenCalled()
+  })
+})
+
+describe('run artifact summary reads', () => {
+  it('returns metadata without revision bodies and passes tenant/project/run filters to the repository', async () => {
+    repository.listPages.mockResolvedValue([
+      pageRow({
+        issueId: 'iss_1',
+        implementationRunId: 'run_1',
+        kind: 'implementation-plan',
+      }),
+    ])
+    const { status, body } = await requestJson(
+      'GET',
+      `${BASE}/summaries?implementationRunId=run_1&issueId=iss_1&limit=5`
+    )
+    expect(status).toBe(200)
+    expect(repository.listPages).toHaveBeenCalledWith(tenant.id, project.id, {
+      limit: 5,
+      startingAfter: undefined,
+      parentPageId: undefined,
+      issueId: 'iss_1',
+      implementationRunId: 'run_1',
+    })
+    expect(body.data.data).toEqual([
+      {
+        object: 'projects.wiki-page',
+        id: 'wpg_1',
+        tenantId: tenant.id,
+        projectId: project.id,
+        slug: 'launch-plan',
+        title: 'Launch Plan',
+        parentPageId: null,
+        issueId: 'iss_1',
+        implementationRunId: 'run_1',
+        kind: 'implementation-plan',
+        createdAt: Number(CREATED_AT),
+        updatedAt: Number(CREATED_AT),
+      },
+    ])
+    expect(repository.latestRevision).not.toHaveBeenCalled()
+    expect(repository.countRevisions).not.toHaveBeenCalled()
+  })
+  it('requires the same service credential as Wiki reads', async () => {
+    const { status } = await requestJson(
+      'GET',
+      `${BASE}/summaries`,
+      undefined,
+      { 'x-876-service-token': 'wrong-key' }
+    )
+    expect(status).toBe(401)
+    expect(repository.listPages).not.toHaveBeenCalled()
+  })
+  it('rejects ambiguous revision author writes before persistence', async () => {
+    const { status } = await requestJson('POST', BASE, {
+      title: 'Plan',
+      body: 'Plan content',
+      authorUserId: 'human',
+      authorExecutionId: 'execution',
+    })
+    expect(status).toBe(400)
     expect(repository.createRevision).not.toHaveBeenCalled()
   })
 })
