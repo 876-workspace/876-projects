@@ -31,7 +31,11 @@ import {
   workflowStateSchema,
   workItemTypeSchema,
 } from '@876/projects/contracts'
-import { activityItemSchema, wikiPageSchema } from '@876/projects'
+import {
+  activityItemSchema,
+  wikiPageSchema,
+  wikiPageKindSchema,
+} from '@876/projects'
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
   agentExecutionReportSchema as agentExecutionReportPayloadSchema,
@@ -1030,6 +1034,114 @@ export const wikiPageGetSchema = z
   })
   .strict()
 
+export const wikiPageCreateSchema = z
+  .strictObject({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID owning this Wiki page.'),
+    title: z.string().trim().min(1).max(300).describe('Document title.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .describe('Document Markdown body.'),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(200)
+      .optional()
+      .describe('Unique document slug; generated from title when omitted.'),
+    parentPageId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Parent Wiki page ID.'),
+    issueId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Issue ID associated with this document.'),
+    implementationRunId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Canonical Delivery run ID associated with this document.'),
+    kind: wikiPageKindSchema
+      .nullable()
+      .optional()
+      .describe('Canonical Wiki document kind.'),
+    authorExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Execution that authored this revision; validated against tenant and run.'
+      ),
+    authorUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Human author user ID; mutually exclusive with execution author.'
+      ),
+  })
+  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
+    message: 'Choose one revision author.',
+  })
+export const wikiPageUpdateSchema = z
+  .strictObject({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID owning this Wiki page.'),
+    page: z.string().trim().min(1).describe('Wiki page ID or slug to update.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('Replacement document title.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('Replacement Markdown body.'),
+    authorExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Execution that authored this revision; validated against tenant and run.'
+      ),
+    authorUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Human author user ID; mutually exclusive with execution author.'
+      ),
+  })
+  .refine((body) => !!body.title || !!body.body, {
+    message: 'Provide document content.',
+  })
+  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
+    message: 'Choose one revision author.',
+  })
+
 export const timeEntryCreateSchema = z
   .object({
     userId: z
@@ -1742,6 +1854,15 @@ export const implementationBriefsListSchema = z
   .strict()
 export const implementationBriefsCreateSchema = z
   .object({
+    authoredByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Immutable human author user ID; mutually exclusive with agentExecutionId.'
+      ),
     run: deliveryRunRef('The implementation run ID.'),
     key: z
       .string()
@@ -1772,6 +1893,9 @@ export const implementationBriefsCreateSchema = z
     agentExecutionId: deliveryAgentExecutionField,
   })
   .strict()
+  .refine((body) => !(body.agentExecutionId && body.authoredByUserId), {
+    message: 'Choose one brief author.',
+  })
 export const implementationBriefsGetSchema = z
   .object({
     brief: deliveryRunRef('The implementation brief ID.'),

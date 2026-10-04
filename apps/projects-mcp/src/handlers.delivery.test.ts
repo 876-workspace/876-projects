@@ -87,6 +87,8 @@ describe('delivery handlers', () => {
   }
 
   const mockBrief: ImplementationBrief = {
+    authoredByExecutionId: null,
+    authoredByUserId: null,
     object: 'projects.implementation-brief',
     id: 'impbrf_1',
     tenantId: 'tnt_123',

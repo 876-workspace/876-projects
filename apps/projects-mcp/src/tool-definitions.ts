@@ -84,6 +84,8 @@ import {
   handleVerificationCheckCreate,
   handleVerificationCheckUpdate,
   handleWikiPageGet,
+  handleWikiPageCreate,
+  handleWikiPageUpdate,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleWorkspaceGet,
@@ -230,6 +232,8 @@ import {
   verificationCheckUpdateSchema,
   wikiPageGetOutputSchema,
   wikiPageGetSchema,
+  wikiPageCreateSchema,
+  wikiPageUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
   workItemTypesListOutputSchema,
@@ -814,6 +818,29 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleActivityList(client, config, args))
+  )
+
+  server.registerTool(
+    'wiki_page_create',
+    {
+      description:
+        'Create a canonical Wiki document or run implementation plan. Supply authorExecutionId for AI revision authorship; the owning API verifies tenant, project and run.',
+      inputSchema: wikiPageCreateSchema,
+      outputSchema: wikiPageGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWikiPageCreate(client, config, args))
+  )
+  server.registerTool(
+    'wiki_page_update',
+    {
+      description:
+        'Write a new Wiki revision with human or execution authorship. Historical revisions remain unchanged.',
+      inputSchema: wikiPageUpdateSchema,
+      outputSchema: wikiPageGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWikiPageUpdate(client, config, args))
   )
 
   // 36. wiki_page_get

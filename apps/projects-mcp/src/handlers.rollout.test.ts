@@ -34,6 +34,8 @@ import {
   handleTimeEntryCreate,
   handleTimeSummary,
   handleWikiPageGet,
+  handleWikiPageCreate,
+  handleWikiPageUpdate,
 } from './handlers'
 
 const mockCycle = {
@@ -262,6 +264,8 @@ const mockFeed = {
 
 const mockWikiPage = {
   object: 'projects.wiki-page' as const,
+  authorUserId: null,
+  authorExecutionId: null,
   id: 'wpg_1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',
@@ -628,6 +632,57 @@ describe('rollout read handlers', () => {
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', 'prj_console', 'home')
     expect(textOf(result)).toContain('# Welcome')
+  })
+
+  it('writes canonical Wiki revisions with execution authorship and enforces write scope', async () => {
+    const input = {
+      projectId: 'prj_console',
+      title: 'Plan',
+      body: '# Plan',
+      implementationRunId: 'imprun_1',
+      kind: 'implementation-plan',
+      authorExecutionId: 'agex_1',
+    }
+    const create = vi
+      .spyOn(client.wiki, 'create')
+      .mockResolvedValue({ data: mockWikiPage, error: null })
+    const result = await handleWikiPageCreate(client, config, input)
+    expect(result.isError).not.toBe(true)
+    const { projectId, ...body } = input
+    expect(create).toHaveBeenCalledWith(config.organizationId, projectId, body)
+    create.mockClear()
+    expect(
+      (await handleWikiPageCreate(client, readOnlyConfig, input)).isError
+    ).toBe(true)
+    expect(create).not.toHaveBeenCalled()
+    expect(
+      (
+        await handleWikiPageCreate(client, config, {
+          ...input,
+          authorUserId: 'usr_1',
+        })
+      ).isError
+    ).toBe(true)
+    expect(create).not.toHaveBeenCalled()
+    const update = vi
+      .spyOn(client.wiki, 'update')
+      .mockResolvedValue({ data: mockWikiPage, error: null })
+    expect(
+      (
+        await handleWikiPageUpdate(client, config, {
+          projectId,
+          page: 'home',
+          body: '# Revised',
+          authorExecutionId: 'agex_1',
+        })
+      ).isError
+    ).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      config.organizationId,
+      projectId,
+      'home',
+      { body: '# Revised', authorExecutionId: 'agex_1' }
+    )
   })
 
   it('time_entry_create falls back to the default user and forwards the entry', async () => {

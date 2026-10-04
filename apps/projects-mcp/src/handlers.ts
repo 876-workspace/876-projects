@@ -116,6 +116,8 @@ import {
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
   wikiPageGetSchema,
+  wikiPageCreateSchema,
+  wikiPageUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
@@ -1631,6 +1633,42 @@ export async function handleActivityList(
     nextCursor: result.data.nextCursor,
     hasMore: result.data.hasMore,
   })
+}
+
+export async function handleWikiPageCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = wikiPageCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { projectId, ...input } = parsed.data
+  const result = await client.wiki.create(
+    config.organizationId,
+    projectId,
+    input
+  )
+  if (result.error) return toolError(result.error)
+  return toolSuccess(formatWikiPage(result.data), { page: result.data })
+}
+export async function handleWikiPageUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = wikiPageUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { projectId, page, ...input } = parsed.data
+  const result = await client.wiki.update(
+    config.organizationId,
+    projectId,
+    page,
+    input
+  )
+  if (result.error) return toolError(result.error)
+  return toolSuccess(formatWikiPage(result.data), { page: result.data })
 }
 
 export async function handleWikiPageGet(
