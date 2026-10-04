@@ -22,11 +22,33 @@ export function ExecutionAttribution({
           iconKey={attribution.harness.iconKey}
           name={attribution.harness.name}
         />
-        <span>{attribution.harness.name}</span>
+        <span>
+          {attribution.harness.name}
+          {execution.harnessVersion ? ` ${execution.harnessVersion}` : ''}
+        </span>
         {attribution.route.name && attribution.route.key !== 'native' ? (
           <span>via {attribution.route.name}</span>
         ) : null}
         <span className="capitalize">{attribution.role}</span>
+        <span>
+          Reasoning:{' '}
+          {execution.reasoningEffort ??
+            execution.rawReasoningEffort ??
+            'not recorded'}
+        </span>
+        {execution.rawProfile ? (
+          <span>Profile: {execution.rawProfile}</span>
+        ) : null}
+        {execution.rawModelIdentifier &&
+        execution.rawModelIdentifier !== attribution.model.name ? (
+          <span>Model ID: {execution.rawModelIdentifier}</span>
+        ) : null}
+        {attribution.model.providerKey ? (
+          <span>Provider: {attribution.model.providerKey}</span>
+        ) : null}
+        {attribution.route.gatewayProviderKey ? (
+          <span>Gateway: {attribution.route.gatewayProviderKey}</span>
+        ) : null}
       </div>
     </div>
   )

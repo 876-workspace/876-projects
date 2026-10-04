@@ -1,11 +1,20 @@
 'use client'
 
-import type { DeliveryModuleState } from '@876/projects/contracts'
+import type {
+  AgentExecutionReport,
+  DeliveryModuleState,
+} from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
 import { request } from './request'
 
 export const deliveryClient = {
+  report(reportId: string, signal?: AbortSignal) {
+    return request<AgentExecutionReport>(
+      `/api/delivery/reports/${encodeURIComponent(reportId)}`,
+      { signal }
+    )
+  },
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {
       method: 'PATCH',

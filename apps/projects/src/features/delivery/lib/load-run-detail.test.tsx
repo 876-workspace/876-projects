@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react'
 import { implementationRunSchema } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
+  wikiPages: vi.fn(),
+  repositories: vi.fn(),
+  repositoryLinks: vi.fn(),
   run: vi.fn(),
   steps: vi.fn(),
   briefs: vi.fn(),
@@ -19,6 +22,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: {
+      repositories: {
+        list: mocks.repositories,
+        listByProject: mocks.repositoryLinks,
+      },
       runs: { retrieve: mocks.run, activity: mocks.activity },
       steps: { list: mocks.steps },
       briefs: { list: mocks.briefs },
@@ -28,6 +35,7 @@ vi.mock('@/lib/clients/projects', () => ({
       reports: { listByRun: mocks.reports },
       acceptanceCriteria: { list: mocks.criteria },
     },
+    wiki: { summaries: mocks.wikiPages },
     issues: { retrieve: mocks.issue },
     projects: { retrieve: mocks.project },
     developmentLinks: { list: mocks.development },

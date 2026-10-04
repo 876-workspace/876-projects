@@ -10,7 +10,12 @@ import type {
 } from '@/types/delivery-run-detail'
 import { ActivityTimeline } from './activity-timeline'
 import { ExecutionTree } from './execution-tree'
-import { RunSummary } from './run-summary'
+import { RunSummary, VerificationSummary } from './run-summary'
+import { DeliveryArtifactStrip } from './delivery-artifact-strip'
+import { DeliveryBriefList } from './delivery-brief-list'
+import { DeliveryDevelopmentBar } from './delivery-development-bar'
+import { ExecutionAttribution } from './execution-attribution'
+import { buildBriefLanes } from '../lib/brief-lanes'
 
 export const DELIVERY_RUN_SECTIONS = [
   'Overview',
@@ -54,17 +59,6 @@ function pageHref(
   if (cursor) params.set(key, cursor)
   else params.delete(key)
   return `/delivery/runs/${encodeURIComponent(runId)}?${params.toString()}#${section}`
-}
-
-function safeDevelopmentUrl(url: string) {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-      ? url
-      : null
-  } catch {
-    return null
-  }
 }
 
 export function RunOverviewPanel({
@@ -152,9 +146,9 @@ export function RunOverviewPanel({
 export function RunPlanPanel({
   detail,
 }: {
-  detail: Pick<DeliveryRunDetail, 'run'>
+  detail: Pick<DeliveryRunDetail, 'run' | 'wikiPages' | 'executions'>
 }) {
-  const { run } = detail
+  const { run, wikiPages, executions } = detail
   return (
     <div className="space-y-4">
       <h3 className="font-medium">Delivery targets</h3>
@@ -169,10 +163,16 @@ export function RunPlanPanel({
       ) : (
         <p className="text-muted-foreground text-sm">No targets recorded.</p>
       )}
-      <p className="text-muted-foreground text-sm">
-        The ordered steps, briefs and recorded decisions define this run’s
-        implementation plan.
-      </p>
+      <ResultRegion result={wikiPages} title="Run documents unavailable">
+        {(data) => (
+          <DeliveryArtifactStrip
+            executions={executions.data?.data ?? []}
+            pages={data.data}
+            hasMore={data.has_more}
+            runId={run.id}
+          />
+        )}
+      </ResultRegion>
     </div>
   )
 }
@@ -259,29 +259,42 @@ export function RunOrchestrationPanel({
 export function RunBriefsPanel({
   detail,
 }: {
-  detail: Pick<DeliveryRunDetail, 'briefs'>
+  detail: Pick<
+    DeliveryRunDetail,
+    'briefs' | 'executions' | 'reports' | 'checks'
+  >
 }) {
-  const { briefs } = detail
+  const { briefs, executions, reports, checks } = detail
   return (
     <div className="space-y-4">
+      {[executions.error, reports.error, checks.error].map((error, index) =>
+        error ? (
+          <AppError
+            key={index}
+            title="Some brief evidence is unavailable"
+            error={error}
+            variant="banner"
+          />
+        ) : null
+      )}
       <ResultRegion result={briefs} title="Briefs could not be loaded">
-        {(data) =>
-          data.data.length ? (
-            <div className="space-y-4">
-              {data.data.map((brief) => (
-                <details key={brief.id} className="rounded-md border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">
-                    {brief.title} · {brief.status}
-                  </summary>
-                  <Markdown content={brief.bodyMarkdown} />
-                </details>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">No briefs recorded.</p>
-          )
-        }
+        {(data) => (
+          <DeliveryBriefList
+            lanes={buildBriefLanes(
+              data.data,
+              executions.data?.data ?? [],
+              reports.data?.data ?? [],
+              checks.data?.data ?? []
+            )}
+          />
+        )}
       </ResultRegion>
+      {reports.data?.has_more ? (
+        <p className="text-muted-foreground text-xs">
+          Report history is limited to this page. Open Reports for older
+          evidence.
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -290,10 +303,13 @@ export function RunReportsPanel({
   detail,
   query,
 }: {
-  detail: Pick<DeliveryRunDetail, 'run' | 'reports'>
+  detail: Pick<
+    DeliveryRunDetail,
+    'run' | 'reports' | 'briefs' | 'executions' | 'checks'
+  >
   query: DeliveryRunQuery
 }) {
-  const { run, reports } = detail
+  const { run, reports, briefs, executions, checks } = detail
   return (
     <div className="space-y-4">
       <ResultRegion result={reports} title="Reports could not be loaded">
@@ -314,6 +330,44 @@ export function RunReportsPanel({
                       {report.outcome ?? 'Outcome unknown'} · #{report.sequence}
                     </p>
                     <p className="text-sm">{report.summary}</p>
+                    {(() => {
+                      const execution = executions.data?.data.find(
+                        (item) => item.id === report.executionId
+                      )
+                      const brief = briefs.data?.data.find(
+                        (item) => item.id === execution?.briefId
+                      )
+                      const attempts = execution
+                        ? (executions.data?.data
+                            .filter(
+                              (item) => item.briefId === execution.briefId
+                            )
+                            .sort((a, b) => a.createdAt - b.createdAt) ?? [])
+                        : []
+                      return (
+                        <div className="text-muted-foreground mt-2 space-y-2 text-xs">
+                          <p>
+                            Brief: {brief?.title ?? 'Not associated'}
+                            {execution?.briefId
+                              ? ` · Attempt ${attempts.findIndex((item) => item.id === execution.id) + 1}`
+                              : ''}
+                          </p>
+                          {execution ? (
+                            <ExecutionAttribution execution={execution} />
+                          ) : (
+                            <p>Execution attribution unavailable</p>
+                          )}
+                          <VerificationSummary
+                            checks={
+                              checks.data?.data.filter(
+                                (check) =>
+                                  check.executionId === report.executionId
+                              ) ?? []
+                            }
+                          />
+                        </div>
+                      )
+                    })()}
                   </li>
                 ))}
               </ul>
@@ -451,54 +505,47 @@ export function RunVerificationPanel({
 export function RunDevelopmentPanel({
   detail,
 }: {
-  detail: Pick<DeliveryRunDetail, 'run' | 'development' | 'executions'>
+  detail: Pick<
+    DeliveryRunDetail,
+    'run' | 'development' | 'executions' | 'repositories' | 'repositoryLinks'
+  >
 }) {
-  const { run, development, executions } = detail
+  const { run, development, executions, repositories, repositoryLinks } = detail
   return (
     <div className="space-y-4">
+      {[executions.error, repositories.error, repositoryLinks.error].map(
+        (error, index) =>
+          error ? (
+            <AppError
+              key={index}
+              title="Development context unavailable"
+              error={error}
+              variant="banner"
+            />
+          ) : null
+      )}
       <ResultRegion
         result={development}
         title="Development evidence could not be loaded"
       >
         {(data) => (
-          <ul className="space-y-2 text-sm">
-            {data.data
-              .filter(
-                (link) =>
-                  link.implementationRunId === run.id ||
-                  executions.data?.data.some(
-                    (e) => e.id === link.agentExecutionId
-                  )
-              )
-              .map((link) => {
-                const href = safeDevelopmentUrl(link.url)
-                return (
-                  <li key={link.id}>
-                    {href ? (
-                      <a
-                        className="underline underline-offset-4"
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {link.label ?? link.kind}
-                      </a>
-                    ) : (
-                      <span>{link.label ?? link.kind} · Link unavailable</span>
-                    )}
-                    {link.state ? ` · ${link.state}` : ''}
-                    {link.agentExecutionId ? (
-                      <Link
-                        href={`/delivery/executions/${link.agentExecutionId}`}
-                        className="ml-3 underline"
-                      >
-                        Execution
-                      </Link>
-                    ) : null}
-                  </li>
+          <DeliveryDevelopmentBar
+            run={run}
+            repositories={
+              repositories.data?.data.filter((repository) =>
+                repositoryLinks.data?.data.some(
+                  (link) => link.repositoryId === repository.id
                 )
-              })}
-          </ul>
+              ) ?? []
+            }
+            links={data.data.filter(
+              (link) =>
+                link.implementationRunId === run.id ||
+                executions.data?.data.some(
+                  (execution) => execution.id === link.agentExecutionId
+                )
+            )}
+          />
         )}
       </ResultRegion>
     </div>

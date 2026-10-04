@@ -15,6 +15,20 @@ export function startDeliveryRun(
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
+    wikiPages: run.then((result) =>
+      result.error
+        ? result
+        : projects.wiki.summaries(orgId, result.data.projectId, {
+            implementationRunId: runId,
+            limit: 50,
+          })
+    ),
+    repositories: delivery.repositories.list(orgId),
+    repositoryLinks: run.then((result) =>
+      result.error
+        ? result
+        : delivery.repositories.listByProject(orgId, result.data.projectId)
+    ),
     issue: run.then((result) =>
       result.error
         ? result
@@ -74,6 +88,9 @@ export async function loadDeliveryRun(
     checks,
     reports,
     activity,
+    wikiPages,
+    repositories,
+    repositoryLinks,
   ] = await Promise.all([
     source.run,
     source.issue,
@@ -87,6 +104,9 @@ export async function loadDeliveryRun(
     source.checks,
     source.reports,
     source.activity,
+    source.wikiPages,
+    source.repositories,
+    source.repositoryLinks,
   ])
   if (run.error) return run
   return {
@@ -103,6 +123,9 @@ export async function loadDeliveryRun(
       checks,
       reports,
       activity,
+      wikiPages,
+      repositories,
+      repositoryLinks,
     },
     error: null,
   }

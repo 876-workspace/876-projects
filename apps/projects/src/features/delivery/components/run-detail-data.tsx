@@ -63,7 +63,11 @@ async function RunPanelData({
       )
     }
     case 'plan': {
-      return <RunPlanPanel detail={{ run }} />
+      const [wikiPages, executions] = await Promise.all([
+        sources.wikiPages,
+        sources.executions,
+      ])
+      return <RunPlanPanel detail={{ run, wikiPages, executions }} />
     }
     case 'steps': {
       const [steps] = await Promise.all([sources.steps])
@@ -84,12 +88,27 @@ async function RunPanelData({
       )
     }
     case 'briefs': {
-      const [briefs] = await Promise.all([sources.briefs])
-      return <RunBriefsPanel detail={{ briefs }} />
+      const [briefs, executions, reports, checks] = await Promise.all([
+        sources.briefs,
+        sources.executions,
+        sources.reports,
+        sources.checks,
+      ])
+      return <RunBriefsPanel detail={{ briefs, executions, reports, checks }} />
     }
     case 'reports': {
-      const [reports] = await Promise.all([sources.reports])
-      return <RunReportsPanel detail={{ run, reports }} query={query} />
+      const [reports, briefs, executions, checks] = await Promise.all([
+        sources.reports,
+        sources.briefs,
+        sources.executions,
+        sources.checks,
+      ])
+      return (
+        <RunReportsPanel
+          detail={{ run, reports, briefs, executions, checks }}
+          query={query}
+        />
+      )
     }
     case 'decisions': {
       const [decisions] = await Promise.all([sources.decisions])
@@ -103,11 +122,24 @@ async function RunPanelData({
       return <RunVerificationPanel detail={{ checks, criteria }} />
     }
     case 'development': {
-      const [development, executions] = await Promise.all([
-        sources.development,
-        sources.executions,
-      ])
-      return <RunDevelopmentPanel detail={{ run, development, executions }} />
+      const [development, executions, repositories, repositoryLinks] =
+        await Promise.all([
+          sources.development,
+          sources.executions,
+          sources.repositories,
+          sources.repositoryLinks,
+        ])
+      return (
+        <RunDevelopmentPanel
+          detail={{
+            run,
+            development,
+            executions,
+            repositories,
+            repositoryLinks,
+          }}
+        />
+      )
     }
     case 'activity': {
       const [activity, executions] = await Promise.all([

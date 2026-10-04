@@ -10,6 +10,9 @@ export type DeliveryRunQuery = {
   section?: string
 }
 export type DeliveryRunDetail = {
+  wikiPages: Response<ProjectsServiceClient['wiki']['summaries']>
+  repositories: Response<Delivery['repositories']['list']>
+  repositoryLinks: Response<Delivery['repositories']['listByProject']>
   run: ImplementationRun
   issue: Response<ProjectsServiceClient['issues']['retrieve']>
   project: Response<ProjectsServiceClient['projects']['retrieve']>
