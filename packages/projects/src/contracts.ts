@@ -540,3 +540,11 @@ export type {
   ReportOutcome,
   ReasoningEffort,
 } from './delivery-enums'
+export {
+  wikiPageSchema,
+  wikiPageSummarySchema,
+  wikiPageSummaryListSchema,
+  wikiRevisionSchema,
+  wikiPageKindSchema,
+} from './types'
+export type { WikiPage, WikiPageSummary, WikiRevision } from './types'

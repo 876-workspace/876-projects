@@ -2591,10 +2591,20 @@ export const wikiPageSchema = z.object({
   implementationRunId: z.string().nullable(),
   kind: wikiPageKindSchema.nullable(),
   revisionCount: z.number(),
+  authorUserId: z.string().nullable().default(null),
+  authorExecutionId: z.string().nullable().default(null),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 export type WikiPage = z.infer<typeof wikiPageSchema>
+export const wikiPageSummarySchema = wikiPageSchema.omit({
+  body: true,
+  revisionCount: true,
+  authorUserId: true,
+  authorExecutionId: true,
+})
+export type WikiPageSummary = z.infer<typeof wikiPageSummarySchema>
+export const wikiPageSummaryListSchema = createListSchema(wikiPageSummarySchema)
 export const wikiPageListSchema = createListSchema(wikiPageSchema)
 export type WikiPageList = z.infer<typeof wikiPageListSchema>
 
@@ -2605,6 +2615,7 @@ export const wikiRevisionSchema = z.object({
   title: z.string(),
   body: z.string(),
   authorUserId: z.string().nullable(),
+  authorExecutionId: z.string().nullable().default(null),
   createdAt: z.number(),
 })
 export type WikiRevision = z.infer<typeof wikiRevisionSchema>
@@ -2706,6 +2717,8 @@ export interface UpdateDiscussionPostInput {
 }
 
 export interface ListWikiPagesQuery {
+  issueId?: string
+  implementationRunId?: string
   limit?: number
   startingAfter?: string
   parentPageId?: string | null
@@ -2720,6 +2733,7 @@ export interface CreateWikiPageInput {
   implementationRunId?: string | null
   kind?: z.infer<typeof wikiPageKindSchema> | null
   authorUserId?: string
+  authorExecutionId?: string
 }
 
 export interface UpdateWikiPageInput {
@@ -2730,11 +2744,13 @@ export interface UpdateWikiPageInput {
   implementationRunId?: string | null
   kind?: z.infer<typeof wikiPageKindSchema> | null
   authorUserId?: string
+  authorExecutionId?: string
 }
 
 export interface RestoreWikiRevisionInput {
   revisionId: string
   authorUserId?: string
+  authorExecutionId?: string
 }
 
 export interface InviteClientGrantInput {
@@ -3401,6 +3417,8 @@ export const implementationBriefSchema = z.object({
   scopePaths: z.array(z.string()),
   forbiddenPaths: z.array(z.string()),
   recommendedCapability: z.string().nullable(),
+  authoredByExecutionId: z.string().nullable().default(null),
+  authoredByUserId: z.string().nullable().default(null),
   position: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -3422,6 +3440,7 @@ export type CreateImplementationBriefInput = {
   forbiddenPaths?: string[]
   recommendedCapability?: string | null
   position?: number
+  authoredByUserId?: string | null
   agentExecutionId?: string | null
 }
 export type UpdateImplementationBriefInput = {

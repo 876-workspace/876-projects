@@ -3,6 +3,7 @@ import type { Runtime } from '../runtime'
 import {
   deletedSchema,
   wikiPageListSchema,
+  wikiPageSummaryListSchema,
   wikiPageSchema,
   wikiRevisionListSchema,
   wikiRevisionSchema,
@@ -19,16 +20,36 @@ function root(organizationId: string, projectId: string) {
 
 function toQueryString(params: ListWikiPagesQuery): string {
   const search = new URLSearchParams()
-  if (typeof params.limit === 'number') search.set('limit', String(params.limit))
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   if (params.parentPageId !== undefined && params.parentPageId !== null)
     search.set('parentPageId', params.parentPageId)
+  if (params.issueId) search.set('issueId', params.issueId)
+  if (params.implementationRunId)
+    search.set('implementationRunId', params.implementationRunId)
   const query = search.toString()
   return query ? `?${query}` : ''
 }
 
 export function createWikiResource(runtime: Runtime) {
   return {
+    summaries(
+      organizationId: string,
+      projectId: string,
+      query: ListWikiPagesQuery & RequestOptions = {}
+    ) {
+      const { signal, ...params } = query
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/summaries${toQueryString(params)}`,
+          signal,
+        },
+        wikiPageSummaryListSchema
+      )
+    },
     list(
       organizationId: string,
       projectId: string,
@@ -119,7 +140,8 @@ export function createWikiResource(runtime: Runtime) {
       query: { limit?: number; startingAfter?: string } & RequestOptions = {}
     ) {
       const search = new URLSearchParams()
-      if (typeof query.limit === 'number') search.set('limit', String(query.limit))
+      if (typeof query.limit === 'number')
+        search.set('limit', String(query.limit))
       if (query.startingAfter) search.set('starting_after', query.startingAfter)
       const suffix = search.toString() ? `?${search.toString()}` : ''
       return request(
