@@ -37,7 +37,9 @@ The command selects the `876-projects-api` Vercel project explicitly, runs from
 the repository root, and uploads a tarball to stay under Vercel's 15,000-file
 request limit. Running `vercel deploy` from this package directory makes Vercel
 resolve the configured `apps/projects-api` root relative to the package and
-fail to find it.
+fail to find it. The GitHub webhook retry worker runs daily while the project
+uses Vercel Hobby; PROJ-352 tracks restoring its five-minute schedule after
+the plan upgrade.
 
 ## Verification
 
