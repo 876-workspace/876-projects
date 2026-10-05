@@ -33,9 +33,11 @@ Deploy to Vercel production from the repository root with:
 pnpm --filter @876/projects-api deploy:prod
 ```
 
-The command selects the `876-projects-api` Vercel project explicitly. Running
-`vercel deploy` from this package directory makes Vercel resolve the configured
-`apps/projects-api` root relative to the package and fail to find it.
+The command selects the `876-projects-api` Vercel project explicitly, runs from
+the repository root, and uploads a tarball to stay under Vercel's 15,000-file
+request limit. Running `vercel deploy` from this package directory makes Vercel
+resolve the configured `apps/projects-api` root relative to the package and
+fail to find it.
 
 ## Verification
 
