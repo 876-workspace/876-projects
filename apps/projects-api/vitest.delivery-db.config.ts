@@ -20,6 +20,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/delivery/__tests__/delivery.foundation.integration.test.ts',
       'src/modules/reports/__tests__/reports-ai.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.reports.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.active.integration.test.ts',
