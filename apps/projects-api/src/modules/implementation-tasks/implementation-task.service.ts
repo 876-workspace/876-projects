@@ -596,10 +596,18 @@ export async function syncTasks(
       ancestor = parentById.get(ancestor) ?? null
     }
   }
+  const snapshotRows = body.tasks.map((item, index) => ({
+    externalTaskId: item.externalTaskId,
+    title: item.title,
+    status: item.status ?? 'pending',
+    parentExternalTaskId: item.parentExternalTaskId ?? null,
+    position: item.position ?? index,
+    metadata: item.metadata ?? null,
+  }))
   const snapshotHash = createHash('sha256')
     .update(
       stableJson(
-        [...body.tasks].sort((a, b) =>
+        [...snapshotRows].sort((a, b) =>
           a.externalTaskId.localeCompare(b.externalTaskId)
         )
       )
@@ -618,14 +626,9 @@ export async function syncTasks(
     revision: body.revision ?? null,
     snapshotHash,
     authoritative: body.authoritative ?? false,
-    rows: body.tasks.map((item, index) => ({
+    rows: snapshotRows.map((item) => ({
+      ...item,
       id: generateId('implementationTask'),
-      externalTaskId: item.externalTaskId,
-      title: item.title,
-      status: item.status ?? 'pending',
-      parentExternalTaskId: item.parentExternalTaskId ?? null,
-      position: item.position ?? index,
-      metadata: item.metadata ?? null,
     })),
     timestamp,
   })

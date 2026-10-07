@@ -291,6 +291,107 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toHaveLength(2)
     })
 
+    it('updates unversioned snapshots idempotently and hashes effective task order', async () => {
+      data(
+        await updateDevelopmentPolicy(organizationId, projectId, {
+          nativeTaskSync: true,
+        })
+      )
+      const session = data(
+        await sessions.createOrResumeSession(organizationId, {
+          projectId,
+          harnessKey: 'codex-cli',
+        })
+      ).session
+      const source = {
+        sessionId: session.id,
+        harnessKey: 'codex-cli',
+        listId: 'optional-revision',
+      }
+      const rows = [
+        { externalTaskId: 'a', title: 'A', status: 'pending' as const },
+        { externalTaskId: 'b', title: 'B', status: 'pending' as const },
+      ]
+      const first = data(
+        await tasks.syncTasks(organizationId, runId, { source, tasks: rows })
+      )
+      expect(first.revision).toBe(1)
+      expect(
+        data(
+          await tasks.syncTasks(organizationId, runId, { source, tasks: rows })
+        ).revision
+      ).toBe(1)
+      const running = rows.map((row) => ({
+        ...row,
+        status: 'in-progress' as const,
+      }))
+      expect(
+        data(
+          await tasks.syncTasks(organizationId, runId, {
+            source,
+            tasks: running,
+          })
+        ).revision
+      ).toBe(2)
+      const completed = rows.map((row) => ({
+        ...row,
+        status: 'completed' as const,
+      }))
+      expect(
+        data(
+          await tasks.syncTasks(organizationId, runId, {
+            source,
+            tasks: completed,
+          })
+        ).revision
+      ).toBe(3)
+      data(
+        await tasks.syncTasks(organizationId, runId, {
+          source,
+          revision: 4,
+          tasks: completed,
+        })
+      )
+      expect(
+        (
+          await tasks.syncTasks(organizationId, runId, {
+            source,
+            revision: 4,
+            tasks: [...completed].reverse(),
+          })
+        ).error?.code
+      ).toBe('projects/stale-task-revision')
+      const secondRun = data(
+        await runs.createRun(organizationId, issueId, {
+          title: 'Same native source, next run',
+        })
+      ).run.id
+      data(
+        await tasks.syncTasks(organizationId, secondRun, {
+          source,
+          tasks: completed,
+        })
+      )
+      const canonical = data(
+        await tasks.listIssueTasks(organizationId, issueId)
+      )
+      expect(canonical).toHaveLength(2)
+      expect(canonical.map((task) => task.position)).toEqual([0, 1])
+      const history = data(
+        await tasks.listAttempts(organizationId, canonical[0].id)
+      )
+      expect(
+        history.map((attempt) => [
+          attempt.runId,
+          attempt.attemptNumber,
+          attempt.status,
+        ])
+      ).toEqual([
+        [runId, 1, 'completed'],
+        [secondRun, 1, 'completed'],
+      ])
+    })
+
     it('syncs child-first snapshots, run attempts, retries and concurrent first snapshots', async () => {
       data(
         await updateDevelopmentPolicy(organizationId, projectId, {

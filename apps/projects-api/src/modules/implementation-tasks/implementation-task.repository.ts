@@ -314,11 +314,10 @@ export async function applyNativeTaskSnapshot(params: {
         (params.revision === null || params.revision === locked.revision)
       if (
         locked &&
-        (params.revision !== null
-          ? params.revision < locked.revision ||
-            (params.revision === locked.revision &&
-              params.snapshotHash !== locked.snapshotHash)
-          : !identical)
+        params.revision !== null &&
+        (params.revision < locked.revision ||
+          (params.revision === locked.revision &&
+            params.snapshotHash !== locked.snapshotHash))
       )
         return { stale: true as const, revision: locked.revision }
 
