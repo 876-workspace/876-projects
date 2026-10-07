@@ -15,6 +15,7 @@ model Repository {
   externalWorkItems ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
   githubConnection GitHubRepositoryConnection?
+  harnessSessions HarnessSession[]
 
   @@index([tenantId, name])
   @@map("projects_repositories")
@@ -152,6 +153,9 @@ model ImplementationTask {
   children      ImplementationTask[]            @relation("ImplementationTaskTree")
   attempts      ImplementationTaskAttempt[]
   syncLinks     ImplementationTaskSyncLink[]
+  plan          WikiPage? @relation(fields: [planPageId], references: [id], onDelete: SetNull)
+  creator       AgentExecution? @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
+  assignee      AgentExecution? @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, issueId, key])
   @@unique([tenantId, sourceRef])
@@ -167,6 +171,7 @@ model ImplementationTaskAttempt {
   runId          String  @map("run_id")
   executionId    String? @map("execution_id")
   sourceRef      String? @map("source_ref")
+  attemptNumber  Int @default(1) @map("attempt_number")
   status         String  @default("pending")
   startedAt      BigInt? @map("started_at")
   completedAt    BigInt? @map("completed_at")
@@ -180,6 +185,7 @@ model ImplementationTaskAttempt {
   execution AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, sourceRef])
+  @@unique([tenantId, taskId, runId, attemptNumber], map: "projects_task_attempt_number_key")
   @@index([tenantId, runId, status])
   @@index([tenantId, taskId, createdAt])
   @@index([tenantId, executionId])
@@ -191,7 +197,7 @@ model ImplementationTaskSyncLink {
   tenantId              String  @map("tenant_id")
   taskId                String  @map("task_id")
   harnessSessionId      String  @map("harness_session_id")
-  provider              String
+  harnessKey            String @map("provider")
   externalListId        String  @default("") @map("external_list_id")
   externalTaskId        String  @map("external_task_id")
   lastExternalRevision  Int?    @map("last_external_revision")
@@ -202,7 +208,7 @@ model ImplementationTaskSyncLink {
   task           ImplementationTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   harnessSession HarnessSession     @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
 
-  @@unique([harnessSessionId, provider, externalListId, externalTaskId], map: "projects_task_sync_session_provider_list_external_key")
+  @@unique([harnessSessionId, harnessKey, externalListId, externalTaskId], map: "projects_task_sync_session_provider_list_external_key")
   @@index([tenantId, taskId])
   @@index([tenantId, harnessSessionId, externalListId, lastExternalRevision])
   @@map("projects_implementation_task_sync_links")
@@ -212,7 +218,7 @@ model ImplementationTaskSyncState {
   id               String @id
   tenantId         String @map("tenant_id")
   harnessSessionId String @map("harness_session_id")
-  provider         String
+  harnessKey       String @map("provider")
   externalListId   String @default("") @map("external_list_id")
   runId            String @map("run_id")
   revision         Int @default(0)
@@ -223,7 +229,7 @@ model ImplementationTaskSyncState {
   harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
   run            ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
-  @@unique([harnessSessionId, provider, externalListId])
+  @@unique([harnessSessionId, harnessKey, externalListId], map: "projects_implementation_task_sync_states_session_provider_list_")
   @@index([tenantId, runId, lastSyncedAt])
   @@map("projects_implementation_task_sync_states")
 }
@@ -342,6 +348,8 @@ model AgentExecution {
   developmentLinks WorkItemDevelopmentLink[]
   checks           VerificationCheck[]
   taskAttempts     ImplementationTaskAttempt[]
+  createdTasks ImplementationTask[] @relation("TaskCreator")
+  assignedTasks ImplementationTask[] @relation("TaskAssignee")
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -541,6 +549,10 @@ model HarnessSession {
   taskSyncLinks ImplementationTaskSyncLink[]
   taskSyncStates ImplementationTaskSyncState[]
   implementationRuns ImplementationRun[]
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  parent HarnessSession? @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  children HarnessSession[] @relation("SessionTree")
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, status, lastSeenAt])

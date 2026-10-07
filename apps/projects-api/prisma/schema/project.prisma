@@ -41,6 +41,7 @@ model Project {
   projectRepositories ProjectRepository[]
   implementationRuns ImplementationRun[]
   implementationTasks ImplementationTask[]
+  harnessSessions HarnessSession[]
   developmentTrackingPolicy ProjectDevelopmentPolicy?
 
   githubConfig GitHubProjectConfig?

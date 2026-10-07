@@ -156,7 +156,8 @@ INSERT INTO "projects_ai_providers" ("id", "key", "name", "icon_key", "created_a
 ('aipvd_mistral', 'mistral', 'Mistral', 'providers/mistral', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aipvd_alibaba', 'alibaba', 'Alibaba', 'providers/qwen', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aipvd_microsoft', 'microsoft', 'Microsoft', 'providers/microsoft', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
-('aipvd_zhipu', 'zhipu', 'Zhipu', 'providers/zhipu', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT);
+('aipvd_zhipu', 'zhipu', 'Zhipu', 'providers/zhipu', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT)
+ON CONFLICT DO NOTHING;
 
 -- Seed: harnesses. Registry presence is not an integration claim: rows exist
 -- so executions can attribute honestly, including harnesses with no adapter yet.
@@ -186,7 +187,8 @@ INSERT INTO "projects_ai_harnesses" ("id", "key", "name", "icon_key", "provider_
 ('aihar_minimax-code', 'minimax-code', 'MiniMax Code', 'harnesses/minimax-code', NULL, '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aihar_openhands', 'openhands', 'OpenHands', 'harnesses/openhands', NULL, '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aihar_swe-agent', 'swe-agent', 'SWE-agent', 'harnesses/swe-agent', NULL, '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
-('aihar_mini-swe-agent', 'mini-swe-agent', 'mini-swe-agent', 'harnesses/mini-swe-agent', NULL, '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT);
+('aihar_mini-swe-agent', 'mini-swe-agent', 'mini-swe-agent', 'harnesses/mini-swe-agent', NULL, '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT)
+ON CONFLICT DO NOTHING;
 
 -- Seed: models (mirrors the code catalog)
 INSERT INTO "projects_ai_models" ("id", "key", "name", "provider_key", "icon_key", "aliases", "created_at", "updated_at") VALUES
@@ -203,7 +205,8 @@ INSERT INTO "projects_ai_models" ("id", "key", "name", "provider_key", "icon_key
 ('aimod_nex-agi-nex-n2-5-pro', 'nex-agi/nex-n2.5-pro', 'Nex N2.5 Pro', 'openrouter', 'providers/openrouter', '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aimod_kimi-k3', 'kimi-k3', 'Kimi K3', 'moonshot', 'providers/moonshot', '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aimod_glm-5-3', 'glm-5.3', 'GLM 5.3', 'zhipu', 'providers/zhipu', '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
-('aimod_deepseek-v4-pro', 'deepseek-v4-pro', 'DeepSeek V4 Pro', 'deepseek', 'providers/deepseek', '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT);
+('aimod_deepseek-v4-pro', 'deepseek-v4-pro', 'DeepSeek V4 Pro', 'deepseek', 'providers/deepseek', '{}', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT)
+ON CONFLICT DO NOTHING;
 
 -- Seed: routes (mirrors the code catalog)
 INSERT INTO "projects_ai_routes" ("id", "key", "name", "gateway_provider_key", "created_at", "updated_at") VALUES
@@ -212,7 +215,8 @@ INSERT INTO "projects_ai_routes" ("id", "key", "name", "gateway_provider_key", "
 ('airte_openrouter', 'openrouter', 'OpenRouter', 'openrouter', EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('airte_cline-free', 'cline-free', 'Cline Free', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('airte_opencode-free', 'opencode-free', 'OpenCode Free', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT),
-('airte_command-code', 'command-code', 'Command Code', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT);
+('airte_command-code', 'command-code', 'Command Code', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT, EXTRACT(EPOCH FROM NOW())::BIGINT)
+ON CONFLICT DO NOTHING;
 
 -- Seed: harness routes (mirrors the code catalog)
 INSERT INTO "projects_ai_harness_routes" ("id", "harness_key", "route_key", "provider_key", "created_at") VALUES
@@ -230,4 +234,5 @@ INSERT INTO "projects_ai_harness_routes" ("id", "harness_key", "route_key", "pro
 ('aiharr_kilo-code-native', 'kilo-code', 'native', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aiharr_kilo-code-openrouter', 'kilo-code', 'openrouter', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT),
 ('aiharr_antigravity-native', 'antigravity', 'native', 'google', EXTRACT(EPOCH FROM NOW())::BIGINT),
-('aiharr_github-copilot-native', 'github-copilot', 'native', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT);
+('aiharr_github-copilot-native', 'github-copilot', 'native', NULL, EXTRACT(EPOCH FROM NOW())::BIGINT)
+ON CONFLICT DO NOTHING;

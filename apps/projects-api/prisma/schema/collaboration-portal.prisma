@@ -90,6 +90,7 @@ model WikiPage {
   parent    WikiPage?      @relation("WikiPageTree", fields: [parentPageId], references: [id], onDelete: SetNull)
   children  WikiPage[]     @relation("WikiPageTree")
   revisions WikiRevision[]
+  implementationTasks ImplementationTask[]
 
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
@@ -105,6 +106,10 @@ model WikiRevision {
   body         String
   authorUserId String? @map("author_user_id")
   authorExecutionId String? @map("author_execution_id")
+  planRevisionNumber Int? @map("plan_revision_number")
+  planStatus String? @map("plan_status")
+  planSummary String? @map("plan_summary")
+  planSourceRef String? @map("plan_source_ref")
   createdAt    BigInt  @map("created_at")
 
   tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
