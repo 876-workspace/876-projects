@@ -541,6 +541,52 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           })
         ).error
       ).not.toBeNull()
+      const unlinkedRepository = await prisma.repository.create({
+        data: {
+          id: generateId('repository'),
+          tenantId,
+          name: 'Unlinked',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      expect(
+        (
+          await sessions.createOrResumeSession(organizationId, {
+            projectId,
+            repositoryId: unlinkedRepository.id,
+          })
+        ).error
+      ).not.toBeNull()
+      const foreignTenant = await prisma.tenant.create({
+        data: {
+          id: generateId('tenant'),
+          organizationId: `foreign-${randomUUID()}`,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      try {
+        const foreignParent = await prisma.harnessSession.create({
+          data: {
+            id: generateId('harnessSession'),
+            tenantId: foreignTenant.id,
+            startedAt: stamp,
+            lastSeenAt: stamp,
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        })
+        expect(
+          (
+            await sessions.createOrResumeSession(organizationId, {
+              parentSessionId: foreignParent.id,
+            })
+          ).error?.code
+        ).toBe('projects/invalid-request')
+      } finally {
+        await prisma.tenant.delete({ where: { id: foreignTenant.id } })
+      }
     })
 
     it('completes direct execution only after phases/tasks/report/checks are terminal', async () => {
