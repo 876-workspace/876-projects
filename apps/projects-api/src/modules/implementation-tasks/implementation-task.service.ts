@@ -18,6 +18,7 @@ import {
   retrieveExecution,
 } from '../delivery/index.js'
 import * as repository from './implementation-task.repository.js'
+import { taskLifecycleTimestamps } from './implementation-task.lifecycle.js'
 import {
   serializeImplementationTask,
   serializeTaskAttempt,
@@ -130,30 +131,6 @@ async function validatePlanPage(
   return null
 }
 
-function taskStatusTimes(
-  status: string | undefined,
-  existing: {
-    startedAt: bigint | null
-    completedAt: bigint | null
-    canceledAt: bigint | null
-  },
-  timestamp: bigint
-) {
-  if (!status) return {}
-  return {
-    ...(status === 'in-progress' && existing.startedAt === null
-      ? { startedAt: timestamp }
-      : {}),
-    ...(status === 'completed'
-      ? { completedAt: timestamp, canceledAt: null }
-      : {}),
-    ...(status === 'canceled' ? { canceledAt: timestamp } : {}),
-    ...(status !== 'completed' && status !== 'canceled'
-      ? { completedAt: null, canceledAt: null }
-      : {}),
-  }
-}
-
 export async function listIssueTasks(
   organizationId: string,
   issueRef: string
@@ -237,15 +214,45 @@ export async function createTask(
       context.tenantId,
       body.sourceRef
     )
-    if (prior)
-      return prior.issueId === context.issueId
-        ? { data: serializeImplementationTask(prior), error: null }
-        : {
-            data: null,
-            error: getError('projects/invalid-request', {
-              description: 'The task source reference is already in use.',
-            }),
-          }
+    if (prior) {
+      if (prior.issueId !== context.issueId)
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            description: 'The task source reference is already in use.',
+          }),
+        }
+      const runId = runResolution.run?.id
+      if (!runId)
+        return { data: serializeImplementationTask(prior), error: null }
+      const current = await repository.retrieveTask(
+        context.tenantId,
+        prior.id,
+        runId
+      )
+      if (current?.runAttempt)
+        return { data: serializeImplementationTask(current), error: null }
+      const timestamp = now()
+      const attached = await repository.updateTask(
+        context.tenantId,
+        prior.id,
+        { revision: prior.revision, updatedAt: prior.updatedAt },
+        {
+          tenantId: context.tenantId,
+          taskId: prior.id,
+          runId,
+          executionId: body.assignedExecutionId ?? null,
+          status: body.status ?? 'pending',
+          startedAt: null,
+          completedAt: null,
+          failureReason: null,
+          updatedAt: timestamp,
+        }
+      )
+      return attached
+        ? { data: serializeImplementationTask(attached), error: null }
+        : { data: null, error: getError('projects/run-immutable') }
+    }
   }
   const existing = await repository.listByIssue(
     context.tenantId,
@@ -273,14 +280,18 @@ export async function createTask(
       createdByExecutionId: body.createdByExecutionId ?? null,
       assignedExecutionId: body.assignedExecutionId ?? null,
       blockingReason: body.blockingReason ?? null,
-      startedAt: body.status === 'in-progress' ? timestamp : null,
-      completedAt: body.status === 'completed' ? timestamp : null,
-      canceledAt: body.status === 'canceled' ? timestamp : null,
+      ...taskLifecycleTimestamps(
+        body.status ?? 'pending',
+        { startedAt: null, completedAt: null, canceledAt: null },
+        timestamp
+      ),
       revision: 1,
       createdAt: timestamp,
       updatedAt: timestamp,
       runId: runResolution.run?.id,
+      executionId: body.assignedExecutionId,
     })
+    if (!row) return { data: null, error: getError('projects/run-immutable') }
     return { data: serializeImplementationTask(row), error: null }
   } catch (error) {
     if ((error as { code?: string })?.code !== 'P2002') throw error
@@ -391,55 +402,67 @@ export async function updateTask(
   }
   const timestamp = now()
   const nextStatus = body.status ?? existing.status
-  const row = await repository.updateTask(tenantId, taskId, {
-    ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
-    ...(body.phaseKey !== undefined ? { phaseKey: body.phaseKey } : {}),
-    ...(body.parentTaskId !== undefined
-      ? { parentTaskId: body.parentTaskId }
-      : {}),
-    ...(body.title !== undefined ? { title: body.title } : {}),
-    ...(body.description !== undefined
-      ? { description: body.description }
-      : {}),
-    ...(body.status !== undefined ? { status: body.status } : {}),
-    ...(body.position !== undefined ? { position: body.position } : {}),
-    ...(body.priority !== undefined ? { priority: body.priority } : {}),
-    ...(body.sourceRef !== undefined ? { sourceRef: body.sourceRef } : {}),
-    ...(body.assignedExecutionId !== undefined
-      ? { assignedExecutionId: body.assignedExecutionId }
-      : {}),
-    ...(body.blockingReason !== undefined
-      ? { blockingReason: body.blockingReason }
-      : {}),
-    ...(body.startedAt !== undefined
-      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
-      : taskStatusTimes(body.status, existing, timestamp)),
-    ...(body.completedAt !== undefined
-      ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
-      : {}),
-    ...(body.canceledAt !== undefined
-      ? { canceledAt: nullableToDbUnixSeconds(body.canceledAt) }
-      : {}),
-    revision: existing.revision + 1,
-    updatedAt: timestamp,
-  })
-  if (runResolution.run) {
-    await repository.createOrUpdateAttempt({
-      id: `${taskId}:${runResolution.run.id}`,
-      tenantId,
-      taskId,
-      runId: runResolution.run.id,
-      executionId: body.assignedExecutionId ?? existing.assignedExecutionId,
-      status: nextStatus,
-      startedAt:
-        nextStatus === 'in-progress' ? (row.startedAt ?? timestamp) : null,
-      completedAt:
-        nextStatus === 'completed' ? (row.completedAt ?? timestamp) : null,
-      failureReason: nextStatus === 'blocked' ? row.blockingReason : null,
-      createdAt: timestamp,
+  const row = await repository.updateTask(
+    tenantId,
+    taskId,
+    {
+      ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
+      ...(body.phaseKey !== undefined ? { phaseKey: body.phaseKey } : {}),
+      ...(body.parentTaskId !== undefined
+        ? { parentTaskId: body.parentTaskId }
+        : {}),
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.description !== undefined
+        ? { description: body.description }
+        : {}),
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.position !== undefined ? { position: body.position } : {}),
+      ...(body.priority !== undefined ? { priority: body.priority } : {}),
+      ...(body.sourceRef !== undefined ? { sourceRef: body.sourceRef } : {}),
+      ...(body.assignedExecutionId !== undefined
+        ? { assignedExecutionId: body.assignedExecutionId }
+        : {}),
+      ...(body.blockingReason !== undefined
+        ? { blockingReason: body.blockingReason }
+        : {}),
+      ...taskLifecycleTimestamps(nextStatus, existing, timestamp, {
+        ...(body.startedAt !== undefined
+          ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+          : {}),
+        ...(body.completedAt !== undefined
+          ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
+          : {}),
+        ...(body.canceledAt !== undefined
+          ? { canceledAt: nullableToDbUnixSeconds(body.canceledAt) }
+          : {}),
+      }),
+      revision: existing.revision + 1,
       updatedAt: timestamp,
-    })
-  }
+    },
+    runResolution.run
+      ? {
+          tenantId,
+          taskId,
+          runId: runResolution.run.id,
+          executionId:
+            body.assignedExecutionId !== undefined
+              ? body.assignedExecutionId
+              : existing.assignedExecutionId,
+          status: body.attemptStatus ?? nextStatus,
+          retry: body.retry,
+          sourceRef: body.attemptSourceRef,
+          startedAt: ['in-progress', 'completed'].includes(
+            body.attemptStatus ?? nextStatus
+          )
+            ? timestamp
+            : null,
+          completedAt: null,
+          failureReason: body.blockingReason ?? null,
+          updatedAt: timestamp,
+        }
+      : undefined
+  )
+  if (!row) return { data: null, error: getError('projects/run-immutable') }
   return { data: serializeImplementationTask(row), error: null }
 }
 
@@ -520,6 +543,12 @@ export async function syncTasks(
   if (sessionResult.error !== null)
     return { data: null, error: sessionResult.error }
   const session = sessionResult.data
+  const sessionScope = await sessionService.resolveTenantSession(
+    tenant.data.id,
+    session.id,
+    run.data.projectId
+  )
+  if (sessionScope) return { data: null, error: sessionScope }
   if (!session.harnessKey || session.harnessKey !== body.source.harnessKey)
     return {
       data: null,
@@ -584,7 +613,7 @@ export async function syncTasks(
     issueId: run.data.issueId,
     runId,
     sessionId: session.id,
-    provider: body.source.harnessKey,
+    harnessKey: body.source.harnessKey,
     listId: body.source.listId ?? '',
     revision: body.revision ?? null,
     snapshotHash,

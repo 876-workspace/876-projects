@@ -6,6 +6,7 @@ type SyncState = {
   snapshotHash: string
 }
 type SyncTask = {
+  origin: string
   id: string
   tenantId: string
   projectId: string
@@ -24,7 +25,7 @@ type SyncLink = {
   id: string
   taskId: string
   harnessSessionId: string
-  provider: string
+  harnessKey: string
   externalListId: string
   externalTaskId: string
   lastExternalRevision: number | null
@@ -32,6 +33,19 @@ type SyncLink = {
   metadata: Record<string, unknown> | null
   task: SyncTask
 }
+
+type NewSyncTask = Partial<SyncTask> &
+  Pick<
+    SyncTask,
+    | 'id'
+    | 'tenantId'
+    | 'projectId'
+    | 'issueId'
+    | 'title'
+    | 'status'
+    | 'position'
+    | 'updatedAt'
+  >
 
 const memory = vi.hoisted(() => ({
   states: new Map<string, SyncState>(),
@@ -41,31 +55,38 @@ const memory = vi.hoisted(() => ({
   taskUpdates: 0,
 }))
 
-function syncKey(sessionId: string, provider: string, listId: string) {
-  return `${sessionId}:${provider}:${listId}`
+function syncKey(sessionId: string, harnessKey: string, listId: string) {
+  return `${sessionId}:${harnessKey}:${listId}`
 }
 
 const tx = {
+  implementationTaskAttempt: {
+    findMany: vi.fn(async () => []),
+    createMany: vi.fn(async () => ({ count: 0 })),
+    findFirst: vi.fn(async () => null),
+    create: vi.fn(async (args: { data: Record<string, unknown> }) => args.data),
+    count: vi.fn(async () => 0),
+  },
   $queryRaw: vi.fn(async () => [{ status: 'implementing' }]),
   implementationTaskSyncState: {
     findUnique: vi.fn(async (args: { where: Record<string, unknown> }) => {
-      const key = args.where.harnessSessionId_provider_externalListId as {
+      const key = args.where.harnessSessionId_harnessKey_externalListId as {
         harnessSessionId: string
-        provider: string
+        harnessKey: string
         externalListId: string
       }
       return (
         memory.states.get(
-          syncKey(key.harnessSessionId, key.provider, key.externalListId)
+          syncKey(key.harnessSessionId, key.harnessKey, key.externalListId)
         ) ?? null
       )
     }),
     upsert: vi.fn(
       async (args: {
         where: {
-          harnessSessionId_provider_externalListId: {
+          harnessSessionId_harnessKey_externalListId: {
             harnessSessionId: string
-            provider: string
+            harnessKey: string
             externalListId: string
           }
         }
@@ -76,9 +97,9 @@ const tx = {
         }
         update: Partial<SyncState> & { lastSyncedAt: bigint }
       }) => {
-        const { harnessSessionId, provider, externalListId } =
-          args.where.harnessSessionId_provider_externalListId
-        const key = syncKey(harnessSessionId, provider, externalListId)
+        const { harnessSessionId, harnessKey, externalListId } =
+          args.where.harnessSessionId_harnessKey_externalListId
+        const key = syncKey(harnessSessionId, harnessKey, externalListId)
         const prior = memory.states.get(key)
         const next = prior ? { ...prior, ...args.update } : { ...args.create }
         memory.states.set(key, next)
@@ -87,20 +108,29 @@ const tx = {
     ),
   },
   implementationTaskSyncLink: {
+    createMany: vi.fn(async (args: { data: Omit<SyncLink, 'task'>[] }) => {
+      for (const data of args.data)
+        await tx.implementationTaskSyncLink.create({ data })
+      return { count: args.data.length }
+    }),
     findMany: vi.fn(
       async (args: {
         where: {
           tenantId: string
           harnessSessionId: string
-          provider: string
+          harnessKey: string
           externalListId: string
+          taskId?: string
+          id?: { not: string }
         }
       }) =>
-        [...memory.links.values()].filter(
-          (link) =>
-            link.harnessSessionId === args.where.harnessSessionId &&
-            link.provider === args.where.provider &&
-            link.externalListId === args.where.externalListId
+        [...memory.links.values()].filter((link) =>
+          args.where.taskId
+            ? link.taskId === args.where.taskId &&
+              link.id !== args.where.id?.not
+            : link.harnessSessionId === args.where.harnessSessionId &&
+              link.harnessKey === args.where.harnessKey &&
+              link.externalListId === args.where.externalListId
         )
     ),
     create: vi.fn(async (args: { data: Omit<SyncLink, 'task'> }) => {
@@ -119,34 +149,27 @@ const tx = {
     ),
   },
   implementationTask: {
-    create: vi.fn(
-      async (args: {
-        data: Partial<SyncTask> &
-          Pick<
-            SyncTask,
-            | 'id'
-            | 'tenantId'
-            | 'projectId'
-            | 'issueId'
-            | 'title'
-            | 'status'
-            | 'position'
-            | 'revision'
-            | 'updatedAt'
-          >
-      }) => {
-        memory.taskCreates += 1
-        const task: SyncTask = {
-          parentTaskId: null,
-          startedAt: null,
-          completedAt: null,
-          canceledAt: null,
-          ...args.data,
-        }
-        memory.tasks.set(task.id, task)
-        return task
-      }
+    findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) =>
+      args.where.id.in.flatMap((id) => memory.tasks.get(id) ?? [])
     ),
+    createMany: vi.fn(async (args: { data: NewSyncTask[] }) => {
+      for (const data of args.data) await tx.implementationTask.create({ data })
+      return { count: args.data.length }
+    }),
+    create: vi.fn(async (args: { data: NewSyncTask }) => {
+      memory.taskCreates += 1
+      const task: SyncTask = {
+        origin: 'harness',
+        parentTaskId: null,
+        startedAt: null,
+        completedAt: null,
+        canceledAt: null,
+        revision: 1,
+        ...args.data,
+      }
+      memory.tasks.set(task.id, task)
+      return task
+    }),
     update: vi.fn(
       async (args: {
         where: { id: string }
@@ -198,7 +221,7 @@ function snapshot(params: {
     issueId: 'iss_1',
     runId: 'imprun_1',
     sessionId: 'hses_1',
-    provider: 'codex',
+    harnessKey: 'codex',
     listId: params.listId ?? '',
     revision: params.revision,
     snapshotHash: params.snapshotHash,
