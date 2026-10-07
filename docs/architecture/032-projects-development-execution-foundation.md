@@ -88,6 +88,10 @@ Native task/identity inserts and attempt writes are batched; the bounded
 200-task operation has an explicit 30-second transaction budget. Failure rolls
 back the whole snapshot, including its revision marker.
 
+Active-work and compact run counts use only the highest numbered attempt for
+each task on that run. Issue-only tasks are excluded from run progress; issue
+views retain canonical task status. Failed attempts are counted explicitly.
+
 Issue plan reads choose active, then completed, then legacy-null pages. A run
 with a pin reads its exact page/revision, including title, body, lifecycle,
 summary and source reference captured on that revision. Legacy revisions lack
