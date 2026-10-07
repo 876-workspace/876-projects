@@ -8,6 +8,11 @@ import {
 } from '../../platform/timestamps.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import * as repository from './harness-session.repository.js'
+import * as projects from '../projects/index.js'
+import {
+  retrieveRepository,
+  listProjectRepositories,
+} from '../delivery/index.js'
 import type { HarnessSessionRow } from './harness-session.serializers.js'
 import {
   serializeHarnessSession,
@@ -49,6 +54,33 @@ export async function createOrResumeSession(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
+  if (body.projectId) {
+    const project = await projects.resolveProject(tenantId, body.projectId)
+    if (!project || project.id !== body.projectId)
+      return { data: null, error: getError('projects/project-not-found') }
+  }
+  if (body.repositoryId) {
+    const repositoryResult = await retrieveRepository(
+      organizationId,
+      body.repositoryId
+    )
+    if (repositoryResult.error !== null)
+      return { data: null, error: repositoryResult.error }
+    if (body.projectId) {
+      const links = await listProjectRepositories(
+        organizationId,
+        body.projectId
+      )
+      if (links.error !== null) return { data: null, error: links.error }
+      if (!links.data.some((link) => link.repositoryId === body.repositoryId))
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            description: 'The repository is not linked to this project.',
+          }),
+        }
+    }
+  }
   if (body.sourceRef) {
     const existing = await repository.retrieveSessionBySourceRef(
       tenantId,

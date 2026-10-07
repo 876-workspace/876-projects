@@ -47,6 +47,23 @@ beforeEach(() => {
 })
 
 describe('list endpoints', () => {
+  it.each([
+    ['codex-cli', 'native', undefined, 'openai'],
+    ['claude-code', 'native', undefined, 'anthropic'],
+    ['opencode', 'openrouter', undefined, 'openrouter'],
+    ['codex-cli', 'openrouter', 'gpt-6-sol', 'openai'],
+  ])(
+    'resolves %s via %s without losing model creator identity',
+    async (harnessKey, routeKey, modelKey, providerKey) => {
+      const result = await resolveAttribution('org_1', {
+        harnessKey,
+        routeKey,
+        modelKey,
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.provider?.key).toBe(providerKey)
+    }
+  )
   it('serializes registry providers from the database', async () => {
     repository.listProviders.mockResolvedValue([
       {
@@ -60,15 +77,21 @@ describe('list endpoints', () => {
     ])
     const result = await listProviders('org_1')
     expect(result.error).toBeNull()
-    expect(result.data).toMatchObject([
-      { object: 'projects.ai-provider', id: 'aipvd_1', key: 'openai' },
-    ])
+    expect(result.data).toContainEqual(
+      expect.objectContaining({
+        object: 'projects.ai-provider',
+        id: 'aipvd_1',
+        key: 'openai',
+      })
+    )
   })
 
-  it('returns an empty harness list when the registry is unseeded', async () => {
+  it('projects known harnesses when the registry is unseeded', async () => {
     const result = await listHarnesses('org_1')
     expect(result.error).toBeNull()
-    expect(result.data).toEqual([])
+    expect(result.data).toContainEqual(
+      expect.objectContaining({ key: 'codex-cli', id: 'code:codex-cli' })
+    )
   })
 
   it('serializes registry models from the database', async () => {
@@ -86,9 +109,13 @@ describe('list endpoints', () => {
     ])
     const result = await listModels('org_1')
     expect(result.error).toBeNull()
-    expect(result.data).toMatchObject([
-      { object: 'projects.ai-model', id: 'aimod_1', key: 'gpt-6-sol' },
-    ])
+    expect(result.data).toContainEqual(
+      expect.objectContaining({
+        object: 'projects.ai-model',
+        id: 'aimod_1',
+        key: 'gpt-6-sol',
+      })
+    )
   })
 })
 

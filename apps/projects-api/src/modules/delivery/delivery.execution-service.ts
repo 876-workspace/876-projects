@@ -173,7 +173,8 @@ export async function createExecution(
   if (parentError) return { data: null, error: parentError }
   const sessionError = await resolveTenantSession(
     tenantId,
-    body.harnessSessionId
+    body.harnessSessionId,
+    run.data.projectId
   )
   if (sessionError) return { data: null, error: sessionError }
   const routeError = invalidExecutionRoute(
@@ -336,7 +337,8 @@ export async function updateExecution(
   if (body.harnessSessionId !== undefined) {
     const sessionError = await resolveTenantSession(
       tenantId,
-      body.harnessSessionId
+      body.harnessSessionId,
+      run.data.projectId
     )
     if (sessionError) return { data: null, error: sessionError }
   }

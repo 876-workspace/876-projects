@@ -30,6 +30,8 @@ import {
   handleProjectsList,
   handleProjectUpdate,
   handleWorkspaceGet,
+  handleHarnessSessionsCreateOrResume,
+  handleDevelopmentSessionStart,
 } from './handlers'
 
 describe('handlers', () => {
@@ -39,6 +41,37 @@ describe('handlers', () => {
     fetchMock.mockReset()
     vi.restoreAllMocks()
   })
+
+  it.each([handleHarnessSessionsCreateOrResume, handleDevelopmentSessionStart])(
+    'derives session identity from trusted MCP configuration',
+    async (handler) => {
+      const create = vi
+        .spyOn(client.delivery.sessions, 'createOrResume')
+        .mockResolvedValue({
+          data: null,
+          error: { code: 'projects/invalid-request', message: 'Test response' },
+        })
+      await handler(
+        client,
+        { ...config, defaultUserId: 'trusted-user' },
+        { harnessKey: 'codex-cli', userId: 'spoofed-user' }
+      )
+      expect(create).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({ userId: 'trusted-user' })
+      )
+      create.mockClear()
+      await handler(
+        client,
+        { ...config, defaultUserId: undefined },
+        { harnessKey: 'codex-cli', userId: 'spoofed-user' }
+      )
+      expect(create).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({ userId: null })
+      )
+    }
+  )
 
   it('issues_list forwards tenant-configured workflow-state keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({

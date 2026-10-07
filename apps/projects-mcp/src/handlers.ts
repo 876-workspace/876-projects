@@ -1834,7 +1834,7 @@ export async function handleHarnessSessionsCreateOrResume(
     config.organizationId,
     {
       ...parsed.data,
-      userId: parsed.data.userId ?? config.defaultUserId ?? null,
+      userId: config.defaultUserId ?? null,
     }
   )
   if (result.error !== null) return toolError(result.error)
@@ -1855,7 +1855,7 @@ export async function handleDevelopmentSessionStart(
     config.organizationId,
     {
       ...parsed.data,
-      userId: parsed.data.userId ?? config.defaultUserId ?? null,
+      userId: config.defaultUserId ?? null,
     }
   )
   if (result.error !== null) return toolError(result.error)

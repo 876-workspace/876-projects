@@ -1,4 +1,9 @@
 import {
+  DELIVERY_PROVIDERS,
+  DELIVERY_HARNESSES,
+  DELIVERY_MODELS,
+  DELIVERY_ROUTES,
+  DELIVERY_HARNESS_ROUTES,
   findDeliveryHarness,
   findDeliveryModel,
   findDeliveryProvider,
@@ -112,6 +117,18 @@ function projectCodeHarnessRoute(
   }
 }
 
+function catalogProjection<T>(
+  rows: T[],
+  compiled: T[],
+  identity: (row: T) => string
+): T[] {
+  const entries = new Map(compiled.map((row) => [identity(row), row]))
+  for (const row of rows) entries.set(identity(row), row)
+  return [...entries.values()].sort((left, right) =>
+    identity(left).localeCompare(identity(right))
+  )
+}
+
 export async function listProviders(
   organizationId: string
 ): Promise<ServiceResult<AiProvider[]>> {
@@ -119,7 +136,14 @@ export async function listProviders(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listProviders()
-  return { data: rows.map(serializeAiProvider), error: null }
+  return {
+    data: catalogProjection(
+      rows,
+      DELIVERY_PROVIDERS.flatMap((row) => projectCodeProvider(row.key) ?? []),
+      (row) => row.key
+    ).map(serializeAiProvider),
+    error: null,
+  }
 }
 
 export async function listHarnesses(
@@ -129,7 +153,14 @@ export async function listHarnesses(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listHarnesses()
-  return { data: rows.map(serializeAiHarness), error: null }
+  return {
+    data: catalogProjection(
+      rows,
+      DELIVERY_HARNESSES.flatMap((row) => projectCodeHarness(row.key) ?? []),
+      (row) => row.key
+    ).map(serializeAiHarness),
+    error: null,
+  }
 }
 
 export async function listModels(
@@ -139,7 +170,14 @@ export async function listModels(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listModels()
-  return { data: rows.map(serializeAiModel), error: null }
+  return {
+    data: catalogProjection(
+      rows,
+      DELIVERY_MODELS.flatMap((row) => projectCodeModel(row.key) ?? []),
+      (row) => row.key
+    ).map(serializeAiModel),
+    error: null,
+  }
 }
 
 export async function listRoutes(
@@ -149,7 +187,14 @@ export async function listRoutes(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listRoutes()
-  return { data: rows.map(serializeAiRoute), error: null }
+  return {
+    data: catalogProjection(
+      rows,
+      DELIVERY_ROUTES.flatMap((row) => projectCodeRoute(row.key) ?? []),
+      (row) => row.key
+    ).map(serializeAiRoute),
+    error: null,
+  }
 }
 
 export async function listHarnessRoutes(
@@ -159,7 +204,16 @@ export async function listHarnessRoutes(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listHarnessRoutes()
-  return { data: rows.map(serializeAiHarnessRoute), error: null }
+  return {
+    data: catalogProjection(
+      rows,
+      DELIVERY_HARNESS_ROUTES.flatMap(
+        (row) => projectCodeHarnessRoute(row.harnessKey, row.routeKey) ?? []
+      ),
+      (row) => `${row.harnessKey}:${row.routeKey}`
+    ).map(serializeAiHarnessRoute),
+    error: null,
+  }
 }
 
 export async function resolveAttribution(
@@ -181,16 +235,22 @@ export async function resolveAttribution(
     ? ((await repository.findRoute(body.routeKey)) ??
       projectCodeRoute(body.routeKey))
     : null
-  const providerKey = model?.providerKey ?? route?.gatewayProviderKey ?? null
-  const provider: AiProviderRow | null = providerKey
-    ? ((await repository.findProvider(providerKey)) ??
-      projectCodeProvider(providerKey))
-    : null
   const harnessRoute: AiHarnessRouteRow | null =
     body.harnessKey && body.routeKey
       ? ((await repository.findHarnessRoute(body.harnessKey, body.routeKey)) ??
         projectCodeHarnessRoute(body.harnessKey, body.routeKey))
       : null
+  // Model creator wins over inference gateway; native harness routes supply
+  // the provider when an observed model has not entered the catalog yet.
+  const providerKey =
+    model?.providerKey ??
+    route?.gatewayProviderKey ??
+    harnessRoute?.providerKey ??
+    null
+  const provider: AiProviderRow | null = providerKey
+    ? ((await repository.findProvider(providerKey)) ??
+      projectCodeProvider(providerKey))
+    : null
   return {
     data: serializeAiAttribution({
       provider,
