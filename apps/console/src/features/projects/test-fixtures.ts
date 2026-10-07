@@ -192,7 +192,9 @@ export function makeComment(overrides: Partial<Comment> = {}): Comment {
   }
 }
 
-export function makeIssueEvent(overrides: Partial<IssueEvent> = {}): IssueEvent {
+export function makeIssueEvent(
+  overrides: Partial<IssueEvent> = {}
+): IssueEvent {
   return {
     object: 'projects.issue-event',
     id: 'evt_1',
@@ -206,7 +208,9 @@ export function makeIssueEvent(overrides: Partial<IssueEvent> = {}): IssueEvent 
   }
 }
 
-export function makePhase(overrides: Partial<MilestoneDetail> = {}): MilestoneDetail {
+export function makePhase(
+  overrides: Partial<MilestoneDetail> = {}
+): MilestoneDetail {
   return {
     object: 'projects.milestone',
     id: 'ms_test',
@@ -387,9 +391,7 @@ export function makeEvent(overrides: Partial<ProjectEvent> = {}): ProjectEvent {
   }
 }
 
-export function makeTimeEntry(
-  overrides: Partial<TimeEntry> = {}
-): TimeEntry {
+export function makeTimeEntry(overrides: Partial<TimeEntry> = {}): TimeEntry {
   return {
     object: 'projects.time-entry',
     id: 'te_test',
@@ -413,9 +415,7 @@ export function makeTimeEntry(
   }
 }
 
-export function makeTimesheet(
-  overrides: Partial<Timesheet> = {}
-): Timesheet {
+export function makeTimesheet(overrides: Partial<Timesheet> = {}): Timesheet {
   return {
     object: 'projects.timesheet',
     id: 'ts_test',
@@ -672,8 +672,22 @@ export function makeTemplatePreview(
   return {
     object: 'projects.template-preview',
     startDate: 1720000000,
-    phases: [{ ref: 'phase-discover', name: 'Discover', start: 1720000000, end: 1720604800 }],
-    workItems: [{ ref: 'item-kickoff', title: 'Kickoff', start: 1720000000, due: 1720086400 }],
+    phases: [
+      {
+        ref: 'phase-discover',
+        name: 'Discover',
+        start: 1720000000,
+        end: 1720604800,
+      },
+    ],
+    workItems: [
+      {
+        ref: 'item-kickoff',
+        title: 'Kickoff',
+        start: 1720000000,
+        due: 1720086400,
+      },
+    ],
     missing: { workItemTypes: [], workflowStates: [], labels: [] },
     ...overrides,
   }
@@ -858,7 +872,7 @@ export function makeAutomationRun(
 }
 
 export function makeActivityItem(
-  overrides: Partial<ActivityItem> = {},
+  overrides: Partial<ActivityItem> = {}
 ): ActivityItem {
   return {
     object: 'projects.activity-item',
@@ -876,7 +890,7 @@ export function makeActivityItem(
 }
 
 export function makeDiscussion(
-  overrides: Partial<Discussion> = {},
+  overrides: Partial<Discussion> = {}
 ): Discussion {
   return {
     object: 'projects.discussion',
@@ -897,7 +911,7 @@ export function makeDiscussion(
 }
 
 export function makeDiscussionPost(
-  overrides: Partial<DiscussionPost> = {},
+  overrides: Partial<DiscussionPost> = {}
 ): DiscussionPost {
   return {
     object: 'projects.discussion-post',
@@ -913,9 +927,7 @@ export function makeDiscussionPost(
   }
 }
 
-export function makeWikiPage(
-  overrides: Partial<WikiPage> = {},
-): WikiPage {
+export function makeWikiPage(overrides: Partial<WikiPage> = {}): WikiPage {
   return {
     object: 'projects.wiki-page',
     id: 'wp_1',
@@ -928,6 +940,9 @@ export function makeWikiPage(
     issueId: null,
     implementationRunId: null,
     kind: null,
+    implementationPlanStatus: null,
+    implementationPlanSourceRef: null,
+    implementationPlanSummary: null,
     revisionCount: 3,
     createdAt: 1700000000,
     updatedAt: 1700000000,
@@ -936,7 +951,7 @@ export function makeWikiPage(
 }
 
 export function makeWikiRevision(
-  overrides: Partial<WikiRevision> = {},
+  overrides: Partial<WikiRevision> = {}
 ): WikiRevision {
   return {
     object: 'projects.wiki-revision',
@@ -945,13 +960,14 @@ export function makeWikiRevision(
     title: 'Home',
     body: 'Welcome body',
     authorUserId: 'user_eng',
+    authorExecutionId: null,
     createdAt: 1700000000,
     ...overrides,
   }
 }
 
 export function makeClientGrant(
-  overrides: Partial<ClientGrant> = {},
+  overrides: Partial<ClientGrant> = {}
 ): ClientGrant {
   return {
     object: 'projects.client-grant',
