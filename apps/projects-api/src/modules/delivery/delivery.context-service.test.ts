@@ -13,10 +13,11 @@ const mocks = vi.hoisted(() => ({
     listCriteriaByIssue: vi.fn(),
     listChecksByRun: vi.fn(),
     listCompletionReportsByRun: vi.fn(),
+    getCompletionRequirements: vi.fn(),
   },
   developmentLinks: { list: vi.fn() },
   implementationTasks: { listRunTasks: vi.fn() },
-  wiki: { listPagesByIssue: vi.fn() },
+  wiki: { getPlan: vi.fn() },
   completion: { resolveCompletionBlockers: vi.fn() },
   serializers: { serializeAgentExecution: vi.fn((row: unknown) => row) },
 }))
@@ -27,7 +28,7 @@ vi.mock('./delivery.service.js', () => mocks.delivery)
 vi.mock('./delivery.repository.js', () => mocks.repository)
 vi.mock('../development-links/index.js', () => mocks.developmentLinks)
 vi.mock('../implementation-tasks/index.js', () => mocks.implementationTasks)
-vi.mock('../wiki/index.js', () => mocks.wiki)
+vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
 vi.mock('./delivery.completion.js', () => mocks.completion)
 vi.mock('./delivery.serializers.js', () => mocks.serializers)
 
@@ -95,6 +96,10 @@ beforeEach(() => {
   mocks.repository.listCriteriaByIssue.mockResolvedValue([])
   mocks.repository.listChecksByRun.mockResolvedValue([])
   mocks.repository.listCompletionReportsByRun.mockResolvedValue([])
+  mocks.repository.getCompletionRequirements.mockResolvedValue({
+    taskAttempts: [],
+    policy: null,
+  })
   mocks.developmentLinks.list.mockResolvedValue({ data: [], error: null })
   mocks.implementationTasks.listRunTasks.mockResolvedValue({
     data: [
@@ -106,17 +111,15 @@ beforeEach(() => {
     ],
     error: null,
   })
-  mocks.wiki.listPagesByIssue.mockResolvedValue({
-    data: [
-      {
-        id: 'wpg_1',
-        title: 'Implementation plan',
-        implementationPlanSummary: 'Keep existing Delivery clients working.',
-        implementationPlanStatus: 'active',
-        revisionCount: 3,
-        body: 'SECRET_PLAN_BODY',
-      },
-    ],
+  mocks.wiki.getPlan.mockResolvedValue({
+    data: {
+      id: 'wpg_1',
+      title: 'Implementation plan',
+      summary: 'Keep existing Delivery clients working.',
+      status: 'active',
+      revisionCount: 3,
+      body: 'SECRET_PLAN_BODY',
+    },
     error: null,
   })
   mocks.completion.resolveCompletionBlockers.mockReturnValue([])
@@ -194,5 +197,13 @@ describe('compact run context', () => {
     const compactBytes = Buffer.byteLength(JSON.stringify(compact.data))
     const fullBytes = Buffer.byteLength(JSON.stringify(fullContext))
     expect(compactBytes).toBeLessThan(fullBytes / 2)
+    expect(compactBytes).toBeLessThan(1400)
+    process.stdout.write(
+      JSON.stringify({
+        benchmark: 'compact-implementation-context',
+        compactBytes,
+        fullBytes,
+      }) + '\n'
+    )
   })
 })

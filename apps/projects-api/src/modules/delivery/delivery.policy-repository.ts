@@ -19,13 +19,14 @@ export async function ensurePolicy(params: {
   projectId: string
   timestamp: bigint
 }) {
+  const { timestamp, ...identity } = params
   return prisma.projectDevelopmentPolicy.upsert({
     where: { projectId: params.projectId },
     create: {
-      ...params,
+      ...identity,
       ...DEVELOPMENT_POLICY_DEFAULTS,
-      createdAt: params.timestamp,
-      updatedAt: params.timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
     },
     update: {},
   })

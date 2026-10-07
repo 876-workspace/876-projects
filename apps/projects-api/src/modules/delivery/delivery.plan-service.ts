@@ -162,6 +162,8 @@ export async function createStep(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (row === null)
+    return { data: null, error: getError('projects/run-immutable') }
   await emitDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
     issueId: run.data.issueId,
@@ -237,9 +239,20 @@ export async function updateStep(
       : {}),
     ...(body.finishedAt !== undefined
       ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
+      : body.status === 'completed' || body.status === 'canceled'
+        ? { finishedAt: now() }
+        : body.status === 'running'
+          ? { finishedAt: null }
+          : {}),
+    ...(body.startedAt === undefined &&
+    body.status === 'running' &&
+    existing.startedAt === null
+      ? { startedAt: now() }
       : {}),
     updatedAt: now(),
   })
+  if (row === null)
+    return { data: null, error: getError('projects/run-immutable') }
   if (body.status !== undefined && body.status !== existing.status)
     await emitDeliveryEvent(tenantId, {
       projectId: run.data.projectId,
@@ -279,7 +292,8 @@ export async function deleteStep(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
-  await repository.deleteStep(existing.id)
+  if ((await repository.deleteStep(existing.id)) === false)
+    return { data: null, error: getError('projects/run-immutable') }
   return {
     data: {
       object: 'projects.implementation-step',
