@@ -368,6 +368,7 @@ export const compactImplementationContextSchema = z.object({
     completed: z.number().int(),
     canceled: z.number().int(),
     skipped: z.number().int(),
+    failed: z.number().int().default(0),
   }),
   executions: z.array(
     z.object({

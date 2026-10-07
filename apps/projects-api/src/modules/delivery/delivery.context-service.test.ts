@@ -163,6 +163,19 @@ describe('compact run context', () => {
     expect(serialized).not.toContain('descriptionMarkdown')
   })
 
+  it('counts failed run attempts independently of canonical task status', async () => {
+    mocks.implementationTasks.listRunTasks.mockResolvedValue({
+      data: [{ status: 'completed', runAttempt: { status: 'failed' } }],
+      error: null,
+    })
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+    expect(result.data?.taskCounts).toMatchObject({
+      total: 1,
+      failed: 1,
+      completed: 0,
+    })
+  })
+
   it('serializes under half the bytes of a representative full-context response', async () => {
     const compact = await getCompactRunContext('org_1', 'imprun_1')
     if (compact.error !== null) throw new Error('Expected compact context.')

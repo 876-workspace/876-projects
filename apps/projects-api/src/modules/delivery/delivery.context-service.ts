@@ -160,9 +160,11 @@ export async function getCompactRunContext(
     completed: 0,
     canceled: 0,
     skipped: 0,
+    failed: 0,
   }
   for (const task of runTasks) {
-    const status = task.runAttempt!.status
+    const status = task.runAttempt?.status
+    if (!status) continue
     if (status === 'in-progress') taskCounts.inProgress += 1
     else if (status in taskCounts) {
       const key = status as keyof typeof taskCounts
