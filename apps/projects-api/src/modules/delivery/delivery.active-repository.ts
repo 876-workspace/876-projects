@@ -99,7 +99,7 @@ export function buildActiveWorkQuery(
       'currentStep', step.item, 'orchestrator', orchestrator.item,
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
-      'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0}'::jsonb),
+      'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
       'harnessSession', session.item,
       'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
       'latestActivity', jsonb_build_object('type', page.event_type, 'at', page.activity_at)
@@ -134,16 +134,17 @@ export function buildActiveWorkQuery(
         'blocked', COUNT(*) FILTER (WHERE task_status = 'blocked'),
         'completed', COUNT(*) FILTER (WHERE task_status = 'completed'),
         'canceled', COUNT(*) FILTER (WHERE task_status = 'canceled'),
-        'skipped', COUNT(*) FILTER (WHERE task_status = 'skipped')
+        'skipped', COUNT(*) FILTER (WHERE task_status = 'skipped'),
+        'failed', COUNT(*) FILTER (WHERE task_status = 'failed')
       ) AS item
       FROM (
-        SELECT COALESCE(attempt.status, task.status) AS task_status
+        SELECT attempt.status AS task_status
         FROM projects_implementation_tasks task
-        LEFT JOIN LATERAL (
+        JOIN LATERAL (
           SELECT status FROM projects_implementation_task_attempts attempt
           WHERE attempt.tenant_id = ${tenantId}
             AND attempt.task_id = task.id AND attempt.run_id = r.id
-          ORDER BY attempt.created_at DESC, attempt.id DESC LIMIT 1
+          ORDER BY attempt.attempt_number DESC LIMIT 1
         ) attempt ON TRUE
         WHERE task.tenant_id = ${tenantId} AND task.issue_id = i.id
       ) task_statuses

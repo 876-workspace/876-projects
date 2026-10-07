@@ -278,6 +278,7 @@ export const activeDeliveryWorkSchema = z.object({
       completed: z.number().int(),
       canceled: z.number().int(),
       skipped: z.number().int(),
+      failed: z.number().int().default(0),
     })
     .default({
       total: 0,
@@ -287,6 +288,7 @@ export const activeDeliveryWorkSchema = z.object({
       completed: 0,
       canceled: 0,
       skipped: 0,
+      failed: 0,
     }),
   harnessSession: z
     .object({

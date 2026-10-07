@@ -27,6 +27,7 @@ const item = {
     completed: 0,
     canceled: 0,
     skipped: 0,
+    failed: 0,
   },
   harnessSession: null,
   developmentLinks: [],
