@@ -19,6 +19,11 @@ import {
   type WikiPageRow,
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
+import { writeIssuePlan } from './wiki.plan.repository.js'
+import type {
+  CreateImplementationPlanInput,
+  ImplementationPlan,
+} from '@876/projects/contracts'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -37,6 +42,87 @@ export type PaginatedWikiRevisions = {
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
+}
+
+export async function writeImplementationPlan(
+  organizationId: string,
+  projectId: string,
+  issueId: string,
+  slug: string,
+  body: CreateImplementationPlanInput
+): Promise<ServiceResult<ImplementationPlan>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const result = await writeIssuePlan({
+    ...body,
+    status: body.status ?? 'active',
+    tenantId: tenant.id,
+    projectId,
+    issueId,
+    slug,
+    timestamp: now(),
+  })
+  if (!result)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'The plan run must be mutable and belong to the same issue.',
+      }),
+    }
+  const { page, revision, revisionCount } = result
+  return {
+    data: {
+      object: 'projects.implementation-plan',
+      id: page.id,
+      tenantId: page.tenantId,
+      projectId: page.projectId,
+      issueId,
+      runId: body.runId ?? null,
+      revisionId: revision.id,
+      status: body.status ?? 'active',
+      sourceRef: revision.planSourceRef,
+      createdByUserId: revision.authorUserId,
+      createdByExecutionId: revision.authorExecutionId,
+      title: revision.title,
+      summary: revision.planSummary,
+      bodyMarkdown: revision.body,
+      revisionCount,
+      createdAt: Number(page.createdAt),
+      updatedAt: Number(revision.createdAt),
+    },
+    error: null,
+  }
+}
+
+export async function retrievePlanSnapshot(
+  organizationId: string,
+  projectId: string,
+  pageId: string,
+  revisionId: string
+) {
+  const page = await retrievePage(organizationId, projectId, pageId)
+  if (page.error !== null) return page
+  const revision = await repository.retrieveRevision(pageId, revisionId)
+  if (!revision)
+    return { data: null, error: getError('projects/wiki-revision-not-found') }
+  return {
+    data: {
+      page: {
+        ...page.data,
+        title: revision.title,
+        body: revision.body,
+        implementationPlanStatus: revision.planStatus ?? 'active',
+        implementationPlanSummary: revision.planSummary ?? null,
+        implementationPlanSourceRef: revision.planSourceRef ?? null,
+        revisionCount: revision.planRevisionNumber ?? 1,
+        updatedAt: Number(revision.createdAt),
+      },
+      revision: serializeWikiRevision(revision),
+    },
+    error: null,
+  }
 }
 
 async function resolveProject(tenantId: string, projectIdOrKey: string) {
@@ -66,6 +152,55 @@ async function pageDetail(page: WikiPageRow): Promise<SerializedWikiPage> {
   const latest = await repository.latestRevision(page.id)
   const count = await repository.countRevisions(page.id)
   return serializeWikiPage(page, latest?.body ?? '', count)
+}
+
+export async function listPagesByRun(
+  organizationId: string,
+  projectIdOrKey: string,
+  runId: string,
+  kind?: string | null
+): Promise<ServiceResult<SerializedWikiPage[]>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const projectResolution = await resolveProject(tenant.id, projectIdOrKey)
+  if (projectResolution.error)
+    return { data: null, error: projectResolution.error }
+  const project = projectResolution.project
+
+  const rows = await repository.listPagesByRun(
+    tenant.id,
+    project.id,
+    runId,
+    kind
+  )
+  const items: SerializedWikiPage[] = []
+  for (const row of rows) items.push(await pageDetail(row))
+  return { data: items, error: null }
+}
+
+export async function listPagesByIssue(
+  organizationId: string,
+  projectIdOrKey: string,
+  issueId: string,
+  kind?: string | null
+): Promise<ServiceResult<SerializedWikiPage[]>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const projectResolution = await resolveProject(tenant.id, projectIdOrKey)
+  if (projectResolution.error)
+    return { data: null, error: projectResolution.error }
+
+  const rows = await repository.listPagesByIssue(
+    tenant.id,
+    projectResolution.project.id,
+    issueId,
+    kind
+  )
+  const items: SerializedWikiPage[] = []
+  for (const row of rows) items.push(await pageDetail(row))
+  return { data: items, error: null }
 }
 
 async function resolveParent(
@@ -161,6 +296,9 @@ export async function createPage(
     issueId: body.issueId ?? null,
     implementationRunId: body.implementationRunId ?? null,
     kind: body.kind ?? null,
+    implementationPlanStatus: body.implementationPlanStatus ?? null,
+    implementationPlanSourceRef: body.implementationPlanSourceRef ?? null,
+    implementationPlanSummary: body.implementationPlanSummary ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -171,6 +309,7 @@ export async function createPage(
     title: body.title,
     body: body.body,
     authorUserId: body.authorUserId ?? null,
+    authorExecutionId: body.authorExecutionId ?? null,
     createdAt: timestamp,
   })
 
@@ -256,8 +395,7 @@ export async function updatePage(
   }
 
   const nextTitle = body.title ?? page.title
-  const contentChanged =
-    body.title !== undefined || body.body !== undefined;
+  const contentChanged = body.title !== undefined || body.body !== undefined
   const timestamp = now()
 
   const updated = await repository.updatePage(page.id, {
@@ -270,6 +408,15 @@ export async function updatePage(
       ? { implementationRunId: body.implementationRunId }
       : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
+    ...(body.implementationPlanStatus !== undefined
+      ? { implementationPlanStatus: body.implementationPlanStatus }
+      : {}),
+    ...(body.implementationPlanSourceRef !== undefined
+      ? { implementationPlanSourceRef: body.implementationPlanSourceRef }
+      : {}),
+    ...(body.implementationPlanSummary !== undefined
+      ? { implementationPlanSummary: body.implementationPlanSummary }
+      : {}),
     updatedAt: timestamp,
   })
 
@@ -282,6 +429,7 @@ export async function updatePage(
       title: nextTitle,
       body: body.body ?? latest?.body ?? '',
       authorUserId: body.authorUserId ?? null,
+      authorExecutionId: body.authorExecutionId ?? null,
       createdAt: timestamp,
     })
   }
@@ -337,7 +485,11 @@ export async function removePage(
   else await repository.softDeletePage(resolution.page.id, now())
 
   return {
-    data: { object: 'projects.wiki-page', id: resolution.page.id, deleted: true },
+    data: {
+      object: 'projects.wiki-page',
+      id: resolution.page.id,
+      deleted: true,
+    },
     error: null,
   }
 }

@@ -14,6 +14,7 @@ import {
   RunOverviewPanel,
   RunPlanPanel,
   RunStepsPanel,
+  RunTasksPanel,
   RunOrchestrationPanel,
   RunBriefsPanel,
   RunReportsPanel,
@@ -63,11 +64,16 @@ async function RunPanelData({
       )
     }
     case 'plan': {
-      return <RunPlanPanel detail={{ run }} />
+      const [plan] = await Promise.all([sources.plan])
+      return <RunPlanPanel detail={{ run, plan }} />
     }
     case 'steps': {
       const [steps] = await Promise.all([sources.steps])
       return <RunStepsPanel detail={{ steps }} />
+    }
+    case 'tasks': {
+      const [tasks] = await Promise.all([sources.tasks])
+      return <RunTasksPanel detail={{ tasks }} />
     }
     case 'orchestration': {
       const [executions, reports, checks] = await Promise.all([

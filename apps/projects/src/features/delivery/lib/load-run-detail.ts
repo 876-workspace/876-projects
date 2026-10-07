@@ -15,6 +15,7 @@ export function startDeliveryRun(
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
+    plan: delivery.plans.getForRun(orgId, runId, { includeBody: true }),
     issue: run.then((result) =>
       result.error
         ? result
@@ -36,6 +37,7 @@ export function startDeliveryRun(
         : projects.developmentLinks.list(orgId, result.data.issueId)
     ),
     steps: delivery.steps.list(orgId, runId),
+    tasks: delivery.tasks.list(orgId, runId),
     briefs: delivery.briefs.list(orgId, runId),
     decisions: delivery.decisions.list(orgId, runId),
     executions: delivery.executions.list(orgId, runId),
@@ -63,11 +65,13 @@ export async function loadDeliveryRun(
   const source = startDeliveryRun(orgId, runId, query)
   const [
     run,
+    plan,
     issue,
     project,
     criteria,
     development,
     steps,
+    tasks,
     briefs,
     decisions,
     executions,
@@ -76,11 +80,13 @@ export async function loadDeliveryRun(
     activity,
   ] = await Promise.all([
     source.run,
+    source.plan,
     source.issue,
     source.project,
     source.criteria,
     source.development,
     source.steps,
+    source.tasks,
     source.briefs,
     source.decisions,
     source.executions,
@@ -92,11 +98,13 @@ export async function loadDeliveryRun(
   return {
     data: {
       run: run.data,
+      plan,
       issue,
       project,
       criteria,
       development,
       steps,
+      tasks,
       briefs,
       decisions,
       executions,

@@ -9,6 +9,17 @@ export function createDeliveryRouter(): Router {
   router.get('/delivery/active', requireInternalKey, controller.listActiveWork)
 
   router.get(
+    '/delivery/projects/:projectId/development-policy',
+    requireInternalKey,
+    controller.getDevelopmentPolicy
+  )
+  router.patch(
+    '/delivery/projects/:projectId/development-policy',
+    requireInternalKey,
+    controller.updateDevelopmentPolicy
+  )
+
+  router.get(
     '/delivery/module-state',
     requireInternalKey,
     controller.getModuleState
@@ -116,6 +127,11 @@ export function createDeliveryRouter(): Router {
     controller.completeRun
   )
   router.get(
+    '/delivery/runs/:runId/context/compact',
+    requireInternalKey,
+    controller.getCompactRunContext
+  )
+  router.get(
     '/delivery/runs/:runId/context',
     requireInternalKey,
     controller.getRunContext
@@ -155,6 +171,38 @@ export function createDeliveryRouter(): Router {
     '/delivery/steps/:stepId',
     requireInternalKey,
     controller.deleteStep
+  )
+
+  router.get(
+    '/delivery/issues/:issueRef/plan',
+    requireInternalKey,
+    controller.getIssuePlan
+  )
+  router.post(
+    '/delivery/issues/:issueRef/plan',
+    requireInternalKey,
+    controller.upsertIssuePlan
+  )
+  router.get(
+    '/delivery/issues/:issueRef/plan/history',
+    requireInternalKey,
+    controller.listIssuePlanHistory
+  )
+
+  router.get(
+    '/delivery/runs/:runId/plan',
+    requireInternalKey,
+    controller.getPlan
+  )
+  router.post(
+    '/delivery/runs/:runId/plan',
+    requireInternalKey,
+    controller.upsertPlan
+  )
+  router.get(
+    '/delivery/runs/:runId/plan/history',
+    requireInternalKey,
+    controller.listPlanHistory
   )
 
   router.get(

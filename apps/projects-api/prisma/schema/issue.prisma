@@ -53,6 +53,7 @@ model Issue {
   timeEntries TimeEntry[]
   developmentLinks WorkItemDevelopmentLink[]
   implementationRuns ImplementationRun[]
+  implementationTasks ImplementationTask[]
   acceptanceCriteria IssueAcceptanceCriterion[]
 
   externalWorkItems ExternalWorkItemLink[]

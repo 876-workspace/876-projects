@@ -1,0 +1,82 @@
+// AI catalog — database-backed provider/model/harness registry.
+//
+// Reference data shared across tenants (no tenantId): the same model exists
+// regardless of who records it. Executions keep their own raw key columns and
+// never FK into this registry, so unknown identifiers stay recordable and this
+// seed can grow without touching execution history. packages/projects
+// delivery-catalog.ts remains the code fallback until every reader migrates.
+
+model AiProvider {
+  id        String @id
+  key       String @unique
+  name      String
+  iconKey   String? @map("icon_key")
+  createdAt BigInt @map("created_at")
+  updatedAt BigInt @map("updated_at")
+
+  models   AiModel[]
+  harnesses AiHarness[]
+  routes   AiRoute[]
+
+  @@map("projects_ai_providers")
+}
+
+model AiModel {
+  id          String @id
+  key         String @unique
+  name        String
+  providerKey String @map("provider_key")
+  iconKey     String? @map("icon_key")
+  aliases     String[] @map("aliases")
+  createdAt   BigInt @map("created_at")
+  updatedAt   BigInt @map("updated_at")
+
+  provider AiProvider @relation(fields: [providerKey], references: [key], onDelete: Cascade)
+
+  @@index([providerKey])
+  @@map("projects_ai_models")
+}
+
+model AiHarness {
+  id           String @id
+  key          String @unique
+  name         String
+  iconKey      String? @map("icon_key")
+  providerKey  String? @map("provider_key")
+  capabilities String[] @map("capabilities")
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  provider AiProvider? @relation(fields: [providerKey], references: [key], onDelete: SetNull)
+  routes   AiHarnessRoute[]
+
+  @@map("projects_ai_harnesses")
+}
+
+model AiRoute {
+  id                 String @id
+  key                String @unique
+  name               String
+  gatewayProviderKey String? @map("gateway_provider_key")
+  createdAt          BigInt @map("created_at")
+  updatedAt          BigInt @map("updated_at")
+
+  gatewayProvider AiProvider? @relation(fields: [gatewayProviderKey], references: [key], onDelete: SetNull)
+  harnesses       AiHarnessRoute[]
+
+  @@map("projects_ai_routes")
+}
+
+model AiHarnessRoute {
+  id          String @id
+  harnessKey  String @map("harness_key")
+  routeKey    String @map("route_key")
+  providerKey String? @map("provider_key")
+  createdAt   BigInt @map("created_at")
+
+  harness AiHarness @relation(fields: [harnessKey], references: [key], onDelete: Cascade)
+  route   AiRoute @relation(fields: [routeKey], references: [key], onDelete: Cascade)
+
+  @@unique([harnessKey, routeKey])
+  @@map("projects_ai_harness_routes")
+}

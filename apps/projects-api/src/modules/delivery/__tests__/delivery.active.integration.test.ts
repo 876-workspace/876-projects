@@ -114,6 +114,67 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
     }
+    it('counts only the highest numbered attempt for the selected run', async () => {
+      const owner = await issue()
+      const currentRun = await run(owner.id)
+      await prisma.implementationTask.createMany({
+        data: [
+          {
+            id: 'active_attempt_task',
+            tenantId,
+            projectId,
+            issueId: owner.id,
+            title: 'Retried task',
+            status: 'completed',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+          {
+            id: 'active_unrelated_task',
+            tenantId,
+            projectId,
+            issueId: owner.id,
+            title: 'Issue-only task',
+            status: 'pending',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+      })
+      await prisma.implementationTaskAttempt.createMany({
+        data: [
+          {
+            id: 'z_attempt_first',
+            tenantId,
+            taskId: 'active_attempt_task',
+            runId: currentRun.id,
+            attemptNumber: 1,
+            status: 'completed',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+          {
+            id: 'a_attempt_retry',
+            tenantId,
+            taskId: 'active_attempt_task',
+            runId: currentRun.id,
+            attemptNumber: 2,
+            status: 'failed',
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        ],
+      })
+      const result = await listActiveWork(org, {})
+      expect(result.error).toBeNull()
+      expect(result.data?.items[0].taskCounts).toMatchObject({
+        total: 1,
+        failed: 1,
+        completed: 0,
+        pending: 0,
+      })
+    })
+
     it('prioritizes running over queued and implementing with deterministic activity', async () => {
       const plain = await run((await issue()).id)
       const queued = await run((await issue()).id)

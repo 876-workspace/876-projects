@@ -145,6 +145,9 @@ describe('mapWikiPage', () => {
       issueId: null,
       implementationRunId: null,
       kind: null,
+      implementationPlanStatus: null,
+      implementationPlanSourceRef: null,
+      implementationPlanSummary: null,
       revisionCount: 4,
       createdAt: 1,
       updatedAt: 2,
@@ -166,6 +169,7 @@ describe('mapWikiRevision', () => {
     title: 'Kickoff',
     body: 'Body',
     authorUserId: 'usr_1',
+    authorExecutionId: null,
     createdAt: 5,
   }
 

@@ -3,6 +3,7 @@ import type { Runtime } from '../runtime'
 import {
   activeDeliveryWorkListSchema,
   type ListActiveDeliveryWorkQuery,
+  compactImplementationContextSchema,
   agentExecutionReportListSchema,
   agentExecutionReportSchema,
   agentExecutionReportSummaryListSchema,
@@ -16,8 +17,16 @@ import {
   acceptanceCriterionSchema,
   agentExecutionListSchema,
   agentExecutionSchema,
+  aiHarnessListSchema,
+  aiHarnessRouteListSchema,
+  aiModelListSchema,
+  aiProviderListSchema,
+  aiRouteListSchema,
   deletedSchema,
   deliveryModuleStateSchema,
+  developmentTrackingPolicySchema,
+  harnessSessionSchema,
+  resolvedAiAttributionSchema,
   implementationBriefContextSchema,
   implementationBriefListSchema,
   implementationBriefSchema,
@@ -27,10 +36,17 @@ import {
   implementationDependencyListSchema,
   implementationDependencySchema,
   implementationHandoffSchema,
+  implementationPlanRevisionListSchema,
+  implementationPlanSchema,
   implementationRunListSchema,
   implementationRunSchema,
   implementationStepListSchema,
   implementationStepSchema,
+  implementationTaskDeletedSchema,
+  implementationTaskAttemptListSchema,
+  implementationTaskListSchema,
+  implementationTaskSchema,
+  implementationTaskSyncResultSchema,
   projectRepositoryListSchema,
   projectRepositorySchema,
   repositoryListSchema,
@@ -38,22 +54,29 @@ import {
   verificationCheckListSchema,
   verificationCheckSchema,
   type CreateAcceptanceCriterionInput,
+  type UpdateDevelopmentTrackingPolicyInput,
   type CreateAgentExecutionInput,
+  type CreateHarnessSessionInput,
   type CreateImplementationBriefInput,
   type CreateImplementationDecisionInput,
   type CreateImplementationDependencyInput,
+  type CreateImplementationPlanInput,
   type CreateImplementationRunInput,
   type CreateImplementationStepInput,
+  type CreateImplementationTaskInput,
   type CreateRepositoryInput,
   type CreateVerificationCheckInput,
   type RequestOptions,
+  type ResolveAiAttributionInput,
   type SubmitExecutionReportInput,
+  type SyncImplementationTasksInput,
   type UpdateAcceptanceCriterionInput,
   type UpdateAgentExecutionInput,
   type UpdateImplementationBriefInput,
   type UpdateImplementationDecisionInput,
   type UpdateImplementationRunInput,
   type UpdateImplementationStepInput,
+  type UpdateImplementationTaskInput,
   type UpdateRepositoryInput,
   type UpdateVerificationCheckInput,
 } from '../types'
@@ -315,6 +338,21 @@ export function createDeliveryResource(runtime: Runtime) {
           signal: options.signal,
         },
         implementationContextSchema
+      )
+    },
+    compactContext(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/context/compact`,
+          signal: options.signal,
+        },
+        compactImplementationContextSchema
       )
     },
     handoff(
@@ -958,6 +996,40 @@ export function createDeliveryResource(runtime: Runtime) {
         )
       },
     },
+    policy: {
+      retrieve(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy`,
+            signal: options.signal,
+          },
+          developmentTrackingPolicySchema
+        )
+      },
+      update(
+        organizationId: string,
+        projectId: string,
+        input: UpdateDevelopmentTrackingPolicyInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy`,
+            body: input,
+            signal: options.signal,
+          },
+          developmentTrackingPolicySchema
+        )
+      },
+    },
     repositories,
     runs,
     steps,
@@ -1030,6 +1102,378 @@ export function createDeliveryResource(runtime: Runtime) {
     },
     verificationChecks,
     acceptanceCriteria,
+    sessions: {
+      createOrResume(
+        organizationId: string,
+        input: CreateHarnessSessionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions`,
+            body: input,
+            signal: options.signal,
+          },
+          harnessSessionSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        sessionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}`,
+            signal: options.signal,
+          },
+          harnessSessionSchema
+        )
+      },
+      complete(
+        organizationId: string,
+        sessionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/complete`,
+            signal: options.signal,
+          },
+          harnessSessionSchema
+        )
+      },
+    },
+    catalog: {
+      providers(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/providers`,
+            signal: options.signal,
+          },
+          aiProviderListSchema
+        )
+      },
+      harnesses(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/harnesses`,
+            signal: options.signal,
+          },
+          aiHarnessListSchema
+        )
+      },
+      models(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/models`,
+            signal: options.signal,
+          },
+          aiModelListSchema
+        )
+      },
+      routes(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/routes`,
+            signal: options.signal,
+          },
+          aiRouteListSchema
+        )
+      },
+      harnessRoutes(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/harness-routes`,
+            signal: options.signal,
+          },
+          aiHarnessRouteListSchema
+        )
+      },
+      resolve(
+        organizationId: string,
+        input: ResolveAiAttributionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/ai-catalog/resolve`,
+            body: input,
+            signal: options.signal,
+          },
+          resolvedAiAttributionSchema
+        )
+      },
+    },
+    plans: {
+      get(
+        organizationId: string,
+        issueRef: string,
+        query: { includeBody?: boolean } & RequestOptions = {}
+      ) {
+        const search =
+          query.includeBody === undefined
+            ? ''
+            : `?include_body=${query.includeBody ? 'true' : 'false'}`
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan${search}`,
+            signal: query.signal,
+          },
+          implementationPlanSchema
+        )
+      },
+      upsert(
+        organizationId: string,
+        issueRef: string,
+        input: CreateImplementationPlanInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationPlanSchema
+        )
+      },
+      history(
+        organizationId: string,
+        issueRef: string,
+        query: { limit?: number } & RequestOptions = {}
+      ) {
+        const search = query.limit === undefined ? '' : `?limit=${query.limit}`
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan/history${search}`,
+            signal: query.signal,
+          },
+          implementationPlanRevisionListSchema
+        )
+      },
+      getForRun(
+        organizationId: string,
+        runId: string,
+        query: { includeBody?: boolean } & RequestOptions = {}
+      ) {
+        const search =
+          query.includeBody === undefined
+            ? ''
+            : `?include_body=${query.includeBody ? 'true' : 'false'}`
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan${search}`,
+            signal: query.signal,
+          },
+          implementationPlanSchema
+        )
+      },
+      upsertForRun(
+        organizationId: string,
+        runId: string,
+        input: Omit<CreateImplementationPlanInput, 'runId'>,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationPlanSchema
+        )
+      },
+      historyForRun(
+        organizationId: string,
+        runId: string,
+        query: { limit?: number } & RequestOptions = {}
+      ) {
+        const search = query.limit === undefined ? '' : `?limit=${query.limit}`
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan/history${search}`,
+            signal: query.signal,
+          },
+          implementationPlanRevisionListSchema
+        )
+      },
+    },
+    tasks: {
+      listForIssue(
+        organizationId: string,
+        issueRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/tasks`,
+            signal: options.signal,
+          },
+          implementationTaskListSchema
+        )
+      },
+      createForIssue(
+        organizationId: string,
+        issueRef: string,
+        input: CreateImplementationTaskInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/tasks`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationTaskSchema
+        )
+      },
+      list(
+        organizationId: string,
+        runId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks`,
+            signal: options.signal,
+          },
+          implementationTaskListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        runId: string,
+        input: CreateImplementationTaskInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationTaskSchema
+        )
+      },
+      sync(
+        organizationId: string,
+        runId: string,
+        input: SyncImplementationTasksInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks/sync`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationTaskSyncResultSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        taskId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
+            signal: options.signal,
+          },
+          implementationTaskSchema
+        )
+      },
+      attempts(
+        organizationId: string,
+        taskId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}/attempts`,
+            signal: options.signal,
+          },
+          implementationTaskAttemptListSchema
+        )
+      },
+      update(
+        organizationId: string,
+        taskId: string,
+        input: UpdateImplementationTaskInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
+            body: input,
+            signal: options.signal,
+          },
+          implementationTaskSchema
+        )
+      },
+      remove(
+        organizationId: string,
+        taskId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'DELETE',
+            path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
+            signal: options.signal,
+          },
+          implementationTaskDeletedSchema
+        )
+      },
+    },
   }
 }
 

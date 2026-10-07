@@ -176,6 +176,13 @@ export async function createNumberedRun(params: {
   targets: string[]
   sourceRef: string | null
   createdByUserId: string | null
+  planPageId: string | null
+  planRevisionId: string | null
+  harnessSessionId: string | null
+  executionPattern: string | null
+  baseRevision: string | null
+  outcome: string | null
+  completionSummary: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<ImplementationRunRow> {
@@ -204,6 +211,13 @@ export async function updateRun(
     targets?: string[]
     startedAt?: bigint | null
     completedAt?: bigint | null
+    planPageId?: string | null
+    planRevisionId?: string | null
+    harnessSessionId?: string | null
+    executionPattern?: string | null
+    baseRevision?: string | null
+    outcome?: string | null
+    completionSummary?: string | null
     updatedAt: bigint
   }
 ): Promise<ImplementationRunRow | null> {
@@ -248,6 +262,23 @@ export function listCompletionReportsByRun(tenantId: string, runId: string) {
   })
 }
 
+export async function getCompletionRequirements(
+  tenantId: string,
+  runId: string,
+  projectId: string
+) {
+  const [taskAttempts, policy] = await Promise.all([
+    prisma.implementationTaskAttempt.findMany({
+      where: { tenantId, runId },
+      select: { id: true, status: true },
+    }),
+    prisma.projectDevelopmentPolicy.findFirst({
+      where: { tenantId, projectId },
+    }),
+  ])
+  return { taskAttempts, policy }
+}
+
 export function withRunCompletionWrite<T>(
   tenantId: string,
   runId: string,
@@ -265,7 +296,15 @@ export function withRunCompletionWrite<T>(
           SELECT id FROM projects_issues
           WHERE tenant_id = ${tenantId} AND id = ${run.issueId} FOR SHARE
         `)
-        const [checks, criteria, executions, reports] = await Promise.all([
+        const [
+          checks,
+          criteria,
+          executions,
+          reports,
+          steps,
+          taskAttempts,
+          policy,
+        ] = await Promise.all([
           tx.verificationCheck.findMany({
             where: { tenantId, runId },
             orderBy: { id: 'asc' },
@@ -290,14 +329,35 @@ export function withRunCompletionWrite<T>(
             where: { tenantId, execution: { tenantId, runId } },
             select: { executionId: true, kind: true, status: true },
           }),
+          tx.implementationStep.findMany({
+            where: { tenantId, runId },
+            select: { id: true, status: true },
+          }),
+          tx.implementationTaskAttempt.findMany({
+            where: { tenantId, runId },
+            select: { id: true, status: true },
+          }),
+          tx.projectDevelopmentPolicy.findFirst({
+            where: { tenantId, projectId: run.projectId },
+          }),
         ])
-        return { run, checks, criteria, executions, reports }
+        return {
+          run,
+          checks,
+          criteria,
+          executions,
+          reports,
+          steps,
+          taskAttempts,
+          policy,
+        }
       },
       complete: (timestamp) =>
         tx.implementationRun.update({
           where: { id: runId, tenantId },
           data: {
             status: 'completed',
+            outcome: run.outcome ?? 'completed',
             completedAt: timestamp,
             updatedAt: timestamp,
           },
@@ -327,6 +387,16 @@ export async function retrieveStep(
   return row as ImplementationStepRow | null
 }
 
+export async function retrieveStepBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<ImplementationStepRow | null> {
+  const row = await prisma.implementationStep.findFirst({
+    where: { tenantId, sourceRef },
+  })
+  return (row ?? null) as ImplementationStepRow | null
+}
+
 export async function createStep(params: {
   id: string
   tenantId: string
@@ -335,12 +405,29 @@ export async function createStep(params: {
   title: string
   descriptionMarkdown: string
   status: string
+  kind: string | null
+  goalMarkdown: string | null
+  completionCriteria: string[] | null
+  sourceRef: string | null
   position: number
+  startedAt: bigint | null
   createdAt: bigint
   updatedAt: bigint
-}): Promise<ImplementationStepRow> {
-  const row = await prisma.implementationStep.create({ data: params })
-  return row as ImplementationStepRow
+}): Promise<ImplementationStepRow | null> {
+  const { completionCriteria, ...rest } = params
+  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
+    if (['completed', 'failed', 'canceled'].includes(run.status)) return null
+    const row = await tx.implementationStep.create({
+      data: {
+        ...rest,
+        completionCriteria:
+          completionCriteria === null || completionCriteria === undefined
+            ? Prisma.DbNull
+            : completionCriteria,
+      },
+    })
+    return row as ImplementationStepRow
+  })
 }
 
 export async function updateStep(
@@ -349,25 +436,52 @@ export async function updateStep(
     title?: string
     descriptionMarkdown?: string | null
     status?: string
+    kind?: string | null
+    goalMarkdown?: string | null
+    completionCriteria?: string[] | null
+    sourceRef?: string | null
     position?: number
+    startedAt?: bigint | null
+    finishedAt?: bigint | null
     updatedAt: bigint
   }
-): Promise<ImplementationStepRow> {
-  const { descriptionMarkdown, ...rest } = params
-  const row = await prisma.implementationStep.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(descriptionMarkdown !== undefined
-        ? { descriptionMarkdown: descriptionMarkdown ?? '' }
-        : {}),
-    },
+): Promise<ImplementationStepRow | null> {
+  const { descriptionMarkdown, completionCriteria, ...rest } = params
+  const step = await prisma.implementationStep.findUnique({ where: { id } })
+  if (!step) return null
+  return withRunTransaction(step.tenantId, step.runId, async (tx, run) => {
+    if (['completed', 'failed', 'canceled'].includes(run.status)) return null
+    const row = await tx.implementationStep.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(descriptionMarkdown !== undefined
+          ? { descriptionMarkdown: descriptionMarkdown ?? '' }
+          : {}),
+        ...(completionCriteria !== undefined
+          ? {
+              completionCriteria:
+                completionCriteria === null
+                  ? Prisma.DbNull
+                  : completionCriteria,
+            }
+          : {}),
+      },
+    })
+    return row as ImplementationStepRow
   })
-  return row as ImplementationStepRow
 }
 
-export async function deleteStep(id: string): Promise<void> {
-  await prisma.implementationStep.delete({ where: { id } })
+export async function deleteStep(id: string): Promise<boolean> {
+  const step = await prisma.implementationStep.findUnique({ where: { id } })
+  if (!step) return false
+  return (
+    (await withRunTransaction(step.tenantId, step.runId, async (tx, run) => {
+      if (['completed', 'failed', 'canceled'].includes(run.status)) return false
+      await tx.implementationStep.delete({ where: { id } })
+      return true
+    })) ?? false
+  )
 }
 
 export async function listBriefsByRun(
@@ -576,6 +690,7 @@ export async function createExecution(params: {
   briefId: string | null
   parentExecutionId: string | null
   sourceRef: string | null
+  harnessSessionId: string | null
   role: string
   modelProviderKey?: string | null
   gatewayProviderKey?: string | null
@@ -634,6 +749,7 @@ export async function createExecution(params: {
 
 export type ExecutionUpdate = {
   status?: string
+  harnessSessionId?: string | null
   harnessVersion?: string | null
   routeKey?: string | null
   rawProfile?: string | null

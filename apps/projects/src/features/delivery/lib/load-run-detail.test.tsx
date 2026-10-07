@@ -4,7 +4,9 @@ import { implementationRunSchema } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn(),
+  plan: vi.fn(),
   steps: vi.fn(),
+  tasks: vi.fn(),
   briefs: vi.fn(),
   decisions: vi.fn(),
   executions: vi.fn(),
@@ -20,7 +22,9 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: {
       runs: { retrieve: mocks.run, activity: mocks.activity },
+      plans: { getForRun: mocks.plan },
       steps: { list: mocks.steps },
+      tasks: { list: mocks.tasks },
       briefs: { list: mocks.briefs },
       decisions: { list: mocks.decisions },
       executions: { list: mocks.executions },
@@ -98,6 +102,8 @@ describe('standalone run detail', () => {
       activityCursor: 'event-cursor',
     })
     expect(mocks.steps).toHaveBeenCalledWith('org', 'run')
+    expect(mocks.tasks).toHaveBeenCalledWith('org', 'run')
+    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', { includeBody: true })
     expect(mocks.executions).toHaveBeenCalledWith('org', 'run')
     expect(mocks.reports).toHaveBeenCalledWith('org', 'run', {
       limit: 100,
@@ -137,7 +143,7 @@ describe('standalone run detail', () => {
       screen.getByRole('link', { name: 'PROJ-1 · Inventory' })
     ).toHaveAttribute('href', '/issues/PROJ-1')
   })
-  it('exposes ten independent tabs and selects a requested paginated section', async () => {
+  it('exposes eleven independent tabs and selects a requested paginated section', async () => {
     mocks.reports.mockResolvedValue({
       data: {
         ...empty.data,
@@ -165,7 +171,7 @@ describe('standalone run detail', () => {
         now={300}
       />
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(10)
+    expect(screen.getAllByRole('tab')).toHaveLength(11)
     expect(screen.getByRole('tab', { name: 'Reports' })).toHaveAttribute(
       'aria-selected',
       'true'
@@ -305,5 +311,68 @@ describe('standalone run detail', () => {
     expect(content).toBeTruthy()
     expect(mocks.activity).toHaveBeenCalled()
     resolveActivity(empty)
+  })
+  it('renders durable issue tasks with their run-attempt status', async () => {
+    mocks.tasks.mockResolvedValue({
+      data: {
+        ...empty.data,
+        data: [
+          {
+            object: 'projects.implementation-task',
+            id: 'itask_1',
+            tenantId: 'tenant',
+            projectId: 'project',
+            issueId: 'issue',
+            planPageId: null,
+            phaseKey: 'implementation',
+            parentTaskId: null,
+            key: 'api-contracts',
+            title: 'Update API contracts',
+            description: 'Keep existing clients decoding.',
+            status: 'pending',
+            position: 0,
+            priority: 'none',
+            origin: 'projects',
+            revision: 1,
+            sourceRef: null,
+            createdByUserId: null,
+            createdByExecutionId: null,
+            assignedExecutionId: null,
+            blockingReason: null,
+            startedAt: null,
+            completedAt: null,
+            canceledAt: null,
+            runAttempt: {
+              object: 'projects.implementation-task-attempt',
+              id: 'itaskatt_1',
+              tenantId: 'tenant',
+              taskId: 'itask_1',
+              runId: 'run',
+              executionId: null,
+              status: 'in-progress',
+              startedAt: 100,
+              completedAt: null,
+              failureReason: null,
+              createdAt: 100,
+              updatedAt: 200,
+            },
+            createdAt: 100,
+            updatedAt: 200,
+          },
+        ],
+      },
+      error: null,
+    })
+    const result = await loadDeliveryRun('org', 'run')
+    if (!result.data) throw new Error('Expected test run data')
+    render(
+      <RunDetailSections
+        detail={result.data}
+        query={{ section: 'tasks' }}
+        now={300}
+      />
+    )
+    expect(screen.getByText(/Update API contracts/)).toBeInTheDocument()
+    expect(screen.getByText(/in-progress/)).toBeInTheDocument()
   })
 })

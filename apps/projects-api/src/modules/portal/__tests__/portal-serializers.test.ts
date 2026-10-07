@@ -206,6 +206,9 @@ describe('portal serializers', () => {
       issueId: null,
       implementationRunId: null,
       kind: null,
+      implementationPlanStatus: null,
+      implementationPlanSourceRef: null,
+      implementationPlanSummary: null,
       revisionCount: 4,
       createdAt: 1787767200,
       updatedAt: 1787767300,
@@ -243,7 +246,15 @@ describe('portal serializers', () => {
     })
 
     expect(Object.keys(serialized).sort()).toEqual(
-      ['createdAt', 'id', 'issueId', 'milestoneId', 'name', 'object', 'url'].sort()
+      [
+        'createdAt',
+        'id',
+        'issueId',
+        'milestoneId',
+        'name',
+        'object',
+        'url',
+      ].sort()
     )
     expect(serialized).not.toHaveProperty('createdBy')
     expect(serialized).not.toHaveProperty('tenantId')

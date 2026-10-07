@@ -14,6 +14,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
+import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
   assertRunMutable,
   resolveEnabledTenant,
@@ -170,6 +171,12 @@ export async function createExecution(
     body.parentExecutionId
   )
   if (parentError) return { data: null, error: parentError }
+  const sessionError = await resolveTenantSession(
+    tenantId,
+    body.harnessSessionId,
+    run.data.projectId
+  )
+  if (sessionError) return { data: null, error: sessionError }
   const routeError = invalidExecutionRoute(
     body.harnessKey ?? null,
     body.routeKey ?? null
@@ -206,6 +213,7 @@ export async function createExecution(
       stepId: body.stepId ?? null,
       briefId: body.briefId ?? null,
       parentExecutionId: body.parentExecutionId ?? null,
+      harnessSessionId: body.harnessSessionId ?? null,
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
       role: body.role,
@@ -255,6 +263,7 @@ function sameExecutionIntent(
     'stepId',
     'briefId',
     'parentExecutionId',
+    'harnessSessionId',
     'harnessKey',
     'harnessVersion',
     'routeKey',
@@ -325,6 +334,14 @@ export async function updateExecution(
     effectiveRouteKey
   )
   if (routeError !== null) return { data: null, error: routeError }
+  if (body.harnessSessionId !== undefined) {
+    const sessionError = await resolveTenantSession(
+      tenantId,
+      body.harnessSessionId,
+      run.data.projectId
+    )
+    if (sessionError) return { data: null, error: sessionError }
+  }
   const timestamp = now()
   const row = await repository.updateExecutionIfStatus(
     tenantId,
@@ -332,6 +349,9 @@ export async function updateExecution(
     existing.status,
     {
       ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.harnessSessionId !== undefined
+        ? { harnessSessionId: body.harnessSessionId }
+        : {}),
       ...(body.harnessVersion !== undefined
         ? { harnessVersion: body.harnessVersion }
         : {}),

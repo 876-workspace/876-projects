@@ -9,6 +9,14 @@ description. Never invent issue identifiers. Discover configured workflow
 states and work-item types before assigning explicit values. Do not change an
 issue's status unless explicitly requested.
 
+Development execution protocol:
+- For implementation work, create or resume a harness session with development_session_start, then create or resume an issue-scoped implementation run and attach the session and execution pattern when known.
+- Use development_context for bounded run context. Use implementation_plan_get/upsert/history for the durable issue plan; run-specific plan fields pin a plan revision without making the plan run-owned.
+- Implementation tasks belong to the issue. Run task reads include the current run's attempt; task updates with a run ID record that attempt. Keep Task Lists for project planning and Implementation Steps for run phases.
+- Use implementation_tasks_sync only when the project's development policy enables native task sync. Identify the source with the session and harness key; supply a monotonically increasing native revision when the harness has one. Set authoritative=true only when the snapshot covers the complete native list; omitted tasks are then canceled in Projects while their native identity links remain available for later snapshots.
+- Record delegation as child executions with parent and actor lineage. Keep execution reports and verification evidence in Projects. Harness logs/transcripts are not captured by these tools.
+- Preserve the existing Delivery run, step, brief, report, check, and activity resources as compatibility surfaces; new development records extend them rather than creating parallel delivery histories.
+
 Formal GitHub policy:
 - Every meaningful change remains tracked in 876 Projects. GitHub Issues are a selective formal subset, not required for every Projects issue.
 - Publish only independently meaningful Bugs, Features, or substantial Tasks that remain understandable outside the current implementation run. Tiny fixes, implementation steps, briefs, agent assignments and verification follow-ups normally remain internal.

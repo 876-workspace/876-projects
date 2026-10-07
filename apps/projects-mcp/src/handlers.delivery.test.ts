@@ -38,6 +38,7 @@ import {
   handleImplementationRunsCreate,
   handleImplementationRunsList,
   handleImplementationStepsCreate,
+  handleImplementationTasksList,
   handleRepositoriesCreate,
   handleRepositoriesList,
   handleVerificationCheckCreate,
@@ -68,6 +69,13 @@ describe('delivery handlers', () => {
     completedAt: null,
     createdByUserId: null,
     sourceRef: null,
+    planPageId: null,
+    planRevisionId: null,
+    harnessSessionId: null,
+    executionPattern: null,
+    baseRevision: null,
+    outcome: null,
+    completionSummary: null,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -81,7 +89,13 @@ describe('delivery handlers', () => {
     title: 'Schema',
     descriptionMarkdown: 'Model the domain.',
     status: 'planned',
+    kind: null,
+    goalMarkdown: null,
+    completionCriteria: null,
+    sourceRef: null,
     position: 0,
+    startedAt: null,
+    finishedAt: null,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -127,6 +141,7 @@ describe('delivery handlers', () => {
     stepId: null,
     briefId: 'impbrf_1',
     parentExecutionId: null,
+    harnessSessionId: null,
     sourceRef: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
@@ -168,6 +183,8 @@ describe('delivery handlers', () => {
     summary: 'Implemented inventory tracking and tests.',
     bodyMarkdown: '## Completed\n- API contracts',
     sourceRef: null,
+    artifactType: null,
+    artifactMetadata: null,
     supersedesReportId: null,
     submittedAt: 1788400100,
     finalizedAt: 1788400100,
@@ -684,6 +701,25 @@ describe('delivery handlers', () => {
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
       description: 'Schema validates',
     })
+  })
+
+  it('implementation_tasks_list includes the selected run attempt', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.tasks, 'list')
+      .mockResolvedValueOnce({ data: listEnvelope([]), error: null })
+    const result = await handleImplementationTasksList(client, config, {
+      run: 'imprun_1',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
+    expect(textOf(result)).toBe('No implementation tasks found.')
+  })
+
+  it('implementation_tasks_list requires exactly one issue or run scope', async () => {
+    const result = await handleImplementationTasksList(client, config, {
+      issue: 'CONSOLE-12',
+      run: 'imprun_1',
+    })
+    expect(result.isError).toBe(true)
   })
 
   it('rejects unknown arguments on delivery tools', async () => {

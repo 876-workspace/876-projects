@@ -14,6 +14,22 @@ export const RUN_STATUSES = [
 export const runStatusSchema = z.enum(RUN_STATUSES)
 export const RUN_STRATEGIES = ['direct', 'delegated', 'mixed'] as const
 export const runStrategySchema = z.enum(RUN_STRATEGIES)
+export const EXECUTION_PATTERNS = [
+  'direct',
+  'orchestrated',
+  'parallel',
+  'continued',
+  'mixed',
+] as const
+export const executionPatternSchema = z.enum(EXECUTION_PATTERNS)
+export const RUN_OUTCOMES = [
+  'completed',
+  'partial',
+  'blocked',
+  'failed',
+  'canceled',
+] as const
+export const runOutcomeSchema = z.enum(RUN_OUTCOMES)
 export const STEP_STATUSES = [
   'planned',
   'ready',
@@ -23,6 +39,17 @@ export const STEP_STATUSES = [
   'canceled',
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
+export const STEP_KINDS = ['phase', 'milestone'] as const
+export const stepKindSchema = z.enum(STEP_KINDS)
+export const TASK_STATUSES = [
+  'pending',
+  'in-progress',
+  'blocked',
+  'completed',
+  'canceled',
+  'skipped',
+] as const
+export const taskStatusSchema = z.enum(TASK_STATUSES)
 export const BRIEF_STATUSES = [
   'draft',
   'ready',
@@ -44,6 +71,7 @@ export const DECISION_STATUSES = [
 export const decisionStatusSchema = z.enum(DECISION_STATUSES)
 export const EXECUTION_ROLES = [
   'orchestrator',
+  'planner',
   'implementer',
   'reviewer',
   'researcher',
@@ -104,6 +132,8 @@ export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
 
 export type RunStatus = z.infer<typeof runStatusSchema>
 export type RunStrategy = z.infer<typeof runStrategySchema>
+export type ExecutionPattern = z.infer<typeof executionPatternSchema>
+export type RunOutcome = z.infer<typeof runOutcomeSchema>
 export type ExecutionRole = z.infer<typeof executionRoleSchema>
 export type ExecutionStatus = z.infer<typeof executionStatusSchema>
 export type ReportOutcome = z.infer<typeof reportOutcomeSchema>

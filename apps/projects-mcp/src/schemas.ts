@@ -8,6 +8,7 @@ import {
   issueEventSchema,
   issueOrderSchema,
   issuePrioritySchema,
+  stepKindSchema,
   issueSchema,
   labelSchema,
   captureSchema,
@@ -35,6 +36,8 @@ import { activityItemSchema, wikiPageSchema } from '@876/projects'
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
   agentExecutionReportSchema as agentExecutionReportPayloadSchema,
+  compactImplementationContextSchema as compactImplementationContextPayloadSchema,
+  developmentTrackingPolicySchema as developmentTrackingPolicyPayloadSchema,
   agentExecutionReportSummarySchema as agentExecutionReportSummaryPayloadSchema,
   agentExecutionSchema as agentExecutionPayloadSchema,
   deletedSchema as deletedPayloadSchema,
@@ -44,7 +47,11 @@ import {
   implementationDecisionSchema as implementationDecisionPayloadSchema,
   implementationHandoffSchema as implementationHandoffPayloadSchema,
   implementationRunSchema as implementationRunPayloadSchema,
+  implementationPlanSchema as implementationPlanPayloadSchema,
+  implementationPlanRevisionSchema as implementationPlanRevisionPayloadSchema,
+  harnessSessionSchema as harnessSessionPayloadSchema,
   implementationStepSchema as implementationStepPayloadSchema,
+  implementationTaskSchema as implementationTaskPayloadSchema,
   repositorySchema as repositoryPayloadSchema,
   verificationCheckSchema as verificationCheckPayloadSchema,
 } from '@876/projects/contracts'
@@ -1416,6 +1423,20 @@ const deliveryRunStatuses = z.enum([
   'failed',
 ])
 const deliveryRunStrategies = z.enum(['direct', 'delegated', 'mixed'])
+const deliveryExecutionPatterns = z.enum([
+  'direct',
+  'orchestrated',
+  'parallel',
+  'continued',
+  'mixed',
+])
+const deliveryRunOutcomes = z.enum([
+  'completed',
+  'partial',
+  'blocked',
+  'failed',
+  'canceled',
+])
 const deliveryStepStatuses = z.enum([
   'planned',
   'ready',
@@ -1441,6 +1462,7 @@ const deliveryDecisionStatuses = z.enum([
 ])
 const deliveryExecutionRoles = z.enum([
   'orchestrator',
+  'planner',
   'implementer',
   'reviewer',
   'researcher',
@@ -1625,6 +1647,38 @@ export const implementationRunsCreateSchema = z
       .nullable()
       .optional()
       .describe('User requesting the run.'),
+    harnessSessionId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Harness session attached to this run.'),
+    executionPattern: deliveryExecutionPatterns
+      .nullable()
+      .optional()
+      .describe(
+        'Observed execution shape; this is descriptive metadata, not a workflow engine.'
+      ),
+    baseRevision: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Source revision from which the run starts.'),
+    outcome: deliveryRunOutcomes
+      .nullable()
+      .optional()
+      .describe('Run outcome when already known.'),
+    completionSummary: z
+      .string()
+      .max(5000)
+      .nullable()
+      .optional()
+      .describe('Short completion summary, or null to clear it.'),
   })
   .strict()
 export const implementationRunsGetSchema = z
@@ -1663,6 +1717,36 @@ export const implementationRunsUpdateSchema = z
     targets: deliveryTargetsField,
     startedAt: timestampSchema.describe('Run start time.'),
     completedAt: timestampSchema.describe('Run completion time.'),
+    harnessSessionId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New harness session, or null to detach.'),
+    executionPattern: deliveryExecutionPatterns
+      .nullable()
+      .optional()
+      .describe('New observed execution shape.'),
+    baseRevision: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('New source revision, or null to clear it.'),
+    outcome: deliveryRunOutcomes
+      .nullable()
+      .optional()
+      .describe('Run outcome, or null to clear it.'),
+    completionSummary: z
+      .string()
+      .max(5000)
+      .nullable()
+      .optional()
+      .describe('Completion summary, or null to clear it.'),
     agentExecutionId: deliveryAgentExecutionField,
   })
   .strict()
@@ -1678,9 +1762,387 @@ export const implementationContextSchema = z
     run: deliveryRunRef('The implementation run ID.'),
   })
   .strict()
+export const developmentContextCompactSchema = implementationContextSchema
+export const implementationTasksSyncSchema = z
+  .object({
+    run: deliveryRunRef('The implementation run receiving this task snapshot.'),
+    source: z
+      .object({
+        harnessKey: z.string().trim().min(1).max(100),
+        sessionId: z.string().trim().min(1).max(200),
+        listId: z.string().trim().max(300).nullable().optional(),
+      })
+      .strict()
+      .describe('Harness-native task list identity and session.'),
+    tasks: z
+      .array(
+        z
+          .object({
+            externalTaskId: z.string().trim().min(1).max(300),
+            title: z.string().trim().min(1).max(300),
+            status: z.enum([
+              'pending',
+              'in-progress',
+              'blocked',
+              'completed',
+              'canceled',
+              'skipped',
+            ]),
+            parentExternalTaskId: z
+              .string()
+              .trim()
+              .min(1)
+              .max(300)
+              .nullable()
+              .optional(),
+            position: z.number().int().min(0).optional(),
+            metadata: z.record(z.string(), z.json()).nullable().optional(),
+          })
+          .strict()
+      )
+      .max(200)
+      .describe('Complete or partial native task snapshot, up to 200 rows.'),
+    revision: z
+      .number()
+      .int()
+      .positive()
+      .nullable()
+      .optional()
+      .describe('Monotonic source revision when the harness exposes one.'),
+    authoritative: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether this snapshot completely replaces the linked native list.'
+      ),
+  })
+  .strict()
+export const implementationTasksListSchema = z
+  .object({
+    issue: deliveryRunRef(
+      'The issue ID or identifier that owns durable tasks.'
+    ).optional(),
+    run: deliveryRunRef(
+      'The run whose task attempts should be included.'
+    ).optional(),
+  })
+  .strict()
+  .refine(
+    (input) =>
+      Number(input.issue !== undefined) + Number(input.run !== undefined) === 1,
+    {
+      message: 'Provide exactly one of issue or run.',
+    }
+  )
+export const implementationTasksCreateSchema = z
+  .object({
+    issue: deliveryRunRef(
+      'The issue ID or identifier that owns this durable task.'
+    ),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Stable issue-local task key.'),
+    title: z.string().trim().min(1).max(300).describe('Task title.'),
+    description: z.string().max(10000).optional().describe('Task details.'),
+    planPageId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Owning implementation plan page.'),
+    phaseKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Implementation phase key.'),
+    parentTaskId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Parent task for nested work.'),
+    status: z
+      .enum([
+        'pending',
+        'in-progress',
+        'blocked',
+        'completed',
+        'canceled',
+        'skipped',
+      ])
+      .optional()
+      .describe('Current durable task status.'),
+    position: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe('Position among tasks on the issue.'),
+    priority: z
+      .string()
+      .trim()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Task priority label.'),
+    origin: z
+      .enum(['projects', 'harness', 'agent', 'imported'])
+      .optional()
+      .describe('System that originated this task.'),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Stable source identity for idempotent import.'),
+    runId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Run whose attempt should be started.'),
+  })
+  .strict()
+export const developmentPolicyGetSchema = z
+  .object({ project: z.string().trim().min(1).describe('Project ID or key.') })
+  .strict()
+export const developmentPolicyUpdateSchema = z
+  .object({
+    project: z.string().trim().min(1).describe('Project ID or key.'),
+    trackingMode: z
+      .enum(['light', 'standard', 'strict'])
+      .optional()
+      .describe('Overall tracking level.'),
+    planPolicy: z
+      .enum(['off', 'on-demand', 'required'])
+      .optional()
+      .describe('Whether implementation plans are off, optional, or required.'),
+    nativeTaskSync: z
+      .boolean()
+      .optional()
+      .describe('Whether harness-native task synchronization is enabled.'),
+    briefPolicy: z
+      .enum(['off', 'delegated-only', 'required'])
+      .optional()
+      .describe('When implementation briefs are required.'),
+    reportPolicy: z
+      .enum(['none', 'delegated-only', 'all-executions'])
+      .optional()
+      .describe('Which executions must submit reports.'),
+    verificationPolicy: z
+      .enum(['off', 'recommended', 'required'])
+      .optional()
+      .describe('Verification evidence requirement.'),
+    docsImpactPolicy: z
+      .enum(['off', 'ask-on-change', 'required'])
+      .optional()
+      .describe('How documentation impact is handled.'),
+    childResultVisibility: z
+      .enum(['status-only', 'summary', 'full-report'])
+      .optional()
+      .describe('How parent executions can see child results.'),
+    repositoryBootstrapPolicy: z
+      .enum(['manual', 'link-if-known', 'auto-create-on-first-use'])
+      .optional()
+      .describe('How repositories are linked or created for development.'),
+  })
+  .strict()
+export const harnessSessionsCreateSchema = z
+  .object({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Project this session works in, when known.'),
+    repositoryId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Repository this session works in, when known.'),
+    userId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        'Authenticated user. Taken from trusted MCP identity/config only; never inferred.'
+      ),
+    harnessKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Harness key, such as opencode.'),
+    harnessVersion: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Harness version.'),
+    clientName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Self-reported MCP client name.'),
+    clientVersion: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Self-reported MCP client version.'),
+    externalSessionId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe(
+        'Harness-native session ID for resume. Null when the harness exposes none.'
+      ),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe(
+        'Stable adapter identity for idempotent resume. Repeating a create with the same key returns the existing session.'
+      ),
+    parentSessionId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Parent harness session for child/sub-agent sessions.'),
+    metadata: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .optional()
+      .describe('Opaque session metadata.'),
+    startedAt: timestampSchema.describe('Session start time.'),
+  })
+  .strict()
+export const developmentSessionStartSchema = harnessSessionsCreateSchema
+export const harnessSessionsGetSchema = z
+  .object({
+    session: deliveryRunRef('The harness session ID.'),
+  })
+  .strict()
+export const harnessSessionsCompleteSchema = z
+  .object({
+    session: deliveryRunRef('The harness session ID to complete.'),
+  })
+  .strict()
 export const implementationHandoffSchema = z
   .object({
     run: deliveryRunRef('The implementation run ID.'),
+  })
+  .strict()
+export const implementationPlansGetSchema = z
+  .object({
+    issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),
+    includeBody: z
+      .boolean()
+      .optional()
+      .describe('Whether to return the full plan body.'),
+  })
+  .strict()
+export const implementationPlansUpsertSchema = z
+  .object({
+    issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),
+    title: z.string().trim().min(1).max(300).optional().describe('Plan title.'),
+    summary: z
+      .string()
+      .max(5000)
+      .nullable()
+      .optional()
+      .describe('Compact plan summary.'),
+    bodyMarkdown: z
+      .string()
+      .max(100000)
+      .describe('Full implementation plan body in Markdown.'),
+    status: z
+      .enum(['draft', 'active', 'superseded', 'completed'])
+      .optional()
+      .describe('Lifecycle state for this plan revision.'),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Stable source identity for an imported plan.'),
+    createdByUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('User to attribute as the plan author.'),
+    createdByExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Execution to attribute as the plan author.'),
+    runId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Run to pin to this plan revision.'),
+  })
+  .strict()
+export const implementationPlansHistorySchema = z
+  .object({
+    issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Maximum number of revisions to return.'),
   })
   .strict()
 
@@ -1705,7 +2167,34 @@ export const implementationStepsCreateSchema = z
       .optional()
       .describe('Step details in Markdown.'),
     status: deliveryStatusField(deliveryStepStatuses, 'Initial step status.'),
+    kind: stepKindSchema
+      .nullable()
+      .optional()
+      .describe(
+        'Phase semantics: phase groups work, milestone marks a gate. Omit for a regular step.'
+      ),
+    goalMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('Phase goal in Markdown.'),
+    completionCriteria: z
+      .array(z.string().trim().min(1).max(500))
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Checklist the phase must satisfy.'),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Stable adapter identity for idempotent step creation.'),
     position: deliveryPositionField('Zero-based plan position.'),
+    startedAt: timestampSchema.describe('Step start time.'),
     agentExecutionId: deliveryAgentExecutionField,
   })
   .strict()
@@ -1725,7 +2214,33 @@ export const implementationStepsUpdateSchema = z
       .optional()
       .describe('New step details, or null to clear them.'),
     status: deliveryStatusField(deliveryStepStatuses, 'New step status.'),
+    kind: stepKindSchema
+      .nullable()
+      .optional()
+      .describe('New phase semantics, or null for a regular step.'),
+    goalMarkdown: z
+      .string()
+      .max(50000)
+      .nullable()
+      .optional()
+      .describe('New phase goal, or null to clear it.'),
+    completionCriteria: z
+      .array(z.string().trim().min(1).max(500))
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('New completion checklist, or null to clear it.'),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('New adapter identity for the step.'),
     position: deliveryPositionField('New zero-based plan position.'),
+    startedAt: timestampSchema.describe('Step start time.'),
+    finishedAt: timestampSchema.describe('Step finish time.'),
     agentExecutionId: deliveryAgentExecutionField,
   })
   .strict()
@@ -1901,6 +2416,9 @@ const deliveryReportKinds = z.enum([
   'investigation',
   'handoff',
   'general',
+  'migration',
+  'performance',
+  'security-review',
 ])
 const deliveryReportStatuses = z.enum(['partial', 'final', 'superseded'])
 const deliveryReportLifecycleStatuses = z.enum(['partial', 'final'])
@@ -1924,6 +2442,9 @@ export const agentExecutionCreateSchema = z
     stepId: deliveryStepIdField('Step this execution works on.'),
     briefId: deliveryStepIdField('Brief this execution implements.'),
     parentExecutionId: deliveryStepIdField('Parent execution, if delegated.'),
+    harnessSessionId: deliveryStepIdField(
+      'Harness session this execution runs in. Resume one with harness_sessions_create_or_resume.'
+    ),
     harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
     harnessVersion: deliveryHarnessField('Harness version.'),
     routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
@@ -1955,6 +2476,9 @@ export const agentExecutionUpdateSchema = z
     status: deliveryStatusField(
       deliveryExecutionStatuses,
       'New execution status.'
+    ),
+    harnessSessionId: deliveryStepIdField(
+      'New harness session, or null to detach.'
     ),
     harnessVersion: deliveryHarnessField('New harness version.'),
     routeKey: deliveryHarnessField(
@@ -2133,6 +2657,19 @@ export const agentExecutionReportSubmitSchema = z
       .describe(
         'Idempotency reference. Retrying with the same sourceRef returns the existing report.'
       ),
+    artifactType: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Artifact format or category for this report.'),
+    artifactMetadata: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .optional()
+      .describe('Structured metadata for the report artifact.'),
     supersedesReportId: z
       .string()
       .trim()
@@ -2295,11 +2832,51 @@ export const implementationRunsListOutputSchema = z.object({
 export const implementationRunOutputSchema = z.object({
   run: implementationRunPayloadSchema,
 })
+export const harnessSessionOutputSchema = z.object({
+  session: harnessSessionPayloadSchema,
+})
+export const developmentSessionStartOutputSchema = z.object({
+  sessionId: z.string(),
+  harnessKey: z.string().nullable(),
+  status: z.string(),
+})
 export const implementationContextOutputSchema = z.object({
   context: implementationContextPayloadSchema,
 })
+export const developmentContextCompactOutputSchema = z.object({
+  context: compactImplementationContextPayloadSchema,
+})
+export const implementationTasksSyncOutputSchema = z.object({
+  result: z.object({
+    object: z.literal('projects.implementation-task-sync-result'),
+    created: z.array(z.string()),
+    updated: z.array(z.string()),
+    unchanged: z.array(z.string()),
+    removed: z.array(z.string()),
+    revision: z.number().int(),
+  }),
+})
+export const implementationTasksListOutputSchema = z.object({
+  tasks: z.array(implementationTaskPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+export const implementationTaskOutputSchema = z.object({
+  task: implementationTaskPayloadSchema,
+})
+export const developmentPolicyOutputSchema = z.object({
+  policy: developmentTrackingPolicyPayloadSchema,
+})
 export const implementationHandoffOutputSchema = z.object({
   handoff: implementationHandoffPayloadSchema,
+})
+export const implementationPlanOutputSchema = z.object({
+  plan: implementationPlanPayloadSchema,
+})
+export const implementationPlansHistoryOutputSchema = z.object({
+  revisions: z.array(implementationPlanRevisionPayloadSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
 })
 export const implementationStepsListOutputSchema = z.object({
   steps: z.array(implementationStepPayloadSchema),

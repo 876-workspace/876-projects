@@ -11,12 +11,19 @@ import {
   handleAcceptanceCriteriaList,
   handleAcceptanceCriteriaUpdate,
   handleActivityList,
+  handleDevelopmentContextCompact,
+  handleDevelopmentPolicyGet,
+  handleDevelopmentPolicyUpdate,
+  handleDevelopmentSessionStart,
   handleAgentExecutionCreate,
   handleAgentExecutionReport,
   handleAgentExecutionReportGet,
   handleAgentExecutionReportSubmit,
   handleAgentExecutionReportsList,
   handleAgentExecutionUpdate,
+  handleHarnessSessionsComplete,
+  handleHarnessSessionsCreateOrResume,
+  handleHarnessSessionsGet,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
@@ -49,6 +56,12 @@ import {
   handleImplementationRunsGet,
   handleImplementationRunsList,
   handleImplementationRunsUpdate,
+  handleImplementationPlansGet,
+  handleImplementationPlansHistory,
+  handleImplementationPlansUpsert,
+  handleImplementationTasksCreate,
+  handleImplementationTasksList,
+  handleImplementationTasksSync,
   handleImplementationStepsCreate,
   handleImplementationStepsDelete,
   handleImplementationStepsGet,
@@ -150,6 +163,19 @@ import {
   implementationBriefsUpdateSchema,
   implementationContextOutputSchema,
   implementationContextSchema,
+  developmentContextCompactOutputSchema,
+  developmentContextCompactSchema,
+  developmentPolicyGetSchema,
+  developmentPolicyOutputSchema,
+  developmentPolicyUpdateSchema,
+  developmentSessionStartOutputSchema,
+  developmentSessionStartSchema,
+  implementationTasksSyncOutputSchema,
+  implementationTasksSyncSchema,
+  implementationTasksCreateSchema,
+  implementationTasksListSchema,
+  implementationTasksListOutputSchema,
+  implementationTaskOutputSchema,
   implementationDecisionsCreateSchema,
   implementationDecisionsGetSchema,
   implementationDecisionsListOutputSchema,
@@ -165,6 +191,11 @@ import {
   implementationRunsListSchema,
   implementationRunsUpdateSchema,
   implementationRunOutputSchema,
+  implementationPlanOutputSchema,
+  implementationPlansGetSchema,
+  implementationPlansHistoryOutputSchema,
+  implementationPlansHistorySchema,
+  implementationPlansUpsertSchema,
   implementationStepsCreateSchema,
   implementationStepsDeleteSchema,
   implementationStepsGetSchema,
@@ -203,6 +234,10 @@ import {
   repositoriesListSchema,
   repositoriesUpdateSchema,
   repositoryOutputSchema,
+  harnessSessionsCreateSchema,
+  harnessSessionsGetSchema,
+  harnessSessionsCompleteSchema,
+  harnessSessionOutputSchema,
   reportBudgetVarianceOutputSchema,
   reportBudgetVarianceSchema,
   reportHealthOutputSchema,
@@ -899,6 +934,65 @@ export function registerProjectTools(
     )
   )
 
+  // 42. harness_sessions_create_or_resume
+  server.registerTool(
+    'harness_sessions_create_or_resume',
+    {
+      description:
+        'Start or resume a harness session for the active coding session. Repeating a create with the same sourceRef returns the existing session instead of duplicating it. Pass the harness-native session ID as externalSessionId when the harness exposes one; leave it null otherwise. Never ask the user for identity Projects metadata can determine. Requires the projects:write scope.',
+      inputSchema: harnessSessionsCreateSchema,
+      outputSchema: harnessSessionOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleHarnessSessionsCreateOrResume(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'development_session_start',
+    {
+      description:
+        'Start or resume a harness-neutral development session and return only its stable Projects ID, harness, and status. Pass trusted user, project, repository, and harness-native session IDs when available. Requires the projects:write scope.',
+      inputSchema: developmentSessionStartSchema,
+      outputSchema: developmentSessionStartOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDevelopmentSessionStart(client, config, args)
+    )
+  )
+
+  // 42a. harness_sessions_get
+  server.registerTool(
+    'harness_sessions_get',
+    {
+      description:
+        'Retrieve one harness session with its harness, session, and lifecycle state.',
+      inputSchema: harnessSessionsGetSchema,
+      outputSchema: harnessSessionOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleHarnessSessionsGet(client, config, args)
+    )
+  )
+
+  // 42b. harness_sessions_complete
+  server.registerTool(
+    'harness_sessions_complete',
+    {
+      description:
+        'Complete a harness session. Idempotent: completing an already-completed session returns it unchanged. Requires the projects:write scope.',
+      inputSchema: harnessSessionsCompleteSchema,
+      outputSchema: harnessSessionOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleHarnessSessionsComplete(client, config, args)
+    )
+  )
+
   // 42. implementation_runs_list
   server.registerTool(
     'implementation_runs_list',
@@ -986,6 +1080,132 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleImplementationContext(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'development_context',
+    {
+      description:
+        'Read a compact development snapshot: issue/run identity, plan and phase summaries, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
+      inputSchema: developmentContextCompactSchema,
+      outputSchema: developmentContextCompactOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDevelopmentContextCompact(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_tasks_list',
+    {
+      description:
+        'List durable issue-owned implementation tasks by issue, or include the current run attempt by passing a run ID. Project Task Lists remain separate.',
+      inputSchema: implementationTasksListSchema,
+      outputSchema: implementationTasksListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationTasksList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_tasks_create',
+    {
+      description:
+        'Create durable issue-owned implementation work. Optionally attach an attempt to a run with runId. Requires the projects:write scope.',
+      inputSchema: implementationTasksCreateSchema,
+      outputSchema: implementationTaskOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationTasksCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_tasks_sync',
+    {
+      description:
+        'Synchronize one harness-native task snapshot to durable issue tasks. Identity is stable per harness session, native list, and external task ID. Repeated snapshots are idempotent; older revisions are rejected. Set authoritative only when the snapshot is complete. Requires the projects:write scope.',
+      inputSchema: implementationTasksSyncSchema,
+      outputSchema: implementationTasksSyncOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationTasksSync(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'development_policy_get',
+    {
+      description:
+        'Read project development tracking policy, including tracking level, plan/task sync, brief/report, verification, documentation impact, and repository bootstrap rules.',
+      inputSchema: developmentPolicyGetSchema,
+      outputSchema: developmentPolicyOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDevelopmentPolicyGet(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'development_policy_update',
+    {
+      description:
+        'Update project development tracking policy. Transcript capture remains disabled in this foundation. Requires the projects:write scope.',
+      inputSchema: developmentPolicyUpdateSchema,
+      outputSchema: developmentPolicyOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDevelopmentPolicyUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_plan_get',
+    {
+      description:
+        'Read the current durable issue-owned implementation plan. The body is omitted by default; set includeBody only when the plan detail is needed.',
+      inputSchema: implementationPlansGetSchema,
+      outputSchema: implementationPlanOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationPlansGet(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_plan_upsert',
+    {
+      description:
+        'Create or revise the issue-owned implementation plan. Each write creates a Wiki-backed revision; optionally pin the revision to a run. Requires the projects:write scope.',
+      inputSchema: implementationPlansUpsertSchema,
+      outputSchema: implementationPlanOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationPlansUpsert(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'implementation_plan_history',
+    {
+      description:
+        'List durable plan revisions for an issue without returning every plan body.',
+      inputSchema: implementationPlansHistorySchema,
+      outputSchema: implementationPlansHistoryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleImplementationPlansHistory(client, config, args)
     )
   )
 

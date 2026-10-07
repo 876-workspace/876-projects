@@ -19,6 +19,18 @@ const item = {
   branch: null,
   latestActivity: { type: null, at: 1700000000 },
   blocked: false,
+  taskCounts: {
+    total: 0,
+    pending: 0,
+    inProgress: 0,
+    blocked: 0,
+    completed: 0,
+    canceled: 0,
+    skipped: 0,
+    failed: 0,
+  },
+  harnessSession: null,
+  developmentLinks: [],
 }
 function setup(data: unknown) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(

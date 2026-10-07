@@ -37,7 +37,13 @@ import {
 import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
 import type { SerializedIssue } from '../issues/issues.serializers.js'
 import { resolveCompletionBlockers } from './delivery.completion.js'
-import type { CompletionBlocker } from '@876/projects/contracts'
+import type {
+  CompactImplementationContext,
+  CompletionBlocker,
+} from '@876/projects/contracts'
+import { compactImplementationContextSchema } from '@876/projects/contracts'
+import * as implementationTasks from '../implementation-tasks/index.js'
+import { getPlan } from './delivery.plan-doc-service.js'
 
 export type RunContextPayload = {
   object: 'projects.implementation-context'
@@ -60,6 +66,8 @@ export type RunContextPayload = {
   }
   markdown: string
 }
+
+export type CompactRunContextPayload = CompactImplementationContext
 
 export type BriefContextPayload = {
   object: 'projects.implementation-brief-context'
@@ -101,6 +109,157 @@ async function resolveEnabledRunContext(organizationId: string, runId: string) {
   return { tenant, run: run.data, issue: issueResult.data, error: null }
 }
 
+export async function getCompactRunContext(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<CompactRunContextPayload>> {
+  const resolved = await resolveEnabledRunContext(organizationId, runId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const { tenant, run, issue } = resolved
+  if (!tenant || !run || !issue)
+    return {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
+
+  const [
+    steps,
+    tasks,
+    executions,
+    criteria,
+    checks,
+    reports,
+    links,
+    planResult,
+    requirements,
+  ] = await Promise.all([
+    repository.listStepsByRun(tenant.id, run.id),
+    implementationTasks.listRunTasks(organizationId, run.id),
+    repository.listExecutionsByRun(tenant.id, run.id),
+    repository.listCriteriaByIssue(tenant.id, run.issueId),
+    repository.listChecksByRun(tenant.id, run.id),
+    repository.listCompletionReportsByRun(tenant.id, run.id),
+    developmentLinks.list(organizationId, run.issueId),
+    getPlan(organizationId, run.id, { include_body: false }),
+    repository.getCompletionRequirements(tenant.id, run.id, run.projectId),
+  ])
+  if (tasks.error !== null) return { data: null, error: tasks.error }
+  if (links.error !== null) return { data: null, error: links.error }
+  if (
+    planResult.error !== null &&
+    planResult.error.code !== 'projects/implementation-plan-not-found'
+  )
+    return { data: null, error: planResult.error }
+  const runTasks = tasks.data.filter((task) => task.runAttempt !== null)
+
+  const taskCounts = {
+    total: runTasks.length,
+    pending: 0,
+    inProgress: 0,
+    blocked: 0,
+    completed: 0,
+    canceled: 0,
+    skipped: 0,
+    failed: 0,
+  }
+  for (const task of runTasks) {
+    const status = task.runAttempt?.status
+    if (!status) continue
+    if (status === 'in-progress') taskCounts.inProgress += 1
+    else if (status in taskCounts) {
+      const key = status as keyof typeof taskCounts
+      if (key !== 'total') taskCounts[key] += 1
+    }
+  }
+  const blockers = resolveCompletionBlockers({
+    run,
+    steps,
+    ...requirements,
+    checks,
+    criteria,
+    executions,
+    reports,
+  })
+  const plan = planResult.data
+  return {
+    data: compactImplementationContextSchema.parse({
+      object: 'projects.compact-implementation-context',
+      issue: {
+        id: issue.id,
+        identifier: issue.identifier,
+        title: issue.title,
+        status: issue.status,
+        assigneeUserId: issue.assigneeUserId,
+      },
+      run: {
+        id: run.id,
+        number: run.number,
+        title: run.title,
+        status: run.status,
+        strategy: run.strategy,
+        harnessSessionId: run.harnessSessionId,
+        executionPattern: run.executionPattern,
+        baseRevision: run.baseRevision,
+        workingBranch: run.workingBranch,
+        planPageId: run.planPageId,
+        planRevisionId: run.planRevisionId,
+      },
+      plan: plan
+        ? {
+            id: plan.id,
+            title: plan.title,
+            summary: plan.summary,
+            status: plan.status,
+            revisionCount: plan.revisionCount,
+          }
+        : null,
+      phases: steps
+        .filter((step) => step.kind === 'phase')
+        .map((step) => ({
+          id: step.id,
+          key: step.key,
+          title: step.title,
+          status: step.status,
+          goalMarkdown: step.goalMarkdown,
+          position: step.position,
+        })),
+      taskCounts,
+      executions: executions.map((row) => {
+        const execution = serializeAgentExecution(row)
+        return {
+          id: execution.id,
+          role: execution.role,
+          status: execution.status,
+          parentExecutionId: execution.parentExecutionId,
+          modelKey: execution.modelKey,
+          rawModelIdentifier: execution.rawModelIdentifier,
+          harnessKey: execution.harnessKey,
+          harnessSessionId: execution.harnessSessionId,
+          startedAt: execution.startedAt,
+          finishedAt: execution.finishedAt,
+          summary: execution.reportSummary,
+        }
+      }),
+      developmentLinks: links.data.map((link) => ({
+        id: link.id,
+        kind: link.kind,
+        label: link.label,
+        url: link.url,
+        state: link.state,
+        repositoryId: link.repositoryId,
+        executionId: link.agentExecutionId,
+      })),
+      verification: {
+        canComplete: run.status === 'verifying' && blockers.length === 0,
+        blockers: blockers.map(
+          (blocker) => `${blocker.kind}:${blocker.ids.length}`
+        ),
+      },
+    }),
+    error: null,
+  }
+}
+
 function toBriefInput(brief: SerializedImplementationBrief) {
   return {
     id: brief.id,
@@ -139,6 +298,7 @@ export async function getRunContext(
     executions,
     links,
     reports,
+    requirements,
   ] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),
     repository.listBriefsByRun(tenant.id, run.id),
@@ -149,11 +309,14 @@ export async function getRunContext(
     repository.listExecutionsByRun(tenant.id, run.id),
     developmentLinks.list(organizationId, run.issueId),
     repository.listCompletionReportsByRun(tenant.id, run.id),
+    repository.getCompletionRequirements(tenant.id, run.id, run.projectId),
   ])
 
   const serializedSteps = steps.map(serializeImplementationStep)
   const blockers = resolveCompletionBlockers({
     run,
+    steps,
+    ...requirements,
     checks,
     criteria,
     executions,

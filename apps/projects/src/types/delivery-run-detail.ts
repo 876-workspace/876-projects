@@ -11,9 +11,11 @@ export type DeliveryRunQuery = {
 }
 export type DeliveryRunDetail = {
   run: ImplementationRun
+  plan: Response<Delivery['plans']['getForRun']>
   issue: Response<ProjectsServiceClient['issues']['retrieve']>
   project: Response<ProjectsServiceClient['projects']['retrieve']>
   steps: Response<Delivery['steps']['list']>
+  tasks: Response<Delivery['tasks']['list']>
   briefs: Response<Delivery['briefs']['list']>
   decisions: Response<Delivery['decisions']['list']>
   executions: Response<Delivery['executions']['list']>
