@@ -1,4 +1,7 @@
 export * from './types/external-work-item'
+export * from './types/execution-metadata'
+export { wikiPageSchema, wikiRevisionSchema } from './types'
+export type { WikiPage, WikiRevision } from './types'
 export * from './delivery-provenance-types'
 export {
   deletedSchema,

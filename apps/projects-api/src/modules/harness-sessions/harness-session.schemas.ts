@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
-import { harnessSessionStatusSchema } from '@876/projects/contracts'
+import {
+  harnessSessionStatusSchema,
+  executionMetadataSchema,
+} from '@876/projects/contracts'
 
 export const sessionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -22,7 +25,7 @@ export const createSessionBodySchema = z.strictObject({
   externalSessionId: z.string().trim().min(1).max(300).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   parentSessionId: z.string().trim().min(1).max(200).nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  metadata: executionMetadataSchema.nullable().optional(),
   startedAt: z.number().int().nullable().optional(),
 })
 

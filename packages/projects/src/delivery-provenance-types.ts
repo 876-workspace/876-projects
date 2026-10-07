@@ -509,7 +509,16 @@ export type AiDeliveryOutcomeReport = z.infer<
 >
 
 export const completionBlockerSchema = z.object({
-  kind: z.enum(['checks', 'criteria', 'executions', 'reports', 'orchestrator']),
+  kind: z.enum([
+    'checks',
+    'criteria',
+    'executions',
+    'reports',
+    'orchestrator',
+    'steps',
+    'tasks',
+    'plan',
+  ]),
   ids: z.array(z.string()),
 })
 export type CompletionBlocker = z.infer<typeof completionBlockerSchema>

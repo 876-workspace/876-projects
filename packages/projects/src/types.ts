@@ -3640,7 +3640,9 @@ export const implementationTaskAttemptSchema = z.object({
   taskId: z.string(),
   runId: z.string(),
   executionId: z.string().nullable(),
-  status: taskStatusSchema,
+  status: z.union([taskStatusSchema, z.literal('failed')]),
+  attemptNumber: z.number().int().positive().default(1),
+  sourceRef: z.string().nullable().default(null),
   startedAt: z.number().nullable(),
   completedAt: z.number().nullable(),
   failureReason: z.string().nullable(),
@@ -3656,19 +3658,33 @@ export const implementationTaskAttemptListSchema = createListSchema(
 export type ImplementationTaskAttemptList = z.infer<
   typeof implementationTaskAttemptListSchema
 >
-export const implementationTaskSyncLinkSchema = z.object({
-  object: z.literal('projects.implementation-task-sync-link'),
-  id: z.string(),
-  tenantId: z.string(),
-  taskId: z.string(),
-  harnessSessionId: z.string(),
-  provider: z.string(),
-  externalListId: z.string().nullable(),
-  externalTaskId: z.string(),
-  lastExternalRevision: z.number().int().nullable(),
-  lastSyncedAt: z.number(),
-  metadata: z.record(z.string(), z.unknown()).nullable(),
-})
+export const implementationTaskSyncLinkSchema = z
+  .object({
+    object: z.literal('projects.implementation-task-sync-link'),
+    id: z.string(),
+    tenantId: z.string(),
+    taskId: z.string(),
+    harnessSessionId: z.string(),
+    harnessKey: z.string().optional(),
+    /** @deprecated Use harnessKey; this is a harness/source, not a model provider. */
+    provider: z.string().optional(),
+    externalListId: z.string().nullable(),
+    externalTaskId: z.string(),
+    lastExternalRevision: z.number().int().nullable(),
+    lastSyncedAt: z.number(),
+    metadata: z.record(z.string(), z.unknown()).nullable(),
+  })
+  .transform((row, context) => {
+    const harnessKey = row.harnessKey ?? row.provider
+    if (!harnessKey) {
+      context.addIssue({
+        code: 'custom',
+        message: 'A sync link requires its harness/source key.',
+      })
+      return z.NEVER
+    }
+    return { ...row, harnessKey, provider: harnessKey }
+  })
 export type ImplementationTaskSyncLink = z.infer<
   typeof implementationTaskSyncLinkSchema
 >
@@ -3728,6 +3744,9 @@ export type CreateImplementationTaskInput = {
   runId?: string | null
 }
 export type UpdateImplementationTaskInput = {
+  retry?: boolean
+  attemptStatus?: z.infer<typeof implementationTaskAttemptSchema.shape.status>
+  attemptSourceRef?: string | null
   title?: string
   description?: string
   planPageId?: string | null

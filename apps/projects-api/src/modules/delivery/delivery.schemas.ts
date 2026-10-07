@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  executionMetadataSchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -199,7 +200,7 @@ export const createExecutionReportBodySchema = z
     outcome: reportOutcomeSchema.nullable().optional(),
     sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
     artifactType: z.string().trim().min(1).max(100).nullable().optional(),
-    artifactMetadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    artifactMetadata: executionMetadataSchema.nullable().optional(),
     supersedesReportId: z.string().trim().min(1).nullable().optional(),
   })
   .refine((body) => body.status !== 'final' || body.outcome != null, {

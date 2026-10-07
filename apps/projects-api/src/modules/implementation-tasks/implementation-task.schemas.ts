@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { taskStatusSchema } from '@876/projects/contracts'
+import {
+  taskStatusSchema,
+  implementationTaskAttemptSchema,
+  executionMetadataSchema,
+} from '@876/projects/contracts'
 
 export const taskKeySchema = z
   .string()
@@ -53,6 +57,9 @@ export const createTaskBodySchema = z.strictObject({
 
 export const updateTaskBodySchema = z
   .strictObject({
+    retry: z.boolean().optional(),
+    attemptStatus: implementationTaskAttemptSchema.shape.status.optional(),
+    attemptSourceRef: z.string().trim().min(1).max(300).nullable().optional(),
     title: z.string().trim().min(1).max(300).optional(),
     description: z.string().max(10000).optional(),
     planPageId: z.string().trim().min(1).max(200).nullable().optional(),
@@ -72,6 +79,16 @@ export const updateTaskBodySchema = z
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one implementation task field must be provided.',
   })
+  .refine(
+    (body) =>
+      Boolean(body.runId) ||
+      (body.retry === undefined &&
+        body.attemptStatus === undefined &&
+        body.attemptSourceRef === undefined),
+    {
+      message: 'Attempt updates require a runId.',
+    }
+  )
 
 export const syncTaskInputSchema = z.strictObject({
   externalTaskId: z.string().trim().min(1).max(300),
@@ -79,7 +96,7 @@ export const syncTaskInputSchema = z.strictObject({
   status: taskStatusSchema.optional(),
   parentExternalTaskId: z.string().trim().min(1).max(300).nullable().optional(),
   position: z.number().int().min(0).optional(),
-  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+  metadata: executionMetadataSchema.nullable().optional(),
 })
 
 export const syncTasksBodySchema = z.strictObject({
@@ -96,7 +113,7 @@ export const syncTasksBodySchema = z.strictObject({
 export const taskSyncStateSchema = z.strictObject({
   organizationId: z.string().trim().min(1).max(200),
   sessionId: z.string().trim().min(1).max(200),
-  provider: z.string().trim().min(1).max(100),
+  harnessKey: z.string().trim().min(1).max(100),
   listId: z.string().trim().max(300).nullable(),
 })
 
