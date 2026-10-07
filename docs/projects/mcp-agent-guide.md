@@ -2,7 +2,21 @@
 
 ## What the server is
 
-The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O (stdio) using the Model Context Protocol (MCP). It provides tools to read and mutate projects, issues, labels, comments, and audit events for a configured organization.
+The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O (stdio) using the Model Context Protocol (MCP). It is the system of record for issue work and harness-neutral development execution. It preserves the existing Delivery resources and clients while adding sessions, issue plans and tasks, generalized runs, execution lineage, evidence, and compact context.
+
+## Development execution protocol
+
+For implementation work, keep the issue as the durable unit of work and the run as one execution attempt. Start by resolving the real issue with `issue_get` and reading its comments. Then:
+
+1. Call `development_session_start` to create or resume the harness session. Include the authenticated user, harness key, client version, and a stable source reference when available. Session IDs identify the harness session; they do not contain transcript bodies.
+2. Read `development_policy_get` for the project's tracking defaults. Record the implementation work in a run attached to the issue and session. Runs retain the Delivery lifecycle and can describe direct, delegated, parallel, continued, or mixed execution.
+3. Use `development_context` for compact run context. It returns bounded issue, plan, phase, task-count, execution, and development-link summaries. Retrieve full issue comments, plan bodies, or evidence only when the task needs them.
+4. Use `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history` for the durable issue plan. A run may pin a plan page and revision; that reference does not make the plan run-owned. The plan body remains backed by the existing Wiki revision history.
+5. Keep work breakdown concepts distinct: Project Phases and Task Lists are planning; Implementation Steps are run phases; Implementation Tasks are durable issue work; task attempts record progress on a particular run.
+6. For native todo synchronization, check that `nativeTaskSync` is enabled in the project policy. Pass the harness session/key and native list identity. Revisions must increase; unchanged snapshots are idempotent and older/conflicting revisions are rejected. Set `authoritative: true` only for a complete list snapshot because omitted linked tasks are canceled in Projects. Native identity links remain stored so a task can reappear without duplicating its Projects record.
+7. Record delegated workers as child executions with parent lineage and actor attribution. Submit reports and verification evidence through Projects. The protocol does not capture transcript bodies or remotely control harnesses.
+
+Existing Delivery run, step, brief, report, verification, event, and activity clients remain supported. Extend those resources rather than creating a parallel history. Project policy is filled from defaults on first read and controls opt-in behaviors such as native task sync.
 
 ## The reading protocol
 

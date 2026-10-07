@@ -63,45 +63,55 @@ therefore silently override this default for every MCP client you launch.
 
 ## Available Tools
 
-| Tool                     | Annotations              | Purpose                                                                                    |
-| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------ |
-| `workspace_get`          | `readOnly`, `idempotent` | Retrieve tenant details and projects with open-issue counts.                               |
-| `projects_list`          | `readOnly`, `idempotent` | List and filter projects by status, lead, query, or archive status.                        |
-| `project_get`            | `readOnly`, `idempotent` | Retrieve details for a project by ID or key.                                               |
-| `project_create`         | mutable                  | Create a new project.                                                                      |
-| `project_update`         | mutable, `destructive`   | Update or clear project metadata, status, health, dates, lead, or defaults.                |
-| `issues_list`            | `readOnly`, `idempotent` | List and filter issues by project, status, priority, assignee, label, or update timestamp. |
-| `issue_get`              | `readOnly`, `idempotent` | Retrieve full issue details, description, and comments.                                    |
-| `issue_create`           | mutable                  | Create a new issue in a project or Triage.                                                 |
-| `issue_update`           | mutable, `destructive`   | Update, replace, or clear issue fields, assignments, labels, and work structure.           |
-| `issue_comment`          | mutable                  | Add a comment to an issue.                                                                 |
-| `issue_comments`         | `readOnly`, `idempotent` | Read an issue's comment thread oldest first.                                               |
-| `issue_events`           | `readOnly`, `idempotent` | Retrieve chronological lifecycle and audit events for an issue.                            |
-| `labels_list`            | `readOnly`, `idempotent` | List all configured labels in the workspace.                                               |
-| `label_create`           | mutable                  | Create a new issue label.                                                                  |
-| `work_item_types_list`   | `readOnly`, `idempotent` | List active work item types before assigning a type to an issue.                           |
-| `workflow_states_list`   | `readOnly`, `idempotent` | List active workflow states before assigning a state to an issue.                          |
-| `milestones_list`        | `readOnly`, `idempotent` | List a project's milestones, optionally filtered by status.                                |
-| `phases_list`            | `readOnly`, `idempotent` | List project phases (milestones), optionally filtered by project and status.               |
-| `phase_get`              | `readOnly`, `idempotent` | Retrieve one project phase by ID.                                                          |
-| `cycles_list`            | `readOnly`, `idempotent` | List cycles, optionally filtered by project and status.                                    |
-| `cycle_get`              | `readOnly`, `idempotent` | Retrieve one cycle with progress and throughput.                                           |
-| `task_lists_list`        | `readOnly`, `idempotent` | List task lists for one project with progress.                                             |
-| `time_entries_list`      | `readOnly`, `idempotent` | List time entries by user, project, issue, window, or approval.                            |
-| `time_summary`           | `readOnly`, `idempotent` | Summarize logged time grouped by project, user, issue, or day.                             |
-| `report_work`            | `readOnly`, `idempotent` | Read the work report for a window.                                                         |
-| `report_health`          | `readOnly`, `idempotent` | Read the project health report.                                                            |
-| `report_time`            | `readOnly`, `idempotent` | Read the time report grouped by project, user, or issue.                                   |
-| `report_budget_variance` | `readOnly`, `idempotent` | Read the budget variance report for a window.                                              |
-| `report_workload`        | `readOnly`, `idempotent` | Read the workload report for a window.                                                     |
-| `templates_list`         | `readOnly`, `idempotent` | List project templates available for new projects.                                         |
-| `template_get`           | `readOnly`, `idempotent` | Retrieve one project template by ID.                                                       |
-| `custom_modules_list`    | `readOnly`, `idempotent` | List custom modules configured in the workspace.                                           |
-| `custom_records_list`    | `readOnly`, `idempotent` | List records in one custom module with optional filters.                                   |
-| `custom_record_get`      | `readOnly`, `idempotent` | Retrieve one custom module record by module and record ID.                                 |
-| `activity_list`          | `readOnly`, `idempotent` | List recent project activity with cursor pagination.                                       |
-| `wiki_page_get`          | `readOnly`, `idempotent` | Retrieve one wiki page by project and slug or ID.                                          |
-| `time_entry_create`      | mutable                  | Log a time entry for a project. Requires `projects:write`.                                 |
+| Tool                          | Annotations              | Purpose                                                                                    |
+| ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| `development_session_start`   | mutable                  | Create or resume an attributed harness session.                                            |
+| `development_context`         | `readOnly`, `idempotent` | Retrieve bounded issue, plan, phase, task, execution, and development-link context.        |
+| `development_policy_get`      | `readOnly`, `idempotent` | Read project-level development tracking defaults and opt-in behavior.                      |
+| `development_policy_update`   | mutable                  | Update project-level development tracking policy.                                          |
+| `implementation_plan_get`     | `readOnly`, `idempotent` | Read an issue-owned plan, optionally including its full body.                              |
+| `implementation_plan_upsert`  | mutable                  | Create or revise an issue plan and optionally pin its revision to a run.                   |
+| `implementation_plan_history` | `readOnly`, `idempotent` | Read the revision history for an issue-owned plan.                                         |
+| `implementation_tasks_list`   | `readOnly`, `idempotent` | List durable issue tasks with the selected run's latest attempt when run-scoped.           |
+| `implementation_tasks_create` | mutable                  | Create durable issue work, optionally starting an attempt on a run.                        |
+| `implementation_tasks_sync`   | mutable                  | Apply a policy-enabled harness-native task snapshot with revision and authority checks.    |
+| `workspace_get`               | `readOnly`, `idempotent` | Retrieve tenant details and projects with open-issue counts.                               |
+| `projects_list`               | `readOnly`, `idempotent` | List and filter projects by status, lead, query, or archive status.                        |
+| `project_get`                 | `readOnly`, `idempotent` | Retrieve details for a project by ID or key.                                               |
+| `project_create`              | mutable                  | Create a new project.                                                                      |
+| `project_update`              | mutable, `destructive`   | Update or clear project metadata, status, health, dates, lead, or defaults.                |
+| `issues_list`                 | `readOnly`, `idempotent` | List and filter issues by project, status, priority, assignee, label, or update timestamp. |
+| `issue_get`                   | `readOnly`, `idempotent` | Retrieve full issue details, description, and comments.                                    |
+| `issue_create`                | mutable                  | Create a new issue in a project or Triage.                                                 |
+| `issue_update`                | mutable, `destructive`   | Update, replace, or clear issue fields, assignments, labels, and work structure.           |
+| `issue_comment`               | mutable                  | Add a comment to an issue.                                                                 |
+| `issue_comments`              | `readOnly`, `idempotent` | Read an issue's comment thread oldest first.                                               |
+| `issue_events`                | `readOnly`, `idempotent` | Retrieve chronological lifecycle and audit events for an issue.                            |
+| `labels_list`                 | `readOnly`, `idempotent` | List all configured labels in the workspace.                                               |
+| `label_create`                | mutable                  | Create a new issue label.                                                                  |
+| `work_item_types_list`        | `readOnly`, `idempotent` | List active work item types before assigning a type to an issue.                           |
+| `workflow_states_list`        | `readOnly`, `idempotent` | List active workflow states before assigning a state to an issue.                          |
+| `milestones_list`             | `readOnly`, `idempotent` | List a project's milestones, optionally filtered by status.                                |
+| `phases_list`                 | `readOnly`, `idempotent` | List project phases (milestones), optionally filtered by project and status.               |
+| `phase_get`                   | `readOnly`, `idempotent` | Retrieve one project phase by ID.                                                          |
+| `cycles_list`                 | `readOnly`, `idempotent` | List cycles, optionally filtered by project and status.                                    |
+| `cycle_get`                   | `readOnly`, `idempotent` | Retrieve one cycle with progress and throughput.                                           |
+| `task_lists_list`             | `readOnly`, `idempotent` | List task lists for one project with progress.                                             |
+| `time_entries_list`           | `readOnly`, `idempotent` | List time entries by user, project, issue, window, or approval.                            |
+| `time_summary`                | `readOnly`, `idempotent` | Summarize logged time grouped by project, user, issue, or day.                             |
+| `report_work`                 | `readOnly`, `idempotent` | Read the work report for a window.                                                         |
+| `report_health`               | `readOnly`, `idempotent` | Read the project health report.                                                            |
+| `report_time`                 | `readOnly`, `idempotent` | Read the time report grouped by project, user, or issue.                                   |
+| `report_budget_variance`      | `readOnly`, `idempotent` | Read the budget variance report for a window.                                              |
+| `report_workload`             | `readOnly`, `idempotent` | Read the workload report for a window.                                                     |
+| `templates_list`              | `readOnly`, `idempotent` | List project templates available for new projects.                                         |
+| `template_get`                | `readOnly`, `idempotent` | Retrieve one project template by ID.                                                       |
+| `custom_modules_list`         | `readOnly`, `idempotent` | List custom modules configured in the workspace.                                           |
+| `custom_records_list`         | `readOnly`, `idempotent` | List records in one custom module with optional filters.                                   |
+| `custom_record_get`           | `readOnly`, `idempotent` | Retrieve one custom module record by module and record ID.                                 |
+| `activity_list`               | `readOnly`, `idempotent` | List recent project activity with cursor pagination.                                       |
+| `wiki_page_get`               | `readOnly`, `idempotent` | Retrieve one wiki page by project and slug or ID.                                          |
+| `time_entry_create`           | mutable                  | Log a time entry for a project. Requires `projects:write`.                                 |
 
 The update tools are intentionally not annotated as idempotent: the Projects API advances `updatedAt` on each update call, and update inputs can clear or replace existing values. The conservative annotations prevent clients from treating those writes as safely repeatable or additive-only.
 
