@@ -19,6 +19,11 @@ import {
   type WikiPageRow,
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
+import { writeIssuePlan } from './wiki.plan.repository.js'
+import type {
+  CreateImplementationPlanInput,
+  ImplementationPlan,
+} from '@876/projects/contracts'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -37,6 +42,87 @@ export type PaginatedWikiRevisions = {
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
+}
+
+export async function writeImplementationPlan(
+  organizationId: string,
+  projectId: string,
+  issueId: string,
+  slug: string,
+  body: CreateImplementationPlanInput
+): Promise<ServiceResult<ImplementationPlan>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const result = await writeIssuePlan({
+    ...body,
+    status: body.status ?? 'active',
+    tenantId: tenant.id,
+    projectId,
+    issueId,
+    slug,
+    timestamp: now(),
+  })
+  if (!result)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'The plan run must be mutable and belong to the same issue.',
+      }),
+    }
+  const { page, revision, revisionCount } = result
+  return {
+    data: {
+      object: 'projects.implementation-plan',
+      id: page.id,
+      tenantId: page.tenantId,
+      projectId: page.projectId,
+      issueId,
+      runId: body.runId ?? null,
+      revisionId: revision.id,
+      status: body.status ?? 'active',
+      sourceRef: revision.planSourceRef,
+      createdByUserId: revision.authorUserId,
+      createdByExecutionId: revision.authorExecutionId,
+      title: revision.title,
+      summary: revision.planSummary,
+      bodyMarkdown: revision.body,
+      revisionCount,
+      createdAt: Number(page.createdAt),
+      updatedAt: Number(revision.createdAt),
+    },
+    error: null,
+  }
+}
+
+export async function retrievePlanSnapshot(
+  organizationId: string,
+  projectId: string,
+  pageId: string,
+  revisionId: string
+) {
+  const page = await retrievePage(organizationId, projectId, pageId)
+  if (page.error !== null) return page
+  const revision = await repository.retrieveRevision(pageId, revisionId)
+  if (!revision)
+    return { data: null, error: getError('projects/wiki-revision-not-found') }
+  return {
+    data: {
+      page: {
+        ...page.data,
+        title: revision.title,
+        body: revision.body,
+        implementationPlanStatus: revision.planStatus ?? 'active',
+        implementationPlanSummary: revision.planSummary ?? null,
+        implementationPlanSourceRef: revision.planSourceRef ?? null,
+        revisionCount: revision.planRevisionNumber ?? 1,
+        updatedAt: Number(revision.createdAt),
+      },
+      revision: serializeWikiRevision(revision),
+    },
+    error: null,
+  }
 }
 
 async function resolveProject(tenantId: string, projectIdOrKey: string) {

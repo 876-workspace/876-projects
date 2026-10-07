@@ -8,6 +8,7 @@ import {
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import * as wiki from '../wiki/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
@@ -15,6 +16,35 @@ import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
 import { resolveCompletionBlockers } from './delivery.completion.js'
 export type { CompletionBlocker } from '@876/projects/contracts'
+
+async function validateRunPlanPin(
+  organizationId: string,
+  projectId: string,
+  issueId: string,
+  pageId: string | null | undefined,
+  revisionId: string | null | undefined
+) {
+  if (!pageId && !revisionId) return null
+  if (!pageId || !revisionId)
+    return getError('projects/invalid-request', {
+      description: 'Plan page and revision must be supplied together.',
+    })
+  const snapshot = await wiki.retrievePlanSnapshot(
+    organizationId,
+    projectId,
+    pageId,
+    revisionId
+  )
+  if (snapshot.error !== null) return snapshot.error
+  if (
+    snapshot.data.page.issueId !== issueId ||
+    snapshot.data.page.kind !== 'implementation-plan'
+  )
+    return getError('projects/invalid-request', {
+      description: 'The pinned plan must belong to the run issue.',
+    })
+  return null
+}
 import type {
   CreateCriterionBody,
   CreateRepositoryBody,
@@ -379,6 +409,14 @@ export async function createRun(
     issue.projectId
   )
   if (sessionError !== null) return { data: null, error: sessionError }
+  const pinError = await validateRunPlanPin(
+    organizationId,
+    issue.projectId,
+    issue.id,
+    body.planPageId,
+    body.planRevisionId
+  )
+  if (pinError !== null) return { data: null, error: pinError }
   const row = await repository.createNumberedRun({
     id: generateId('implementationRun'),
     tenantId: resolved.data.id,
@@ -464,6 +502,18 @@ export async function updateRun(
     run.data.projectId
   )
   if (sessionError !== null) return { data: null, error: sessionError }
+  if (body.planPageId !== undefined || body.planRevisionId !== undefined) {
+    const pinError = await validateRunPlanPin(
+      organizationId,
+      run.data.projectId,
+      run.data.issueId,
+      body.planPageId !== undefined ? body.planPageId : run.data.planPageId,
+      body.planRevisionId !== undefined
+        ? body.planRevisionId
+        : run.data.planRevisionId
+    )
+    if (pinError !== null) return { data: null, error: pinError }
+  }
   const row = await repository.updateRun(
     resolved.data.id,
     run.data.id,

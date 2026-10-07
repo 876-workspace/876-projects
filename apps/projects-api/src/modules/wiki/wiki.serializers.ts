@@ -19,6 +19,10 @@ export type WikiPageRow = {
 }
 
 export type WikiRevisionRow = {
+  planRevisionNumber?: number | null
+  planStatus?: string | null
+  planSummary?: string | null
+  planSourceRef?: string | null
   id: string
   tenantId: string
   pageId: string

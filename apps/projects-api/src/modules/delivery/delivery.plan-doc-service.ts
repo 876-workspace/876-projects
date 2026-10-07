@@ -4,16 +4,10 @@ import type {
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import * as wiki from '../wiki/index.js'
 import * as executionService from './delivery.execution-service.js'
-import * as repository from './delivery.repository.js'
-import {
-  assertRunMutable,
-  resolveEnabledTenant,
-  resolveRun,
-} from './delivery.service.js'
+import { resolveEnabledTenant, resolveRun } from './delivery.service.js'
 import type {
   PlanHistoryQuery,
   PlanQuery,
@@ -25,6 +19,7 @@ const PLAN_KIND = 'implementation-plan'
 function activePage(pages: wiki.SerializedWikiPage[]) {
   return (
     pages.find((page) => page.implementationPlanStatus === 'active') ??
+    pages.find((page) => page.implementationPlanStatus === 'completed') ??
     pages.find((page) => page.implementationPlanStatus === null) ??
     null
   )
@@ -78,9 +73,9 @@ function serializePlan(
     sourceRef: page.implementationPlanSourceRef,
     createdByUserId: latest?.authorUserId ?? null,
     createdByExecutionId: latest?.authorExecutionId ?? null,
-    title: page.title,
+    title: latest?.title ?? page.title,
     summary: page.implementationPlanSummary,
-    bodyMarkdown: options.includeBody ? page.body : null,
+    bodyMarkdown: options.includeBody ? (latest?.body ?? page.body) : null,
     revisionCount: page.revisionCount,
     createdAt: page.createdAt,
     updatedAt: page.updatedAt,
@@ -145,35 +140,6 @@ async function validatePlanAuthor(
   return null
 }
 
-async function pinPlanToRun(
-  tenantId: string,
-  issueId: string,
-  runId: string,
-  pageId: string,
-  revisionId: string
-) {
-  const run = await resolveRun(tenantId, runId)
-  if (run.error !== null) return run.error
-  if (run.data.issueId !== issueId)
-    return getError('projects/invalid-request', {
-      description:
-        'The run and implementation plan must belong to the same issue.',
-    })
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return immutable
-  const updated = await repository.updateRun(
-    tenantId,
-    run.data.id,
-    run.data.status,
-    {
-      planPageId: pageId,
-      planRevisionId: revisionId,
-      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-    }
-  )
-  return updated ? null : getError('projects/invalid-run-transition')
-}
-
 export async function getIssuePlan(
   organizationId: string,
   issueRef: string,
@@ -201,101 +167,13 @@ export async function upsertIssuePlan(
   )
   if (authorError !== null) return { data: null, error: authorError }
 
-  const listed = await listIssuePlanPages(
+  return wiki.writeImplementationPlan(
     organizationId,
     issue.projectId,
-    issue.id
+    issue.id,
+    `implementation-plan-${issue.identifier.toLowerCase()}`,
+    body
   )
-  if (listed.error !== null) return { data: null, error: listed.error }
-  const pages = listed.data
-  const current = activePage(pages) ?? pages[0] ?? null
-  const status = body.status ?? 'active'
-  const otherActivePages = pages.filter(
-    (page) =>
-      page.id !== current?.id && page.implementationPlanStatus === 'active'
-  )
-  for (const page of otherActivePages) {
-    const superseded = await wiki.updatePage(
-      organizationId,
-      issue.projectId,
-      page.id,
-      { implementationPlanStatus: 'superseded' }
-    )
-    if (superseded.error !== null)
-      return { data: null, error: superseded.error }
-  }
-
-  let page: wiki.SerializedWikiPage
-  if (current) {
-    const updated = await wiki.updatePage(
-      organizationId,
-      issue.projectId,
-      current.id,
-      {
-        ...(body.title !== undefined ? { title: body.title } : {}),
-        ...(current.body !== body.bodyMarkdown
-          ? { body: body.bodyMarkdown }
-          : {}),
-        implementationRunId: null,
-        implementationPlanStatus: status,
-        ...(body.sourceRef !== undefined
-          ? { implementationPlanSourceRef: body.sourceRef }
-          : {}),
-        ...(body.summary !== undefined
-          ? { implementationPlanSummary: body.summary }
-          : {}),
-        ...(body.createdByUserId ? { authorUserId: body.createdByUserId } : {}),
-        ...(body.createdByExecutionId
-          ? { authorExecutionId: body.createdByExecutionId }
-          : {}),
-      }
-    )
-    if (updated.error !== null) return { data: null, error: updated.error }
-    page = updated.data
-  } else {
-    const created = await wiki.createPage(organizationId, issue.projectId, {
-      title: body.title ?? 'Implementation plan',
-      body: body.bodyMarkdown,
-      slug: `implementation-plan-${issue.identifier.toLowerCase()}`,
-      issueId: issue.id,
-      implementationRunId: null,
-      kind: PLAN_KIND,
-      implementationPlanStatus: status,
-      implementationPlanSourceRef: body.sourceRef ?? null,
-      implementationPlanSummary: body.summary ?? null,
-      ...(body.createdByUserId ? { authorUserId: body.createdByUserId } : {}),
-      ...(body.createdByExecutionId
-        ? { authorExecutionId: body.createdByExecutionId }
-        : {}),
-    })
-    if (created.error !== null) return { data: null, error: created.error }
-    page = created.data
-  }
-
-  const revisions = await revisionsForPage(
-    organizationId,
-    issue.projectId,
-    page.id
-  )
-  if (revisions.error !== null) return { data: null, error: revisions.error }
-  const latest = revisions.data.items[0] ?? null
-  if (body.runId && latest) {
-    const pinError = await pinPlanToRun(
-      tenant.data.id,
-      issue.id,
-      body.runId,
-      page.id,
-      latest.id
-    )
-    if (pinError !== null) return { data: null, error: pinError }
-  }
-  return {
-    data: serializePlan(page, issue.id, latest, {
-      includeBody: true,
-      runId: body.runId,
-    }),
-    error: null,
-  }
 }
 
 export async function listIssuePlanHistory(
@@ -351,6 +229,26 @@ export async function getPlan(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
+  if (run.data.planPageId && run.data.planRevisionId) {
+    const snapshot = await wiki.retrievePlanSnapshot(
+      organizationId,
+      run.data.projectId,
+      run.data.planPageId,
+      run.data.planRevisionId
+    )
+    if (snapshot.error !== null) return { data: null, error: snapshot.error }
+    if (snapshot.data.page.issueId !== run.data.issueId)
+      return { data: null, error: getError('projects/invalid-request') }
+    return {
+      data: serializePlan(
+        snapshot.data.page,
+        run.data.issueId,
+        snapshot.data.revision,
+        { includeBody: query.include_body ?? false, runId }
+      ),
+      error: null,
+    }
+  }
   return resolvePlan(organizationId, run.data.issueId, query, run.data.id)
 }
 
@@ -378,5 +276,27 @@ export async function listPlanHistory(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
+  if (run.data.planPageId && run.data.planRevisionId) {
+    const plan = await getPlan(organizationId, runId, { include_body: true })
+    if (plan.error !== null) return plan
+    // Run history is deliberately the pinned snapshot. Issue history exposes
+    // all revisions; later issue revisions cannot change this run's history.
+    return {
+      data: [
+        {
+          object: 'projects.implementation-plan-revision',
+          id: plan.data.revisionId!,
+          planId: plan.data.id,
+          version: plan.data.revisionCount,
+          title: plan.data.title,
+          bodyMarkdown: plan.data.bodyMarkdown!,
+          createdByUserId: plan.data.createdByUserId,
+          createdByExecutionId: plan.data.createdByExecutionId,
+          createdAt: plan.data.updatedAt,
+        },
+      ],
+      error: null,
+    }
+  }
   return listIssuePlanHistory(organizationId, run.data.issueId, query)
 }

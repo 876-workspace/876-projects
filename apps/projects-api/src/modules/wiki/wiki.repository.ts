@@ -159,7 +159,26 @@ export async function createRevision(params: {
   authorExecutionId?: string | null
   createdAt: bigint
 }): Promise<WikiRevisionRow> {
-  const row = await prisma.wikiRevision.create({ data: params })
+  const row = await prisma.$transaction(async (tx) => {
+    const page = await tx.wikiPage.findUnique({ where: { id: params.pageId } })
+    const plan = page?.kind === 'implementation-plan'
+    return tx.wikiRevision.create({
+      data: {
+        ...params,
+        ...(plan
+          ? {
+              planRevisionNumber:
+                (await tx.wikiRevision.count({
+                  where: { pageId: params.pageId },
+                })) + 1,
+              planStatus: page.implementationPlanStatus,
+              planSummary: page.implementationPlanSummary,
+              planSourceRef: page.implementationPlanSourceRef,
+            }
+          : {}),
+      },
+    })
+  })
   return row as WikiRevisionRow
 }
 
@@ -168,7 +187,11 @@ export async function latestRevision(
 ): Promise<WikiRevisionRow | null> {
   const row = await prisma.wikiRevision.findFirst({
     where: { pageId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [
+      { planRevisionNumber: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
   })
   return (row ?? null) as WikiRevisionRow | null
 }
@@ -186,7 +209,11 @@ export async function listRevisions(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [
+      { planRevisionNumber: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
   })
   return rows as WikiRevisionRow[]
 }
