@@ -1,6 +1,10 @@
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  nowUnixSeconds,
+  nullableToDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -127,6 +131,20 @@ export async function createStep(
   if (attribution !== null) return { data: null, error: attribution }
   const timestamp = now()
   const existing = await repository.listStepsByRun(tenantId, run.data.id)
+  if (body.sourceRef) {
+    const bySourceRef = await repository.retrieveStepBySourceRef(
+      tenantId,
+      body.sourceRef
+    )
+    if (bySourceRef) {
+      if (bySourceRef.runId !== run.data.id)
+        return {
+          data: null,
+          error: getError('projects/step-source-conflict'),
+        }
+      return { data: serializeImplementationStep(bySourceRef), error: null }
+    }
+  }
   const row = await repository.createStep({
     id: generateId('implementationStep'),
     tenantId,
@@ -135,7 +153,12 @@ export async function createStep(
     title: body.title,
     descriptionMarkdown: body.descriptionMarkdown ?? '',
     status: body.status ?? 'planned',
+    kind: body.kind ?? null,
+    goalMarkdown: body.goalMarkdown ?? null,
+    completionCriteria: body.completionCriteria ?? null,
+    sourceRef: body.sourceRef ?? null,
     position: body.position ?? existing.length,
+    startedAt: nullableToDbUnixSeconds(body.startedAt),
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -200,7 +223,21 @@ export async function updateStep(
       ? { descriptionMarkdown: body.descriptionMarkdown }
       : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
+    ...(body.kind !== undefined ? { kind: body.kind } : {}),
+    ...(body.goalMarkdown !== undefined
+      ? { goalMarkdown: body.goalMarkdown }
+      : {}),
+    ...(body.completionCriteria !== undefined
+      ? { completionCriteria: body.completionCriteria }
+      : {}),
+    ...(body.sourceRef !== undefined ? { sourceRef: body.sourceRef } : {}),
     ...(body.position !== undefined ? { position: body.position } : {}),
+    ...(body.startedAt !== undefined
+      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+      : {}),
+    ...(body.finishedAt !== undefined
+      ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
+      : {}),
     updatedAt: now(),
   })
   if (body.status !== undefined && body.status !== existing.status)

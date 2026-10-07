@@ -8,6 +8,7 @@ import {
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
@@ -372,6 +373,12 @@ export async function createRun(
       }
   }
   const timestamp = now()
+  const sessionError = await resolveTenantSession(
+    resolved.data.id,
+    body.harnessSessionId,
+    issue.projectId
+  )
+  if (sessionError !== null) return { data: null, error: sessionError }
   const row = await repository.createNumberedRun({
     id: generateId('implementationRun'),
     tenantId: resolved.data.id,
@@ -384,6 +391,13 @@ export async function createRun(
     targets: body.targets ?? [],
     sourceRef: body.sourceRef ?? null,
     createdByUserId: body.createdByUserId ?? null,
+    planPageId: body.planPageId ?? null,
+    planRevisionId: body.planRevisionId ?? null,
+    harnessSessionId: body.harnessSessionId ?? null,
+    executionPattern: body.executionPattern ?? null,
+    baseRevision: body.baseRevision ?? null,
+    outcome: body.outcome ?? null,
+    completionSummary: body.completionSummary ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -444,6 +458,12 @@ export async function updateRun(
     body.agentExecutionId
   )
   if (attribution !== null) return { data: null, error: attribution }
+  const sessionError = await resolveTenantSession(
+    resolved.data.id,
+    body.harnessSessionId,
+    run.data.projectId
+  )
+  if (sessionError !== null) return { data: null, error: sessionError }
   const row = await repository.updateRun(
     resolved.data.id,
     run.data.id,
@@ -462,6 +482,23 @@ export async function updateRun(
         : {}),
       ...(body.completedAt !== undefined
         ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
+        : {}),
+      ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
+      ...(body.planRevisionId !== undefined
+        ? { planRevisionId: body.planRevisionId }
+        : {}),
+      ...(body.harnessSessionId !== undefined
+        ? { harnessSessionId: body.harnessSessionId }
+        : {}),
+      ...(body.executionPattern !== undefined
+        ? { executionPattern: body.executionPattern }
+        : {}),
+      ...(body.baseRevision !== undefined
+        ? { baseRevision: body.baseRevision }
+        : {}),
+      ...(body.outcome !== undefined ? { outcome: body.outcome } : {}),
+      ...(body.completionSummary !== undefined
+        ? { completionSummary: body.completionSummary }
         : {}),
       updatedAt: now(),
     }

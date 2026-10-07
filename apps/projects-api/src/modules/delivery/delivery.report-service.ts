@@ -112,6 +112,8 @@ export function buildLegacyBackfillReport(
     summary: execution.reportSummary ?? '',
     bodyMarkdown: execution.reportMarkdown,
     sourceRef: legacyBackfillSourceRef(execution.id),
+    artifactType: null,
+    artifactMetadata: null,
     supersedesReportId: null,
     submittedAt: timestamp,
     finalizedAt: timestamp,
@@ -144,6 +146,9 @@ function sameSubmission(
     (row.status === body.status ||
       (row.status === 'superseded' && body.status === 'final')) &&
     row.outcome === (body.outcome ?? null) &&
+    row.artifactType === (body.artifactType ?? null) &&
+    JSON.stringify(row.artifactMetadata) ===
+      JSON.stringify(body.artifactMetadata ?? null) &&
     row.supersedesReportId === (body.supersedesReportId ?? null)
   )
 }
@@ -206,6 +211,8 @@ export async function createExecutionReport(
         status: body.status,
         outcome: body.outcome ?? null,
         sourceRef: body.sourceRef ?? null,
+        artifactType: body.artifactType ?? null,
+        artifactMetadata: body.artifactMetadata ?? null,
         supersedesReportId: body.supersedesReportId ?? null,
         submittedAt: timestamp,
         finalizedAt: body.status === 'final' ? timestamp : null,

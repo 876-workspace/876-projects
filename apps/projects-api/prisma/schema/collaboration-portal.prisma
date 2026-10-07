@@ -78,6 +78,9 @@ model WikiPage {
   issueId      String? @map("issue_id")
   implementationRunId String? @map("implementation_run_id")
   kind         String?
+  implementationPlanStatus String? @map("implementation_plan_status")
+  implementationPlanSourceRef String? @map("implementation_plan_source_ref")
+  implementationPlanSummary String? @map("implementation_plan_summary")
   deletedAt    BigInt? @map("deleted_at")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
@@ -90,6 +93,7 @@ model WikiPage {
 
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
+  @@index([tenantId, issueId, kind, implementationPlanStatus])
   @@map("projects_wiki_pages")
 }
 
@@ -100,6 +104,7 @@ model WikiRevision {
   title        String
   body         String
   authorUserId String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
   createdAt    BigInt  @map("created_at")
 
   tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

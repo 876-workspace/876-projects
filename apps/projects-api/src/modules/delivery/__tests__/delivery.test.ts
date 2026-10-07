@@ -1,77 +1,85 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenantsMod, projectsMod, issuesMod, repository, eventWrite } =
-  vi.hoisted(() => ({
-    tenantsMod: { resolveTenant: vi.fn() },
-    projectsMod: { resolveProject: vi.fn() },
-    issuesMod: { retrieve: vi.fn() },
-    repository: {
-      getModuleState: vi.fn(),
-      saveModuleState: vi.fn(),
-      retrieveRunBySourceRef: vi.fn(),
-      createNumberedRun: vi.fn(),
-      retrieveRun: vi.fn(),
-      updateRun: vi.fn(),
-      withRunCompletionWrite: vi.fn(),
-      completeLockedRun: vi.fn(),
-      withExecutionAcceptanceWrite: vi.fn(),
-      acceptLockedExecution: vi.fn(),
-      acceptanceActor: vi.fn(),
-      listChecksByRun: vi.fn(),
-      listCriteriaByIssue: vi.fn(),
-      retrieveStep: vi.fn(),
-      retrieveBrief: vi.fn(),
-      updateBrief: vi.fn(),
-      retrieveDecision: vi.fn(),
-      updateDecision: vi.fn(),
-      listDependenciesByRun: vi.fn(),
-      createDependency: vi.fn(),
-      retrieveExecution: vi.fn(),
-      retrieveExecutionBySourceRef: vi.fn(),
-      createExecution: vi.fn(),
-      updateExecutionIfStatus: vi.fn(),
-    },
-    eventWrite: {
-      emitDeliveryEvent: vi.fn(),
-      resolveEventActor: vi.fn(
-        (input: {
-          acceptedByUserId?: string | null
-          acceptedByExecutionId?: string | null
-          agentExecutionId?: string | null
-        }) => {
-          if (input.acceptedByUserId)
-            return {
-              actorType: 'user',
-              actorUserId: input.acceptedByUserId,
-              actorExecutionId: null,
-            }
-          if (input.acceptedByExecutionId)
-            return {
-              actorType: 'execution',
-              actorUserId: null,
-              actorExecutionId: input.acceptedByExecutionId,
-            }
-          if (input.agentExecutionId)
-            return {
-              actorType: 'execution',
-              actorUserId: null,
-              actorExecutionId: input.agentExecutionId,
-            }
+const {
+  tenantsMod,
+  projectsMod,
+  issuesMod,
+  repository,
+  eventWrite,
+  sessionsMod,
+} = vi.hoisted(() => ({
+  tenantsMod: { resolveTenant: vi.fn() },
+  projectsMod: { resolveProject: vi.fn() },
+  issuesMod: { retrieve: vi.fn() },
+  sessionsMod: { resolveTenantSession: vi.fn() },
+  repository: {
+    getModuleState: vi.fn(),
+    saveModuleState: vi.fn(),
+    retrieveRunBySourceRef: vi.fn(),
+    createNumberedRun: vi.fn(),
+    retrieveRun: vi.fn(),
+    updateRun: vi.fn(),
+    withRunCompletionWrite: vi.fn(),
+    completeLockedRun: vi.fn(),
+    withExecutionAcceptanceWrite: vi.fn(),
+    acceptLockedExecution: vi.fn(),
+    acceptanceActor: vi.fn(),
+    listChecksByRun: vi.fn(),
+    listCriteriaByIssue: vi.fn(),
+    retrieveStep: vi.fn(),
+    retrieveBrief: vi.fn(),
+    updateBrief: vi.fn(),
+    retrieveDecision: vi.fn(),
+    updateDecision: vi.fn(),
+    listDependenciesByRun: vi.fn(),
+    createDependency: vi.fn(),
+    retrieveExecution: vi.fn(),
+    retrieveExecutionBySourceRef: vi.fn(),
+    createExecution: vi.fn(),
+    updateExecutionIfStatus: vi.fn(),
+  },
+  eventWrite: {
+    emitDeliveryEvent: vi.fn(),
+    resolveEventActor: vi.fn(
+      (input: {
+        acceptedByUserId?: string | null
+        acceptedByExecutionId?: string | null
+        agentExecutionId?: string | null
+      }) => {
+        if (input.acceptedByUserId)
           return {
-            actorType: 'system',
-            actorUserId: null,
+            actorType: 'user',
+            actorUserId: input.acceptedByUserId,
             actorExecutionId: null,
           }
+        if (input.acceptedByExecutionId)
+          return {
+            actorType: 'execution',
+            actorUserId: null,
+            actorExecutionId: input.acceptedByExecutionId,
+          }
+        if (input.agentExecutionId)
+          return {
+            actorType: 'execution',
+            actorUserId: null,
+            actorExecutionId: input.agentExecutionId,
+          }
+        return {
+          actorType: 'system',
+          actorUserId: null,
+          actorExecutionId: null,
         }
-      ),
-    },
-  }))
+      }
+    ),
+  },
+}))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
+vi.mock('../../harness-sessions/index.js', () => sessionsMod)
 
 const service = await import('../delivery.service.js')
 const planService = await import('../delivery.plan-service.js')
@@ -188,6 +196,7 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     briefId: null,
     parentExecutionId: null,
     sourceRef: null,
+    harnessSessionId: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
     role: 'implementer',
@@ -224,6 +233,7 @@ beforeEach(() => {
   repository.getModuleState.mockResolvedValue(null)
   repository.retrieveRunBySourceRef.mockResolvedValue(null)
   repository.retrieveExecutionBySourceRef.mockResolvedValue(null)
+  sessionsMod.resolveTenantSession.mockResolvedValue(null)
   repository.withExecutionAcceptanceWrite.mockImplementation(
     async (_tenant, _run, _execution, operation) =>
       operation({
@@ -867,6 +877,36 @@ describe('executions', () => {
     })
     expect(result.error).toBeNull()
     expect(result.data?.id).toBe('agex_9')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('rejects a repeated sourceRef from a different session', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(
+      executionRow({ id: 'agex_9', sourceRef: 'worker:1' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      sourceRef: 'worker:1',
+      harnessSessionId: 'hses_1',
+    })
+    expect(result.error?.code).toBe('projects/execution-source-conflict')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unknown harness session on create', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    sessionsMod.resolveTenantSession.mockResolvedValueOnce({
+      code: 'projects/execution-session-invalid',
+      message: 'Unknown harness session.',
+    })
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      harnessSessionId: 'hses_missing',
+    })
+    expect(result.error?.code).toBe('projects/execution-session-invalid')
     expect(repository.createExecution).not.toHaveBeenCalled()
   })
 

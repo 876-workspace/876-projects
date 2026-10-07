@@ -12,6 +12,7 @@ import type {
   CustomModule,
   CustomRecord,
   Cycle,
+  HarnessSession,
   HealthReport,
   ImplementationBrief,
   ImplementationBriefList,
@@ -613,8 +614,18 @@ export function formatRepositoryList(list: RepositoryList): string {
   return list.data.map(formatRepository).join('\n')
 }
 
+export function formatHarnessSession(session: HarnessSession): string {
+  const harness = session.harnessKey ?? 'unknown-harness'
+  const model = session.harnessVersion ?? 'unknown-version'
+  return `${session.id} [${session.status}] ${harness}@${model}`
+}
+
 export function formatImplementationRun(run: ImplementationRun): string {
-  return `#${run.number} ${run.title} [${run.status}] (${run.strategy}) (ID: ${run.id})`
+  const pattern = run.executionPattern ? `, ${run.executionPattern}` : ''
+  const session = run.harnessSessionId
+    ? `, session ${run.harnessSessionId}`
+    : ''
+  return `#${run.number} ${run.title} [${run.status}] (${run.strategy}${pattern}${session}) (ID: ${run.id})`
 }
 
 export function formatImplementationRunList(

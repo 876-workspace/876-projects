@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import {
+  activeDeliveryWorkSchema,
+  agentExecutionReportSchema,
+  implementationPlanSchema,
+  implementationRunSchema,
+  implementationStepSchema,
+} from './contracts'
+
+describe('development execution compatibility', () => {
+  it('accepts legacy Delivery runs and defaults additive development fields', () => {
+    const run = implementationRunSchema.parse({
+      object: 'projects.implementation-run',
+      id: 'imprun_1',
+      tenantId: 'ten_1',
+      issueId: 'iss_1',
+      projectId: 'prj_1',
+      number: 1,
+      title: 'Legacy run',
+      status: 'implementing',
+      strategy: 'direct',
+      baseBranch: 'main',
+      workingBranch: null,
+      targets: [],
+      startedAt: 100,
+      completedAt: null,
+      createdByUserId: null,
+      sourceRef: null,
+      createdAt: 100,
+      updatedAt: 100,
+    })
+
+    expect(run).toMatchObject({
+      id: 'imprun_1',
+      planPageId: null,
+      planRevisionId: null,
+      harnessSessionId: null,
+      executionPattern: null,
+      baseRevision: null,
+      outcome: null,
+      completionSummary: null,
+    })
+  })
+
+  it('accepts legacy steps and reports without new phase or artifact metadata', () => {
+    const step = implementationStepSchema.parse({
+      object: 'projects.implementation-step',
+      id: 'impstp_1',
+      tenantId: 'ten_1',
+      runId: 'imprun_1',
+      key: 'implementation',
+      title: 'Implementation',
+      descriptionMarkdown: '',
+      status: 'planned',
+      position: 0,
+      createdAt: 100,
+      updatedAt: 100,
+    })
+    const report = agentExecutionReportSchema.parse({
+      object: 'projects.agent-execution-report',
+      id: 'agexrpt_1',
+      tenantId: 'ten_1',
+      executionId: 'agex_1',
+      sequence: 1,
+      kind: 'implementation',
+      status: 'final',
+      outcome: 'completed',
+      title: 'Completed',
+      summary: 'Done',
+      bodyMarkdown: 'Done.',
+      sourceRef: null,
+      supersedesReportId: null,
+      submittedAt: 100,
+      finalizedAt: 100,
+      createdAt: 100,
+      updatedAt: 100,
+    })
+
+    expect(step).toMatchObject({
+      kind: null,
+      goalMarkdown: null,
+      completionCriteria: null,
+      sourceRef: null,
+      startedAt: null,
+      finishedAt: null,
+    })
+    expect(report).toMatchObject({ artifactType: null, artifactMetadata: null })
+  })
+
+  it('defaults development-only active fields for legacy work read models', () => {
+    const work = activeDeliveryWorkSchema.parse({
+      object: 'projects.active-delivery-work',
+      issue: {
+        id: 'iss_1',
+        identifier: 'PROJ-1',
+        title: 'Legacy issue',
+        status: 'in-progress',
+        assigneeUserId: null,
+      },
+      project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
+      run: null,
+      currentStep: null,
+      orchestrator: null,
+      activeExecutions: [],
+      branch: null,
+      latestActivity: { type: null, at: 100 },
+      blocked: false,
+    })
+
+    expect(work).toMatchObject({
+      taskCounts: {
+        total: 0,
+        pending: 0,
+        inProgress: 0,
+        blocked: 0,
+        completed: 0,
+        canceled: 0,
+        skipped: 0,
+      },
+      harnessSession: null,
+      developmentLinks: [],
+    })
+  })
+
+  it('accepts issue plan responses from the run-scoped compatibility resource', () => {
+    const plan = implementationPlanSchema.parse({
+      object: 'projects.implementation-plan',
+      id: 'wpg_1',
+      tenantId: 'ten_1',
+      projectId: 'prj_1',
+      title: 'Plan',
+      bodyMarkdown: '# Plan',
+      revisionCount: 1,
+      createdAt: 100,
+      updatedAt: 100,
+    })
+
+    expect(plan).toMatchObject({
+      issueId: null,
+      runId: null,
+      revisionId: null,
+      status: 'active',
+      sourceRef: null,
+      createdByUserId: null,
+      createdByExecutionId: null,
+      summary: null,
+    })
+  })
+})

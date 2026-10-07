@@ -10,6 +10,7 @@ function subjectHref(event: DeliveryEvent) {
   if (event.subjectType === 'run') return `/delivery/runs/${event.runId}`
   const sections = {
     step: 'steps',
+    task: 'tasks',
     brief: 'briefs',
     decision: 'decisions',
     verification: 'verification',

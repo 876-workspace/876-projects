@@ -68,6 +68,7 @@ export function buildActiveWorkQuery(
         jsonb_build_object('id', e.id, 'role', e.role, 'status', e.status,
           'modelKey', e.model_key, 'rawModelIdentifier', e.raw_model_identifier,
           'harnessKey', e.harness_key, 'routeKey', e.route_key, 'startedAt', e.started_at,
+          'harnessSessionId', e.harness_session_id,
           'lastActivityAt', GREATEST(e.updated_at, COALESCE(a.occurred_at, 0)),
           'reportStatus', report.status) AS item
       FROM projects_agent_executions e
@@ -91,10 +92,16 @@ export function buildActiveWorkQuery(
       'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name),
       'run', CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object(
         'id', r.id, 'number', r.number, 'title', r.title, 'status', r.status,
-        'strategy', r.strategy, 'startedAt', r.started_at) END,
+        'strategy', r.strategy, 'startedAt', r.started_at,
+        'harnessSessionId', r.harness_session_id,
+        'executionPattern', r.execution_pattern, 'baseRevision', r.base_revision,
+        'outcome', r.outcome, 'completionSummary', r.completion_summary) END,
       'currentStep', step.item, 'orchestrator', orchestrator.item,
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
+      'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0}'::jsonb),
+      'harnessSession', session.item,
+      'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
       'latestActivity', jsonb_build_object('type', page.event_type, 'at', page.activity_at)
     ) AS item
     FROM page
@@ -119,6 +126,47 @@ export function buildActiveWorkQuery(
       FROM execution_summaries e
       WHERE e.run_id = r.id AND e.status IN ('running', 'queued')
     ) executions ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT jsonb_build_object(
+        'total', COUNT(*),
+        'pending', COUNT(*) FILTER (WHERE task_status = 'pending'),
+        'inProgress', COUNT(*) FILTER (WHERE task_status = 'in-progress'),
+        'blocked', COUNT(*) FILTER (WHERE task_status = 'blocked'),
+        'completed', COUNT(*) FILTER (WHERE task_status = 'completed'),
+        'canceled', COUNT(*) FILTER (WHERE task_status = 'canceled'),
+        'skipped', COUNT(*) FILTER (WHERE task_status = 'skipped')
+      ) AS item
+      FROM (
+        SELECT COALESCE(attempt.status, task.status) AS task_status
+        FROM projects_implementation_tasks task
+        LEFT JOIN LATERAL (
+          SELECT status FROM projects_implementation_task_attempts attempt
+          WHERE attempt.tenant_id = ${tenantId}
+            AND attempt.task_id = task.id AND attempt.run_id = r.id
+          ORDER BY attempt.created_at DESC, attempt.id DESC LIMIT 1
+        ) attempt ON TRUE
+        WHERE task.tenant_id = ${tenantId} AND task.issue_id = i.id
+      ) task_statuses
+    ) task_counts ON r.id IS NOT NULL
+    LEFT JOIN LATERAL (
+      SELECT jsonb_build_object('id', s.id, 'harnessKey', s.harness_key,
+        'status', s.status, 'lastSeenAt', s.last_seen_at) AS item
+      FROM projects_harness_sessions s
+      WHERE s.tenant_id = ${tenantId} AND s.id = r.harness_session_id
+      LIMIT 1
+    ) session ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(link.item ORDER BY link.updated_at DESC, link.id DESC) AS items
+      FROM (
+        SELECT jsonb_build_object('id', id, 'kind', kind, 'label', label,
+          'url', url, 'state', state, 'repositoryId', repository_id) AS item,
+          id, updated_at
+        FROM work_item_development_links
+        WHERE tenant_id = ${tenantId} AND work_item_id = i.id
+          AND (implementation_run_id IS NULL OR implementation_run_id = r.id)
+        ORDER BY updated_at DESC, id DESC LIMIT 20
+      ) link
+    ) development_links ON TRUE
     ORDER BY page.position
   `
 }

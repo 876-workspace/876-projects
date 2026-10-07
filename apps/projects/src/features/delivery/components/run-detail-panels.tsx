@@ -16,6 +16,7 @@ export const DELIVERY_RUN_SECTIONS = [
   'Overview',
   'Plan',
   'Steps',
+  'Tasks',
   'Orchestration',
   'Briefs',
   'Reports',
@@ -152,11 +153,30 @@ export function RunOverviewPanel({
 export function RunPlanPanel({
   detail,
 }: {
-  detail: Pick<DeliveryRunDetail, 'run'>
+  detail: Pick<DeliveryRunDetail, 'run' | 'plan'>
 }) {
-  const { run } = detail
+  const { run, plan } = detail
   return (
     <div className="space-y-4">
+      <ResultRegion
+        result={plan}
+        title="Implementation plan could not be loaded"
+      >
+        {(data) => (
+          <section className="space-y-2 rounded-lg border p-4">
+            <h3 className="font-medium">
+              {data.title}{' '}
+              <span className="text-muted-foreground text-sm">
+                · {data.status} · revision {data.revisionCount}
+              </span>
+            </h3>
+            {data.summary ? <p className="text-sm">{data.summary}</p> : null}
+            {data.bodyMarkdown ? (
+              <Markdown content={data.bodyMarkdown} />
+            ) : null}
+          </section>
+        )}
+      </ResultRegion>
       <h3 className="font-medium">Delivery targets</h3>
       {run.targets.length ? (
         <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -170,8 +190,8 @@ export function RunPlanPanel({
         <p className="text-muted-foreground text-sm">No targets recorded.</p>
       )}
       <p className="text-muted-foreground text-sm">
-        The ordered steps, briefs and recorded decisions define this run’s
-        implementation plan.
+        Phases, implementation tasks, briefs and decisions track execution under
+        this issue-owned plan.
       </p>
     </div>
   )
@@ -197,7 +217,17 @@ export function RunStepsPanel({
                       · {step.status}
                     </span>
                   </h3>
+                  {step.kind === 'phase' && step.goalMarkdown ? (
+                    <Markdown content={step.goalMarkdown} />
+                  ) : null}
                   <Markdown content={step.descriptionMarkdown} />
+                  {step.completionCriteria?.length ? (
+                    <ul className="list-disc space-y-1 pl-5 text-sm">
+                      {step.completionCriteria.map((criterion) => (
+                        <li key={criterion}>{criterion}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ol>
@@ -207,6 +237,49 @@ export function RunStepsPanel({
         }
       </ResultRegion>
     </div>
+  )
+}
+
+export function RunTasksPanel({
+  detail,
+}: {
+  detail: Pick<DeliveryRunDetail, 'tasks'>
+}) {
+  return (
+    <ResultRegion
+      result={detail.tasks}
+      title="Implementation tasks could not be loaded"
+    >
+      {(data) =>
+        data.data.length ? (
+          <ul className="space-y-3">
+            {data.data.map((task) => (
+              <li key={task.id} className="rounded-lg border p-3">
+                <div className="font-medium">
+                  {task.key ? `${task.key} · ` : ''}
+                  {task.title}{' '}
+                  <span className="text-muted-foreground text-sm">
+                    · {task.runAttempt?.status ?? task.status}
+                  </span>
+                </div>
+                {task.description ? (
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {task.description}
+                  </p>
+                ) : null}
+                {task.blockingReason ? (
+                  <p className="mt-1 text-sm">Blocked: {task.blockingReason}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No implementation tasks recorded.
+          </p>
+        )
+      }
+    </ResultRegion>
   )
 }
 
@@ -607,6 +680,9 @@ export function RunDetailSections({
       </TabsContent>
       <TabsContent value="steps" id="steps">
         <RunStepsPanel detail={detail} />
+      </TabsContent>
+      <TabsContent value="tasks" id="tasks">
+        <RunTasksPanel detail={detail} />
       </TabsContent>
       <TabsContent value="orchestration" id="orchestration">
         <RunOrchestrationPanel detail={detail} now={now} query={query} />

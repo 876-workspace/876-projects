@@ -37,6 +37,7 @@ import {
   formatCycle,
   formatCycleList,
   formatHealthReport,
+  formatHarnessSession,
   formatImplementationBrief,
   formatImplementationBriefList,
   formatImplementationDecision,
@@ -151,6 +152,10 @@ import {
   agentExecutionReportSchema,
   agentExecutionReportSubmitSchema,
   agentExecutionReportsListSchema,
+  harnessSessionsCreateSchema,
+  developmentSessionStartSchema,
+  harnessSessionsGetSchema,
+  harnessSessionsCompleteSchema,
   verificationCheckCreateSchema,
   verificationCheckUpdateSchema,
   acceptanceCriteriaListSchema,
@@ -158,6 +163,15 @@ import {
   acceptanceCriteriaGetSchema,
   acceptanceCriteriaUpdateSchema,
   acceptanceCriteriaDeleteSchema,
+  developmentContextCompactSchema,
+  developmentPolicyGetSchema,
+  developmentPolicyUpdateSchema,
+  implementationTasksSyncSchema,
+  implementationTasksCreateSchema,
+  implementationTasksListSchema,
+  implementationPlansGetSchema,
+  implementationPlansHistorySchema,
+  implementationPlansUpsertSchema,
 } from './schemas'
 
 async function resolveProjectId(
@@ -1808,6 +1822,88 @@ export async function handleRepositoriesGet(
   })
 }
 
+export async function handleHarnessSessionsCreateOrResume(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = harnessSessionsCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.sessions.createOrResume(
+    config.organizationId,
+    {
+      ...parsed.data,
+      userId: parsed.data.userId ?? config.defaultUserId ?? null,
+    }
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatHarnessSession(result.data), {
+    session: result.data,
+  })
+}
+
+export async function handleDevelopmentSessionStart(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = developmentSessionStartSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.sessions.createOrResume(
+    config.organizationId,
+    {
+      ...parsed.data,
+      userId: parsed.data.userId ?? config.defaultUserId ?? null,
+    }
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `Session ${result.data.id} [${result.data.status}] (${result.data.harnessKey ?? 'unknown harness'})`,
+    {
+      sessionId: result.data.id,
+      harnessKey: result.data.harnessKey,
+      status: result.data.status,
+    }
+  )
+}
+
+export async function handleHarnessSessionsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = harnessSessionsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.sessions.retrieve(
+    config.organizationId,
+    parsed.data.session
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatHarnessSession(result.data), {
+    session: result.data,
+  })
+}
+
+export async function handleHarnessSessionsComplete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = harnessSessionsCompleteSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.sessions.complete(
+    config.organizationId,
+    parsed.data.session
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatHarnessSession(result.data), {
+    session: result.data,
+  })
+}
+
 export async function handleRepositoriesUpdate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1935,6 +2031,222 @@ export async function handleImplementationContext(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(result.data.markdown, { context: result.data })
+}
+
+export async function handleDevelopmentContextCompact(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = developmentContextCompactSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.runs.compactContext(
+    config.organizationId,
+    parsed.data.run
+  )
+  if (result.error !== null) return toolError(result.error)
+  const context = result.data
+  const phase =
+    context.phases.find((item) => item.status === 'running') ??
+    context.phases.find((item) => item.status === 'ready')
+  const lines = [
+    `${context.issue.identifier}: ${context.issue.title}`,
+    `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
+    ...(phase ? [`Phase: ${phase.key} [${phase.status}] ${phase.title}`] : []),
+    `Tasks: ${context.taskCounts.completed}/${context.taskCounts.total} completed; ${context.taskCounts.pending} pending; ${context.taskCounts.inProgress} in progress; ${context.taskCounts.blocked} blocked.`,
+    `Executions: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
+    `Completion: ${context.verification.canComplete ? 'ready' : context.verification.blockers.join(', ') || 'not in verifying state'}`,
+    ...context.developmentLinks
+      .slice(0, 5)
+      .map((link) => `${link.kind}: ${link.label ?? link.url} ${link.url}`),
+  ]
+  return toolSuccess(lines.join('\n'), { context })
+}
+
+export async function handleImplementationTasksSync(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationTasksSyncSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.tasks.sync(
+    config.organizationId,
+    run,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  const outcome = result.data
+  return toolSuccess(
+    `Task snapshot revision ${outcome.revision}: ${outcome.created.length} created, ${outcome.updated.length} updated, ${outcome.unchanged.length} unchanged, ${outcome.removed.length} removed.`,
+    { result: outcome }
+  )
+}
+
+export async function handleImplementationPlansGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationPlansGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.plans.get(
+    config.organizationId,
+    parsed.data.issue,
+    { includeBody: parsed.data.includeBody ?? false }
+  )
+  if (result.error !== null) return toolError(result.error)
+  const plan = result.data
+  return toolSuccess(
+    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}`,
+    { plan }
+  )
+}
+
+export async function handleImplementationPlansUpsert(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationPlansUpsertSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { issue, ...input } = parsed.data
+  const result = await client.delivery.plans.upsert(
+    config.organizationId,
+    issue,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.`,
+    { plan: result.data }
+  )
+}
+
+export async function handleImplementationPlansHistory(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationPlansHistorySchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.plans.history(
+    config.organizationId,
+    parsed.data.issue,
+    { limit: parsed.data.limit }
+  )
+  if (result.error !== null) return toolError(result.error)
+  const revisions = result.data.data
+  const summary =
+    revisions.length === 0
+      ? 'No plan revisions found.'
+      : revisions
+          .map(
+            (revision) =>
+              `v${revision.version} ${revision.title} (${revision.id})`
+          )
+          .join('\n')
+  return toolSuccess(summary, {
+    revisions,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleDevelopmentPolicyGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = developmentPolicyGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.policy.retrieve(
+    config.organizationId,
+    parsed.data.project
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `${result.data.projectId} [${result.data.trackingMode}] plan=${result.data.planPolicy}, nativeTaskSync=${result.data.nativeTaskSync}, reports=${result.data.reportPolicy}.`,
+    { policy: result.data }
+  )
+}
+
+export async function handleImplementationTasksList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = implementationTasksListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const scope = parsed.data.run ?? parsed.data.issue
+  if (scope === undefined)
+    throw new Error('Task list schema accepted no issue or run scope.')
+  const result =
+    parsed.data.run !== undefined
+      ? await client.delivery.tasks.list(config.organizationId, parsed.data.run)
+      : await client.delivery.tasks.listForIssue(config.organizationId, scope)
+  if (result.error !== null) return toolError(result.error)
+  const tasks = result.data.data
+  const summary =
+    tasks.length === 0
+      ? 'No implementation tasks found.'
+      : tasks
+          .map(
+            (task) => `[${task.status}] ${task.key ?? task.id} — ${task.title}`
+          )
+          .join('\n')
+  return toolSuccess(summary, {
+    tasks,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleImplementationTasksCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = implementationTasksCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { issue, ...input } = parsed.data
+  const result = await client.delivery.tasks.createForIssue(
+    config.organizationId,
+    issue,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `[${result.data.status}] ${result.data.title} (${result.data.id})`,
+    {
+      task: result.data,
+    }
+  )
+}
+
+export async function handleDevelopmentPolicyUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = developmentPolicyUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { project, ...input } = parsed.data
+  const result = await client.delivery.policy.update(
+    config.organizationId,
+    project,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `${result.data.projectId} development policy updated [${result.data.trackingMode}].`,
+    { policy: result.data }
+  )
 }
 
 export async function handleImplementationHandoff(

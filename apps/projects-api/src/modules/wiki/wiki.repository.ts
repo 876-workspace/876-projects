@@ -59,6 +59,44 @@ export async function retrievePageBySlug(
   return (row ?? null) as WikiPageRow | null
 }
 
+export async function listPagesByRun(
+  tenantId: string,
+  projectId: string,
+  runId: string,
+  kind?: string | null
+): Promise<WikiPageRow[]> {
+  const rows = await prisma.wikiPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      implementationRunId: runId,
+      deletedAt: null,
+      ...(kind !== undefined ? { kind } : {}),
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+  return rows as WikiPageRow[]
+}
+
+export async function listPagesByIssue(
+  tenantId: string,
+  projectId: string,
+  issueId: string,
+  kind?: string | null
+): Promise<WikiPageRow[]> {
+  const rows = await prisma.wikiPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      issueId,
+      deletedAt: null,
+      ...(kind !== undefined ? { kind } : {}),
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows as WikiPageRow[]
+}
+
 export async function createPage(params: {
   id: string
   tenantId: string
@@ -69,6 +107,9 @@ export async function createPage(params: {
   issueId: string | null
   implementationRunId: string | null
   kind: string | null
+  implementationPlanStatus?: string | null
+  implementationPlanSourceRef?: string | null
+  implementationPlanSummary?: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<WikiPageRow> {
@@ -84,6 +125,9 @@ export async function updatePage(
     issueId?: string | null
     implementationRunId?: string | null
     kind?: string | null
+    implementationPlanStatus?: string | null
+    implementationPlanSourceRef?: string | null
+    implementationPlanSummary?: string | null
     updatedAt: bigint
   }
 ): Promise<WikiPageRow> {
@@ -112,6 +156,7 @@ export async function createRevision(params: {
   title: string
   body: string
   authorUserId: string | null
+  authorExecutionId?: string | null
   createdAt: bigint
 }): Promise<WikiRevisionRow> {
   const row = await prisma.wikiRevision.create({ data: params })

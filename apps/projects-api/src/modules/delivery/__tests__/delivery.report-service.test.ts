@@ -44,6 +44,8 @@ function report(
     summary: '',
     bodyMarkdown: 'Progress',
     sourceRef: null,
+    artifactType: null,
+    artifactMetadata: null,
     supersedesReportId: null,
     submittedAt: timestamp,
     finalizedAt: null,

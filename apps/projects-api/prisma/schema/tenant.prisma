@@ -79,6 +79,12 @@ model Tenant {
   verificationChecks            VerificationCheck[]
   acceptanceCriteria            IssueAcceptanceCriterion[]
   organizationModules           OrganizationModule[]
+  harnessSessions               HarnessSession[]
+  implementationTasks           ImplementationTask[]
+  developmentTrackingPolicies   ProjectDevelopmentPolicy[]
+  implementationTaskAttempts    ImplementationTaskAttempt[]
+  implementationTaskSyncLinks   ImplementationTaskSyncLink[]
+  implementationTaskSyncStates  ImplementationTaskSyncState[]
 
   externalWorkItems ExternalWorkItemLink[]
   externalPublications ExternalPublication[]

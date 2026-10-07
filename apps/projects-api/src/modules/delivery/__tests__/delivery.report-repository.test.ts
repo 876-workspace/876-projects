@@ -50,6 +50,8 @@ describe('report repository transaction boundary', () => {
         summary: '',
         bodyMarkdown: 'Reviewed',
         sourceRef: 'review:1',
+        artifactType: null,
+        artifactMetadata: null,
         supersedesReportId: null,
         submittedAt: 1n,
         finalizedAt: 1n,

@@ -53,8 +53,21 @@ export const createPageBodySchema = z.strictObject({
   parentPageId: z.string().trim().min(1).nullable().optional(),
   issueId: z.string().trim().min(1).nullable().optional(),
   implementationRunId: z.string().trim().min(1).nullable().optional(),
+  implementationPlanStatus: z
+    .enum(['draft', 'active', 'superseded', 'completed'])
+    .nullable()
+    .optional(),
+  implementationPlanSourceRef: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .nullable()
+    .optional(),
+  implementationPlanSummary: z.string().max(5000).nullable().optional(),
   kind: wikiPageKindSchema.nullable().optional(),
   authorUserId: z.string().trim().min(1).optional(),
+  authorExecutionId: z.string().trim().min(1).optional(),
 })
 
 export const updatePageBodySchema = z
@@ -64,8 +77,21 @@ export const updatePageBodySchema = z
     parentPageId: z.string().trim().min(1).nullable().optional(),
     issueId: z.string().trim().min(1).nullable().optional(),
     implementationRunId: z.string().trim().min(1).nullable().optional(),
+    implementationPlanStatus: z
+      .enum(['draft', 'active', 'superseded', 'completed'])
+      .nullable()
+      .optional(),
+    implementationPlanSourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional(),
+    implementationPlanSummary: z.string().max(5000).nullable().optional(),
     kind: wikiPageKindSchema.nullable().optional(),
     authorUserId: z.string().trim().min(1).optional(),
+    authorExecutionId: z.string().trim().min(1).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one field must be provided',
