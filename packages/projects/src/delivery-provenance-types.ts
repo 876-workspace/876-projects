@@ -354,7 +354,16 @@ export type ActiveDeliveryWorkList = z.infer<
   typeof activeDeliveryWorkListSchema
 >
 
-export const compactImplementationContextSchema = z.object({
+const compactImplementationStepSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  title: z.string(),
+  status: stepStatusSchema,
+  goalMarkdown: z.string().nullable(),
+  position: z.number().int(),
+})
+
+const compactImplementationContextInputSchema = z.object({
   object: z.literal('projects.compact-implementation-context'),
   issue: z.object({
     id: z.string(),
@@ -385,16 +394,17 @@ export const compactImplementationContextSchema = z.object({
       revisionCount: z.number().int(),
     })
     .nullable(),
-  phases: z.array(
-    z.object({
-      id: z.string(),
-      key: z.string(),
-      title: z.string(),
-      status: stepStatusSchema,
-      goalMarkdown: z.string().nullable(),
-      position: z.number().int(),
-    })
-  ),
+  projectPhase: z
+    .object({ id: z.string(), key: z.string(), name: z.string() })
+    .nullable()
+    .default(null),
+  steps: z.array(compactImplementationStepSchema).optional(),
+  phases: z
+    .array(compactImplementationStepSchema)
+    .optional()
+    .describe(
+      'Deprecated compatibility alias for `steps`. These are Implementation Steps, not Project Phases.'
+    ),
   taskCounts: z.object({
     total: z.number().int(),
     pending: z.number().int(),
@@ -436,9 +446,25 @@ export const compactImplementationContextSchema = z.object({
     blockers: z.array(z.string()),
   }),
 })
-export type CompactImplementationContext = z.infer<
-  typeof compactImplementationContextSchema
->
+
+export const compactImplementationContextSchema =
+  compactImplementationContextInputSchema.transform((context) => {
+    const steps = context.steps ?? context.phases ?? []
+
+    return {
+      ...context,
+      steps,
+      phases: context.phases ?? steps,
+    }
+  })
+
+export type CompactImplementationContext = Omit<
+  z.output<typeof compactImplementationContextSchema>,
+  'phases'
+> & {
+  /** @deprecated Use `steps`; these are run-local Implementation Steps. */
+  phases: z.output<typeof compactImplementationStepSchema>[]
+}
 export interface ListActiveDeliveryWorkQuery {
   projectId?: string
   assigneeUserId?: string

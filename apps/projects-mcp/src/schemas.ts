@@ -479,7 +479,7 @@ export const issueCreateSchema = z
       .min(1)
       .optional()
       .describe(
-        'Optional milestone ID belonging to the target project. Use milestones_list to discover valid IDs.'
+        'Optional Project Phase ID (durable Milestone) belonging to the target project. Use milestones_list to discover valid IDs.'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -570,7 +570,7 @@ export const issueUpdateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Milestone ID belonging to the target project. Pass null to clear it.'
+        'Project Phase ID (durable Milestone) belonging to the target project. Pass null to clear it.'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -1108,7 +1108,7 @@ export const timeEntryCreateSchema = z
       .min(1)
       .nullable()
       .optional()
-      .describe('Milestone ID the time was spent on.'),
+      .describe('Project Phase (durable Milestone) ID the time was spent on.'),
     taskListId: z
       .string()
       .trim()
@@ -2225,14 +2225,14 @@ export const implementationStepsCreateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Phase semantics: phase groups work, milestone marks a gate. Omit for a regular step.'
+        'Implementation Step grouping kind: `phase` groups run-local stages and `milestone` marks a run-local gate. Neither value represents a Project Phase. Omit for a regular step.'
       ),
     goalMarkdown: z
       .string()
       .max(50000)
       .nullable()
       .optional()
-      .describe('Phase goal in Markdown.'),
+      .describe('Implementation Step goal in Markdown.'),
     completionCriteria: z
       .array(z.string().trim().min(1).max(500))
       .max(100)

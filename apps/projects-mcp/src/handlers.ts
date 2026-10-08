@@ -2115,13 +2115,20 @@ export async function handleDevelopmentContextCompact(
   )
   if (result.error !== null) return toolError(result.error)
   const context = result.data
-  const phase =
-    context.phases.find((item) => item.status === 'running') ??
-    context.phases.find((item) => item.status === 'ready')
+  const currentStep =
+    context.steps.find((item) => item.status === 'running') ??
+    context.steps.find((item) => item.status === 'ready')
   const lines = [
     `${context.issue.identifier}: ${context.issue.title}`,
     `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
-    ...(phase ? [`Phase: ${phase.key} [${phase.status}] ${phase.title}`] : []),
+    ...(context.projectPhase
+      ? [`Project Phase: ${context.projectPhase.key} — ${context.projectPhase.name}`]
+      : []),
+    ...(currentStep
+      ? [
+          `Implementation Step: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,
+        ]
+      : []),
     `Tasks: ${context.taskCounts.completed}/${context.taskCounts.total} completed; ${context.taskCounts.pending} pending; ${context.taskCounts.inProgress} in progress; ${context.taskCounts.blocked} blocked.`,
     `Executions: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
     `Completion: ${context.verification.canComplete ? 'ready' : context.verification.blockers.join(', ') || 'not in verifying state'}`,

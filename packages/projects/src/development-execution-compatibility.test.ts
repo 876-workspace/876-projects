@@ -2,12 +2,65 @@ import { describe, expect, it } from 'vitest'
 import {
   activeDeliveryWorkSchema,
   agentExecutionReportSchema,
+  compactImplementationContextSchema,
   implementationPlanSchema,
   implementationRunSchema,
   implementationStepSchema,
 } from './contracts'
 
 describe('development execution compatibility', () => {
+  it('normalizes legacy compact phases to canonical steps and keeps the deprecated alias', () => {
+    const legacyStep = {
+      id: 'impstp_1',
+      key: 'contracts',
+      title: 'Contracts',
+      status: 'running',
+      goalMarkdown: 'Update the compact context contract.',
+      position: 0,
+    }
+    const context = compactImplementationContextSchema.parse({
+      object: 'projects.compact-implementation-context',
+      issue: {
+        id: 'iss_1',
+        identifier: 'PROJ-1',
+        title: 'Compact context',
+        status: 'in-progress',
+        assigneeUserId: null,
+      },
+      run: {
+        id: 'imprun_1',
+        number: 1,
+        title: 'Run #1',
+        status: 'implementing',
+        strategy: 'direct',
+        harnessSessionId: null,
+        executionPattern: 'direct',
+        baseRevision: null,
+        workingBranch: null,
+        planPageId: null,
+        planRevisionId: null,
+      },
+      plan: null,
+      phases: [legacyStep],
+      taskCounts: {
+        total: 0,
+        pending: 0,
+        inProgress: 0,
+        blocked: 0,
+        completed: 0,
+        canceled: 0,
+        skipped: 0,
+      },
+      executions: [],
+      developmentLinks: [],
+      verification: { canComplete: false, blockers: [] },
+    })
+
+    expect(context.steps).toEqual([legacyStep])
+    expect(context.phases).toEqual(context.steps)
+    expect(context.projectPhase).toBeNull()
+  })
+
   it('accepts legacy Delivery runs and defaults additive development fields', () => {
     const run = implementationRunSchema.parse({
       object: 'projects.implementation-run',

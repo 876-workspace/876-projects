@@ -181,6 +181,17 @@ export async function getCompactRunContext(
     reports,
   })
   const plan = planResult.data
+  const compactSteps = steps
+    .filter((step) => step.kind === 'phase')
+    .map((step) => ({
+      id: step.id,
+      key: step.key,
+      title: step.title,
+      status: step.status,
+      goalMarkdown: step.goalMarkdown,
+      position: step.position,
+    }))
+
   return {
     data: compactImplementationContextSchema.parse({
       object: 'projects.compact-implementation-context',
@@ -213,16 +224,15 @@ export async function getCompactRunContext(
             revisionCount: plan.revisionCount,
           }
         : null,
-      phases: steps
-        .filter((step) => step.kind === 'phase')
-        .map((step) => ({
-          id: step.id,
-          key: step.key,
-          title: step.title,
-          status: step.status,
-          goalMarkdown: step.goalMarkdown,
-          position: step.position,
-        })),
+      projectPhase: issue.milestone
+        ? {
+            id: issue.milestone.id,
+            key: issue.milestone.key,
+            name: issue.milestone.name,
+          }
+        : null,
+      steps: compactSteps,
+      phases: compactSteps,
       taskCounts,
       executions: executions.map((row) => {
         const execution = serializeAgentExecution(row)
