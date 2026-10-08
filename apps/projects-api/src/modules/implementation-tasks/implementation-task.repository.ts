@@ -492,6 +492,22 @@ export async function applyNativeTaskSnapshot(params: {
           updatedAt: params.timestamp,
         }))
       )
+      await tx.harnessSession.updateMany({
+        where: {
+          tenantId: params.tenantId,
+          id: params.sessionId,
+          status: 'active',
+        },
+        data: { lastSeenAt: params.timestamp, updatedAt: params.timestamp },
+      })
+      await tx.agentExecution.updateMany({
+        where: {
+          tenantId: params.tenantId,
+          harnessSessionId: params.sessionId,
+          status: 'running',
+        },
+        data: { updatedAt: params.timestamp },
+      })
       if (params.authoritative) {
         for (const link of links) {
           if (seen.has(link.externalTaskId)) continue

@@ -270,6 +270,7 @@ describe('active work HTTP contract', () => {
       error: null,
     })
     expect(active.listActiveWork).toHaveBeenCalledWith('org', {
+      liveOnly: false,
       projectId: 'prj_1',
       assigneeUserId: 'user_1',
       limit: 5,

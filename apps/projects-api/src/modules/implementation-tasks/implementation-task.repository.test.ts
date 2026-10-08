@@ -67,6 +67,8 @@ const tx = {
     create: vi.fn(async (args: { data: Record<string, unknown> }) => args.data),
     count: vi.fn(async () => 0),
   },
+  harnessSession: { updateMany: vi.fn(async () => ({ count: 1 })) },
+  agentExecution: { updateMany: vi.fn(async () => ({ count: 1 })) },
   $queryRaw: vi.fn(async () => [{ status: 'implementing' }]),
   implementationTaskSyncState: {
     findUnique: vi.fn(async (args: { where: Record<string, unknown> }) => {
@@ -254,6 +256,8 @@ beforeEach(() => {
   memory.taskUpdates = 0
   vi.clearAllMocks()
   tx.$queryRaw.mockResolvedValue([{ status: 'implementing' }])
+  tx.harnessSession.updateMany.mockClear()
+  tx.agentExecution.updateMany.mockClear()
 })
 
 describe('native implementation task snapshots', () => {
@@ -270,6 +274,10 @@ describe('native implementation task snapshots', () => {
       updated: [],
       unchanged: [],
       removed: [],
+    })
+    expect(tx.harnessSession.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'ten_1', id: 'hses_1', status: 'active' },
+      data: { lastSeenAt: 200n, updatedAt: 200n },
     })
     expect(await snapshot(initial)).toMatchObject({
       stale: false,

@@ -6,6 +6,7 @@ import {
 } from '@876/projects/delivery-catalog'
 import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -44,6 +45,8 @@ import {
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
+
+const log = getLogger('delivery-executions')
 
 const EXECUTION_STATUS_EVENTS = {
   running: 'execution.started',
@@ -171,6 +174,12 @@ export async function createExecution(
     body.parentExecutionId
   )
   if (parentError) return { data: null, error: parentError }
+  if (run.data.executionPattern === 'direct' && body.parentExecutionId) {
+    log.warn(
+      { runId: run.data.id, executionId, parentExecutionId: body.parentExecutionId },
+      'direct execution pattern has a child execution topology'
+    )
+  }
   const sessionError = await resolveTenantSession(
     tenantId,
     body.harnessSessionId,
@@ -327,6 +336,25 @@ export async function updateExecution(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  if (
+    status === 'running' &&
+    run.data.executionPattern === 'orchestrated' &&
+    existing.role !== 'orchestrator'
+  ) {
+    const executions = await repository.listExecutionsByRun(tenantId, run.data.id)
+    if (
+      !executions.some(
+        (execution) =>
+          execution.role === 'orchestrator' &&
+          ['queued', 'running'].includes(execution.status)
+      )
+    ) {
+      log.warn(
+        { runId: run.data.id, executionId: existing.id },
+        'orchestrated run started a worker before registering its orchestrator'
+      )
+    }
+  }
   const effectiveRouteKey =
     body.routeKey !== undefined ? body.routeKey : existing.routeKey
   const routeError = invalidExecutionRoute(
