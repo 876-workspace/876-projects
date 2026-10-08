@@ -6,6 +6,9 @@ import {
   cycleSchema,
   healthReportSchema,
   issueEventSchema,
+  issueDependencySchema,
+  issueDependencyTypeSchema,
+  issueDependencyViewSchema,
   issueOrderSchema,
   issuePrioritySchema,
   stepKindSchema,
@@ -394,6 +397,46 @@ export const issueBriefSchema = z
       .describe(
         'The unique issue ID or human-readable identifier (such as CONSOLE-12).'
       ),
+  })
+  .strict()
+
+export const issueDependenciesListSchema = z
+  .object({
+    issue: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Issue ID or identifier whose normalized dependencies to list.'
+      ),
+  })
+  .strict()
+
+export const issueDependencyCreateSchema = z
+  .object({
+    issue: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('An endpoint issue ID or identifier for this dependency.'),
+    predecessorIssueId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Issue ID or identifier that must happen first.'),
+    successorIssueId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Issue ID or identifier that depends on the predecessor.'),
+    type: issueDependencyTypeSchema
+      .optional()
+      .describe('Dependency type; defaults to finish-to-start.'),
+    lagMinutes: z
+      .number()
+      .int()
+      .optional()
+      .describe('Optional signed lag in minutes; defaults to zero.'),
   })
   .strict()
 
@@ -1145,6 +1188,14 @@ export const issueBriefOutputSchema = z.object({
   brief: z.string(),
 })
 
+export const issueDependenciesListOutputSchema = z.object({
+  dependencies: issueDependencyViewSchema,
+})
+
+export const issueDependencyCreateOutputSchema = z.object({
+  dependency: issueDependencySchema,
+})
+
 export const issueDevelopmentLinkSchema = z
   .object({
     ref: z
@@ -1369,6 +1420,12 @@ export type ProjectCreateArgs = z.infer<typeof projectCreateSchema>
 export type ProjectUpdateArgs = z.infer<typeof projectUpdateSchema>
 export type IssuesListArgs = z.infer<typeof issuesListSchema>
 export type IssueGetArgs = z.infer<typeof issueGetSchema>
+export type IssueDependenciesListArgs = z.infer<
+  typeof issueDependenciesListSchema
+>
+export type IssueDependencyCreateArgs = z.infer<
+  typeof issueDependencyCreateSchema
+>
 export type IssueCreateArgs = z.infer<typeof issueCreateSchema>
 export type IssueUpdateArgs = z.infer<typeof issueUpdateSchema>
 export type IssueDevelopmentLinkArgs = z.infer<

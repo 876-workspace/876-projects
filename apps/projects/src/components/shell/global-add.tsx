@@ -92,12 +92,7 @@ export function FloatingGlobalAdd() {
       touch
       className={cn(
         buttonVariants({ variant: 'info', size: 'icon' }),
-        // Clears the tab bar rather than resting on it: the bar is 3.75rem of
-        // pill plus its own bottom inset (at least 0.75rem), and the button
-        // sits a further 0.875rem above that so the two read as separate
-        // controls. Matching the inset expression keeps the gap identical on a
-        // device with a home indicator.
-        'fixed right-4 bottom-[calc(3.75rem+0.875rem+max(0.75rem,env(safe-area-inset-bottom)))] z-40',
+        'fixed right-4 bottom-[calc(var(--projects-mobile-tabbar-height)+var(--projects-mobile-safe-bottom)+0.75rem)] z-40',
         'flex size-14 items-center justify-center rounded-full',
         'shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] transition-transform duration-100 active:scale-95 sm:hidden'
       )}

@@ -35,6 +35,8 @@ import {
   handleIssueEvents,
   handleIssueGet,
   handleIssueBrief,
+  handleIssueDependenciesList,
+  handleIssueDependencyCreate,
   handleIssueDevelopmentLink,
   handleIssueDevelopmentLinks,
   handleIssuesList,
@@ -143,6 +145,10 @@ import {
   issueGetSchema,
   issueBriefOutputSchema,
   issueBriefSchema,
+  issueDependenciesListOutputSchema,
+  issueDependenciesListSchema,
+  issueDependencyCreateOutputSchema,
+  issueDependencyCreateSchema,
   issueDevelopmentLinkOutputSchema,
   issueDevelopmentLinkSchema,
   issueDevelopmentLinksOutputSchema,
@@ -408,6 +414,34 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleIssueGet(client, config, args))
+  )
+
+  server.registerTool(
+    'issue_dependencies_list',
+    {
+      description:
+        'List normalized predecessor and successor dependency edges for an issue. Use this as the canonical dependency graph; descriptions may explain strategy but are not dependency data.',
+      inputSchema: issueDependenciesListSchema,
+      outputSchema: issueDependenciesListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueDependenciesList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'issue_dependency_create',
+    {
+      description:
+        'Create a normalized dependency between two existing issues. Resolve actual issue IDs or identifiers first; never encode dependency order only in Markdown. Requires projects:write scope.',
+      inputSchema: issueDependencyCreateSchema,
+      outputSchema: issueDependencyCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueDependencyCreate(client, config, args)
+    )
   )
 
   // 8. issue_brief

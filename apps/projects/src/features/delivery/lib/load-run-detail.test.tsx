@@ -103,7 +103,9 @@ describe('standalone run detail', () => {
     })
     expect(mocks.steps).toHaveBeenCalledWith('org', 'run')
     expect(mocks.tasks).toHaveBeenCalledWith('org', 'run')
-    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', { includeBody: true })
+    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', {
+      includeBody: false,
+    })
     expect(mocks.executions).toHaveBeenCalledWith('org', 'run')
     expect(mocks.reports).toHaveBeenCalledWith('org', 'run', {
       limit: 100,
@@ -124,6 +126,10 @@ describe('standalone run detail', () => {
     mocks.run.mockResolvedValue({ data: null, error })
     expect(await loadDeliveryRun('org', 'run')).toEqual({ data: null, error })
     expect(mocks.issue).not.toHaveBeenCalled()
+  })
+  it('loads plan Markdown only for the explicit plan reader query', async () => {
+    await loadDeliveryRun('org', 'run', { section: 'plan', readPlan: 'true' })
+    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', { includeBody: true })
   })
   it('preserves partial evidence failures as values without throwing or erasing primary data', async () => {
     mocks.checks.mockResolvedValue({ data: null, error })
@@ -171,10 +177,13 @@ describe('standalone run detail', () => {
         now={300}
       />
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(11)
-    expect(screen.getByRole('tab', { name: 'Reports' })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    expect(
+      screen.getByRole('navigation', { name: 'Delivery run sections' })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Reports' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Reports' })[0]).toHaveAttribute(
+      'href',
+      '/delivery/runs/run?section=reports&activityCursor=event-9#reports'
     )
     expect(screen.getByRole('link', { name: 'Report title' })).toHaveAttribute(
       'href',

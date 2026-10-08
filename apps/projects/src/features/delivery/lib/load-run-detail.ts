@@ -15,7 +15,9 @@ export function startDeliveryRun(
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
-    plan: delivery.plans.getForRun(orgId, runId, { includeBody: true }),
+    plan: delivery.plans.getForRun(orgId, runId, {
+      includeBody: query.readPlan === 'true',
+    }),
     issue: run.then((result) =>
       result.error
         ? result

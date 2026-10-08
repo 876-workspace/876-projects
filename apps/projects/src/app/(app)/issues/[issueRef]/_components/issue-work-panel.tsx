@@ -19,6 +19,7 @@ export function IssueWorkPanel({
   canEdit: boolean
 }) {
   const [showAll, setShowAll] = useState(false)
+  const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
   const completed = subIssues.filter(
     (subIssue) => subIssue.state?.category === 'completed'
   ).length
@@ -33,7 +34,7 @@ export function IssueWorkPanel({
     <RailSection
       title="Work"
       summary={summary}
-      defaultOpen={Boolean(parentIssue || subIssues.length)}
+      defaultOpen={Boolean(parentIssue || (subIssues.length && !isContainer))}
     >
       <div className="space-y-2.5">
         <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
@@ -61,7 +62,7 @@ export function IssueWorkPanel({
             {issue.milestone?.name ?? 'No phase'}
           </dd>
         </dl>
-        {subIssues.length ? (
+        {subIssues.length && !isContainer ? (
           <>
             <div
               role="progressbar"
@@ -101,6 +102,10 @@ export function IssueWorkPanel({
               </Button>
             ) : null}
           </>
+        ) : isContainer ? (
+          <p className="text-muted-foreground text-xs">
+            Child work is grouped by Phase in the Overview.
+          </p>
         ) : (
           <p className="text-muted-foreground text-xs">No sub-items.</p>
         )}

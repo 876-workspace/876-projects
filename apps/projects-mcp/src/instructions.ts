@@ -38,4 +38,12 @@ Guidance:
 - Never close or re-status an issue unless explicitly requested.
 - Use work_item_types_list and workflow_states_list to discover valid active keys before creating or updating issues.
 - Use milestones_list with a project ID to discover valid milestone IDs.
+
+Issue structure and dependencies:
+- Epic is a WorkItemType on a normal Issue. Do not create a parallel Epic entity.
+- Use parentIssue relationships for hierarchy and Milestones for product-facing Phases.
+- Treat IssueDependency edges as the canonical dependency graph. Dependency prose may explain intent, but it does not replace structured edges.
+- When translating dependency plans, resolve every child to a real issue ID or identifier before calling issue_dependency_create. Assign a Milestone only when it represents the real planning Phase.
+- Keep objectives, scope, rationale and decisions in Markdown sections; use normalized fields and relationships for type, status, priority, hierarchy, Phase and dependencies.
+- Use issue_dependencies_list to inspect edges and issue_dependency_create to add them; do not infer issue IDs from sequence labels such as 01 or 02.
 `

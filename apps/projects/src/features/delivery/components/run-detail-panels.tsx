@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Result } from '@876/projects/contracts'
 import { AppError } from '@876/ui/app-error'
 import { Markdown } from '@876/ui/markdown'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@876/ui/tabs'
+import { Tabs, TabsContent } from '@876/ui/tabs'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
@@ -26,6 +26,18 @@ export const DELIVERY_RUN_SECTIONS = [
   'Activity',
 ] as const
 
+const RUN_SECTION_GROUPS = [
+  { key: 'overview', label: 'Overview', sections: ['overview'] },
+  { key: 'work', label: 'Work', sections: ['plan', 'steps', 'tasks'] },
+  { key: 'agents', label: 'Agents', sections: ['orchestration', 'briefs'] },
+  {
+    key: 'evidence',
+    label: 'Evidence',
+    sections: ['reports', 'verification', 'decisions'],
+  },
+  { key: 'more', label: 'More', sections: ['development', 'activity'] },
+] as const
+
 /** Server-only result boundary: expected errors remain local to their section. */
 function ResultRegion<T>({
   result,
@@ -44,7 +56,7 @@ function ResultRegion<T>({
 function pageHref(
   runId: string,
   query: DeliveryRunQuery,
-  section: 'reports' | 'activity',
+  section: string,
   cursor?: string
 ) {
   const params = new URLSearchParams()
@@ -52,6 +64,8 @@ function pageHref(
   if (query.issueRef) params.set('issueRef', query.issueRef)
   if (query.reportCursor) params.set('reportCursor', query.reportCursor)
   if (query.activityCursor) params.set('activityCursor', query.activityCursor)
+  if (section === 'plan' && query.readPlan === 'true')
+    params.set('readPlan', 'true')
   const key = section === 'reports' ? 'reportCursor' : 'activityCursor'
   if (cursor) params.set(key, cursor)
   else params.delete(key)
@@ -153,8 +167,10 @@ export function RunOverviewPanel({
 
 export function RunPlanPanel({
   detail,
+  query = {},
 }: {
   detail: Pick<DeliveryRunDetail, 'run' | 'plan'>
+  query?: DeliveryRunQuery
 }) {
   const { run, plan } = detail
   return (
@@ -164,17 +180,41 @@ export function RunPlanPanel({
         title="Implementation plan could not be loaded"
       >
         {(data) => (
-          <section className="space-y-2 rounded-lg border p-4">
-            <h3 className="font-medium">
-              {data.title}{' '}
-              <span className="text-muted-foreground text-sm">
-                · {data.status} · revision {data.revisionCount}
-              </span>
-            </h3>
-            {data.summary ? <p className="text-sm">{data.summary}</p> : null}
-            {data.bodyMarkdown ? (
-              <Markdown content={data.bodyMarkdown} />
-            ) : null}
+          <section className="min-w-0 border-b pb-3">
+            <div>
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">{data.title}</span>
+                <span className="text-muted-foreground text-xs">
+                  {data.status} · revision {data.revisionCount}
+                </span>
+              </div>
+              {data.summary ? (
+                <p className="text-muted-foreground mt-2 text-sm">
+                  {data.summary}
+                </p>
+              ) : null}
+              {data.bodyMarkdown ? (
+                <div className="mt-3 max-w-full min-w-0">
+                  <Markdown content={data.bodyMarkdown} />
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-2 text-sm">
+                  Plan content loads when you open it.
+                </p>
+              )}
+              <Link
+                href={pageHref(
+                  run.id,
+                  data.bodyMarkdown
+                    ? { ...query, readPlan: undefined }
+                    : { ...query, readPlan: 'true' },
+                  'plan'
+                )}
+                className="text-info mt-2 inline-flex min-h-11 items-center text-sm font-medium hover:underline"
+              >
+                {data.bodyMarkdown ? 'Close plan' : 'Read plan'}
+              </Link>
+            </div>
           </section>
         )}
       </ResultRegion>
@@ -439,14 +479,21 @@ export function RunDecisionsPanel({
           data.data.length ? (
             <div className="space-y-5">
               {data.data.map((decision) => (
-                <article key={decision.id}>
-                  <h3 className="font-medium">
-                    {decision.title} · {decision.status}
-                  </h3>
-                  <Markdown content={decision.decisionMarkdown} />
-                  <h4 className="mt-3 text-sm font-medium">Rationale</h4>
-                  <Markdown content={decision.rationaleMarkdown} />
-                </article>
+                <details key={decision.id} className="border-b py-2">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1 font-medium break-words">
+                      {decision.title}
+                    </span>
+                    <span className="text-muted-foreground shrink-0">
+                      {decision.status}
+                    </span>
+                  </summary>
+                  <div className="max-w-full min-w-0 pt-2">
+                    <Markdown content={decision.decisionMarkdown} />
+                    <h4 className="mt-3 text-sm font-medium">Rationale</h4>
+                    <Markdown content={decision.rationaleMarkdown} />
+                  </div>
+                </details>
               ))}
             </div>
           ) : (
@@ -633,12 +680,21 @@ export function RunActivityPanel({
 }
 
 export function RunTabs({
+  runId,
   query,
   children,
 }: {
+  runId: string
   query: DeliveryRunQuery
   children: ReactNode
 }) {
+  const activeSection = query.section ?? 'overview'
+  const activeGroup =
+    RUN_SECTION_GROUPS.find((group) =>
+      (group.sections as readonly string[]).includes(activeSection)
+    ) ?? RUN_SECTION_GROUPS[0]
+  const sectionHref = (section: string) => pageHref(runId, query, section)
+
   return (
     <Tabs
       key={query.section ?? 'overview'}
@@ -647,17 +703,55 @@ export function RunTabs({
           (label) => label.toLowerCase() === query.section
         )?.toLowerCase() ?? 'overview'
       }
-      className="mt-4"
+      className="min-w-0"
     >
-      <div className="overflow-x-auto pb-2">
-        <TabsList aria-label="Delivery run sections" variant="line">
+      <nav aria-label="Delivery run sections" className="mt-4 min-w-0">
+        <div className="grid grid-cols-5 border-b sm:hidden">
+          {RUN_SECTION_GROUPS.map((group) => {
+            const active = group.key === activeGroup.key
+            return (
+              <Link
+                key={group.key}
+                href={sectionHref(group.sections[0])}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center text-xs font-medium ${active ? 'border-primary text-foreground' : 'text-muted-foreground border-transparent'}`}
+              >
+                <span className="truncate">{group.label}</span>
+              </Link>
+            )
+          })}
+        </div>
+        {activeGroup.sections.length > 1 ? (
+          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 py-2 sm:hidden">
+            {activeGroup.sections.map((section) => (
+              <Link
+                key={section}
+                href={sectionHref(section)}
+                aria-current={activeSection === section ? 'page' : undefined}
+                className={`min-h-10 content-center text-xs ${activeSection === section ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+              >
+                {DELIVERY_RUN_SECTIONS.find(
+                  (label) => label.toLowerCase() === section
+                )}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        <div className="hidden flex-wrap gap-1 border-b pb-2 sm:flex">
           {DELIVERY_RUN_SECTIONS.map((label) => (
-            <TabsTrigger key={label} value={label.toLowerCase()}>
+            <Link
+              key={label}
+              href={sectionHref(label.toLowerCase())}
+              aria-current={
+                activeSection === label.toLowerCase() ? 'page' : undefined
+              }
+              className={`min-h-10 content-center rounded-md px-3 text-sm font-medium ${activeSection === label.toLowerCase() ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
               {label}
-            </TabsTrigger>
+            </Link>
           ))}
-        </TabsList>
-      </div>
+        </div>
+      </nav>
       {children}
     </Tabs>
   )
@@ -672,12 +766,12 @@ export function RunDetailSections({
   now: number
 }) {
   return (
-    <RunTabs query={query}>
+    <RunTabs runId={detail.run.id} query={query}>
       <TabsContent value="overview" id="overview">
         <RunOverviewPanel detail={detail} now={now} />
       </TabsContent>
       <TabsContent value="plan" id="plan">
-        <RunPlanPanel detail={detail} />
+        <RunPlanPanel detail={detail} query={query} />
       </TabsContent>
       <TabsContent value="steps" id="steps">
         <RunStepsPanel detail={detail} />

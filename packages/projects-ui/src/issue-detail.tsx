@@ -23,6 +23,7 @@ export type IssueDetailHeaderProps = {
 }
 export type IssueDetailBodyProps = {
   issue: Issue
+  subIssues?: readonly Issue[]
   editHref?: string
   acceptanceCriteria?: ReactNode
 }
@@ -152,7 +153,19 @@ export function IssueDetailHeader({
             {issue.priority !== 'none' && (
               <IssuePriorityBadge priority={issue.priority} showDot />
             )}
-            <Badge variant="outline">{issue.type?.name ?? issue.typeKey}</Badge>
+            <Badge
+              variant="outline"
+              style={
+                issue.type?.color
+                  ? {
+                      borderColor: issue.type.color,
+                      backgroundColor: `color-mix(in srgb, ${issue.type.color} 10%, transparent)`,
+                    }
+                  : undefined
+              }
+            >
+              {issue.type?.name ?? issue.typeKey}
+            </Badge>
             {parentIssue && (
               <Link
                 href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
@@ -204,12 +217,124 @@ export function IssueDetailHeader({
 
 export function IssueDetailBody({
   issue,
+  subIssues = [],
   editHref,
   acceptanceCriteria,
 }: IssueDetailBodyProps) {
+  const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
+  const completed = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'completed'
+  ).length
+  const active = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'in-progress'
+  ).length
+  const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
+  const phaseGroups = Array.from(
+    subIssues.reduce((groups, subIssue) => {
+      const phase = subIssue.milestone?.name ?? 'No phase'
+      const group = groups.get(phase) ?? []
+      group.push(subIssue)
+      groups.set(phase, group)
+      return groups
+    }, new Map<string, Issue[]>())
+  )
+
   return (
     <div className="space-y-3 sm:space-y-4">
-      <details open className="876-card group min-w-0 p-4 sm:p-5">
+      {isContainer ? (
+        <section
+          aria-label="Container work summary"
+          className="min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
+        >
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="876-section-title">Progress</h2>
+            <p className="text-muted-foreground text-sm tabular-nums">
+              {subIssues.length
+                ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
+                : 'No child work yet'}
+            </p>
+          </div>
+          {subIssues.length ? (
+            <div
+              role="progressbar"
+              aria-label="Child work completed"
+              aria-valuemin={0}
+              aria-valuemax={subIssues.length}
+              aria-valuenow={completed}
+              className="bg-muted mt-2 h-2 overflow-hidden rounded-full"
+            >
+              <div
+                className="bg-success h-full rounded-full"
+                style={{ width: `${(completed / subIssues.length) * 100}%` }}
+              />
+            </div>
+          ) : null}
+          <ul className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <li className="text-success">{completed} done</li>
+            <li className="text-info">{active} active</li>
+            {blocked ? (
+              <li className="text-warning">{blocked} blocked</li>
+            ) : null}
+          </ul>
+          {phaseGroups.length ? (
+            <div className="mt-4 space-y-1">
+              <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                Child work by phase
+              </h3>
+              {phaseGroups.map(([phase, items]) => (
+                <details key={phase} className="group min-w-0 border-t py-2">
+                  <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 font-medium break-words">
+                      {phase}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs">
+                      {
+                        items.filter(
+                          (item) => item.state?.category === 'completed'
+                        ).length
+                      }{' '}
+                      / {items.length}
+                    </span>
+                  </summary>
+                  <ul className="divide-y divide-[var(--876-surface-border)]">
+                    {items.map((item) => (
+                      <li key={item.id} className="min-w-0 py-2">
+                        <Link
+                          href={`/issues/${encodeURIComponent(item.identifier)}`}
+                          title={`${item.identifier} — ${item.title}`}
+                          className="flex min-h-10 min-w-0 items-center gap-2 text-sm hover:underline"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor:
+                                item.state?.color ?? 'var(--muted-foreground)',
+                            }}
+                          />
+                          <span className="text-info shrink-0 font-mono text-xs">
+                            {item.identifier}
+                          </span>
+                          <span className="line-clamp-2 min-w-0 flex-1 break-words">
+                            {item.title}
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-xs">
+                            {item.state?.name ?? item.status}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      <details
+        open
+        className="group min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
+      >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
           <h2 className="876-section-title">Description</h2>
           <span className="text-info text-[0.8125rem] group-open:hidden">

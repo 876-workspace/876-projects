@@ -16,9 +16,19 @@ export function VerificationSummary({
   const counts = { passed: 0, failed: 0, pending: 0, skipped: 0 }
   for (const check of checks) counts[check.status]++
   return (
-    <span>
-      {counts.passed} passed · {counts.failed} failed · {counts.pending} pending
-      · {counts.skipped} skipped
+    <span className="inline-flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs">
+      <span className="text-success">✓ {counts.passed} passed</span>
+      <span
+        className={
+          counts.failed
+            ? 'text-destructive font-semibold'
+            : 'text-muted-foreground'
+        }
+      >
+        × {counts.failed} failed
+      </span>
+      <span className="text-warning">◌ {counts.pending} pending</span>
+      <span className="text-muted-foreground">– {counts.skipped} skipped</span>
     </span>
   )
 }
@@ -52,14 +62,18 @@ export function RunSummary({
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold">
+          <h2 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere] break-words">
             Run #{run.number} · {run.title}
           </h2>
           <Badge
             variant={
               run.status === 'failed' || run.status === 'blocked'
                 ? 'destructive'
-                : 'outline'
+                : run.status === 'completed'
+                  ? 'success'
+                  : run.status === 'implementing' || run.status === 'verifying'
+                    ? 'info'
+                    : 'outline'
             }
             className="capitalize"
           >
@@ -72,7 +86,7 @@ export function RunSummary({
         {issue ? (
           <Link
             href={`/issues/${issue.identifier}`}
-            className="mt-2 inline-block text-sm underline underline-offset-4"
+            className="mt-2 inline-block max-w-full min-w-0 text-sm [overflow-wrap:anywhere] break-words underline underline-offset-4"
           >
             {issue.identifier} · {issue.title}
           </Link>
@@ -106,11 +120,15 @@ export function RunSummary({
         </div>
         <div>
           <dt className="text-muted-foreground">Base branch</dt>
-          <dd className="break-words">{run.baseBranch ?? 'Not recorded'}</dd>
+          <dd className="[overflow-wrap:anywhere] break-words">
+            {run.baseBranch ?? 'Not recorded'}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Working branch</dt>
-          <dd className="break-words">{run.workingBranch ?? 'Not recorded'}</dd>
+          <dd className="[overflow-wrap:anywhere] break-words">
+            {run.workingBranch ?? 'Not recorded'}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Duration</dt>

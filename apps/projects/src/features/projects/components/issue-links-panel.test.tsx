@@ -176,8 +176,8 @@ describe('IssueLinksPanel', () => {
     expect(
       screen.getByRole('button', { name: /Dependencies.*Waiting on 1/ })
     ).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Waits on')).toBeInTheDocument()
-    expect(screen.getByText('Unblocks')).toBeInTheDocument()
+    expect(screen.getByText('Blocked by')).toBeInTheDocument()
+    expect(screen.getByText('Blocks')).toBeInTheDocument()
     expect(screen.getByText('FS +1d')).toBeInTheDocument()
     expect(screen.getByText('SS −1h')).toBeInTheDocument()
   })
@@ -194,7 +194,9 @@ describe('IssueLinksPanel', () => {
         },
       ],
     })
-    expect(screen.getByText('Blocked by')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Blocked by' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Duplicated by')).toBeInTheDocument()
   })
 

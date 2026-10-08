@@ -38,7 +38,8 @@ function statusBadge(status: string) {
 
 function valueText(value: MilestoneCustomFieldValue['value']) {
   if (value === null || value === '') return 'Not set'
-  if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : 'Not set'
+  if (Array.isArray(value))
+    return value.length > 0 ? value.join(', ') : 'Not set'
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   return String(value)
 }
@@ -56,12 +57,12 @@ export function PhaseDetail({
 }: PhaseDetailProps) {
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
   const owner = phase.ownerUserId
-    ? ownerLabels[phase.ownerUserId] ?? phase.ownerUserId
+    ? (ownerLabels[phase.ownerUserId] ?? phase.ownerUserId)
     : 'Unassigned'
 
   return (
-    <div className="space-y-6">
-      <header className="876-card p-5 sm:p-6">
+    <div className="space-y-4 sm:space-y-6">
+      <header className="max-w-full min-w-0 border-b border-[var(--876-surface-border)] pb-5 sm:border-b-0 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-4">
             <span className="bg-primary/10 text-primary border-primary/15 flex size-12 shrink-0 items-center justify-center rounded-xl border">
@@ -71,11 +72,11 @@ export function PhaseDetail({
               <div className="text-muted-foreground font-mono text-xs">
                 {project?.key ?? 'PROJECT'} · {phase.key}
               </div>
-              <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 className="text-foreground min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words sm:text-2xl">
                 {phase.name}
               </h1>
               {phase.description ? (
-                <p className="text-muted-foreground max-w-3xl text-sm leading-6">
+                <p className="text-muted-foreground max-w-full text-sm leading-6 [overflow-wrap:anywhere] break-words sm:max-w-3xl">
                   {phase.description}
                 </p>
               ) : null}
@@ -104,9 +105,9 @@ export function PhaseDetail({
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <section className="876-card p-5 sm:p-6">
+      <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
+          <section className="border-b border-[var(--876-surface-border)] py-4 sm:border-0 sm:p-6">
             <DetailCardSection title="Progress">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-4 text-sm">
@@ -130,7 +131,7 @@ export function PhaseDetail({
           </section>
 
           {fieldValues.length > 0 ? (
-            <section className="876-card p-5 sm:p-6">
+            <section className="border-b border-[var(--876-surface-border)] py-4 sm:border-0 sm:p-6">
               <DetailCardSection title="Custom fields">
                 <DetailCardFacts>
                   {fieldValues.map((value) => (
@@ -145,10 +146,12 @@ export function PhaseDetail({
             </section>
           ) : null}
 
-          <section className="876-card p-5 sm:p-6">
+          <section className="border-b border-[var(--876-surface-border)] py-4 sm:border-0 sm:p-6">
             <DetailCardSection title="Activity">
               {events.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No activity yet.</p>
+                <p className="text-muted-foreground text-sm">
+                  No activity yet.
+                </p>
               ) : (
                 <ol className="border-border/70 space-y-0 border-l">
                   {events.map((event) => (
@@ -157,7 +160,8 @@ export function PhaseDetail({
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="font-medium">
                           {event.actorUserId
-                            ? ownerLabels[event.actorUserId] ?? event.actorUserId
+                            ? (ownerLabels[event.actorUserId] ??
+                              event.actorUserId)
                             : 'System'}
                         </span>
                         <span className="text-muted-foreground">
@@ -180,10 +184,13 @@ export function PhaseDetail({
           </section>
         </div>
 
-        <aside className="876-card h-fit p-5">
+        <aside className="h-fit border-t border-[var(--876-surface-border)] pt-4 lg:sticky lg:top-24 lg:border-0 lg:p-5 lg:pt-0">
           <DetailCardSection title="Details">
             <DetailCardFacts className="grid-cols-1">
-              <DetailCardFact label="Project" value={project?.name ?? phase.projectId} />
+              <DetailCardFact
+                label="Project"
+                value={project?.name ?? phase.projectId}
+              />
               <DetailCardFact
                 label={
                   <span className="inline-flex items-center gap-1.5">
@@ -200,9 +207,15 @@ export function PhaseDetail({
                 }
                 value={formatDate(phase.startDate)}
               />
-              <DetailCardFact label="Target" value={formatDate(phase.targetDate)} />
+              <DetailCardFact
+                label="Target"
+                value={formatDate(phase.targetDate)}
+              />
               <DetailCardFact label="Order" value={String(phase.position)} />
-              <DetailCardFact label="Updated" value={formatDate(phase.updatedAt)} />
+              <DetailCardFact
+                label="Updated"
+                value={formatDate(phase.updatedAt)}
+              />
             </DetailCardFacts>
           </DetailCardSection>
         </aside>
