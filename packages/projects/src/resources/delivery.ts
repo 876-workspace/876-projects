@@ -952,6 +952,7 @@ export function createDeliveryResource(runtime: Runtime) {
         if (query.projectId) params.set('projectId', query.projectId)
         if (query.assigneeUserId)
           params.set('assigneeUserId', query.assigneeUserId)
+        if (query.liveOnly) params.set('liveOnly', 'true')
         if (query.limit !== undefined) params.set('limit', String(query.limit))
         if (query.startingAfter)
           params.set('starting_after', query.startingAfter)

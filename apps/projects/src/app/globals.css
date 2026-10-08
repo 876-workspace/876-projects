@@ -12,6 +12,9 @@
    CRM-specific overrides only — everything else comes from 876.css.
    ───────────────────────────────────────────────────────────────────────── */
 :root {
+  --projects-mobile-tabbar-height: 3.75rem;
+  --projects-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --projects-mobile-fab-clearance: 5rem;
   /* Soften Tailwind's blue-700/800 to the 876 brand blue — makes the "info"
      variant Add buttons match the shell accent (same as Console/Couriers). */
   --color-blue-700: var(--876-blue);
@@ -37,20 +40,16 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Phone (below `sm`): native iOS feel. Grouped-background canvas, flat
-   inset cards, a translucent hairline tab bar, and no web tap flashes.
+   Phone (below `sm`): native app spacing, flat inset cards, an edge-to-edge
+   translucent bottom bar, and no web tap flashes.
    ───────────────────────────────────────────────────────────────────────── */
 .tab-bar {
-  background-color: color-mix(in oklab, var(--876-chrome) 72%, transparent);
-  border-color: color-mix(in oklab, var(--876-surface-border) 55%, transparent);
-  box-shadow:
-    0 8px 32px oklch(0 0 0 / 10%),
-    inset 0 1px 0 oklch(1 0 0 / 35%);
+  background-color: color-mix(in oklab, var(--876-chrome) 88%, transparent);
+  border-color: color-mix(in oklab, var(--876-surface-border) 72%, transparent);
+  box-shadow: 0 -5px 24px oklch(0 0 0 / 7%);
 }
 .dark .tab-bar {
-  box-shadow:
-    0 8px 32px oklch(0 0 0 / 45%),
-    inset 0 1px 0 oklch(1 0 0 / 8%);
+  box-shadow: 0 -5px 24px oklch(0 0 0 / 28%);
 }
 
 @media (max-width: 39.99rem) {

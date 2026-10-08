@@ -13,9 +13,9 @@ export const deliveryClient = {
       body: JSON.stringify({ isEnabled }),
     })
   },
-  active(limit: number, signal?: AbortSignal) {
+  active(limit: number, signal?: AbortSignal, liveOnly = false) {
     return request<ActiveDeliveryWorkList>(
-      `/api/delivery/active?limit=${limit}`,
+      `/api/delivery/active?limit=${limit}${liveOnly ? '&liveOnly=true' : ''}`,
       {
         signal,
       }

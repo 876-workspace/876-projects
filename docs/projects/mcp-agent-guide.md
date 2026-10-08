@@ -35,6 +35,7 @@ Existing Delivery run, step, brief, report, verification, event, and activity cl
 
 ## Tool reference table
 
+<!-- prettier-ignore -->
 | Tool                   | Use it when                                                                                                                 | Arguments                                                                                                                                                                                                                                                                                                                                                                                                                         | Required        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | `workspace_get`        | Discovering workspace orientation, tenant status, and all available project keys with open-issue counts.                    | None (`{}`)                                                                                                                                                                                                                                                                                                                                                                                                                       | None            |
@@ -44,6 +45,8 @@ Existing Delivery run, step, brief, report, verification, event, and activity cl
 | `project_update`       | Updating an existing project's name, key, description, lead user ID, status, health, or target date.                        | `project` (string: `prj_...` ID or key), `name` (string), `key` (string), `description` (string), `leadUserId` (string), `status` (`planned`, `active`, `paused`, `completed`, `canceled`), `health` (`on-track`, `at-risk`, `off-track`), `targetDate` (Unix timestamp seconds or ISO-8601 string)                                                                                                                               | `project`       |
 | `issues_list`          | Listing and filtering issues by project, status, priority, assignee, label, parent, search text, or update timestamp.       | `project` (string: ID or key), `status` (string or array: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (string or array: `none`, `low`, `medium`, `high`, `urgent`), `assignee` (string), `label` (string or array), `parent` (string), `q` (string), `updatedSince` (Unix timestamp seconds or ISO-8601 string), `order` (`manual`, `updated`, `created`, `priority`), `limit` (number, 1–100) | None            |
 | `issue_get`            | Retrieving detailed specifications, status, priority, labels, timestamps, description, and the comment thread for an issue. | `issue` (string: `iss_...` ID or identifier like `CONSOLE-12`), `includeComments` (boolean; default `true`)                                                                                                                                                                                                                                                                                                                       | `issue`         |
+| `issue_dependencies_list` | Listing normalized predecessor and successor dependencies for an issue.                                                     | `issue` (string: ID or identifier)                                                                                                                                                                                                                                                                                                                                                                                               | `issue`         |
+| `issue_dependency_create` | Creating a normalized dependency between two existing issues.                                                               | `issue` (string: endpoint issue ID or identifier), `predecessorIssueId`, `successorIssueId` (string: IDs or identifiers), `type` (`finish-to-start`, `start-to-start`, `finish-to-finish`, `start-to-finish`), `lagMinutes` (integer)                                                                                                                                                                                              | `issue`, endpoints |
 | `issue_create`         | Filing a new issue in a specific project or Triage.                                                                         | `title` (string), `project` (string: ID or key; omits to file in Triage), `description` (string), `status` (`backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (`none`, `low`, `medium`, `high`, `urgent`), `assigneeUserId` (string), `parentIssue` (string), `estimate` (number, 0–100), `dueDate` (Unix timestamp seconds or ISO-8601 string), `labels` (array of strings)                         | `title`         |
 | `issue_update`         | Updating fields, moving project, reassigning, or retagging an existing issue.                                               | `issue` (string: `iss_...` ID or identifier), `title` (string), `project` (string: ID or key), `description` (string), `status` (`backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (`none`, `low`, `medium`, `high`, `urgent`), `assigneeUserId` (string), `parentIssue` (string), `estimate` (number), `dueDate` (Unix timestamp seconds or ISO-8601 string), `labels` (array of strings)           | `issue`         |
 | `issue_comment`        | Adding a new comment to record decisions, share progress, or ask questions on an issue.                                     | `issue` (string: ID or identifier), `body` (string: markdown)                                                                                                                                                                                                                                                                                                                                                                     | `issue`, `body` |
@@ -61,7 +64,67 @@ Existing Delivery run, step, brief, report, verification, event, and activity cl
 
 Before creating or updating an issue, call `work_item_types_list` and `workflow_states_list` to use valid active keys. To inspect milestones for a project, call `milestones_list`, for example `{ "projectId": "prj_console", "status": "open" }`.
 
+## Issue hierarchy and dependencies
+
+An Epic is a configured `WorkItemType` on a normal Issue. Keep hierarchy in
+`parentIssue` relationships and use Milestones as the product-facing Phase
+grouping. Do not create a separate Epic or Phase model for presentation needs.
+
+`IssueDependency` edges are the canonical dependency graph. Keep prose for
+objective, scope, rationale, constraints and decisions. When converting a plan
+such as `A: 01 → 02 → 03` into structured work, resolve each sequence label to
+an existing child Issue first, then create real edges with
+`issue_dependency_create`; never guess identifiers from the labels. Set a
+Milestone only when the child belongs to a real planning Phase. Use
+`issue_dependencies_list` to inspect the resulting predecessor/successor edges.
+
+Use the normalized issue fields and relationships for type, status, priority,
+parent/children, Phase, assignee and dependencies. Avoid duplicating those
+values in description text. Rich narrative belongs in Issue sections or
+Markdown descriptions.
+
 ## A copy-paste block
+
+### Before implementation
+
+Every codebase change (source, tests, configuration, styles, rules, CI, or
+infrastructure) must resolve to one coherent 876 Projects Issue. Search first;
+reuse same-scope work or create a small Issue. Before the first implementation
+edit, start/resume the harness session, create/resume the Issue-scoped Run, set
+`executionPattern`, and register the executing `AgentExecution`.
+
+Choose the real topology: `direct` for one implementer, `orchestrated` for a
+coordinator with delegated children, `parallel` for peer workers, `continued`
+for a genuine continuation, or `mixed` when behavior combines or changes.
+Record the real harness independently (`cursor`, `codex-cli`, `claude-code`,
+and so on). Cursor can be a direct implementer or a delegated worker; it is not
+a model provider, and its model identity remains a separate field.
+Direct work uses role `implementer` and has no fake orchestrator. Register
+orchestrators before dispatch and child executions before dispatch with their
+parent, current Step, and Brief. Keep `strategy` for compatibility; topology UI
+uses `executionPattern`.
+
+Create Steps only for real phases and update each Step at its boundary. Submit
+the report and verification before Run completion. Do not issue routine model
+heartbeat calls: meaningful development writes refresh presence, a harness
+adapter may touch presence outside the LLM turn, and stale presence is allowed
+to expire. `Live now` requires fresh execution/session evidence; a nonterminal
+Run alone never proves that an agent is executing. Presence expiry never
+rewrites historical Run or Execution status.
+
+### Keeping Projects live without wasting model usage
+
+- Reuse Issue, Run, session, execution, and current Step IDs after the initial
+  bounded context read.
+- Update Projects at real lifecycle transitions, not with narrative heartbeat
+  spam.
+- Task progress comes from actual task-attempt transitions; never submit a
+  guessed percentage.
+- Prefer harness lifecycle hooks or adapters for presence touches outside the
+  model reasoning turn. Add a minimal explicit touch only if existing writes do
+  not maintain fresh evidence.
+- If no fresh evidence exists, let the execution stop appearing in Live Now;
+  do not keep it live because its Run remains implementing.
 
 ```markdown
 - When assigned an issue (e.g. CONSOLE-12), resolve it with `issue_get` and inspect comments — comments contain the active specification and override the description.

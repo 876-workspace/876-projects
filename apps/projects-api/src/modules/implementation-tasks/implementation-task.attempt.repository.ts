@@ -77,10 +77,17 @@ export async function writeTaskAttempt(
     // A terminal result is immutable. Repeat delivery is idempotent; a retry
     // must create a new row instead of turning failure into success.
     if (terminal(current.status)) return current
-    return tx.implementationTaskAttempt.update({
+    const updated = await tx.implementationTaskAttempt.update({
       where: { id: current.id },
       data,
     })
+    await touchExecutionPresence(
+      tx,
+      params.tenantId,
+      params.executionId,
+      params.updatedAt
+    )
+    return updated
   }
   if (current && !terminal(current.status))
     await tx.implementationTaskAttempt.update({
@@ -93,7 +100,7 @@ export async function writeTaskAttempt(
         updatedAt: params.updatedAt,
       },
     })
-  return tx.implementationTaskAttempt.create({
+  const created = await tx.implementationTaskAttempt.create({
     data: {
       ...where,
       ...data,
@@ -104,6 +111,40 @@ export async function writeTaskAttempt(
       createdAt: params.updatedAt,
     },
   })
+  await touchExecutionPresence(
+    tx,
+    params.tenantId,
+    params.executionId,
+    params.updatedAt
+  )
+  return created
+}
+
+async function touchExecutionPresence(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string | null,
+  timestamp: bigint
+) {
+  if (!executionId) return
+  const execution = await tx.agentExecution.findFirst({
+    where: { tenantId, id: executionId, status: 'running' },
+    select: { harnessSessionId: true },
+  })
+  if (!execution) return
+  await tx.agentExecution.updateMany({
+    where: { tenantId, id: executionId, status: 'running' },
+    data: { updatedAt: timestamp },
+  })
+  if (execution.harnessSessionId)
+    await tx.harnessSession.updateMany({
+      where: {
+        tenantId,
+        id: execution.harnessSessionId,
+        status: 'active',
+      },
+      data: { lastSeenAt: timestamp, updatedAt: timestamp },
+    })
 }
 
 // Native snapshots have no explicit retry token. A terminal-to-active change
@@ -158,4 +199,6 @@ export async function writeNativeTaskAttempts(
       AS input(id, status, execution_id, started_at, completed_at, failure_reason, updated_at)
     WHERE attempt.tenant_id = ${tenantId} AND attempt.run_id = ${runId} AND attempt.id = input.id
   `)
+  for (const row of params)
+    await touchExecutionPresence(tx, row.tenantId, row.executionId, row.updatedAt)
 }

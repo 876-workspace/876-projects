@@ -29,6 +29,7 @@ const item = {
     skipped: 0,
     failed: 0,
   },
+  verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
   harnessSession: null,
   developmentLinks: [],
 }

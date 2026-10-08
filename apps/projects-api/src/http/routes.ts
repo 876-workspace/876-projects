@@ -46,6 +46,7 @@ import {
   createClientGrantsRouter,
 } from '../modules/portal/index.js'
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
+import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 
 export function buildRoutes() {
   const router = Router()
@@ -70,6 +71,7 @@ export function buildRoutes() {
     createExternalWorkItemsRouter()
   )
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
   router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
   router.use(

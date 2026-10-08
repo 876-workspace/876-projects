@@ -22,7 +22,7 @@ describe('IssueAgentActions', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     render(<IssueAgentActions {...props} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agent copy options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More copy options' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy for agent' }))
 
     await vi.waitFor(() =>
@@ -37,7 +37,7 @@ describe('IssueAgentActions', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     render(<IssueAgentActions {...props} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agent copy options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More copy options' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy ref' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -47,7 +47,7 @@ describe('IssueAgentActions', () => {
 
   it('labels the full brief as the non-MCP fallback', () => {
     render(<IssueAgentActions {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Agent copy options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More copy options' }))
 
     expect(
       screen.getByText('For an agent without MCP access')

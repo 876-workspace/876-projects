@@ -9,6 +9,8 @@ import {
   textOf,
 } from './handlers.test-fixtures'
 import {
+  handleIssueDependenciesList,
+  handleIssueDependencyCreate,
   handleMilestonesList,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
@@ -49,6 +51,83 @@ describe('work-structure MCP handlers', () => {
     expect(listSpy).toHaveBeenCalledWith('org_test_123')
     expect(textOf(result)).toContain('task')
     expect(textOf(result)).not.toContain('Legacy')
+  })
+
+  it('lists normalized issue dependencies', async () => {
+    const listSpy = vi
+      .spyOn(client.issueDependencies, 'list')
+      .mockResolvedValueOnce({
+        data: {
+          predecessors: [
+            {
+              object: 'issue-dependency',
+              id: 'idep_1',
+              tenantId: 'tnt_123',
+              predecessorIssueId: 'iss_1',
+              successorIssueId: 'iss_2',
+              type: 'finish-to-start',
+              lagMinutes: 0,
+              createdBy: null,
+              createdAt: 1788400000,
+            },
+          ],
+          successors: [],
+        },
+        error: null,
+      })
+
+    const result = await handleIssueDependenciesList(client, config, {
+      issue: 'PROJ-2',
+    })
+
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'PROJ-2')
+    expect(textOf(result)).toContain('Blocked by iss_1')
+    expect(result.structuredContent).toMatchObject({
+      dependencies: { predecessors: [{ id: 'idep_1' }], successors: [] },
+    })
+  })
+
+  it('creates normalized dependencies only with write scope', async () => {
+    const createSpy = vi
+      .spyOn(client.issueDependencies, 'create')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'issue-dependency',
+          id: 'idep_2',
+          tenantId: 'tnt_123',
+          predecessorIssueId: 'PROJ-1',
+          successorIssueId: 'PROJ-2',
+          type: 'finish-to-start',
+          lagMinutes: 0,
+          createdBy: null,
+          createdAt: 1788400000,
+        },
+        error: null,
+      })
+
+    const result = await handleIssueDependencyCreate(client, config, {
+      issue: 'PROJ-2',
+      predecessorIssueId: 'PROJ-1',
+      successorIssueId: 'PROJ-2',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'PROJ-2', {
+      predecessorIssueId: 'PROJ-1',
+      successorIssueId: 'PROJ-2',
+    })
+    expect(textOf(result)).toContain('Created finish-to-start dependency')
+
+    createSpy.mockClear()
+    const denied = await handleIssueDependencyCreate(
+      client,
+      { ...config, scopes: ['projects:read'] },
+      {
+        issue: 'PROJ-2',
+        predecessorIssueId: 'PROJ-1',
+        successorIssueId: 'PROJ-2',
+      }
+    )
+    expect(denied.isError).toBe(true)
+    expect(createSpy).not.toHaveBeenCalled()
   })
 
   it('lists active workflow states', async () => {

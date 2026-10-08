@@ -10,7 +10,14 @@ states and work-item types before assigning explicit values. Do not change an
 issue's status unless explicitly requested.
 
 Development execution protocol:
-- For implementation work, create or resume a harness session with development_session_start, then create or resume an issue-scoped implementation run and attach the session and execution pattern when known.
+- Every code/config/test/rule change resolves to one coherent Projects Issue. Search first and reuse same-scope work; otherwise create a small Issue before the first implementation edit.
+- Before editing, start/resume the harness session, create/resume the Issue-scoped Run, set executionPattern explicitly, and register the currently executing AgentExecution.
+- executionPattern is required for every new agent-created Run: direct (one implementer), orchestrated (orchestrator delegates children), parallel (peer workers), continued (genuine continuation), or mixed (combined/changed topology). Choose the actual topology; do not equate harness with topology. Keep nullable legacy Runs compatible.
+- Record the actual harness independently from model and topology. Cursor is a harness (not a model provider) and can run direct work or join orchestration/parallel work.
+- Direct work registers role=implementer and no fake orchestrator. Orchestration registers the orchestrator before dispatch and child executions before dispatch with parent, current Step, and Brief lineage. Parallel work registers peer executions.
+- Show Phase X/Y only when multiple real ImplementationSteps represent phases. Update Steps at phase boundaries only.
+- Live now is based on fresh execution/session evidence. A nonterminal Run alone is never proof an agent is executing. Do not request routine model heartbeats; meaningful development writes refresh presence, and harness adapters may touch outside the LLM turn. Stale presence expires without rewriting Run/Execution history.
+- Submit report and verification evidence before completing the Run. Use lifecycle checkpoints, not repeated full-context reads or routine Issue comments.
 - Use development_context for bounded run context. Use implementation_plan_get/upsert/history for the durable issue plan; run-specific plan fields pin a plan revision without making the plan run-owned.
 - Implementation tasks belong to the issue. Run task reads include the current run's attempt; task updates with a run ID record that attempt. Keep Task Lists for project planning and Implementation Steps for run phases.
 - Use implementation_tasks_sync only when the project's development policy enables native task sync. Identify the source with the session and harness key; supply a monotonically increasing native revision when the harness has one. Set authoritative=true only when the snapshot covers the complete native list; omitted tasks are then canceled in Projects while their native identity links remain available for later snapshots.
@@ -38,4 +45,12 @@ Guidance:
 - Never close or re-status an issue unless explicitly requested.
 - Use work_item_types_list and workflow_states_list to discover valid active keys before creating or updating issues.
 - Use milestones_list with a project ID to discover valid milestone IDs.
+
+Issue structure and dependencies:
+- Epic is a WorkItemType on a normal Issue. Do not create a parallel Epic entity.
+- Use parentIssue relationships for hierarchy and Milestones for product-facing Phases.
+- Treat IssueDependency edges as the canonical dependency graph. Dependency prose may explain intent, but it does not replace structured edges.
+- When translating dependency plans, resolve every child to a real issue ID or identifier before calling issue_dependency_create. Assign a Milestone only when it represents the real planning Phase.
+- Keep objectives, scope, rationale and decisions in Markdown sections; use normalized fields and relationships for type, status, priority, hierarchy, Phase and dependencies.
+- Use issue_dependencies_list to inspect edges and issue_dependency_create to add them; do not infer issue IDs from sequence labels such as 01 or 02.
 `

@@ -825,6 +825,34 @@ export async function updateExecutionIfStatus(
   })
 }
 
+export async function touchExecutionPresence(
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const execution = await tx.agentExecution.findFirst({
+      where: { tenantId, id: executionId },
+      select: { harnessSessionId: true },
+    })
+    if (!execution) return
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE projects_agent_executions
+      SET updated_at = GREATEST(updated_at, ${timestamp})
+      WHERE tenant_id = ${tenantId} AND id = ${executionId} AND status = 'running'
+    `)
+    if (execution.harnessSessionId)
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE projects_harness_sessions
+        SET last_seen_at = GREATEST(last_seen_at, ${timestamp}),
+            updated_at = GREATEST(updated_at, ${timestamp})
+        WHERE tenant_id = ${tenantId}
+          AND id = ${execution.harnessSessionId}
+          AND status = 'active'
+      `)
+  })
+}
+
 export function withExecutionAcceptanceWrite<T>(
   tenantId: string,
   runId: string,

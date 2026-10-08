@@ -74,6 +74,7 @@ describe('client / runtime', () => {
       'externalWorkItems',
       'followers',
       'gantt',
+      'homeDashboard',
       'issueDependencies',
       'issueRelations',
       'issues',

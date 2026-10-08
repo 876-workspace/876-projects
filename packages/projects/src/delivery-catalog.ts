@@ -47,6 +47,7 @@ export const DELIVERY_PROVIDERS: readonly DeliveryProvider[] = [
 
 export const DELIVERY_HARNESSES: readonly DeliveryHarness[] = [
   { key: 'claude-code', name: 'Claude Code', iconKey: 'harnesses/claude-code' },
+  { key: 'cursor', name: 'Cursor', iconKey: 'harnesses/cursor' },
   { key: 'codex-cli', name: 'Codex CLI', iconKey: 'harnesses/codex-cli' },
   { key: 'cline', name: 'Cline', iconKey: 'harnesses/cline' },
   { key: 'opencode', name: 'OpenCode', iconKey: 'harnesses/opencode' },
@@ -116,6 +117,7 @@ export const DELIVERY_HARNESS_ROUTES: readonly DeliveryHarnessRoute[] = [
   { harnessKey: 'opencode', routeKey: 'opencode-free', providerKey: null },
   { harnessKey: 'command-code', routeKey: 'command-code', providerKey: null },
   { harnessKey: 'claude-code', routeKey: 'native', providerKey: 'anthropic' },
+  { harnessKey: 'cursor', routeKey: 'native', providerKey: null },
   { harnessKey: 'muse-code', routeKey: 'native', providerKey: 'meta' },
   { harnessKey: 'chatgpt-web', routeKey: 'native', providerKey: 'openai' },
   { harnessKey: 'vscode', routeKey: 'native', providerKey: 'microsoft' },

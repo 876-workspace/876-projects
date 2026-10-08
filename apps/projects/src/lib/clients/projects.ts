@@ -43,6 +43,9 @@ export const projects = {
   get projects() {
     return getServiceClient().projects
   },
+  get homeDashboard() {
+    return getServiceClient().homeDashboard
+  },
   get projectTemplates() {
     return getServiceClient().projectTemplates
   },

@@ -87,7 +87,7 @@ export function IssueRefRow({
 }: IssueRefRowProps) {
   const label = stateName ?? stateCategory
   return (
-    <div className="group hover:bg-muted/50 flex min-h-8 min-w-0 items-center gap-2 rounded-md text-[0.8125rem] max-[900px]:min-h-9">
+    <div className="group hover:bg-muted/50 flex min-h-11 min-w-0 items-center gap-2 rounded-md text-[0.8125rem]">
       <span
         aria-label={waiting ? `${label}, waiting` : label}
         title={waiting ? `${label}, waiting` : label}

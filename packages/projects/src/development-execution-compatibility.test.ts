@@ -119,6 +119,7 @@ describe('development execution compatibility', () => {
       },
       harnessSession: null,
       developmentLinks: [],
+      verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
     })
   })
 

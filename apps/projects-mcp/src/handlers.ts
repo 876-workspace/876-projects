@@ -89,6 +89,8 @@ import {
   issueEventsSchema,
   issueGetSchema,
   issueBriefSchema,
+  issueDependenciesListSchema,
+  issueDependencyCreateSchema,
   issueDevelopmentLinkSchema,
   issueDevelopmentLinksSchema,
   issuesListSchema,
@@ -492,6 +494,73 @@ export async function handleIssueGet(
       ? `${formatIssue(result.data)}\n\n${formatComments(commentsData)}`
       : formatIssue(result.data),
     structuredContent
+  )
+}
+
+export async function handleIssueDependenciesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = issueDependenciesListSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join(', '),
+    })
+
+  const result = await client.issueDependencies.list(
+    config.organizationId,
+    parsed.data.issue
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  const lines = [
+    ...result.data.predecessors.map(
+      (dependency) =>
+        `Blocked by ${dependency.predecessorIssueId} (${dependency.type})`
+    ),
+    ...result.data.successors.map(
+      (dependency) =>
+        `Blocks ${dependency.successorIssueId} (${dependency.type})`
+    ),
+  ]
+
+  return toolSuccess(
+    lines.length ? lines.join('\n') : 'No dependencies recorded.',
+    { dependencies: result.data }
+  )
+}
+
+export async function handleIssueDependencyCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+
+  const parsed = issueDependencyCreateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join(', '),
+    })
+
+  const { issue, ...input } = parsed.data
+  const result = await client.issueDependencies.create(
+    config.organizationId,
+    issue,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(
+    `Created ${result.data.type} dependency ${result.data.predecessorIssueId} → ${result.data.successorIssueId}.`,
+    { dependency: result.data }
   )
 }
 

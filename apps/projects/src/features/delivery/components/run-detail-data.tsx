@@ -65,7 +65,7 @@ async function RunPanelData({
     }
     case 'plan': {
       const [plan] = await Promise.all([sources.plan])
-      return <RunPlanPanel detail={{ run, plan }} />
+      return <RunPlanPanel detail={{ run, plan }} query={query} />
     }
     case 'steps': {
       const [steps] = await Promise.all([sources.steps])
@@ -154,7 +154,7 @@ export async function RunDetailData({
     )
   const now = nowUnixSeconds()
   return (
-    <RunTabs query={query}>
+    <RunTabs runId={result.data.id} query={query}>
       {DELIVERY_RUN_SECTIONS.map((label) => {
         const section = label.toLowerCase()
         return (

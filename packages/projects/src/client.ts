@@ -42,6 +42,7 @@ import { createFollowersResource } from './resources/followers'
 import { createNotificationsResource } from './resources/notifications'
 import { createWikiResource } from './resources/wiki'
 import { createWorkflowStatesResource } from './resources/workflow-states'
+import { createHomeDashboardResource } from './resources/home-dashboard'
 import { createWorkflowsResource } from './resources/workflows'
 import { createWorkItemTypesResource } from './resources/work-item-types'
 import { buildRuntime } from './runtime'
@@ -66,6 +67,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     comments: createCommentsResource(runtime),
     workItemTypes: createWorkItemTypesResource(runtime),
     workflowStates: createWorkflowStatesResource(runtime),
+    homeDashboard: createHomeDashboardResource(runtime),
     workflows: createWorkflowsResource(runtime),
     automationRules: createAutomationRulesResource(runtime),
     notifications: createNotificationsResource(runtime),

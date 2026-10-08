@@ -228,7 +228,6 @@ describe('IssueDetail', () => {
     render(
       <IssueDetail
         issue={makeIssue()}
-        events={[statusEvent]}
         projectHref="/orgs/acme/projects/CONSOLE"
       />
     )

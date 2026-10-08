@@ -634,7 +634,7 @@ export function IssueLinksPanel({
             <div className="relative ml-[7px] space-y-1 border-l-2 border-[var(--876-surface-border)] pl-4">
               {predecessors.length ? (
                 <p className="text-muted-foreground text-xs font-medium">
-                  Waits on
+                  Blocked by
                 </p>
               ) : null}
               {predecessors.map((link) => (
@@ -665,7 +665,7 @@ export function IssueLinksPanel({
               </div>
               {successors.length ? (
                 <p className="text-muted-foreground pt-1 text-xs font-medium">
-                  Unblocks
+                  Blocks
                 </p>
               ) : null}
               {successors.map((link) => (
