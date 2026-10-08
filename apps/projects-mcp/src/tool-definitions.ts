@@ -1047,7 +1047,7 @@ export function registerProjectTools(
     'implementation_runs_create',
     {
       description:
-        'Start an implementation run for an issue. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+        'Start an implementation run for an issue. executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines/changes. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
       inputSchema: implementationRunsCreateSchema,
       outputSchema: implementationRunOutputSchema,
       annotations: CREATE_ANNOTATIONS,

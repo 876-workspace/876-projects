@@ -318,10 +318,22 @@ describe('delivery handlers', () => {
     await handleImplementationRunsCreate(client, config, {
       ref: 'CONSOLE-12',
       title: 'First run',
+      executionPattern: 'direct',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
       title: 'First run',
+      executionPattern: 'direct',
     })
+  })
+
+  it('requires an explicit execution topology for new Runs', async () => {
+    const createSpy = vi.spyOn(client.delivery.runs, 'create')
+    const result = await handleImplementationRunsCreate(client, config, {
+      ref: 'CONSOLE-12',
+      title: 'Missing topology',
+    })
+    expect(createSpy).not.toHaveBeenCalled()
+    expect(textOf(result)).toContain('executionPattern')
   })
 
   it('implementation_runs_complete finishes the run', async () => {

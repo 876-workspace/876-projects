@@ -1712,12 +1712,9 @@ export const implementationRunsCreateSchema = z
       .nullable()
       .optional()
       .describe('Harness session attached to this run.'),
-    executionPattern: deliveryExecutionPatterns
-      .nullable()
-      .optional()
-      .describe(
-        'Observed execution shape; this is descriptive metadata, not a workflow engine.'
-      ),
+    executionPattern: deliveryExecutionPatterns.describe(
+      'Required execution topology: direct, orchestrated, parallel, continued, or mixed.'
+    ),
     baseRevision: z
       .string()
       .trim()
