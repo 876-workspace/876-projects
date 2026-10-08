@@ -31,6 +31,9 @@ export type WorkItemOption = {
   id: string
   identifier: string
   title: string
+  stateCategory?: string
+  stateName?: string
+  projectKey?: string
 }
 
 export type RelationLink = {

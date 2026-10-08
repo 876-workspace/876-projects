@@ -94,7 +94,8 @@ function panel(
   )
 }
 async function openPreview() {
-  fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }))
+  fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Publish to GitHub' }))
   fireEvent.change(screen.getByLabelText('Summary'), {
     target: { value: 'Export invoices.' },
   })
@@ -124,15 +125,14 @@ afterEach(cleanup)
 describe('External tracking human review', () => {
   it('shows optional unlinked tracking outside Delivery', () => {
     panel()
-    expect(screen.getByText('No formal GitHub issue')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Publish to GitHub' })
-    ).toBeEnabled()
+    expect(screen.getByText('Not linked')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Connect/ })).toBeEnabled()
   })
 
   it('uses the configured mapping and requires explicit selection when unmapped', () => {
     panel()
-    fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }))
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Publish to GitHub' }))
     expect(screen.getByLabelText('GitHub issue type')).toHaveValue('Feature')
 
     cleanup()
@@ -140,25 +140,25 @@ describe('External tracking human review', () => {
       internalTypeKey: 'custom',
       config: { ...config, typeMappings: {} },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }))
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Publish to GitHub' }))
     expect(screen.getByLabelText('GitHub issue type')).toHaveValue('')
     expect(
       screen.getByRole('button', { name: 'Review publication preview' })
     ).toBeDisabled()
   })
-  it('shows repository, type, closed state and provenance independently', () => {
+  it('shows repository, number and external state independently', () => {
     panel({ links: [link] })
     expect(screen.getByRole('link', { name: 'org/repo #42' })).toHaveAttribute(
       'href',
       link.url
     )
-    expect(screen.getByText('Feature · closed · available')).toBeInTheDocument()
-    expect(screen.getByText(/Published from Projects/)).toBeInTheDocument()
+    expect(screen.getByText('closed')).toBeInTheDocument()
   })
   it('hides mutation controls from readers', () => {
     panel({ canEdit: false, links: [link] })
     expect(
-      screen.queryByRole('button', { name: 'Refresh' })
+      screen.queryByRole('button', { name: /Manage GitHub issue/ })
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Publish to GitHub' })
@@ -168,14 +168,21 @@ describe('External tracking human review', () => {
     const first = panel({
       config: { ...config, publicationPolicy: 'disabled' },
     })
-    expect(screen.getByText(/publishing is disabled/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    expect(
+      screen.getByRole('menuitem', { name: 'Publish to GitHub' })
+    ).toHaveAttribute('aria-disabled', 'true')
     first.unmount()
     panel({ repositories: [] })
-    expect(screen.getByText(/Associate a repository/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    expect(
+      screen.getByRole('menuitem', { name: 'Publish to GitHub' })
+    ).toHaveAttribute('aria-disabled', 'true')
   })
   it('requires review before publication and sends structured content', async () => {
     panel()
-    fireEvent.click(screen.getByRole('button', { name: 'Publish to GitHub' }))
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Publish to GitHub' }))
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Summary'), {
       target: { value: 'Export invoices.' },
@@ -229,7 +236,10 @@ describe('External tracking human review', () => {
   })
   it('links an existing issue by repository and numeric identity', async () => {
     panel()
-    fireEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    fireEvent.click(screen.getByRole('button', { name: /Connect/ }))
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Link existing issue' })
+    )
     fireEvent.change(screen.getByLabelText('GitHub issue number'), {
       target: { value: '42' },
     })
@@ -258,24 +268,35 @@ describe('External tracking human review', () => {
   })
   it('refreshes metadata and unlinks without a remote state action', async () => {
     panel({ links: [link] })
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage GitHub issue 42' })
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh' }))
     await waitFor(() =>
       expect(mocks.refresh).toHaveBeenCalledWith('PROJ-1', 'extwi_1')
     )
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Unlink' })).toBeEnabled()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage GitHub issue 42' })
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Unlink' })).toBeEnabled()
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unlink' }))
     await waitFor(() =>
       expect(mocks.unlink).toHaveBeenCalledWith('PROJ-1', 'extwi_1')
     )
     expect(
-      await screen.findByText(/GitHub issue remains unchanged/)
+      await screen.findByText('GitHub issue unlinked.')
     ).toBeInTheDocument()
   })
   it('requires explicit overwrite review for remote edits', async () => {
     panel({ links: [link] })
-    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Manage GitHub issue 42' })
+    )
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Update from Projects' })
+    )
     await screen.findByText('Human changed context')
     expect(
       screen.getByRole('button', { name: 'Update GitHub issue' })

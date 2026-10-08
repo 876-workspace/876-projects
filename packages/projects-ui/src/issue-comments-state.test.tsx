@@ -41,9 +41,7 @@ describe('IssueComments server refresh and deletion failures', () => {
     )
 
     expect(screen.getByText('Arrived after refresh')).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Comments (2)' })
-    ).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
   })
 
   it('keeps the comment and surfaces an AppError when deletion fails', async () => {

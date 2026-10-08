@@ -51,6 +51,7 @@ type Props = {
   labels?: Label[]
   members?: MemberOption[]
   issues?: Issue[]
+  initialParentIssueId?: string
   issue?: Issue
   /** Server-resolved layout; when present the fields render through it. */
   layout?: Layout | null
@@ -139,6 +140,7 @@ function IssueForm({
   labels = [],
   members = [],
   issues = [],
+  initialParentIssueId = '',
   issue,
   layout = null,
 }: Props) {
@@ -162,7 +164,9 @@ function IssueForm({
   const [assigneeUserId, setAssigneeUserId] = useState(
     issue?.assigneeUserId ?? ''
   )
-  const [parentIssueId, setParentIssueId] = useState(issue?.parentIssueId ?? '')
+  const [parentIssueId, setParentIssueId] = useState(
+    issue?.parentIssueId ?? initialParentIssueId
+  )
   const [estimate, setEstimate] = useState(
     issue?.estimate === null || issue?.estimate === undefined
       ? ''
@@ -258,8 +262,7 @@ function IssueForm({
   const layoutSeed = useMemo<LayoutValues>(() => {
     const seed = issueToLayoutValues(issue)
     if (!issue) {
-      seed.state =
-        workflowStates.find((state) => state.isDefault)?.key ?? null
+      seed.state = workflowStates.find((state) => state.isDefault)?.key ?? null
       seed.priority = 'none'
     }
     return seed
@@ -274,7 +277,8 @@ function IssueForm({
     setRuleFields(missing)
     setError({
       code: code ?? 'projects/layout-required-fields',
-      message: `${layoutRuleErrorTitle(code)}${missing.length > 0 ? ` Missing: ${missing.map((field) => descriptorLabel(layoutDescriptors, field)).join(', ')}` : ''} ${message}`.trim(),
+      message:
+        `${layoutRuleErrorTitle(code)}${missing.length > 0 ? ` Missing: ${missing.map((field) => descriptorLabel(layoutDescriptors, field)).join(', ')}` : ''} ${message}`.trim(),
     })
   }
 
@@ -315,7 +319,9 @@ function IssueForm({
         const raw = formValues[fieldKey]
         if (
           !editing &&
-          (raw === undefined || raw === null || raw === '' ||
+          (raw === undefined ||
+            raw === null ||
+            raw === '' ||
             (Array.isArray(raw) && raw.length === 0))
         )
           return []
@@ -333,11 +339,7 @@ function IssueForm({
       description: layoutTextOrNull(formValues.description),
       status: layoutText(formValues.state) || undefined,
       priority: (layoutText(formValues.priority) || 'none') as
-        | 'none'
-        | 'low'
-        | 'medium'
-        | 'high'
-        | 'urgent',
+        'none' | 'low' | 'medium' | 'high' | 'urgent',
       assigneeUserId: layoutTextOrNull(formValues.assignee),
       estimate:
         layoutText(formValues.estimate) === ''
@@ -523,7 +525,9 @@ function IssueForm({
         {ruleFields.length > 0 ? (
           <ul aria-label="Fields to complete" className="text-sm">
             {ruleFields.map((fieldKey) => (
-              <li key={fieldKey}>{descriptorLabel(layoutDescriptors, fieldKey)}</li>
+              <li key={fieldKey}>
+                {descriptorLabel(layoutDescriptors, fieldKey)}
+              </li>
             ))}
           </ul>
         ) : null}

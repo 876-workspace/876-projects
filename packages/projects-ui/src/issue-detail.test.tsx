@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Issue, IssueEvent } from '@876/projects/contracts'
 
 import {
+  IssueActivityPanel,
   IssueDetail,
   IssueDetailBody,
   IssueDetailHeader,
@@ -113,7 +114,7 @@ describe('IssueDetail', () => {
   it('header, on render, shows the issue identifier', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getByText('CONSOLE · CONSOLE-12')).toBeInTheDocument()
+    expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
   })
 
   it('header, on render, shows the title as the top-level heading', () => {
@@ -160,49 +161,47 @@ describe('IssueDetail', () => {
     expect(container.querySelector('.whitespace-pre-wrap')).toBeNull()
   })
 
-  it('description, when missing, shows the fallback text', () => {
+  it('description, when missing, shows the empty description text', () => {
     render(<IssueDetail issue={makeIssue({ description: null })} />)
 
-    expect(
-      screen.getByText('No description has been added to this issue.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('No description yet.')).toBeInTheDocument()
   })
 
-  it('badges, on render, show the status text', () => {
+  it('does not repeat workflow state as a chip beside the status control', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getAllByText('In Progress')).toHaveLength(2)
+    expect(screen.queryByText('In Progress')).not.toBeInTheDocument()
   })
 
   it('badges, on render, show the priority text', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getAllByText('High')).toHaveLength(2)
+    expect(screen.getAllByText('High')).toHaveLength(1)
   })
 
-  it('assignee, when set, shows the assignee id', () => {
-    render(<IssueDetail issue={makeIssue()} />)
+  it('assignee, when set, uses a neutral fallback for unresolved identities', () => {
+    render(<IssueDetail issue={makeIssue({ creatorUserId: null })} />)
 
-    expect(screen.getAllByText('Assignee')).toHaveLength(2)
-    expect(screen.getAllByText('user_ana')).toHaveLength(2)
+    expect(screen.getByText('Assignee')).toBeInTheDocument()
+    expect(screen.getAllByText('Unknown member')).toHaveLength(2)
   })
 
   it('assignee, when missing, shows the clean empty state', () => {
     render(<IssueDetail issue={makeIssue({ assigneeUserId: null })} />)
 
-    expect(screen.getAllByText('Not assigned')).toHaveLength(2)
+    expect(screen.getAllByText('Not assigned')).toHaveLength(1)
   })
 
   it('meta, on render, shows the estimate in points', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getAllByText('3 points')).toHaveLength(2)
+    expect(screen.getAllByText('3 points')).toHaveLength(1)
   })
 
   it('meta, without an estimate, names the empty estimate state', () => {
     render(<IssueDetail issue={makeIssue({ estimate: null })} />)
 
-    expect(screen.getAllByText('No estimate')).toHaveLength(2)
+    expect(screen.getByText('Estimate').parentElement).toHaveTextContent('—')
   })
 
   it('project, with projectHref, links the project key to the href', () => {
@@ -221,8 +220,8 @@ describe('IssueDetail', () => {
   it('project, without projectHref, renders the project key as plain text', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getAllByText('CONSOLE')).toHaveLength(2)
-    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getAllByText('CONSOLE')).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: 'CONSOLE' })).toBeNull()
   })
 
   it('back navigation, on render, exposes no Back link', () => {
@@ -238,39 +237,44 @@ describe('IssueDetail', () => {
   })
 
   it('activity, with events, lists each event actor and type', () => {
-    render(<IssueDetail issue={makeIssue()} events={[statusEvent]} />)
+    render(
+      <IssueActivityPanel
+        events={[statusEvent]}
+        userLabels={{ user_ben: 'Ben Clarke' }}
+      />
+    )
 
-    expect(screen.getAllByText('Activity')).toHaveLength(2)
-    expect(screen.getAllByText('user_ben').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Status Changed')).toHaveLength(2)
+    expect(screen.getByText('Activity')).toBeInTheDocument()
+    expect(
+      screen.getByRole('list', { name: 'Activity timeline' })
+    ).toHaveTextContent(/Ben Clarke\s+moved this from/)
   })
 
   it('activity, with a status change, shows the destination value', () => {
-    render(<IssueDetail issue={makeIssue()} events={[statusEvent]} />)
+    render(<IssueActivityPanel events={[statusEvent]} />)
 
-    expect(screen.getAllByText(/in-progress/).length).toBeGreaterThan(1)
+    expect(screen.getByText('todo')).toBeInTheDocument()
+    expect(screen.getByText('in-progress')).toBeInTheDocument()
   })
 
   it('activity, with a system event, falls back to System', () => {
-    render(
-      <IssueDetail issue={makeIssue()} events={[statusEvent, systemEvent]} />
-    )
+    render(<IssueActivityPanel events={[statusEvent, systemEvent]} />)
 
-    expect(screen.getAllByText('System')).toHaveLength(2)
-    expect(screen.getAllByText('Comment Created')).toHaveLength(2)
+    expect(screen.getByText('System')).toBeInTheDocument()
+    expect(screen.getByText('comment created')).toBeInTheDocument()
   })
 
   it('activity, without events, shows an explicit empty state', () => {
-    render(<IssueDetail issue={makeIssue()} events={[]} />)
+    render(<IssueActivityPanel events={[]} />)
 
-    expect(screen.getAllByText('Activity')).toHaveLength(2)
+    expect(screen.getByText('Activity')).toBeInTheDocument()
     expect(screen.getAllByText('No activity yet.')).toHaveLength(1)
   })
 
   it('record header, on render, identifies the parent project and issue key', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getByText('CONSOLE · CONSOLE-12')).toBeInTheDocument()
+    expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
   })
 
   it('body, on render, labels the readable description section', () => {
@@ -284,27 +288,27 @@ describe('IssueDetail', () => {
   it('facts, without an assignee, use the clean unassigned state', () => {
     render(<IssueDetail issue={makeIssue({ assigneeUserId: null })} />)
 
-    expect(screen.getAllByText('Not assigned')).toHaveLength(2)
+    expect(screen.getAllByText('Not assigned')).toHaveLength(1)
   })
 
   it('facts, without a due date, use the clean empty state', () => {
     render(<IssueDetail issue={makeIssue({ dueDate: null })} />)
 
-    expect(screen.getAllByText('—')).toHaveLength(2)
+    expect(screen.getByText('Due date').parentElement).toHaveTextContent('—')
   })
 
   it('facts, without an estimate, use the clean empty state', () => {
     render(<IssueDetail issue={makeIssue({ estimate: null })} />)
 
-    expect(screen.getAllByText('No estimate')).toHaveLength(2)
+    expect(screen.getByText('Estimate').parentElement).toHaveTextContent('—')
   })
 
   it('activity, with events, renders a timeline list', () => {
-    render(<IssueDetail issue={makeIssue()} events={[statusEvent]} />)
+    render(<IssueActivityPanel events={[statusEvent]} />)
 
     expect(
       screen.getAllByRole('list', { name: 'Activity timeline' })
-    ).toHaveLength(2)
+    ).toHaveLength(1)
   })
 
   it('facts, on render, are grouped under the Details heading', () => {
@@ -320,7 +324,7 @@ describe('Issue detail composition', () => {
   it('renders the header identifier and title', () => {
     render(<IssueDetailHeader issue={makeIssue()} />)
 
-    expect(screen.getByText('CONSOLE · CONSOLE-12')).toBeInTheDocument()
+    expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
     expect(
       screen.getByRole('heading', {
         name: 'Sidebar overlaps the editor on narrow screens',
@@ -357,9 +361,7 @@ describe('Issue detail composition', () => {
   it('renders the empty-description state in the body', () => {
     render(<IssueDetailBody issue={makeIssue({ description: null })} />)
 
-    expect(
-      screen.getByText('No description has been added to this issue.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('No description yet.')).toBeInTheDocument()
   })
 
   it('renders the assignee label from userLabels in the meta rail', () => {
@@ -370,13 +372,13 @@ describe('Issue detail composition', () => {
       />
     )
 
-    expect(screen.getAllByText('Ana Brown')).toHaveLength(2)
+    expect(screen.getAllByText('Ana Brown')).toHaveLength(1)
   })
 
   it('renders Not assigned for a null assignee in the meta rail', () => {
     render(<IssueMetaRail issue={makeIssue({ assigneeUserId: null })} />)
 
-    expect(screen.getAllByText('Not assigned')).toHaveLength(2)
+    expect(screen.getAllByText('Not assigned')).toHaveLength(1)
   })
 
   it('formats custom field values in the meta rail', () => {
@@ -420,11 +422,11 @@ describe('Issue detail composition', () => {
       />
     )
 
-    expect(screen.getAllByText('Release ready')).toHaveLength(2)
-    expect(screen.getAllByText('Yes')).toHaveLength(2)
+    expect(screen.getAllByText('Release ready')).toHaveLength(1)
+    expect(screen.getAllByText('Yes')).toHaveLength(1)
   })
 
-  it('renders Not set for an empty custom field', () => {
+  it('omits an empty custom field row', () => {
     render(
       <IssueMetaRail
         issue={makeIssue({
@@ -447,54 +449,24 @@ describe('Issue detail composition', () => {
       />
     )
 
-    expect(screen.getAllByText('Not set')).toHaveLength(2)
+    expect(screen.queryByText('release')).not.toBeInTheDocument()
   })
 
-  it('renders sub-issues as links to their identifiers', () => {
-    render(
-      <IssueDetailBody
-        issue={makeIssue({ subIssueCount: 1 })}
-        issuesHref="/issues"
-        subIssues={[
-          makeIssue({
-            id: 'sub_1',
-            identifier: 'CONSOLE-13',
-            title: 'Child issue',
-          }),
-        ]}
-      />
-    )
+  it('does not render sub-items in the overview body', () => {
+    render(<IssueDetailBody issue={makeIssue({ subIssueCount: 1 })} />)
 
-    expect(
-      screen.getAllByRole('link', { name: 'Child issue' })[0]
-    ).toHaveAttribute('href', '/issues/CONSOLE-13')
-    expect(screen.getAllByText('CONSOLE-13')).toHaveLength(3)
+    expect(screen.queryByText('Sub-items')).not.toBeInTheDocument()
   })
 
-  it('renders a parent issue when present and omits its link when null', () => {
-    const { rerender } = render(
-      <IssueDetailBody
-        issue={makeIssue({ parentIssueId: 'parent_1' })}
-        parentIssue={makeIssue({
-          id: 'parent_1',
-          identifier: 'CONSOLE-1',
-          title: 'Parent issue',
-        })}
-        issuesHref="/issues"
-      />
-    )
+  it('keeps parent and phase out of the Details card', () => {
+    render(<IssueMetaRail issue={makeIssue({ parentIssueId: 'parent_1' })} />)
 
-    expect(
-      screen.getAllByRole('link', { name: /CONSOLE-1.*Parent issue/ })[0]
-    ).toHaveAttribute('href', '/issues/CONSOLE-1')
-
-    rerender(<IssueDetailBody issue={makeIssue({ parentIssueId: null })} />)
-
-    expect(screen.queryByRole('link', { name: /CONSOLE-1/ })).toBeNull()
-    expect(screen.getByText('No parent')).toBeInTheDocument()
+    expect(screen.queryByText('Parent')).not.toBeInTheDocument()
+    expect(screen.queryByText('Phase')).not.toBeInTheDocument()
+    expect(screen.queryByText('parent_1')).not.toBeInTheDocument()
   })
 
-  it('renders events in a disclosure capped to the newest five', () => {
+  it('renders all issue events in the activity timeline', () => {
     const events = Array.from({ length: 6 }, (_, index) =>
       makeEvent({
         id: `event_${index}`,
@@ -502,26 +474,17 @@ describe('Issue detail composition', () => {
         createdAt: index,
       })
     )
-    const { container } = render(
-      <IssueDetailBody issue={makeIssue()} events={events} />
-    )
-    const disclosure = container.querySelector('details')
+    render(<IssueActivityPanel events={events} />)
 
-    expect(disclosure).not.toBeNull()
-    expect(
-      within(disclosure as HTMLDetailsElement).getByText('Event 4')
-    ).toBeInTheDocument()
-    expect(
-      within(disclosure as HTMLDetailsElement).queryByText('Event 5')
-    ).toBeNull()
+    expect(screen.getAllByRole('listitem')).toHaveLength(6)
   })
 
   it('composes the header body and rail for back-compatible IssueDetail callers', () => {
     render(<IssueDetail issue={makeIssue()} />)
 
-    expect(screen.getByText('CONSOLE · CONSOLE-12')).toBeInTheDocument()
-    expect(screen.getAllByText('Description')).toHaveLength(2)
-    expect(screen.getAllByText('Details')).toHaveLength(2)
+    expect(screen.getAllByText('CONSOLE-12').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Description')).toHaveLength(1)
+    expect(screen.getAllByText('Details')).toHaveLength(1)
   })
 
   it('renders no lg right-margin alignment class', () => {

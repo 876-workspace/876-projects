@@ -2,12 +2,14 @@
 
 import { Badge } from '@876/ui/badge'
 import { Button } from '@876/ui/button'
+import { DropdownMenuCheckboxItem } from '@876/ui/dropdown-menu'
 import { useState } from 'react'
 
 type ClientVisibleToggleProps = {
   endpoint: string
   initialVisible: boolean
   label: string
+  menuItem?: boolean
 }
 
 /**
@@ -21,6 +23,7 @@ export function ClientVisibleToggle({
   endpoint,
   initialVisible,
   label,
+  menuItem = false,
 }: ClientVisibleToggleProps) {
   const [visible, setVisible] = useState(initialVisible)
   const [pending, setPending] = useState(false)
@@ -48,10 +51,35 @@ export function ClientVisibleToggle({
     } | null
     setPending(false)
     if (!response.ok || typeof payload?.data?.clientVisible !== 'boolean') {
-      setError(payload?.error?.message ?? 'The visibility could not be updated.')
+      setError(
+        payload?.error?.message ?? 'The visibility could not be updated.'
+      )
       return
     }
     setVisible(payload.data.clientVisible)
+  }
+
+  if (menuItem) {
+    return (
+      <>
+        <DropdownMenuCheckboxItem
+          checked={visible}
+          disabled={pending}
+          aria-label={`Client visible: ${label}`}
+          onCheckedChange={() => void toggle()}
+        >
+          Client visible
+        </DropdownMenuCheckboxItem>
+        {error ? (
+          <span
+            role="alert"
+            className="text-destructive block px-2 py-1 text-xs"
+          >
+            {error}
+          </span>
+        ) : null}
+      </>
+    )
   }
 
   return (
@@ -69,7 +97,11 @@ export function ClientVisibleToggle({
         aria-pressed={visible}
         aria-label={`${visible ? 'Hide from client' : 'Share with client'}: ${label}`}
       >
-        {pending ? 'Saving…' : visible ? 'Hide from client' : 'Share with client'}
+        {pending
+          ? 'Saving…'
+          : visible
+            ? 'Hide from client'
+            : 'Share with client'}
       </Button>
       {error ? (
         <span role="alert" className="text-destructive text-xs">

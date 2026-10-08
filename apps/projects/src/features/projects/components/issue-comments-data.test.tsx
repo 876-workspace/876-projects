@@ -34,7 +34,7 @@ describe('IssueCommentsData', () => {
   it('renders the seeded thread for the issue', () => {
     render(<IssueCommentsData issueRef="CONSOLE-12" comments={[comment()]} />)
 
-    expect(screen.getByText('Comments (1)')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Comments' })).toBeInTheDocument()
     expect(
       screen.getByText('Existing context for the agent.')
     ).toBeInTheDocument()
@@ -52,7 +52,7 @@ describe('IssueCommentsData', () => {
       screen.getByPlaceholderText(/add a comment/i),
       'Requester specification'
     )
-    await user.click(screen.getByRole('button', { name: 'Comment' }))
+    await user.click(screen.getByRole('button', { name: 'Add comment' }))
 
     expect(createMock).toHaveBeenCalledWith({
       issueRef: 'CONSOLE-12',
@@ -72,7 +72,7 @@ describe('IssueCommentsData', () => {
     render(<IssueCommentsData issueRef="CONSOLE-12" comments={[]} />)
 
     await user.type(screen.getByPlaceholderText(/add a comment/i), 'Draft body')
-    await user.click(screen.getByRole('button', { name: 'Comment' }))
+    await user.click(screen.getByRole('button', { name: 'Add comment' }))
 
     expect(await screen.findByText('Comment not added')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Draft body')).toBeInTheDocument()

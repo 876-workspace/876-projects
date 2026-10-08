@@ -1,16 +1,10 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
-import { IssueDetailData } from './_components/issue-detail-data'
-import { IssueDetailSkeleton } from './_components/issue-detail-skeleton'
-import { canAccess } from '@/lib/auth/access-context'
-import {
-  requireAppAccess,
-  requireProjectsContext,
-} from '@/lib/auth/require-projects-context'
+import { IssueRoutePage } from './_components/issue-route-page'
 
-type Props = { params: Promise<{ issueRef: string }> }
+type Props = {
+  params: Promise<{ issueRef: string }>
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { issueRef } = await params
@@ -18,53 +12,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function IssueDetailPage({ params }: Props) {
-  const access = await requireAppAccess({
-    module: 'issues',
-    permission: 'issues.view',
-  })
-  const { orgId, userId } = await requireProjectsContext()
-
-  return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/issues" label="Issues" className="mb-4" />
-      <Suspense fallback={<IssueDetailSkeleton />}>
-        <IssueDetailDataFromParams
-          orgId={orgId}
-          userId={userId}
-          canEdit={canAccess(access, 'issues.edit')}
-          canToggleVisibility={canAccess(access, 'projects.edit')}
-          canViewDelivery={canAccess(access, 'delivery.view')}
-          params={params}
-        />
-      </Suspense>
-    </div>
-  )
-}
-
-async function IssueDetailDataFromParams({
-  orgId,
-  userId,
-  canEdit,
-  canToggleVisibility,
-  canViewDelivery,
-  params,
-}: {
-  orgId: string
-  userId: string
-  canEdit: boolean
-  canToggleVisibility: boolean
-  canViewDelivery: boolean
-  params: Props['params']
-}) {
-  const { issueRef } = await params
-  return (
-    <IssueDetailData
-      orgId={orgId}
-      userId={userId}
-      canEdit={canEdit}
-      canToggleVisibility={canToggleVisibility}
-      canViewDelivery={canViewDelivery}
-      issueRef={issueRef}
-    />
-  )
+  return <IssueRoutePage params={params} section="overview" />
 }

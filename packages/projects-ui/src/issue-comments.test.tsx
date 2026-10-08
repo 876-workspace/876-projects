@@ -64,37 +64,20 @@ function composer(): HTMLElement {
 }
 
 function commentButton(): HTMLElement {
-  return screen.getByRole('button', { name: 'Comment' })
+  return screen.getByRole('button', { name: 'Add comment' })
 }
 
 describe('IssueComments', () => {
   afterEach(cleanup)
 
-  it('heading, with two seeded comments, shows the seeded count', () => {
+  it('renders comments without a duplicate section heading', () => {
     renderComments([seedA, seedB], successHandler(makeComment()))
 
-    expect(
-      screen.getByRole('heading', { name: 'Comments (2)' })
-    ).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.queryByRole('heading', { name: /Comments/ })).toBeNull()
   })
 
-  it('heading, with no comments, shows a zero count', () => {
-    renderComments([], successHandler(makeComment()))
-
-    expect(
-      screen.getByRole('heading', { name: 'Comments (0)' })
-    ).toBeInTheDocument()
-  })
-
-  it('heading, with one seeded comment, shows a singular count', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    expect(
-      screen.getByRole('heading', { name: 'Comments (1)' })
-    ).toBeInTheDocument()
-  })
-
-  it('heading, after a successful submit, increments the count', async () => {
+  it('after a successful submit, appends the returned comment', async () => {
     const reply = makeComment({ id: 'comment_reply_1' })
 
     renderComments([seedA], successHandler(reply))
@@ -102,36 +85,38 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: 'Verified the fix.' } })
     fireEvent.click(commentButton())
 
-    expect(
-      await screen.findByRole('heading', { name: 'Comments (2)' })
-    ).toBeInTheDocument()
+    expect(await screen.findByText(reply.body)).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
   })
 
   it('empty state, with no comments, shows the no-comments message', () => {
     renderComments([], successHandler(makeComment()))
 
-    expect(screen.getByText('No comments yet')).toBeInTheDocument()
+    expect(
+      screen.getByText('No comments yet. Start the discussion below.')
+    ).toBeInTheDocument()
   })
 
   it('empty state, with seeded comments, hides the no-comments message', () => {
     renderComments([seedA], successHandler(makeComment()))
 
-    expect(screen.queryByText('No comments yet')).toBeNull()
+    expect(
+      screen.queryByText('No comments yet. Start the discussion below.')
+    ).toBeNull()
   })
 
-  it('seeded comments, with authors, render each author id', () => {
+  it('seeded comments, without resolved labels, use a neutral author label', () => {
     renderComments([seedA, seedB], successHandler(makeComment()))
 
-    expect(screen.getByText('user_ana')).toBeInTheDocument()
-    expect(screen.getByText('user_ben')).toBeInTheDocument()
+    expect(screen.getAllByText('Unknown member')).toHaveLength(2)
   })
 
-  it('seeded comment, without an author, falls back to Unknown', () => {
+  it('seeded comment, without an author, falls back to Unknown member', () => {
     const anonymous = makeComment({ id: 'comment_seed_3', authorUserId: null })
 
     renderComments([anonymous], successHandler(makeComment()))
 
-    expect(screen.getByText('Unknown')).toBeInTheDocument()
+    expect(screen.getByText('Unknown member')).toBeInTheDocument()
   })
 
   it('seeded comment, with a timestamp, renders the calendar year', () => {
@@ -210,7 +195,7 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: '   Trim this draft   ' } })
     fireEvent.click(commentButton())
 
-    await screen.findByRole('heading', { name: 'Comments (1)' })
+    expect(await screen.findByText('Trim this draft')).toBeInTheDocument()
 
     expect(onCreateComment).toHaveBeenCalledWith('Trim this draft')
   })
@@ -239,7 +224,7 @@ describe('IssueComments', () => {
       await screen.findByText('Deployed behind the sidebar flag.')
     ).toBeInTheDocument()
 
-    expect(screen.getByText('user_cara')).toBeInTheDocument()
+    expect(screen.getAllByText('Unknown member')).toHaveLength(2)
   })
 
   it('submit, on success, clears the composer', async () => {
@@ -248,7 +233,7 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: 'One more note.' } })
     fireEvent.click(commentButton())
 
-    await screen.findByRole('heading', { name: 'Comments (2)' })
+    await screen.findByText('One more note.')
 
     expect(composer()).toHaveValue('')
     expect(commentButton()).toBeDisabled()
@@ -279,7 +264,7 @@ describe('IssueComments', () => {
 
     expect(await screen.findByText('Comment not added')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+    fireEvent.click(commentButton())
 
     await screen.findByText('First attempt.')
 
@@ -301,7 +286,7 @@ describe('IssueComments', () => {
     fireEvent.click(commentButton())
 
     expect(
-      await screen.findByRole('button', { name: 'Commenting…' })
+      await screen.findByRole('button', { name: 'Adding comment…' })
     ).toBeInTheDocument()
 
     resolveCreate({
@@ -309,7 +294,7 @@ describe('IssueComments', () => {
       error: null,
     })
 
-    await screen.findByRole('heading', { name: 'Comments (1)' })
+    await screen.findByText('Sending now.')
   })
 
   it('submit, while pending, disables the Comment button', () => {
@@ -326,7 +311,9 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: 'Sending now.' } })
     fireEvent.click(commentButton())
 
-    expect(screen.getByRole('button', { name: 'Commenting…' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Adding comment…' })
+    ).toBeDisabled()
 
     resolveCreate({
       data: makeComment({ id: 'comment_reply_7', body: 'Sending now.' }),
@@ -348,7 +335,7 @@ describe('IssueComments', () => {
     const editor = composer()
 
     fireEvent.change(editor, { target: { value: 'Sending now.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+    fireEvent.click(commentButton())
 
     expect(editor).toBeDisabled()
 
@@ -413,9 +400,7 @@ describe('IssueComments', () => {
 
     await screen.findByText('Comment not added')
 
-    expect(
-      screen.getByRole('heading', { name: 'Comments (1)' })
-    ).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(1)
   })
 
   it('submit, on null data without an error, shows the default banner message', async () => {
@@ -456,7 +441,7 @@ describe('IssueComments', () => {
     await screen.findByText('First follow-up.')
 
     fireEvent.change(composer(), { target: { value: 'Second follow-up.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
+    fireEvent.click(commentButton())
 
     await screen.findByText('Second follow-up.')
 

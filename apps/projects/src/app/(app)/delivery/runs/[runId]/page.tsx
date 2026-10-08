@@ -20,9 +20,14 @@ export default async function DeliveryRunPage({
 }) {
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
   const { orgId } = await requireProjectsContext()
+  const query = await searchParams
+  const returnHref = query.issueRef
+    ? `/issues/${encodeURIComponent(query.issueRef)}/delivery`
+    : '/issues'
+  const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Issues'
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/issues" label="Issues" className="mb-4" />
+      <PageBreadcrumb href={returnHref} label={returnLabel} className="mb-4" />
       <ResourceToolbar title="Delivery run" refresh />
       <Suspense
         fallback={
@@ -35,7 +40,7 @@ export default async function DeliveryRunPage({
         <RunDetailData
           orgId={orgId}
           params={params}
-          searchParams={searchParams}
+          searchParams={Promise.resolve(query)}
         />
       </Suspense>
     </div>

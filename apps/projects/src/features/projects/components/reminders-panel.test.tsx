@@ -84,6 +84,9 @@ describe('RemindersPanel', () => {
   it('adds a reminder for the record it was given, in the chosen unit', async () => {
     render(<RemindersPanel target={{ issueId: 'iss_1' }} reminders={[]} />)
 
+    fireEvent.click(
+      screen.getByText('Add reminder', { selector: 'summary', exact: false })
+    )
     fireEvent.change(screen.getByLabelText('Before'), {
       target: { value: '3' },
     })
@@ -102,6 +105,9 @@ describe('RemindersPanel', () => {
   it('targets a meeting rather than a work item when it is on an event', async () => {
     render(<RemindersPanel target={{ eventId: 'evt_1' }} reminders={[]} />)
 
+    fireEvent.click(
+      screen.getByText('Add reminder', { selector: 'summary', exact: false })
+    )
     fireEvent.change(screen.getByLabelText('Unit'), {
       target: { value: 'minutes' },
     })
@@ -131,6 +137,9 @@ describe('RemindersPanel', () => {
   it('refuses an offset that is not a positive amount', async () => {
     render(<RemindersPanel target={{ issueId: 'iss_1' }} reminders={[]} />)
 
+    fireEvent.click(
+      screen.getByText('Add reminder', { selector: 'summary', exact: false })
+    )
     fireEvent.change(screen.getByLabelText('Before'), {
       target: { value: '0' },
     })

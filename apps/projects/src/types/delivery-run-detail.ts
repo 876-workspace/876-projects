@@ -8,6 +8,7 @@ export type DeliveryRunQuery = {
   reportCursor?: string
   activityCursor?: string
   section?: string
+  issueRef?: string
 }
 export type DeliveryRunDetail = {
   run: ImplementationRun
