@@ -61,6 +61,7 @@ model ImplementationRun {
   baseRevision    String?  @map("base_revision")
   outcome         String?
   completionSummary String? @map("completion_summary")
+  summary           String? // one-line outcome for the run picker and run card
   createdAt       BigInt   @map("created_at")
   updatedAt       BigInt   @map("updated_at")
 
@@ -76,6 +77,7 @@ model ImplementationRun {
   checks       VerificationCheck[]
   taskAttempts ImplementationTaskAttempt[]
   taskSyncStates ImplementationTaskSyncState[]
+  transcripts  AgentTranscript[]
 
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
@@ -247,17 +249,21 @@ model ImplementationBrief {
   forbiddenPaths        String[] @map("forbidden_paths")
   recommendedCapability String?  @map("recommended_capability")
   position              Int      @default(0)
+  authorExecutionId     String?  @map("author_execution_id")  // orchestrator execution that wrote this brief
+  authorUserId          String?  @map("author_user_id")       // human author when origin is manual
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
-  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run        ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step       ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  executions AgentExecution[]
-  checks     VerificationCheck[]
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run             ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step            ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  authorExecution AgentExecution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+  executions      AgentExecution[]
+  checks          VerificationCheck[]
 
   @@unique([runId, key])
   @@index([tenantId, runId])
+  @@index([tenantId, authorExecutionId])
   @@map("projects_implementation_briefs")
 }
 
@@ -348,8 +354,11 @@ model AgentExecution {
   developmentLinks WorkItemDevelopmentLink[]
   checks           VerificationCheck[]
   taskAttempts     ImplementationTaskAttempt[]
-  createdTasks ImplementationTask[] @relation("TaskCreator")
-  assignedTasks ImplementationTask[] @relation("TaskAssignee")
+  createdTasks     ImplementationTask[]      @relation("TaskCreator")
+  assignedTasks    ImplementationTask[]      @relation("TaskAssignee")
+  authoredBriefs   ImplementationBrief[]     @relation("BriefAuthor")
+  authoredSections IssueSection[]            @relation("IssueSectionAuthor")
+  transcripts      AgentTranscript[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -549,6 +558,7 @@ model HarnessSession {
   taskSyncLinks ImplementationTaskSyncLink[]
   taskSyncStates ImplementationTaskSyncState[]
   implementationRuns ImplementationRun[]
+  transcripts  AgentTranscript[]
   project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
   repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   parent HarnessSession? @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
@@ -558,4 +568,34 @@ model HarnessSession {
   @@index([tenantId, status, lastSeenAt])
   @@index([tenantId, projectId])
   @@map("projects_harness_sessions")
+}
+
+// Transcript bytes live in 876 Storage; Projects stores only its opaque file ID.
+// Never expose file IDs to the client; resolve content through the Storage boundary.
+// Only serve content when redactionStatus is 'redacted' or when capturePolicy allows 'skipped'.
+model AgentTranscript {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  harnessSessionId String? @map("harness_session_id")
+  executionId      String? @map("execution_id")
+  runId            String? @map("run_id")
+  fileId           String  @map("file_id")           // opaque 876 Storage file ID
+  format           String  @default("jsonl")         // jsonl|markdown
+  messageCount     Int     @default(0) @map("message_count")
+  byteSize         Int     @default(0) @map("byte_size")
+  capturePolicy    String  @map("capture_policy")    // copied from ProjectDevelopmentPolicy at capture time
+  redactionStatus  String  @default("pending") @map("redaction_status") // pending|redacted|skipped
+  startedAt        BigInt? @map("started_at")
+  endedAt          BigInt? @map("ended_at")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession?    @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  execution      AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run            ImplementationRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, runId])
+  @@index([tenantId, executionId])
+  @@map("projects_agent_transcripts")
 }

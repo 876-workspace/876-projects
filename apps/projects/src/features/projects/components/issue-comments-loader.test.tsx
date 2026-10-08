@@ -12,6 +12,10 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: { comments: { list: listMock } },
 }))
 
+vi.mock('@/features/projects/member-labels', () => ({
+  loadMemberLabels: vi.fn(async () => ({ labels: {}, error: null })),
+}))
+
 vi.mock('@/features/projects/components/issue-comments-data', () => ({
   IssueCommentsData: (props: Record<string, unknown>) => {
     commentsDataMock(props)
@@ -65,6 +69,7 @@ describe('IssueCommentsLoader', () => {
       issueRef: 'PROJ-12',
       comments: [loaded],
       currentUserId: 'usr_author',
+      userLabels: {},
     })
   })
 

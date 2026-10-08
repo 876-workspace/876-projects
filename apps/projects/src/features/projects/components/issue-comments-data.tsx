@@ -10,6 +10,7 @@ export function IssueCommentsData({
   issueRef,
   comments,
   currentUserId,
+  userLabels,
   visibilityById,
   visibilityBasePath,
   canToggleClientVisibility,
@@ -17,6 +18,7 @@ export function IssueCommentsData({
   issueRef: string
   comments: readonly Comment[]
   currentUserId?: string | null
+  userLabels?: Readonly<Record<string, string>>
   visibilityById?: Readonly<Record<string, boolean>>
   visibilityBasePath?: string
   canToggleClientVisibility?: boolean
@@ -26,15 +28,14 @@ export function IssueCommentsData({
     canToggleClientVisibility === true &&
     visibilityBasePath !== undefined &&
     visibilityById !== undefined
-      ? comments.filter(
-          (comment) => visibilityById[comment.id] !== undefined
-        )
+      ? comments.filter((comment) => visibilityById[comment.id] !== undefined)
       : []
   return (
     <div className="space-y-4">
       <IssueComments
         comments={comments}
         currentUserId={currentUserId}
+        userLabels={userLabels}
         onCreateComment={(body) => commentsClient.create({ issueRef, body })}
         onUpdateComment={(commentId, body) =>
           commentsClient.update(commentId, { issueRef, body })

@@ -49,6 +49,7 @@ function pageHref(
 ) {
   const params = new URLSearchParams()
   params.set('section', section)
+  if (query.issueRef) params.set('issueRef', query.issueRef)
   if (query.reportCursor) params.set('reportCursor', query.reportCursor)
   if (query.activityCursor) params.set('activityCursor', query.activityCursor)
   const key = section === 'reports' ? 'reportCursor' : 'activityCursor'

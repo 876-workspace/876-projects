@@ -10,7 +10,7 @@ import {
 
 import { NewIssueForm } from './issue-form'
 
-export async function NewIssueData() {
+export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   const { orgId } = await requireProjectsContext()
   const [
     types,
@@ -21,6 +21,7 @@ export async function NewIssueData() {
     issueList,
     members,
     cycles,
+    parentIssue,
   ] = await Promise.all([
     projects.workItemTypes.list(orgId),
     projects.workflowStates.list(orgId),
@@ -30,9 +31,14 @@ export async function NewIssueData() {
     projects.issues.list(orgId, { limit: 100, order: 'updated' }),
     loadMemberLabels(orgId),
     projects.cycles.list(orgId),
+    parentRef
+      ? projects.issues.retrieve(orgId, parentRef)
+      : Promise.resolve({ data: null, error: null }),
   ])
   const projectItems = projectList.data?.data ?? []
-  const defaultTypeId = (types.data?.data ?? []).find((type) => type.isDefault)?.id
+  const defaultTypeId = (types.data?.data ?? []).find(
+    (type) => type.isDefault
+  )?.id
   const layoutResult = await projects.layouts.resolve(orgId, {
     entity: 'work-item',
     ...(defaultTypeId ? { workItemTypeId: defaultTypeId } : {}),
@@ -48,6 +54,7 @@ export async function NewIssueData() {
     issueList.error,
     members.error,
     cycles.error,
+    parentIssue.error,
     ...milestoneResults.map((result) => result.error),
     ...taskListResults.map((result) => result.error),
   ].find(Boolean)
@@ -72,7 +79,13 @@ export async function NewIssueData() {
         cycles={cycles.data?.data ?? []}
         customFields={fields.data?.data ?? []}
         labels={labels.data?.data ?? []}
-        issues={issueList.data?.data ?? []}
+        issues={[
+          ...(issueList.data?.data ?? []).filter(
+            (item) => item.id !== parentIssue.data?.id
+          ),
+          ...(parentIssue.data ? [parentIssue.data] : []),
+        ]}
+        initialParentIssueId={parentIssue.data?.id ?? ''}
         members={Object.entries(members.labels).map(([userId, label]) => ({
           userId,
           label,

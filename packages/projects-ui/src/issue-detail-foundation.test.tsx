@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import type { CustomField, Issue, IssueEvent } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { IssueDetail } from './issue-detail'
+import { IssueActivityPanel, IssueDetail } from './issue-detail'
 
 function makeIssue(overrides: Partial<Issue> = {}): Issue {
   return {
@@ -147,7 +147,7 @@ const parentIssue = makeIssue({
 })
 
 describe('IssueDetail foundation fields', () => {
-  it('surfaces configured work structure, hierarchy, custom fields and resolved identities', () => {
+  it('surfaces overview details and resolved identities without repeating work structure', () => {
     render(
       <IssueDetail
         issue={makeIssue()}
@@ -171,17 +171,18 @@ describe('IssueDetail foundation fields', () => {
       />
     )
 
-    expect(screen.getByText('Task')).toBeInTheDocument()
-    expect(screen.getAllByText('Ready for QA')).toHaveLength(1)
-    expect(screen.getByText('Release one')).toBeInTheDocument()
-    expect(screen.getAllByText('Environment')).toHaveLength(2)
-    expect(screen.getAllByText('production')).toHaveLength(3)
-    expect(screen.getAllByText('Ana Brown')).toHaveLength(2)
+    expect(screen.getAllByText('Task')).toHaveLength(2)
+    expect(screen.queryByText('Ready for QA')).not.toBeInTheDocument()
+    expect(screen.queryByText('Release one')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Environment')).toHaveLength(1)
+    expect(screen.getAllByText('production')).toHaveLength(2)
+    expect(screen.getAllByText('Ana Brown')).toHaveLength(1)
     expect(screen.getAllByText('Ben Clarke').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Run smoke tests')).toHaveLength(2)
-    expect(
-      screen.getAllByRole('link', { name: /WEB-1.*Ship the release/ })[0]
-    ).toHaveAttribute('href', '/issues/WEB-1')
+    expect(screen.queryByText('Run smoke tests')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Parent WEB-1/ })).toHaveAttribute(
+      'href',
+      '/issues/WEB-1'
+    )
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       '/issues/WEB-2/edit'
@@ -190,16 +191,16 @@ describe('IssueDetail foundation fields', () => {
 
   it('resolves activity actors and formats event names', () => {
     render(
-      <IssueDetail
-        issue={makeIssue({ subIssueCount: 0 })}
+      <IssueActivityPanel
         events={[event]}
         userLabels={{ user_ben: 'Ben Clarke' }}
       />
     )
 
-    expect(screen.getAllByText('Ben Clarke').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Status Changed')).toHaveLength(2)
-    expect(screen.getAllByText(/todo/)).toHaveLength(2)
-    expect(screen.getAllByText(/ready-for-qa/)).toHaveLength(2)
+    expect(
+      screen.getByRole('list', { name: 'Activity timeline' })
+    ).toHaveTextContent(/Ben Clarke\s+moved this from/)
+    expect(screen.getByText('todo')).toBeInTheDocument()
+    expect(screen.getByText('ready-for-qa')).toBeInTheDocument()
   })
 })

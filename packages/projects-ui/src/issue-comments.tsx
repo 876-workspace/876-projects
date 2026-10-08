@@ -39,6 +39,7 @@ type DeleteResult = {
 export type IssueCommentsProps = {
   comments: readonly Comment[]
   currentUserId?: string | null
+  userLabels?: Readonly<Record<string, string>>
   onCreateComment: (body: string) => Promise<CommentResult>
   onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
@@ -47,6 +48,7 @@ export type IssueCommentsProps = {
 export function IssueComments({
   comments,
   currentUserId,
+  userLabels = {},
   onCreateComment,
   onUpdateComment,
   onDeleteComment,
@@ -93,10 +95,9 @@ export function IssueComments({
 
   return (
     <section className="space-y-5" aria-label="Comments">
-      <h2 className="text-sm font-semibold">Comments ({items.length})</h2>
       {items.length === 0 ? (
-        <div className="border-border/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-          No comments yet
+        <div className="876-card text-muted-foreground p-5 text-sm">
+          No comments yet. Start the discussion below.
         </div>
       ) : (
         <div className="space-y-3">
@@ -106,6 +107,11 @@ export function IssueComments({
               comment={comment}
               canModify={
                 currentUserId != null && comment.authorUserId === currentUserId
+              }
+              authorLabel={
+                comment.authorUserId
+                  ? (userLabels[comment.authorUserId] ?? 'Unknown member')
+                  : 'Unknown member'
               }
               onUpdateComment={onUpdateComment}
               onDeleteComment={onDeleteComment}
@@ -150,7 +156,7 @@ export function IssueComments({
             onClick={submit}
             disabled={!body.trim() || pending}
           >
-            {pending ? 'Commenting…' : 'Comment'}
+            {pending ? 'Adding comment…' : 'Add comment'}
           </Button>
         </div>
       </section>
@@ -161,6 +167,7 @@ export function IssueComments({
 function CommentItem({
   comment,
   canModify,
+  authorLabel,
   onUpdateComment,
   onDeleteComment,
   onUpdated,
@@ -168,6 +175,7 @@ function CommentItem({
 }: {
   comment: Comment
   canModify: boolean
+  authorLabel: string
   onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
   onUpdated: (comment: Comment) => void
@@ -224,9 +232,14 @@ function CommentItem({
   return (
     <article className="876-card p-4">
       <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
-        <span className="font-mono">{comment.authorUserId ?? 'Unknown'}</span>
+        <span className="text-foreground font-medium">{authorLabel}</span>
         <div className="flex items-center gap-2">
-          <span>{formatDateTime(comment.createdAt)}</span>
+          <time
+            dateTime={new Date(comment.createdAt * 1000).toISOString()}
+            title={new Date(comment.createdAt * 1000).toLocaleString()}
+          >
+            {formatDateTime(comment.createdAt)}
+          </time>
           {(canEdit || canDelete) && !editing ? (
             <DropdownMenu>
               <DropdownMenuTrigger

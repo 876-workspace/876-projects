@@ -225,7 +225,9 @@ export function AttachmentsPanel({
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No attachments yet.</p>
+        <p className="text-muted-foreground text-sm">
+          No files yet. Add a file to share it with the team.
+        </p>
       ) : (
         <ul aria-label="Attachments" className="space-y-2">
           {rows.map((row) => (

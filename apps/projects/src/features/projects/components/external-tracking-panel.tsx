@@ -4,6 +4,7 @@ import { ZodError } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@876/ui/button'
+import { Badge } from '@876/ui/badge'
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@876/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@876/ui/dropdown-menu'
+import { MoreHorizontalIcon } from '@876/ui/icons'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
 import { Textarea } from '@876/ui/textarea'
@@ -123,7 +131,6 @@ export function ExternalTrackingPanel({
   config,
   repositories,
   canEdit,
-  internalCategory,
   internalTypeKey,
 }: {
   issueRef: string
@@ -133,7 +140,6 @@ export function ExternalTrackingPanel({
   config: GitHubProjectConfig
   repositories: { id: string; name: string }[]
   canEdit: boolean
-  internalCategory?: string
   internalTypeKey?: string
 }) {
   const router = useRouter()
@@ -285,138 +291,125 @@ export function ExternalTrackingPanel({
     })
   }
   return (
-    <section
-      className="space-y-3 rounded-lg border p-4"
-      aria-label="External tracking"
-    >
-      <h2 className="font-semibold">External tracking</h2>
-      <Link
-        className="text-sm underline"
-        href={`/settings/github?project=${encodeURIComponent(projectId)}`}
-      >
-        GitHub configuration
-      </Link>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
+    <div className="min-w-0 space-y-2">
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
           {error}
         </p>
-      )}
-      {notice && (
-        <p role="status" className="text-sm">
+      ) : null}
+      {notice ? (
+        <p role="status" className="text-muted-foreground text-xs">
           {notice}
         </p>
-      )}
-      {!links.length && (
-        <p className="text-muted-foreground text-sm">No formal GitHub issue</p>
-      )}
-      {links.map((link) => (
-        <div key={link.id} className="space-y-2 text-sm">
-          <a
-            className="underline"
-            href={link.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {link.repository} #{link.externalNumber}
-          </a>
-          <p>
-            {link.externalType ?? 'Issue'} · {link.externalState} ·{' '}
-            {link.availability}
-          </p>
-          {link.externalState === 'closed' &&
-            internalCategory &&
-            !['completed', 'canceled'].includes(internalCategory) && (
-              <p role="status">
-                External issue is closed while Projects work remains active.
-              </p>
-            )}
-          <p className="text-muted-foreground">
-            {link.origin === 'published-by-projects'
-              ? 'Published from Projects'
-              : 'Linked existing issue'}{' '}
-            · Last refreshed{' '}
-            {new Date(link.lastSyncedAt * 1000).toLocaleString()}
-          </p>
-          {canEdit &&
-            link.provider === 'github' &&
-            link.repositoryId !== null &&
-            link.externalNumber !== null && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void refresh(link)}
+      ) : null}
+      {!links.length ? (
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="text-muted-foreground text-sm">Not linked</span>
+          {canEdit ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger className="text-info hover:bg-muted inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs">
+                Connect <span aria-hidden="true">⌄</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={disabled || repositories.length === 0}
+                  onClick={() => {
+                    setError('')
+                    changed()
+                    setMode('publish')
+                  }}
                 >
-                  Refresh
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || disabled}
-                  onClick={() => void edit(link)}
+                  Publish to GitHub
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setError('')
+                    setMode('link')
+                  }}
                 >
-                  Update
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const result = await client.externalWorkItems.unlink(
-                        issueRef,
-                        link.id
-                      )
-                      if (result.error) setError(result.error.message)
-                      else {
-                        setNotice(
-                          'Relationship removed. GitHub issue remains unchanged.'
-                        )
-                        router.refresh()
-                      }
-                    })
+                  Link existing issue
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={
+                    <Link
+                      href={`/settings/github?project=${encodeURIComponent(projectId)}`}
+                    />
                   }
                 >
-                  Unlink
-                </Button>
-              </div>
-            )}
+                  Configure GitHub
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
-      ))}
-      {disabled ? (
-        <p className="text-sm">
-          GitHub issue publishing is disabled for this project.
-        </p>
-      ) : !repositories.length ? (
-        <p className="text-sm">
-          Associate a repository with this project before publishing.
-        </p>
       ) : (
-        canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              onClick={() => {
-                setError('')
-                changed()
-                setMode('publish')
-              }}
-            >
-              Publish to GitHub
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setError('')
-                setMode('link')
-              }}
-            >
-              Link existing
-            </Button>
-          </div>
-        )
+        <div className="space-y-1.5">
+          {links.map((link) => (
+            <div key={link.id} className="flex min-w-0 items-center gap-1.5">
+              <a
+                className="text-info min-w-0 flex-1 truncate font-mono text-xs hover:underline"
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link.repository} #{link.externalNumber}
+              </a>
+              <Badge
+                variant={
+                  link.externalState === 'closed' ? 'secondary' : 'outline'
+                }
+                className="shrink-0 px-1.5 py-0 text-[0.6875rem] capitalize"
+              >
+                {link.externalState ?? 'Unknown'}
+              </Badge>
+              {canEdit &&
+              link.provider === 'github' &&
+              link.repositoryId !== null &&
+              link.externalNumber !== null ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label={`Manage GitHub issue ${link.externalNumber}`}
+                    className="text-muted-foreground hover:bg-muted inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+                  >
+                    <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      disabled={busy}
+                      onClick={() => void refresh(link)}
+                    >
+                      Refresh
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={busy || disabled}
+                      onClick={() => void edit(link)}
+                    >
+                      Update from Projects
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const result = await client.externalWorkItems.unlink(
+                            issueRef,
+                            link.id
+                          )
+                          if (result.error) setError(result.error.message)
+                          else {
+                            setNotice('GitHub issue unlinked.')
+                            router.refresh()
+                          }
+                        })
+                      }
+                    >
+                      Unlink
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
+          ))}
+        </div>
       )}
       <Dialog
         open={mode !== null}
@@ -681,6 +674,6 @@ export function ExternalTrackingPanel({
           </div>
         </DialogContent>
       </Dialog>
-    </section>
+    </div>
   )
 }

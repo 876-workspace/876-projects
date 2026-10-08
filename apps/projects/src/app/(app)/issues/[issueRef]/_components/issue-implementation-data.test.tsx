@@ -1,30 +1,13 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
-import type {
-  AgentExecution,
-  ImplementationRun,
-  ImplementationStep,
-  VerificationCheck,
-} from '@876/projects/contracts'
+import type { ImplementationRun } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  listRuns: vi.fn(),
-  listSteps: vi.fn(),
-  listExecutions: vi.fn(),
-  listChecks: vi.fn(),
-}))
+const mocks = vi.hoisted(() => ({ listRuns: vi.fn() }))
 
 vi.mock('@/lib/clients/projects', () => ({
-  projects: {
-    delivery: {
-      runs: { list: mocks.listRuns },
-      steps: { list: mocks.listSteps },
-      executions: { list: mocks.listExecutions },
-      verificationChecks: { list: mocks.listChecks },
-    },
-  },
+  projects: { delivery: { runs: { list: mocks.listRuns } } },
 }))
 
 import { IssueImplementationData } from './issue-implementation-data'
@@ -68,109 +51,14 @@ function makeRun(
     executionPattern: null,
     baseRevision: null,
     outcome: null,
-    completionSummary: null,
+    completionSummary: 'The run has a concise completion summary.',
     createdAt: 1790000000,
     updatedAt: 1790000000,
     ...overrides,
   }
 }
 
-function makeStep(
-  overrides: Partial<ImplementationStep> = {}
-): ImplementationStep {
-  return {
-    object: 'projects.implementation-step',
-    id: 'impstp_1',
-    tenantId: 'prjten_1',
-    runId: 'imprun_1',
-    key: 'api',
-    title: 'Schema and API',
-    descriptionMarkdown: '',
-    status: 'completed',
-    kind: null,
-    goalMarkdown: null,
-    completionCriteria: null,
-    sourceRef: null,
-    position: 0,
-    startedAt: null,
-    finishedAt: null,
-    createdAt: 1790000000,
-    updatedAt: 1790000000,
-    ...overrides,
-  }
-}
-
-function makeExecution(
-  overrides: Partial<AgentExecution> = {}
-): AgentExecution {
-  return {
-    object: 'projects.agent-execution',
-    id: 'agex_1',
-    tenantId: 'prjten_1',
-    runId: 'imprun_1',
-    stepId: null,
-    briefId: null,
-    parentExecutionId: null,
-    harnessSessionId: null,
-    sourceRef: null,
-    modelProviderKey: null,
-    gatewayProviderKey: null,
-    role: 'implementer',
-    harnessKey: 'codex-cli',
-    harnessVersion: null,
-    routeKey: 'muse',
-    rawProfile: 'muse',
-    modelKey: 'muse-spark-1.3-contributor',
-    rawModelIdentifier: 'muse-spark-1.3-contributor',
-    reasoningEffort: 'xhigh',
-    rawReasoningEffort: 'xhigh',
-    status: 'completed',
-    startedAt: 1790000000,
-    finishedAt: 1790000600,
-    exitCode: 0,
-    terminationReason: null,
-    reportMarkdown: null,
-    reportSummary: null,
-    reportOutcome: 'completed',
-    accepted: true,
-    acceptedAt: null,
-    acceptedByUserId: null,
-    acceptedByExecutionId: null,
-    createdAt: 1790000000,
-    updatedAt: 1790000000,
-    ...overrides,
-  }
-}
-
-function makeCheck(
-  overrides: Partial<VerificationCheck> = {}
-): VerificationCheck {
-  return {
-    object: 'projects.verification-check',
-    id: 'verchk_1',
-    tenantId: 'prjten_1',
-    runId: 'imprun_1',
-    stepId: null,
-    briefId: null,
-    executionId: null,
-    name: 'API tests',
-    kind: 'unit-test',
-    level: 'orchestrator',
-    command: 'pnpm --filter @876/projects-api test',
-    status: 'passed',
-    summary: '',
-    testCount: 1936,
-    failureCount: 0,
-    durationMs: null,
-    externalUrl: null,
-    verifiedAt: 1790000000,
-    createdAt: 1790000000,
-    updatedAt: 1790000000,
-    ...overrides,
-  }
-}
-
-async function renderSection() {
+async function renderRuns() {
   const element = await IssueImplementationData({
     orgId: 'org_1',
     issueRef: 'PROJ-234',
@@ -179,14 +67,9 @@ async function renderSection() {
 }
 
 describe('IssueImplementationData', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.listSteps.mockResolvedValue(list([makeStep()]))
-    mocks.listExecutions.mockResolvedValue(list([makeExecution()]))
-    mocks.listChecks.mockResolvedValue(list([makeCheck()]))
-  })
+  beforeEach(() => vi.clearAllMocks())
 
-  it('renders nothing when Delivery is disabled for the organization', async () => {
+  it('renders no run records when delivery is disabled', async () => {
     mocks.listRuns.mockResolvedValue({
       data: null,
       error: {
@@ -195,53 +78,34 @@ describe('IssueImplementationData', () => {
       },
     })
 
-    const { container } = await renderSection()
-
+    const { container } = await renderRuns()
     expect(container).toBeEmptyDOMElement()
-    expect(mocks.listSteps).not.toHaveBeenCalled()
   })
 
-  it('shows an empty state when the issue has no runs', async () => {
+  it('explains when no runs exist', async () => {
     mocks.listRuns.mockResolvedValue(list([]))
 
-    await renderSection()
-
-    expect(screen.getByText('No implementation runs')).toBeInTheDocument()
-    expect(mocks.listSteps).not.toHaveBeenCalled()
+    await renderRuns()
+    expect(screen.getByText(/No implementation runs yet/)).toBeInTheDocument()
   })
 
-  it('summarises the latest run with steps, agent provenance, and checks', async () => {
+  it('lists runs newest first and links each run to its existing detail page', async () => {
     mocks.listRuns.mockResolvedValue(
       list([
-        makeRun({ id: 'imprun_0', number: 1, status: 'canceled' }),
-        makeRun({ number: 2 }),
+        makeRun({ id: 'imprun_1', number: 1, title: 'Earlier run' }),
+        makeRun({ id: 'imprun_2', number: 2, title: 'Latest run' }),
       ])
     )
 
-    await renderSection()
-
-    expect(screen.getByText('Run #2')).toBeInTheDocument()
-    expect(screen.getByText('Verifying')).toBeInTheDocument()
-    expect(screen.getByText('1 earlier run')).toBeInTheDocument()
-    expect(screen.getByText('1 / 1')).toBeInTheDocument()
-    expect(screen.getByText('Codex CLI')).toBeInTheDocument()
-    expect(screen.getByText('via Muse')).toBeInTheDocument()
-    expect(screen.getByText('1936 tests')).toBeInTheDocument()
-    expect(mocks.listSteps).toHaveBeenCalledWith('org_1', 'imprun_1')
-  })
-
-  it('keeps the run visible when its details fail to load', async () => {
-    mocks.listRuns.mockResolvedValue(list([makeRun()]))
-    mocks.listChecks.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/internal-error', message: 'Unavailable.' },
-    })
-
-    await renderSection()
-
-    expect(screen.getByText('Run #1')).toBeInTheDocument()
+    const { container } = await renderRuns()
+    const rows = container.querySelectorAll('ol > li')
+    expect(rows[0]).toHaveTextContent('Latest run')
+    expect(rows[1]).toHaveTextContent('Earlier run')
     expect(
-      screen.getByText('Some implementation details could not be loaded')
-    ).toBeInTheDocument()
+      screen.getAllByText(/The run has a concise completion summary/)
+    ).toHaveLength(2)
+    expect(
+      screen.getAllByRole('link', { name: 'View run details' })[0]
+    ).toHaveAttribute('href', '/delivery/runs/imprun_2?issueRef=PROJ-234')
   })
 })

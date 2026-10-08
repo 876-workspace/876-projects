@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import type { Issue } from '@876/projects/contracts'
+import { Sheet } from '@876/ui/sheet'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -42,6 +43,21 @@ vi.mock('@/features/projects/components/issue-links-data', () => ({
     return <div>Links panel</div>
   },
 }))
+vi.mock(
+  '@/features/projects/components/issue-acceptance-criteria-data',
+  () => ({
+    IssueAcceptanceCriteriaData: () => <div>Acceptance criteria panel</div>,
+  })
+)
+vi.mock('@/features/projects/components/issue-development-links-data', () => ({
+  IssueDevelopmentLinksData: () => null,
+}))
+vi.mock('@/features/projects/components/external-tracking-data', () => ({
+  ExternalTrackingData: () => <span>Not linked</span>,
+}))
+vi.mock('@/features/projects/components/reminders-data', () => ({
+  RemindersData: () => null,
+}))
 vi.mock('@/features/projects/components/issue-comments-loader', () => ({
   IssueCommentsLoader: () => <div>Comment thread</div>,
 }))
@@ -52,6 +68,10 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound')
   },
+  redirect: (href: string) => {
+    throw new Error(`redirect:${href}`)
+  },
+  usePathname: () => '/issues/CONSOLE-2',
   useRouter: () => ({ refresh: vi.fn() }),
 }))
 
@@ -101,17 +121,24 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
   }
 }
 
-async function renderDetail(issue: Issue) {
+async function renderDetail(
+  issue: Issue,
+  section:
+    'overview' | 'delivery' | 'discussion' | 'activity' | 'files' = 'overview'
+) {
   mocks.retrieve.mockResolvedValue({ data: issue, error: null })
   return render(
-    await IssueDetailData({
-      orgId: 'org_1',
-      userId: 'usr_1',
-      canEdit: true,
-      canToggleVisibility: false,
-      canViewDelivery: false,
-      issueRef: 'CONSOLE-2',
-    })
+    <Sheet>
+      {await IssueDetailData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        canEdit: true,
+        canToggleVisibility: false,
+        canViewDelivery: false,
+        issueRef: 'CONSOLE-2',
+        section,
+      })}
+    </Sheet>
   )
 }
 
@@ -128,17 +155,8 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
-  it('shows the Blocked badge when the work item is blocked', async () => {
+  it('does not render a redundant blocked status badge', async () => {
     await renderDetail(makeIssue({ blocked: true }))
-
-    const blocked = screen.getAllByText('Blocked')
-    expect(blocked).toHaveLength(2)
-    expect(blocked[0]).toBeInTheDocument()
-  })
-
-  it('leaves the Blocked badge off when the work item is not blocked', async () => {
-    await renderDetail(makeIssue({ blocked: false }))
-
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument()
   })
 
@@ -149,13 +167,18 @@ describe('IssueDetailData', () => {
     expect(mocks.linksData).toHaveBeenCalledWith({
       orgId: 'org_1',
       issueRef: 'CONSOLE-2',
+      canEdit: true,
     })
   })
 
-  it('keeps the comment thread alongside the links panel', async () => {
-    await renderDetail(makeIssue({ commentCount: 3 }))
+  it('keeps the comment thread out of Overview and mounts it in Discussion', async () => {
+    const overview = await renderDetail(makeIssue({ commentCount: 3 }))
 
     expect(screen.getByText('Links panel')).toBeInTheDocument()
+    expect(screen.queryByText('Comment thread')).not.toBeInTheDocument()
+    overview.unmount()
+
+    await renderDetail(makeIssue({ commentCount: 3 }), 'discussion')
     expect(screen.getByText('Comment thread')).toBeInTheDocument()
   })
 })
