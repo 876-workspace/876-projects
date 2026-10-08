@@ -1,0 +1,3147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>PROJ-388 · 876 Projects</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --876-black: oklch(0.14 0.005 250);
+        --876-blue: oklch(0.55 0.15 255);
+        --876-green: oklch(0.48 0.165 148);
+        --876-green-deep: oklch(0.36 0.135 150);
+        --876-canvas: oklch(0.9715 0.0065 256);
+        --876-surface: oklch(1 0 0);
+        --876-surface-border: oklch(0.917 0.008 256);
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.285 0.016 259);
+        --primary: oklch(0.3 0.055 152);
+        --primary-foreground: oklch(0.985 0 0);
+        --secondary: oklch(0.951 0.008 256);
+        --secondary-foreground: oklch(0.305 0.016 259);
+        --muted: oklch(0.951 0.008 256);
+        --muted-foreground: oklch(0.545 0.019 258);
+        --accent: oklch(0.951 0.008 256);
+        --accent-foreground: oklch(0.305 0.016 259);
+        --border: oklch(0.917 0.008 256);
+        --border-strong: oklch(0.872 0.011 256);
+        --input: oklch(0.906 0.009 256);
+        --info: oklch(0.55 0.15 255);
+        --success: oklch(0.48 0.165 148);
+        --warning: oklch(0.62 0.13 82);
+        --warning-foreground: oklch(0.18 0.02 82);
+        --destructive: oklch(0.577 0.245 27.325);
+        --radius: 0.625rem;
+        --radius-md: calc(var(--radius) * 0.8);
+        --radius-lg: var(--radius);
+        --radius-xl: calc(var(--radius) * 1.4);
+        --shadow-card:
+          0 1px 2px oklch(0.28 0.02 259 / 4%),
+          0 8px 24px oklch(0.28 0.02 259 / 5%);
+        --font-sans:
+          'Geist', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          'Segoe UI', sans-serif;
+        --font-mono:
+          'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        min-width: 320px;
+        background: var(--876-canvas);
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        color: var(--foreground);
+        background: var(--876-canvas);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button,
+      a,
+      summary,
+      select {
+        -webkit-tap-highlight-color: transparent;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        color: inherit;
+      }
+      .page {
+        min-height: 100vh;
+        padding: 8px 8px 144px;
+      }
+      .issue-view {
+        width: 100%;
+        max-width: 1280px;
+        margin-inline: auto;
+      }
+      .sticky-shell {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        margin-inline: -8px;
+        background: color-mix(in oklab, var(--background) 95%, transparent);
+        box-shadow:
+          0 1px 2px rgb(0 0 0 / 5%),
+          0 1px 1px -1px rgb(0 0 0 / 5%);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+      }
+      .issue-header {
+        padding: 16px;
+        border: 1px solid var(--876-surface-border);
+        border-top: 0;
+        border-right: 0;
+        border-left: 0;
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        background: var(--876-surface);
+        box-shadow: var(--shadow-card);
+      }
+      .header-inner {
+        display: grid;
+        gap: 12px;
+      }
+      .breadcrumbs {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .breadcrumbs a:hover {
+        color: var(--foreground);
+        text-decoration: underline;
+      }
+      .mono {
+        font-family: var(--font-mono);
+      }
+      .breadcrumbs .current {
+        color: var(--foreground);
+      }
+      .header-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        column-gap: 24px;
+        row-gap: 12px;
+      }
+      .title-block {
+        min-width: 0;
+        flex: 1 1 380px;
+      }
+      h1 {
+        display: -webkit-box;
+        overflow: hidden;
+        margin: 0 0 8px;
+        color: var(--foreground);
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: -0.025em;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+      }
+      .issue-tags {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .id-tag {
+        color: var(--muted-foreground);
+        font: 12px/1.4 var(--font-mono);
+      }
+      .badge {
+        display: inline-flex;
+        width: fit-content;
+        height: 20px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        overflow: hidden;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 1px 8px;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .badge-secondary {
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+      }
+      .badge-outline {
+        border-color: var(--border);
+        color: var(--foreground);
+      }
+      .badge-warning {
+        background: color-mix(in oklab, var(--warning) 10%, transparent);
+        color: var(--warning);
+      }
+      .badge-info {
+        background: color-mix(in oklab, var(--info) 10%, transparent);
+        color: var(--info);
+      }
+      .badge-success {
+        background: color-mix(in oklab, var(--success) 10%, transparent);
+        color: var(--success);
+      }
+      .parent-link {
+        color: var(--info);
+        font-size: 12px;
+      }
+      .parent-link:hover {
+        text-decoration: underline;
+      }
+      .header-actions {
+        display: flex;
+        max-width: 100%;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .button {
+        display: inline-flex;
+        min-height: 32px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 0 10px;
+        background: transparent;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          color 0.15s,
+          background-color 0.15s,
+          border-color 0.15s;
+      }
+      .button-sm {
+        min-height: 32px;
+        border-radius: min(var(--radius-md), 10px);
+        padding: 0 10px;
+        font-size: 13px;
+      }
+      .button-info {
+        background: var(--info);
+        color: white;
+      }
+      .button-info:hover {
+        background: color-mix(in oklab, var(--info) 82%, black);
+      }
+      .button-outline {
+        border-color: var(--border-strong);
+        background: var(--background);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+      }
+      .button-outline:hover {
+        background: var(--muted);
+      }
+      .button-ghost:hover {
+        background: var(--muted);
+      }
+      .button:focus-visible,
+      a:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+      .icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .status-card {
+        display: flex;
+        min-width: 184px;
+        flex-direction: column;
+        gap: 8px;
+        border: 1px solid var(--876-surface-border);
+        border-radius: var(--radius-xl);
+        padding: 12px;
+        background: var(--876-surface);
+        box-shadow: var(--shadow-card);
+      }
+      .field-label {
+        display: grid;
+        gap: 4px;
+        color: var(--foreground);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .control {
+        width: 100%;
+        min-width: 0;
+        height: 36px;
+        border: 1px solid var(--input);
+        border-radius: 6px;
+        padding: 0 10px;
+        background: var(--876-surface);
+        color: var(--foreground);
+        font-size: 14px;
+      }
+      textarea.control {
+        height: auto;
+        min-height: 112px;
+        padding: 9px 10px;
+        resize: vertical;
+      }
+      .status-hint {
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .tabs {
+        display: flex;
+        min-width: 0;
+        gap: 4px;
+        overflow-x: auto;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--876-surface-border);
+        padding: 0 8px;
+        scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar {
+        display: none;
+      }
+      .tab {
+        display: inline-flex;
+        min-height: 44px;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 0 12px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .tab:hover {
+        color: var(--foreground);
+      }
+      .tab[aria-selected='true'] {
+        border-bottom-color: var(--primary);
+        color: var(--foreground);
+      }
+      .count {
+        border-radius: 999px;
+        padding: 2px 6px;
+        background: var(--muted);
+        color: var(--muted-foreground);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .content-grid {
+        display: grid;
+        min-width: 0;
+        gap: 20px;
+        margin-top: 20px;
+      }
+      .main-pane {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        outline: none;
+      }
+      .tab-panel[hidden] {
+        display: none;
+      }
+      .body-sections {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .card {
+        min-width: 0;
+        border: 1px solid var(--876-surface-border);
+        border-radius: var(--radius-xl);
+        padding: 16px;
+        background: var(--876-surface);
+        box-shadow: var(--shadow-card);
+      }
+      .link-card {
+        padding: 20px;
+      }
+      .card-stack {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card h2,
+      .card h3,
+      .card p {
+        margin-top: 0;
+      }
+      .card-title {
+        margin: 0;
+        color: var(--foreground);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .card-title-lg {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 24px;
+      }
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .text-sm {
+        font-size: 14px;
+      }
+      .text-xs {
+        font-size: 12px;
+      }
+      .leading-6 {
+        line-height: 24px;
+      }
+      .summary-copy {
+        max-width: 78ch;
+        margin: 0;
+        color: var(--muted-foreground);
+        font-size: 14px;
+        line-height: 24px;
+      }
+      .description-details summary {
+        min-height: 24px;
+        margin-bottom: 12px;
+        color: var(--info);
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        list-style: none;
+      }
+      .description-details summary::-webkit-details-marker {
+        display: none;
+      }
+      .description-details summary .collapse-text {
+        display: none;
+      }
+      .description-details[open] summary .show-text {
+        display: none;
+      }
+      .description-details[open] summary .collapse-text {
+        display: inline;
+      }
+      .markdown {
+        max-width: 78ch;
+        font-size: 14px;
+        line-height: 24px;
+        overflow-wrap: anywhere;
+      }
+      .markdown h2 {
+        margin: 16px 0 8px;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .markdown p {
+        margin: 0 0 10px;
+      }
+      .markdown ul {
+        margin: 4px 0 12px;
+        padding-left: 22px;
+      }
+      .markdown li {
+        margin: 2px 0;
+      }
+      .subitem-list {
+        display: none;
+        border-top: 1px solid var(--border);
+      }
+      .subitem {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 0;
+      }
+      .subitem:last-child {
+        border-bottom: 0;
+      }
+      .subitem-title {
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .subitem-id {
+        margin-top: 2px;
+        color: var(--muted-foreground);
+        font: 12px var(--font-mono);
+      }
+      .subitem-title a {
+        color: var(--info);
+      }
+      .subitem-title a:hover {
+        text-decoration: underline;
+      }
+      .rail {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .rail-section {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .detail-rows {
+        margin: 0;
+      }
+      .detail-row {
+        display: grid;
+        min-width: 0;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 12px;
+        border-bottom: 1px solid
+          color-mix(in oklab, var(--border) 70%, transparent);
+        padding: 10px 0;
+      }
+      .detail-row:first-child {
+        padding-top: 0;
+      }
+      .detail-row:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      .detail-row dt {
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .detail-row dd {
+        min-width: 0;
+        margin: 0;
+        text-align: right;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .detail-row dd .badge {
+        margin-left: 3px;
+      }
+      .divider-top {
+        border-top: 1px solid
+          color-mix(in oklab, var(--border) 60%, transparent);
+        padding-top: 16px;
+      }
+      .form-grid {
+        display: grid;
+        gap: 12px;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .form-row {
+        display: grid;
+        gap: 4px;
+      }
+      .form-row label {
+        color: var(--foreground);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--foreground);
+        font-size: 12px;
+      }
+      input[type='checkbox'] {
+        accent-color: var(--primary);
+      }
+      .right {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .relationship-row,
+      .dependency-row,
+      .file-row,
+      .reminder-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+      }
+      .relationship-list,
+      .dependency-list,
+      .file-list,
+      .reminder-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .link-label {
+        color: var(--info);
+        font-weight: 500;
+      }
+      .link-label:hover {
+        text-decoration: underline;
+      }
+      .truncate {
+        overflow: hidden;
+        max-width: 100%;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row-left {
+        display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        border-top: 1px solid
+          color-mix(in oklab, var(--border) 60%, transparent);
+        padding-top: 16px;
+      }
+      .section-subtitle {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .timeline {
+        margin: 0;
+        border-left: 1px solid
+          color-mix(in oklab, var(--border) 70%, transparent);
+        padding: 0;
+        list-style: none;
+      }
+      .timeline li {
+        position: relative;
+        display: grid;
+        gap: 4px;
+        padding: 0 0 20px 20px;
+      }
+      .timeline li:last-child {
+        padding-bottom: 0;
+      }
+      .timeline-dot {
+        position: absolute;
+        top: 5px;
+        left: -6px;
+        width: 12px;
+        height: 12px;
+        border: 2px solid var(--background);
+        border-radius: 999px;
+        background: var(--primary);
+      }
+      .timeline p {
+        margin: 0;
+        font-size: 14px;
+      }
+      .timeline time {
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .run-tabs {
+        display: flex;
+        min-width: 0;
+        gap: 4px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px;
+        background: var(--background);
+        scrollbar-width: thin;
+      }
+      .run-tab {
+        display: inline-flex;
+        min-height: 40px;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 6px;
+        padding: 0 12px;
+        background: transparent;
+        color: var(--muted-foreground);
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .run-tab[aria-selected='true'] {
+        background: var(--muted);
+        color: var(--foreground);
+        font-weight: 600;
+      }
+      .run-panel[hidden] {
+        display: none;
+      }
+      .run-top {
+        display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .run-title {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .branch {
+        margin: 4px 0 0;
+        color: var(--muted-foreground);
+        font: 12px/18px var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+      .run-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .run-status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .phase-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .phase {
+        min-width: 0;
+        border-top: 3px solid var(--border);
+        padding-top: 8px;
+      }
+      .phase.complete {
+        border-color: #059669;
+      }
+      .phase.running {
+        border-color: var(--primary);
+      }
+      .phase.blocked {
+        border-color: #d97706;
+      }
+      .phase-title {
+        overflow: hidden;
+        margin: 0;
+        font-size: 12px;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .phase-state {
+        margin: 2px 0 0;
+        color: var(--muted-foreground);
+        font-size: 11px;
+      }
+      .execution-list,
+      .verification-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .execution-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .execution-row {
+        display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+      }
+      .verification-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .verification-item {
+        display: flex;
+        min-width: 0;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 14px;
+      }
+      .verification-item .check {
+        width: 16px;
+        flex: 0 0 16px;
+        color: var(--muted-foreground);
+        text-align: center;
+      }
+      .verification-item .check.fail {
+        color: var(--destructive);
+      }
+      .verification-main {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 12px;
+      }
+      .check-meta {
+        color: var(--muted-foreground);
+        font: 12px var(--font-mono);
+        white-space: nowrap;
+      }
+      .report-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .report-card,
+      .brief-card {
+        min-width: 0;
+        border-left: 3px solid var(--success);
+        padding-left: 12px;
+      }
+      .brief-card {
+        border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+      }
+      .report-card summary,
+      .brief-card summary {
+        display: flex;
+        min-width: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 0;
+        font-size: 14px;
+        cursor: pointer;
+        list-style: none;
+      }
+      .report-card summary::-webkit-details-marker,
+      .brief-card summary::-webkit-details-marker {
+        display: none;
+      }
+      .report-name {
+        min-width: 0;
+      }
+      .report-kind {
+        display: block;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .report-title {
+        margin-left: 8px;
+        font-weight: 500;
+      }
+      .report-content {
+        padding: 12px 0 4px;
+        font-size: 14px;
+        line-height: 24px;
+      }
+      .report-content p {
+        margin: 0 0 8px;
+      }
+      .report-content ul {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      .scope-path {
+        display: inline-block;
+        margin: 2px 4px 2px 0;
+        border-radius: 4px;
+        padding: 2px 6px;
+        background: var(--muted);
+        color: var(--muted-foreground);
+        font: 11px var(--font-mono);
+      }
+      .comments {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .comment {
+        padding: 16px;
+      }
+      .comment-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .comment-author {
+        color: var(--foreground);
+        font-weight: 500;
+      }
+      .comment-body {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 24px;
+      }
+      .composer {
+        border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+        border-radius: 12px;
+        padding: 12px;
+        background: color-mix(in oklab, var(--muted) 20%, transparent);
+      }
+      .composer-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .composer-top h3 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .editor {
+        min-height: 112px;
+        border: 1px solid var(--input);
+        border-radius: 6px;
+        padding: 10px;
+        background: var(--background);
+        color: var(--muted-foreground);
+        font-size: 14px;
+      }
+      .editor:focus {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+      .toolbar {
+        display: flex;
+        gap: 4px;
+        padding-bottom: 8px;
+      }
+      .tool {
+        width: 28px;
+        height: 28px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--muted-foreground);
+        cursor: pointer;
+      }
+      .tool:hover {
+        background: var(--muted);
+        color: var(--foreground);
+      }
+      .file-icon {
+        display: inline-flex;
+        width: 28px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        color: var(--muted-foreground);
+        font-size: 10px;
+        font-weight: 600;
+      }
+      .file-name {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .file-info {
+        min-width: 0;
+      }
+      .file-info strong {
+        display: block;
+        overflow: hidden;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .file-info small {
+        display: block;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .notice {
+        margin: 0;
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .drawer-trigger {
+        display: none;
+      }
+      .drawer-backdrop {
+        display: none;
+      }
+      .details-head-mobile {
+        display: none;
+      }
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgb(0 0 0 / 45%);
+      }
+      .modal-backdrop.open {
+        display: flex;
+      }
+      .modal {
+        width: min(100%, 672px);
+        max-height: 90vh;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-xl);
+        padding: 20px;
+        background: var(--background);
+        box-shadow:
+          0 10px 30px rgb(0 0 0 / 14%),
+          0 2px 8px rgb(0 0 0 / 8%);
+      }
+      .modal-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .modal-head h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .modal-head p {
+        margin: 4px 0 0;
+        color: var(--muted-foreground);
+        font-size: 14px;
+      }
+      .modal-form {
+        display: grid;
+        gap: 12px;
+      }
+      .toast {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 120;
+        display: none;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        background: var(--background);
+        box-shadow: var(--shadow-card);
+        font-size: 13px;
+      }
+      .toast.show {
+        display: block;
+      }
+
+      @media (min-width: 40rem) {
+        .page {
+          padding: 16px 16px 32px;
+        }
+        .sticky-shell {
+          margin-inline: -16px;
+        }
+        .issue-header {
+          padding: 20px;
+        }
+        .tabs {
+          padding-inline: 16px;
+        }
+        .card {
+          padding: 20px;
+        }
+        .link-card {
+          padding: 24px;
+        }
+        .phase-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 901px) {
+        .content-grid {
+          grid-template-columns: minmax(0, 1fr) 280px;
+          gap: 24px;
+        }
+        .rail {
+          position: sticky;
+          top: 16px;
+          max-height: calc(100svh - 5rem);
+          overflow-y: auto;
+          padding-bottom: 8px;
+        }
+        .details-head-mobile {
+          display: none !important;
+        }
+        .drawer-trigger,
+        .drawer-backdrop {
+          display: none !important;
+        }
+      }
+      @media (min-width: 1101px) {
+        .content-grid {
+          grid-template-columns: minmax(0, 1fr) 320px;
+        }
+      }
+      @media (max-width: 900px) {
+        .rail {
+          position: fixed;
+          z-index: 50;
+          inset: auto 0 0;
+          max-height: 78svh;
+          overflow-y: auto;
+          visibility: hidden;
+          transform: translateY(100%);
+          border: 1px solid var(--border);
+          border-bottom: 0;
+          border-radius: 16px 16px 0 0;
+          padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+          background: var(--background);
+          box-shadow: 0 -18px 60px rgb(0 0 0 / 18%);
+          transition:
+            transform 0.2s,
+            visibility 0.2s;
+        }
+        .rail.open {
+          visibility: visible;
+          transform: translateY(0);
+        }
+        .details-head-mobile {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 16px;
+        }
+        .details-handle {
+          width: 40px;
+          height: 4px;
+          border-radius: 999px;
+          background: var(--border);
+        }
+        .drawer-trigger {
+          position: fixed;
+          right: 16px;
+          bottom: calc(
+            3.75rem + 0.875rem + max(0.75rem, env(safe-area-inset-bottom)) +
+              3.5rem + 0.75rem
+          );
+          z-index: 40;
+          display: inline-flex;
+          min-height: 44px;
+          align-items: center;
+          border-radius: 999px;
+          padding: 0 16px;
+          background: var(--background);
+          box-shadow: 0 10px 20px rgb(0 0 0 / 14%);
+        }
+        .drawer-backdrop.open {
+          position: fixed;
+          inset: 0;
+          z-index: 40;
+          display: block;
+          border: 0;
+          background: rgb(0 0 0 / 40%);
+        }
+        .content-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .subitem-list {
+          display: block;
+        }
+      }
+      @media (max-width: 639.99px) {
+        :root {
+          --876-canvas: oklch(0.965 0.003 286);
+        }
+        body {
+          -webkit-tap-highlight-color: transparent;
+          overscroll-behavior-y: none;
+        }
+        .card {
+          border-color: transparent;
+          border-radius: 0.75rem;
+          box-shadow: none;
+        }
+        .issue-header {
+          border-color: transparent;
+          border-radius: 0.75rem 0.75rem 0 0;
+          box-shadow: none;
+        }
+        .status-card {
+          border-color: transparent;
+          border-radius: 0.75rem;
+          box-shadow: none;
+        }
+        .link-card {
+          padding: 20px;
+        }
+        .header-actions {
+          width: 100%;
+        }
+        .timeline li {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (min-width: 640px) {
+        .timeline li {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="issue-view" data-issue-view>
+        <div class="sticky-shell">
+          <header class="issue-header">
+            <div class="header-inner">
+              <nav class="breadcrumbs" aria-label="Issue breadcrumb">
+                <a href="#">Issues</a><span aria-hidden="true">/</span>
+                <a href="#">PROJ</a><span aria-hidden="true">/</span>
+                <span class="current mono">PROJ-388</span>
+              </nav>
+              <div class="header-row">
+                <div class="title-block">
+                  <h1
+                    title="Issue 34 — Add migration, compatibility, and end-to-end contract tests for the expanded development model"
+                  >
+                    Issue 34 — Add migration, compatibility, and end-to-end
+                    contract tests for the expanded development model
+                  </h1>
+                  <div class="issue-tags">
+                    <span class="id-tag">PROJ-388</span>
+                    <span class="badge badge-secondary" id="statusBadge"
+                      >Backlog</span
+                    >
+                    <span class="badge badge-warning">High</span>
+                    <span class="badge badge-outline">Task</span>
+                    <a class="parent-link" href="#"
+                      ><span>Parent</span> <span class="mono">PROJ-354</span></a
+                    >
+                  </div>
+                </div>
+                <div class="header-actions">
+                  <button
+                    class="button button-outline button-sm"
+                    id="followButton"
+                    type="button"
+                  >
+                    Follow
+                  </button>
+                  <button
+                    class="button button-outline button-sm"
+                    id="visibilityButton"
+                    type="button"
+                  >
+                    Client hidden
+                  </button>
+                  <div class="status-card">
+                    <label class="field-label" for="issue-status">Status</label>
+                    <select class="control" id="issue-status">
+                      <option selected>Backlog</option>
+                      <option>Todo</option>
+                      <option>In Progress</option>
+                      <option>In Review</option>
+                      <option>Done</option>
+                    </select>
+                  </div>
+                  <div class="copy-wrap">
+                    <button
+                      class="button button-outline button-sm"
+                      id="copyMenuButton"
+                      type="button"
+                      aria-expanded="false"
+                    >
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="8" y="8" width="12" height="12" rx="2" />
+                        <path
+                          d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"
+                        />
+                      </svg>
+                      <span id="copyLabel">Copy for agent</span
+                      ><span aria-hidden="true">···</span>
+                    </button>
+                    <div class="copy-menu" id="copyMenu" hidden>
+                      <button type="button" data-copy="prompt">
+                        Copy for agent
+                      </button>
+                      <button type="button" data-copy="ref">Copy ref</button>
+                      <button type="button" data-copy="link">Copy link</button>
+                      <button type="button" data-copy="brief">
+                        Copy full brief
+                        <small>For an agent without MCP access</small>
+                      </button>
+                    </div>
+                  </div>
+                  <a class="button button-outline button-sm" href="#edit-issue">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="m16 4 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"
+                      />
+                      <path d="M13 6 18 11" />
+                    </svg>
+                    Edit
+                  </a>
+                </div>
+              </div>
+            </div>
+          </header>
+          <nav class="tabs" role="tablist" aria-label="Issue sections">
+            <button
+              class="tab"
+              role="tab"
+              id="issue-tab-overview"
+              aria-selected="true"
+              aria-controls="issue-panel-overview"
+              data-tab="overview"
+            >
+              Overview
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              id="issue-tab-delivery"
+              aria-selected="false"
+              aria-controls="issue-panel-delivery"
+              data-tab="delivery"
+            >
+              Delivery
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              id="issue-tab-discussion"
+              aria-selected="false"
+              aria-controls="issue-panel-discussion"
+              data-tab="discussion"
+            >
+              Discussion <span class="count" id="commentCount">2</span>
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              id="issue-tab-activity"
+              aria-selected="false"
+              aria-controls="issue-panel-activity"
+              data-tab="activity"
+            >
+              Activity
+            </button>
+            <button
+              class="tab"
+              role="tab"
+              id="issue-tab-files"
+              aria-selected="false"
+              aria-controls="issue-panel-files"
+              data-tab="files"
+            >
+              Files
+            </button>
+          </nav>
+        </div>
+
+        <div class="content-grid">
+          <main
+            class="main-pane"
+            id="issue-panel-overview"
+            role="tabpanel"
+            aria-labelledby="issue-tab-overview"
+            tabindex="0"
+            data-panel="overview"
+          >
+            <div class="body-sections">
+              <section class="card card-stack">
+                <h2 class="card-title">Summary</h2>
+                <p class="summary-copy">
+                  Planning ref: Issue 34. Parent: PROJ-354. Source: planning doc
+                  2026-10-05. Backlog. Cross-cutting.
+                </p>
+              </section>
+              <section class="card card-stack">
+                <h2 class="card-title">Description</h2>
+                <details class="description-details">
+                  <summary>
+                    <span class="show-text">Show full description</span
+                    ><span class="collapse-text">Collapse</span>
+                  </summary>
+                  <div class="markdown">
+                    <p>
+                      Planning ref: Issue 34. Parent: PROJ-354. Source: planning
+                      doc 2026-10-05. Backlog. Cross-cutting.
+                    </p>
+                    <h2>Objective</h2>
+                    <p>
+                      Protect existing Projects/Delivery customers + MCP clients
+                      while the domain expands.
+                    </p>
+                    <h2>Required tests — at minimum</h2>
+                    <ul>
+                      <li>
+                        Existing issue MCP flows still work; current Delivery
+                        runs readable; existing reports/briefs/checks retain
+                        associations.
+                      </li>
+                      <li>
+                        Task-list/work-breakdown unchanged; new implementation
+                        tasks cannot collide with task-list IDs/routes.
+                      </li>
+                      <li>
+                        Run idempotency; task sync idempotency;
+                        stale/out-of-order snapshot behavior; session/actor
+                        attribution.
+                      </li>
+                      <li>
+                        Single-agent run; orchestrator + child agents; failed
+                        run + retry; PR link after completion.
+                      </li>
+                      <li>
+                        Docs impact tracking; software entity
+                        upsert/deduplication; compact context budget behavior;
+                        project automation policy enforcement.
+                      </li>
+                    </ul>
+                    <h2>Acceptance criteria</h2>
+                    <ul>
+                      <li>
+                        Migration reversible or clearly documented forward-only
+                        DB policy.
+                      </li>
+                      <li>
+                        No silent reinterpretation of existing Delivery data.
+                      </li>
+                      <li>
+                        MCP tool changes versioned/deprecated intentionally.
+                      </li>
+                    </ul>
+                    <p>
+                      Also covers Section 8 data model guidance
+                      (ImplementationPlan/Phase/Task/SyncLink/Attempt/HarnessSession
+                      schemas) + Section 9 software docs storage direction
+                      (SoftwareEntity/Relation/SourceReference/DocumentationPage)
+                      as directional vocabulary — inspect current DB/schema
+                      before migrations — plus Appendix C questions 1–18 (steps
+                      vs attempts, plan storage, status mapping, native todo
+                      exposure, snapshot revisions, stale timeout, Delivery
+                      naming, Wiki infra reuse, entity kind registry, relation
+                      typing, deterministic indexing, coverage metric, human
+                      verification, policy defaults, MCP profiles, remote auth,
+                      log retention/billing, event volume).
+                    </p>
+                  </div>
+                </details>
+              </section>
+              <!-- SAMPLE-ONLY: PROJ-388 currently has no sub-issues. The rows below are illustrative issue data, kept inside this disposable HTML. -->
+              <section class="card card-stack">
+                <h2 class="card-title">Sub-items (2)</h2>
+                <div class="subitem-list">
+                  <div class="subitem">
+                    <div class="min-w-0">
+                      <div class="subitem-title">
+                        <a href="#"
+                          >Add migration upgrade and rollback coverage</a
+                        >
+                      </div>
+                      <div class="subitem-id">PROJ-9001</div>
+                    </div>
+                    <span class="badge badge-success">Done</span>
+                  </div>
+                  <div class="subitem">
+                    <div class="min-w-0">
+                      <div class="subitem-title">
+                        <a href="#">Add MCP compatibility contract cases</a>
+                      </div>
+                      <div class="subitem-id">PROJ-9002</div>
+                    </div>
+                    <span class="badge badge-info">In Review</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div class="body-sections">
+              <!-- SAMPLE-ONLY: current PROJ-388 has no relations or dependencies. These rows expose the real panel shape. -->
+              <section class="card link-card card-stack">
+                <h2 class="card-title-lg">Relationships</h2>
+                <ul
+                  class="relationship-list"
+                  id="relationshipList"
+                  aria-label="Relationships"
+                >
+                  <li class="relationship-row">
+                    <span class="row-left"
+                      ><span class="muted">relates to</span
+                      ><a href="#" class="link-label mono">PROJ-9003</a
+                      ><span class="muted truncate"
+                        >Add development run history to issue detail</span
+                      ></span
+                    ><button
+                      class="button button-outline button-sm remove-row"
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                  <li class="relationship-row">
+                    <span class="row-left"
+                      ><span class="muted">blocks</span
+                      ><a href="#" class="link-label mono">PROJ-9004</a
+                      ><span class="muted truncate"
+                        >Expose migration status in the project overview</span
+                      ></span
+                    ><button
+                      class="button button-outline button-sm remove-row"
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                </ul>
+                <div class="control-group">
+                  <div class="form-row">
+                    <label for="relationship-type">Relationship type</label
+                    ><select class="control" id="relationship-type">
+                      <option>relates-to</option>
+                      <option>duplicates</option>
+                      <option>blocks</option>
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="relationship-search">Search work items</label
+                    ><input
+                      class="control"
+                      id="relationship-search"
+                      placeholder="Identifier or title"
+                    />
+                  </div>
+                  <label class="check-row"
+                    ><input type="checkbox" id="all-projects" /> All
+                    projects</label
+                  >
+                  <div class="form-row">
+                    <label for="relationship-target">Related work item</label
+                    ><select class="control" id="relationship-target">
+                      <option value="">Select a work item</option>
+                      <option>PROJ-9005 · Verify report associations</option>
+                      <option>PROJ-9006 · Harden migration fixtures</option>
+                    </select>
+                  </div>
+                  <div class="right">
+                    <button
+                      class="button button-info"
+                      id="add-relationship"
+                      type="button"
+                    >
+                      Add relationship
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card link-card card-stack">
+                <h2 class="card-title-lg">Dependencies</h2>
+                <div class="card-stack">
+                  <h3 class="section-subtitle">Predecessors</h3>
+                  <ul class="dependency-list" id="predecessorList">
+                    <li class="dependency-row">
+                      <span class="row-left"
+                        ><a class="link-label mono" href="#">PROJ-9007</a
+                        ><span class="muted truncate"
+                          >Complete execution schema migration</span
+                        ><span class="muted text-xs"
+                          >finish to start · 1 day lag</span
+                        ></span
+                      ><span class="row-actions"
+                        ><button
+                          class="button button-outline button-sm edit-dependency"
+                          type="button"
+                        >
+                          Edit</button
+                        ><button
+                          class="button button-outline button-sm remove-row"
+                          type="button"
+                        >
+                          Remove
+                        </button></span
+                      >
+                    </li>
+                  </ul>
+                  <p class="muted text-sm" id="noPredecessors" hidden>
+                    Nothing has to finish before this work item.
+                  </p>
+                </div>
+                <div class="card-stack">
+                  <h3 class="section-subtitle">Successors</h3>
+                  <ul class="dependency-list" id="successorList">
+                    <li class="dependency-row">
+                      <span class="row-left"
+                        ><a class="link-label mono" href="#">PROJ-9008</a
+                        ><span class="muted truncate"
+                          >Verify full legacy data replay</span
+                        ><span class="muted text-xs"
+                          >finish to start · no lag</span
+                        ></span
+                      ><span class="row-actions"
+                        ><button
+                          class="button button-outline button-sm edit-dependency"
+                          type="button"
+                        >
+                          Edit</button
+                        ><button
+                          class="button button-outline button-sm remove-row"
+                          type="button"
+                        >
+                          Remove
+                        </button></span
+                      >
+                    </li>
+                  </ul>
+                  <p class="muted text-sm" id="noSuccessors" hidden>
+                    Nothing waits on this work item.
+                  </p>
+                </div>
+                <div class="control-group">
+                  <div class="form-row">
+                    <label for="dependency-role">Dependency role</label
+                    ><select class="control" id="dependency-role">
+                      <option value="predecessor">
+                        Predecessor of this work item
+                      </option>
+                      <option value="successor">
+                        Successor of this work item
+                      </option>
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="dependency-search">Search dependencies</label
+                    ><input
+                      class="control"
+                      id="dependency-search"
+                      placeholder="Identifier or title"
+                    />
+                  </div>
+                  <div class="form-row">
+                    <label for="dependency-target">Dependency work item</label
+                    ><select class="control" id="dependency-target">
+                      <option value="">Select a work item</option>
+                      <option>PROJ-9009 · Add development context API</option>
+                      <option>PROJ-9010 · Validate deployment snapshots</option>
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="dependency-type">Dependency type</label
+                    ><select class="control" id="dependency-type">
+                      <option>finish-to-start</option>
+                      <option>start-to-start</option>
+                      <option>finish-to-finish</option>
+                      <option>start-to-finish</option>
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="dependency-lag">Lag minutes</label
+                    ><input
+                      class="control"
+                      id="dependency-lag"
+                      type="number"
+                      step="1"
+                      value="1440"
+                    />
+                  </div>
+                  <div class="right">
+                    <button
+                      class="button button-info"
+                      id="add-dependency"
+                      type="button"
+                    >
+                      Add dependency
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+
+          <main
+            class="main-pane tab-panel"
+            id="issue-panel-delivery"
+            role="tabpanel"
+            aria-labelledby="issue-tab-delivery"
+            tabindex="0"
+            data-panel="delivery"
+            hidden
+          >
+            <div
+              class="run-tabs"
+              role="tablist"
+              aria-label="Implementation runs"
+            >
+              <button
+                class="run-tab"
+                role="tab"
+                data-run="1"
+                aria-selected="false"
+              >
+                <span class="mono">Run #1</span><span>Completed</span>
+              </button>
+              <button
+                class="run-tab"
+                role="tab"
+                data-run="2"
+                aria-selected="false"
+              >
+                <span class="mono">Run #2</span><span>Completed</span>
+              </button>
+              <button
+                class="run-tab"
+                role="tab"
+                data-run="3"
+                aria-selected="false"
+              >
+                <span class="mono">Run #3</span><span>Failed</span>
+              </button>
+              <button
+                class="run-tab"
+                role="tab"
+                data-run="4"
+                aria-selected="true"
+              >
+                <span class="mono">Run #4</span><span>Completed</span>
+              </button>
+            </div>
+
+            <div class="run-panel" data-run-panel="4">
+              <section class="card card-stack">
+                <div class="run-top">
+                  <div class="min-w-0">
+                    <h2 class="run-title">
+                      PR #773 corrected final verification and deployment
+                    </h2>
+                    <p class="branch">
+                      feature/projects-development-execution-foundation → main
+                    </p>
+                  </div>
+                  <span class="badge badge-secondary run-status"
+                    ><span class="run-status-dot"></span>Completed</span
+                  >
+                </div>
+                <p class="summary-copy">
+                  Merged commit deployed to Projects API, Projects app and
+                  Console; all three Vercel deployments Ready and smoke-tested.
+                </p>
+                <!-- SAMPLE-ONLY: this run has no implementation steps in the live record; these example phases use the production phase styling. -->
+                <div class="phase-grid">
+                  <div class="phase complete">
+                    <p class="phase-title">
+                      Review current schema and migrations
+                    </p>
+                    <p class="phase-state">Completed</p>
+                  </div>
+                  <div class="phase complete">
+                    <p class="phase-title">
+                      Correct compatibility and sync behavior
+                    </p>
+                    <p class="phase-state">Completed</p>
+                  </div>
+                  <div class="phase complete">
+                    <p class="phase-title">
+                      Run migration and contract verification
+                    </p>
+                    <p class="phase-state">Completed</p>
+                  </div>
+                </div>
+                <p class="notice">
+                  3 of 3 steps completed <span>· sample phase data</span>
+                </p>
+              </section>
+
+              <section class="card card-stack">
+                <h3 class="card-title">Executions</h3>
+                <ul class="execution-list">
+                  <li class="execution-row">
+                    <span
+                      ><strong>Codex CLI</strong
+                      ><span class="muted"> · GPT-6 · reviewer</span></span
+                    ><span class="row-actions"
+                      ><span class="badge badge-secondary">Completed</span
+                      ><span class="badge badge-secondary">Accepted</span
+                      ><a class="link-label" href="#">Open execution</a></span
+                    >
+                  </li>
+                </ul>
+              </section>
+
+              <section class="card card-stack">
+                <h3 class="card-title">Orchestrator briefs</h3>
+                <!-- SAMPLE-ONLY: there are currently no implementation briefs on run #4. -->
+                <details class="brief-card">
+                  <summary>
+                    <span class="report-name"
+                      ><span class="report-kind"
+                        >Brief · Final verification</span
+                      ><span class="report-title"
+                        >Preserve legacy run and report behavior</span
+                      ></span
+                    ><span class="badge badge-outline">Completed</span>
+                  </summary>
+                  <div class="report-content">
+                    <p>
+                      Validate the existing Delivery contract before extending
+                      the issue execution model. Keep the current issue and run
+                      identifiers stable, exercise populated legacy records, and
+                      record the exact verification outcome.
+                    </p>
+                    <span class="scope-path"
+                      >apps/projects-api/src/modules/delivery</span
+                    >
+                    <span class="scope-path"
+                      >packages/projects/src/resources/delivery.ts</span
+                    >
+                    <span class="scope-path">apps/projects-mcp/src</span>
+                  </div>
+                </details>
+              </section>
+
+              <section class="card card-stack">
+                <h3 class="card-title">Agent reports</h3>
+                <div class="report-list">
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Verification · Final · Reviewer</span
+                        ><span class="report-title"
+                          >PR #773 merge and production deployment report</span
+                        ></span
+                      ><span class="badge badge-success">Completed</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        Merged commit deployed to Projects API, Projects app and
+                        Console; all three Vercel deployments Ready and
+                        smoke-tested.
+                      </p>
+                      <p>
+                        Merge commit
+                        <span class="mono"
+                          >bebe45c393f42addbe1c26f91089b4191b4fde4c</span
+                        >. Health checks and authenticated Projects context
+                        passed.
+                      </p>
+                      <p>
+                        API, MCP, SDK and Projects app verification passed.
+                        Existing Console and other baseline CI failures were
+                        classified separately.
+                      </p>
+                      <p class="muted text-xs">
+                        Codex CLI · GPT-6 · Submitted Oct 7, 2026
+                      </p>
+                    </div>
+                  </details>
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Review · Final · Reviewer</span
+                        ><span class="report-title"
+                          >Final native snapshot optional-revision audit</span
+                        ></span
+                      ><span class="badge badge-warning">Partial</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        Unversioned changed snapshots are rejected; implicit
+                        position omitted from hash.
+                      </p>
+                      <p>
+                        Without external revisions, serialize commits by the
+                        existing session lock and allocate server revisions;
+                        retain hash idempotency. Hash normalized persisted rows
+                        including implicit positions.
+                      </p>
+                      <p class="muted text-xs">
+                        Codex CLI · GPT-6 · Submitted Oct 7, 2026
+                      </p>
+                    </div>
+                  </details>
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Verification · Final · Reviewer</span
+                        ><span class="report-title"
+                          >PR #773 corrected final review with active-work
+                          follow-up</span
+                        ></span
+                      ><span class="badge badge-success">Completed</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        All implementation and migration gates passed;
+                        PR-specific UI gates passed; ambient CI classified.
+                        Ready to merge and manually deploy.
+                      </p>
+                      <p>
+                        Fresh and populated legacy database migrations passed.
+                        API, MCP, SDK, Projects app, typechecks, lint, Prisma
+                        validation and database scenarios passed.
+                      </p>
+                    </div>
+                  </details>
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Review · Final · Reviewer</span
+                        ><span class="report-title"
+                          >Final active-work query audit finding</span
+                        ></span
+                      ><span class="badge badge-warning">Partial</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        Active-work SQL uses timestamp retry ordering and
+                        issue-wide canonical fallback; correct before merge.
+                      </p>
+                    </div>
+                  </details>
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Verification · Final · Reviewer</span
+                        ><span class="report-title"
+                          >PR #773 final merge verification matrix</span
+                        ></span
+                      ><span class="badge badge-success">Completed</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        All PR-specific implementation/migration/reconciliation
+                        gates passed; unrelated CI baseline explicitly
+                        classified.
+                      </p>
+                    </div>
+                  </details>
+                  <details class="report-card">
+                    <summary>
+                      <span class="report-name"
+                        ><span class="report-kind"
+                          >Verification · Superseded · Reviewer</span
+                        ><span class="report-title"
+                          >PR #773 Astra Correction Report</span
+                        ></span
+                      ><span class="badge badge-success">Completed</span>
+                    </summary>
+                    <div class="report-content">
+                      <p>
+                        Corrected implementation, real migration gates and
+                        canonical artifact reconciliation pass. PR-specific CI
+                        restored; remaining failures match main baseline.
+                      </p>
+                      <p class="muted text-xs">
+                        Superseded by the corrected final review.
+                      </p>
+                    </div>
+                  </details>
+                </div>
+              </section>
+
+              <section class="card card-stack">
+                <div class="run-top">
+                  <h3 class="card-title">Verification</h3>
+                  <span class="muted text-xs">25 checks</span>
+                </div>
+                <!-- SAMPLE-ONLY: row names/counts illustrate the current list component; the source record confirms 25 checks but the standalone file does not invent live check identities. -->
+                <ul class="verification-list">
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Projects API typecheck</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Projects API tests</span
+                      ><span class="check-meta">2,367 tests</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>MCP contract tests</span
+                      ><span class="check-meta">170 tests</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>SDK tests</span
+                      ><span class="check-meta">428 tests</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Projects app tests</span
+                      ><span class="check-meta">1,782 tests</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Fresh PostgreSQL migration chain</span
+                      ><span class="check-meta">35 migrations</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Populated legacy migration fixture</span
+                      ><span class="check-meta">28 + 7 migrations</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Database integration suite</span
+                      ><span class="check-meta">47 tests</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Prisma schema validation and generation</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Implementation run idempotency</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Task sync retry preservation</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Stale revision handling</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Session and actor attribution</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Child execution lineage</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Legacy Delivery associations</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Historical plan revision pin</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Report supersession history</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Verification check association</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Development link reconciliation</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Compact issue context budget</span
+                      ><span class="check-meta">1,163 bytes</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Project automation policy boundary</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>API contract compatibility</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Console and Invoice typechecks</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">–</span
+                    ><span class="verification-main"
+                      ><span>Console baseline component suite</span
+                      ><span class="check-meta">18 known failures</span></span
+                    >
+                  </li>
+                  <li class="verification-item">
+                    <span class="check">✓</span
+                    ><span class="verification-main"
+                      ><span>Production deployment smoke checks</span
+                      ><span class="check-meta">passed</span></span
+                    >
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <div class="run-panel" data-run-panel="1" hidden>
+              <section class="card card-stack">
+                <div class="run-top">
+                  <h2 class="run-title">
+                    Phase 07 — Compatibility and hardening
+                  </h2>
+                  <span class="badge badge-secondary">Completed</span>
+                </div>
+                <p class="muted text-sm">
+                  Historical run #1 · direct implementation
+                </p>
+                <p class="summary-copy">
+                  Completed compatibility and hardening work for the execution
+                  foundation.
+                </p>
+              </section>
+            </div>
+            <div class="run-panel" data-run-panel="2" hidden>
+              <section class="card card-stack">
+                <div class="run-top">
+                  <h2 class="run-title">Phase 07 — Final verification gate</h2>
+                  <span class="badge badge-secondary">Completed</span>
+                </div>
+                <p class="muted text-sm">
+                  Historical run #2 · direct implementation
+                </p>
+                <p class="summary-copy">
+                  Final verification gate for the planned phase.
+                </p>
+              </section>
+            </div>
+            <div class="run-panel" data-run-panel="3" hidden>
+              <section class="card card-stack">
+                <div class="run-top">
+                  <h2 class="run-title">
+                    PR #773 Astra review and correction gate
+                  </h2>
+                  <span class="badge badge-warning">Failed</span>
+                </div>
+                <p class="branch">
+                  feature/projects-development-execution-foundation → main
+                </p>
+                <p class="summary-copy">
+                  Independent audit preserved reproduced baseline failures;
+                  corrective implementation completed. Current passing final
+                  verification and deployment are tracked by run #4. No failed
+                  check erased.
+                </p>
+              </section>
+            </div>
+          </main>
+
+          <main
+            class="main-pane tab-panel"
+            id="issue-panel-discussion"
+            role="tabpanel"
+            aria-labelledby="issue-tab-discussion"
+            tabindex="0"
+            data-panel="discussion"
+            hidden
+          >
+            <section class="comments" aria-label="Comments" id="commentsList">
+              <!-- SAMPLE-ONLY: the live issue has no comments. -->
+              <article class="card comment">
+                <div class="comment-meta">
+                  <span class="comment-author">Jordan M.</span
+                  ><time>Oct 7, 2026 · 10:42 AM</time>
+                </div>
+                <p class="comment-body">
+                  The final migration run is green. I added a separate note for
+                  the existing Delivery report associations so the compatibility
+                  pass covers both old and new execution records.
+                </p>
+              </article>
+              <article class="card comment">
+                <div class="comment-meta">
+                  <span class="comment-author">Rae T.</span
+                  ><time>Oct 7, 2026 · 1:18 PM</time>
+                </div>
+                <p class="comment-body">
+                  Reviewed the run history and the retry behavior. The failed
+                  audit stays attached to its original run; the corrected gate
+                  has its own verification record.
+                </p>
+              </article>
+            </section>
+            <section class="composer" aria-label="Add a comment">
+              <div class="composer-top">
+                <h3>Add a comment</h3>
+                <span class="muted text-xs">Markdown supported</span>
+              </div>
+              <div class="toolbar" aria-label="Markdown formatting">
+                <button class="tool" type="button" title="Bold">
+                  <strong>B</strong></button
+                ><button class="tool" type="button" title="Italic">
+                  <em>I</em></button
+                ><button class="tool" type="button" title="Link">↗</button
+                ><button class="tool" type="button" title="List">☷</button
+                ><button class="tool" type="button" title="Code">
+                  &lt;/&gt;
+                </button>
+              </div>
+              <textarea
+                class="control"
+                id="commentInput"
+                placeholder="Add a comment in Markdown…"
+                rows="4"
+              ></textarea>
+              <div class="right" style="margin-top: 12px">
+                <button
+                  class="button button-info"
+                  id="addComment"
+                  type="button"
+                >
+                  Add comment
+                </button>
+              </div>
+            </section>
+          </main>
+
+          <main
+            class="main-pane tab-panel"
+            id="issue-panel-activity"
+            role="tabpanel"
+            aria-labelledby="issue-tab-activity"
+            tabindex="0"
+            data-panel="activity"
+            hidden
+          >
+            <section class="card card-stack">
+              <h2 class="card-title">Activity</h2>
+              <ol class="timeline" aria-label="Activity timeline">
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <p><strong>Unknown member</strong> created this issue</p>
+                  <time datetime="2026-10-06T03:09:49Z"
+                    >Oct 6, 2026 · 3:09 AM</time
+                  >
+                </li>
+                <!-- SAMPLE-ONLY activity rows; the source issue currently has only its creation event. -->
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <p>
+                    <strong>Jordan M.</strong> moved this from
+                    <strong>Backlog</strong> to <strong>In Progress</strong>
+                  </p>
+                  <time>Oct 6, 2026 · 9:22 AM</time>
+                </li>
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <p><strong>Rae T.</strong> added a verification note</p>
+                  <time>Oct 7, 2026 · 10:42 AM</time>
+                </li>
+                <li>
+                  <span class="timeline-dot" aria-hidden="true"></span>
+                  <p>
+                    <strong>Jordan M.</strong> moved this from
+                    <strong>In Progress</strong> to <strong>Backlog</strong>
+                  </p>
+                  <time>Oct 7, 2026 · 5:18 PM</time>
+                </li>
+              </ol>
+            </section>
+          </main>
+
+          <main
+            class="main-pane tab-panel"
+            id="issue-panel-files"
+            role="tabpanel"
+            aria-labelledby="issue-tab-files"
+            tabindex="0"
+            data-panel="files"
+            hidden
+          >
+            <section class="card card-stack">
+              <div class="run-top">
+                <h2 class="card-title-lg">Attachments</h2>
+                <div class="row-actions">
+                  <button
+                    class="button button-outline button-sm"
+                    id="existingFiles"
+                    type="button"
+                  >
+                    Attach existing file</button
+                  ><label class="button button-info button-sm" for="fileInput"
+                    >Add file</label
+                  ><input id="fileInput" type="file" hidden />
+                </div>
+              </div>
+              <!-- SAMPLE-ONLY: the live issue has no attachments. -->
+              <ul class="file-list" id="fileList" aria-label="Attachments">
+                <li class="file-row">
+                  <span class="file-name"
+                    ><span class="file-icon">PDF</span
+                    ><span class="file-info"
+                      ><strong
+                        >expanded-development-model-test-matrix.pdf</strong
+                      ><small
+                        >248 KB · application/pdf · Added by Jordan M.</small
+                      ></span
+                    ></span
+                  ><span class="row-actions"
+                    ><a class="button button-outline button-sm" href="#"
+                      >Download</a
+                    ><button
+                      class="button button-outline button-sm remove-row"
+                      type="button"
+                    >
+                      Remove
+                    </button></span
+                  >
+                </li>
+                <li class="file-row">
+                  <span class="file-name"
+                    ><span class="file-icon">MD</span
+                    ><span class="file-info"
+                      ><strong>migration-compatibility-notes.md</strong
+                      ><small
+                        >18 KB · text/markdown · Added by Rae T.</small
+                      ></span
+                    ></span
+                  ><span class="row-actions"
+                    ><a class="button button-outline button-sm" href="#"
+                      >Download</a
+                    ><button
+                      class="button button-outline button-sm remove-row"
+                      type="button"
+                    >
+                      Remove
+                    </button></span
+                  >
+                </li>
+              </ul>
+            </section>
+          </main>
+
+          <aside
+            class="rail"
+            id="issueDetailsRail"
+            aria-labelledby="issue-details-title"
+          >
+            <div class="details-head-mobile">
+              <span class="details-handle" aria-hidden="true"></span>
+              <h2 id="issue-details-title" class="card-title">Details</h2>
+              <button
+                class="button button-ghost button-sm"
+                id="closeDetails"
+                type="button"
+              >
+                × &nbsp;Close
+              </button>
+            </div>
+            <section class="card card-stack">
+              <h2 class="card-title">Details</h2>
+              <dl class="detail-rows">
+                <div class="detail-row">
+                  <dt>Project</dt>
+                  <dd><a class="link-label mono" href="#">PROJ</a></dd>
+                </div>
+                <!-- SAMPLE-ONLY fields below fill empty live values to expose the real metadata rows. -->
+                <div class="detail-row">
+                  <dt>Assignee</dt>
+                  <dd>Jordan M.</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Creator</dt>
+                  <dd>Unknown member</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Due date</dt>
+                  <dd>Oct 16, 2026</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Estimate</dt>
+                  <dd>8 points</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Started</dt>
+                  <dd>Oct 6, 2026</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Type</dt>
+                  <dd>Task</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Phase</dt>
+                  <dd>Cross-cutting</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Parent</dt>
+                  <dd><a class="link-label mono" href="#">PROJ-354</a></dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Labels</dt>
+                  <dd>
+                    <span class="badge badge-outline">compatibility</span
+                    ><span class="badge badge-outline">migrations</span>
+                  </dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Risk</dt>
+                  <dd>High</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Target apps</dt>
+                  <dd>API · MCP · Projects</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="card card-stack">
+              <h2 class="card-title">Planned schedule</h2>
+              <div class="form-row">
+                <label for="planned-start">Planned start</label
+                ><input
+                  class="control"
+                  id="planned-start"
+                  type="date"
+                  value="2026-10-06"
+                />
+              </div>
+              <div class="form-row">
+                <label for="planned-finish">Planned finish</label
+                ><input
+                  class="control"
+                  id="planned-finish"
+                  type="date"
+                  value="2026-10-16"
+                />
+              </div>
+              <div class="form-row">
+                <label for="planned-duration">Duration (minutes)</label
+                ><input
+                  class="control"
+                  id="planned-duration"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value="480"
+                />
+              </div>
+              <p class="notice" id="scheduleSuggestion" hidden>
+                Suggested: 2026-10-08 to 2026-10-16 · constrained by PROJ-9007
+              </p>
+              <div class="run-top">
+                <button
+                  class="button button-ghost button-sm"
+                  id="suggestSchedule"
+                  type="button"
+                  style="padding-left: 0; color: var(--info)"
+                >
+                  Suggest from dependencies</button
+                ><button
+                  class="button button-info button-sm"
+                  id="saveSchedule"
+                  type="button"
+                >
+                  Save schedule
+                </button>
+              </div>
+            </section>
+
+            <section class="card card-stack" aria-label="External tracking">
+              <h2 class="card-title">External tracking</h2>
+              <a href="#" class="text-sm" style="text-decoration: underline"
+                >Configure GitHub</a
+              >
+              <!-- SAMPLE-ONLY: no GitHub work item is linked to this issue in Projects. -->
+              <div id="externalLink">
+                <a href="#" style="text-decoration: underline"
+                  >876-workspace/876 #812</a
+                >
+                <p class="text-sm">Task · Open · Available</p>
+                <p class="muted text-sm">
+                  Published from Projects · Last refreshed Oct 7, 2026, 4:24 PM
+                </p>
+                <div class="row-actions">
+                  <button class="button button-outline button-sm" type="button">
+                    Refresh</button
+                  ><button
+                    class="button button-outline button-sm"
+                    type="button"
+                  >
+                    Update</button
+                  ><button
+                    class="button button-outline button-sm"
+                    id="unlinkExternal"
+                    type="button"
+                  >
+                    Unlink
+                  </button>
+                </div>
+              </div>
+              <div class="row-actions">
+                <button
+                  class="button button-info button-sm"
+                  id="publishGithub"
+                  type="button"
+                >
+                  Publish to GitHub</button
+                ><button
+                  class="button button-outline button-sm"
+                  id="linkGithub"
+                  type="button"
+                >
+                  Link existing
+                </button>
+              </div>
+            </section>
+
+            <section class="card card-stack">
+              <h2 class="card-title">Reminders</h2>
+              <!-- SAMPLE-ONLY: PROJ-388 currently has no reminders. -->
+              <ul
+                class="reminder-list"
+                id="reminderList"
+                aria-label="Reminders"
+              >
+                <li class="reminder-row">
+                  <span
+                    ><span>2 hours before the due date</span
+                    ><small
+                      class="muted"
+                      style="display: block; font-size: 12px"
+                      >Repeats every weekday</small
+                    ></span
+                  ><button
+                    class="button button-outline button-sm remove-row"
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                </li>
+                <li class="reminder-row">
+                  <span><span>1 day before the due date</span></span
+                  ><button
+                    class="button button-outline button-sm remove-row"
+                    type="button"
+                  >
+                    Remove
+                  </button>
+                </li>
+              </ul>
+              <div class="control-group">
+                <div class="split">
+                  <div class="form-row">
+                    <label for="reminder-amount">Before</label
+                    ><input
+                      class="control"
+                      id="reminder-amount"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value="2"
+                    />
+                  </div>
+                  <div class="form-row">
+                    <label for="reminder-unit">Unit</label
+                    ><select class="control" id="reminder-unit">
+                      <option>Minutes</option>
+                      <option selected>Hours</option>
+                      <option>Days</option>
+                    </select>
+                  </div>
+                </div>
+                <button
+                  class="button button-info"
+                  id="addReminder"
+                  type="button"
+                >
+                  Add reminder
+                </button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <button
+      class="button button-outline drawer-trigger"
+      id="openDetails"
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-controls="issue-details-panel"
+    >
+      Details
+    </button>
+    <button
+      class="drawer-backdrop"
+      id="detailsBackdrop"
+      type="button"
+      aria-label="Close issue details"
+    ></button>
+
+    <div
+      class="modal-backdrop"
+      id="githubModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="githubModalTitle"
+    >
+      <section class="modal">
+        <div class="modal-head">
+          <div>
+            <h2 id="githubModalTitle">Publish to GitHub</h2>
+            <p>
+              Review repository-facing content. Your internal description and
+              Delivery records remain in Projects.
+            </p>
+          </div>
+          <button
+            class="button button-ghost button-sm"
+            id="closeGithub"
+            type="button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-form">
+          <label class="field-label"
+            >Repository<select class="control">
+              <option>876-workspace/876</option>
+            </select></label
+          >
+          <label class="field-label"
+            >GitHub issue type<select class="control">
+              <option>Task</option>
+              <option>Bug</option>
+              <option>Feature</option>
+            </select></label
+          >
+          <label class="field-label"
+            >Title<input
+              class="control"
+              value="Issue 34 — Add migration, compatibility, and end-to-end contract tests for the expanded development model"
+          /></label>
+          <label class="field-label"
+            >Objective<textarea class="control" rows="3">
+Protect existing Projects/Delivery customers and MCP clients while the domain expands.</textarea>
+          </label>
+          <label class="field-label"
+            >Acceptance criteria<textarea class="control" rows="3">
+Migration policy is documented. Existing Delivery data retains its meaning. MCP changes are intentionally versioned.</textarea>
+          </label>
+          <button
+            class="button button-outline"
+            id="reviewPreview"
+            type="button"
+          >
+            Review publication preview
+          </button>
+          <div id="publicationPreview" class="card" hidden>
+            <strong>876-workspace/876 · Task</strong>
+            <p class="muted text-sm">
+              Review preview · labels: projects, compatibility · recommendation:
+              needs review
+            </p>
+          </div>
+          <div class="right">
+            <button
+              class="button button-outline"
+              id="cancelGithub"
+              type="button"
+            >
+              Cancel</button
+            ><button
+              class="button button-info"
+              id="confirmGithub"
+              type="button"
+              disabled
+            >
+              Publish
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      ;(function () {
+        const tabs = Array.from(document.querySelectorAll('[data-tab]'))
+        const panels = Array.from(document.querySelectorAll('[data-panel]'))
+        const issueRef = 'PROJ-388'
+
+        function showTab(name, updateUrl) {
+          if (!panels.some((panel) => panel.dataset.panel === name))
+            name = 'overview'
+          tabs.forEach((tab) => {
+            const active = tab.dataset.tab === name
+            tab.setAttribute('aria-selected', String(active))
+            tab.tabIndex = active ? 0 : -1
+          })
+          panels.forEach((panel) => {
+            panel.hidden = panel.dataset.panel !== name
+          })
+          if (updateUrl) {
+            const url = new URL(window.location.href)
+            if (name === 'overview') url.searchParams.delete('tab')
+            else url.searchParams.set('tab', name)
+            if (name !== 'delivery') url.searchParams.delete('run')
+            window.history.replaceState({}, '', url)
+          }
+        }
+        tabs.forEach((tab) =>
+          tab.addEventListener('click', () => showTab(tab.dataset.tab, true))
+        )
+        document.addEventListener('keydown', (event) => {
+          const tab = event.target.closest && event.target.closest('[data-tab]')
+          if (!tab) return
+          const current = tabs.indexOf(tab)
+          let next = current
+          if (event.key === 'ArrowRight') next = (current + 1) % tabs.length
+          if (event.key === 'ArrowLeft')
+            next = (current - 1 + tabs.length) % tabs.length
+          if (event.key === 'Home') next = 0
+          if (event.key === 'End') next = tabs.length - 1
+          if (next !== current) {
+            event.preventDefault()
+            tabs[next].focus()
+          }
+        })
+        window.addEventListener('popstate', () =>
+          showTab(
+            new URLSearchParams(location.search).get('tab') || 'overview',
+            false
+          )
+        )
+        showTab(
+          new URLSearchParams(location.search).get('tab') || 'overview',
+          false
+        )
+
+        const runTabs = Array.from(document.querySelectorAll('[data-run]'))
+        const runPanels = Array.from(
+          document.querySelectorAll('[data-run-panel]')
+        )
+        function showRun(number) {
+          runTabs.forEach((tab) =>
+            tab.setAttribute(
+              'aria-selected',
+              String(tab.dataset.run === number)
+            )
+          )
+          runPanels.forEach((panel) => {
+            panel.hidden = panel.dataset.runPanel !== number
+          })
+          const url = new URL(location.href)
+          url.searchParams.set('tab', 'delivery')
+          url.searchParams.set('run', number)
+          history.replaceState({}, '', url)
+        }
+        runTabs.forEach((tab) =>
+          tab.addEventListener('click', () => showRun(tab.dataset.run))
+        )
+        const requestedRun = new URLSearchParams(location.search).get('run')
+        if (
+          requestedRun &&
+          runPanels.some((panel) => panel.dataset.runPanel === requestedRun)
+        )
+          showRun(requestedRun)
+
+        const rail = document.getElementById('issueDetailsRail')
+        const openDetails = document.getElementById('openDetails')
+        const closeDetails = document.getElementById('closeDetails')
+        const backdrop = document.getElementById('detailsBackdrop')
+        function setDetailsOpen(open) {
+          rail.classList.toggle('open', open)
+          backdrop.classList.toggle('open', open)
+          openDetails.setAttribute('aria-expanded', String(open))
+          if (open) {
+            rail.setAttribute('role', 'dialog')
+            rail.setAttribute('aria-modal', 'true')
+            closeDetails.focus()
+          } else {
+            rail.removeAttribute('role')
+            rail.removeAttribute('aria-modal')
+            openDetails.focus()
+          }
+        }
+        openDetails.addEventListener('click', () => setDetailsOpen(true))
+        closeDetails.addEventListener('click', () => setDetailsOpen(false))
+        backdrop.addEventListener('click', () => setDetailsOpen(false))
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && rail.classList.contains('open'))
+            setDetailsOpen(false)
+        })
+
+        const toast = document.getElementById('toast')
+        let toastTimer
+        function announce(message) {
+          toast.textContent = message
+          toast.classList.add('show')
+          clearTimeout(toastTimer)
+          toastTimer = setTimeout(() => toast.classList.remove('show'), 2200)
+        }
+
+        document
+          .getElementById('followButton')
+          .addEventListener('click', function () {
+            const following = this.dataset.following !== 'true'
+            this.dataset.following = String(following)
+            this.textContent = following ? 'Following' : 'Follow'
+          })
+        document
+          .getElementById('visibilityButton')
+          .addEventListener('click', function () {
+            const visible = this.dataset.visible !== 'true'
+            this.dataset.visible = String(visible)
+            this.textContent = visible ? 'Client visible' : 'Client hidden'
+          })
+        document
+          .getElementById('issue-status')
+          .addEventListener('change', function () {
+            document.getElementById('statusBadge').textContent = this.value
+            announce('Status updated in this preview')
+          })
+
+        const copyButton = document.getElementById('copyMenuButton')
+        const copyMenu = document.getElementById('copyMenu')
+        copyButton.addEventListener('click', () => {
+          const open = copyMenu.hidden
+          copyMenu.hidden = !open
+          copyButton.setAttribute('aria-expanded', String(open))
+        })
+        document.querySelectorAll('[data-copy]').forEach((button) =>
+          button.addEventListener('click', async () => {
+            const content =
+              button.dataset.copy === 'ref'
+                ? issueRef
+                : button.dataset.copy === 'link'
+                  ? location.href
+                  : button.dataset.copy === 'brief'
+                    ? document.querySelector('.markdown').innerText
+                    : 'PROJ-388 — Issue 34 — Add migration, compatibility, and end-to-end contract tests for the expanded development model'
+            try {
+              await navigator.clipboard.writeText(content)
+            } catch (_) {}
+            document.getElementById('copyLabel').textContent =
+              button.dataset.copy === 'ref'
+                ? 'Copied ref'
+                : button.dataset.copy === 'link'
+                  ? 'Copied link'
+                  : button.dataset.copy === 'brief'
+                    ? 'Copied full brief'
+                    : 'Copied for agent'
+            copyMenu.hidden = true
+            copyButton.setAttribute('aria-expanded', 'false')
+            announce('Copied to clipboard')
+          })
+        )
+
+        function bindRemove(root) {
+          root.querySelectorAll('.remove-row').forEach((button) =>
+            button.addEventListener('click', () => {
+              const row = button.closest('li')
+              if (row) row.remove()
+            })
+          )
+        }
+        bindRemove(document)
+        document
+          .getElementById('add-relationship')
+          .addEventListener('click', () => {
+            const select = document.getElementById('relationship-target')
+            const type = document.getElementById('relationship-type').value
+            if (!select.value) {
+              announce('Select a work item first')
+              return
+            }
+            const item = document.createElement('li')
+            item.className = 'relationship-row'
+            item.innerHTML =
+              '<span class="row-left"><span class="muted">' +
+              type.replaceAll('-', ' ') +
+              '</span><a href="#" class="link-label mono">' +
+              select.value.split(' · ')[0] +
+              '</a><span class="muted truncate">' +
+              select.value.split(' · ').slice(1).join(' · ') +
+              '</span></span><button class="button button-outline button-sm remove-row" type="button">Remove</button>'
+            document.getElementById('relationshipList').append(item)
+            bindRemove(item)
+            select.value = ''
+          })
+        document
+          .getElementById('add-dependency')
+          .addEventListener('click', () => {
+            const select = document.getElementById('dependency-target')
+            if (!select.value) {
+              announce('Select a work item first')
+              return
+            }
+            const role = document.getElementById('dependency-role').value
+            const list = document.getElementById(
+              role === 'successor' ? 'successorList' : 'predecessorList'
+            )
+            const item = document.createElement('li')
+            item.className = 'dependency-row'
+            item.innerHTML =
+              '<span class="row-left"><a class="link-label mono" href="#">' +
+              select.value.split(' · ')[0] +
+              '</a><span class="muted truncate">' +
+              select.value.split(' · ').slice(1).join(' · ') +
+              '</span><span class="muted text-xs">' +
+              document
+                .getElementById('dependency-type')
+                .value.replaceAll('-', ' ') +
+              ' · ' +
+              (document.getElementById('dependency-lag').value || '0') +
+              ' minutes lag</span></span><span class="row-actions"><button class="button button-outline button-sm edit-dependency" type="button">Edit</button><button class="button button-outline button-sm remove-row" type="button">Remove</button></span>'
+            list.append(item)
+            bindRemove(item)
+            select.value = ''
+          })
+        document.addEventListener('click', (event) => {
+          if (event.target.matches('.edit-dependency'))
+            announce('Dependency editing controls opened in the issue view')
+        })
+
+        document
+          .getElementById('suggestSchedule')
+          .addEventListener('click', () => {
+            document.getElementById('planned-start').value = '2026-10-08'
+            document.getElementById('planned-finish').value = '2026-10-16'
+            document.getElementById('scheduleSuggestion').hidden = false
+            document.getElementById('saveSchedule').hidden = false
+          })
+        document
+          .getElementById('saveSchedule')
+          .addEventListener('click', () =>
+            announce('Schedule saved in this preview')
+          )
+        ;['planned-start', 'planned-finish', 'planned-duration'].forEach((id) =>
+          document.getElementById(id).addEventListener('input', () => {
+            document.getElementById('saveSchedule').hidden = false
+          })
+        )
+
+        document.getElementById('addReminder').addEventListener('click', () => {
+          const amount = Number(
+            document.getElementById('reminder-amount').value
+          )
+          if (!amount || amount < 1) {
+            announce('Enter a reminder offset')
+            return
+          }
+          const unit = document
+            .getElementById('reminder-unit')
+            .value.toLowerCase()
+          const row = document.createElement('li')
+          row.className = 'reminder-row'
+          row.innerHTML =
+            '<span>' +
+            amount +
+            ' ' +
+            unit.replace(/s$/, '') +
+            (amount === 1 ? '' : 's') +
+            ' before the due date</span><button class="button button-outline button-sm remove-row" type="button">Remove</button>'
+          document.getElementById('reminderList').append(row)
+          bindRemove(row)
+        })
+
+        document.getElementById('addComment').addEventListener('click', () => {
+          const input = document.getElementById('commentInput')
+          const body = input.value.trim()
+          if (!body) return
+          const item = document.createElement('article')
+          item.className = 'card comment'
+          item.innerHTML =
+            '<div class="comment-meta"><span class="comment-author">You</span><time>Just now</time></div><p class="comment-body"></p>'
+          item.querySelector('.comment-body').textContent = body
+          document.getElementById('commentsList').append(item)
+          input.value = ''
+          const count = document.querySelectorAll(
+            '#commentsList .comment'
+          ).length
+          document.getElementById('commentCount').textContent = String(count)
+          announce('Comment added in this preview')
+        })
+
+        document
+          .getElementById('fileInput')
+          .addEventListener('change', function () {
+            const file = this.files && this.files[0]
+            if (!file) return
+            const row = document.createElement('li')
+            row.className = 'file-row'
+            row.innerHTML =
+              '<span class="file-name"><span class="file-icon">FILE</span><span class="file-info"><strong></strong><small></small></span></span><button class="button button-outline button-sm remove-row" type="button">Remove</button>'
+            row.querySelector('strong').textContent = file.name
+            row.querySelector('small').textContent =
+              Math.ceil(file.size / 1024) + ' KB · Added by You'
+            document.getElementById('fileList').append(row)
+            bindRemove(row)
+            this.value = ''
+          })
+        document
+          .getElementById('existingFiles')
+          .addEventListener('click', () =>
+            announce('No other project files in this preview')
+          )
+
+        const modal = document.getElementById('githubModal')
+        function openModal(mode) {
+          modal.classList.add('open')
+          document.getElementById('githubModalTitle').textContent =
+            mode === 'link' ? 'Link existing GitHub issue' : 'Publish to GitHub'
+          document.getElementById('confirmGithub').textContent =
+            mode === 'link' ? 'Link issue' : 'Publish'
+          document.getElementById('confirmGithub').disabled = true
+        }
+        function closeModal() {
+          modal.classList.remove('open')
+        }
+        document
+          .getElementById('publishGithub')
+          .addEventListener('click', () => openModal('publish'))
+        document
+          .getElementById('linkGithub')
+          .addEventListener('click', () => openModal('link'))
+        document
+          .getElementById('closeGithub')
+          .addEventListener('click', closeModal)
+        document
+          .getElementById('cancelGithub')
+          .addEventListener('click', closeModal)
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) closeModal()
+        })
+        document
+          .getElementById('reviewPreview')
+          .addEventListener('click', () => {
+            document.getElementById('publicationPreview').hidden = false
+            document.getElementById('confirmGithub').disabled = false
+          })
+        document
+          .getElementById('confirmGithub')
+          .addEventListener('click', () => {
+            closeModal()
+            document.getElementById('externalLink').hidden = false
+            announce('Preview only · no GitHub issue was published')
+          })
+        document
+          .getElementById('unlinkExternal')
+          .addEventListener('click', () => {
+            document.getElementById('externalLink').hidden = true
+            announce('External relationship removed in this preview')
+          })
+      })()
+    </script>
+  </body>
+</html>
