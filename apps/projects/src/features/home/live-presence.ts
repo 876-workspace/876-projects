@@ -1,59 +1,35 @@
-import type { ActiveDeliveryWork } from '@876/projects/contracts'
+import type {
+  ActiveDeliveryWork,
+  ExecutionPresenceState,
+} from '@876/projects/contracts'
 
-export type HomePresence =
-  | 'live'
-  | 'recent'
-  | 'queued'
-  | 'blocked'
-  | 'verifying'
-  | 'waiting'
-  | 'stale'
-
-const LIVE_SECONDS = 30
-const RECENT_SECONDS = 120
-const STALE_SECONDS = 15 * 60
+export type HomePresence = ExecutionPresenceState
 
 function activityTime(item: ActiveDeliveryWork): number {
-  return Math.max(
-    item.latestActivity.at,
-    item.harnessSession?.lastSeenAt ?? 0,
-    ...item.activeExecutions.map((execution) => execution.lastActivityAt),
-    item.orchestrator?.lastActivityAt ?? 0
-  )
+  return item.presence?.lastActivityAt ?? item.latestActivity.at
 }
 
 export function resolveHomePresence(
   item: ActiveDeliveryWork,
   nowSeconds: number
 ): HomePresence {
-  if (item.blocked || item.taskCounts.blocked > 0) return 'blocked'
-  if (item.run?.status === 'verifying') return 'verifying'
-
-  const active = [
-    ...(item.orchestrator ? [item.orchestrator] : []),
-    ...item.activeExecutions.filter(
-      (execution) => execution.id !== item.orchestrator?.id
-    ),
-  ]
-  if (active.length > 0 && active.every((execution) => execution.status === 'queued'))
-    return 'queued'
-
-  const age = Math.max(0, nowSeconds - activityTime(item))
-  if (active.some((execution) => execution.status === 'running') && age <= LIVE_SECONDS)
-    return 'live'
-  if (age <= RECENT_SECONDS) return 'recent'
-  if (age > STALE_SECONDS) return 'stale'
-  return 'waiting'
+  const presence = item.presence
+  if (!presence) return 'offline'
+  if (
+    presence.state === 'live' &&
+    (presence.expiresAt === null || presence.expiresAt < nowSeconds)
+  ) {
+    return 'stale'
+  }
+  return presence.state
 }
 
 const PRESENCE_ORDER: Record<HomePresence, number> = {
   live: 0,
-  blocked: 1,
-  verifying: 2,
-  queued: 3,
-  recent: 4,
-  waiting: 5,
-  stale: 6,
+  recent: 1,
+  idle: 2,
+  stale: 3,
+  offline: 4,
 }
 
 export function sortHomeActiveWork(
@@ -72,16 +48,51 @@ export function sortHomeActiveWork(
   })
 }
 
-export function activeAgentCount(item: ActiveDeliveryWork): number {
-  const orchestratorId = item.orchestrator?.id
-  const runningIds = new Set(
+function isLiveExecution(
+  execution: NonNullable<ActiveDeliveryWork['orchestrator']>,
+  nowSeconds: number
+): boolean {
+  return (
+    execution.status === 'running' &&
+    execution.presence?.state === 'live' &&
+    execution.presence.expiresAt !== null &&
+    execution.presence.expiresAt >= nowSeconds
+  )
+}
+
+export function activeAgentCount(
+  item: ActiveDeliveryWork,
+  nowSeconds: number
+): number {
+  const ids = new Set(
     item.activeExecutions
-      .filter((execution) => execution.status === 'running')
+      .filter((execution) => isLiveExecution(execution, nowSeconds))
       .map((execution) => execution.id)
   )
-  if (orchestratorId && item.orchestrator?.status === 'running')
-    runningIds.add(orchestratorId)
-  return runningIds.size
+  if (item.orchestrator && isLiveExecution(item.orchestrator, nowSeconds)) {
+    ids.add(item.orchestrator.id)
+  }
+  return ids.size
+}
+
+export function executionTopologyLabel(
+  item: ActiveDeliveryWork,
+  nowSeconds: number
+): string {
+  const pattern = item.run?.executionPattern
+  const phase =
+    item.currentStep && item.stepProgress && item.stepProgress.total > 1
+      ? ` · Phase ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
+      : ''
+  if (pattern === 'direct') return `Direct · Run #${item.run?.number ?? 1}${phase}`
+  if (pattern === 'orchestrated') return `Orchestrated${phase}`
+  if (pattern === 'parallel') {
+    const count = activeAgentCount(item, nowSeconds)
+    return `Parallel · ${count} ${count === 1 ? 'worker' : 'workers'}${phase}`
+  }
+  return item.run
+    ? `Run #${item.run.number} · ${item.run.status}${phase}`
+    : 'Run'
 }
 
 export function subAgents(item: ActiveDeliveryWork) {
@@ -89,24 +100,6 @@ export function subAgents(item: ActiveDeliveryWork) {
   return item.activeExecutions.filter(
     (execution) => execution.id !== orchestratorId
   )
-}
-
-export function friendlyAgentName(
-  modelKey: string | null,
-  rawModelIdentifier: string | null,
-  harnessKey: string | null,
-  role: string
-): string {
-  const identity = modelKey ?? rawModelIdentifier ?? harnessKey
-  if (identity) {
-    const label = identity
-      .split(/[-_]/)
-      .filter(Boolean)
-      .map((part) => (part.toLowerCase() === 'gpt' ? 'GPT' : `${part[0].toUpperCase()}${part.slice(1)}`))
-      .join(' ')
-    return label
-  }
-  return `${role[0].toUpperCase()}${role.slice(1)} worker`
 }
 
 export function relativeActivity(at: number, nowSeconds: number): string {

@@ -213,6 +213,24 @@ export type DeliveryEvent = z.infer<typeof deliveryEventSchema>
 export const deliveryEventListSchema = createListSchema(deliveryEventSchema)
 export type DeliveryEventList = z.infer<typeof deliveryEventListSchema>
 
+export const executionPresenceStateSchema = z.enum([
+  'live',
+  'recent',
+  'idle',
+  'stale',
+  'offline',
+])
+export type ExecutionPresenceState = z.infer<
+  typeof executionPresenceStateSchema
+>
+export const executionPresenceSchema = z.object({
+  state: executionPresenceStateSchema,
+  lastActivityAt: z.number().nullable(),
+  ageSeconds: z.number().int().nonnegative().nullable(),
+  expiresAt: z.number().nullable(),
+})
+export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
+
 export const activeExecutionSummarySchema = z.object({
   id: z.string(),
   role: executionRoleSchema,
@@ -223,6 +241,8 @@ export const activeExecutionSummarySchema = z.object({
   routeKey: z.string().nullable(),
   startedAt: z.number().nullable(),
   lastActivityAt: z.number(),
+  sessionLastSeenAt: z.number().nullable().optional(),
+  presence: executionPresenceSchema.optional(),
   reportStatus: executionReportStatusSchema.nullable(),
   harnessSessionId: z.string().nullable().default(null),
 })
@@ -262,8 +282,13 @@ export const activeDeliveryWorkSchema = z.object({
       status: stepStatusSchema,
     })
     .nullable(),
+  stepProgress: z
+    .object({ currentIndex: z.number().int().positive(), total: z.number().int().positive() })
+    .nullable()
+    .optional(),
   orchestrator: activeExecutionSummarySchema.nullable(),
   activeExecutions: z.array(activeExecutionSummarySchema),
+  presence: executionPresenceSchema.optional(),
   branch: z.string().nullable(),
   latestActivity: z.object({
     type: deliveryEventTypeSchema.nullable(),
@@ -417,6 +442,7 @@ export type CompactImplementationContext = z.infer<
 export interface ListActiveDeliveryWorkQuery {
   projectId?: string
   assigneeUserId?: string
+  liveOnly?: boolean
   limit?: number
   startingAfter?: string
 }

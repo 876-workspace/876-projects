@@ -696,6 +696,10 @@ export const listActiveWorkQuerySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
     assigneeUserId: z.string().trim().min(1).optional(),
+    liveOnly: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .default(false)
+      .transform((value) => value === true || value === 'true'),
     limit: z.coerce.number().int().min(1).max(100).default(25),
     startingAfter: z.string().trim().min(1).optional(),
     starting_after: z.string().trim().min(1).optional(),

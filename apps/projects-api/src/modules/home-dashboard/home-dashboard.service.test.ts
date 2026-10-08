@@ -69,12 +69,24 @@ const work = {
       routeKey: null,
       startedAt: 100,
       lastActivityAt: 200,
+      presence: {
+        state: 'live',
+        lastActivityAt: 200,
+        ageSeconds: 1,
+        expiresAt: Math.floor(Date.now() / 1000) + 59,
+      },
       reportStatus: null,
       harnessSessionId: null,
     },
   ],
   branch: null,
   latestActivity: { type: null, at: 200 },
+  presence: {
+    state: 'live',
+    lastActivityAt: 200,
+    ageSeconds: 1,
+    expiresAt: Math.floor(Date.now() / 1000) + 59,
+  },
   taskCounts: {
     total: 2,
     pending: 0,
@@ -135,16 +147,10 @@ describe('Home dashboard projection', () => {
       open: 12,
       activeRuns: 1,
       activeExecutions: 1,
-      blockedRuns: 1,
-      verifyingRuns: 0,
       dueSoon: 1,
     })
-    expect(result.data?.attention).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'blocked-run', issueIdentifier: 'PROJ-1' }),
-        expect.objectContaining({ kind: 'verification-failure' }),
-      ])
-    )
+    expect(result.data?.liveNow).toEqual([work])
+    expect(result.data).not.toHaveProperty('attention')
     expect(JSON.stringify(result.data)).not.toContain('bodyMarkdown')
     expect(mocks.listIssues).toHaveBeenCalledTimes(2)
     expect(mocks.listIssues).toHaveBeenCalledWith('org_1', {
@@ -152,7 +158,10 @@ describe('Home dashboard projection', () => {
       limit: 100,
       order: 'updated',
     })
-    expect(mocks.listActiveWork).toHaveBeenCalledWith('org_1', { limit: 25 })
+    expect(mocks.listActiveWork).toHaveBeenCalledWith('org_1', {
+      limit: 25,
+      liveOnly: true,
+    })
     expect(mocks.listExecutionReports).toHaveBeenCalledWith('org_1', {
       status: 'final',
       limit: 8,
@@ -166,7 +175,7 @@ describe('Home dashboard projection', () => {
     })
 
     expect(result.error).toBeNull()
-    expect(result.data?.activeWork).toEqual([])
+    expect(result.data?.liveNow).toEqual([])
     expect(result.data?.recentOutcomes).toEqual([])
     expect(mocks.listActiveWork).not.toHaveBeenCalled()
     expect(mocks.listExecutionReports).not.toHaveBeenCalled()

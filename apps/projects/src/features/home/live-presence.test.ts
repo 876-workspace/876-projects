@@ -6,11 +6,32 @@ import {
 
 import {
   activeAgentCount,
+  executionTopologyLabel,
   resolveHomePresence,
   sortHomeActiveWork,
 } from './live-presence'
 
 function work(overrides: Partial<ActiveDeliveryWork> = {}) {
+  const execution = {
+    id: 'execution-1',
+    role: 'implementer',
+    status: 'running',
+    modelKey: 'gpt-6-sol',
+    rawModelIdentifier: null,
+    harnessKey: 'codex-cli',
+    routeKey: null,
+    startedAt: 900,
+    lastActivityAt: 970,
+    sessionLastSeenAt: null,
+    presence: {
+      state: 'live',
+      lastActivityAt: 970,
+      ageSeconds: 30,
+      expiresAt: 1030,
+    },
+    reportStatus: null,
+    harnessSessionId: null,
+  } as const
   return activeDeliveryWorkSchema.parse({
     object: 'projects.active-delivery-work',
     issue: {
@@ -36,23 +57,15 @@ function work(overrides: Partial<ActiveDeliveryWork> = {}) {
     },
     currentStep: null,
     orchestrator: null,
-    activeExecutions: [
-      {
-        id: 'execution-1',
-        role: 'implementer',
-        status: 'running',
-        modelKey: 'gpt-6-sol',
-        rawModelIdentifier: null,
-        harnessKey: 'codex-cli',
-        routeKey: null,
-        startedAt: 900,
-        lastActivityAt: 970,
-        reportStatus: null,
-        harnessSessionId: null,
-      },
-    ],
+    activeExecutions: [execution],
     branch: null,
     latestActivity: { type: null, at: 970 },
+    presence: {
+      state: 'live',
+      lastActivityAt: 970,
+      ageSeconds: 30,
+      expiresAt: 1030,
+    },
     taskCounts: {
       total: 0,
       pending: 0,
@@ -72,52 +85,20 @@ function work(overrides: Partial<ActiveDeliveryWork> = {}) {
 }
 
 describe('Home live presence', () => {
-  it('uses activity freshness instead of nonterminal Run status', () => {
+  it('uses the server presence and stops showing a row at its published expiry', () => {
     expect(resolveHomePresence(work(), 1000)).toBe('live')
-    const staleExecutions = (at: number) => [
-      { ...work().activeExecutions[0]!, lastActivityAt: at },
-    ]
     expect(
       resolveHomePresence(
-        work({
-          activeExecutions: staleExecutions(879),
-          latestActivity: { type: null, at: 879 },
-        }),
-        1000
-      )
-    ).toBe('waiting')
-    expect(
-      resolveHomePresence(
-        work({
-          activeExecutions: staleExecutions(99),
-          latestActivity: { type: null, at: 99 },
-        }),
-        1000
+        work({ presence: { ...work().presence!, expiresAt: 999 } }),
+        1000,
       )
     ).toBe('stale')
+    expect(
+      resolveHomePresence(work({ presence: undefined }), 1000)
+    ).toBe('offline')
   })
 
-  it('prioritizes blocked, verifying, and queued semantics', () => {
-    expect(resolveHomePresence(work({ blocked: true }), 1000)).toBe('blocked')
-    expect(
-      resolveHomePresence(
-        work({ run: { ...work().run!, status: 'verifying' } }),
-        1000
-      )
-    ).toBe('verifying')
-    expect(
-      resolveHomePresence(
-        work({
-          activeExecutions: [
-            { ...work().activeExecutions[0]!, status: 'queued' },
-          ],
-        }),
-        1000
-      )
-    ).toBe('queued')
-  })
-
-  it('orders by presence then freshest activity and avoids double-counting the orchestrator', () => {
+  it('orders server presence and avoids double-counting the orchestrator', () => {
     const orchestrator = {
       ...work().activeExecutions[0]!,
       role: 'orchestrator' as const,
@@ -127,8 +108,39 @@ describe('Home live presence', () => {
       issue: { ...work().issue, id: 'issue-2', identifier: 'PROJ-2' },
       run: { ...work().run!, id: 'run-2' },
       latestActivity: { type: null, at: 800 },
+      presence: { ...work().presence!, state: 'stale' as const, expiresAt: null },
     })
-    expect(activeAgentCount(running)).toBe(1)
+    expect(activeAgentCount(running, 1000)).toBe(1)
     expect(sortHomeActiveWork([waiting, running], 1000)).toEqual([running, waiting])
+  })
+
+  it('uses topology-specific labels and only shows real multi-step phases', () => {
+    const direct = work()
+    expect(executionTopologyLabel(direct, 1000)).toBe('Direct · Run #1')
+
+    const singleStep = work({
+      run: { ...work().run!, executionPattern: 'orchestrated' },
+      currentStep: {
+        id: 'step-1', key: 'api', title: 'API implementation', status: 'running',
+      },
+      stepProgress: { currentIndex: 1, total: 1 },
+    })
+    expect(executionTopologyLabel(singleStep, 1000)).toBe('Orchestrated')
+
+    const phased = work({
+      run: { ...work().run!, executionPattern: 'orchestrated' },
+      currentStep: {
+        id: 'step-2', key: 'ui', title: 'Home UI', status: 'running',
+      },
+      stepProgress: { currentIndex: 2, total: 5 },
+    })
+    expect(executionTopologyLabel(phased, 1000)).toBe(
+      'Orchestrated · Phase 2 of 5 · Home UI'
+    )
+
+    const parallel = work({
+      run: { ...work().run!, executionPattern: 'parallel' },
+    })
+    expect(executionTopologyLabel(parallel, 1000)).toBe('Parallel · 1 worker')
   })
 })

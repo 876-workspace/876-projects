@@ -33,20 +33,6 @@ export type HomeDashboardProjectSummary = z.infer<
   typeof homeDashboardProjectSummarySchema
 >
 
-export const homeDashboardAttentionItemSchema = z.object({
-  id: z.string(),
-  kind: z.enum(['blocked-run', 'verification-failure', 'failed-report']),
-  issueIdentifier: z.string(),
-  issueTitle: z.string(),
-  runId: z.string().nullable(),
-  runNumber: z.number().int().positive().nullable(),
-  title: z.string(),
-  summary: z.string(),
-})
-export type HomeDashboardAttentionItem = z.infer<
-  typeof homeDashboardAttentionItemSchema
->
-
 export const homeDashboardSchema = z.object({
   object: z.literal('projects.home-dashboard'),
   generatedAt: z.number().int().nonnegative(),
@@ -55,13 +41,10 @@ export const homeDashboardSchema = z.object({
     open: count,
     activeRuns: count,
     activeExecutions: count,
-    blockedRuns: count,
-    verifyingRuns: count,
     dueSoon: count,
   }),
-  activeWork: z.array(activeDeliveryWorkSchema),
-  activeWorkHasMore: z.boolean(),
-  attention: z.array(homeDashboardAttentionItemSchema),
+  liveNow: z.array(activeDeliveryWorkSchema),
+  liveNowHasMore: z.boolean(),
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
   recentOutcomes: z.array(agentExecutionReportSummarySchema),

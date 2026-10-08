@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ListActiveDeliveryWorkQuery } from '@876/projects/contracts'
+import { LIVE_EXECUTION_TTL_SECONDS } from './delivery.presence.js'
 
 // Select the page before loading its executions. Ranking stays in Postgres;
 // completed history and report bodies never cross this boundary.
@@ -62,6 +63,24 @@ export function buildActiveWorkQuery(
     ), page AS (
       SELECT * FROM ordered
       WHERE ${query.startingAfter ? Prisma.sql`position > (SELECT position FROM ordered WHERE issue_id = ${query.startingAfter})` : Prisma.sql`TRUE`}
+        AND ${query.liveOnly ? Prisma.sql`run_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM projects_agent_executions live_execution
+          LEFT JOIN projects_harness_sessions live_session
+            ON live_session.tenant_id = live_execution.tenant_id
+            AND live_session.id = live_execution.harness_session_id
+          WHERE live_execution.tenant_id = ${tenantId}
+            AND live_execution.run_id = ordered.run_id
+            AND live_execution.status = 'running'
+            AND GREATEST(
+              live_execution.updated_at,
+              COALESCE(live_session.last_seen_at, 0),
+              COALESCE((SELECT MAX(live_event.occurred_at)
+                FROM projects_delivery_events live_event
+                WHERE live_event.tenant_id = ${tenantId}
+                  AND live_event.execution_id = live_execution.id), 0)
+            )
+              >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${LIVE_EXECUTION_TTL_SECONDS}
+        )` : Prisma.sql`TRUE`}
       ORDER BY position LIMIT ${query.limit + 1}
     ), execution_summaries AS (
       SELECT e.run_id, e.role, e.status, e.parent_execution_id, e.created_at, e.id,
@@ -69,6 +88,7 @@ export function buildActiveWorkQuery(
           'modelKey', e.model_key, 'rawModelIdentifier', e.raw_model_identifier,
           'harnessKey', e.harness_key, 'routeKey', e.route_key, 'startedAt', e.started_at,
           'harnessSessionId', e.harness_session_id,
+          'sessionLastSeenAt', session.last_seen_at,
           'lastActivityAt', GREATEST(e.updated_at, COALESCE(a.occurred_at, 0)),
           'reportStatus', report.status) AS item
       FROM projects_agent_executions e
@@ -83,6 +103,8 @@ export function buildActiveWorkQuery(
         WHERE report.tenant_id = ${tenantId} AND report.execution_id = e.id
         ORDER BY report.sequence DESC LIMIT 1
       ) report ON TRUE
+      LEFT JOIN projects_harness_sessions session
+        ON session.tenant_id = e.tenant_id AND session.id = e.harness_session_id
       WHERE e.tenant_id = ${tenantId} AND (e.status IN ('running', 'queued') OR e.role = 'orchestrator')
     )
     SELECT jsonb_build_object(
@@ -96,7 +118,7 @@ export function buildActiveWorkQuery(
         'harnessSessionId', r.harness_session_id,
         'executionPattern', r.execution_pattern, 'baseRevision', r.base_revision,
         'outcome', r.outcome, 'completionSummary', r.completion_summary) END,
-      'currentStep', step.item, 'orchestrator', orchestrator.item,
+      'currentStep', step.item, 'stepProgress', step.progress, 'orchestrator', orchestrator.item,
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
       'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
@@ -110,7 +132,13 @@ export function buildActiveWorkQuery(
     JOIN projects_projects p ON p.id = i.project_id AND p.tenant_id = ${tenantId}
     LEFT JOIN projects_implementation_runs r ON r.id = page.run_id AND r.tenant_id = ${tenantId}
     LEFT JOIN LATERAL (
-      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status) AS item
+      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status) AS item,
+        jsonb_build_object(
+          'currentIndex', (SELECT COUNT(*) FROM projects_implementation_steps prior
+            WHERE prior.tenant_id = ${tenantId} AND prior.run_id = r.id AND prior.position <= s.position),
+          'total', (SELECT COUNT(*) FROM projects_implementation_steps all_steps
+            WHERE all_steps.tenant_id = ${tenantId} AND all_steps.run_id = r.id)
+        ) AS progress
       FROM projects_implementation_steps s
       WHERE s.tenant_id = ${tenantId} AND s.run_id = r.id AND s.status IN ('running', 'blocked', 'ready')
       ORDER BY CASE s.status WHEN 'running' THEN 0 WHEN 'blocked' THEN 1 ELSE 2 END, s.position, s.id LIMIT 1

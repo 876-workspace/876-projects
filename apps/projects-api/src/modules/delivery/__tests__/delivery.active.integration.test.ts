@@ -188,6 +188,26 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         plain.id,
       ])
     })
+    it('returns only fresh running executions for live-only reads', async () => {
+      const oldIssue = await issue()
+      const oldRun = await run(oldIssue.id)
+      await execution(oldRun.id, 'active_old_running')
+
+      const liveIssue = await issue()
+      const liveRun = await run(liveIssue.id)
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      await execution(liveRun.id, 'active_fresh_running')
+      await prisma.agentExecution.update({
+        where: { id: 'active_fresh_running' },
+        data: { updatedAt: current },
+      })
+
+      const result = await listActiveWork(org, { liveOnly: true })
+      expect(result.data?.items.map((item) => item.run?.id)).toEqual([
+        liveRun.id,
+      ])
+      expect(result.data?.items[0]?.presence).toMatchObject({ state: 'live' })
+    })
     it('returns coherent workers, root orchestrator, current step and latest report/activity without bodies', async () => {
       const parent = await issue()
       const attempt = await run(parent.id)

@@ -3,11 +3,14 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import type { Result } from '@876/projects'
+import {
+  findDeliveryHarness,
+  findDeliveryModel,
+} from '@876/projects/delivery-catalog'
 import type {
   ActiveDeliveryWork,
   ActiveDeliveryWorkList,
   AgentExecutionReportSummary,
-  HomeDashboardAttentionItem,
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
@@ -24,11 +27,12 @@ import {
 } from '@876/ui/icons'
 import { AppError } from '@876/ui/app-error'
 import { cn } from '@876/core/utils'
+import { AiMark } from '@/features/delivery/components/ai-mark'
 
 import { deliveryClient } from '@/lib/client/delivery'
 import {
   activeAgentCount,
-  friendlyAgentName,
+  executionTopologyLabel,
   relativeActivity,
   resolveHomePresence,
   sortHomeActiveWork,
@@ -44,13 +48,11 @@ const OUTCOME_LIMIT = 6
 const EMPTY_ACTIVE_WORK: ActiveDeliveryWork[] = []
 
 const PRESENCE_LABEL: Record<HomePresence, string> = {
-  live: 'Live',
+  live: 'LIVE',
   recent: 'Recent',
-  queued: 'Queued',
-  blocked: 'Blocked',
-  verifying: 'Verifying',
-  waiting: 'Waiting',
+  idle: 'Idle',
   stale: 'Stale',
+  offline: 'Offline',
 }
 
 const PRESENCE_STYLE: Record<HomePresence, { dot: string; badge: string }> = {
@@ -62,25 +64,17 @@ const PRESENCE_STYLE: Record<HomePresence, { dot: string; badge: string }> = {
     dot: 'bg-sky-500',
     badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
   },
-  queued: {
-    dot: 'bg-sky-500',
-    badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  },
-  blocked: {
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
-  },
-  verifying: {
-    dot: 'bg-violet-500',
-    badge: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  },
-  waiting: {
+  idle: {
     dot: 'bg-muted-foreground/60',
     badge: 'bg-muted text-muted-foreground',
   },
   stale: {
     dot: 'bg-amber-600',
     badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+  },
+  offline: {
+    dot: 'bg-muted-foreground/60',
+    badge: 'bg-muted text-muted-foreground',
   },
 }
 
@@ -89,8 +83,6 @@ type HomeSummary = {
   open: number
   activeRuns: number
   activeExecutions: number
-  blockedRuns: number
-  verifyingRuns: number
   dueSoon: number
 }
 
@@ -101,7 +93,6 @@ export type HomeDashboardProps = {
   summary: HomeSummary
   issues: HomeDashboardIssueSummary[]
   projects: HomeDashboardProjectSummary[]
-  attention: HomeDashboardAttentionItem[]
   outcomes: AgentExecutionReportSummary[]
 }
 
@@ -202,32 +193,35 @@ function AgentIdentity({
   primary?: boolean
 }) {
   if (!execution) return null
-  const name = friendlyAgentName(
-    execution.modelKey,
-    execution.rawModelIdentifier,
-    execution.harnessKey,
-    execution.role
-  )
-  const role = execution.role[0].toUpperCase() + execution.role.slice(1)
   const harness = execution.harnessKey
-    ? execution.harnessKey
-        .split(/[-_]/)
-        .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`)
-        .join(' ')
+    ? findDeliveryHarness(execution.harnessKey)
     : null
+  const harnessName = harness?.name ?? execution.harnessKey ?? 'Unknown harness'
+  const model = execution.modelKey ? findDeliveryModel(execution.modelKey) : null
+  const modelName =
+    model?.name ?? execution.rawModelIdentifier ?? execution.modelKey ?? null
+  const role = execution.role[0].toUpperCase() + execution.role.slice(1)
+  const live =
+    execution.status === 'running' &&
+    execution.presence?.state === 'live' &&
+    execution.presence.expiresAt !== null &&
+    execution.presence.expiresAt >= now
+  const stateLabel = execution.status === 'queued' ? 'Queued' : live ? 'Live' : 'Last active'
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span
         aria-hidden="true"
         className={cn(
           'size-2 shrink-0 rounded-full',
-          execution.status === 'running' ? 'bg-emerald-500' : 'bg-sky-500'
+          live ? 'bg-emerald-500' : execution.status === 'queued' ? 'bg-sky-500' : 'bg-muted-foreground/60'
         )}
       />
-      <span className="min-w-0 truncate text-sm font-medium">{name}</span>
-      <span className="text-muted-foreground truncate text-xs">
-        {primary ? 'Orchestrator' : role}
-        {harness ? ` · ${harness}` : ''}
+      <AiMark iconKey={harness?.iconKey} name={harnessName} className="size-4" />
+      <span className="min-w-0 truncate text-sm font-medium" title={harnessName}>
+        {harnessName}
+      </span>
+      <span className="text-muted-foreground min-w-0 truncate text-xs">
+        {modelName ? `${modelName} · ` : ''}{primary ? 'Orchestrator' : role} · {stateLabel}
       </span>
       <ActivityAge at={execution.lastActivityAt} now={now} />
     </div>
@@ -243,16 +237,17 @@ function LiveWorkRow({
 }) {
   const presence = resolveHomePresence(item, now)
   const agents = subAgents(item)
-  const leadAgent =
-    item.orchestrator ??
-    item.activeExecutions.find((execution) => execution.status === 'running')
-  const currentStep = item.currentStep?.title
-  const lastActivity = Math.max(
-    item.latestActivity.at,
-    item.harnessSession?.lastSeenAt ?? 0,
-    ...item.activeExecutions.map((execution) => execution.lastActivityAt),
-    item.orchestrator?.lastActivityAt ?? 0
+  const pattern = item.run?.executionPattern
+  const liveLead = item.activeExecutions.find(
+    (execution) => execution.status === 'running' && execution.presence?.state === 'live'
   )
+  const liveOrchestrator =
+    item.orchestrator?.status === 'running' && item.orchestrator.presence?.state === 'live'
+      ? item.orchestrator
+      : null
+  const leadAgent = pattern === 'orchestrated' ? liveOrchestrator ?? liveLead : liveLead
+  const topologyLabel = executionTopologyLabel(item, now)
+  const lastActivity = item.presence?.lastActivityAt ?? item.latestActivity.at
   return (
     <li className="border-b border-border/60 last:border-b-0">
       <details className="group">
@@ -277,34 +272,22 @@ function LiveWorkRow({
               {item.issue.title}
             </span>
             <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              <span>
-                {item.run ? `Run #${item.run.number} · ${item.run.status}` : 'Started Issue'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="min-w-0 break-words">
-                {currentStep ?? 'No current Step'}
-              </span>
+              <span className="min-w-0 break-words">{topologyLabel}</span>
+              {item.currentStep && (item.stepProgress?.total ?? 0) <= 1 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="min-w-0 break-words">{item.currentStep.title}</span>
+                </>
+              ) : null}
             </span>
             <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              {leadAgent ? (
-                <span className="truncate font-medium">
-                  {friendlyAgentName(
-                    leadAgent.modelKey,
-                    leadAgent.rawModelIdentifier,
-                    leadAgent.harnessKey,
-                    leadAgent.role
-                  )}
-                </span>
-              ) : null}
-              {activeAgentCount(item) > 0 ? (
+              {leadAgent ? <AgentIdentity execution={leadAgent} now={now} primary={leadAgent.id === item.orchestrator?.id} /> : null}
+              {activeAgentCount(item, now) > 0 ? (
                 <span className="text-muted-foreground inline-flex items-center gap-1">
                   <Users className="size-3.5" aria-hidden="true" />
-                  {activeAgentCount(item)} active
-                  {agents.length ? ` · ${agents.length} executions` : ''}
+                  {activeAgentCount(item, now)} {pattern === 'parallel' ? 'workers' : 'agents'} executing
                 </span>
-              ) : (
-                <span className="text-muted-foreground">No active agent</span>
-              )}
+              ) : null}
             </span>
             <ProgressMini item={item} />
           </span>
@@ -336,7 +319,7 @@ function LiveWorkRow({
               View Project <ArrowRight className="ml-1 size-3.5" />
             </Link>
           </div>
-          {item.orchestrator ? (
+          {pattern === 'orchestrated' && item.orchestrator ? (
             <div>
               <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
                 Orchestrator
@@ -344,10 +327,16 @@ function LiveWorkRow({
               <AgentIdentity execution={item.orchestrator} now={now} primary />
             </div>
           ) : null}
-          {agents.length ? (
+          {pattern === 'direct' && leadAgent ? (
+            <div>
+              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">Agent</p>
+              <AgentIdentity execution={leadAgent} now={now} />
+            </div>
+          ) : null}
+          {pattern !== 'direct' && agents.length ? (
             <div>
               <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
-                Agents
+              {pattern === 'parallel' ? 'Parallel workers' : 'Agents'}
               </p>
               <ul className="space-y-1.5">
                 {agents.map((agent) => (
@@ -408,16 +397,17 @@ function LiveNow({
   refreshFailed: boolean
 }) {
   const items = result.data?.data ?? EMPTY_ACTIVE_WORK
-  const sorted = useMemo(() => sortHomeActiveWork(items, now), [items, now])
-  const runCount = new Set(items.flatMap((item) => (item.run ? [item.run.id] : []))).size
-  const agentCount = items.reduce((count, item) => count + activeAgentCount(item), 0)
-  const interval = items.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const liveItems = items.filter((item) => resolveHomePresence(item, now) === 'live')
+  const sorted = useMemo(() => sortHomeActiveWork(liveItems, now), [liveItems, now])
+  const runCount = new Set(liveItems.flatMap((item) => (item.run ? [item.run.id] : []))).size
+  const agentCount = liveItems.reduce((count, item) => count + activeAgentCount(item, now), 0)
+  const interval = liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
     <section id="live-now" className={sectionClass('order-1 lg:col-span-8 lg:row-span-2')}>
       <SectionHeading
         title="Live now"
-        detail={canViewDelivery ? `${runCount}${result.data?.has_more ? '+' : ''} ${runCount === 1 ? 'run' : 'runs'} · ${agentCount} ${agentCount === 1 ? 'agent' : 'agents'}` : undefined}
+        detail={canViewDelivery ? `${agentCount} ${agentCount === 1 ? 'agent' : 'agents'} · ${runCount}${result.data?.has_more ? '+' : ''} ${runCount === 1 ? 'run' : 'runs'}` : undefined}
       />
       {result.error ? (
         <AppError title="Live work could not be loaded" error={result.error} variant="banner" />
@@ -430,7 +420,7 @@ function LiveNow({
       {!canViewDelivery ? (
         <p className="text-muted-foreground text-sm">Live delivery activity is not available for this workspace.</p>
       ) : sorted.length === 0 && !result.error ? (
-        <p className="text-muted-foreground py-2 text-sm">No agents active right now. Active implementation work will appear here.</p>
+        <p className="text-muted-foreground py-2 text-sm">No agents executing right now.</p>
       ) : (
         <ul className="divide-y divide-border/60">
           {sorted.map((item) => (
@@ -445,117 +435,11 @@ function LiveNow({
   )
 }
 
-function AttentionList({
-  active,
-  attention,
-  outcomes,
-  issues,
-  now,
-}: {
-  active: ActiveDeliveryWork[]
-  attention: HomeDashboardAttentionItem[]
-  outcomes: AgentExecutionReportSummary[]
-  issues: HomeDashboardIssueSummary[]
-  now: number
-}) {
-  const items = [
-    ...attention.map((item) => ({
-      key: item.id,
-      href: item.runId
-        ? `/delivery/runs/${item.runId}`
-        : `/issues/${item.issueIdentifier}`,
-      issue: item.issueIdentifier,
-      title: item.issueTitle,
-      reason: item.summary || item.title,
-      tone: (item.kind === 'verification-failure' || item.kind === 'failed-report'
-        ? 'failed'
-        : 'blocked') as 'failed' | 'blocked',
-    })),
-    ...active.flatMap((item) => {
-      const presence = resolveHomePresence(item, now)
-      const verificationFailed = item.verification.failed > 0
-      if (presence !== 'blocked' && presence !== 'stale' && !verificationFailed)
-        return []
-      return [
-        {
-          key: verificationFailed
-            ? `${item.run?.id ?? item.issue.id}:verification`
-            : item.run?.id ?? item.issue.id,
-          href: item.run
-            ? `/delivery/runs/${item.run.id}`
-            : `/issues/${item.issue.identifier}`,
-          issue: item.issue.identifier,
-          title: item.issue.title,
-          reason: verificationFailed
-            ? `${item.verification.failed} failed ${item.verification.failed === 1 ? 'check' : 'checks'}`
-            : presence === 'blocked'
-              ? `${item.taskCounts.blocked || 1} blocked ${item.taskCounts.blocked === 1 ? 'task' : 'tasks'}`
-              : 'No recent execution or session activity',
-          tone: verificationFailed ? 'failed' as const : presence,
-        },
-      ]
-    }),
-    ...outcomes
-      .filter(
-        (report) =>
-          report.status === 'final' &&
-          report.outcome === 'failed' &&
-          !attention.some((item) => item.id === report.id)
-      )
-      .map((report) => ({
-        key: report.id,
-        href: `/reports/delivery/${report.id}`,
-        issue: report.issueIdentifier,
-        title: report.title,
-        reason: 'Execution report failed',
-        tone: 'failed' as const,
-      })),
-    ...issues
-      .filter((issue) => issue.dueDate !== null && issue.dueDate < now)
-      .slice(0, 2)
-      .map((issue) => ({
-        key: issue.id,
-        href: `/issues/${issue.identifier}`,
-        issue: issue.identifier,
-        title: issue.title,
-        reason: 'Overdue Issue',
-        tone: 'blocked' as const,
-      })),
-  ].filter((item, index, all) => all.findIndex((candidate) => candidate.key === item.key) === index).slice(0, 5)
-
-  if (!items.length) return null
-  return (
-    <section className={sectionClass('order-2 lg:col-span-4')}>
-      <SectionHeading title="Needs attention" detail={`${items.length}`} />
-      <ul className="divide-y divide-border/60">
-        {items.map((item) => (
-          <li key={item.key} className="py-2.5 first:pt-0 last:pb-0">
-            <Link href={item.href} className="group block min-h-11 min-w-0">
-              <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                {item.tone === 'failed' ? (
-                  <XCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                )}
-                <span className="shrink-0">{item.issue}</span>
-                <span className="text-muted-foreground truncate font-normal">{item.reason}</span>
-              </span>
-              <span className="text-muted-foreground mt-0.5 block truncate pl-6 text-xs group-hover:text-foreground">
-                {item.title}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 function SummaryStrip({ summary }: { summary: HomeSummary }) {
   const cells = [
     { label: 'Mine', value: summary.mine, href: '/issues', icon: User },
     { label: 'Open', value: summary.open, href: '/issues', icon: AlertCircle },
-    { label: 'Active', value: summary.activeRuns, href: '/delivery', icon: Activity },
+    { label: 'Live', value: summary.activeRuns, href: '/delivery', icon: Activity },
     { label: 'Due soon', value: summary.dueSoon, href: '/issues', icon: Clock },
   ]
   return (
@@ -616,9 +500,11 @@ function ActiveProjects({
   for (const work of active) {
     const entry = counts.get(work.project.id) ?? { runs: new Set(), agents: new Set() }
     if (work.run) entry.runs.add(work.run.id)
-    if (work.orchestrator?.status === 'running') entry.agents.add(work.orchestrator.id)
+    if (work.orchestrator?.presence?.state === 'live')
+      entry.agents.add(work.orchestrator.id)
     for (const agent of work.activeExecutions) {
-      if (agent.status === 'running') entry.agents.add(agent.id)
+      if (agent.status === 'running' && agent.presence?.state === 'live')
+        entry.agents.add(agent.id)
     }
     counts.set(work.project.id, entry)
   }
@@ -716,14 +602,12 @@ export function HomeDashboard({
   summary,
   issues,
   projects,
-  attention,
   outcomes,
 }: HomeDashboardProps) {
   const [activeResult, setActiveResult] = useState(initialActive)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [now, setNow] = useState(initialNow)
-  const active = activeResult.data?.data ?? []
-  const interval = active.length ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const interval = activeResult.data?.data.length ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   useEffect(() => {
     let disposed = false
@@ -735,7 +619,7 @@ export function HomeDashboard({
       pending = true
       controller = new AbortController()
       try {
-        const next = await deliveryClient.active(25, controller.signal)
+        const next = await deliveryClient.active(25, controller.signal, true)
         if (disposed) return
         if (next.error) setRefreshFailed(true)
         else {
@@ -770,12 +654,30 @@ export function HomeDashboard({
     }
   }, [canViewDelivery, interval])
 
-  const workingRuns = new Set(active.flatMap((item) => (item.run ? [item.run.id] : []))).size
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setNow(Math.floor(Date.now() / 1000)),
+      1_000
+    )
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
+  const live = active.filter((item) => resolveHomePresence(item, now) === 'live')
+  const workingRuns = new Set(live.flatMap((item) => (item.run ? [item.run.id] : []))).size
   const runningAgents = new Set(
-    active.flatMap((item) => [
-      ...(item.orchestrator?.status === 'running' ? [item.orchestrator.id] : []),
+    live.flatMap((item) => [
+      ...(item.orchestrator?.presence?.state === 'live'
+        ? [item.orchestrator.id]
+        : []),
       ...item.activeExecutions
-        .filter((execution) => execution.status === 'running')
+        .filter(
+          (execution) =>
+            execution.status === 'running' &&
+            execution.presence?.state === 'live' &&
+            execution.presence.expiresAt !== null &&
+            execution.presence.expiresAt >= now
+        )
         .map((execution) => execution.id),
     ])
   ).size
@@ -783,21 +685,15 @@ export function HomeDashboard({
     ...summary,
     activeRuns: workingRuns,
     activeExecutions: runningAgents,
-    blockedRuns: active.filter((item) => item.blocked || item.taskCounts.blocked > 0).length,
-    verifyingRuns: active.filter((item) => item.run?.status === 'verifying').length,
   }
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-y-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-7">
       <SummaryStrip summary={effectiveSummary} />
       <LiveNow result={activeResult} canViewDelivery={canViewDelivery} now={now} refreshFailed={refreshFailed} />
-      <AttentionList active={active} attention={attention} outcomes={outcomes} issues={issues} now={now} />
       <MyWork issues={issues} />
-      <ActiveProjects projects={projects} active={active} />
+      <ActiveProjects projects={projects} active={live} />
       <RecentOutcomes outcomes={outcomes} />
-      <span className="sr-only">
-        {summary.activeExecutions} active executions, {summary.blockedRuns} blocked runs, {summary.verifyingRuns} verifying runs.
-      </span>
     </div>
   )
 }

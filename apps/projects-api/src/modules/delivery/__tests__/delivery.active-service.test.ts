@@ -29,6 +29,7 @@ describe('active work service boundary', () => {
     })
     expect(mocks.listActiveWork).toHaveBeenCalledWith('tenant_1', {
       projectId: 'prj_1',
+      liveOnly: false,
       limit: 25,
       startingAfter: undefined,
     })

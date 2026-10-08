@@ -14,8 +14,6 @@ const EMPTY_SUMMARY = {
   open: 0,
   activeRuns: 0,
   activeExecutions: 0,
-  blockedRuns: 0,
-  verifyingRuns: 0,
   dueSoon: 0,
 }
 
@@ -25,8 +23,8 @@ function activeResult(
   return {
     data: {
       object: 'list',
-      data: snapshot?.activeWork ?? [],
-      has_more: snapshot?.activeWorkHasMore ?? false,
+      data: snapshot?.liveNow ?? [],
+      has_more: snapshot?.liveNowHasMore ?? false,
       total_count: snapshot?.summary.activeRuns ?? 0,
       url: '/delivery/active',
     },
@@ -62,7 +60,6 @@ export async function HomeData({
         summary={snapshot?.summary ?? EMPTY_SUMMARY}
         issues={snapshot?.myIssues ?? []}
         projects={snapshot?.projects ?? []}
-        attention={snapshot?.attention ?? []}
         outcomes={snapshot?.recentOutcomes ?? []}
       />
     </div>

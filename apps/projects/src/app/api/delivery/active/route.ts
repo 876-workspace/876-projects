@@ -6,6 +6,7 @@ import { serviceFailure, searchParamsOf } from '@/app/api/_lib/reporting-api'
 
 const querySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(5),
+  liveOnly: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 })
 
 export async function GET(request: Request) {
