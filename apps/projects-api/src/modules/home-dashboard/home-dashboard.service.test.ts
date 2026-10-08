@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  listIssues: vi.fn(),
+  listProjects: vi.fn(),
+  listActiveWork: vi.fn(),
+  listExecutionReports: vi.fn(),
+  listWorkflowStates: vi.fn(),
+}))
+
+vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
+vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
+vi.mock('../delivery/index.js', () => ({
+  listActiveWork: mocks.listActiveWork,
+  listExecutionReports: mocks.listExecutionReports,
+}))
+vi.mock('../work-structure/index.js', () => ({
+  listWorkflowStates: mocks.listWorkflowStates,
+}))
+
+import { retrieveHomeDashboard } from './home-dashboard.service.js'
+
+const openIssue = {
+  id: 'iss_1',
+  identifier: 'PROJ-1',
+  title: 'Home dashboard',
+  status: 'in-progress',
+  priority: 'high',
+  dueDate: Math.floor(Date.now() / 1000) + 100,
+  startedAt: 100,
+  updatedAt: 200,
+  assigneeUserId: 'user_1',
+  blocked: true,
+}
+
+const work = {
+  object: 'projects.active-delivery-work',
+  issue: {
+    id: 'iss_1',
+    identifier: 'PROJ-1',
+    title: 'Home dashboard',
+    status: 'in-progress',
+    assigneeUserId: 'user_1',
+  },
+  project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
+  run: {
+    id: 'imprun_1',
+    number: 1,
+    title: 'Home dashboard',
+    status: 'implementing',
+    strategy: 'direct',
+    startedAt: 100,
+    harnessSessionId: null,
+    executionPattern: 'direct',
+    baseRevision: null,
+    outcome: null,
+    completionSummary: null,
+  },
+  currentStep: null,
+  orchestrator: null,
+  activeExecutions: [
+    {
+      id: 'agex_1',
+      role: 'implementer',
+      status: 'running',
+      modelKey: 'gpt-6-sol',
+      rawModelIdentifier: null,
+      harnessKey: 'codex-cli',
+      routeKey: null,
+      startedAt: 100,
+      lastActivityAt: 200,
+      reportStatus: null,
+      harnessSessionId: null,
+    },
+  ],
+  branch: null,
+  latestActivity: { type: null, at: 200 },
+  taskCounts: {
+    total: 2,
+    pending: 0,
+    inProgress: 1,
+    blocked: 1,
+    completed: 0,
+    canceled: 0,
+    skipped: 0,
+    failed: 0,
+  },
+  verification: { passed: 2, failed: 1, pending: 0, skipped: 0 },
+  harnessSession: null,
+  developmentLinks: [],
+  blocked: true,
+}
+
+const project = {
+  id: 'prj_1',
+  key: 'PROJ',
+  name: 'Projects',
+  status: 'active',
+  targetDate: null,
+  updatedAt: 300,
+}
+
+function listResult(items: unknown[], totalCount: number | null = items.length) {
+  return { data: { items, hasMore: false, totalCount }, error: null }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.listWorkflowStates.mockResolvedValue({
+    data: [
+      { key: 'backlog', category: 'backlog' },
+      { key: 'in-progress', category: 'started' },
+      { key: 'done', category: 'completed' },
+      { key: 'canceled', category: 'canceled' },
+    ],
+    error: null,
+  })
+  mocks.listIssues.mockResolvedValue(listResult([openIssue], 12))
+  mocks.listProjects.mockResolvedValue(listResult([project], 1))
+  mocks.listActiveWork.mockResolvedValue(listResult([work]))
+  mocks.listExecutionReports.mockResolvedValue(listResult([]))
+})
+
+describe('Home dashboard projection', () => {
+  it('composes bounded reads and returns only summary-sized Home data', async () => {
+    const result = await retrieveHomeDashboard('org_1', {
+      assigneeUserId: 'user_1',
+      includeDelivery: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.object).toBe('projects.home-dashboard')
+    expect(result.data?.summary).toMatchObject({
+      mine: 12,
+      open: 12,
+      activeRuns: 1,
+      activeExecutions: 1,
+      blockedRuns: 1,
+      verifyingRuns: 0,
+      dueSoon: 1,
+    })
+    expect(result.data?.attention).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'blocked-run', issueIdentifier: 'PROJ-1' }),
+        expect.objectContaining({ kind: 'verification-failure' }),
+      ])
+    )
+    expect(JSON.stringify(result.data)).not.toContain('bodyMarkdown')
+    expect(mocks.listIssues).toHaveBeenCalledTimes(2)
+    expect(mocks.listIssues).toHaveBeenCalledWith('org_1', {
+      status: 'backlog,in-progress',
+      limit: 100,
+      order: 'updated',
+    })
+    expect(mocks.listActiveWork).toHaveBeenCalledWith('org_1', { limit: 25 })
+    expect(mocks.listExecutionReports).toHaveBeenCalledWith('org_1', {
+      status: 'final',
+      limit: 8,
+    })
+  })
+
+  it('omits Delivery reads when the caller cannot access the module', async () => {
+    const result = await retrieveHomeDashboard('org_1', {
+      assigneeUserId: 'user_1',
+      includeDelivery: false,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.activeWork).toEqual([])
+    expect(result.data?.recentOutcomes).toEqual([])
+    expect(mocks.listActiveWork).not.toHaveBeenCalled()
+    expect(mocks.listExecutionReports).not.toHaveBeenCalled()
+  })
+})

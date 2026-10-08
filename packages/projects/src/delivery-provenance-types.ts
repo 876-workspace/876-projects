@@ -290,6 +290,14 @@ export const activeDeliveryWorkSchema = z.object({
       skipped: 0,
       failed: 0,
     }),
+  verification: z
+    .object({
+      passed: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      skipped: z.number().int().nonnegative(),
+    })
+    .default({ passed: 0, failed: 0, pending: 0, skipped: 0 }),
   harnessSession: z
     .object({
       id: z.string(),

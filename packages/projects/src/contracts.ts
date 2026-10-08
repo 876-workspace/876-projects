@@ -603,6 +603,7 @@ export type {
 } from './types'
 export * from './layout-rules'
 export * from './milestone-details'
+export * from './home-dashboard'
 export type {
   RunStatus,
   RunStrategy,

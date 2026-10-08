@@ -100,6 +100,7 @@ export function buildActiveWorkQuery(
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
       'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
+      'verification', COALESCE(verification.item, '{"passed":0,"failed":0,"pending":0,"skipped":0}'::jsonb),
       'harnessSession', session.item,
       'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
       'latestActivity', jsonb_build_object('type', page.event_type, 'at', page.activity_at)
@@ -149,6 +150,16 @@ export function buildActiveWorkQuery(
         WHERE task.tenant_id = ${tenantId} AND task.issue_id = i.id
       ) task_statuses
     ) task_counts ON r.id IS NOT NULL
+    LEFT JOIN LATERAL (
+      SELECT jsonb_build_object(
+        'passed', COUNT(*) FILTER (WHERE status = 'passed'),
+        'failed', COUNT(*) FILTER (WHERE status = 'failed'),
+        'pending', COUNT(*) FILTER (WHERE status = 'pending'),
+        'skipped', COUNT(*) FILTER (WHERE status = 'skipped')
+      ) AS item
+      FROM projects_verification_checks
+      WHERE tenant_id = ${tenantId} AND run_id = r.id
+    ) verification ON r.id IS NOT NULL
     LEFT JOIN LATERAL (
       SELECT jsonb_build_object('id', s.id, 'harnessKey', s.harness_key,
         'status', s.status, 'lastSeenAt', s.last_seen_at) AS item
