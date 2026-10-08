@@ -85,6 +85,47 @@ Markdown descriptions.
 
 ## A copy-paste block
 
+### Before implementation
+
+Every codebase change (source, tests, configuration, styles, rules, CI, or
+infrastructure) must resolve to one coherent 876 Projects Issue. Search first;
+reuse same-scope work or create a small Issue. Before the first implementation
+edit, start/resume the harness session, create/resume the Issue-scoped Run, set
+`executionPattern`, and register the executing `AgentExecution`.
+
+Choose the real topology: `direct` for one implementer, `orchestrated` for a
+coordinator with delegated children, `parallel` for peer workers, `continued`
+for a genuine continuation, or `mixed` when behavior combines or changes.
+Record the real harness independently (`cursor`, `codex-cli`, `claude-code`,
+and so on). Cursor can be a direct implementer or a delegated worker; it is not
+a model provider, and its model identity remains a separate field.
+Direct work uses role `implementer` and has no fake orchestrator. Register
+orchestrators before dispatch and child executions before dispatch with their
+parent, current Step, and Brief. Keep `strategy` for compatibility; topology UI
+uses `executionPattern`.
+
+Create Steps only for real phases and update each Step at its boundary. Submit
+the report and verification before Run completion. Do not issue routine model
+heartbeat calls: meaningful development writes refresh presence, a harness
+adapter may touch presence outside the LLM turn, and stale presence is allowed
+to expire. `Live now` requires fresh execution/session evidence; a nonterminal
+Run alone never proves that an agent is executing. Presence expiry never
+rewrites historical Run or Execution status.
+
+### Keeping Projects live without wasting model usage
+
+- Reuse Issue, Run, session, execution, and current Step IDs after the initial
+  bounded context read.
+- Update Projects at real lifecycle transitions, not with narrative heartbeat
+  spam.
+- Task progress comes from actual task-attempt transitions; never submit a
+  guessed percentage.
+- Prefer harness lifecycle hooks or adapters for presence touches outside the
+  model reasoning turn. Add a minimal explicit touch only if existing writes do
+  not maintain fresh evidence.
+- If no fresh evidence exists, let the execution stop appearing in Live Now;
+  do not keep it live because its Run remains implementing.
+
 ```markdown
 - When assigned an issue (e.g. CONSOLE-12), resolve it with `issue_get` and inspect comments — comments contain the active specification and override the description.
 - Read labels and the linked project before proposing changes; labels identify the target app.
