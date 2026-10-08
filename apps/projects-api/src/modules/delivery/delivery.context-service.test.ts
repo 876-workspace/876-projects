@@ -56,6 +56,7 @@ const issue = {
   title: 'Compact context',
   status: 'in-progress',
   assigneeUserId: null,
+  milestone: null,
   description: 'SECRET_ISSUE_DESCRIPTION',
 }
 
@@ -127,7 +128,7 @@ beforeEach(() => {
 })
 
 describe('compact run context', () => {
-  it('returns summaries and counts without issue, phase, task, plan, or report bodies', async () => {
+  it('returns summaries and counts without issue, step, task, plan, or report bodies', async () => {
     const result = await getCompactRunContext('org_1', 'imprun_1')
 
     expect(result.error).toBeNull()
@@ -139,6 +140,14 @@ describe('compact run context', () => {
         summary: 'Keep existing Delivery clients working.',
         revisionCount: 3,
       },
+      projectPhase: null,
+      steps: [
+        {
+          id: 'impstp_1',
+          key: 'implementation',
+          goalMarkdown: 'Ship the foundation.',
+        },
+      ],
       phases: [
         {
           id: 'impstp_1',
@@ -153,7 +162,7 @@ describe('compact run context', () => {
     const serialized = JSON.stringify(result.data)
     for (const secret of [
       'SECRET_ISSUE_DESCRIPTION',
-      'SECRET_PHASE_DESCRIPTION',
+      'SECRET_STEP_DESCRIPTION',
       'SECRET_TASK_DESCRIPTION',
       'SECRET_PLAN_BODY',
       'SECRET_EXECUTION_REPORT',
@@ -173,6 +182,28 @@ describe('compact run context', () => {
       total: 1,
       failed: 1,
       completed: 0,
+    })
+  })
+
+  it('includes a bounded Project Phase summary from the Issue milestone', async () => {
+    mocks.issues.retrieve.mockResolvedValueOnce({
+      data: {
+        ...issue,
+        milestone: {
+          id: 'ms_1',
+          key: 'phase-workspace-v1',
+          name: 'Phase Workspace & Progressive Software Planning V1',
+        },
+      },
+      error: null,
+    })
+
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.data?.projectPhase).toEqual({
+      id: 'ms_1',
+      key: 'phase-workspace-v1',
+      name: 'Phase Workspace & Progressive Software Planning V1',
     })
   })
 

@@ -31,6 +31,7 @@ import {
   handleAgentExecutionUpdate,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
+  handleDevelopmentContextCompact,
   handleImplementationContext,
   handleImplementationDecisionsCreate,
   handleImplementationHandoff,
@@ -99,6 +100,86 @@ describe('delivery handlers', () => {
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
+
+  it('formats compact run steps as Implementation Steps', async () => {
+    vi.spyOn(client.delivery.runs, 'compactContext').mockResolvedValueOnce({
+      data: {
+        object: 'projects.compact-implementation-context',
+        issue: {
+          id: 'iss_123',
+          identifier: 'PROJ-1',
+          title: 'Phase workspace',
+          status: 'in-progress',
+          assigneeUserId: null,
+        },
+        run: {
+          id: 'imprun_1',
+          number: 1,
+          title: 'Run #1',
+          status: 'implementing',
+          strategy: 'direct',
+          harnessSessionId: null,
+          executionPattern: 'direct',
+          baseRevision: null,
+          workingBranch: null,
+          planPageId: null,
+          planRevisionId: null,
+        },
+        plan: null,
+        projectPhase: {
+          id: 'ms_1',
+          key: 'phase-workspace-v1',
+          name: 'Phase Workspace & Progressive Software Planning V1',
+        },
+        steps: [
+          {
+            id: 'impstp_1',
+            key: 'contracts',
+            title: 'Contracts',
+            status: 'running',
+            goalMarkdown: null,
+            position: 0,
+          },
+        ],
+        phases: [
+          {
+            id: 'impstp_1',
+            key: 'contracts',
+            title: 'Contracts',
+            status: 'running',
+            goalMarkdown: null,
+            position: 0,
+          },
+        ],
+        taskCounts: {
+          total: 0,
+          pending: 0,
+          inProgress: 0,
+          blocked: 0,
+          completed: 0,
+          canceled: 0,
+          skipped: 0,
+          failed: 0,
+        },
+        executions: [],
+        developmentLinks: [],
+        verification: { canComplete: false, blockers: [] },
+      },
+      error: null,
+    })
+
+    const result = await handleDevelopmentContextCompact(client, config, {
+      run: 'imprun_1',
+    })
+
+    expect(textOf(result)).toContain(
+      'Implementation Step: contracts [running] Contracts'
+    )
+    expect(textOf(result)).toContain(
+      'Project Phase: phase-workspace-v1 — Phase Workspace & Progressive Software Planning V1'
+    )
+    expect(textOf(result)).not.toContain('Phase: contracts')
+  })
 
   const mockBrief: ImplementationBrief = {
     object: 'projects.implementation-brief',

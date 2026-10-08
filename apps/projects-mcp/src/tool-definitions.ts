@@ -642,7 +642,7 @@ export function registerProjectTools(
     'milestones_list',
     {
       description:
-        'List milestones for one project. Use returned milestone IDs when assigning an issue.',
+        'List Project Phases (durable Milestones) for one project. Use returned IDs when assigning an Issue to its outcome-oriented Project Phase.',
       inputSchema: milestonesListSchema,
       outputSchema: milestonesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -655,7 +655,7 @@ export function registerProjectTools(
     'phases_list',
     {
       description:
-        'List project phases (milestones) with optional project and status filters. Omit projectId to list across the organization.',
+        'List Project Phases (durable Milestones) with optional project and status filters. Omit projectId to list across the organization. Project Phases group Issues by delivery outcome; Cycles group work by time.',
       inputSchema: phasesListSchema,
       outputSchema: phasesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -667,7 +667,8 @@ export function registerProjectTools(
   server.registerTool(
     'phase_get',
     {
-      description: 'Retrieve one project phase (milestone) by ID.',
+      description:
+        'Retrieve one Project Phase (durable Milestone) by ID. A Project Phase groups Issues by delivery outcome.',
       inputSchema: phaseGetSchema,
       outputSchema: phaseGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1121,7 +1122,7 @@ export function registerProjectTools(
     'development_context',
     {
       description:
-        'Read a compact development snapshot: issue/run identity, plan and phase summaries, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
+        'Read a compact development snapshot: Issue/Run identity, bounded Project Phase and current Implementation Step summaries, plan, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
       inputSchema: developmentContextCompactSchema,
       outputSchema: developmentContextCompactOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1263,7 +1264,7 @@ export function registerProjectTools(
     'implementation_steps_list',
     {
       description:
-        'List plan steps for an implementation run in position order.',
+        'List Implementation Steps (run-local execution stages, never Project Phases) for an implementation Run in position order.',
       inputSchema: implementationStepsListSchema,
       outputSchema: implementationStepsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1278,7 +1279,7 @@ export function registerProjectTools(
     'implementation_steps_create',
     {
       description:
-        'Add a plan step to an implementation run. Requires the projects:write scope.',
+        'Add an Implementation Step (run-local execution stage, never a Project Phase) to an implementation Run. Requires the projects:write scope.',
       inputSchema: implementationStepsCreateSchema,
       outputSchema: implementationStepOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1293,7 +1294,7 @@ export function registerProjectTools(
     'implementation_steps_get',
     {
       description:
-        'Retrieve one implementation step with its status and position.',
+        'Retrieve one Implementation Step (run-local execution stage, never a Project Phase) with its status and position.',
       inputSchema: implementationStepsGetSchema,
       outputSchema: implementationStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1308,7 +1309,7 @@ export function registerProjectTools(
     'implementation_steps_update',
     {
       description:
-        'Update an implementation step. Requires the projects:write scope.',
+        'Update an Implementation Step (run-local execution stage, never a Project Phase). Requires the projects:write scope.',
       inputSchema: implementationStepsUpdateSchema,
       outputSchema: implementationStepOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
