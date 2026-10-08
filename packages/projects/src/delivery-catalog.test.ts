@@ -38,6 +38,7 @@ describe('delivery catalog', () => {
   it('lists every harness', () => {
     expect(DELIVERY_HARNESSES.map((harness) => harness.key)).toEqual([
       'claude-code',
+      'cursor',
       'codex-cli',
       'cline',
       'opencode',
@@ -113,6 +114,9 @@ describe('delivery catalog', () => {
     expect(routesFor('codex-cli')).toEqual(['native', 'muse', 'openrouter'])
     expect(routesFor('cline')).toEqual(['cline-free', 'openrouter'])
     expect(routesFor('opencode')).toEqual(['opencode-free'])
+    expect(routesFor('cursor')).toEqual(['native'])
+    expect(DELIVERY_HARNESS_ROUTES.find((entry) => entry.harnessKey === 'cursor'))
+      .toMatchObject({ routeKey: 'native', providerKey: null })
     expect(routesFor('command-code')).toEqual(['command-code'])
     expect(routesFor('kilo-code')).toEqual(['native', 'openrouter'])
     for (const harnessKey of [
@@ -125,7 +129,7 @@ describe('delivery catalog', () => {
     ])
       expect(routesFor(harnessKey)).toEqual(['native'])
     expect(routesFor('unknown')).toEqual([])
-    expect(DELIVERY_HARNESS_ROUTES.length).toBe(15)
+    expect(DELIVERY_HARNESS_ROUTES.length).toBe(16)
   })
 
   it('validates route membership per harness', () => {
@@ -142,6 +146,11 @@ describe('delivery catalog', () => {
     expect(findDeliveryProvider('xai')?.name).toBe('Grok')
     expect(findDeliveryProvider('alibaba')?.iconKey).toBe('providers/qwen')
     expect(findDeliveryHarness('codex-cli')?.name).toBe('Codex CLI')
+    expect(findDeliveryHarness('cursor')).toMatchObject({
+      name: 'Cursor',
+      iconKey: 'harnesses/cursor',
+    })
+    expect(findDeliveryHarness('cursor')?.providerKey).toBeUndefined()
     expect(findDeliveryHarness('vscode')?.providerKey).toBe('microsoft')
     expect(findDeliveryHarness('antigravity')?.providerKey).toBe('google')
     expect(findDeliveryModel('gpt-6-sol')?.providerKey).toBe('openai')
@@ -153,6 +162,7 @@ describe('delivery catalog', () => {
   it('recognizes catalog icon keys and falls back to initials', () => {
     expect(isKnownDeliveryIcon('providers/anthropic')).toBe(true)
     expect(isKnownDeliveryIcon('harnesses/claude-code')).toBe(true)
+    expect(isKnownDeliveryIcon('harnesses/cursor')).toBe(true)
     expect(isKnownDeliveryIcon('providers/openai')).toBe(true)
     expect(isKnownDeliveryIcon('models/gemini')).toBe(true)
     expect(isKnownDeliveryIcon('providers/missing')).toBe(false)
