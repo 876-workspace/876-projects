@@ -1,6 +1,10 @@
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {
+  activeDeliveryScopeListSchema,
+  type ListActiveDeliveryScopesQuery,
+} from '../active-delivery-scope'
+import {
   activeDeliveryWorkListSchema,
   type ListActiveDeliveryWorkQuery,
   compactImplementationContextSchema,
@@ -952,6 +956,8 @@ export function createDeliveryResource(runtime: Runtime) {
         if (query.projectId) params.set('projectId', query.projectId)
         if (query.assigneeUserId)
           params.set('assigneeUserId', query.assigneeUserId)
+        if (query.milestoneId) params.set('milestoneId', query.milestoneId)
+        if (query.cycleId) params.set('cycleId', query.cycleId)
         if (query.liveOnly) params.set('liveOnly', 'true')
         if (query.limit !== undefined) params.set('limit', String(query.limit))
         if (query.startingAfter)
@@ -965,6 +971,25 @@ export function createDeliveryResource(runtime: Runtime) {
             signal: options.signal,
           },
           activeDeliveryWorkListSchema
+        )
+      },
+      scopes(
+        organizationId: string,
+        query: ListActiveDeliveryScopesQuery = {},
+        options: RequestOptions = {}
+      ) {
+        const params = new URLSearchParams()
+        if (query.projectId) params.set('projectId', query.projectId)
+        if (query.limit !== undefined) params.set('limit', String(query.limit))
+        const suffix = params.size ? `?${params}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/active-scopes${suffix}`,
+            signal: options.signal,
+          },
+          activeDeliveryScopeListSchema
         )
       },
     },

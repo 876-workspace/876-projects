@@ -7,6 +7,11 @@ export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
 
   router.get('/delivery/active', requireInternalKey, controller.listActiveWork)
+  router.get(
+    '/delivery/active-scopes',
+    requireInternalKey,
+    controller.listActiveDeliveryScopes
+  )
 
   router.get(
     '/delivery/projects/:projectId/development-policy',

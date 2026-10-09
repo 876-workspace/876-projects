@@ -3,6 +3,7 @@ export * from './types/execution-metadata'
 export { wikiPageSchema, wikiRevisionSchema } from './types'
 export type { WikiPage, WikiRevision } from './types'
 export * from './delivery-provenance-types'
+export * from './active-delivery-scope'
 export {
   deletedSchema,
   ISSUE_STATUSES,
