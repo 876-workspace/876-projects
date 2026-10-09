@@ -1,5 +1,6 @@
 import 'server-only'
 import { createExternalWorkItemsResource } from './resources/external-work-items'
+import { createPlansResource } from './resources/plans'
 
 import { createCommentsResource } from './resources/comments'
 import { createCustomFieldsResource } from './resources/custom-fields'
@@ -75,6 +76,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
     wiki: createWikiResource(runtime),
+    plans: createPlansResource(runtime),
     clientGrants: createClientGrantsResource(runtime),
     milestones: createMilestonesResource(runtime),
     taskLists: createTaskListsResource(runtime),

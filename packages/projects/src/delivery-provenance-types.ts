@@ -419,6 +419,8 @@ const compactImplementationContextInputSchema = z.object({
       summary: z.string().nullable(),
       status: z.string(),
       revisionCount: z.number().int(),
+      kind: z.literal('implementation').optional(),
+      webUrl: z.string().optional(),
     })
     .nullable(),
   projectPhase: z

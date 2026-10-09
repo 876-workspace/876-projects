@@ -52,6 +52,21 @@ import type { MilestoneDetail } from '@876/projects/contracts'
  */
 export type ToolResult = CallToolResult
 
+export function withToolErrorBoundary<Args>(
+  handler: (args: Args) => Promise<ToolResult>
+): (args: Args) => Promise<ToolResult> {
+  return async (args) => {
+    try {
+      return await handler(args)
+    } catch (error) {
+      return toolError(
+        'internal/tool-error',
+        error instanceof Error ? error.message : String(error)
+      )
+    }
+  }
+}
+
 export function formatDate(
   unixSeconds: number | null | undefined
 ): string | null {

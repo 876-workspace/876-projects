@@ -780,6 +780,14 @@ export async function handleIssueCreate(
     ...(config.defaultUserId ? { creatorUserId: config.defaultUserId } : {}),
   }
 
+  if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
+    const parent = await client.issues.retrieve(
+      config.organizationId,
+      input.parentIssueId
+    )
+    if (parent.error) return toolError(parent.error)
+    input.parentIssueId = parent.data.id
+  }
   const result = await client.issues.create(config.organizationId, input)
   if (result.error !== null) return toolError(result.error)
 
@@ -823,6 +831,14 @@ export async function handleIssueUpdate(
   if (parsed.data.dueDate !== undefined) input.dueDate = parsed.data.dueDate
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (config.defaultUserId) input.actorUserId = config.defaultUserId
+  if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
+    const parent = await client.issues.retrieve(
+      config.organizationId,
+      input.parentIssueId
+    )
+    if (parent.error) return toolError(parent.error)
+    input.parentIssueId = parent.data.id
+  }
 
   const result = await client.issues.update(
     config.organizationId,
@@ -2239,7 +2255,7 @@ export async function handleImplementationPlansGet(
   if (result.error !== null) return toolError(result.error)
   const plan = result.data
   return toolSuccess(
-    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}`,
+    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
     { plan }
   )
 }
@@ -2260,7 +2276,7 @@ export async function handleImplementationPlansUpsert(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.`,
+    `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.${result.data.webUrl ? `\nPlan: ${result.data.webUrl}` : ''}`,
     { plan: result.data }
   )
 }

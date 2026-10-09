@@ -1,0 +1,116 @@
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { milestoneDetailSchema } from '@876/projects/contracts'
+import { hasWriteScope, type Config } from './config'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+
+const fields = {
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('Outcome-oriented Phase name.'),
+  description: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Outcome, scope and exit criteria in Markdown.'),
+  ownerUserId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Existing user ID owning this outcome.'),
+  startDate: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe('Planned start as Unix seconds.'),
+  targetDate: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .describe('Target date as Unix seconds; not a Cycle.'),
+}
+export const phaseCreateSchema = z.strictObject({
+  projectId: z.string().min(1).describe('Existing Project database ID.'),
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+    .describe('Stable kebab-case key within the Project.'),
+  ...fields,
+})
+export const phaseUpdateSchema = z.strictObject({
+  phase: z.string().min(1).describe('Existing Phase database ID.'),
+  ...z.object(fields).partial().shape,
+})
+
+export function registerPhaseWriteTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  server.registerTool(
+    'phase_create',
+    {
+      description:
+        'Create an outcome-oriented Project Phase after a bounded phases_list search. Use for a meaningful outcome spanning several Issues; do not create a Phase for each task or rename a Plan into a Phase. Does not start execution.',
+      inputSchema: phaseCreateSchema,
+      outputSchema: z.object({ phase: milestoneDetailSchema }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const result = await client.milestones.create(config.organizationId, args)
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`${result.data.id} — ${result.data.name}`, {
+        phase: result.data,
+      })
+    })
+  )
+  server.registerTool(
+    'phase_update',
+    {
+      description:
+        'Refine an existing Project Phase outcome, dates or owner. Issue membership uses issue_update.milestoneId; Phase completion is separate from Run completion.',
+      inputSchema: phaseUpdateSchema,
+      outputSchema: z.object({ phase: milestoneDetailSchema }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const { phase, ...input } = args
+      const result = await client.milestones.update(
+        config.organizationId,
+        phase,
+        input
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`${result.data.id} — ${result.data.name}`, {
+        phase: result.data,
+      })
+    })
+  )
+}

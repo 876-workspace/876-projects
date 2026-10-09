@@ -1,9 +1,11 @@
 import { registerGitHubTools } from './github-tools'
+import { registerPlanningTools } from './planning-tools'
+import { registerPhaseWriteTools } from './phase-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config'
-import { toolError, type ToolResult } from './format'
+import { withToolErrorBoundary } from './format'
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaDelete,
@@ -307,21 +309,6 @@ const UPDATE_ANNOTATIONS = {
   openWorldHint: false,
 } as const
 
-function withToolErrorBoundary<Args>(
-  handler: (args: Args) => Promise<ToolResult>
-): (args: Args) => Promise<ToolResult> {
-  return async (args) => {
-    try {
-      return await handler(args)
-    } catch (error) {
-      return toolError(
-        'internal/tool-error',
-        error instanceof Error ? error.message : String(error)
-      )
-    }
-  }
-}
-
 /**
  * Registers all 876 Projects tools onto the provided v2 McpServer instance.
  */
@@ -331,6 +318,8 @@ export function registerProjectTools(
   config: Config
 ): void {
   registerGitHubTools(server, client, config)
+  registerPlanningTools(server, client, config)
+  registerPhaseWriteTools(server, client, config)
 
   // 1. workspace_get
   server.registerTool(

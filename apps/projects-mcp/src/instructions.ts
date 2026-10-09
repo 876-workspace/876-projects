@@ -16,6 +16,10 @@ issue's status unless explicitly requested.
 - Implementation Step: run-local execution stage, never a Project Phase. Brief: bounded delegated instruction. Execution Report: durable AgentExecution report, partial or final. Verification: structured evidence of check outcomes.
 
 Development execution protocol:
+- Interpret the user's request into durable work before editing. Use one bounded Project lookup and a focused issues_list(q, project, limit) search; retain resolved IDs instead of repeatedly loading the workspace. Reuse same-scope Issues, creating only missing work.
+- A substantial feature or improvement with multiple independently deliverable changes warrants one outcome-oriented Project Phase. Search phases_list once, reuse the matching outcome or create it with phase_create, and assign every contributing Issue through milestoneId. Split by deliverable, not by file or tool call. An Epic may parent those Issues; it never substitutes for the Phase. Add normalized dependencies only where work truly blocks other work. Use Cycles only for a real calendar time box; use Capture/Plan for undeveloped ideas.
+- Creating records is insufficient for live visibility. Before coding, transition the actual Run through planning → ready → implementing and the AgentExecution from queued → running with the actual start time. Link the harness session and current Issue; inherited Issue Phase membership powers Builder grouping. Register each genuinely active worker, with no fake executions for planned work. Verify one bounded active-work read after registration; do not poll repeatedly from model context.
+- Harness adapters refresh session presence outside model reasoning during active work and stop on completion/exit. Ordinary MCP tracking mutations also refresh the linked session. Do not equate an open Run or a live MCP server with an agent working; stale presence must expire. Tracking setup failures remain non-blocking and are reconciled later.
 - Every code/config/test/rule change resolves to one coherent Projects Issue. Search first and reuse same-scope work; otherwise create a small Issue before the first implementation edit.
 - Before the first edit: resolve the Issue and its Project Phase membership when applicable; start/resume the harness session; create/resume the Issue-scoped Run with explicit executionPattern; persist the Issue plan; create real Implementation Steps; register the active AgentExecution; and link the working branch when it exists.
 - executionPattern is required for every new agent-created Run: direct (one implementer), orchestrated (orchestrator delegates children), parallel (peer workers), continued (genuine continuation), or mixed (combined/changed topology). Choose the actual topology; do not equate harness with topology. Keep nullable legacy Runs compatible.
@@ -58,7 +62,7 @@ Guidance:
 - If work spans Projects, create/reuse Issues in the Projects that own each changed surface and connect them with normalized dependencies. Do not duplicate an implementation Issue or force all work into the initiating Project. See the portable agent rule for the complete discovery protocol.
 - Read labels and linked project context before proposing changes; labels identify target apps.
 - Consult issue_events when you need historical state transitions or prior audit changes.
-- Record decisions, progress, and questions with issue_comment.
+- Put implementation progress in Steps and Reports. Use issue_comment only for human-facing questions or durable scope discussion.
 - All issue descriptions and comment bodies must be formatted in Markdown.
 - Prefer updating an existing issue (issue_update) over creating duplicates.
 - Never close or re-status an issue unless explicitly requested.

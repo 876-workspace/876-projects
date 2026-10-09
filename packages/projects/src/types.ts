@@ -2570,6 +2570,7 @@ export const discussionPostListSchema = createListSchema(discussionPostSchema)
 export type DiscussionPostList = z.infer<typeof discussionPostListSchema>
 
 export const WIKI_PAGE_KINDS = [
+  'plan',
   'document',
   'specification',
   'implementation-plan',
@@ -3589,6 +3590,7 @@ export type UpdateImplementationStepInput = {
 
 export const implementationPlanSchema = z.object({
   object: z.literal('projects.implementation-plan'),
+  webUrl: z.string().optional(),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
