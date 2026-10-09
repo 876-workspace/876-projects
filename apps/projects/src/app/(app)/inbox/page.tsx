@@ -6,6 +6,7 @@ import { Suspense } from 'react'
 
 import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
 
 export const metadata: Metadata = { title: 'Inbox' }
 type Props = { searchParams: Promise<{ status?: string }> }
@@ -17,7 +18,10 @@ const options = [
 ]
 
 export default async function InboxPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'issues', permission: 'issues.view' })
+  const access = await requireAppAccess({
+    module: 'issues',
+    permission: 'issues.view',
+  })
   const selected = (await searchParams).status
   const status =
     selected === 'promoted' || selected === 'discarded' || selected === 'all'
@@ -44,7 +48,10 @@ export default async function InboxPage({ searchParams }: Props) {
           />
         }
       >
-        <CapturesData status={status === 'all' ? undefined : status} />
+        <CapturesData
+          status={status === 'all' ? undefined : status}
+          canEdit={canAccess(access, 'projects.edit')}
+        />
       </Suspense>
     </div>
   )

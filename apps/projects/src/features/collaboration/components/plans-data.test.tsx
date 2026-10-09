@@ -1,0 +1,251 @@
+import { render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Plan } from '@876/projects/contracts'
+
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  retrieve: vi.fn(),
+  history: vi.fn(),
+  labels: vi.fn(),
+  notFound: vi.fn(() => {
+    throw new Error('not-found')
+  }),
+}))
+
+vi.mock('@/lib/clients/projects', () => ({
+  projects: {
+    plans: {
+      list: mocks.list,
+      retrieve: mocks.retrieve,
+      history: mocks.history,
+    },
+  },
+}))
+
+vi.mock('@/features/projects/member-labels', () => ({
+  loadMemberLabels: mocks.labels,
+}))
+
+vi.mock('next/navigation', () => ({
+  notFound: mocks.notFound,
+}))
+
+import { PlanData, PlansData } from './plans-data'
+
+function makePlan(overrides?: Partial<Plan>): Plan {
+  return {
+    object: 'projects.plan',
+    id: 'wpg_1',
+    projectId: 'prj_1',
+    title: 'Intent',
+    kind: 'exploration',
+    status: 'draft',
+    summary: 'Why this exists',
+    format: 'markdown',
+    webUrl: 'https://example.test/projects/prj_1/plans/wpg_1',
+    updatedAt: 1700000000,
+    currentRevision: 3,
+    page: {
+      object: 'projects.wiki-page',
+      id: 'wpg_1',
+      tenantId: 'org_1',
+      projectId: 'prj_1',
+      slug: 'intent',
+      title: 'Intent',
+      body: '# Intent\n\nDesign before work',
+      parentPageId: null,
+      issueId: null,
+      implementationRunId: null,
+      kind: null,
+      implementationPlanStatus: null,
+      implementationPlanSourceRef: null,
+      implementationPlanSummary: null,
+      revisionCount: 3,
+      authorUserId: 'usr_1',
+      authorExecutionId: null,
+      createdAt: 1700000000,
+      updatedAt: 1700000000,
+    },
+    associations: [],
+    pinnedRuns: [],
+    ...overrides,
+  }
+}
+
+function listEnvelope<T>(rows: T[], hasMore: boolean) {
+  return {
+    data: {
+      object: 'list',
+      data: rows,
+      has_more: hasMore,
+      url: '/plans',
+      total_count: rows.length,
+    },
+    error: null,
+  }
+}
+
+function summaryOf(plan: Plan) {
+  return {
+    object: 'projects.plan' as const,
+    id: plan.id,
+    projectId: plan.projectId,
+    title: plan.title,
+    kind: plan.kind,
+    status: plan.status,
+    summary: plan.summary,
+    format: 'markdown' as const,
+    webUrl: plan.webUrl,
+    updatedAt: plan.updatedAt,
+    currentRevision: plan.currentRevision,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.labels.mockResolvedValue({ labels: { usr_1: 'Ada' }, error: null })
+})
+
+describe('PlansData list', () => {
+  it('renders an empty state without pagination', async () => {
+    mocks.list.mockResolvedValue(listEnvelope([], false))
+    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
+    expect(screen.getByText('No plans')).toBeInTheDocument()
+    expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
+  })
+
+  it('renders plan rows with detail links', async () => {
+    const plan = makePlan()
+    mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
+    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
+    const link = screen.getByRole('link', { name: 'Intent' })
+    expect(link).toHaveAttribute('href', '/projects/prj_1/plans/wpg_1')
+    expect(screen.getByText('Why this exists')).toBeInTheDocument()
+    expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
+  })
+
+  it('paginates from the last plan id', async () => {
+    const first = makePlan()
+    const second = makePlan({ id: 'wpg_2', title: 'Second' })
+    mocks.list.mockResolvedValue(
+      listEnvelope([summaryOf(first), summaryOf(second)], true)
+    )
+    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
+    const next = screen.getByRole('link', { name: 'Next plans' })
+    expect(next.getAttribute('href') ?? '').toContain('starting_after=wpg_2')
+  })
+
+  it('keeps the list shell visible when loading fails', async () => {
+    mocks.list.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/unavailable', message: 'Try again later.' },
+    })
+    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
+    expect(screen.getByText('Plans could not be loaded')).toBeInTheDocument()
+  })
+})
+
+describe('PlanData reader', () => {
+  function revisionEnvelope() {
+    return listEnvelope(
+      [
+        {
+          object: 'projects.wiki-revision',
+          id: 'rev_human',
+          pageId: 'wpg_1',
+          title: 'Human edit',
+          authorUserId: 'usr_1',
+          authorExecutionId: null,
+          createdAt: 1700000000,
+        },
+        {
+          object: 'projects.wiki-revision',
+          id: 'rev_ai',
+          pageId: 'wpg_1',
+          title: 'Agent edit',
+          authorUserId: null,
+          authorExecutionId: 'agex_1',
+          createdAt: 1700000100,
+        },
+        {
+          object: 'projects.wiki-revision',
+          id: 'rev_unknown',
+          pageId: 'wpg_1',
+          title: 'Legacy edit',
+          authorUserId: null,
+          authorExecutionId: null,
+          createdAt: 1700000200,
+        },
+      ],
+      false
+    )
+  }
+
+  it('shows human and AI revision authors without fabricating revision URLs', async () => {
+    mocks.retrieve.mockResolvedValue({ data: makePlan(), error: null })
+    mocks.history.mockResolvedValue(revisionEnvelope())
+    const { container } = render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(screen.getByText('Ada')).toBeInTheDocument()
+    expect(screen.getByText('AgentExecution agex_1')).toBeInTheDocument()
+    expect(screen.getByText('Unknown editor')).toBeInTheDocument()
+    const hrefs = Array.from(container.querySelectorAll('a')).map(
+      (anchor) => anchor.getAttribute('href') ?? ''
+    )
+    expect(hrefs).not.toContainEqual(expect.stringContaining('rev_human'))
+    expect(hrefs).not.toContainEqual(expect.stringContaining('rev_ai'))
+    expect(hrefs).not.toContainEqual(expect.stringContaining('revision'))
+    expect(hrefs).toContain('/projects/prj_1/wiki/wpg_1')
+  })
+
+  it('links real Phase/Issue targets and pinned Run revisions', async () => {
+    mocks.retrieve.mockResolvedValue({
+      data: makePlan({
+        associations: [
+          {
+            targetType: 'issue',
+            targetId: 'iss_1',
+            relation: 'plans',
+            title: 'Issue one',
+          },
+          {
+            targetType: 'phase',
+            targetId: 'ph_1',
+            relation: 'context',
+            title: 'Phase one',
+          },
+        ],
+        pinnedRuns: [{ id: 'run_1', planRevisionId: 'rev_human' }],
+      }),
+      error: null,
+    })
+    mocks.history.mockResolvedValue(listEnvelope([], false))
+    render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(screen.getByRole('link', { name: 'Issue one' })).toHaveAttribute(
+      'href',
+      '/issues/iss_1'
+    )
+    expect(screen.getByRole('link', { name: 'Phase one' })).toHaveAttribute(
+      'href',
+      '/phases/ph_1'
+    )
+    expect(screen.getByRole('link', { name: 'run_1' })).toHaveAttribute(
+      'href',
+      '/delivery/runs/run_1'
+    )
+    expect(screen.getByText('rev_human')).toBeInTheDocument()
+  })
+})
