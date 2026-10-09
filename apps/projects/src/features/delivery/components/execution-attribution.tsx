@@ -13,6 +13,9 @@ export function AgentAttribution({
   const role = attribution.role
     .replaceAll('-', ' ')
     .replace(/^\w/, (letter) => letter.toUpperCase())
+  const reasoningEffort = attribution.reasoningEffort
+    ? `${attribution.reasoningEffort[0]?.toLocaleUpperCase()}${attribution.reasoningEffort.slice(1)}`
+    : null
 
   if (compact) {
     return (
@@ -29,6 +32,7 @@ export function AgentAttribution({
           title={attribution.model.name}
         >
           {attribution.model.name}
+          {attribution.reasoningEffort ? ` · ${reasoningEffort}` : ''}
         </span>
         <span aria-hidden="true" className="bg-border h-4 w-px" />
         <span className="bg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
@@ -55,7 +59,10 @@ export function AgentAttribution({
           iconKey={attribution.model.iconKey}
           name={attribution.model.name}
         />
-        <span className="break-words">{attribution.model.name}</span>
+        <span className="break-words">
+          {attribution.model.name}
+          {attribution.reasoningEffort ? ` · ${reasoningEffort}` : ''}
+        </span>
       </div>
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <AiMark

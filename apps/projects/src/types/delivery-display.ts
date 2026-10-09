@@ -17,6 +17,7 @@ export type ExecutionAttributionDisplay = {
     gatewayProviderKey: string | null
   }
   role: AgentExecution['role']
+  reasoningEffort: string | null
 }
 
 export type ExecutionTreeNode = {

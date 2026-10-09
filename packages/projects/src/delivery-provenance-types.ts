@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   executionRoleSchema,
   executionStatusSchema,
+  reasoningEffortSchema,
   reportOutcomeSchema,
   runStatusSchema,
   runStrategySchema,
@@ -235,8 +236,11 @@ export const activeExecutionSummarySchema = z.object({
   id: z.string(),
   role: executionRoleSchema,
   status: executionStatusSchema,
+  modelProviderKey: z.string().nullable().default(null),
   modelKey: z.string().nullable(),
   rawModelIdentifier: z.string().nullable(),
+  reasoningEffort: reasoningEffortSchema.nullable().optional(),
+  rawReasoningEffort: z.string().nullable().optional(),
   harnessKey: z.string().nullable(),
   routeKey: z.string().nullable(),
   startedAt: z.number().nullable(),
@@ -259,6 +263,25 @@ export const activeDeliveryWorkSchema = z.object({
     assigneeUserId: z.string().nullable(),
   }),
   project: z.object({ id: z.string(), key: z.string(), name: z.string() }),
+  phase: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      status: z.string(),
+    })
+    .nullable()
+    .default(null),
+  cycle: z
+    .object({
+      id: z.string(),
+      number: z.number().int(),
+      name: z.string(),
+      startsAt: z.number(),
+      endsAt: z.number(),
+    })
+    .nullable()
+    .default(null),
   run: z
     .object({
       id: z.string(),
@@ -283,7 +306,10 @@ export const activeDeliveryWorkSchema = z.object({
     })
     .nullable(),
   stepProgress: z
-    .object({ currentIndex: z.number().int().positive(), total: z.number().int().positive() })
+    .object({
+      currentIndex: z.number().int().positive(),
+      total: z.number().int().positive(),
+    })
     .nullable()
     .optional(),
   orchestrator: activeExecutionSummarySchema.nullable(),
@@ -468,6 +494,8 @@ export type CompactImplementationContext = Omit<
 export interface ListActiveDeliveryWorkQuery {
   projectId?: string
   assigneeUserId?: string
+  milestoneId?: string
+  cycleId?: string
   liveOnly?: boolean
   limit?: number
   startingAfter?: string

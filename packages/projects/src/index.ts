@@ -1,6 +1,8 @@
 export { create876ProjectsClient } from './client'
 export type { ProjectsClient } from './client'
 export * from './delivery-provenance-types'
+export * from './active-delivery-scope'
+export * from './milestone-details'
 export type {
   RunStatus,
   RunStrategy,

@@ -172,7 +172,57 @@ describe('development execution compatibility', () => {
       },
       harnessSession: null,
       developmentLinks: [],
+      phase: null,
+      cycle: null,
       verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
+    })
+  })
+
+  it('accepts bounded Phase and Cycle context on active work', () => {
+    const work = activeDeliveryWorkSchema.parse({
+      object: 'projects.active-delivery-work',
+      issue: {
+        id: 'iss_1',
+        identifier: 'PROJ-1',
+        title: 'Assigned issue',
+        status: 'in-progress',
+        assigneeUserId: null,
+      },
+      project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
+      phase: {
+        id: 'mil_1',
+        key: 'phase-workspace',
+        name: 'Phase Workspace',
+        status: 'active',
+      },
+      cycle: {
+        id: 'cyc_1',
+        number: 42,
+        name: 'October Delivery',
+        startsAt: 100,
+        endsAt: 200,
+      },
+      run: null,
+      currentStep: null,
+      orchestrator: null,
+      activeExecutions: [],
+      branch: null,
+      latestActivity: { type: null, at: 100 },
+      blocked: false,
+    })
+
+    expect(work.phase).toEqual({
+      id: 'mil_1',
+      key: 'phase-workspace',
+      name: 'Phase Workspace',
+      status: 'active',
+    })
+    expect(work.cycle).toEqual({
+      id: 'cyc_1',
+      number: 42,
+      name: 'October Delivery',
+      startsAt: 100,
+      endsAt: 200,
     })
   })
 

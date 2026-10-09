@@ -6,6 +6,7 @@ import {
   executionPatternSchema,
   runOutcomeSchema,
 } from '@876/projects/contracts'
+import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -696,6 +697,8 @@ export const listActiveWorkQuerySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
     assigneeUserId: z.string().trim().min(1).optional(),
+    milestoneId: z.string().trim().min(1).optional(),
+    cycleId: z.string().trim().min(1).optional(),
     liveOnly: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .default(false)
@@ -709,3 +712,9 @@ export const listActiveWorkQuerySchema = z
     startingAfter: query.startingAfter ?? starting_after,
   }))
 export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>
+
+export const listActiveDeliveryScopesQuerySchema = z.strictObject({
+  projectId: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+})
+export type { ListActiveDeliveryScopesQuery }

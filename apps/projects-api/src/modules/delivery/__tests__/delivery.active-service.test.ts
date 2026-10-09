@@ -32,6 +32,8 @@ describe('active work service boundary', () => {
       liveOnly: false,
       limit: 25,
       startingAfter: undefined,
+      milestoneId: undefined,
+      cycleId: undefined,
     })
   })
   it('stops on disabled module before querying', async () => {

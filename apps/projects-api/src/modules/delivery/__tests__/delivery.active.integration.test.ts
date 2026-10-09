@@ -3,6 +3,7 @@ import { Prisma } from '../../../db/generated/prisma/client.js'
 import { buildActiveWorkQuery } from '../delivery.active-repository.js'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { listActiveWork } from '../delivery.active-service.js'
+import { listActiveDeliveryScopes } from '../delivery.active-scope-service.js'
 const stamp = 1700000000n
 const tenantId = 'active_db_test_tenant'
 const org = 'active_db_test_org'
@@ -50,6 +51,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     beforeEach(async () => {
       await prisma.deliveryEvent.deleteMany({ where: { tenantId } })
       await prisma.issue.deleteMany({ where: { tenantId } })
+      await prisma.milestone.deleteMany({ where: { tenantId } })
+      await prisma.cycle.deleteMany({ where: { tenantId } })
       nextIssue = 0
     })
     afterAll(async () => {
@@ -58,7 +61,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       await disconnectDb()
     })
-    async function issue(started = false) {
+    async function issue(
+      started = false,
+      planning: { milestoneId?: string; cycleId?: string } = {}
+    ) {
       const number = ++nextIssue
       return prisma.issue.create({
         data: {
@@ -70,6 +76,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           title: `Issue ${number}`,
           status: started ? 'in-progress' : 'todo',
           workflowStateId: started ? 'active_started_state' : null,
+          milestoneId: planning.milestoneId,
+          cycleId: planning.cycleId,
           createdAt: stamp,
           updatedAt: stamp,
         },
@@ -208,6 +216,139 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
       expect(result.data?.items[0]?.presence).toMatchObject({ state: 'live' })
     })
+    it('returns bounded Phase and Cycle context and nulls for unassigned Issues', async () => {
+      await prisma.milestone.create({
+        data: {
+          id: 'active_phase',
+          tenantId,
+          projectId,
+          key: 'phase-workspace',
+          name: 'Phase Workspace',
+          status: 'active',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.cycle.create({
+        data: {
+          id: 'active_cycle',
+          tenantId,
+          projectId,
+          number: 42,
+          name: 'October Delivery',
+          startsAt: stamp,
+          endsAt: stamp + 604800n,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const assigned = await issue(false, {
+        milestoneId: 'active_phase',
+        cycleId: 'active_cycle',
+      })
+      const assignedRun = await run(assigned.id)
+      const unassigned = await issue(false)
+      await run(unassigned.id)
+
+      const result = await listActiveWork(org, {})
+      expect(result.data?.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            issue: expect.objectContaining({ id: assigned.id }),
+            phase: {
+              id: 'active_phase',
+              key: 'phase-workspace',
+              name: 'Phase Workspace',
+              status: 'active',
+            },
+            cycle: {
+              id: 'active_cycle',
+              number: 42,
+              name: 'October Delivery',
+              startsAt: Number(stamp),
+              endsAt: Number(stamp + 604800n),
+            },
+          }),
+          expect.objectContaining({
+            issue: expect.objectContaining({ id: unassigned.id }),
+            phase: null,
+            cycle: null,
+          }),
+        ])
+      )
+      expect(
+        result.data?.items.find((item) => item.run?.id === assignedRun.id)
+      ).toBeDefined()
+      expect(
+        (
+          await listActiveWork(org, { milestoneId: 'active_phase' })
+        ).data?.items.map((item) => item.issue.id)
+      ).toEqual([assigned.id])
+      expect(
+        (
+          await listActiveWork(org, { cycleId: 'active_cycle' })
+        ).data?.items.map((item) => item.issue.id)
+      ).toEqual([assigned.id])
+    })
+    it('keeps an active Phase stable between consecutive Issue Runs', async () => {
+      await prisma.milestone.create({
+        data: {
+          id: 'active_continuity_phase',
+          tenantId,
+          projectId,
+          key: 'continuity',
+          name: 'Delivery continuity',
+          status: 'active',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const completedIssue = await issue(false, {
+        milestoneId: 'active_continuity_phase',
+      })
+      const nextIssue = await issue(false, {
+        milestoneId: 'active_continuity_phase',
+      })
+      await prisma.issue.update({
+        where: { id: completedIssue.id },
+        data: { completedAt: stamp, updatedAt: stamp },
+      })
+
+      const betweenRuns = await listActiveDeliveryScopes(org)
+      expect(betweenRuns.data?.items).toMatchObject([
+        {
+          scope: { kind: 'phase', id: 'active_continuity_phase' },
+          deliveryState: 'waiting',
+          presence: { liveAgentCount: 0, liveRunCount: 0 },
+          progress: { issueTotal: 2, issueCompleted: 1, percent: 50 },
+          currentWork: [],
+          lastCompletedIssue: { id: completedIssue.id },
+          nextIssue: { id: nextIssue.id },
+        },
+      ])
+
+      const nextRun = await run(nextIssue.id)
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      await prisma.implementationRun.update({
+        where: { id: nextRun.id },
+        data: { updatedAt: now },
+      })
+      const worker = await execution(nextRun.id, 'active_continuity_worker')
+      await prisma.agentExecution.update({
+        where: { id: worker.id },
+        data: { updatedAt: now },
+      })
+
+      const resumed = await listActiveDeliveryScopes(org)
+      expect(resumed.data?.items).toMatchObject([
+        {
+          scope: { kind: 'phase', id: 'active_continuity_phase' },
+          deliveryState: 'active',
+          presence: { state: 'live', liveAgentCount: 1, liveRunCount: 1 },
+          currentWork: [{ issue: { id: nextIssue.id } }],
+        },
+      ])
+    })
     it('returns coherent workers, root orchestrator, current step and latest report/activity without bodies', async () => {
       const parent = await issue()
       const attempt = await run(parent.id)
@@ -218,6 +359,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         'orchestrator'
       )
       await execution(attempt.id, 'active_worker')
+      await prisma.agentExecution.update({
+        where: { id: 'active_worker' },
+        data: {
+          modelProviderKey: 'openai',
+          modelKey: 'gpt-6-luna',
+          rawModelIdentifier: 'GPT-6.1 Luna',
+          reasoningEffort: 'medium',
+          rawReasoningEffort: 'low',
+        },
+      })
       await prisma.implementationStep.create({
         data: {
           id: 'active_step',
@@ -276,7 +427,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(item?.activeExecutions[1]).toMatchObject({
         reportStatus: 'partial',
         lastActivityAt: Number(stamp + 120n),
-        modelKey: 'unknown-future-model',
+        modelProviderKey: 'openai',
+        modelKey: 'gpt-6-luna',
+        rawModelIdentifier: 'GPT-6.1 Luna',
+        reasoningEffort: 'medium',
+        rawReasoningEffort: 'low',
       })
       expect(JSON.stringify(item)).not.toContain('PRIVATE BODY')
     })

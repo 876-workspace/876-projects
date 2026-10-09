@@ -43,6 +43,8 @@ const work = {
     assigneeUserId: 'user_1',
   },
   project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
+  phase: null,
+  cycle: null,
   run: {
     id: 'imprun_1',
     number: 1,
@@ -112,7 +114,10 @@ const project = {
   updatedAt: 300,
 }
 
-function listResult(items: unknown[], totalCount: number | null = items.length) {
+function listResult(
+  items: unknown[],
+  totalCount: number | null = items.length
+) {
   return { data: { items, hasMore: false, totalCount }, error: null }
 }
 
@@ -149,7 +154,16 @@ describe('Home dashboard projection', () => {
       activeExecutions: 1,
       dueSoon: 1,
     })
-    expect(result.data?.liveNow).toEqual([work])
+    expect(result.data?.liveNow).toEqual([
+      {
+        ...work,
+        orchestrator: null,
+        activeExecutions: work.activeExecutions.map((execution) => ({
+          ...execution,
+          modelProviderKey: null,
+        })),
+      },
+    ])
     expect(result.data).not.toHaveProperty('attention')
     expect(JSON.stringify(result.data)).not.toContain('bodyMarkdown')
     expect(mocks.listIssues).toHaveBeenCalledTimes(2)

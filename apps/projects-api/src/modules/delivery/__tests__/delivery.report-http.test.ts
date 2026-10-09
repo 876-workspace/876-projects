@@ -256,7 +256,7 @@ describe('active work HTTP contract', () => {
       ).status
     ).toBe(403)
     const response = await get(
-      '/active?projectId=prj_1&assigneeUserId=user_1&limit=5&starting_after=iss_1'
+      '/active?projectId=prj_1&assigneeUserId=user_1&milestoneId=mil_1&cycleId=cyc_1&limit=5&starting_after=iss_1'
     )
     expect(response.status).toBe(200)
     expect(response.body).toEqual({
@@ -273,6 +273,8 @@ describe('active work HTTP contract', () => {
       liveOnly: false,
       projectId: 'prj_1',
       assigneeUserId: 'user_1',
+      milestoneId: 'mil_1',
+      cycleId: 'cyc_1',
       limit: 5,
       startingAfter: 'iss_1',
     })

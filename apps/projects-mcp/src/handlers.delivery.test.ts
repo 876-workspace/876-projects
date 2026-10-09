@@ -13,6 +13,7 @@ import type {
   VerificationCheck,
 } from '@876/projects/contracts'
 import { formatImplementationBrief } from '@876/projects/delivery-brief'
+import { agentExecutionCreateSchema } from './schemas'
 
 import {
   config,
@@ -47,6 +48,23 @@ import {
 } from './handlers'
 
 describe('delivery handlers', () => {
+  it('accepts exact model variants and separate raw reasoning attribution', () => {
+    expect(
+      agentExecutionCreateSchema.parse({
+        run: 'imprun_1',
+        role: 'implementer',
+        modelKey: 'gpt-6-luna',
+        rawModelIdentifier: 'GPT-6.1 Luna',
+        reasoningEffort: 'medium',
+        rawReasoningEffort: 'low',
+      })
+    ).toMatchObject({
+      modelKey: 'gpt-6-luna',
+      rawModelIdentifier: 'GPT-6.1 Luna',
+      reasoningEffort: 'medium',
+      rawReasoningEffort: 'low',
+    })
+  })
   const { client } = createClient()
 
   beforeEach(() => {
