@@ -3,6 +3,7 @@
 import type { DeliveryModuleState } from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
+import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
@@ -19,6 +20,12 @@ export const deliveryClient = {
       {
         signal,
       }
+    )
+  },
+  activeScopes(limit = 25, signal?: AbortSignal) {
+    return request<ActiveDeliveryScopeList>(
+      `/api/delivery/active-scopes?limit=${limit}`,
+      { signal }
     )
   },
 }
