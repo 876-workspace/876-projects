@@ -473,6 +473,17 @@ const compactImplementationContextInputSchema = z.object({
   }),
 })
 
+// MCP advertises serialized output; it cannot describe a runtime transform.
+export const compactImplementationContextOutputSchema =
+  compactImplementationContextInputSchema.extend({
+    steps: z.array(compactImplementationStepSchema),
+    phases: z
+      .array(compactImplementationStepSchema)
+      .describe(
+        'Deprecated alias for steps; run-local Implementation Steps, not Project Phases.'
+      ),
+  })
+
 export const compactImplementationContextSchema =
   compactImplementationContextInputSchema.transform((context) => {
     const steps = context.steps ?? context.phases ?? []

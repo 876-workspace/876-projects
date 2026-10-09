@@ -6,6 +6,7 @@ import * as controller from './wiki.controller.js'
 export function createWikiRouter(): Router {
   const router = Router({ mergeParams: true })
 
+  router.get('/-/summaries', requireInternalKey, controller.listPageSummaries)
   router.get('/', requireInternalKey, controller.listPages)
   router.post('/', requireInternalKey, controller.createPage)
   router.get('/:pageRef', requireInternalKey, controller.retrievePage)

@@ -33,6 +33,22 @@ async function ids(context: Context) {
   }
 }
 
+export async function GET(request: Request, context: Context) {
+  const auth = await requireApiAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  if (auth.response) return auth.response
+  const { projectId, pageRef } = await ids(context)
+  const result = await projects.wiki.retrieve(auth.orgId, projectId, pageRef, {
+    signal: request.signal,
+  })
+  return apiJson(result, {
+    status: result.error ? errorStatus(result.error.code) : 200,
+    headers: { 'Cache-Control': 'private, no-store' },
+  })
+}
+
 export async function PATCH(request: Request, context: Context) {
   const auth: ApiContext = await requireApiAccess({
     module: 'projects',

@@ -2601,10 +2601,21 @@ export const wikiPageSchema = z.object({
   implementationPlanSourceRef: z.string().nullable().default(null),
   implementationPlanSummary: z.string().nullable().default(null),
   revisionCount: z.number(),
+  authorUserId: z.string().nullable().default(null),
+  authorExecutionId: z.string().nullable().default(null),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 export type WikiPage = z.infer<typeof wikiPageSchema>
+export const wikiPageSummarySchema = wikiPageSchema.omit({
+  body: true,
+  revisionCount: true,
+  authorUserId: true,
+  authorExecutionId: true,
+})
+export type WikiPageSummary = z.infer<typeof wikiPageSummarySchema>
+export const wikiPageSummaryListSchema = createListSchema(wikiPageSummarySchema)
+export type WikiPageSummaryList = z.infer<typeof wikiPageSummaryListSchema>
 export const wikiPageListSchema = createListSchema(wikiPageSchema)
 export type WikiPageList = z.infer<typeof wikiPageListSchema>
 
@@ -2717,6 +2728,8 @@ export interface UpdateDiscussionPostInput {
 }
 
 export interface ListWikiPagesQuery {
+  issueId?: string
+  implementationRunId?: string
   limit?: number
   startingAfter?: string
   parentPageId?: string | null
@@ -2756,6 +2769,7 @@ export interface UpdateWikiPageInput {
 export interface RestoreWikiRevisionInput {
   revisionId: string
   authorUserId?: string
+  authorExecutionId?: string
 }
 
 export interface InviteClientGrantInput {

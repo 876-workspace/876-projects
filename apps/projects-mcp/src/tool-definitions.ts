@@ -99,6 +99,9 @@ import {
   handleVerificationCheckCreate,
   handleVerificationCheckUpdate,
   handleWikiPageGet,
+  handleWikiPageCreate,
+  handleWikiPagesList,
+  handleWikiPageUpdate,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleWorkspaceGet,
@@ -271,6 +274,10 @@ import {
   verificationCheckUpdateSchema,
   wikiPageGetOutputSchema,
   wikiPageGetSchema,
+  wikiPageCreateSchema,
+  wikiPagesListSchema,
+  wikiPagesListOutputSchema,
+  wikiPageUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
   workItemTypesListOutputSchema,
@@ -884,6 +891,40 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleActivityList(client, config, args))
+  )
+
+  server.registerTool(
+    'wiki_page_create',
+    {
+      description:
+        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and implementationRunId when relevant. Use implementation_plan_upsert for the canonical implementation plan. Supply authorExecutionId for AI revision authorship; the API verifies tenant, project and run.',
+      inputSchema: wikiPageCreateSchema,
+      outputSchema: wikiPageGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWikiPageCreate(client, config, args))
+  )
+  server.registerTool(
+    'wiki_pages_list',
+    {
+      description:
+        'Discover existing canonical project documentation before creating another page. Returns bounded metadata without document bodies; filter by Issue/Run and paginate by page ID. Read a selected page with wiki_page_get.',
+      inputSchema: wikiPagesListSchema,
+      outputSchema: wikiPagesListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWikiPagesList(client, config, args))
+  )
+  server.registerTool(
+    'wiki_page_update',
+    {
+      description:
+        'Write a new Wiki revision with human or execution authorship. Historical revisions remain unchanged.',
+      inputSchema: wikiPageUpdateSchema,
+      outputSchema: wikiPageGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWikiPageUpdate(client, config, args))
   )
 
   // 36. wiki_page_get

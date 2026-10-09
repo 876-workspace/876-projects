@@ -210,6 +210,8 @@ describe('portal serializers', () => {
       implementationPlanSourceRef: null,
       implementationPlanSummary: null,
       revisionCount: 4,
+      authorUserId: null,
+      authorExecutionId: null,
       createdAt: 1787767200,
       updatedAt: 1787767300,
     })

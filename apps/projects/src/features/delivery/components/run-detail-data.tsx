@@ -8,6 +8,7 @@ import type {
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail'
+import { LinkedDocumentsData } from './linked-documents-data'
 import {
   DELIVERY_RUN_SECTIONS,
   RunTabs,
@@ -25,17 +26,21 @@ import {
 } from './run-detail-panels'
 
 async function RunPanelData({
+  orgId,
   section,
   sources,
   run,
   query,
   now,
+  canViewDocs,
 }: {
+  orgId: string
   section: string
   sources: DeliveryRunSources
   run: DeliveryRunDetail['run']
   query: DeliveryRunQuery
   now: number
+  canViewDocs: boolean
 }) {
   switch (section) {
     case 'overview': {
@@ -65,7 +70,20 @@ async function RunPanelData({
     }
     case 'plan': {
       const [plan] = await Promise.all([sources.plan])
-      return <RunPlanPanel detail={{ run, plan }} query={query} />
+      return (
+        <div className="space-y-4">
+          <RunPlanPanel detail={{ run, plan }} query={query} />
+          {canViewDocs ? (
+            <Suspense fallback={<p role="status">Loading linked documents…</p>}>
+              <LinkedDocumentsData
+                orgId={orgId}
+                projectId={run.projectId}
+                runId={run.id}
+              />
+            </Suspense>
+          ) : null}
+        </div>
+      )
     }
     case 'steps': {
       const [steps] = await Promise.all([sources.steps])
@@ -136,10 +154,12 @@ export async function RunDetailData({
   orgId,
   params,
   searchParams,
+  canViewDocs = false,
 }: {
   orgId: string
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
+  canViewDocs?: boolean
 }) {
   const [{ runId }, query] = await Promise.all([params, searchParams])
   const sources = startDeliveryRun(orgId, runId, query)
@@ -168,11 +188,13 @@ export async function RunDetailData({
               }
             >
               <RunPanelData
+                orgId={orgId}
                 section={section}
                 sources={sources}
                 run={result.data}
                 query={query}
                 now={now}
+                canViewDocs={canViewDocs}
               />
             </Suspense>
           </TabsContent>

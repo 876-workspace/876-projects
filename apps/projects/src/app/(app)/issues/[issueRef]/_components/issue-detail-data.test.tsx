@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   listFollowers: vi.fn(),
   listComments: vi.fn(),
   getIssueVisibility: vi.fn(),
+  documentsData: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
@@ -63,6 +64,12 @@ vi.mock('@/features/projects/components/issue-comments-loader', () => ({
 }))
 vi.mock('@/features/projects/components/attachments-data', () => ({
   AttachmentsData: () => <div>Attachments panel</div>,
+}))
+vi.mock('@/features/delivery/components/linked-documents-data', () => ({
+  LinkedDocumentsData: (props: Record<string, unknown>) => {
+    mocks.documentsData(props)
+    return <div>Linked documents</div>
+  },
 }))
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -124,7 +131,8 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
 async function renderDetail(
   issue: Issue,
   section:
-    'overview' | 'delivery' | 'discussion' | 'activity' | 'files' = 'overview'
+    'overview' | 'delivery' | 'discussion' | 'activity' | 'files' = 'overview',
+  canViewDocs = false
 ) {
   mocks.retrieve.mockResolvedValue({ data: issue, error: null })
   return render(
@@ -135,6 +143,7 @@ async function renderDetail(
         canEdit: true,
         canToggleVisibility: false,
         canViewDelivery: false,
+        canViewDocs,
         issueRef: 'CONSOLE-2',
         section,
       })}
@@ -155,6 +164,18 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
+  it('shows Issue-linked documentation only with Projects read access', async () => {
+    const restricted = await renderDetail(makeIssue())
+    expect(mocks.documentsData).not.toHaveBeenCalled()
+    restricted.unmount()
+    await renderDetail(makeIssue(), 'overview', true)
+    expect(screen.getByText('Linked documents')).toBeInTheDocument()
+    expect(mocks.documentsData).toHaveBeenCalledWith({
+      orgId: 'org_1',
+      projectId: 'prj_1',
+      issueId: 'iss_2',
+    })
+  })
   it('does not render a redundant blocked status badge', async () => {
     await renderDetail(makeIssue({ blocked: true }))
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument()

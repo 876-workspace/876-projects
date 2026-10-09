@@ -1,4 +1,4 @@
-import { canAccess } from '@/lib/auth/access-context'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -30,6 +30,10 @@ export async function IssueRoutePage({
       canEdit={canAccess(access, 'issues.edit')}
       canToggleVisibility={canAccess(access, 'projects.edit')}
       canViewDelivery={canAccess(access, 'delivery.view')}
+      canViewDocs={
+        canAccessModule(access, 'projects') &&
+        canAccess(access, 'projects.view')
+      }
       issueRef={issueRef}
       section={section}
     />

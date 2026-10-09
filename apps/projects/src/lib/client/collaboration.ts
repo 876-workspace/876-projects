@@ -6,6 +6,7 @@ import type {
   DiscussionPost,
   WikiPage,
 } from '@876/projects'
+import type { WikiPageSummaryList } from '@876/projects/contracts'
 
 import { request } from './request'
 
@@ -91,6 +92,30 @@ export const discussionsClient = {
 }
 
 export const wikiClient = {
+  summaries(
+    projectId: string,
+    query: {
+      issueId?: string
+      implementationRunId?: string
+      startingAfter?: string
+      limit?: number
+    },
+    signal?: AbortSignal
+  ) {
+    const search = new URLSearchParams()
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) search.set(key, String(value))
+    return request<WikiPageSummaryList>(
+      `/api/projects/${encodeURIComponent(projectId)}/wiki/-/summaries?${search}`,
+      { signal }
+    )
+  },
+  retrieve(projectId: string, pageRef: string, signal?: AbortSignal) {
+    return request<WikiPage>(
+      `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
+      { signal }
+    )
+  },
   create(
     projectId: string,
     params: {

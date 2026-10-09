@@ -95,6 +95,7 @@ model WikiPage {
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
   @@index([tenantId, issueId, kind, implementationPlanStatus])
+  @@index([tenantId, projectId, implementationRunId, updatedAt, id], map: "projects_wiki_pages_run_summary_idx")
   @@map("projects_wiki_pages")
 }
 

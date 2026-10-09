@@ -23,6 +23,7 @@ export function IssuePageComponentComposition({
   canEdit,
   canToggleVisibility,
   canViewDelivery,
+  canViewDocs = false,
   issueRef,
   section,
 }: {
@@ -31,6 +32,7 @@ export function IssuePageComponentComposition({
   canEdit: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
+  canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
 }) {
@@ -44,6 +46,7 @@ export function IssuePageComponentComposition({
             canEdit={canEdit}
             canToggleVisibility={canToggleVisibility}
             canViewDelivery={canViewDelivery}
+            canViewDocs={canViewDocs}
             issueRef={issueRef}
             section={section}
           />

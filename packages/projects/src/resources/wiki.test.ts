@@ -7,6 +7,7 @@ import { buildRuntime } from '../runtime'
 import {
   deletedSchema,
   wikiPageListSchema,
+  wikiPageSummaryListSchema,
   wikiPageSchema,
   wikiRevisionListSchema,
   wikiRevisionSchema,
@@ -16,7 +17,9 @@ import { createWikiResource } from './wiki'
 import { testCredential } from '../test-credential'
 
 describe('wiki resource', () => {
-  const resource = createWikiResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createWikiResource(
+    buildRuntime({ credential: testCredential().credential })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -32,6 +35,25 @@ describe('wiki resource', () => {
         signal: undefined,
       },
       wikiPageListSchema
+    )
+  })
+
+  it('reads bounded metadata for the selected canonical run', async () => {
+    const controller = new AbortController()
+    await resource.summaries('org_1', 'prj_1', {
+      implementationRunId: 'imprun_1',
+      issueId: 'iss_1',
+      limit: 30,
+      signal: controller.signal,
+    })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki/-/summaries?limit=30&issueId=iss_1&implementationRunId=imprun_1',
+        signal: controller.signal,
+      },
+      wikiPageSummaryListSchema
     )
   })
 

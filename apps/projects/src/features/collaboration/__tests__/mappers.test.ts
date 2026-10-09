@@ -139,6 +139,8 @@ describe('mapWikiPage', () => {
       tenantId: 'tnt_1',
       projectId: 'prj_1',
       slug: 'kickoff',
+      authorUserId: null,
+      authorExecutionId: null,
       title: 'Kickoff',
       body: 'Body',
       parentPageId: null,

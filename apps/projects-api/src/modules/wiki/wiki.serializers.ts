@@ -49,6 +49,8 @@ export type SerializedWikiPage = {
   implementationPlanSourceRef: string | null
   implementationPlanSummary: string | null
   revisionCount: number
+  authorUserId: string | null
+  authorExecutionId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -70,11 +72,12 @@ export type SerializedWikiTombstone = {
   deleted: true
 }
 
-export function serializeWikiPage(
-  row: WikiPageRow,
-  body: string,
-  revisionCount: number
-): SerializedWikiPage {
+export function serializeWikiPageSummary(
+  row: WikiPageRow
+): Omit<
+  SerializedWikiPage,
+  'body' | 'revisionCount' | 'authorUserId' | 'authorExecutionId'
+> {
   return {
     object: 'projects.wiki-page',
     id: row.id,
@@ -82,7 +85,6 @@ export function serializeWikiPage(
     projectId: row.projectId,
     slug: row.slug,
     title: row.title,
-    body,
     parentPageId: row.parentPageId,
     issueId: row.issueId,
     implementationRunId: row.implementationRunId,
@@ -90,9 +92,22 @@ export function serializeWikiPage(
     implementationPlanStatus: row.implementationPlanStatus,
     implementationPlanSourceRef: row.implementationPlanSourceRef,
     implementationPlanSummary: row.implementationPlanSummary,
-    revisionCount,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
+  }
+}
+export function serializeWikiPage(
+  row: WikiPageRow,
+  body: string,
+  revisionCount: number,
+  author: WikiRevisionRow | null = null
+): SerializedWikiPage {
+  return {
+    ...serializeWikiPageSummary(row),
+    body,
+    revisionCount,
+    authorUserId: author?.authorUserId ?? null,
+    authorExecutionId: author?.authorExecutionId ?? null,
   }
 }
 

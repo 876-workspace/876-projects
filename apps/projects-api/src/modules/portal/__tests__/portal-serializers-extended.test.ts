@@ -262,6 +262,8 @@ describe('portal wiki serializer hardening', () => {
       implementationPlanSourceRef: null,
       implementationPlanSummary: null,
       revisionCount: 12,
+      authorUserId: null,
+      authorExecutionId: null,
       createdAt: 1787767200,
       updatedAt: 1787767300,
     })

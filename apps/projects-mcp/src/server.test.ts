@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 104 tools', async () => {
+  it('builds server with instructions and registers all 107 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(104)
+    expect(toolsRes.tools.length).toBe(107)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
       'acceptance_criteria_create',
       'acceptance_criteria_delete',
@@ -133,7 +133,10 @@ describe('server', () => {
       'time_summary',
       'verification_check_create',
       'verification_check_update',
+      'wiki_page_create',
       'wiki_page_get',
+      'wiki_page_update',
+      'wiki_pages_list',
       'work_item_types_list',
       'workflow_states_list',
       'workspace_get',
@@ -191,6 +194,7 @@ describe('server', () => {
       'custom_record_get',
       'activity_list',
       'wiki_page_get',
+      'wiki_pages_list',
       'repositories_list',
       'repositories_get',
       'implementation_runs_list',
@@ -225,6 +229,7 @@ describe('server', () => {
     }
 
     const creationTools = [
+      'wiki_page_create',
       'project_create',
       'issue_create',
       'issue_comment',
@@ -321,8 +326,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(104)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(104)
+    expect(toolsRes.tools.length).toBe(107)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(107)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   activeDeliveryWorkSchema,
   agentExecutionReportSchema,
   compactImplementationContextSchema,
+  compactImplementationContextOutputSchema,
   implementationPlanSchema,
   implementationRunSchema,
   implementationStepSchema,
 } from './contracts'
 
 describe('development execution compatibility', () => {
+  it('advertises normalized compact context as an MCP output JSON Schema', () => {
+    const schema = z.toJSONSchema(compactImplementationContextOutputSchema, {
+      io: 'output',
+    })
+    expect(schema.required).toContain('steps')
+    expect(schema.required).toContain('phases')
+    expect(schema.properties).toHaveProperty('projectPhase')
+  })
   it('normalizes legacy compact phases to canonical steps and keeps the deprecated alias', () => {
     const legacyStep = {
       id: 'impstp_1',

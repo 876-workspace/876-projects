@@ -8,6 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 
 export const metadata: Metadata = { title: 'Delivery run' }
 
@@ -18,7 +19,10 @@ export default async function DeliveryRunPage({
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
 }) {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+  })
   const { orgId } = await requireProjectsContext()
   const query = await searchParams
   const returnHref = query.issueRef
@@ -39,6 +43,10 @@ export default async function DeliveryRunPage({
       >
         <RunDetailData
           orgId={orgId}
+          canViewDocs={
+            canAccessModule(access, 'projects') &&
+            canAccess(access, 'projects.view')
+          }
           params={params}
           searchParams={Promise.resolve(query)}
         />

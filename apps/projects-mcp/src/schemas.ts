@@ -34,12 +34,17 @@ import {
   workflowStateKeySchema,
   workflowStateSchema,
   workItemTypeSchema,
+  wikiPageSummaryListSchema,
 } from '@876/projects/contracts'
-import { activityItemSchema, wikiPageSchema } from '@876/projects'
+import {
+  activityItemSchema,
+  wikiPageSchema,
+  wikiPageKindSchema,
+} from '@876/projects'
 import {
   acceptanceCriterionSchema as acceptanceCriterionPayloadSchema,
   agentExecutionReportSchema as agentExecutionReportPayloadSchema,
-  compactImplementationContextSchema as compactImplementationContextPayloadSchema,
+  compactImplementationContextOutputSchema as compactImplementationContextPayloadSchema,
   developmentTrackingPolicySchema as developmentTrackingPolicyPayloadSchema,
   agentExecutionReportSummarySchema as agentExecutionReportSummaryPayloadSchema,
   agentExecutionSchema as agentExecutionPayloadSchema,
@@ -1079,6 +1084,149 @@ export const wikiPageGetSchema = z
       .describe('Wiki page slug or ID whose details to retrieve.'),
   })
   .strict()
+
+export const wikiPageCreateSchema = z
+  .strictObject({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID owning this Wiki page.'),
+    title: z.string().trim().min(1).max(300).describe('Document title.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .describe('Document Markdown body.'),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(200)
+      .optional()
+      .describe('Unique document slug; generated from title when omitted.'),
+    parentPageId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Parent Wiki page ID.'),
+    issueId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Issue ID associated with this document.'),
+    implementationRunId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Canonical Delivery run ID associated with this document.'),
+    kind: wikiPageKindSchema
+      .nullable()
+      .optional()
+      .describe('Canonical Wiki document kind.'),
+    authorExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Execution that authored this revision; validated against tenant and run.'
+      ),
+    authorUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Human author user ID; mutually exclusive with execution author.'
+      ),
+  })
+  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
+    message: 'Choose one revision author.',
+  })
+export const wikiPagesListSchema = z.strictObject({
+  projectId: z
+    .string()
+    .trim()
+    .min(1)
+    .describe('Project ID or key owning the documentation.'),
+  issueId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Filter by linked Issue ID.'),
+  implementationRunId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Filter by linked Issue-scoped Run ID.'),
+  startingAfter: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Last Wiki page ID from the previous result.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Maximum metadata summaries; defaults to 25.'),
+})
+export const wikiPagesListOutputSchema = z.object({
+  pages: wikiPageSummaryListSchema,
+})
+export const wikiPageUpdateSchema = z
+  .strictObject({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID owning this Wiki page.'),
+    page: z.string().trim().min(1).describe('Wiki page ID or slug to update.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe('Replacement document title.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('Replacement Markdown body.'),
+    authorExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Execution that authored this revision; validated against tenant and run.'
+      ),
+    authorUserId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Human author user ID; mutually exclusive with execution author.'
+      ),
+  })
+  .refine((body) => !!body.title || !!body.body, {
+    message: 'Provide document content.',
+  })
+  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
+    message: 'Choose one revision author.',
+  })
 
 export const timeEntryCreateSchema = z
   .object({

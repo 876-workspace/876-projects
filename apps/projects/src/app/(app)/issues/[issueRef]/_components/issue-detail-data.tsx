@@ -1,4 +1,5 @@
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
+import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import {
   IssueActivityPanel,
   IssueDetailBody,
@@ -45,6 +46,7 @@ export async function IssueDetailData({
   canEdit,
   canToggleVisibility,
   canViewDelivery,
+  canViewDocs = false,
   issueRef,
   section,
 }: {
@@ -53,6 +55,7 @@ export async function IssueDetailData({
   canEdit: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
+  canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
 }) {
@@ -294,6 +297,21 @@ export async function IssueDetailData({
                   </Suspense>
                 }
               />
+              {canViewDocs ? (
+                <Suspense
+                  fallback={
+                    <p role="status" className="text-muted-foreground text-sm">
+                      Loading documents…
+                    </p>
+                  }
+                >
+                  <LinkedDocumentsData
+                    orgId={orgId}
+                    projectId={issue.projectId}
+                    issueId={issue.id}
+                  />
+                </Suspense>
+              ) : null}
             </>
           ) : null}
           {section === 'delivery' && canViewDelivery ? (

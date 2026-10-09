@@ -119,6 +119,9 @@ import {
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
   wikiPageGetSchema,
+  wikiPageCreateSchema,
+  wikiPagesListSchema,
+  wikiPageUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
@@ -1716,6 +1719,64 @@ export async function handleActivityList(
   })
 }
 
+export async function handleWikiPageCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = wikiPageCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { projectId, ...input } = parsed.data
+  const result = await client.wiki.create(
+    config.organizationId,
+    projectId,
+    input
+  )
+  if (result.error) return toolError(result.error)
+  return toolSuccess(formatWikiPage(result.data), { page: result.data })
+}
+export async function handleWikiPagesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = wikiPagesListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { projectId, ...query } = parsed.data
+  const result = await client.wiki.summaries(
+    config.organizationId,
+    projectId,
+    query
+  )
+  if (result.error) return toolError(result.error)
+  const text = result.data.data
+    .map((page) => `${page.id} — ${page.title} (${page.kind ?? 'document'})`)
+    .join('\n')
+  return toolSuccess(
+    `${text || 'No linked documents.'}${result.data.has_more ? '\nMore documents available; continue with startingAfter.' : ''}`,
+    { pages: result.data }
+  )
+}
+export async function handleWikiPageUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = wikiPageUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { projectId, page, ...input } = parsed.data
+  const result = await client.wiki.update(
+    config.organizationId,
+    projectId,
+    page,
+    input
+  )
+  if (result.error) return toolError(result.error)
+  return toolSuccess(formatWikiPage(result.data), { page: result.data })
+}
+
 export async function handleWikiPageGet(
   client: ProjectsOperatorClient,
   config: Config,
@@ -2122,7 +2183,9 @@ export async function handleDevelopmentContextCompact(
     `${context.issue.identifier}: ${context.issue.title}`,
     `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
     ...(context.projectPhase
-      ? [`Project Phase: ${context.projectPhase.key} — ${context.projectPhase.name}`]
+      ? [
+          `Project Phase: ${context.projectPhase.key} — ${context.projectPhase.name}`,
+        ]
       : []),
     ...(currentStep
       ? [

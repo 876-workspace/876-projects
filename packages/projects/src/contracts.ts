@@ -1,7 +1,5 @@
 export * from './types/external-work-item'
 export * from './types/execution-metadata'
-export { wikiPageSchema, wikiRevisionSchema } from './types'
-export type { WikiPage, WikiRevision } from './types'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
 export {
@@ -615,3 +613,16 @@ export type {
   ReportOutcome,
   ReasoningEffort,
 } from './delivery-enums'
+export {
+  wikiPageSchema,
+  wikiPageSummarySchema,
+  wikiPageSummaryListSchema,
+  wikiRevisionSchema,
+  wikiPageKindSchema,
+} from './types'
+export type {
+  WikiPage,
+  WikiPageSummary,
+  WikiPageSummaryList,
+  WikiRevision,
+} from './types'

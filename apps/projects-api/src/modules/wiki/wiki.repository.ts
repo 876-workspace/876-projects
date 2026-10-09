@@ -6,6 +6,8 @@ export async function listPages(
   projectId: string,
   options: {
     limit: number
+    issueId?: string
+    implementationRunId?: string
     startingAfter?: string
     parentPageId?: string | null
   }
@@ -15,6 +17,10 @@ export async function listPages(
       tenantId,
       projectId,
       deletedAt: null,
+      ...(options.issueId ? { issueId: options.issueId } : {}),
+      ...(options.implementationRunId
+        ? { implementationRunId: options.implementationRunId }
+        : {}),
       ...(options.parentPageId !== undefined
         ? { parentPageId: options.parentPageId }
         : {}),
@@ -22,7 +28,7 @@ export async function listPages(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: { updatedAt: 'desc' },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
   })
   return rows as WikiPageRow[]
 }
