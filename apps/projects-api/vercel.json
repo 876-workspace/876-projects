@@ -8,6 +8,10 @@
     {
       "path": "/internal/github/webhooks/process",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/internal/agent-artifact-retention",
+      "schedule": "0 8 * * *"
     }
   ],
   "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs @876/projects-api"

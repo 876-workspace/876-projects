@@ -14,6 +14,10 @@ import { createCapturesRouter } from '../modules/captures/captures.routes.js'
 import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
 import { createDeliveryRouter } from '../modules/delivery/delivery.routes.js'
 import { createHarnessSessionRouter } from '../modules/harness-sessions/index.js'
+import {
+  createAgentCaptureInternalRouter,
+  createAgentCaptureRouter,
+} from '../modules/agent-capture/index.js'
 import { createAiCatalogRouter } from '../modules/ai-catalog/index.js'
 import { createImplementationTaskRouter } from '../modules/implementation-tasks/index.js'
 import { createAutomationRouter } from '../modules/automation/automation.routes.js'
@@ -73,6 +77,7 @@ export function buildRoutes() {
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
   router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
+  router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())
   router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
   router.use(
     '/v1/organizations/:organizationId',
@@ -128,6 +133,7 @@ export function buildRoutes() {
   router.use('/internal', createIntegrationInternalRouter())
   router.use('/internal', createWebhooksInternalRouter())
   router.use('/internal', createMetricsInternalRouter())
+  router.use('/internal', createAgentCaptureInternalRouter())
   router.use('/v1/integration', createIntegrationRouter())
   router.use(
     '/v1/organizations/:organizationId/import-jobs',

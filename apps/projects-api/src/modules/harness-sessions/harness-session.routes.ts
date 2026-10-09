@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireCaptureWrite } from '../agent-capture/agent-capture.auth.js'
 import * as controller from './harness-session.controller.js'
 
 export function createHarnessSessionRouter(): Router {
@@ -20,6 +21,17 @@ export function createHarnessSessionRouter(): Router {
     '/delivery/harness-sessions/:sessionId/complete',
     requireInternalKey,
     controller.completeSession
+  )
+
+  router.post(
+    '/delivery/agent-artifacts/sessions',
+    requireCaptureWrite,
+    controller.createCaptureSession
+  )
+  router.post(
+    '/delivery/agent-artifacts/sessions/:sessionId/complete',
+    requireCaptureWrite,
+    controller.completeCaptureSession
   )
 
   return router

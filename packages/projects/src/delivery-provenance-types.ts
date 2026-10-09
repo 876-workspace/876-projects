@@ -186,6 +186,7 @@ export const DELIVERY_EVENT_TYPES = [
   'task.created',
   'task.status-changed',
   'tasks.synced',
+  'archive.accessed',
 ] as const
 export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
 export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>
