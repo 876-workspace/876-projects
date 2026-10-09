@@ -140,13 +140,13 @@ from folder names indefinitely. Keep mappings specific because a package path
 can belong to its product Project rather than a shared SDK Project. For the 876
 monorepo, the conservative starting recommendations are:
 
-| Repository path | Project | Software Entity guidance |
-| --- | --- | --- |
-| `apps/projects/**`, `apps/projects-api/**`, `packages/projects-ui/**` | 876 Projects (`PROJ`) | Projects app, API, and UI entities as appropriate |
-| `apps/projects-mcp/**` | 876 Projects MCP (`PMCP`) | MCP server, tools, instructions, and integrations |
-| `packages/core/**`, `packages/client/**`, `packages/projects/**` | 876 SDKs (`SDK`) | `@876/core`, `@876/client`, `@876/projects` |
-| `packages/time/**` | 876 SDKs (`SDK`), once confirmed shared | `@876/time` |
-| product-specific packages such as `packages/events/**` | Owning product Project | Product contract/client entity; link to SDKs when useful |
+| Repository path                                                       | Project                                 | Software Entity guidance                                 |
+| --------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------- |
+| `apps/projects/**`, `apps/projects-api/**`, `packages/projects-ui/**` | 876 Projects (`PROJ`)                   | Projects app, API, and UI entities as appropriate        |
+| `apps/projects-mcp/**`                                                | 876 Projects MCP (`PMCP`)               | MCP server, tools, instructions, and integrations        |
+| `packages/core/**`, `packages/client/**`, `packages/projects/**`      | 876 SDKs (`SDK`)                        | `@876/core`, `@876/client`, `@876/projects`              |
+| `packages/time/**`                                                    | 876 SDKs (`SDK`), once confirmed shared | `@876/time`                                              |
+| product-specific packages such as `packages/events/**`                | Owning product Project                  | Product contract/client entity; link to SDKs when useful |
 
 These are proposed mappings until confirmed in the workspace. Do not bulk move
 historical Issues when introducing Projects. Route new work to the correct
@@ -288,6 +288,12 @@ touch presence outside the LLM turn, and stale presence is allowed to expire.
 `Live now` requires fresh execution/session evidence; a nonterminal Run alone
 never proves that an agent is executing. Presence expiry never rewrites
 historical Run or Execution status.
+
+For local CLI delegates, an installed `876-projects-presence` wrapper can keep
+their existing harness session fresh while the actual child process runs. Pass
+the registered session and execution IDs (and known Run/Project IDs); the
+wrapper validates the links and never creates replacement delivery records.
+Tracking failure remains non-blocking.
 
 ### Keeping Projects live without wasting model usage
 
@@ -452,3 +458,41 @@ The formal domain standard is available at `@876/projects/formal-issue`.
 The Projects MCP tool catalog includes the GitHub publication and relationship
 tools described above; use those tools instead of bypassing Projects policy with
 raw GitHub API calls.
+
+## Interpret requests into visible work
+
+Before editing, translate the request into the existing work model with bounded
+lookups. Resolve the owning Project from known context or one focused search;
+search `issues_list` with `project`, `q`, and a small `limit`. Reuse matches and
+retain IDs for the session. Create only missing deliverables; do not repeatedly
+load all Projects or Issue bodies.
+
+A substantial feature/improvement spanning independently deliverable changes
+warrants one outcome-oriented Project Phase: describe what becomes possible and
+its exit criteria, search `phases_list` once, then reuse or `phase_create`. Assign
+contributing Issues with `milestoneId`. An Epic groups Issue hierarchy and can
+coexist with that Phase. Split Issues by independently verifiable outcomes, not
+files or tool calls. Create sub-issues for genuinely subordinate work and
+normalized dependencies for actual blockers. Create a Cycle only when the user
+or existing schedule supplies a real time box. Loose ideas stay Captures/Plans.
+No extra approval is needed to structure work already authorized by the user.
+
+Before implementation, create/resume the Issue Run and transition it through
+`planning` → `ready` → `implementing`; register the execution and explicitly
+transition `queued` → `running` with its actual start time. Attach the harness
+session and current Step. A proposed Run and queued execution do not represent
+active work. Record all genuinely active workers; planned Issues need no fake
+executions. Verify one bounded active-work read after registration so the real
+Project/Phase/Issue/Run lineage is visible in Builder.
+
+Presence is fresh harness/execution evidence. Harness adapters refresh it outside
+the model turn while work is active and stop on exit/completion. Tracking writes
+refresh the linked session; neither an open Run nor an idle MCP server proves
+that work is happening. Do not send model heartbeat spam or extend presence to
+hide stale agents. On handoff/end, submit a Report and transition the execution
+truthfully. Tracking outages never gate normal coding; continue and reconcile.
+
+Planning presentation follows explicit user instructions, repository/harness/
+organization rules, project conventions, linked Plans/docs, optional Projects
+presentation guidance, then fallback defaults. `planning_capabilities_get`
+reports implemented capabilities without prescribing how an agent should plan.
