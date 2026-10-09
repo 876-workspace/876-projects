@@ -143,6 +143,31 @@ describe('shared Delivery presentation', () => {
       })
     )
     expect(result.model.name).toBe('GPT-6 Sol')
+    expect(
+      resolveExecutionAttribution(
+        execution('variant', {
+          modelKey: 'gpt-6-luna',
+          rawModelIdentifier: 'GPT-6.1 Luna',
+          reasoningEffort: 'medium',
+          rawReasoningEffort: 'low',
+        })
+      )
+    ).toMatchObject({
+      model: { name: 'GPT-6.1 Luna' },
+      reasoningEffort: 'low',
+    })
+    expect(
+      resolveExecutionAttribution(
+        execution('catalog-variant', {
+          modelKey: 'gpt-6-luna',
+          rawModelIdentifier: 'GPT-6',
+          reasoningEffort: 'low',
+        })
+      )
+    ).toMatchObject({
+      model: { name: 'GPT-6 Luna' },
+      reasoningEffort: 'low',
+    })
     expect(result.model.providerKey).toBe('historical')
     expect(result.harness.name).toBe('Codex CLI')
     expect(result.route.gatewayProviderKey).toBe('openrouter')

@@ -17,7 +17,15 @@ export function resolveExecutionAttribution(
     | 'routeKey'
     | 'role'
   > &
-    Partial<Pick<AgentExecution, 'gatewayProviderKey' | 'rawProfile'>>
+    Partial<
+      Pick<
+        AgentExecution,
+        | 'gatewayProviderKey'
+        | 'rawProfile'
+        | 'reasoningEffort'
+        | 'rawReasoningEffort'
+      >
+    >
 ): ExecutionAttributionDisplay {
   const model = execution.modelKey
     ? findDeliveryModel(execution.modelKey)
@@ -28,14 +36,25 @@ export function resolveExecutionAttribution(
   const route = execution.routeKey
     ? findDeliveryRoute(execution.routeKey)
     : undefined
+  const rawModelIdentifier = execution.rawModelIdentifier?.trim()
+  const catalogName = model?.name
+  const rawIsBroaderThanCatalog =
+    rawModelIdentifier &&
+    catalogName &&
+    catalogName
+      .toLocaleLowerCase()
+      .startsWith(`${rawModelIdentifier.toLocaleLowerCase()} `)
+
   return {
     model: {
       key: execution.modelKey,
       name:
-        model?.name ??
-        execution.rawModelIdentifier ??
-        execution.modelKey ??
-        'Unknown model',
+        rawModelIdentifier && !rawIsBroaderThanCatalog
+          ? rawModelIdentifier
+          : (catalogName ??
+            rawModelIdentifier ??
+            execution.modelKey ??
+            'Unknown model'),
       iconKey: model ? resolveDeliveryModelIconKey(model) : undefined,
       providerKey: execution.modelProviderKey ?? model?.providerKey ?? null,
     },
@@ -51,5 +70,7 @@ export function resolveExecutionAttribution(
         execution.gatewayProviderKey ?? route?.gatewayProviderKey ?? null,
     },
     role: execution.role,
+    reasoningEffort:
+      execution.rawReasoningEffort?.trim() || execution.reasoningEffort || null,
   }
 }

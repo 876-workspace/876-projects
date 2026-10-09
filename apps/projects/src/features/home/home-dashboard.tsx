@@ -3,10 +3,6 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import type { Result } from '@876/projects'
-import {
-  findDeliveryHarness,
-  findDeliveryModel,
-} from '@876/projects/delivery-catalog'
 import type {
   ActiveDeliveryWork,
   ActiveDeliveryWorkList,
@@ -28,6 +24,7 @@ import {
 import { AppError } from '@876/ui/app-error'
 import { cn } from '@876/core/utils'
 import { AiMark } from '@/features/delivery/components/ai-mark'
+import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 import { deliveryClient } from '@/lib/client/delivery'
 import {
@@ -193,14 +190,11 @@ function AgentIdentity({
   primary?: boolean
 }) {
   if (!execution) return null
-  const harness = execution.harnessKey
-    ? findDeliveryHarness(execution.harnessKey)
+  const attribution = resolveExecutionAttribution(execution)
+  const { harness, model } = attribution
+  const reasoningEffort = attribution.reasoningEffort
+    ? `${attribution.reasoningEffort[0]?.toLocaleUpperCase()}${attribution.reasoningEffort.slice(1)}`
     : null
-  const harnessName = harness?.name ?? execution.harnessKey ?? 'Unknown harness'
-  const model = execution.modelKey ? findDeliveryModel(execution.modelKey) : null
-  const modelName =
-    model?.name ?? execution.rawModelIdentifier ?? execution.modelKey ?? null
-  const role = execution.role[0].toUpperCase() + execution.role.slice(1)
   const live =
     execution.status === 'running' &&
     execution.presence?.state === 'live' &&
@@ -216,12 +210,14 @@ function AgentIdentity({
           live ? 'bg-emerald-500' : execution.status === 'queued' ? 'bg-sky-500' : 'bg-muted-foreground/60'
         )}
       />
-      <AiMark iconKey={harness?.iconKey} name={harnessName} className="size-4" />
-      <span className="min-w-0 truncate text-sm font-medium" title={harnessName}>
-        {harnessName}
+      <AiMark iconKey={harness.iconKey} name={harness.name} className="size-4" />
+      <span className="min-w-0 truncate text-sm font-medium" title={harness.name}>
+        {harness.name}
       </span>
       <span className="text-muted-foreground min-w-0 truncate text-xs">
-        {modelName ? `${modelName} · ` : ''}{primary ? 'Orchestrator' : role} · {stateLabel}
+        {model.name} {reasoningEffort ? `· ${reasoningEffort} ` : ''}·{' '}
+        {primary ? 'Orchestrator' : attribution.role.replace(/-/g, ' ')} ·{' '}
+        {stateLabel}
       </span>
       <ActivityAge at={execution.lastActivityAt} now={now} />
     </div>
