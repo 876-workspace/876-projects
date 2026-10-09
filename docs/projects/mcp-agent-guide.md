@@ -14,9 +14,28 @@ For implementation work, keep the issue as the durable unit of work and the run 
 4. Use `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history` for the durable issue plan. A run may pin a plan page and revision; that reference does not make the plan run-owned. The plan body remains backed by the existing Wiki revision history.
 5. Keep work breakdown concepts distinct: Project Phases and Task Lists are planning; Implementation Steps are run-local execution stages; Implementation Tasks are durable Issue work; task attempts record progress on a particular Run.
 6. For native todo synchronization, check that `nativeTaskSync` is enabled in the project policy. Pass the harness session/key and native list identity. Supplied revisions must increase; older/conflicting revisions are rejected. Without source revisions, the server orders snapshots by commit and allocates revisions. Unchanged snapshots are idempotent. Set `authoritative: true` only for a complete list snapshot. Omission marks its link stale and can cancel the current attempt; canonical cancellation requires sole harness ownership without another active source/run. Projects/manual tasks remain under Projects ownership. Native identity links remain stored so a task can reappear without duplicating its Projects record.
-7. Record delegated workers as child executions with parent lineage and actor attribution. Submit reports and verification evidence through Projects. The protocol does not capture transcript bodies or remotely control harnesses.
+7. Record delegated workers as child executions with parent lineage and actor attribution. Submit reports and verification evidence through Projects. Harness transcript and trace archival is handled out of band by the policy-controlled capture integration, not by model-driven MCP calls.
 
 Existing Delivery run, step, brief, report, verification, event, and activity clients remain supported. Extend those resources rather than creating a parallel history. Project policy is filled from defaults on first read and controls opt-in behaviors such as native task sync.
+
+## Transcript and trace archive
+
+Transcript and trace capture is policy-controlled runtime archival for human
+inspection. The harness integration reads transcript paths and lifecycle
+metadata outside the language-model context and stores artifacts through the
+Projects/Storage boundary.
+
+Do not read, summarize, search, or retrieve archived transcript or trace bodies
+during normal implementation, review, or resume. Use Projects Plans, Reports,
+Verification, Decisions, Development Links, and compact implementation context
+as the normal agent handoff surface. Archived transcripts and traces are not
+part of normal MCP agent context. MCP may return capture status when relevant,
+but does not expose body, excerpts, or raw trace events.
+
+Human reviewers inspect archived artifacts through the Projects UI, where
+content loads lazily and access is permission-checked. A future human-initiated
+Remote Session Resume or Import feature is a separate capability; a resume
+runtime restores or converts artifacts outside model-driven MCP calls.
 
 ## 876 Projects work model
 
@@ -34,6 +53,105 @@ Use these meanings when selecting Projects tools and recording work:
 - **Brief** — bounded instruction for delegated work or another bounded execution.
 - **Execution Report** — durable report from one AgentExecution; reports may be partial or final.
 - **Verification** — structured evidence that required checks passed, failed, were skipped, or remain pending.
+
+## Project boundary discovery
+
+A repository boundary is not automatically a Project boundary, and a package or
+folder is not automatically a Project. A Project represents a body of work
+that benefits from independent planning, ownership, delivery tracking,
+lifecycle, and documentation. Choose the Project based on the independently
+managed product or platform being changed, not merely the repository or path.
+
+Consider a separate Project when several of these apply:
+
+- it has an independent roadmap or backlog;
+- it has a release or version lifecycle of its own;
+- it has independent ownership or operational responsibility;
+- other applications or services consume it;
+- it exposes a user or developer-facing API;
+- breaking changes require coordinated consumer migrations;
+- it can be deployed or released independently;
+- it needs substantial standalone documentation;
+- it has distinct reliability or security concerns;
+- its work recurs across initiatives, or people ask for its status separately.
+
+Applications, products, shared services, SDK platforms, MCP servers, CLIs,
+developer tools, shared APIs and protocols, integration platforms, design
+systems, infrastructure products, worker platforms, and independently
+released mobile clients are common candidates. These are candidates, not
+automatic Project creation rules. Small packages, modules, components, routes,
+schemas, and test utilities normally remain Software Entities under an owning
+Project. Several strong signals justify suggesting or reusing a Project; the
+signals are guidance, not a fixed score.
+
+Before creating a Project, search existing Projects and reuse one that already
+represents the independently managed boundary. If no such Project exists,
+create or suggest one only when the user asked to organize/discover Projects
+or workspace policy permits automatic discovery. Otherwise, use the existing
+owning Project and record the code surface as a Software Entity. Do not silently
+create Projects because a package or directory was noticed.
+
+When one request changes multiple Projects, create or reuse Issues in each
+Project that owns changed work and connect the Issues with normalized
+dependencies. Keep one coherent Issue per Project-level change; do not force all
+work into the initiating Project or duplicate the same implementation Issue.
+For V1 cross-Project initiatives, use a primary parent Epic, related Issues,
+dependencies, and shared Software Entity relationships rather than introducing
+a Program object by default.
+
+## SDK and versioned platform discovery
+
+An internal or public SDK, library, CLI, API, MCP server, or shared protocol is
+a Project candidate when it has independent planning or releases, multiple
+consumers, compatibility/migration concerns, separate ownership, or substantial
+recurring work. An SDK package alone does not require a Project. A shared SDK
+Project can own multiple package Software Entities; split one package into its
+own Project only when its roadmap, ownership, consumers, or compatibility
+policy become independently managed.
+
+When discovering a versioned software surface:
+
+1. Search for an existing Project and Software Entity.
+2. Record package or service identity, repository path, language/runtime,
+   registry or deployment target, entrypoints, visibility, stability, version
+   scheme, and compatibility policy when known.
+3. Record known consumer relationships such as `USES`, `CONSUMES`, or
+   `DEPENDS_ON`.
+4. Link Issues to the relevant Software Entity and create cross-Project
+   dependencies when consumer work is required.
+5. Do not duplicate the package as an unrelated entity when its Project is
+   created: the Project is the planning boundary; the Software Entity describes
+   the actual package or capability.
+
+Version schemes need not be semantic versions. The Software Catalog should
+eventually represent releases, channels, lifecycle status, release dates,
+deprecation/end-of-support dates, and release-note links. Until structured
+release metadata exists, record version, stability, visibility, compatibility,
+and migration details in the Software Entity or Issue documentation. For work
+on a versioned entity, reconcile whether public APIs/contracts changed, whether
+the change is compatible, whether consumers need migration, and whether release
+notes or deprecation guidance need updating. These checks do not apply to
+ordinary product code without a versioned target.
+
+## Repository ownership mappings
+
+Use confirmed repository/path mappings when available; do not infer ownership
+from folder names indefinitely. Keep mappings specific because a package path
+can belong to its product Project rather than a shared SDK Project. For the 876
+monorepo, the conservative starting recommendations are:
+
+| Repository path | Project | Software Entity guidance |
+| --- | --- | --- |
+| `apps/projects/**`, `apps/projects-api/**`, `packages/projects-ui/**` | 876 Projects (`PROJ`) | Projects app, API, and UI entities as appropriate |
+| `apps/projects-mcp/**` | 876 Projects MCP (`PMCP`) | MCP server, tools, instructions, and integrations |
+| `packages/core/**`, `packages/client/**`, `packages/projects/**` | 876 SDKs (`SDK`) | `@876/core`, `@876/client`, `@876/projects` |
+| `packages/time/**` | 876 SDKs (`SDK`), once confirmed shared | `@876/time` |
+| product-specific packages such as `packages/events/**` | Owning product Project | Product contract/client entity; link to SDKs when useful |
+
+These are proposed mappings until confirmed in the workspace. Do not bulk move
+historical Issues when introducing Projects. Route new work to the correct
+Project, review open work selectively, and leave completed history in place
+unless migration is requested.
 
 For a concrete change, search and reuse same-scope work or create one Issue. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities when the work changes lasting application concepts. If implementation starts, create/resume a session and Issue-scoped Run, set the real execution topology, and register the executing AgentExecution before editing. Use Implementation Steps for real run stages; do not call them phases.
 

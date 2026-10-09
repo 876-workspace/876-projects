@@ -22,12 +22,80 @@ Set these variables in `apps/projects-mcp/.env` or in the MCP client definition:
 | Variable                   | Required | Purpose                                                                                                                       |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
-| `PROJECTS_INTERNAL_KEY`    | Yes      | Operator secret sent in the `x-internal-key` header.                                                                          |
+| `API_876_SECRET_KEY`       | Yes      | Service key used to mint the Projects and Time audience tokens.                                                                |
+| `API_URL`                  | Yes      | Core API origin used to exchange service keys for audience tokens.                                                              |
 | `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
 | `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
 | `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
 
 Startup fails with exit code 1 if any required variable is missing. The target organization must already have a provisioned tenant (`POST /v1/tenants/ensure`).
+
+## Out-of-band transcript and trace capture
+
+Capture is a separate executable. It reads hook JSON from stdin, reads any
+transcript file directly from the harness runtime, redacts locally, and uploads
+through Projects and Storage. The transcript body is never printed or sent
+through a model-facing MCP tool. Customer projects remain disabled until their
+Project development policy explicitly enables capture.
+
+Build the package and make `876-projects-capture` available on the harness
+process `PATH`:
+
+```bash
+pnpm --filter @876/projects-mcp build
+```
+
+Set these variables in the harness process environment, not in hook output or
+repository settings:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `PROJECTS_CAPTURE_TOKEN` | Yes | Dedicated platform-bound service key granted only `projects.capture.write`. Do not reuse `API_876_SECRET_KEY`. |
+| `API_URL` | Yes | Core token-exchange API origin. |
+| `PROJECTS_API_URL` | No | Projects API origin; defaults to production. |
+| `PROJECTS_ORGANIZATION_ID` | Yes | Organization that owns the Project. |
+| `PROJECTS_PROJECT_ID` | Yes | Project whose capture policy governs this harness session. |
+| `PROJECTS_RUN_ID` | No | Active Implementation Run, when known. |
+| `PROJECTS_EXECUTION_ID` | No | Active AgentExecution, when known. |
+| `PROJECTS_DEFAULT_USER_ID` | No | User recorded on a newly registered HarnessSession. |
+| `PROJECTS_HARNESS_VERSION` | No | Harness version stored with the session metadata. |
+| `PROJECTS_CAPTURE_STATE_DIR` | No | Writable state directory; defaults to `~/.876/runtime/capture`. |
+
+The scope permits capture-session registration, policy lookup, and artifact
+capture/finalization. It does not grant Issue edits. Storage upload is mediated
+by Projects using a short-lived signed upload target.
+
+Copy the matching example from [`templates/hooks`](./templates/hooks) into the
+harness's hook configuration, merging it with existing settings. The examples
+use the `876-projects-capture` executable and only enable local capture work;
+the Project policy remains authoritative:
+
+- Claude Code: `templates/hooks/claude-code/settings.example.json`
+- Codex: `templates/hooks/codex/hooks.example.json`
+- Cursor: `templates/hooks/cursor/hooks.example.json`
+
+The executable supports:
+
+```text
+876-projects-capture hook <claude-code|codex-cli|cursor>
+876-projects-capture flush
+876-projects-capture recover
+```
+
+`hook` consumes one native lifecycle JSON object from stdin. `flush` retries
+unfinished sessions in local state; `recover` also retries sessions marked
+ended. Both commands print aggregate counts only. Hook output contains no
+transcript text. Errors go to stderr as a safe operation code and never fail
+the coding session.
+
+Internal Projects should be configured explicitly with
+`transcriptCapture: "redacted"` and `traceCapture: "tool-metadata"`. The
+global policy default remains `off`.
+
+Human archive reads are gated by the Projects app permission
+`delivery.transcripts` in addition to Delivery module access. Capture metadata
+does not expose Storage file IDs; the Projects app authorizes each read and
+streams the bytes without returning the Storage URL to the browser.
 
 ### Production is the default target
 
