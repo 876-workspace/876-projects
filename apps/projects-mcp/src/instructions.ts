@@ -30,6 +30,7 @@ Development execution protocol:
 - Compact context includes a bounded \`projectPhase\` summary when the Issue belongs to a Project Phase. It exposes run-local Implementation Steps as \`steps\`; the deprecated \`phases\` field is only a compatibility alias for those same records.
 - Use implementation_tasks_sync only when the project's development policy enables native task sync. Identify the source with the session and harness key; supply a monotonically increasing native revision when the harness has one. Set authoritative=true only when the snapshot covers the complete native list; omitted tasks are then canceled in Projects while their native identity links remain available for later snapshots.
 - Record delegation as child executions with parent and actor lineage before dispatch. Keep execution reports and verification evidence in Projects. Harness logs/transcripts are not captured by these tools.
+- Register exact execution attribution: use the catalog key for the selected model variant (for example gpt-6-luna, not just gpt-6) and preserve the exact raw model identifier when it is more specific or the catalog has no matching key. Record provider, model, harness, and normalized/raw reasoning effort independently. Never infer a model variant or reasoning setting that the harness did not report.
 - Preserve the existing Delivery run, step, brief, report, check, and activity resources as compatibility surfaces; new development records extend them rather than creating parallel delivery histories.
 
 Formal GitHub policy:

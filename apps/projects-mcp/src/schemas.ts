@@ -2456,7 +2456,9 @@ const deliveryReasoningEffort = z
   .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'ultra'])
   .nullable()
   .optional()
-  .describe('Normalized reasoning effort.')
+  .describe(
+    'Normalized reasoning effort selected for this exact model execution. Keep it separate from the model and harness.'
+  )
 
 const deliveryHarnessField = (description: string) =>
   z.string().trim().min(1).max(100).nullable().optional().describe(description)
@@ -2503,7 +2505,9 @@ export const agentExecutionCreateSchema = z
     harnessVersion: deliveryHarnessField('Harness version.'),
     routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
     rawProfile: deliveryHarnessField('Harness profile string, such as muse.'),
-    modelKey: deliveryHarnessField('Catalog model key.'),
+    modelKey: deliveryHarnessField(
+      'Exact Projects catalog model key, including its variant (for example gpt-6-luna). Do not substitute a broader family key when the selected variant is known.'
+    ),
     rawModelIdentifier: z
       .string()
       .trim()
@@ -2511,7 +2515,9 @@ export const agentExecutionCreateSchema = z
       .max(300)
       .nullable()
       .optional()
-      .describe('Raw model identifier reported by the harness.'),
+      .describe(
+        'Exact model identifier reported by the harness, including family, subclass/variant, and version where available (for example GPT-6.1 Sol). Preserve this even when modelKey is set if it carries additional detail; do not reduce it to a family such as GPT-6.'
+      ),
     reasoningEffort: deliveryReasoningEffort,
     rawReasoningEffort: z
       .string()
@@ -2520,7 +2526,9 @@ export const agentExecutionCreateSchema = z
       .max(100)
       .nullable()
       .optional()
-      .describe('Raw harness reasoning setting.'),
+      .describe(
+        'Exact reasoning setting reported by the harness, preserved independently from the normalized value.'
+      ),
     startedAt: timestampSchema.describe('Execution start time.'),
   })
   .strict()

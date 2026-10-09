@@ -1487,7 +1487,7 @@ export function registerProjectTools(
     'agent_execution_create',
     {
       description:
-        'Record an agent execution (orchestrator, implementer, reviewer, researcher, or verifier) against a run. Requires the projects:write scope.',
+        'Record an agent execution (orchestrator, implementer, reviewer, researcher, or verifier) against a run. Record the exact model variant and reasoning effort reported by the harness; use the precise catalog model key and preserve a more detailed raw identifier when available. Keep model, provider, harness, and reasoning effort distinct. Requires the projects:write scope.',
       inputSchema: agentExecutionCreateSchema,
       outputSchema: agentExecutionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
