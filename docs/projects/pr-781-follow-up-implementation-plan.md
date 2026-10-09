@@ -132,26 +132,39 @@ No separate local brief or report for that assignment is retained.
   authenticated server context. Advertise Software Entity associations as
   readable but not writable until ownership validation exists.
 
-### E. Verify and update PR #781 — in progress
+### E. Verify and update PR #781 — completed
 
 - [x] Run focused API, MCP, and UI tests/typechecks for changed areas.
 - [x] Run `pnpm check:transpile`; identify the existing `apps/events` base drift
       separately from PR-introduced failures.
-- [x] Review the complete implementation diff for duplication, unsafe type escapes,
-      hidden test gaps, and unrelated changes.
-- [ ] Update the existing PR and inspect required CI. Do not trigger AI code
-      review or merge without an explicit request.
+- [x] Review the complete implementation diff for duplication, unsafe type
+      escapes, hidden test gaps, and unrelated changes; add a regression for
+      explicit Issue reuse preserving Phase/Cycle/parent links.
+- [x] Push the follow-up to PR #781, update its description, and inspect all
+      checks. No AI review was requested or triggered; the PR remains open.
 
-### Existing CI failures at the reviewed PR head
+### CI results on pushed follow-up head `6de1814646b77ba48f49c1bbcfbdd6cf8d9026c2`
 
-The App structure workflow stops at `pnpm check:transpile`: shared UI transpile
-sync passes, while `apps/events` lacks the `@876/crm-ui` Tailwind source. The
-same omission is present on `origin/main`, and this branch does not touch
-`apps/events`. The UI component-tests workflow also stops during Console
-typecheck on errors in unchanged Console files (`issue-detail-data.tsx` and
-`test-fixtures.ts`) and the unchanged optional `WikiPage.authorUserId` shape.
-Recheck both after updating the PR head; unrelated Worker/container image
-deployment failures are outside this change.
+The API container image, Chromium smoke, and widget-browser checks passed.
+Failures were confirmed to match existing `main`/previous-PR-head problems:
+
+- App structure: shared UI transpile sync passes; `apps/events` lacks the
+  `@876/crm-ui` Tailwind source declaration. The same `pnpm check:transpile`
+  failure occurs on `origin/main`; this branch does not touch `apps/events`.
+- UI component-tests: Console typecheck fails in unchanged
+  `issue-detail-data.tsx` (`events` prop mismatch) and `test-fixtures.ts`
+  (optional Wiki author ID mismatch). The same Console check failed at the
+  original PR head.
+- Billing API quality: `tsc` runs out of its 2 GB Node heap, as it did at the
+  original PR head.
+- Billing/Couriers API container images and Cloudflare Worker builds for
+  `876-console`, `876-invoice`, and `876-widgets-api` fail on unchanged services;
+  the same deployment failures were present at the original PR head. The API
+  container image now passes.
+
+The failed CI items are documented base/environment failures rather than
+regressions from this follow-up. Projects app/API/MCP/shared package typechecks,
+focused suites, lint, formatting, and `git diff --check` passed locally.
 
 ## Completion checklist
 
@@ -167,6 +180,6 @@ deployment failures are outside this change.
       presence.
 - [x] Codex/Claude guidance places classification before Issue/Run setup.
 - [x] Existing hierarchy is reconciled without duplicate records.
-- [ ] Required CI is green or documented as a confirmed base failure.
+- [x] Required CI is green or documented as a confirmed base failure.
 - [x] Rich Plan Editor and Progressive Software Understanding remain unstarted
       until separately authorized.
