@@ -98,6 +98,9 @@ No separate local brief or report for that assignment is retained.
 - Resolve Project and semantic WorkItemType roles once per intake.
 - Perform bounded same-Project discovery, reuse matching records, and create
   only records explicitly requested by the work shape.
+- Make `development_work_prepare` the documented high-level intake path and
+  map its returned `intent` to session `workIntent` and forward tracking
+  warnings into session start.
 - Validate Project ownership for Phase, parent, Cycle, and Issue references.
 - Persist compact `WorkIntent` on the development session and return bounded
   intent plus non-blocking consistency warnings in development context.

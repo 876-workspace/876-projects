@@ -17,6 +17,13 @@ exploration, bug, single-change, feature, or initiative — after resolving
 Project context. The taxonomy, examples, and fixture table live in
 `docs/projects/mcp-agent-guide.md`.
 
+For authorized implementation, use `development_work_prepare` when available
+to resolve configured type roles and bounded-search/reuse same-Project work.
+Mark exactly one concrete Issue for implementation, then map the returned
+`intent` to `workIntent` and pass `trackingWarnings` to
+`development_session_start`. This tool never creates a Run; Projects tracking
+outages remain non-blocking.
+
 ## Harness integration
 
 - **Codex**: add the canonical rule to the repository `AGENTS.md` or to the

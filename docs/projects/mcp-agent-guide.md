@@ -97,6 +97,24 @@ single-change.
   deliver together. It is planning structure (Epic, Phases, child Issues), not
   a Feature-typed Issue and not a Software Feature.
 
+### Use the work-intake tool when available
+
+For authorized implementation, call `development_work_prepare` after resolving
+the Project and classifying the request. Give it the short work summary, the
+chosen Phase/parent reuse or creation modes, and the concrete Issue records to
+reuse or create. Use semantic `typeRole` values for new work items, and set
+`implementNow: true` on exactly one Issue. The tool resolves configured type
+roles, performs bounded same-Project discovery, validates ownership, prepares
+the requested hierarchy, and returns resolved IDs plus `WorkIntent` and
+non-blocking tracking warnings. It does not start a session or Run.
+
+Map the returned `intent` to `workIntent` and forward `trackingWarnings` to
+`development_session_start`; then create/resume the selected Issue's Run and
+register the real execution before implementation. If the high-level tool is
+unavailable, use the bounded individual tools. A Projects outage never blocks
+requested coding. Exploration does not manufacture an implementation Issue or
+Run.
+
 ### Classification fixtures
 
 | Request as heard                                                              | Work shape    | Projects structure                                                          |
