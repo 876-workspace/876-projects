@@ -18,6 +18,50 @@ function targetHref(link: DocumentLink) {
   return null
 }
 
+/** Human-readable Plan kind. The `phase-plan` value is one kind. */
+export function planKindLabel(kind: string): string {
+  if (kind === 'phase-plan') return 'Phase Plan'
+  return kind
+}
+
+/**
+ * Centralized Plans list query serialization.
+ *
+ * Every supported list filter (status, kind, phase) survives pagination;
+ * only the cursor changes. Callers reset the cursor by omitting
+ * `starting_after` when a filter changes.
+ */
+export function serializePlansQuery(query: Partial<PlansQuery>): string {
+  const params = new URLSearchParams()
+  if (query.status) params.set('status', query.status)
+  if (query.kind) params.set('kind', query.kind)
+  if (query.phaseId) params.set('phaseId', query.phaseId)
+  if (query.limit !== undefined) params.set('limit', String(query.limit))
+  if (query.starting_after) params.set('starting_after', query.starting_after)
+  return params.toString()
+}
+
+export function plansListHref(
+  base: string,
+  query: Partial<PlansQuery>,
+  cursor?: string
+): string {
+  const serialized = serializePlansQuery(
+    cursor === undefined ? query : { ...query, starting_after: cursor }
+  )
+  return serialized ? `${base}?${serialized}` : base
+}
+
+/** Related work groups mirror the Plan work hierarchy: phases own issues. */
+const RELATED_GROUPS = [
+  { key: 'phase', heading: 'Phases' },
+  { key: 'issue', heading: 'Issues' },
+  { key: 'run', heading: 'Runs' },
+  { key: 'project', heading: 'Projects' },
+  { key: 'capture', heading: 'Captures' },
+  { key: 'software-entity', heading: 'Software' },
+] as const
+
 export async function PlansData({
   orgId,
   projectId,
@@ -61,7 +105,7 @@ export async function PlansData({
                   </p>
                 ) : null}
                 <p className="text-muted-foreground mt-1 text-xs">
-                  {plan.kind} ·{' '}
+                  {planKindLabel(plan.kind)} ·{' '}
                   {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
                     timeZone: 'UTC',
                   })}
@@ -77,7 +121,7 @@ export async function PlansData({
       {result.data.has_more ? (
         <Link
           className="inline-block py-4 text-sm underline"
-          href={`${base}?${new URLSearchParams({ ...(query.status ? { status: query.status } : {}), ...(query.phaseId ? { phaseId: query.phaseId } : {}), starting_after: result.data.data.at(-1)!.id })}`}
+          href={plansListHref(base, query, result.data.data.at(-1)!.id)}
         >
           Next plans
         </Link>
@@ -131,7 +175,7 @@ export async function PlanData({
         <div>
           <h2 className="mb-2 font-medium">Plan context</h2>
           <p className="text-muted-foreground capitalize">
-            {plan.kind} · {plan.status}
+            {planKindLabel(plan.kind)} · {plan.status}
           </p>
           <p className="text-muted-foreground">
             Revision {plan.page.revisionCount}
@@ -141,28 +185,46 @@ export async function PlanData({
         {plan.associations.length ? (
           <section>
             <h2 className="mb-2 font-medium">Related work</h2>
-            <ul className="space-y-3">
-              {plan.associations.map((link) => {
-                const href = targetHref(link)
-                const label =
-                  link.title ??
-                  `${link.targetType} unavailable (${link.targetId})`
+            <div className="space-y-4">
+              {RELATED_GROUPS.map((group) => {
+                const links = plan.associations.filter(
+                  (link) => link.targetType === group.key
+                )
+                if (!links.length) return null
                 return (
-                  <li key={JSON.stringify(link)}>
-                    <p className="text-muted-foreground text-xs">
-                      {link.targetType} · {link.relation}
-                    </p>
-                    {href ? (
-                      <Link href={href} className="break-words underline">
-                        {label}
-                      </Link>
-                    ) : (
-                      <span className="break-words">{label}</span>
-                    )}
-                  </li>
+                  <div key={group.key}>
+                    <h3 className="text-muted-foreground mb-1 text-xs font-medium">
+                      {group.heading}
+                    </h3>
+                    <ul className="space-y-3">
+                      {links.map((link) => {
+                        const href = targetHref(link)
+                        const label =
+                          link.title ??
+                          `${link.targetType} unavailable (${link.targetId})`
+                        return (
+                          <li key={JSON.stringify(link)}>
+                            <p className="text-muted-foreground text-xs">
+                              {link.targetType} · {link.relation}
+                            </p>
+                            {href ? (
+                              <Link
+                                href={href}
+                                className="break-words underline"
+                              >
+                                {label}
+                              </Link>
+                            ) : (
+                              <span className="break-words">{label}</span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
                 )
               })}
-            </ul>
+            </div>
           </section>
         ) : null}
         {plan.pinnedRuns.length ? (

@@ -1,0 +1,382 @@
+'use client'
+
+import { useEffect, useId, useRef, useState } from 'react'
+import { Badge } from '@876/ui/badge'
+import { Button } from '@876/ui/button'
+import { Input } from '@876/ui/input'
+import { stateDotClass } from '@876/projects-ui/issue-rail'
+import { issuesClient } from '@/lib/client'
+import type { WorkItemOption } from '@/types/issues'
+
+type SearchStatus = 'idle' | 'searching' | 'loading-more' | 'ready' | 'failed'
+type SearchState = {
+  key: string
+  options: WorkItemOption[]
+  status: SearchStatus
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+const SEARCH_DEBOUNCE_MS = 200
+
+export function WorkItemCombobox({
+  projectId,
+  excludedIds,
+  onSelect,
+  onEscape,
+  selectedItem = null,
+  onClear,
+  label,
+  placeholder = 'Search work items…',
+  allowAllProjects = true,
+  showSearchHint = false,
+  autoFocus = false,
+}: {
+  projectId: string | null
+  excludedIds: readonly string[]
+  onSelect: (item: WorkItemOption) => void
+  onEscape?: () => void
+  selectedItem?: WorkItemOption | null
+  onClear?: () => void
+  label?: string
+  placeholder?: string
+  allowAllProjects?: boolean
+  showSearchHint?: boolean
+  autoFocus?: boolean
+}) {
+  const listId = useId()
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wasSelectedRef = useRef(selectedItem !== null)
+  const [query, setQuery] = useState('')
+  const [allProjects, setAllProjects] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [pageCursor, setPageCursor] = useState<string | null>(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [search, setSearch] = useState<SearchState>({
+    key: '',
+    options: [],
+    status: 'idle',
+    hasMore: false,
+    nextCursor: null,
+  })
+  const trimmed = query.trim()
+  const excludedKey = [...excludedIds].sort().join('|')
+  const searchKey = JSON.stringify([
+    trimmed,
+    projectId,
+    allProjects,
+    excludedKey,
+  ])
+  const expanded =
+    !selectedItem &&
+    (trimmed.length >= 2 || (showSearchHint && trimmed.length < 2))
+
+  useEffect(() => {
+    if (!selectedItem && wasSelectedRef.current) inputRef.current?.focus()
+    wasSelectedRef.current = selectedItem !== null
+  }, [selectedItem])
+
+  useEffect(() => {
+    if (trimmed.length < 2) return
+    const loadingMore = pageCursor !== null
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      setSearch((current) => {
+        if (loadingMore && current.key === searchKey)
+          return { ...current, status: 'loading-more' }
+        return {
+          key: searchKey,
+          options: [],
+          status: 'searching',
+          hasMore: false,
+          nextCursor: null,
+        }
+      })
+      void issuesClient
+        .search(
+          {
+            q: trimmed,
+            ...(projectId && !allProjects ? { projectId } : {}),
+            ...(pageCursor ? { startingAfter: pageCursor } : {}),
+          },
+          controller.signal
+        )
+        .then((result) => {
+          if (controller.signal.aborted) return
+          if (result.error || !result.data) {
+            setSearch((current) => ({
+              key: searchKey,
+              options:
+                loadingMore && current.key === searchKey ? current.options : [],
+              status: 'failed',
+              hasMore:
+                loadingMore && current.key === searchKey
+                  ? current.hasMore
+                  : false,
+              nextCursor:
+                loadingMore && current.key === searchKey
+                  ? current.nextCursor
+                  : null,
+            }))
+            return
+          }
+          const excluded = new Set(excludedKey ? excludedKey.split('|') : [])
+          const options = result.data.results
+            .filter((item) => !excluded.has(item.id))
+            .map((item) => ({
+              id: item.id,
+              identifier: item.identifier,
+              title: item.title,
+              stateCategory: item.stateCategory,
+              stateName: item.stateName,
+              projectKey: item.projectKey,
+            }))
+          setSearch((current) => {
+            const previous =
+              loadingMore && current.key === searchKey ? current.options : []
+            const unique = new Map(
+              previous.map((option) => [option.id, option])
+            )
+            for (const option of options) unique.set(option.id, option)
+            return {
+              key: searchKey,
+              options: [...unique.values()],
+              status: 'ready',
+              hasMore: result.data.hasMore,
+              nextCursor: result.data.nextCursor,
+            }
+          })
+        })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [
+    trimmed,
+    projectId,
+    allProjects,
+    excludedKey,
+    retry,
+    pageCursor,
+    searchKey,
+  ])
+
+  const currentSearch =
+    search.key === searchKey
+      ? search
+      : {
+          key: searchKey,
+          options: [],
+          status: 'idle' as const,
+          hasMore: false,
+          nextCursor: null,
+        }
+  const options = currentSearch.options
+  const activeOptionIndex = Math.max(
+    0,
+    Math.min(activeIndex, options.length - 1)
+  )
+
+  function choose(item: WorkItemOption) {
+    onSelect(item)
+    setQuery('')
+    setPageCursor(null)
+    setActiveIndex(0)
+    inputRef.current?.focus()
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (trimmed) setQuery('')
+      else onEscape?.()
+      setPageCursor(null)
+      return
+    }
+    if (event.key === 'ArrowDown' && options.length) {
+      event.preventDefault()
+      setActiveIndex(Math.min(activeOptionIndex + 1, options.length - 1))
+    } else if (event.key === 'ArrowUp' && options.length) {
+      event.preventDefault()
+      setActiveIndex(Math.max(0, activeOptionIndex - 1))
+    } else if (event.key === 'Home' && options.length) {
+      event.preventDefault()
+      setActiveIndex(0)
+    } else if (event.key === 'End' && options.length) {
+      event.preventDefault()
+      setActiveIndex(options.length - 1)
+    } else if (event.key === 'Enter' && options[activeOptionIndex]) {
+      event.preventDefault()
+      choose(options[activeOptionIndex]!)
+    }
+  }
+
+  return (
+    <div className="relative min-w-0 flex-1">
+      {label ? <label htmlFor={inputId}>{label}</label> : null}
+      {selectedItem ? (
+        <div className="flex items-center gap-2">
+          <p className="bg-background min-w-0 flex-1 truncate rounded border p-2">
+            {selectedItem.identifier} · {selectedItem.title}
+          </p>
+          {onClear ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClear()
+                inputRef.current?.focus()
+              }}
+            >
+              Change
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <Input
+          ref={inputRef}
+          id={inputId}
+          autoFocus={autoFocus}
+          role="combobox"
+          aria-label={label ? undefined : 'Search work items'}
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-activedescendant={
+            expanded && options[activeOptionIndex]
+              ? `${listId}-option-${activeOptionIndex}`
+              : undefined
+          }
+          aria-autocomplete="list"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPageCursor(null)
+            setActiveIndex(0)
+          }}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          className="h-8 min-w-0 text-xs"
+        />
+      )}
+      {expanded ? (
+        <div className="bg-popover absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-md border shadow-md">
+          <div
+            id={listId}
+            role="listbox"
+            aria-label="Matching work items"
+            className="876-scroll max-h-52 overflow-y-auto p-1"
+          >
+            {trimmed.length < 2 ? (
+              <p className="text-muted-foreground px-2 py-2 text-xs">
+                Type at least two characters to search.
+              </p>
+            ) : null}
+            {currentSearch.status === 'searching' ? (
+              <div
+                className="text-muted-foreground flex h-9 items-center gap-2 px-2 text-xs"
+                aria-live="polite"
+              >
+                <span className="bg-muted h-3 w-3 animate-pulse rounded-full" />{' '}
+                Searching…
+              </div>
+            ) : null}
+            {currentSearch.status === 'loading-more' ? (
+              <p
+                className="text-muted-foreground px-2 py-2 text-xs"
+                aria-live="polite"
+              >
+                Loading more…
+              </p>
+            ) : null}
+            {currentSearch.status === 'failed' ? (
+              <div
+                className="flex items-center justify-between gap-2 px-2 py-2 text-xs"
+                role="status"
+              >
+                <span className="text-destructive">
+                  Couldn&apos;t search. Try again.
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : null}
+            {currentSearch.status === 'ready' && options.length === 0 ? (
+              <p className="text-muted-foreground px-2 py-2 text-xs">
+                No matching work items.
+              </p>
+            ) : null}
+            {options.map((item, index) => (
+              <button
+                key={item.id}
+                id={`${listId}-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={index === activeOptionIndex}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(item)}
+                className={`flex min-h-9 w-full min-w-0 items-center gap-2 rounded px-2 text-left text-xs ${index === activeOptionIndex ? 'bg-muted' : 'hover:bg-muted/60'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${stateDotClass(item.stateCategory ?? 'todo')}`}
+                />
+                <span className="font-mono">{item.identifier}</span>
+                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                {allProjects && item.projectKey ? (
+                  <Badge
+                    variant="outline"
+                    className="px-1 py-0 text-[0.625rem]"
+                  >
+                    {item.projectKey}
+                  </Badge>
+                ) : null}
+              </button>
+            ))}
+            {currentSearch.status === 'ready' &&
+            currentSearch.hasMore &&
+            currentSearch.nextCursor ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
+                onClick={() => {
+                  setSearch((current) => ({
+                    ...current,
+                    status: 'loading-more',
+                  }))
+                  setPageCursor(currentSearch.nextCursor)
+                }}
+              >
+                Load more results
+              </Button>
+            ) : null}
+          </div>
+          {allowAllProjects ? (
+            <label className="text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs">
+              <input
+                type="checkbox"
+                checked={allProjects}
+                onChange={(event) => {
+                  setAllProjects(event.target.checked)
+                  setPageCursor(null)
+                }}
+              />
+              All projects
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

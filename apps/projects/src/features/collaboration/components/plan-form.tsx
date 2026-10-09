@@ -75,7 +75,7 @@ export function PlanForm({
         >
           <option value="exploration">Exploration</option>
           <option value="project">Project</option>
-          <option value="phase">Phase</option>
+          <option value="phase-plan">Phase Plan</option>
         </select>
       </div>
       <div>

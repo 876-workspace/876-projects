@@ -20,6 +20,10 @@ const match = {
   id: 'iss_3',
   identifier: 'CONSOLE-3',
   title: 'Write the migration',
+  status: 'open',
+  state: null,
+  projectKey: 'CONSOLE',
+  description: 'Do not leak Issue descriptions to the picker.',
 }
 
 function request(body: unknown) {
@@ -79,7 +83,23 @@ describe('POST /api/issues/search', () => {
     const response = await POST(request({ q: 'migration' }))
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: [match], error: null })
+    expect(await response.json()).toEqual({
+      data: {
+        results: [
+          {
+            id: 'iss_3',
+            identifier: 'CONSOLE-3',
+            title: 'Write the migration',
+            stateCategory: 'todo',
+            stateName: 'open',
+            projectKey: 'CONSOLE',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      },
+      error: null,
+    })
   })
 
   it('asks the owning verb for one picker page of 25', async () => {
@@ -98,6 +118,41 @@ describe('POST /api/issues/search', () => {
       q: 'migration',
       project: 'prj_1',
       limit: 25,
+    })
+  })
+
+  it('forwards the cursor and returns a bounded next-page cursor', async () => {
+    mocks.list.mockResolvedValue({
+      data: { object: 'list', data: [match], has_more: true, url: '/issues' },
+      error: null,
+    })
+
+    const response = await POST(
+      request({ q: 'migration', projectId: 'prj_1', startingAfter: 'iss_2' })
+    )
+
+    expect(mocks.list).toHaveBeenCalledWith('org_1', {
+      q: 'migration',
+      project: 'prj_1',
+      limit: 25,
+      startingAfter: 'iss_2',
+    })
+    expect(await response.json()).toEqual({
+      data: {
+        results: [
+          {
+            id: 'iss_3',
+            identifier: 'CONSOLE-3',
+            title: 'Write the migration',
+            stateCategory: 'todo',
+            stateName: 'open',
+            projectKey: 'CONSOLE',
+          },
+        ],
+        hasMore: true,
+        nextCursor: 'iss_3',
+      },
+      error: null,
     })
   })
 

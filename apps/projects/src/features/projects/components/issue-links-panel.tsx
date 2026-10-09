@@ -5,14 +5,13 @@ import type {
   IssueRelationType,
 } from '@876/projects/contracts'
 import Link from 'next/link'
-import { Badge } from '@876/ui/badge'
 import { Button } from '@876/ui/button'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
 import { toast } from '@876/ui/sonner'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 
 import {
   IssueRefRow,
@@ -20,7 +19,7 @@ import {
   stateDotClass,
 } from '@876/projects-ui/issue-rail'
 
-import { issuesClient } from '@/lib/client'
+import { WorkItemCombobox } from './work-item-combobox'
 import { issueLinksClient } from '@/lib/client/issue-links'
 
 import type {
@@ -40,18 +39,12 @@ type Props = {
 }
 
 type RelationChoice = 'relates-to' | 'blocks' | 'blocked-by' | 'duplicates'
-type SearchStatus = 'idle' | 'searching' | 'ready' | 'failed'
-type SearchResult = { options: WorkItemOption[]; status: SearchStatus }
-type KeyedSearchResult = { key: string; result: SearchResult }
-
-const NO_SEARCH: SearchResult = { options: [], status: 'idle' }
 const DEPENDENCY_TYPES: readonly IssueDependencyType[] = [
   'finish-to-start',
   'start-to-start',
   'finish-to-finish',
   'start-to-finish',
 ]
-const SEARCH_DEBOUNCE_MS = 200
 
 export function formatLag(minutes: number): string {
   if (!minutes) return ''
@@ -94,254 +87,6 @@ function relationGroup(link: RelationLink): string {
   if (link.type === 'duplicates')
     return link.direction === 'incoming' ? 'Duplicated by' : 'Duplicates'
   return 'Relates to'
-}
-
-function useWorkItemSearch({
-  query,
-  projectId,
-  allProjects,
-  excludedIds,
-  retry,
-}: {
-  query: string
-  projectId: string | null
-  allProjects: boolean
-  excludedIds: readonly string[]
-  retry: number
-}): SearchResult {
-  const [search, setSearch] = useState<KeyedSearchResult>({
-    key: '',
-    result: NO_SEARCH,
-  })
-  const trimmed = query.trim()
-  const excludedKey = [...excludedIds].sort().join('|')
-  const searchKey = JSON.stringify([
-    trimmed,
-    projectId,
-    allProjects,
-    excludedKey,
-    retry,
-  ])
-
-  useEffect(() => {
-    if (trimmed.length < 2) return
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      setSearch({
-        key: searchKey,
-        result: { options: [], status: 'searching' },
-      })
-      void issuesClient
-        .search(
-          { q: trimmed, ...(projectId && !allProjects ? { projectId } : {}) },
-          controller.signal
-        )
-        .then((result) => {
-          if (controller.signal.aborted) return
-          if (result.error) {
-            setSearch({
-              key: searchKey,
-              result: { options: [], status: 'failed' },
-            })
-            return
-          }
-          const excluded = new Set(excludedKey ? excludedKey.split('|') : [])
-          setSearch({
-            key: searchKey,
-            result: {
-              options: (result.data ?? [])
-                .filter((item) => !excluded.has(item.id))
-                .slice(0, 8)
-                .map((item) => ({
-                  id: item.id,
-                  identifier: item.identifier,
-                  title: item.title,
-                  stateCategory: item.state?.category ?? 'todo',
-                  stateName: item.state?.name ?? item.status,
-                  projectKey: item.projectKey,
-                })),
-              status: 'ready',
-            },
-          })
-        })
-    }, SEARCH_DEBOUNCE_MS)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [trimmed, projectId, allProjects, excludedKey, retry, searchKey])
-
-  return trimmed.length >= 2 && search.key === searchKey
-    ? search.result
-    : NO_SEARCH
-}
-
-function WorkItemCombobox({
-  projectId,
-  excludedIds,
-  onSelect,
-  onEscape,
-}: {
-  projectId: string | null
-  excludedIds: readonly string[]
-  onSelect: (item: WorkItemOption) => void
-  onEscape: () => void
-}) {
-  const listId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [query, setQuery] = useState('')
-  const [allProjects, setAllProjects] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const search = useWorkItemSearch({
-    query,
-    projectId,
-    allProjects,
-    excludedIds,
-    retry,
-  })
-  const expanded = query.trim().length >= 2
-
-  const activeOptionIndex = Math.max(
-    0,
-    Math.min(activeIndex, search.options.length - 1)
-  )
-
-  function choose(item: WorkItemOption) {
-    onSelect(item)
-    setQuery('')
-    inputRef.current?.focus()
-  }
-
-  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      if (expanded) setQuery('')
-      else onEscape()
-      return
-    }
-    if (event.key === 'ArrowDown' && search.options.length) {
-      event.preventDefault()
-      setActiveIndex(Math.min(activeOptionIndex + 1, search.options.length - 1))
-    } else if (event.key === 'ArrowUp' && search.options.length) {
-      event.preventDefault()
-      setActiveIndex(Math.max(0, activeOptionIndex - 1))
-    } else if (event.key === 'Home' && search.options.length) {
-      event.preventDefault()
-      setActiveIndex(0)
-    } else if (event.key === 'End' && search.options.length) {
-      event.preventDefault()
-      setActiveIndex(search.options.length - 1)
-    } else if (event.key === 'Enter' && search.options[activeOptionIndex]) {
-      event.preventDefault()
-      choose(search.options[activeOptionIndex]!)
-    }
-  }
-
-  return (
-    <div className="relative min-w-0 flex-1">
-      <Input
-        ref={inputRef}
-        autoFocus
-        role="combobox"
-        aria-label="Search work items"
-        aria-expanded={expanded}
-        aria-controls={listId}
-        aria-activedescendant={
-          expanded && search.options[activeOptionIndex]
-            ? `${listId}-option-${activeOptionIndex}`
-            : undefined
-        }
-        aria-autocomplete="list"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value)
-          setActiveIndex(0)
-        }}
-        onKeyDown={onKeyDown}
-        placeholder="Search work items…"
-        className="h-8 min-w-0 text-xs"
-      />
-      {expanded ? (
-        <div className="bg-popover absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-md border shadow-md">
-          <div
-            id={listId}
-            role="listbox"
-            aria-label="Matching work items"
-            className="876-scroll max-h-44 overflow-y-auto p-1"
-          >
-            {search.status === 'searching' ? (
-              <div
-                className="text-muted-foreground flex h-9 items-center gap-2 px-2 text-xs"
-                aria-live="polite"
-              >
-                <span className="bg-muted h-3 w-3 animate-pulse rounded-full" />{' '}
-                Searching…
-              </div>
-            ) : null}
-            {search.status === 'failed' ? (
-              <div
-                className="flex items-center justify-between gap-2 px-2 py-2 text-xs"
-                role="status"
-              >
-                <span className="text-destructive">
-                  Couldn&apos;t search. Try again.
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setRetry((value) => value + 1)}
-                >
-                  Retry
-                </Button>
-              </div>
-            ) : null}
-            {search.status === 'ready' && search.options.length === 0 ? (
-              <p className="text-muted-foreground px-2 py-2 text-xs">
-                No matching work items.
-              </p>
-            ) : null}
-            {search.options.map((item, index) => (
-              <button
-                key={item.id}
-                id={`${listId}-option-${index}`}
-                type="button"
-                role="option"
-                aria-selected={index === activeOptionIndex}
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => choose(item)}
-                className={`flex min-h-9 w-full min-w-0 items-center gap-2 rounded px-2 text-left text-xs ${index === activeOptionIndex ? 'bg-muted' : 'hover:bg-muted/60'}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full ${stateDotClass(item.stateCategory ?? 'todo')}`}
-                />
-                <span className="font-mono">{item.identifier}</span>
-                <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                {allProjects && item.projectKey ? (
-                  <Badge
-                    variant="outline"
-                    className="px-1 py-0 text-[0.625rem]"
-                  >
-                    {item.projectKey}
-                  </Badge>
-                ) : null}
-              </button>
-            ))}
-          </div>
-          <label className="text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={allProjects}
-              onChange={(event) => setAllProjects(event.target.checked)}
-            />
-            All projects
-          </label>
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 export function IssueLinksPanel({

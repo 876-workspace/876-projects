@@ -69,7 +69,7 @@ describe('Plan editor', () => {
       target: { value: 'Design before work' },
     })
     fireEvent.change(screen.getByLabelText('Plan type'), {
-      target: { value: 'phase' },
+      target: { value: 'phase-plan' },
     })
     expect(mocks.create).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }))
@@ -78,7 +78,7 @@ describe('Plan editor', () => {
         title: 'Intent',
         body: 'Design before work',
         summary: null,
-        kind: 'phase',
+        kind: 'phase-plan',
       })
     )
     expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/wpg_1')

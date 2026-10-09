@@ -24,6 +24,7 @@ import type {
   WorkItemType,
   WorkflowState,
 } from '@876/projects/contracts'
+import type { IssueSearchPage } from '@/types/issues'
 
 import { request } from './request'
 
@@ -34,7 +35,11 @@ type UpdateIssueParams = Omit<
 > & {
   comment?: string | null
 }
-type SearchIssuesParams = { q: string; projectId?: string }
+type SearchIssuesParams = {
+  q: string
+  projectId?: string
+  startingAfter?: string
+}
 type CreatePhaseParams = CreateMilestoneInput & { ownerUserId?: string | null }
 type UpdatePhaseParams = UpdateMilestoneInput & { ownerUserId?: string | null }
 
@@ -70,7 +75,7 @@ export const issuesClient = {
    * typed past, so an older response cannot overwrite a newer one.
    */
   search(params: SearchIssuesParams, signal?: AbortSignal) {
-    return request<Issue[]>('/api/issues/search', {
+    return request<IssueSearchPage>('/api/issues/search', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),

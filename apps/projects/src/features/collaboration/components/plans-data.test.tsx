@@ -30,7 +30,12 @@ vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
 }))
 
-import { PlanData, PlansData } from './plans-data'
+import {
+  PlanData,
+  PlansData,
+  planKindLabel,
+  serializePlansQuery,
+} from './plans-data'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
@@ -143,6 +148,52 @@ describe('PlansData list', () => {
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
     expect(screen.getByText('Plans could not be loaded')).toBeInTheDocument()
   })
+
+  it('preserves every supported filter while pagination changes only the cursor', async () => {
+    const first = makePlan()
+    const second = makePlan({ id: 'wpg_2', title: 'Second' })
+    mocks.list.mockResolvedValue(
+      listEnvelope([summaryOf(first), summaryOf(second)], true)
+    )
+    render(
+      await PlansData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        query: {
+          status: 'active',
+          kind: 'phase-plan',
+          phaseId: 'ph_1',
+          limit: 50,
+        },
+      })
+    )
+    const next = screen.getByRole('link', { name: 'Next plans' })
+    const href = next.getAttribute('href') ?? ''
+    expect(href).toContain('status=active')
+    expect(href).toContain('kind=phase-plan')
+    expect(href).toContain('phaseId=ph_1')
+    expect(href).toContain('limit=50')
+    expect(href).toContain('starting_after=wpg_2')
+  })
+
+  it('renders the phase-plan kind as Phase Plan', () => {
+    expect(planKindLabel('phase-plan')).toBe('Phase Plan')
+    expect(planKindLabel('exploration')).toBe('exploration')
+  })
+
+  it('renders the phase-plan kind as Phase Plan in list rows', async () => {
+    const plan = makePlan({ kind: 'phase-plan' })
+    mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
+    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
+    expect(screen.getByText(/Phase Plan/)).toBeInTheDocument()
+  })
+
+  it('serializes supported filters and resets the cursor when filters change', () => {
+    expect(
+      serializePlansQuery({ status: 'active', kind: 'phase-plan', limit: 50 })
+    ).toBe('status=active&kind=phase-plan&limit=50')
+    expect(serializePlansQuery({})).toBe('')
+  })
 })
 
 describe('PlanData reader', () => {
@@ -247,5 +298,43 @@ describe('PlanData reader', () => {
       '/delivery/runs/run_1'
     )
     expect(screen.getByText('rev_human')).toBeInTheDocument()
+  })
+
+  it('groups related work by hierarchy with phases before issues', async () => {
+    mocks.retrieve.mockResolvedValue({
+      data: makePlan({
+        associations: [
+          {
+            targetType: 'issue',
+            targetId: 'iss_1',
+            relation: 'plans',
+            title: 'Issue one',
+          },
+          {
+            targetType: 'phase',
+            targetId: 'ph_1',
+            relation: 'context',
+            title: 'Phase one',
+          },
+        ],
+        pinnedRuns: [],
+      }),
+      error: null,
+    })
+    mocks.history.mockResolvedValue(listEnvelope([], false))
+    const { container } = render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(screen.getByText('Phases')).toBeInTheDocument()
+    expect(screen.getByText('Issues')).toBeInTheDocument()
+    const headings = Array.from(container.querySelectorAll('h3')).map(
+      (heading) => heading.textContent
+    )
+    expect(headings.indexOf('Phases')).toBeLessThan(headings.indexOf('Issues'))
   })
 })

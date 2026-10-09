@@ -18,26 +18,25 @@ async function WorkData({
   projectId: string
   planRef: string
 }) {
-  const [plan, issues, phases] = await Promise.all([
+  const [plan, phases, types] = await Promise.all([
     projects.plans.retrieve(orgId, projectId, planRef),
-    projects.issues.list(orgId, { project: projectId, limit: 100 }),
     projects.milestones.list(orgId, projectId),
+    projects.workItemTypes.list(orgId),
   ])
   if (plan.error) return <AppError error={plan.error} variant="banner" />
-  if (issues.error) return <AppError error={issues.error} variant="banner" />
   if (phases.error) return <AppError error={phases.error} variant="banner" />
+  if (types.error) return <AppError error={types.error} variant="banner" />
   return (
     <PlanWorkForm
       projectId={projectId}
       initialPlan={plan.data}
-      issues={issues.data.data.map((issue) => ({
-        id: issue.id,
-        label: `${issue.identifier} · ${issue.title}`,
-      }))}
       phases={phases.data.data.map((phase) => ({
         id: phase.id,
         label: phase.name,
       }))}
+      workItemTypes={(types.data?.data ?? [])
+        .filter((type) => type.archivedAt === null)
+        .map((type) => ({ key: type.key, label: type.name }))}
     />
   )
 }
