@@ -409,6 +409,19 @@ describe('server', () => {
     expect(workPrepare?.annotations?.readOnlyHint).toBe(false)
     expect(workPrepare?.description).toContain('never creates a Run')
 
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'call development_work_prepare when available'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'map returned intent to workIntent and pass trackingWarnings'
+    )
+
+    const developmentSessionStart = toolMap.get('development_session_start')
+    const developmentSessionStartProps = (developmentSessionStart?.inputSchema
+      .properties ?? {}) as Record<string, Record<string, unknown>>
+    expect(developmentSessionStartProps.workIntent).toBeDefined()
+    expect(developmentSessionStartProps.trackingWarnings).toBeDefined()
+
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)
       const props = (tool?.inputSchema.properties ?? {}) as Record<
