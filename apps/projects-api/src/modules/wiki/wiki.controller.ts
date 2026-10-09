@@ -42,7 +42,7 @@ export async function listPageSummaries(req: Request, res: Response) {
       params.projectId,
       query
     ),
-    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/wiki/summaries`
+    `/v1/organizations/${params.organizationId}/projects/${params.projectId}/wiki/-/summaries`
   )
 }
 

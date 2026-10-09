@@ -13,6 +13,9 @@ import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
 import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
 import { createDeliveryRouter } from '../modules/delivery/delivery.routes.js'
+import { createHarnessSessionRouter } from '../modules/harness-sessions/index.js'
+import { createAiCatalogRouter } from '../modules/ai-catalog/index.js'
+import { createImplementationTaskRouter } from '../modules/implementation-tasks/index.js'
 import { createAutomationRouter } from '../modules/automation/automation.routes.js'
 import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
@@ -43,6 +46,7 @@ import {
   createClientGrantsRouter,
 } from '../modules/portal/index.js'
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
+import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 
 export function buildRoutes() {
   const router = Router()
@@ -67,6 +71,13 @@ export function buildRoutes() {
     createExternalWorkItemsRouter()
   )
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
+  router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
+  router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    createImplementationTaskRouter()
+  )
   router.use('/v1/organizations/:organizationId', createCalendarRouter())
   router.use('/v1/organizations/:organizationId', createTimeRouter())
   router.use('/v1/organizations/:organizationId', createFinanceRouter())

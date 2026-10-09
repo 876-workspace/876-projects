@@ -15,6 +15,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as eventRepository from './delivery.event-repository.js'
+import * as deliveryRepository from './delivery.repository.js'
 import type { ServiceResult } from './delivery.service.js'
 
 const log = getLogger('delivery-events')
@@ -77,6 +78,21 @@ export async function recordDeliveryEvent(
     occurredAt: timestamp,
     createdAt: timestamp,
   })
+  const actorExecutionId = body.actorExecutionId ?? body.executionId
+  if (actorExecutionId) {
+    try {
+      await deliveryRepository.touchExecutionPresence(
+        tenantId,
+        actorExecutionId,
+        timestamp
+      )
+    } catch (error) {
+      log.warn(
+        { executionId: actorExecutionId, error },
+        'delivery activity was recorded but execution presence could not be refreshed'
+      )
+    }
+  }
   return { data: serializeDeliveryEvent(row), error: null }
 }
 

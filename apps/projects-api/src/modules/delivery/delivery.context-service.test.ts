@@ -1,0 +1,253 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  tenants: { resolveTenant: vi.fn() },
+  issues: { retrieve: vi.fn() },
+  delivery: {
+    requireDeliveryEnabled: vi.fn(),
+    resolveRun: vi.fn(),
+  },
+  repository: {
+    listStepsByRun: vi.fn(),
+    listExecutionsByRun: vi.fn(),
+    listCriteriaByIssue: vi.fn(),
+    listChecksByRun: vi.fn(),
+    listCompletionReportsByRun: vi.fn(),
+    getCompletionRequirements: vi.fn(),
+  },
+  developmentLinks: { list: vi.fn() },
+  implementationTasks: { listRunTasks: vi.fn() },
+  wiki: { getPlan: vi.fn() },
+  completion: { resolveCompletionBlockers: vi.fn() },
+  serializers: { serializeAgentExecution: vi.fn((row: unknown) => row) },
+}))
+
+vi.mock('../tenants/index.js', () => mocks.tenants)
+vi.mock('../issues/index.js', () => mocks.issues)
+vi.mock('./delivery.service.js', () => mocks.delivery)
+vi.mock('./delivery.repository.js', () => mocks.repository)
+vi.mock('../development-links/index.js', () => mocks.developmentLinks)
+vi.mock('../implementation-tasks/index.js', () => mocks.implementationTasks)
+vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
+vi.mock('./delivery.completion.js', () => mocks.completion)
+vi.mock('./delivery.serializers.js', () => mocks.serializers)
+
+const { getCompactRunContext } = await import('./delivery.context-service.js')
+
+const run = {
+  id: 'imprun_1',
+  tenantId: 'ten_1',
+  issueId: 'iss_1',
+  projectId: 'prj_1',
+  number: 1,
+  title: 'Compact run',
+  status: 'implementing',
+  strategy: 'direct',
+  workingBranch: 'feature/compact-context',
+  harnessSessionId: 'hses_1',
+  executionPattern: 'direct',
+  baseRevision: 'abc123',
+  planPageId: 'wpg_1',
+  planRevisionId: 'wrev_1',
+}
+const issue = {
+  id: 'iss_1',
+  identifier: 'PROJ-1',
+  title: 'Compact context',
+  status: 'in-progress',
+  assigneeUserId: null,
+  milestone: null,
+  description: 'SECRET_ISSUE_DESCRIPTION',
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
+  mocks.delivery.requireDeliveryEnabled.mockResolvedValue(null)
+  mocks.delivery.resolveRun.mockResolvedValue({ data: run, error: null })
+  mocks.issues.retrieve.mockResolvedValue({ data: issue, error: null })
+  mocks.repository.listStepsByRun.mockResolvedValue([
+    {
+      id: 'impstp_1',
+      key: 'implementation',
+      title: 'Implementation',
+      descriptionMarkdown: 'SECRET_PHASE_DESCRIPTION',
+      kind: 'phase',
+      status: 'running',
+      goalMarkdown: 'Ship the foundation.',
+      position: 0,
+    },
+  ])
+  mocks.repository.listExecutionsByRun.mockResolvedValue([
+    {
+      id: 'agex_1',
+      role: 'implementer',
+      status: 'running',
+      parentExecutionId: null,
+      modelKey: null,
+      rawModelIdentifier: 'GPT-6',
+      harnessKey: 'codex',
+      harnessSessionId: 'hses_1',
+      startedAt: 100,
+      finishedAt: null,
+      reportSummary: 'Still working.',
+      reportMarkdown: 'SECRET_EXECUTION_REPORT',
+    },
+  ])
+  mocks.repository.listCriteriaByIssue.mockResolvedValue([])
+  mocks.repository.listChecksByRun.mockResolvedValue([])
+  mocks.repository.listCompletionReportsByRun.mockResolvedValue([])
+  mocks.repository.getCompletionRequirements.mockResolvedValue({
+    taskAttempts: [],
+    policy: null,
+  })
+  mocks.developmentLinks.list.mockResolvedValue({ data: [], error: null })
+  mocks.implementationTasks.listRunTasks.mockResolvedValue({
+    data: [
+      {
+        status: 'completed',
+        description: 'SECRET_TASK_DESCRIPTION',
+        runAttempt: { status: 'in-progress' },
+      },
+    ],
+    error: null,
+  })
+  mocks.wiki.getPlan.mockResolvedValue({
+    data: {
+      id: 'wpg_1',
+      title: 'Implementation plan',
+      summary: 'Keep existing Delivery clients working.',
+      status: 'active',
+      revisionCount: 3,
+      body: 'SECRET_PLAN_BODY',
+    },
+    error: null,
+  })
+  mocks.completion.resolveCompletionBlockers.mockReturnValue([])
+  mocks.serializers.serializeAgentExecution.mockImplementation((row) => row)
+})
+
+describe('compact run context', () => {
+  it('returns summaries and counts without issue, step, task, plan, or report bodies', async () => {
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      issue: { id: 'iss_1', identifier: 'PROJ-1' },
+      run: { id: 'imprun_1', harnessSessionId: 'hses_1' },
+      plan: {
+        id: 'wpg_1',
+        summary: 'Keep existing Delivery clients working.',
+        revisionCount: 3,
+      },
+      projectPhase: null,
+      steps: [
+        {
+          id: 'impstp_1',
+          key: 'implementation',
+          goalMarkdown: 'Ship the foundation.',
+        },
+      ],
+      phases: [
+        {
+          id: 'impstp_1',
+          key: 'implementation',
+          goalMarkdown: 'Ship the foundation.',
+        },
+      ],
+      taskCounts: { total: 1, inProgress: 1, completed: 0 },
+      executions: [{ id: 'agex_1', summary: 'Still working.' }],
+    })
+
+    const serialized = JSON.stringify(result.data)
+    for (const secret of [
+      'SECRET_ISSUE_DESCRIPTION',
+      'SECRET_STEP_DESCRIPTION',
+      'SECRET_TASK_DESCRIPTION',
+      'SECRET_PLAN_BODY',
+      'SECRET_EXECUTION_REPORT',
+    ])
+      expect(serialized).not.toContain(secret)
+    expect(serialized).not.toContain('reportMarkdown')
+    expect(serialized).not.toContain('descriptionMarkdown')
+  })
+
+  it('counts failed run attempts independently of canonical task status', async () => {
+    mocks.implementationTasks.listRunTasks.mockResolvedValue({
+      data: [{ status: 'completed', runAttempt: { status: 'failed' } }],
+      error: null,
+    })
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+    expect(result.data?.taskCounts).toMatchObject({
+      total: 1,
+      failed: 1,
+      completed: 0,
+    })
+  })
+
+  it('includes a bounded Project Phase summary from the Issue milestone', async () => {
+    mocks.issues.retrieve.mockResolvedValueOnce({
+      data: {
+        ...issue,
+        milestone: {
+          id: 'ms_1',
+          key: 'phase-workspace-v1',
+          name: 'Phase Workspace & Progressive Software Planning V1',
+        },
+      },
+      error: null,
+    })
+
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.data?.projectPhase).toEqual({
+      id: 'ms_1',
+      key: 'phase-workspace-v1',
+      name: 'Phase Workspace & Progressive Software Planning V1',
+    })
+  })
+
+  it('serializes under half the bytes of a representative full-context response', async () => {
+    const compact = await getCompactRunContext('org_1', 'imprun_1')
+    if (compact.error !== null) throw new Error('Expected compact context.')
+    const fullContext = {
+      issue: { ...issue, description: 'issue details '.repeat(800) },
+      run,
+      steps: [
+        {
+          ...mocks.repository.listStepsByRun.mock.results[0]?.value,
+          descriptionMarkdown: 'Phase implementation detail '.repeat(300),
+        },
+      ],
+      briefs: [{ bodyMarkdown: 'worker instructions '.repeat(500) }],
+      decisions: [{ rationaleMarkdown: 'Decision rationale '.repeat(200) }],
+      dependencies: [],
+      criteria: [],
+      checks: [],
+      executions: [
+        {
+          id: 'agex_1',
+          role: 'implementer',
+          status: 'running',
+          modelKey: null,
+          harnessKey: 'codex',
+          reportMarkdown: 'Execution report '.repeat(1000),
+        },
+      ],
+      developmentLinks: [],
+      verification: { openChecks: [], openCriteria: [], canComplete: false },
+      markdown: 'Full handoff context '.repeat(1500),
+    }
+    const compactBytes = Buffer.byteLength(JSON.stringify(compact.data))
+    const fullBytes = Buffer.byteLength(JSON.stringify(fullContext))
+    expect(compactBytes).toBeLessThan(fullBytes / 2)
+    expect(compactBytes).toBeLessThan(1400)
+    process.stdout.write(
+      JSON.stringify({
+        benchmark: 'compact-implementation-context',
+        compactBytes,
+        fullBytes,
+      }) + '\n'
+    )
+  })
+})

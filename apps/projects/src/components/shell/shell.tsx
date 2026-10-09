@@ -130,7 +130,7 @@ export async function Shell({
 
         <AnnouncementRegion />
         <AppShellBody>
-          <AppShellMain className="pt-[env(safe-area-inset-top)] pb-28 sm:pt-0 sm:pb-0">
+          <AppShellMain className="pt-[env(safe-area-inset-top)] pb-[calc(var(--projects-mobile-tabbar-height)+var(--projects-mobile-safe-bottom)+var(--projects-mobile-fab-clearance))] sm:pt-0 sm:pb-0">
             {children}
           </AppShellMain>
         </AppShellBody>

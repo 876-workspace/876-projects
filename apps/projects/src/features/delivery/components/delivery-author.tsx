@@ -1,4 +1,5 @@
 import type { AgentExecution } from '@876/projects/contracts'
+import Link from 'next/link'
 import { Avatar, AvatarFallback } from '@876/ui/avatar'
 import { ExecutionAttribution } from './execution-attribution'
 
@@ -27,9 +28,16 @@ export function DeliveryAuthor({
   }
   return (
     <span>
-      {executionId
-        ? `Execution ${executionId} · Attribution unavailable`
-        : 'Author not recorded'}
+      {executionId ? (
+        <Link
+          className="underline"
+          href={`/delivery/executions/${encodeURIComponent(executionId)}`}
+        >
+          View author execution
+        </Link>
+      ) : (
+        'Author not recorded'
+      )}
     </span>
   )
 }

@@ -12,7 +12,6 @@ import {
   AlertDialogTitle,
 } from '@876/ui/alert-dialog'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Avatar, AvatarFallback } from '@876/ui/avatar'
 import { Button } from '@876/ui/button'
 import {
   DropdownMenu,
@@ -38,20 +37,18 @@ type DeleteResult = {
 }
 
 export type IssueCommentsProps = {
-  variant?: 'cards' | 'thread'
-  userLabels?: Readonly<Record<string, string>>
   comments: readonly Comment[]
   currentUserId?: string | null
+  userLabels?: Readonly<Record<string, string>>
   onCreateComment: (body: string) => Promise<CommentResult>
   onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
 }
 
 export function IssueComments({
-  variant = 'cards',
-  userLabels = {},
   comments,
   currentUserId,
+  userLabels = {},
   onCreateComment,
   onUpdateComment,
   onDeleteComment,
@@ -98,21 +95,23 @@ export function IssueComments({
 
   return (
     <section className="space-y-5" aria-label="Comments">
-      <h2 className="text-sm font-semibold">Comments ({items.length})</h2>
       {items.length === 0 ? (
-        <div className="border-border/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
-          No comments yet
+        <div className="876-card text-muted-foreground p-5 text-sm">
+          No comments yet. Start the discussion below.
         </div>
       ) : (
         <div className="space-y-3">
           {items.map((comment) => (
             <CommentItem
-              variant={variant}
-              userLabels={userLabels}
               key={comment.id}
               comment={comment}
               canModify={
                 currentUserId != null && comment.authorUserId === currentUserId
+              }
+              authorLabel={
+                comment.authorUserId
+                  ? (userLabels[comment.authorUserId] ?? 'Unknown member')
+                  : 'Unknown member'
               }
               onUpdateComment={onUpdateComment}
               onDeleteComment={onDeleteComment}
@@ -157,7 +156,7 @@ export function IssueComments({
             onClick={submit}
             disabled={!body.trim() || pending}
           >
-            {pending ? 'Commenting…' : 'Comment'}
+            {pending ? 'Adding comment…' : 'Add comment'}
           </Button>
         </div>
       </section>
@@ -166,19 +165,17 @@ export function IssueComments({
 }
 
 function CommentItem({
-  variant,
-  userLabels = {},
   comment,
   canModify,
+  authorLabel,
   onUpdateComment,
   onDeleteComment,
   onUpdated,
   onDeleted,
 }: {
-  variant?: 'cards' | 'thread'
-  userLabels?: Readonly<Record<string, string>>
   comment: Comment
   canModify: boolean
+  authorLabel: string
   onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
   onUpdated: (comment: Comment) => void
@@ -233,31 +230,16 @@ function CommentItem({
   }
 
   return (
-    <article
-      className={
-        variant === 'thread' ? 'border-b py-4 last:border-b-0' : '876-card p-4'
-      }
-    >
+    <article className="876-card p-4">
       <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
-        <span className="flex items-center gap-2">
-          {variant === 'thread' ? (
-            <Avatar size="sm">
-              <AvatarFallback>
-                {(comment.authorUserId
-                  ? (userLabels[comment.authorUserId] ?? comment.authorUserId)
-                  : '?'
-                ).slice(0, 2)}
-              </AvatarFallback>
-            </Avatar>
-          ) : null}
-          <span>
-            {comment.authorUserId
-              ? (userLabels[comment.authorUserId] ?? comment.authorUserId)
-              : 'Unknown'}
-          </span>
-        </span>
+        <span className="text-foreground font-medium">{authorLabel}</span>
         <div className="flex items-center gap-2">
-          <span>{formatDateTime(comment.createdAt)}</span>
+          <time
+            dateTime={new Date(comment.createdAt * 1000).toISOString()}
+            title={new Date(comment.createdAt * 1000).toLocaleString()}
+          >
+            {formatDateTime(comment.createdAt)}
+          </time>
           {(canEdit || canDelete) && !editing ? (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -372,11 +354,7 @@ function CommentItem({
           </div>
         </section>
       ) : (
-        <Markdown
-          minimumHeadingLevel={3}
-          content={comment.body}
-          className="mt-2"
-        />
+        <Markdown content={comment.body} className="mt-2" />
       )}
     </article>
   )

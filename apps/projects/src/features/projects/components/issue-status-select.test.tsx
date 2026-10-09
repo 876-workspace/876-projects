@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('IssueStatusSelect', () => {
-  it('renders nothing when the viewer cannot edit', () => {
+  it('keeps a disabled status control when the viewer cannot edit', () => {
     render(
       <IssueStatusSelect
         issueRef="PROJ-1"
@@ -60,9 +60,12 @@ describe('IssueStatusSelect', () => {
       />
     )
 
-    expect(
-      document.querySelector('[data-slot="issue-status-select"]')
-    ).not.toBeInTheDocument()
+    const select = screen.getByLabelText('Status')
+    expect(select).toBeDisabled()
+    expect(select).toHaveAttribute(
+      'title',
+      "You don't have permission to change status"
+    )
   })
 
   it('sends the new status to the issue route', async () => {
@@ -91,9 +94,7 @@ describe('IssueStatusSelect', () => {
       target: { value: 'done' },
     })
 
-    expect(
-      await screen.findByText('Status not changed')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Status not changed')).toBeInTheDocument()
     expect(
       screen.getByLabelText('Comment (required by this transition)')
     ).toBeInTheDocument()

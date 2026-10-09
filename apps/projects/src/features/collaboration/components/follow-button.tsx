@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@876/ui/button'
+import { DropdownMenuItem } from '@876/ui/dropdown-menu'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -11,6 +12,8 @@ type FollowButtonProps = {
   subjectType: FollowSubjectType
   subjectId: string
   initialFollowing: boolean
+  menuItem?: boolean
+  className?: string
 }
 
 /**
@@ -24,6 +27,8 @@ export function FollowButton({
   subjectType,
   subjectId,
   initialFollowing,
+  menuItem = false,
+  className,
 }: FollowButtonProps) {
   const router = useRouter()
   const [following, setFollowing] = useState(initialFollowing)
@@ -43,6 +48,18 @@ export function FollowButton({
     router.refresh()
   }
 
+  if (menuItem) {
+    return (
+      <DropdownMenuItem
+        disabled={pending}
+        onClick={() => void toggle()}
+        className={className}
+      >
+        {pending ? 'Updating…' : following ? 'Unfollow' : 'Follow'}
+      </DropdownMenuItem>
+    )
+  }
+
   return (
     <Button
       type="button"
@@ -51,6 +68,7 @@ export function FollowButton({
       aria-pressed={following}
       disabled={pending}
       onClick={toggle}
+      className={className}
     >
       {following ? 'Following' : 'Follow'}
     </Button>

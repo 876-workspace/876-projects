@@ -8,7 +8,18 @@ import type {
 import type { ExecutionReportRow } from './delivery.report-repository.js'
 
 export type RunCompletionState = {
-  run: Pick<ImplementationRunRow, 'id' | 'strategy'>
+  run: Pick<ImplementationRunRow, 'id' | 'strategy'> & {
+    planPageId?: string | null
+    planRevisionId?: string | null
+  }
+  steps?: readonly { id: string; status: string }[]
+  taskAttempts?: readonly { id: string; status: string }[]
+  policy?: {
+    trackingMode: string
+    planPolicy: string
+    reportPolicy: string
+    verificationPolicy?: string
+  } | null
   checks: readonly Pick<VerificationCheckRow, 'id' | 'status'>[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
   executions: readonly Pick<
@@ -25,11 +36,34 @@ export function resolveCompletionBlockers(
   state: RunCompletionState
 ): CompletionBlocker[] {
   const blockers: CompletionBlocker[] = []
+  const mode = state.policy?.trackingMode ?? 'standard'
+  {
+    const openSteps = (state.steps ?? []).filter(
+      (step) => !['completed', 'canceled', 'skipped'].includes(step.status)
+    )
+    if (openSteps.length)
+      blockers.push({ kind: 'steps', ids: openSteps.map((step) => step.id) })
+    const openTasks = (state.taskAttempts ?? []).filter((task) =>
+      ['pending', 'in-progress', 'blocked'].includes(task.status)
+    )
+    if (openTasks.length)
+      blockers.push({ kind: 'tasks', ids: openTasks.map((task) => task.id) })
+  }
+  if (
+    (mode === 'strict' || state.policy?.planPolicy === 'required') &&
+    (!state.run.planPageId || !state.run.planRevisionId)
+  )
+    blockers.push({ kind: 'plan', ids: [state.run.id] })
   const openChecks = state.checks.filter(
     (check) => check.status === 'pending' || check.status === 'failed'
   )
   if (openChecks.length)
     blockers.push({ kind: 'checks', ids: openChecks.map((check) => check.id) })
+  else if (
+    state.policy?.verificationPolicy === 'required' &&
+    !state.checks.some((check) => check.status === 'passed')
+  )
+    blockers.push({ kind: 'checks', ids: [state.run.id] })
   const openCriteria = state.criteria.filter(
     (criterion) =>
       criterion.status !== 'passed' && criterion.status !== 'waived'
@@ -55,9 +89,14 @@ export function resolveCompletionBlockers(
   const missing = state.executions.filter(
     (execution) =>
       (execution.status === 'completed' || execution.status === 'failed') &&
+      (mode === 'strict' ||
+        !state.policy ||
+        state.policy.reportPolicy === 'all-executions' ||
+        (state.policy.reportPolicy === 'delegated-only' &&
+          execution.parentExecutionId !== null)) &&
       !reported.has(execution.id)
   )
-  if (missing.length)
+  if (missing.length && mode !== 'light')
     blockers.push({
       kind: 'reports',
       ids: missing.map((execution) => execution.id),

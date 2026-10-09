@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import {
+  executionMetadataSchema,
   executionReportKindSchema,
   executionReportStatusSchema,
+  executionPatternSchema,
+  runOutcomeSchema,
 } from '@876/projects/contracts'
+import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -29,6 +33,19 @@ export const STEP_STATUSES = [
   'canceled',
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
+
+export const STEP_KINDS = ['phase', 'milestone'] as const
+export const stepKindSchema = z.enum(STEP_KINDS)
+
+export const TASK_STATUSES = [
+  'pending',
+  'in-progress',
+  'blocked',
+  'completed',
+  'canceled',
+  'skipped',
+] as const
+export const taskStatusSchema = z.enum(TASK_STATUSES)
 
 export const BRIEF_STATUSES = [
   'draft',
@@ -183,6 +200,8 @@ export const createExecutionReportBodySchema = z
     status: z.enum(['partial', 'final']).default('partial'),
     outcome: reportOutcomeSchema.nullable().optional(),
     sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+    artifactType: z.string().trim().min(1).max(100).nullable().optional(),
+    artifactMetadata: executionMetadataSchema.nullable().optional(),
     supersedesReportId: z.string().trim().min(1).nullable().optional(),
   })
   .refine((body) => body.status !== 'final' || body.outcome != null, {
@@ -335,6 +354,13 @@ export const createRunBodySchema = z.strictObject({
   targets: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
   sourceRef: z.string().trim().min(1).max(200).nullable().optional(),
   createdByUserId: z.string().trim().min(1).max(200).nullable().optional(),
+  planPageId: z.string().trim().min(1).max(200).nullable().optional(),
+  planRevisionId: z.string().trim().min(1).max(200).nullable().optional(),
+  harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
+  executionPattern: executionPatternSchema.nullable().optional(),
+  baseRevision: z.string().trim().min(1).max(300).nullable().optional(),
+  outcome: runOutcomeSchema.nullable().optional(),
+  completionSummary: z.string().max(5000).nullable().optional(),
 })
 
 export const updateRunBodySchema = z
@@ -347,11 +373,49 @@ export const updateRunBodySchema = z
     targets: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
     startedAt: z.number().int().nullable().optional(),
     completedAt: z.number().int().nullable().optional(),
+    planPageId: z.string().trim().min(1).max(200).nullable().optional(),
+    planRevisionId: z.string().trim().min(1).max(200).nullable().optional(),
+    harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
+    executionPattern: executionPatternSchema.nullable().optional(),
+    baseRevision: z.string().trim().min(1).max(300).nullable().optional(),
+    outcome: runOutcomeSchema.nullable().optional(),
+    completionSummary: z.string().max(5000).nullable().optional(),
     ...agentExecutionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one run field must be provided.',
   })
+
+export const projectDevelopmentPolicyParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1).max(200),
+  projectId: z.string().trim().min(1).max(200),
+})
+
+export const updateDevelopmentPolicyBodySchema = z
+  .strictObject({
+    trackingMode: z.enum(['light', 'standard', 'strict']).optional(),
+    planPolicy: z.enum(['off', 'on-demand', 'required']).optional(),
+    nativeTaskSync: z.boolean().optional(),
+    briefPolicy: z.enum(['off', 'delegated-only', 'required']).optional(),
+    reportPolicy: z
+      .enum(['none', 'delegated-only', 'all-executions'])
+      .optional(),
+    verificationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
+    docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']).optional(),
+    childResultVisibility: z
+      .enum(['status-only', 'summary', 'full-report'])
+      .optional(),
+    repositoryBootstrapPolicy: z
+      .enum(['manual', 'link-if-known', 'auto-create-on-first-use'])
+      .optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'At least one development tracking policy field is required.',
+  })
+
+export type UpdateDevelopmentPolicyBody = z.infer<
+  typeof updateDevelopmentPolicyBodySchema
+>
 
 export const createStepBodySchema = z.strictObject({
   key: z
@@ -365,7 +429,16 @@ export const createStepBodySchema = z.strictObject({
   title: requiredText(300),
   descriptionMarkdown: z.string().max(50000).optional(),
   status: stepStatusSchema.optional(),
+  kind: stepKindSchema.nullable().optional(),
+  goalMarkdown: z.string().max(50000).nullable().optional(),
+  completionCriteria: z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .nullable()
+    .optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   position: z.number().int().min(0).optional(),
+  startedAt: z.number().int().nonnegative().nullable().optional(),
   ...agentExecutionIdField,
 })
 
@@ -374,46 +447,74 @@ export const updateStepBodySchema = z
     title: z.string().trim().min(1).max(300).optional(),
     descriptionMarkdown: z.string().max(50000).nullable().optional(),
     status: stepStatusSchema.optional(),
+    kind: stepKindSchema.nullable().optional(),
+    goalMarkdown: z.string().max(50000).nullable().optional(),
+    completionCriteria: z
+      .array(z.string().trim().min(1).max(500))
+      .max(100)
+      .nullable()
+      .optional(),
+    sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
     position: z.number().int().min(0).optional(),
+    startedAt: z.number().int().nonnegative().nullable().optional(),
+    finishedAt: z.number().int().nonnegative().nullable().optional(),
     ...agentExecutionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one step field must be provided.',
   })
 
-export const createBriefBodySchema = z
-  .strictObject({
-    authoredByUserId: z.string().trim().min(1).nullable().optional(),
-    key: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-        message: 'A brief key must be kebab-case.',
-      }),
-    title: requiredText(300),
-    bodyMarkdown: z.string().trim().min(1).max(100000),
-    stepId: z.string().trim().min(1).nullable().optional(),
-    status: briefStatusSchema.optional(),
-    scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-    forbiddenPaths: z
-      .array(z.string().trim().min(1).max(500))
-      .max(100)
-      .optional(),
-    recommendedCapability: z
-      .string()
-      .trim()
-      .min(1)
-      .max(200)
-      .nullable()
-      .optional(),
-    position: z.number().int().min(0).optional(),
-    ...agentExecutionIdField,
-  })
-  .refine((body) => !(body.authoredByUserId && body.agentExecutionId), {
-    message: 'Choose one brief author.',
-  })
+export const upsertPlanBodySchema = z.strictObject({
+  title: z.string().trim().min(1).max(300).optional(),
+  summary: z.string().max(5000).nullable().optional(),
+  bodyMarkdown: z.string().min(1).max(100000),
+  status: z.enum(['draft', 'active', 'superseded', 'completed']).optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+  createdByUserId: z.string().trim().min(1).max(200).nullable().optional(),
+  createdByExecutionId: z.string().trim().min(1).max(200).nullable().optional(),
+  runId: z.string().trim().min(1).max(200).nullable().optional(),
+})
+
+export const planQuerySchema = z.strictObject({
+  include_body: z.coerce.boolean().optional(),
+})
+
+export const planHistoryQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+})
+
+export type UpsertPlanBody = z.infer<typeof upsertPlanBodySchema>
+export type PlanQuery = z.infer<typeof planQuerySchema>
+export type PlanHistoryQuery = z.infer<typeof planHistoryQuerySchema>
+
+export const createBriefBodySchema = z.strictObject({
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+      message: 'A brief key must be kebab-case.',
+    }),
+  title: requiredText(300),
+  bodyMarkdown: z.string().trim().min(1).max(100000),
+  stepId: z.string().trim().min(1).nullable().optional(),
+  status: briefStatusSchema.optional(),
+  scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
+  forbiddenPaths: z
+    .array(z.string().trim().min(1).max(500))
+    .max(100)
+    .optional(),
+  recommendedCapability: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .nullable()
+    .optional(),
+  position: z.number().int().min(0).optional(),
+  ...agentExecutionIdField,
+})
 
 export const updateBriefBodySchema = z
   .strictObject({
@@ -477,6 +578,7 @@ export const createExecutionBodySchema = z.strictObject({
   stepId: z.string().trim().min(1).nullable().optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
+  harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
   harnessKey: z.string().trim().min(1).max(100).nullable().optional(),
   harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
   routeKey: z.string().trim().min(1).max(100).nullable().optional(),
@@ -491,6 +593,7 @@ export const createExecutionBodySchema = z.strictObject({
 export const updateExecutionBodySchema = z
   .strictObject({
     status: executionStatusSchema.optional(),
+    harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
     harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
     routeKey: z.string().trim().min(1).max(100).nullable().optional(),
     rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
@@ -594,6 +697,12 @@ export const listActiveWorkQuerySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
     assigneeUserId: z.string().trim().min(1).optional(),
+    milestoneId: z.string().trim().min(1).optional(),
+    cycleId: z.string().trim().min(1).optional(),
+    liveOnly: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .default(false)
+      .transform((value) => value === true || value === 'true'),
     limit: z.coerce.number().int().min(1).max(100).default(25),
     startingAfter: z.string().trim().min(1).optional(),
     starting_after: z.string().trim().min(1).optional(),
@@ -603,3 +712,9 @@ export const listActiveWorkQuerySchema = z
     startingAfter: query.startingAfter ?? starting_after,
   }))
 export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>
+
+export const listActiveDeliveryScopesQuerySchema = z.strictObject({
+  projectId: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+})
+export type { ListActiveDeliveryScopesQuery }

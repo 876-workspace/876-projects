@@ -15,6 +15,7 @@ model Repository {
   externalWorkItems ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
   githubConnection GitHubRepositoryConnection?
+  harnessSessions HarnessSession[]
 
   @@index([tenantId, name])
   @@map("projects_repositories")
@@ -53,23 +54,37 @@ model ImplementationRun {
   completedAt     BigInt?  @map("completed_at")
   createdByUserId String?  @map("created_by_user_id")
   sourceRef       String?  @map("source_ref")
+  planPageId      String?  @map("plan_page_id")
+  planRevisionId  String?  @map("plan_revision_id")
+  harnessSessionId String? @map("harness_session_id")
+  executionPattern String? @map("execution_pattern")
+  baseRevision    String?  @map("base_revision")
+  outcome         String?
+  completionSummary String? @map("completion_summary")
+  summary           String? // one-line outcome for the run picker and run card
   createdAt       BigInt   @map("created_at")
   updatedAt       BigInt   @map("updated_at")
 
   tenant       Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issue        Issue                      @relation(fields: [issueId], references: [id], onDelete: Cascade)
   project      Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   steps        ImplementationStep[]
   briefs       ImplementationBrief[]
   dependencies ImplementationDependency[]
   decisions    ImplementationDecision[]
   executions   AgentExecution[]
   checks       VerificationCheck[]
+  taskAttempts ImplementationTaskAttempt[]
+  taskSyncStates ImplementationTaskSyncState[]
+  transcripts  AgentTranscript[]
 
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, issueId])
   @@index([tenantId, projectId])
+  @@index([tenantId, planPageId, planRevisionId])
+  @@index([tenantId, harnessSessionId])
   @@map("projects_implementation_runs")
 }
 
@@ -81,7 +96,13 @@ model ImplementationStep {
   title               String
   descriptionMarkdown String @default("") @map("description_markdown")
   status              String @default("planned")
+  kind                String?
+  goalMarkdown        String? @map("goal_markdown")
+  completionCriteria  Json? @map("completion_criteria")
+  sourceRef           String? @map("source_ref")
   position            Int    @default(0)
+  startedAt           BigInt? @map("started_at")
+  finishedAt          BigInt? @map("finished_at")
   createdAt           BigInt @map("created_at")
   updatedAt           BigInt @map("updated_at")
 
@@ -93,8 +114,126 @@ model ImplementationStep {
   checks     VerificationCheck[]
 
   @@unique([runId, key])
+  @@unique([tenantId, sourceRef])
   @@index([tenantId, runId])
   @@map("projects_implementation_steps")
+}
+
+// Durable issue-scoped development work. Run-local progress is recorded by
+// ImplementationTaskAttempt; TaskList remains project planning over Issues.
+model ImplementationTask {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  projectId             String  @map("project_id")
+  issueId               String  @map("issue_id")
+  planPageId            String? @map("plan_page_id")
+  phaseKey              String? @map("phase_key")
+  parentTaskId          String? @map("parent_task_id")
+  key                   String?
+  title                 String
+  description           String  @default("")
+  status                String  @default("pending")
+  position              Int     @default(0)
+  priority              String  @default("none")
+  origin                String  @default("projects")
+  sourceRef             String? @map("source_ref")
+  createdByUserId       String? @map("created_by_user_id")
+  createdByExecutionId  String? @map("created_by_execution_id")
+  assignedExecutionId   String? @map("assigned_execution_id")
+  blockingReason        String? @map("blocking_reason")
+  startedAt             BigInt? @map("started_at")
+  completedAt           BigInt? @map("completed_at")
+  canceledAt            BigInt? @map("canceled_at")
+  revision              Int     @default(1)
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant        Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project                        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  issue         Issue                          @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  parent        ImplementationTask?             @relation("ImplementationTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  children      ImplementationTask[]            @relation("ImplementationTaskTree")
+  attempts      ImplementationTaskAttempt[]
+  syncLinks     ImplementationTaskSyncLink[]
+  plan          WikiPage? @relation(fields: [planPageId], references: [id], onDelete: SetNull)
+  creator       AgentExecution? @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
+  assignee      AgentExecution? @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, issueId, key])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, projectId, issueId, status, position])
+  @@index([tenantId, assignedExecutionId])
+  @@map("projects_implementation_tasks")
+}
+
+model ImplementationTaskAttempt {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  taskId         String  @map("task_id")
+  runId          String  @map("run_id")
+  executionId    String? @map("execution_id")
+  sourceRef      String? @map("source_ref")
+  attemptNumber  Int @default(1) @map("attempt_number")
+  status         String  @default("pending")
+  startedAt      BigInt? @map("started_at")
+  completedAt    BigInt? @map("completed_at")
+  failureReason  String? @map("failure_reason")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task      ImplementationTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  run       ImplementationRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  execution AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, sourceRef])
+  @@unique([tenantId, taskId, runId, attemptNumber], map: "projects_task_attempt_number_key")
+  @@index([tenantId, runId, status])
+  @@index([tenantId, taskId, createdAt])
+  @@index([tenantId, executionId])
+  @@map("projects_implementation_task_attempts")
+}
+
+model ImplementationTaskSyncLink {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  taskId                String  @map("task_id")
+  harnessSessionId      String  @map("harness_session_id")
+  harnessKey            String @map("provider")
+  externalListId        String  @default("") @map("external_list_id")
+  externalTaskId        String  @map("external_task_id")
+  lastExternalRevision  Int?    @map("last_external_revision")
+  lastSyncedAt          BigInt  @map("last_synced_at")
+  metadata              Json?
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task           ImplementationTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession     @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([harnessSessionId, harnessKey, externalListId, externalTaskId], map: "projects_task_sync_session_provider_list_external_key")
+  @@index([tenantId, taskId])
+  @@index([tenantId, harnessSessionId, externalListId, lastExternalRevision])
+  @@map("projects_implementation_task_sync_links")
+}
+
+model ImplementationTaskSyncState {
+  id               String @id
+  tenantId         String @map("tenant_id")
+  harnessSessionId String @map("harness_session_id")
+  harnessKey       String @map("provider")
+  externalListId   String @default("") @map("external_list_id")
+  runId            String @map("run_id")
+  revision         Int @default(0)
+  snapshotHash     String @map("snapshot_hash")
+  lastSyncedAt     BigInt @map("last_synced_at")
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession @relation(fields: [harnessSessionId], references: [id], onDelete: Cascade)
+  run            ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([harnessSessionId, harnessKey, externalListId], map: "projects_implementation_task_sync_states_session_provider_list_")
+  @@index([tenantId, runId, lastSyncedAt])
+  @@map("projects_implementation_task_sync_states")
 }
 
 model ImplementationBrief {
@@ -109,22 +248,22 @@ model ImplementationBrief {
   scopePaths            String[] @map("scope_paths")
   forbiddenPaths        String[] @map("forbidden_paths")
   recommendedCapability String?  @map("recommended_capability")
-  authoredByExecutionId String? @map("authored_by_execution_id")
-  authoredByUserId String? @map("authored_by_user_id")
   position              Int      @default(0)
+  authorExecutionId     String?  @map("author_execution_id")  // orchestrator execution that wrote this brief
+  authorUserId          String?  @map("author_user_id")       // human author when origin is manual
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
-  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run        ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step       ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  authoredByExecution AgentExecution? @relation("BriefAuthor", fields: [authoredByExecutionId], references: [id], onDelete: SetNull)
-  executions AgentExecution[]
-  checks     VerificationCheck[]
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run             ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step            ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  authorExecution AgentExecution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+  executions      AgentExecution[]
+  checks          VerificationCheck[]
 
   @@unique([runId, key])
   @@index([tenantId, runId])
-  @@index([tenantId, authoredByExecutionId])
+  @@index([tenantId, authorExecutionId])
   @@map("projects_implementation_briefs")
 }
 
@@ -200,25 +339,32 @@ model AgentExecution {
   acceptedAt            BigInt? @map("accepted_at")
   acceptedByUserId      String? @map("accepted_by_user_id")
   acceptedByExecutionId String? @map("accepted_by_execution_id")
+  harnessSessionId      String? @map("harness_session_id")
   createdAt             BigInt  @map("created_at")
   updatedAt             BigInt  @map("updated_at")
 
   tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run              ImplementationRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
   step             ImplementationStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  authoredBriefs   ImplementationBrief[] @relation("BriefAuthor")
-  authoredWikiRevisions WikiRevision[] @relation("WikiRevisionAuthor")
   brief            ImplementationBrief?      @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  harnessSession   HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   parent           AgentExecution?           @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
   children         AgentExecution[]          @relation("ExecutionTree")
   reports          AgentExecutionReport[]
   developmentLinks WorkItemDevelopmentLink[]
   checks           VerificationCheck[]
+  taskAttempts     ImplementationTaskAttempt[]
+  createdTasks     ImplementationTask[]      @relation("TaskCreator")
+  assignedTasks    ImplementationTask[]      @relation("TaskAssignee")
+  authoredBriefs   ImplementationBrief[]     @relation("BriefAuthor")
+  authoredSections IssueSection[]            @relation("IssueSectionAuthor")
+  transcripts      AgentTranscript[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
+  @@index([tenantId, harnessSessionId])
   @@map("projects_agent_executions")
 }
 
@@ -234,6 +380,8 @@ model AgentExecutionReport {
   summary            String  @default("")
   bodyMarkdown       String  @map("body_markdown")
   sourceRef          String? @map("source_ref")
+  artifactType       String? @map("artifact_type")
+  artifactMetadata   Json?   @map("artifact_metadata")
   supersedesReportId String? @map("supersedes_report_id")
   submittedAt        BigInt  @map("submitted_at")
   finalizedAt        BigInt? @map("finalized_at")
@@ -353,4 +501,101 @@ model OrganizationModule {
   @@unique([tenantId, module])
   @@index([tenantId])
   @@map("projects_organization_modules")
+}
+
+model ProjectDevelopmentPolicy {
+  id                       String @id
+  tenantId                 String @map("tenant_id")
+  projectId                String @unique @map("project_id")
+  trackingMode             String @default("standard") @map("tracking_mode")
+  planPolicy               String @default("on-demand") @map("plan_policy")
+  nativeTaskSync           Boolean @default(false) @map("native_task_sync")
+  briefPolicy              String @default("delegated-only") @map("brief_policy")
+  reportPolicy             String @default("delegated-only") @map("report_policy")
+  verificationPolicy       String @default("recommended") @map("verification_policy")
+  docsImpactPolicy         String @default("ask-on-change") @map("docs_impact_policy")
+  childResultVisibility    String @default("summary") @map("child_result_visibility")
+  repositoryBootstrapPolicy String @default("link-if-known") @map("repository_bootstrap_policy")
+  transcriptCapture        String @default("off") @map("transcript_capture")
+  createdAt                BigInt @map("created_at")
+  updatedAt                BigInt @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, trackingMode])
+  @@map("projects_project_development_policies")
+}
+
+model HarnessSession {
+  id String @id
+  tenantId String @map("tenant_id")
+  projectId String? @map("project_id")
+  repositoryId String? @map("repository_id")
+  userId String? @map("user_id")
+
+  harnessKey String? @map("harness_key")
+  harnessVersion String? @map("harness_version")
+  clientName String? @map("client_name")
+  clientVersion String? @map("client_version")
+
+  externalSessionId String? @map("external_session_id")
+  sourceRef String? @map("source_ref")
+  parentSessionId String? @map("parent_session_id")
+
+  status String @default("active")
+  startedAt BigInt @map("started_at")
+  endedAt BigInt? @map("ended_at")
+  lastSeenAt BigInt @map("last_seen_at")
+
+  metadata Json?
+
+  createdAt BigInt @map("created_at")
+  updatedAt BigInt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  executions AgentExecution[]
+  taskSyncLinks ImplementationTaskSyncLink[]
+  taskSyncStates ImplementationTaskSyncState[]
+  implementationRuns ImplementationRun[]
+  transcripts  AgentTranscript[]
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  parent HarnessSession? @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  children HarnessSession[] @relation("SessionTree")
+
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, status, lastSeenAt])
+  @@index([tenantId, projectId])
+  @@map("projects_harness_sessions")
+}
+
+// Transcript bytes live in 876 Storage; Projects stores only its opaque file ID.
+// Never expose file IDs to the client; resolve content through the Storage boundary.
+// Only serve content when redactionStatus is 'redacted' or when capturePolicy allows 'skipped'.
+model AgentTranscript {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  harnessSessionId String? @map("harness_session_id")
+  executionId      String? @map("execution_id")
+  runId            String? @map("run_id")
+  fileId           String  @map("file_id")           // opaque 876 Storage file ID
+  format           String  @default("jsonl")         // jsonl|markdown
+  messageCount     Int     @default(0) @map("message_count")
+  byteSize         Int     @default(0) @map("byte_size")
+  capturePolicy    String  @map("capture_policy")    // copied from ProjectDevelopmentPolicy at capture time
+  redactionStatus  String  @default("pending") @map("redaction_status") // pending|redacted|skipped
+  startedAt        BigInt? @map("started_at")
+  endedAt          BigInt? @map("ended_at")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession?    @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  execution      AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run            ImplementationRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, runId])
+  @@index([tenantId, executionId])
+  @@map("projects_agent_transcripts")
 }

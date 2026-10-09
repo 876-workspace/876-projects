@@ -1,20 +1,12 @@
 'use client'
 
-import type {
-  AgentExecutionReport,
-  DeliveryModuleState,
-} from '@876/projects/contracts'
+import type { DeliveryModuleState } from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
+import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
-  report(reportId: string, signal?: AbortSignal) {
-    return request<AgentExecutionReport>(
-      `/api/delivery/reports/${encodeURIComponent(reportId)}`,
-      { signal }
-    )
-  },
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {
       method: 'PATCH',
@@ -22,12 +14,18 @@ export const deliveryClient = {
       body: JSON.stringify({ isEnabled }),
     })
   },
-  active(limit: number, signal?: AbortSignal) {
+  active(limit: number, signal?: AbortSignal, liveOnly = false) {
     return request<ActiveDeliveryWorkList>(
-      `/api/delivery/active?limit=${limit}`,
+      `/api/delivery/active?limit=${limit}${liveOnly ? '&liveOnly=true' : ''}`,
       {
         signal,
       }
+    )
+  },
+  activeScopes(limit = 25, signal?: AbortSignal) {
+    return request<ActiveDeliveryScopeList>(
+      `/api/delivery/active-scopes?limit=${limit}`,
+      { signal }
     )
   },
 }

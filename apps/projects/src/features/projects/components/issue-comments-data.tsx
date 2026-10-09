@@ -8,19 +8,17 @@ import { commentsClient } from '@/lib/client'
 
 export function IssueCommentsData({
   issueRef,
-  variant = 'cards',
-  userLabels = {},
   comments,
   currentUserId,
+  userLabels,
   visibilityById,
   visibilityBasePath,
   canToggleClientVisibility,
 }: {
   issueRef: string
-  variant?: 'cards' | 'thread'
-  userLabels?: Readonly<Record<string, string>>
   comments: readonly Comment[]
   currentUserId?: string | null
+  userLabels?: Readonly<Record<string, string>>
   visibilityById?: Readonly<Record<string, boolean>>
   visibilityBasePath?: string
   canToggleClientVisibility?: boolean
@@ -35,10 +33,9 @@ export function IssueCommentsData({
   return (
     <div className="space-y-4">
       <IssueComments
-        variant={variant}
-        userLabels={userLabels}
         comments={comments}
         currentUserId={currentUserId}
+        userLabels={userLabels}
         onCreateComment={(body) => commentsClient.create({ issueRef, body })}
         onUpdateComment={(commentId, body) =>
           commentsClient.update(commentId, { issueRef, body })

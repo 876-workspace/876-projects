@@ -31,6 +31,96 @@ const orchestrator = {
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
 describe('run completion blockers', () => {
+  it('honors configured plan, verification and report requirements', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'required',
+      reportPolicy: 'delegated-only',
+      verificationPolicy: 'required',
+    }
+    expect(
+      resolveCompletionBlockers(state({ policy, executions: [worker] }))
+    ).toEqual([
+      { kind: 'plan', ids: ['run'] },
+      { kind: 'checks', ids: ['run'] },
+    ])
+    expect(
+      resolveCompletionBlockers(
+        state({
+          policy: { ...policy, reportPolicy: 'all-executions' },
+          executions: [worker],
+        })
+      )
+    ).toEqual([
+      { kind: 'plan', ids: ['run'] },
+      { kind: 'checks', ids: ['run'] },
+      { kind: 'reports', ids: ['worker'] },
+    ])
+  })
+  it('blocks active phases and attempts in standard mode, while canceled/skipped are terminal', () => {
+    expect(
+      resolveCompletionBlockers(
+        state({
+          steps: [
+            { id: 'running', status: 'running' },
+            { id: 'canceled', status: 'canceled' },
+          ],
+          taskAttempts: [
+            { id: 'active', status: 'in-progress' },
+            { id: 'skipped', status: 'skipped' },
+          ],
+        })
+      )
+    ).toEqual([
+      { kind: 'steps', ids: ['running'] },
+      { kind: 'tasks', ids: ['active'] },
+    ])
+  })
+  it('allows light runs without plans/tasks/reports but still rejects active executions and failed checks', () => {
+    const policy = {
+      trackingMode: 'light',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+    }
+    expect(
+      resolveCompletionBlockers(state({ policy, executions: [worker] }))
+    ).toEqual([])
+    expect(
+      resolveCompletionBlockers(
+        state({
+          policy,
+          checks: [{ id: 'failed', status: 'failed' }],
+          executions: [{ ...worker, status: 'running' }],
+        })
+      )
+    ).toEqual([
+      { kind: 'checks', ids: ['failed'] },
+      { kind: 'executions', ids: ['worker'] },
+    ])
+  })
+  it('requires a pinned plan in strict mode', () => {
+    const policy = {
+      trackingMode: 'strict',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+    }
+    expect(resolveCompletionBlockers(state({ policy }))).toEqual([
+      { kind: 'plan', ids: ['run'] },
+    ])
+    expect(
+      resolveCompletionBlockers(
+        state({
+          policy,
+          run: {
+            id: 'run',
+            strategy: 'direct',
+            planPageId: 'page',
+            planRevisionId: 'revision',
+          },
+        })
+      )
+    ).toEqual([])
+  })
   it('collects all independent blocker categories together', () => {
     expect(
       resolveCompletionBlockers(

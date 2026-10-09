@@ -8,12 +8,14 @@ import type {
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail'
+import { LinkedDocumentsData } from './linked-documents-data'
 import {
   DELIVERY_RUN_SECTIONS,
   RunTabs,
   RunOverviewPanel,
   RunPlanPanel,
   RunStepsPanel,
+  RunTasksPanel,
   RunOrchestrationPanel,
   RunBriefsPanel,
   RunReportsPanel,
@@ -24,17 +26,21 @@ import {
 } from './run-detail-panels'
 
 async function RunPanelData({
+  orgId,
   section,
   sources,
   run,
   query,
   now,
+  canViewDocs,
 }: {
+  orgId: string
   section: string
   sources: DeliveryRunSources
   run: DeliveryRunDetail['run']
   query: DeliveryRunQuery
   now: number
+  canViewDocs: boolean
 }) {
   switch (section) {
     case 'overview': {
@@ -63,15 +69,29 @@ async function RunPanelData({
       )
     }
     case 'plan': {
-      const [wikiPages, executions] = await Promise.all([
-        sources.wikiPages,
-        sources.executions,
-      ])
-      return <RunPlanPanel detail={{ run, wikiPages, executions }} />
+      const [plan] = await Promise.all([sources.plan])
+      return (
+        <div className="space-y-4">
+          <RunPlanPanel detail={{ run, plan }} query={query} />
+          {canViewDocs ? (
+            <Suspense fallback={<p role="status">Loading linked documents…</p>}>
+              <LinkedDocumentsData
+                orgId={orgId}
+                projectId={run.projectId}
+                runId={run.id}
+              />
+            </Suspense>
+          ) : null}
+        </div>
+      )
     }
     case 'steps': {
       const [steps] = await Promise.all([sources.steps])
       return <RunStepsPanel detail={{ steps }} />
+    }
+    case 'tasks': {
+      const [tasks] = await Promise.all([sources.tasks])
+      return <RunTasksPanel detail={{ tasks }} />
     }
     case 'orchestration': {
       const [executions, reports, checks] = await Promise.all([
@@ -88,27 +108,12 @@ async function RunPanelData({
       )
     }
     case 'briefs': {
-      const [briefs, executions, reports, checks] = await Promise.all([
-        sources.briefs,
-        sources.executions,
-        sources.reports,
-        sources.checks,
-      ])
-      return <RunBriefsPanel detail={{ briefs, executions, reports, checks }} />
+      const [briefs] = await Promise.all([sources.briefs])
+      return <RunBriefsPanel detail={{ briefs }} />
     }
     case 'reports': {
-      const [reports, briefs, executions, checks] = await Promise.all([
-        sources.reports,
-        sources.briefs,
-        sources.executions,
-        sources.checks,
-      ])
-      return (
-        <RunReportsPanel
-          detail={{ run, reports, briefs, executions, checks }}
-          query={query}
-        />
-      )
+      const [reports] = await Promise.all([sources.reports])
+      return <RunReportsPanel detail={{ run, reports }} query={query} />
     }
     case 'decisions': {
       const [decisions] = await Promise.all([sources.decisions])
@@ -122,24 +127,11 @@ async function RunPanelData({
       return <RunVerificationPanel detail={{ checks, criteria }} />
     }
     case 'development': {
-      const [development, executions, repositories, repositoryLinks] =
-        await Promise.all([
-          sources.development,
-          sources.executions,
-          sources.repositories,
-          sources.repositoryLinks,
-        ])
-      return (
-        <RunDevelopmentPanel
-          detail={{
-            run,
-            development,
-            executions,
-            repositories,
-            repositoryLinks,
-          }}
-        />
-      )
+      const [development, executions] = await Promise.all([
+        sources.development,
+        sources.executions,
+      ])
+      return <RunDevelopmentPanel detail={{ run, development, executions }} />
     }
     case 'activity': {
       const [activity, executions] = await Promise.all([
@@ -162,10 +154,12 @@ export async function RunDetailData({
   orgId,
   params,
   searchParams,
+  canViewDocs = false,
 }: {
   orgId: string
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
+  canViewDocs?: boolean
 }) {
   const [{ runId }, query] = await Promise.all([params, searchParams])
   const sources = startDeliveryRun(orgId, runId, query)
@@ -180,7 +174,7 @@ export async function RunDetailData({
     )
   const now = nowUnixSeconds()
   return (
-    <RunTabs query={query}>
+    <RunTabs runId={result.data.id} query={query}>
       {DELIVERY_RUN_SECTIONS.map((label) => {
         const section = label.toLowerCase()
         return (
@@ -194,11 +188,13 @@ export async function RunDetailData({
               }
             >
               <RunPanelData
+                orgId={orgId}
                 section={section}
                 sources={sources}
                 run={result.data}
                 query={query}
                 now={now}
+                canViewDocs={canViewDocs}
               />
             </Suspense>
           </TabsContent>

@@ -44,7 +44,7 @@ export function createWikiResource(runtime: Runtime) {
         runtime,
         {
           method: 'GET',
-          path: `${root(organizationId, projectId)}/summaries${toQueryString(params)}`,
+          path: `${root(organizationId, projectId)}/-/summaries${toQueryString(params)}`,
           signal,
         },
         wikiPageSummaryListSchema

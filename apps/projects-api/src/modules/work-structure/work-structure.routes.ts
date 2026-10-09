@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import * as cycles from './cycles.controller.js'
 import * as milestoneDetails from './milestone-details.controller.js'
+import * as milestonePlanning from './milestone-planning.controller.js'
 import { listOrganizationMilestonesController } from './milestone-list.controller.js'
 import * as taskLists from './task-lists.controller.js'
 import * as controller from './work-structure.controller.js'
@@ -95,6 +96,51 @@ export function createWorkStructureRouter(): Router {
     '/milestones/:id/summary',
     requireInternalKey,
     milestoneDetails.retrieveSummary
+  )
+  router.get(
+    '/milestones/:id/planning',
+    requireInternalKey,
+    milestonePlanning.retrievePlanning
+  )
+  router.post(
+    '/milestones/:id/sections',
+    requireInternalKey,
+    milestonePlanning.createSection
+  )
+  router.patch(
+    '/milestones/:id/sections/:sectionId',
+    requireInternalKey,
+    milestonePlanning.updateSection
+  )
+  router.delete(
+    '/milestones/:id/sections/:sectionId',
+    requireInternalKey,
+    milestonePlanning.deleteSection
+  )
+  router.post(
+    '/milestones/:id/exit-criteria',
+    requireInternalKey,
+    milestonePlanning.createCriterion
+  )
+  router.patch(
+    '/milestones/:id/exit-criteria/:criterionId',
+    requireInternalKey,
+    milestonePlanning.updateCriterion
+  )
+  router.delete(
+    '/milestones/:id/exit-criteria/:criterionId',
+    requireInternalKey,
+    milestonePlanning.deleteCriterion
+  )
+  router.post(
+    '/milestones/:id/dependencies',
+    requireInternalKey,
+    milestonePlanning.createDependency
+  )
+  router.delete(
+    '/milestones/:id/dependencies/:dependencyId',
+    requireInternalKey,
+    milestonePlanning.deleteDependency
   )
   router.get(
     '/milestones/:id/comments',

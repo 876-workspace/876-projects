@@ -10,6 +10,15 @@ import {
   milestoneDetailSchema,
   milestoneEventListSchema,
   milestoneSummarySchema,
+  milestonePlanningSchema,
+  milestoneSectionSchema,
+  milestoneAcceptanceCriterionSchema,
+  milestoneDependencySchema,
+  type CreateMilestoneSectionInput,
+  type UpdateMilestoneSectionInput,
+  type CreateMilestoneAcceptanceCriterionInput,
+  type UpdateMilestoneAcceptanceCriterionInput,
+  type CreateMilestoneDependencyInput,
   type CloneMilestoneInput,
   type CreateMilestoneCommentInput,
   type CreateMilestoneCustomFieldInput,
@@ -151,6 +160,164 @@ export function createMilestonesResource(runtime: Runtime) {
           },
           milestoneSummarySchema
         )
+      },
+    },
+    planning: {
+      retrieve(
+        organizationId: string,
+        id: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(id)}/planning`,
+            signal: options.signal,
+          },
+          milestonePlanningSchema
+        )
+      },
+      sections: {
+        create(
+          organizationId: string,
+          id: string,
+          input: CreateMilestoneSectionInput,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'POST',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/sections`,
+              body: input,
+              signal: options.signal,
+            },
+            milestoneSectionSchema
+          )
+        },
+        update(
+          organizationId: string,
+          id: string,
+          sectionId: string,
+          input: UpdateMilestoneSectionInput,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'PATCH',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/sections/${encodeURIComponent(sectionId)}`,
+              body: input,
+              signal: options.signal,
+            },
+            milestoneSectionSchema
+          )
+        },
+        del(
+          organizationId: string,
+          id: string,
+          sectionId: string,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'DELETE',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/sections/${encodeURIComponent(sectionId)}`,
+              signal: options.signal,
+            },
+            deletedSchema
+          )
+        },
+      },
+      exitCriteria: {
+        create(
+          organizationId: string,
+          id: string,
+          input: CreateMilestoneAcceptanceCriterionInput,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'POST',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria`,
+              body: input,
+              signal: options.signal,
+            },
+            milestoneAcceptanceCriterionSchema
+          )
+        },
+        update(
+          organizationId: string,
+          id: string,
+          criterionId: string,
+          input: UpdateMilestoneAcceptanceCriterionInput,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'PATCH',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria/${encodeURIComponent(criterionId)}`,
+              body: input,
+              signal: options.signal,
+            },
+            milestoneAcceptanceCriterionSchema
+          )
+        },
+        del(
+          organizationId: string,
+          id: string,
+          criterionId: string,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'DELETE',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/exit-criteria/${encodeURIComponent(criterionId)}`,
+              signal: options.signal,
+            },
+            deletedSchema
+          )
+        },
+      },
+      dependencies: {
+        create(
+          organizationId: string,
+          id: string,
+          input: CreateMilestoneDependencyInput,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'POST',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/dependencies`,
+              body: input,
+              signal: options.signal,
+            },
+            milestoneDependencySchema
+          )
+        },
+        del(
+          organizationId: string,
+          id: string,
+          dependencyId: string,
+          options: RequestOptions = {}
+        ) {
+          return request(
+            runtime,
+            {
+              method: 'DELETE',
+              path: `${root(organizationId)}/${encodeURIComponent(id)}/dependencies/${encodeURIComponent(dependencyId)}`,
+              signal: options.signal,
+            },
+            deletedSchema
+          )
+        },
       },
     },
     comments: {

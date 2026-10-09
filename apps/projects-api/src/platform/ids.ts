@@ -15,6 +15,9 @@ export const ENTITY_PREFIXES = {
   workItemType: 'wit_',
   workflowState: 'wfs_',
   milestone: 'ms_',
+  milestoneSection: 'msec_',
+  milestoneCriterion: 'mcrt_',
+  milestoneDependency: 'msdep_',
   milestoneEvent: 'msev_',
   taskList: 'tl_',
   cycle: 'cyc_',
@@ -78,6 +81,17 @@ export const ENTITY_PREFIXES = {
   verificationCheck: 'verchk_',
   acceptanceCriterion: 'acccrt_',
   organizationModule: 'orgmod_',
+  harnessSession: 'hses_',
+  aiProvider: 'aipvd_',
+  aiModel: 'aimod_',
+  aiHarness: 'aihar_',
+  aiRoute: 'airte_',
+  aiHarnessRoute: 'aiharr_',
+  implementationTask: 'itask_',
+  implementationTaskAttempt: 'itaskatt_',
+  implementationTaskSyncLink: 'itasksyncl_',
+  implementationTaskSyncState: 'itasksyncs_',
+  developmentTrackingPolicy: 'dtpol_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

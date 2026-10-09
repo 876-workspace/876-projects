@@ -6,6 +6,7 @@ model Issue {
   identifier     String                        // "CONSOLE-12"
   title          String
   description    String?
+  summary        String? // 1-3 sentence plain-text overview (≤ 600 chars, no markdown); shown first on the Overview tab
   status         String  @default("todo")      // backlog|todo|in-progress|in-review|done|canceled
   workflowStateId String? @map("workflow_state_id")
   typeKey        String  @default("task") @map("type_key")
@@ -53,7 +54,9 @@ model Issue {
   timeEntries TimeEntry[]
   developmentLinks WorkItemDevelopmentLink[]
   implementationRuns ImplementationRun[]
+  implementationTasks ImplementationTask[]
   acceptanceCriteria IssueAcceptanceCriterion[]
+  sections       IssueSection[]
 
   externalWorkItems ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
@@ -142,4 +145,32 @@ model IssueDependency {
   @@index([predecessorIssueId])
   @@index([successorIssueId])
   @@map("projects_issue_dependencies")
+}
+
+// Content sections that break the description out into named, ordered blocks.
+// kind values: context|scope|compatibility|appendix|questions|decision-log|other
+// origin values: manual|agent|backfill
+model IssueSection {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  issueId           String  @map("issue_id")
+  kind              String  // context|scope|compatibility|appendix|questions|decision-log|other
+  title             String
+  bodyMarkdown      String  @map("body_markdown")
+  position          Int     @default(0)
+  revision          Int     @default(1)
+  origin            String  @default("manual") // manual|agent|backfill
+  clientVisible     Boolean @default(false) @map("client_visible")
+  authorUserId      String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  deletedAt         BigInt? @map("deleted_at")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue           Issue           @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorExecution AgentExecution? @relation("IssueSectionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, issueId, position])
+  @@map("projects_issue_sections")
 }

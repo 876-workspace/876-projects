@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   executionRoleSchema,
   executionStatusSchema,
+  reasoningEffortSchema,
   reportOutcomeSchema,
   runStatusSchema,
   runStrategySchema,
@@ -21,6 +22,9 @@ export const EXECUTION_REPORT_KINDS = [
   'investigation',
   'handoff',
   'general',
+  'migration',
+  'performance',
+  'security-review',
 ] as const
 export const executionReportKindSchema = z.enum(EXECUTION_REPORT_KINDS)
 export type ExecutionReportKind = z.infer<typeof executionReportKindSchema>
@@ -45,6 +49,8 @@ export const agentExecutionReportSchema = z.object({
   summary: z.string(),
   bodyMarkdown: z.string(),
   sourceRef: z.string().nullable(),
+  artifactType: z.string().nullable().default(null),
+  artifactMetadata: z.record(z.string(), z.unknown()).nullable().default(null),
   supersedesReportId: z.string().nullable(),
   submittedAt: z.number(),
   finalizedAt: z.number().nullable(),
@@ -67,6 +73,7 @@ export const agentExecutionReportSummarySchema = agentExecutionReportSchema
     modelProviderKey: z.string().nullable(),
     harnessKey: z.string().nullable(),
     routeKey: z.string().nullable(),
+    artifactType: z.string().nullable().default(null),
     role: executionRoleSchema,
     issueId: z.string(),
     issueIdentifier: z.string(),
@@ -139,6 +146,7 @@ export const DELIVERY_EVENT_SUBJECT_TYPES = [
   'decision',
   'verification',
   'development-link',
+  'task',
 ] as const
 export const deliveryEventSubjectTypeSchema = z.enum(
   DELIVERY_EVENT_SUBJECT_TYPES
@@ -175,6 +183,9 @@ export const DELIVERY_EVENT_TYPES = [
   'verification.failed',
   'verification.skipped',
   'development-link.created',
+  'task.created',
+  'task.status-changed',
+  'tasks.synced',
 ] as const
 export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
 export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>
@@ -203,17 +214,41 @@ export type DeliveryEvent = z.infer<typeof deliveryEventSchema>
 export const deliveryEventListSchema = createListSchema(deliveryEventSchema)
 export type DeliveryEventList = z.infer<typeof deliveryEventListSchema>
 
+export const executionPresenceStateSchema = z.enum([
+  'live',
+  'recent',
+  'idle',
+  'stale',
+  'offline',
+])
+export type ExecutionPresenceState = z.infer<
+  typeof executionPresenceStateSchema
+>
+export const executionPresenceSchema = z.object({
+  state: executionPresenceStateSchema,
+  lastActivityAt: z.number().nullable(),
+  ageSeconds: z.number().int().nonnegative().nullable(),
+  expiresAt: z.number().nullable(),
+})
+export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
+
 export const activeExecutionSummarySchema = z.object({
   id: z.string(),
   role: executionRoleSchema,
   status: executionStatusSchema,
+  modelProviderKey: z.string().nullable().default(null),
   modelKey: z.string().nullable(),
   rawModelIdentifier: z.string().nullable(),
+  reasoningEffort: reasoningEffortSchema.nullable().optional(),
+  rawReasoningEffort: z.string().nullable().optional(),
   harnessKey: z.string().nullable(),
   routeKey: z.string().nullable(),
   startedAt: z.number().nullable(),
   lastActivityAt: z.number(),
+  sessionLastSeenAt: z.number().nullable().optional(),
+  presence: executionPresenceSchema.optional(),
   reportStatus: executionReportStatusSchema.nullable(),
+  harnessSessionId: z.string().nullable().default(null),
 })
 export type ActiveExecutionSummary = z.infer<
   typeof activeExecutionSummarySchema
@@ -228,6 +263,25 @@ export const activeDeliveryWorkSchema = z.object({
     assigneeUserId: z.string().nullable(),
   }),
   project: z.object({ id: z.string(), key: z.string(), name: z.string() }),
+  phase: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      status: z.string(),
+    })
+    .nullable()
+    .default(null),
+  cycle: z
+    .object({
+      id: z.string(),
+      number: z.number().int(),
+      name: z.string(),
+      startsAt: z.number(),
+      endsAt: z.number(),
+    })
+    .nullable()
+    .default(null),
   run: z
     .object({
       id: z.string(),
@@ -236,6 +290,11 @@ export const activeDeliveryWorkSchema = z.object({
       status: runStatusSchema,
       strategy: runStrategySchema,
       startedAt: z.number().nullable(),
+      harnessSessionId: z.string().nullable().default(null),
+      executionPattern: z.string().nullable().default(null),
+      baseRevision: z.string().nullable().default(null),
+      outcome: z.string().nullable().default(null),
+      completionSummary: z.string().nullable().default(null),
     })
     .nullable(),
   currentStep: z
@@ -246,13 +305,71 @@ export const activeDeliveryWorkSchema = z.object({
       status: stepStatusSchema,
     })
     .nullable(),
+  stepProgress: z
+    .object({
+      currentIndex: z.number().int().positive(),
+      total: z.number().int().positive(),
+    })
+    .nullable()
+    .optional(),
   orchestrator: activeExecutionSummarySchema.nullable(),
   activeExecutions: z.array(activeExecutionSummarySchema),
+  presence: executionPresenceSchema.optional(),
   branch: z.string().nullable(),
   latestActivity: z.object({
     type: deliveryEventTypeSchema.nullable(),
     at: z.number(),
   }),
+  taskCounts: z
+    .object({
+      total: z.number().int(),
+      pending: z.number().int(),
+      inProgress: z.number().int(),
+      blocked: z.number().int(),
+      completed: z.number().int(),
+      canceled: z.number().int(),
+      skipped: z.number().int(),
+      failed: z.number().int().default(0),
+    })
+    .default({
+      total: 0,
+      pending: 0,
+      inProgress: 0,
+      blocked: 0,
+      completed: 0,
+      canceled: 0,
+      skipped: 0,
+      failed: 0,
+    }),
+  verification: z
+    .object({
+      passed: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+      pending: z.number().int().nonnegative(),
+      skipped: z.number().int().nonnegative(),
+    })
+    .default({ passed: 0, failed: 0, pending: 0, skipped: 0 }),
+  harnessSession: z
+    .object({
+      id: z.string(),
+      harnessKey: z.string().nullable(),
+      status: z.string(),
+      lastSeenAt: z.number(),
+    })
+    .nullable()
+    .default(null),
+  developmentLinks: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.string(),
+        label: z.string().nullable(),
+        url: z.string(),
+        state: z.string().nullable(),
+        repositoryId: z.string().nullable(),
+      })
+    )
+    .default([]),
   blocked: z.boolean(),
 })
 export type ActiveDeliveryWork = z.infer<typeof activeDeliveryWorkSchema>
@@ -262,9 +379,135 @@ export const activeDeliveryWorkListSchema = createListSchema(
 export type ActiveDeliveryWorkList = z.infer<
   typeof activeDeliveryWorkListSchema
 >
+
+const compactImplementationStepSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  title: z.string(),
+  status: stepStatusSchema,
+  goalMarkdown: z.string().nullable(),
+  position: z.number().int(),
+})
+
+const compactImplementationContextInputSchema = z.object({
+  object: z.literal('projects.compact-implementation-context'),
+  issue: z.object({
+    id: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+    status: z.string(),
+    assigneeUserId: z.string().nullable(),
+  }),
+  run: z.object({
+    id: z.string(),
+    number: z.number().int().positive(),
+    title: z.string(),
+    status: runStatusSchema,
+    strategy: runStrategySchema,
+    harnessSessionId: z.string().nullable(),
+    executionPattern: z.string().nullable(),
+    baseRevision: z.string().nullable(),
+    workingBranch: z.string().nullable(),
+    planPageId: z.string().nullable(),
+    planRevisionId: z.string().nullable(),
+  }),
+  plan: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      summary: z.string().nullable(),
+      status: z.string(),
+      revisionCount: z.number().int(),
+    })
+    .nullable(),
+  projectPhase: z
+    .object({ id: z.string(), key: z.string(), name: z.string() })
+    .nullable()
+    .default(null),
+  steps: z.array(compactImplementationStepSchema).optional(),
+  phases: z
+    .array(compactImplementationStepSchema)
+    .optional()
+    .describe(
+      'Deprecated compatibility alias for `steps`. These are Implementation Steps, not Project Phases.'
+    ),
+  taskCounts: z.object({
+    total: z.number().int(),
+    pending: z.number().int(),
+    inProgress: z.number().int(),
+    blocked: z.number().int(),
+    completed: z.number().int(),
+    canceled: z.number().int(),
+    skipped: z.number().int(),
+    failed: z.number().int().default(0),
+  }),
+  executions: z.array(
+    z.object({
+      id: z.string(),
+      role: executionRoleSchema,
+      status: executionStatusSchema,
+      parentExecutionId: z.string().nullable(),
+      modelKey: z.string().nullable(),
+      rawModelIdentifier: z.string().nullable(),
+      harnessKey: z.string().nullable(),
+      harnessSessionId: z.string().nullable(),
+      startedAt: z.number().nullable(),
+      finishedAt: z.number().nullable(),
+      summary: z.string().nullable(),
+    })
+  ),
+  developmentLinks: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.string(),
+      label: z.string().nullable(),
+      url: z.string(),
+      state: z.string().nullable(),
+      repositoryId: z.string().nullable(),
+      executionId: z.string().nullable(),
+    })
+  ),
+  verification: z.object({
+    canComplete: z.boolean(),
+    blockers: z.array(z.string()),
+  }),
+})
+
+// MCP advertises serialized output; it cannot describe a runtime transform.
+export const compactImplementationContextOutputSchema =
+  compactImplementationContextInputSchema.extend({
+    steps: z.array(compactImplementationStepSchema),
+    phases: z
+      .array(compactImplementationStepSchema)
+      .describe(
+        'Deprecated alias for steps; run-local Implementation Steps, not Project Phases.'
+      ),
+  })
+
+export const compactImplementationContextSchema =
+  compactImplementationContextInputSchema.transform((context) => {
+    const steps = context.steps ?? context.phases ?? []
+
+    return {
+      ...context,
+      steps,
+      phases: context.phases ?? steps,
+    }
+  })
+
+export type CompactImplementationContext = Omit<
+  z.output<typeof compactImplementationContextSchema>,
+  'phases'
+> & {
+  /** @deprecated Use `steps`; these are run-local Implementation Steps. */
+  phases: z.output<typeof compactImplementationStepSchema>[]
+}
 export interface ListActiveDeliveryWorkQuery {
   projectId?: string
   assigneeUserId?: string
+  milestoneId?: string
+  cycleId?: string
+  liveOnly?: boolean
   limit?: number
   startingAfter?: string
 }
@@ -368,7 +611,16 @@ export type AiDeliveryOutcomeReport = z.infer<
 >
 
 export const completionBlockerSchema = z.object({
-  kind: z.enum(['checks', 'criteria', 'executions', 'reports', 'orchestrator']),
+  kind: z.enum([
+    'checks',
+    'criteria',
+    'executions',
+    'reports',
+    'orchestrator',
+    'steps',
+    'tasks',
+    'plan',
+  ]),
   ids: z.array(z.string()),
 })
 export type CompletionBlocker = z.infer<typeof completionBlockerSchema>

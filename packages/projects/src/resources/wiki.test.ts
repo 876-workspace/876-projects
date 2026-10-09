@@ -50,7 +50,7 @@ describe('wiki resource', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org_1/projects/prj_1/wiki/summaries?limit=30&issueId=iss_1&implementationRunId=imprun_1',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki/-/summaries?limit=30&issueId=iss_1&implementationRunId=imprun_1',
         signal: controller.signal,
       },
       wikiPageSummaryListSchema

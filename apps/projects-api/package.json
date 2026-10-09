@@ -9,6 +9,7 @@
     "prebuild": "node scripts/prisma-generate.mjs",
     "build": "tsup",
     "start": "node dist/server.js",
+    "deploy:prod": "cd ../.. && VERCEL_ORG_ID=team_Sx8T8X5tQG4GG5ecqW2KaSZL VERCEL_PROJECT_ID=prj_qc3WNN5q7MzEDQgjA6pw7beZSBCe npx vercel deploy --prod --yes --archive=tgz",
     "typecheck": "node scripts/prisma-generate.mjs && tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

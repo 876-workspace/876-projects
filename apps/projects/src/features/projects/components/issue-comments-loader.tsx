@@ -1,8 +1,10 @@
 import { AppError } from '@876/ui/app-error'
+import type { Comment } from '@876/projects/contracts'
 
 import { IssueCommentsData } from '@/features/projects/components/issue-comments-data'
 import { projects } from '@/lib/clients/projects'
 import { listIssueCommentVisibility } from '@/lib/visibility'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 
 /**
  * The server half of the comment thread. It sits inside the record's Suspense
@@ -12,19 +14,26 @@ import { listIssueCommentVisibility } from '@/lib/visibility'
 export async function IssueCommentsLoader({
   orgId,
   issueRef,
-  variant = 'cards',
-  userLabels = {},
   currentUserId,
   canToggleClientVisibility,
+  initialComments,
+  userLabels,
 }: {
   orgId: string
   issueRef: string
-  variant?: 'cards' | 'thread'
-  userLabels?: Readonly<Record<string, string>>
   currentUserId?: string | null
   canToggleClientVisibility?: boolean
+  initialComments?: readonly Comment[]
+  userLabels?: Readonly<Record<string, string>>
 }) {
-  const result = await projects.comments.list(orgId, issueRef)
+  const [members, result] = await Promise.all([
+    userLabels
+      ? Promise.resolve({ labels: userLabels })
+      : loadMemberLabels(orgId),
+    initialComments
+      ? Promise.resolve({ data: { data: initialComments }, error: null })
+      : projects.comments.list(orgId, issueRef),
+  ])
 
   if (result.error) {
     return (
@@ -39,11 +48,10 @@ export async function IssueCommentsLoader({
   if (canToggleClientVisibility !== true) {
     return (
       <IssueCommentsData
-        variant={variant}
-        userLabels={userLabels}
         issueRef={issueRef}
         comments={result.data?.data ?? []}
         currentUserId={currentUserId}
+        userLabels={members.labels}
       />
     )
   }
@@ -51,11 +59,10 @@ export async function IssueCommentsLoader({
   const visibilityById = await listIssueCommentVisibility(orgId, issueRef)
   return (
     <IssueCommentsData
-      variant={variant}
-      userLabels={userLabels}
       issueRef={issueRef}
       comments={result.data?.data ?? []}
       currentUserId={currentUserId}
+      userLabels={members.labels}
       visibilityById={visibilityById}
       visibilityBasePath={`/api/issues/${encodeURIComponent(issueRef)}/comments`}
       canToggleClientVisibility

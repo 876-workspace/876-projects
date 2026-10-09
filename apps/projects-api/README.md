@@ -25,6 +25,22 @@ apply filters server-side and use bounded cursor pagination. Submission date
 filters are inclusive Unix seconds. HTTP/SDK/MCP operations are added after the
 domain boundary; the service itself does not change execution status.
 
+## Production deployment
+
+Deploy to Vercel production from the repository root with:
+
+```bash
+pnpm --filter @876/projects-api deploy:prod
+```
+
+The command selects the `876-projects-api` Vercel project explicitly, runs from
+the repository root, and uploads a tarball to stay under Vercel's 15,000-file
+request limit. Running `vercel deploy` from this package directory makes Vercel
+resolve the configured `apps/projects-api` root relative to the package and
+fail to find it. The GitHub webhook retry worker runs daily while the project
+uses Vercel Hobby; PROJ-352 tracks restoring its five-minute schedule after
+the plan upgrade.
+
 ## Verification
 
 Execution lifecycle policy lives in `delivery.lifecycle.ts`. Granular status

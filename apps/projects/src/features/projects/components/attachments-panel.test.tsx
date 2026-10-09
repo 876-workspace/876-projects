@@ -106,7 +106,9 @@ describe('AttachmentsPanel', () => {
   it('shows a short empty state when nothing is attached', () => {
     renderPanel({ rows: [] })
 
-    expect(screen.getByText('No attachments yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('No files yet. Add a file to share it with the team.')
+    ).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
@@ -149,7 +151,9 @@ describe('AttachmentsPanel', () => {
 
     expect(screen.getByText('Attachment not saved')).toBeInTheDocument()
     expect(
-      screen.getByText('Files are temporarily unavailable. Try again in a moment.')
+      screen.getByText(
+        'Files are temporarily unavailable. Try again in a moment.'
+      )
     ).toBeInTheDocument()
     expect(screen.getByText('plan.pdf')).toBeInTheDocument()
     expect(mocks.refresh).not.toHaveBeenCalled()

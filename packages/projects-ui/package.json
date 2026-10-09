@@ -39,6 +39,10 @@
       "types": "./src/issue-detail.tsx",
       "default": "./src/issue-detail.tsx"
     },
+    "./issue-rail": {
+      "types": "./src/issue-rail.tsx",
+      "default": "./src/issue-rail.tsx"
+    },
     "./issue-agent-actions": {
       "types": "./src/issue-agent-actions.tsx",
       "default": "./src/issue-agent-actions.tsx"
@@ -338,10 +342,6 @@
     "./finance/billing-projection-panel": {
       "types": "./src/finance/billing-projection-panel.tsx",
       "default": "./src/finance/billing-projection-panel.tsx"
-    },
-    "./issue-workspace": {
-      "types": "./src/issue-workspace.tsx",
-      "default": "./src/issue-workspace.tsx"
     }
   },
   "scripts": {

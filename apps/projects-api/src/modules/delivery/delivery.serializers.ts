@@ -21,8 +21,15 @@ type NullableDbTime = bigint | number | null
 export function serializeAgentExecutionReport(
   row: ExecutionReportRow
 ): AgentExecutionReport {
+  const metadata =
+    row.artifactMetadata !== null &&
+    typeof row.artifactMetadata === 'object' &&
+    !Array.isArray(row.artifactMetadata)
+      ? row.artifactMetadata
+      : null
   return agentExecutionReportSchema.parse({
     ...row,
+    artifactMetadata: metadata,
     object: 'projects.agent-execution-report',
     submittedAt: fromDbUnixSeconds(row.submittedAt),
     finalizedAt: nullableFromDbUnixSeconds(row.finalizedAt),
@@ -89,6 +96,13 @@ export type ImplementationRunRow = {
   completedAt: NullableDbTime
   createdByUserId: string | null
   sourceRef: string | null
+  planPageId: string | null
+  planRevisionId: string | null
+  harnessSessionId: string | null
+  executionPattern: string | null
+  baseRevision: string | null
+  outcome: string | null
+  completionSummary: string | null
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -101,7 +115,13 @@ export type ImplementationStepRow = {
   title: string
   descriptionMarkdown: string
   status: string
+  kind: string | null
+  goalMarkdown: string | null
+  completionCriteria: string[] | null
+  sourceRef: string | null
   position: number
+  startedAt: NullableDbTime
+  finishedAt: NullableDbTime
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -117,8 +137,6 @@ export type ImplementationBriefRow = {
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
-  authoredByExecutionId: string | null
-  authoredByUserId: string | null
   recommendedCapability: string | null
   position: number
   createdAt: DbTime
@@ -157,6 +175,7 @@ export type AgentExecutionRow = {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  harnessSessionId: string | null
   sourceRef: string | null
   modelProviderKey: string | null
   gatewayProviderKey: string | null
@@ -269,6 +288,13 @@ export type SerializedImplementationRun = {
   completedAt: number | null
   createdByUserId: string | null
   sourceRef: string | null
+  planPageId: string | null
+  planRevisionId: string | null
+  harnessSessionId: string | null
+  executionPattern: string | null
+  baseRevision: string | null
+  outcome: string | null
+  completionSummary: string | null
   createdAt: number
   updatedAt: number
 }
@@ -282,7 +308,13 @@ export type SerializedImplementationStep = {
   title: string
   descriptionMarkdown: string
   status: string
+  kind: string | null
+  goalMarkdown: string | null
+  completionCriteria: string[] | null
+  sourceRef: string | null
   position: number
+  startedAt: number | null
+  finishedAt: number | null
   createdAt: number
   updatedAt: number
 }
@@ -299,8 +331,6 @@ export type SerializedImplementationBrief = {
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
-  authoredByExecutionId: string | null
-  authoredByUserId: string | null
   recommendedCapability: string | null
   position: number
   createdAt: number
@@ -429,6 +459,13 @@ export function serializeImplementationRun(
     completedAt: nullableFromDbUnixSeconds(row.completedAt),
     createdByUserId: row.createdByUserId,
     sourceRef: row.sourceRef,
+    planPageId: row.planPageId,
+    planRevisionId: row.planRevisionId,
+    harnessSessionId: row.harnessSessionId,
+    executionPattern: row.executionPattern,
+    baseRevision: row.baseRevision,
+    outcome: row.outcome,
+    completionSummary: row.completionSummary,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -446,7 +483,13 @@ export function serializeImplementationStep(
     title: row.title,
     descriptionMarkdown: row.descriptionMarkdown,
     status: row.status,
+    kind: row.kind,
+    goalMarkdown: row.goalMarkdown,
+    completionCriteria: row.completionCriteria,
+    sourceRef: row.sourceRef,
     position: row.position,
+    startedAt: nullableFromDbUnixSeconds(row.startedAt),
+    finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -468,8 +511,6 @@ export function serializeImplementationBrief(
     scopePaths: [...row.scopePaths],
     forbiddenPaths: [...row.forbiddenPaths],
     recommendedCapability: row.recommendedCapability,
-    authoredByExecutionId: row.authoredByExecutionId ?? null,
-    authoredByUserId: row.authoredByUserId ?? null,
     position: row.position,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

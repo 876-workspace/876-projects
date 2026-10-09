@@ -31,7 +31,6 @@ export type AttachmentCandidate = {
 }
 
 type Props = AttachmentResourceRef & {
-  variant?: 'card' | 'workspace'
   rows: readonly AttachmentRow[]
   existingFiles: readonly AttachmentCandidate[]
   canEdit: boolean
@@ -62,7 +61,6 @@ function rowMeta(row: AttachmentRow): string {
  * and the download link is the provider's URL, never a Projects route.
  */
 export function AttachmentsPanel({
-  variant = 'card',
   resourceType,
   resourceId,
   rows,
@@ -148,11 +146,7 @@ export function AttachmentsPanel({
   }
 
   return (
-    <section
-      className={
-        variant === 'workspace' ? 'space-y-4' : '876-card space-y-4 p-5 sm:p-6'
-      }
-    >
+    <section className="876-card space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Attachments</h2>
         {canEdit ? (
@@ -231,7 +225,9 @@ export function AttachmentsPanel({
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No attachments yet.</p>
+        <p className="text-muted-foreground text-sm">
+          No files yet. Add a file to share it with the team.
+        </p>
       ) : (
         <ul aria-label="Attachments" className="space-y-2">
           {rows.map((row) => (

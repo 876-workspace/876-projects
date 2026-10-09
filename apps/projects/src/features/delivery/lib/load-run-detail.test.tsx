@@ -3,11 +3,10 @@ import { render, screen } from '@testing-library/react'
 import { implementationRunSchema } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
-  wikiPages: vi.fn(),
-  repositories: vi.fn(),
-  repositoryLinks: vi.fn(),
   run: vi.fn(),
+  plan: vi.fn(),
   steps: vi.fn(),
+  tasks: vi.fn(),
   briefs: vi.fn(),
   decisions: vi.fn(),
   executions: vi.fn(),
@@ -22,12 +21,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: {
-      repositories: {
-        list: mocks.repositories,
-        listByProject: mocks.repositoryLinks,
-      },
       runs: { retrieve: mocks.run, activity: mocks.activity },
+      plans: { getForRun: mocks.plan },
       steps: { list: mocks.steps },
+      tasks: { list: mocks.tasks },
       briefs: { list: mocks.briefs },
       decisions: { list: mocks.decisions },
       executions: { list: mocks.executions },
@@ -35,7 +32,6 @@ vi.mock('@/lib/clients/projects', () => ({
       reports: { listByRun: mocks.reports },
       acceptanceCriteria: { list: mocks.criteria },
     },
-    wiki: { summaries: mocks.wikiPages },
     issues: { retrieve: mocks.issue },
     projects: { retrieve: mocks.project },
     developmentLinks: { list: mocks.development },
@@ -106,6 +102,10 @@ describe('standalone run detail', () => {
       activityCursor: 'event-cursor',
     })
     expect(mocks.steps).toHaveBeenCalledWith('org', 'run')
+    expect(mocks.tasks).toHaveBeenCalledWith('org', 'run')
+    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', {
+      includeBody: false,
+    })
     expect(mocks.executions).toHaveBeenCalledWith('org', 'run')
     expect(mocks.reports).toHaveBeenCalledWith('org', 'run', {
       limit: 100,
@@ -127,6 +127,10 @@ describe('standalone run detail', () => {
     expect(await loadDeliveryRun('org', 'run')).toEqual({ data: null, error })
     expect(mocks.issue).not.toHaveBeenCalled()
   })
+  it('loads plan Markdown only for the explicit plan reader query', async () => {
+    await loadDeliveryRun('org', 'run', { section: 'plan', readPlan: 'true' })
+    expect(mocks.plan).toHaveBeenCalledWith('org', 'run', { includeBody: true })
+  })
   it('preserves partial evidence failures as values without throwing or erasing primary data', async () => {
     mocks.checks.mockResolvedValue({ data: null, error })
     const result = await loadDeliveryRun('org', 'run')
@@ -145,7 +149,7 @@ describe('standalone run detail', () => {
       screen.getByRole('link', { name: 'PROJ-1 · Inventory' })
     ).toHaveAttribute('href', '/issues/PROJ-1')
   })
-  it('exposes ten independent tabs and selects a requested paginated section', async () => {
+  it('exposes eleven independent tabs and selects a requested paginated section', async () => {
     mocks.reports.mockResolvedValue({
       data: {
         ...empty.data,
@@ -173,10 +177,13 @@ describe('standalone run detail', () => {
         now={300}
       />
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(10)
-    expect(screen.getByRole('tab', { name: 'Reports' })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    expect(
+      screen.getByRole('navigation', { name: 'Delivery run sections' })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Reports' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Reports' })[0]).toHaveAttribute(
+      'href',
+      '/delivery/runs/run?section=reports&activityCursor=event-9#reports'
     )
     expect(screen.getByRole('link', { name: 'Report title' })).toHaveAttribute(
       'href',
@@ -313,5 +320,68 @@ describe('standalone run detail', () => {
     expect(content).toBeTruthy()
     expect(mocks.activity).toHaveBeenCalled()
     resolveActivity(empty)
+  })
+  it('renders durable issue tasks with their run-attempt status', async () => {
+    mocks.tasks.mockResolvedValue({
+      data: {
+        ...empty.data,
+        data: [
+          {
+            object: 'projects.implementation-task',
+            id: 'itask_1',
+            tenantId: 'tenant',
+            projectId: 'project',
+            issueId: 'issue',
+            planPageId: null,
+            phaseKey: 'implementation',
+            parentTaskId: null,
+            key: 'api-contracts',
+            title: 'Update API contracts',
+            description: 'Keep existing clients decoding.',
+            status: 'pending',
+            position: 0,
+            priority: 'none',
+            origin: 'projects',
+            revision: 1,
+            sourceRef: null,
+            createdByUserId: null,
+            createdByExecutionId: null,
+            assignedExecutionId: null,
+            blockingReason: null,
+            startedAt: null,
+            completedAt: null,
+            canceledAt: null,
+            runAttempt: {
+              object: 'projects.implementation-task-attempt',
+              id: 'itaskatt_1',
+              tenantId: 'tenant',
+              taskId: 'itask_1',
+              runId: 'run',
+              executionId: null,
+              status: 'in-progress',
+              startedAt: 100,
+              completedAt: null,
+              failureReason: null,
+              createdAt: 100,
+              updatedAt: 200,
+            },
+            createdAt: 100,
+            updatedAt: 200,
+          },
+        ],
+      },
+      error: null,
+    })
+    const result = await loadDeliveryRun('org', 'run')
+    if (!result.data) throw new Error('Expected test run data')
+    render(
+      <RunDetailSections
+        detail={result.data}
+        query={{ section: 'tasks' }}
+        now={300}
+      />
+    )
+    expect(screen.getByText(/Update API contracts/)).toBeInTheDocument()
+    expect(screen.getByText(/in-progress/)).toBeInTheDocument()
   })
 })

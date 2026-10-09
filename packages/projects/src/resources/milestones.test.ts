@@ -11,6 +11,10 @@ import {
   milestoneDetailSchema,
   milestoneEventListSchema,
   milestoneSummarySchema,
+  milestonePlanningSchema,
+  milestoneSectionSchema,
+  milestoneAcceptanceCriterionSchema,
+  milestoneDependencySchema,
 } from '../milestone-details'
 import { request } from '../request'
 import { buildRuntime } from '../runtime'
@@ -102,13 +106,17 @@ describe('milestones resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       4,
       expect.anything(),
-      expect.objectContaining({ path: '/v1/organizations/org%201/milestones/ms%2F1/summary' }),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/milestones/ms%2F1/summary',
+      }),
       milestoneSummarySchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
       5,
       expect.anything(),
-      expect.objectContaining({ path: '/v1/organizations/org%201/milestones/ms%2F1/comments' }),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/milestones/ms%2F1/comments',
+      }),
       milestoneCommentListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -120,19 +128,25 @@ describe('milestones resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       7,
       expect.anything(),
-      expect.objectContaining({ path: '/v1/organizations/org%201/milestones/ms%2F1/events' }),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/milestones/ms%2F1/events',
+      }),
       milestoneEventListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
       8,
       expect.anything(),
-      expect.objectContaining({ path: '/v1/organizations/org%201/milestone-custom-fields' }),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/milestone-custom-fields',
+      }),
       milestoneCustomFieldListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
       9,
       expect.anything(),
-      expect.objectContaining({ path: '/v1/organizations/org%201/milestones/ms%2F1/custom-field-values' }),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/milestones/ms%2F1/custom-field-values',
+      }),
       milestoneCustomFieldValueListSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -143,6 +157,93 @@ describe('milestones resource', () => {
         path: '/v1/organizations/org%201/milestones/ms%2F1',
         signal: undefined,
       },
+      deletedSchema
+    )
+  })
+
+  it('exposes structured Project Phase planning records through typed resources', async () => {
+    await resource.planning.retrieve('org 1', 'ms/1')
+    await resource.planning.sections.create('org 1', 'ms/1', {
+      key: 'outcome',
+      title: 'Outcome',
+      bodyMarkdown: 'V1 result',
+    })
+    await resource.planning.exitCriteria.update(
+      'org 1',
+      'ms/1',
+      'criterion/1',
+      {
+        status: 'passed',
+      }
+    )
+    await resource.planning.dependencies.create('org 1', 'ms/1', {
+      predecessorMilestoneId: 'ms/0',
+    })
+    await resource.planning.sections.del('org 1', 'ms/1', 'section/1')
+    await resource.planning.exitCriteria.del('org 1', 'ms/1', 'criterion/1')
+    await resource.planning.dependencies.del('org 1', 'ms/1', 'dependency/1')
+
+    expect(requestMock).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/planning',
+      }),
+      milestonePlanningSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/sections',
+      }),
+      milestoneSectionSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'PATCH',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/exit-criteria/criterion%2F1',
+      }),
+      milestoneAcceptanceCriterionSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      4,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/dependencies',
+      }),
+      milestoneDependencySchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      5,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/sections/section%2F1',
+      }),
+      deletedSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      6,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/exit-criteria/criterion%2F1',
+      }),
+      deletedSchema
+    )
+    expect(requestMock).toHaveBeenNthCalledWith(
+      7,
+      expect.anything(),
+      expect.objectContaining({
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/milestones/ms%2F1/dependencies/dependency%2F1',
+      }),
       deletedSchema
     )
   })

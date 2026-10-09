@@ -17,6 +17,7 @@ export type ExecutionReportRow = Omit<
   | 'finalizedAt'
   | 'createdAt'
   | 'updatedAt'
+  | 'artifactMetadata'
 > & {
   kind: string
   status: string
@@ -25,6 +26,7 @@ export type ExecutionReportRow = Omit<
   finalizedAt: bigint | null
   createdAt: bigint
   updatedAt: bigint
+  artifactMetadata: unknown
 }
 export type ReportInsert = Omit<
   ExecutionReportRow,
@@ -66,10 +68,14 @@ export async function withReportWrite<T>(
     return operation({
       execution,
       run: execution.run,
-      report: (id) =>
-        tx.agentExecutionReport.findFirst({ where: { ...scope, id } }),
-      source: (sourceRef) =>
-        tx.agentExecutionReport.findFirst({ where: { ...scope, sourceRef } }),
+      report: async (id) =>
+        (await tx.agentExecutionReport.findFirst({
+          where: { ...scope, id },
+        })) as ExecutionReportRow | null,
+      source: async (sourceRef) =>
+        (await tx.agentExecutionReport.findFirst({
+          where: { ...scope, sourceRef },
+        })) as ExecutionReportRow | null,
       hasReports: async () =>
         (await tx.agentExecutionReport.findFirst({
           where: scope,
@@ -80,12 +86,23 @@ export async function withReportWrite<T>(
           where: scope,
           _max: { sequence: true },
         })
-        return tx.agentExecutionReport.create({
-          data: { ...data, ...scope, sequence: (max._max.sequence ?? 0) + 1 },
-        })
+        return (await tx.agentExecutionReport.create({
+          data: {
+            ...data,
+            artifactMetadata:
+              data.artifactMetadata === null
+                ? Prisma.DbNull
+                : (data.artifactMetadata as Prisma.InputJsonValue),
+            ...scope,
+            sequence: (max._max.sequence ?? 0) + 1,
+          },
+        })) as ExecutionReportRow
       },
-      update: (id, data) =>
-        tx.agentExecutionReport.update({ where: { id, ...scope }, data }),
+      update: async (id, data) =>
+        (await tx.agentExecutionReport.update({
+          where: { id, ...scope },
+          data,
+        })) as ExecutionReportRow,
       recordEvent: async (event) => {
         await tx.deliveryEvent.create({
           data: {
@@ -203,6 +220,7 @@ const REPORT_SUMMARY_SELECT = {
   title: true,
   summary: true,
   sourceRef: true,
+  artifactType: true,
   supersedesReportId: true,
   submittedAt: true,
   finalizedAt: true,

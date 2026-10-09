@@ -20,40 +20,60 @@ export function formatIssuePriority(priority: IssuePriority): string {
 export function IssuePriorityBadge({
   priority,
   className,
+  showDot = false,
 }: {
   priority: IssuePriority
   className?: string
+  showDot?: boolean
 }) {
+  const dotClass =
+    priority === 'urgent'
+      ? 'bg-destructive'
+      : priority === 'high'
+        ? 'bg-warning'
+        : 'bg-muted-foreground'
+  const badgeContent = (content: string) => (
+    <>
+      {showDot ? (
+        <span
+          aria-hidden="true"
+          className={`size-1.5 shrink-0 rounded-full ${dotClass}`}
+        />
+      ) : null}
+      {content}
+    </>
+  )
+
   switch (priority) {
     case 'urgent':
       return (
         <Badge variant="destructive" className={className}>
-          Urgent
+          {badgeContent('Urgent')}
         </Badge>
       )
     case 'high':
       return (
         <Badge variant="warning" className={className}>
-          High
+          {badgeContent('High')}
         </Badge>
       )
     case 'medium':
       return (
         <Badge variant="secondary" className={className}>
-          Medium
+          {badgeContent('Medium')}
         </Badge>
       )
     case 'low':
       return (
         <Badge variant="outline" className={className}>
-          Low
+          {badgeContent('Low')}
         </Badge>
       )
     case 'none':
     default:
       return (
         <Badge variant="outline" className={className}>
-          None
+          {badgeContent('None')}
         </Badge>
       )
   }

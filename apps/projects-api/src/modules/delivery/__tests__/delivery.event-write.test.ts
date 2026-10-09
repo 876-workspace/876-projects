@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   createDeliveryEvent: vi.fn(),
+  touchExecutionPresence: vi.fn(),
 }))
 
 vi.mock('../delivery.event-repository.js', () => mocks)
+vi.mock('../delivery.repository.js', () => mocks)
 
 const eventWrite = await import('../delivery.event-write.js')
 
@@ -37,6 +39,7 @@ function row(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.createDeliveryEvent.mockImplementation(async (params) => params)
+  mocks.touchExecutionPresence.mockResolvedValue(undefined)
 })
 
 describe('delivery event writer', () => {
@@ -68,6 +71,31 @@ describe('delivery event writer', () => {
         eventType: 'execution.created',
         id: expect.stringMatching(/^delevt_/),
       })
+    )
+    expect(mocks.touchExecutionPresence).toHaveBeenCalledWith(
+      'tenant_1',
+      'agex_1',
+      expect.anything()
+    )
+  })
+
+  it('refreshes presence for an execution actor without adding another event', async () => {
+    await eventWrite.recordDeliveryEvent('tenant_1', {
+      projectId: 'prj_1',
+      issueId: 'iss_1',
+      runId: 'imprun_1',
+      subjectType: 'task',
+      subjectId: 'task_1',
+      actorExecutionId: 'agex_7',
+      eventType: 'task.status-changed',
+      actorType: 'execution',
+    })
+
+    expect(mocks.createDeliveryEvent).toHaveBeenCalledTimes(1)
+    expect(mocks.touchExecutionPresence).toHaveBeenCalledWith(
+      'tenant_1',
+      'agex_7',
+      expect.anything()
     )
   })
 

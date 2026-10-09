@@ -8,6 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 
 export const metadata: Metadata = { title: 'Delivery run' }
 
@@ -18,11 +19,19 @@ export default async function DeliveryRunPage({
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
 }) {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+  })
   const { orgId } = await requireProjectsContext()
+  const query = await searchParams
+  const returnHref = query.issueRef
+    ? `/issues/${encodeURIComponent(query.issueRef)}/delivery`
+    : '/issues'
+  const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Issues'
   return (
     <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/issues" label="Issues" className="mb-4" />
+      <PageBreadcrumb href={returnHref} label={returnLabel} className="mb-4" />
       <ResourceToolbar title="Delivery run" refresh />
       <Suspense
         fallback={
@@ -34,8 +43,12 @@ export default async function DeliveryRunPage({
       >
         <RunDetailData
           orgId={orgId}
+          canViewDocs={
+            canAccessModule(access, 'projects') &&
+            canAccess(access, 'projects.view')
+          }
           params={params}
-          searchParams={searchParams}
+          searchParams={Promise.resolve(query)}
         />
       </Suspense>
     </div>

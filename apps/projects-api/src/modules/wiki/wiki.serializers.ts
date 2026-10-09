@@ -10,12 +10,19 @@ export type WikiPageRow = {
   issueId: string | null
   implementationRunId: string | null
   kind: string | null
+  implementationPlanStatus: string | null
+  implementationPlanSourceRef: string | null
+  implementationPlanSummary: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
 }
 
 export type WikiRevisionRow = {
+  planRevisionNumber?: number | null
+  planStatus?: string | null
+  planSummary?: string | null
+  planSourceRef?: string | null
   id: string
   tenantId: string
   pageId: string
@@ -38,6 +45,9 @@ export type SerializedWikiPage = {
   issueId: string | null
   implementationRunId: string | null
   kind: string | null
+  implementationPlanStatus: string | null
+  implementationPlanSourceRef: string | null
+  implementationPlanSummary: string | null
   revisionCount: number
   authorUserId: string | null
   authorExecutionId: string | null
@@ -79,6 +89,9 @@ export function serializeWikiPageSummary(
     issueId: row.issueId,
     implementationRunId: row.implementationRunId,
     kind: row.kind,
+    implementationPlanStatus: row.implementationPlanStatus,
+    implementationPlanSourceRef: row.implementationPlanSourceRef,
+    implementationPlanSummary: row.implementationPlanSummary,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -108,7 +121,7 @@ export function serializeWikiRevision(
     title: row.title,
     body: row.body,
     authorUserId: row.authorUserId,
-    authorExecutionId: row.authorExecutionId ?? null,
+    authorExecutionId: row.authorExecutionId,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
 }

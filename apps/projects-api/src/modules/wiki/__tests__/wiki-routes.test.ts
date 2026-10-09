@@ -422,6 +422,16 @@ describe('wiki revision routes', () => {
 })
 
 describe('run artifact summary reads', () => {
+  it('keeps a document whose slug is summaries reachable', async () => {
+    repository.retrievePageById.mockResolvedValue(null)
+    repository.retrievePageBySlug.mockResolvedValue(
+      pageRow({ slug: 'summaries' })
+    )
+    const { status, body } = await requestJson('GET', `${BASE}/summaries`)
+    expect(status).toBe(200)
+    expect(body.data.slug).toBe('summaries')
+    expect(repository.listPages).not.toHaveBeenCalled()
+  })
   it('returns metadata without revision bodies and passes tenant/project/run filters to the repository', async () => {
     repository.listPages.mockResolvedValue([
       pageRow({
@@ -432,7 +442,7 @@ describe('run artifact summary reads', () => {
     ])
     const { status, body } = await requestJson(
       'GET',
-      `${BASE}/summaries?implementationRunId=run_1&issueId=iss_1&limit=5`
+      `${BASE}/-/summaries?implementationRunId=run_1&issueId=iss_1&limit=5`
     )
     expect(status).toBe(200)
     expect(repository.listPages).toHaveBeenCalledWith(tenant.id, project.id, {
@@ -464,7 +474,7 @@ describe('run artifact summary reads', () => {
   it('requires the same service credential as Wiki reads', async () => {
     const { status } = await requestJson(
       'GET',
-      `${BASE}/summaries`,
+      `${BASE}/-/summaries`,
       undefined,
       { 'x-876-service-token': 'wrong-key' }
     )

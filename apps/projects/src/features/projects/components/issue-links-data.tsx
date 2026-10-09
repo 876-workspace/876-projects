@@ -1,5 +1,3 @@
-import { AppError } from '@876/ui/app-error'
-
 import { IssueLinksPanel } from '@/features/projects/components/issue-links-panel'
 import { projects } from '@/lib/clients/projects'
 import type {
@@ -31,6 +29,9 @@ async function loadWorkItemOptions(
             id: result.data.id,
             identifier: result.data.identifier,
             title: result.data.title,
+            stateCategory: result.data.state?.category ?? 'todo',
+            stateName: result.data.state?.name ?? result.data.status,
+            projectKey: result.data.projectKey,
           }
         : unavailableWorkItem(issueId)
       return [issueId, option] as const
@@ -48,11 +49,11 @@ async function loadWorkItemOptions(
 export async function IssueLinksData({
   orgId,
   issueRef,
-  variant = 'standalone',
+  canEdit = true,
 }: {
   orgId: string
   issueRef: string
-  variant?: 'standalone' | 'workspace' | 'inspector'
+  canEdit?: boolean
 }) {
   const [issueResult, relationsResult, dependenciesResult] = await Promise.all([
     projects.issues.retrieve(orgId, issueRef),
@@ -64,16 +65,12 @@ export async function IssueLinksData({
     issueResult.error ?? relationsResult.error ?? dependenciesResult.error
   if (error || !issueResult.data)
     return (
-      <AppError
-        title="Work item links could not be loaded"
-        error={
-          error ?? {
-            code: 'projects/issue-unavailable',
-            message: 'The work item could not be loaded.',
-          }
-        }
-        variant="banner"
-      />
+      <p role="alert" className="text-muted-foreground px-4 py-3 text-xs">
+        Couldn&apos;t load relationships or dependencies.{' '}
+        <a href="" className="text-info hover:underline">
+          Retry
+        </a>
+      </p>
     )
 
   const issue = issueResult.data
@@ -127,15 +124,13 @@ export async function IssueLinksData({
 
   return (
     <IssueLinksPanel
-      variant={variant}
       issueRef={issue.identifier}
       issueId={issue.id}
       projectId={issue.projectId}
       relations={relationLinks}
       dependencies={dependencyLinks}
-      plannedStartDate={issue.plannedStartDate}
-      plannedFinishDate={issue.plannedFinishDate}
-      plannedDurationMinutes={issue.plannedDurationMinutes}
+      issueStateCategory={issue.state?.category ?? 'todo'}
+      canEdit={canEdit}
     />
   )
 }

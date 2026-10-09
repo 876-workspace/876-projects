@@ -15,20 +15,9 @@ export function startDeliveryRun(
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
-    wikiPages: run.then((result) =>
-      result.error
-        ? result
-        : projects.wiki.summaries(orgId, result.data.projectId, {
-            implementationRunId: runId,
-            limit: 50,
-          })
-    ),
-    repositories: delivery.repositories.list(orgId),
-    repositoryLinks: run.then((result) =>
-      result.error
-        ? result
-        : delivery.repositories.listByProject(orgId, result.data.projectId)
-    ),
+    plan: delivery.plans.getForRun(orgId, runId, {
+      includeBody: query.readPlan === 'true',
+    }),
     issue: run.then((result) =>
       result.error
         ? result
@@ -50,6 +39,7 @@ export function startDeliveryRun(
         : projects.developmentLinks.list(orgId, result.data.issueId)
     ),
     steps: delivery.steps.list(orgId, runId),
+    tasks: delivery.tasks.list(orgId, runId),
     briefs: delivery.briefs.list(orgId, runId),
     decisions: delivery.decisions.list(orgId, runId),
     executions: delivery.executions.list(orgId, runId),
@@ -77,55 +67,52 @@ export async function loadDeliveryRun(
   const source = startDeliveryRun(orgId, runId, query)
   const [
     run,
+    plan,
     issue,
     project,
     criteria,
     development,
     steps,
+    tasks,
     briefs,
     decisions,
     executions,
     checks,
     reports,
     activity,
-    wikiPages,
-    repositories,
-    repositoryLinks,
   ] = await Promise.all([
     source.run,
+    source.plan,
     source.issue,
     source.project,
     source.criteria,
     source.development,
     source.steps,
+    source.tasks,
     source.briefs,
     source.decisions,
     source.executions,
     source.checks,
     source.reports,
     source.activity,
-    source.wikiPages,
-    source.repositories,
-    source.repositoryLinks,
   ])
   if (run.error) return run
   return {
     data: {
       run: run.data,
+      plan,
       issue,
       project,
       criteria,
       development,
       steps,
+      tasks,
       briefs,
       decisions,
       executions,
       checks,
       reports,
       activity,
-      wikiPages,
-      repositories,
-      repositoryLinks,
     },
     error: null,
   }

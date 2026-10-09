@@ -2,11 +2,14 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as activeService from './delivery.active-service.js'
+import * as activeScopeService from './delivery.active-scope-service.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
+import * as planDocService from './delivery.plan-doc-service.js'
+import * as policyService from './delivery.policy-service.js'
 import {
   acceptExecutionBodySchema,
   createExecutionReportBodySchema,
@@ -14,8 +17,13 @@ import {
   finalizeExecutionReportBodySchema,
   listActivityQuerySchema,
   listActiveWorkQuerySchema,
+  listActiveDeliveryScopesQuerySchema,
   listExecutionReportsQuerySchema,
   listReportHistoryQuerySchema,
+  planHistoryQuerySchema,
+  projectDevelopmentPolicyParamsSchema,
+  planQuerySchema,
+  upsertPlanBodySchema,
   briefParamsSchema,
   checkParamsSchema,
   createBriefBodySchema,
@@ -50,9 +58,33 @@ import {
   updateModuleStateBodySchema,
   updateRepositoryBodySchema,
   updateRunBodySchema,
+  updateDevelopmentPolicyBodySchema,
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+
+export async function getDevelopmentPolicy(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.getDevelopmentPolicy(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function updateDevelopmentPolicy(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await policyService.updateDevelopmentPolicy(
+      params.organizationId,
+      params.projectId,
+      updateDevelopmentPolicyBodySchema.parse(req.body)
+    )
+  )
+}
 
 export async function getModuleState(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
@@ -218,6 +250,17 @@ export async function getRunContext(req: Request, res: Response) {
   )
 }
 
+export async function getCompactRunContext(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await contextService.getCompactRunContext(
+      params.organizationId,
+      params.runId
+    )
+  )
+}
+
 export async function getRunHandoff(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -286,6 +329,81 @@ export async function deleteStep(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await planService.deleteStep(params.organizationId, params.stepId)
+  )
+}
+
+export async function getPlan(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  const query = planQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await planDocService.getPlan(params.organizationId, params.runId, query)
+  )
+}
+
+export async function getIssuePlan(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  const query = planQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await planDocService.getIssuePlan(
+      params.organizationId,
+      params.issueRef,
+      query
+    )
+  )
+}
+
+export async function upsertIssuePlan(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planDocService.upsertIssuePlan(
+      params.organizationId,
+      params.issueRef,
+      upsertPlanBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function listIssuePlanHistory(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planDocService.listIssuePlanHistory(
+      params.organizationId,
+      params.issueRef,
+      planHistoryQuerySchema.parse(req.query)
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/issues/${params.issueRef}/plan/history`
+  )
+}
+
+export async function upsertPlan(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planDocService.upsertPlan(
+      params.organizationId,
+      params.runId,
+      upsertPlanBodySchema.parse(req.body)
+    ),
+    200
+  )
+}
+
+export async function listPlanHistory(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  const query = planHistoryQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await planDocService.listPlanHistory(
+      params.organizationId,
+      params.runId,
+      query
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/plan/history`
   )
 }
 
@@ -670,5 +788,17 @@ export async function listActiveWork(req: Request, res: Response) {
       listActiveWorkQuerySchema.parse(req.query)
     ),
     `/v1/organizations/${params.organizationId}/delivery/active`
+  )
+}
+
+export async function listActiveDeliveryScopes(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await activeScopeService.listActiveDeliveryScopes(
+      params.organizationId,
+      listActiveDeliveryScopesQuerySchema.parse(req.query)
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/active-scopes`
   )
 }

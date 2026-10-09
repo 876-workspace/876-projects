@@ -36,7 +36,7 @@ describe('IssueComments editor composition', () => {
     ).toBeInTheDocument()
     expect(within(composer).getByText('Markdown supported')).toBeInTheDocument()
     expect(
-      within(composer).getByRole('button', { name: 'Comment' })
+      within(composer).getByRole('button', { name: 'Add comment' })
     ).toBeDisabled()
   })
 
@@ -53,7 +53,9 @@ describe('IssueComments editor composition', () => {
     const textbox = within(composer).getByRole('textbox')
 
     fireEvent.change(textbox, { target: { value: 'Keep this draft.' } })
-    fireEvent.click(within(composer).getByRole('button', { name: 'Comment' }))
+    fireEvent.click(
+      within(composer).getByRole('button', { name: 'Add comment' })
+    )
 
     expect(await screen.findByText('Comment not added')).toBeInTheDocument()
     expect(textbox).toHaveValue('Keep this draft.')

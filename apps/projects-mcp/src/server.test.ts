@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 91 tools', async () => {
+  it('builds server with instructions and registers all 107 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(91)
+    expect(toolsRes.tools.length).toBe(107)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual([
       'acceptance_criteria_create',
       'acceptance_criteria_delete',
@@ -53,6 +53,10 @@ describe('server', () => {
       'custom_records_list',
       'cycle_get',
       'cycles_list',
+      'development_context',
+      'development_policy_get',
+      'development_policy_update',
+      'development_session_start',
       'github_issue_get',
       'github_issue_link',
       'github_issue_preview',
@@ -60,6 +64,9 @@ describe('server', () => {
       'github_issue_refresh',
       'github_issue_unlink',
       'github_issue_update',
+      'harness_sessions_complete',
+      'harness_sessions_create_or_resume',
+      'harness_sessions_get',
       'implementation_brief_context',
       'implementation_briefs_create',
       'implementation_briefs_delete',
@@ -72,6 +79,9 @@ describe('server', () => {
       'implementation_decisions_list',
       'implementation_decisions_update',
       'implementation_handoff',
+      'implementation_plan_get',
+      'implementation_plan_history',
+      'implementation_plan_upsert',
       'implementation_runs_complete',
       'implementation_runs_create',
       'implementation_runs_get',
@@ -82,10 +92,15 @@ describe('server', () => {
       'implementation_steps_get',
       'implementation_steps_list',
       'implementation_steps_update',
+      'implementation_tasks_create',
+      'implementation_tasks_list',
+      'implementation_tasks_sync',
       'issue_brief',
       'issue_comment',
       'issue_comments',
       'issue_create',
+      'issue_dependencies_list',
+      'issue_dependency_create',
       'issue_development_link',
       'issue_development_links',
       'issue_events',
@@ -121,6 +136,7 @@ describe('server', () => {
       'wiki_page_create',
       'wiki_page_get',
       'wiki_page_update',
+      'wiki_pages_list',
       'work_item_types_list',
       'workflow_states_list',
       'workspace_get',
@@ -150,6 +166,7 @@ describe('server', () => {
       'project_get',
       'issues_list',
       'issue_get',
+      'issue_dependencies_list',
       'issue_brief',
       'issue_development_links',
       'issue_comments',
@@ -177,6 +194,7 @@ describe('server', () => {
       'custom_record_get',
       'activity_list',
       'wiki_page_get',
+      'wiki_pages_list',
       'repositories_list',
       'repositories_get',
       'implementation_runs_list',
@@ -308,8 +326,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(91)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(91)
+    expect(toolsRes.tools.length).toBe(107)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(107)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import type { Issue } from '@876/projects/contracts'
+import { Sheet } from '@876/ui/sheet'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   listFollowers: vi.fn(),
   listComments: vi.fn(),
   getIssueVisibility: vi.fn(),
+  documentsData: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
@@ -42,25 +44,41 @@ vi.mock('@/features/projects/components/issue-links-data', () => ({
     return <div>Links panel</div>
   },
 }))
+vi.mock(
+  '@/features/projects/components/issue-acceptance-criteria-data',
+  () => ({
+    IssueAcceptanceCriteriaData: () => <div>Acceptance criteria panel</div>,
+  })
+)
+vi.mock('@/features/projects/components/issue-development-links-data', () => ({
+  IssueDevelopmentLinksData: () => null,
+}))
+vi.mock('@/features/projects/components/external-tracking-data', () => ({
+  ExternalTrackingData: () => <span>Not linked</span>,
+}))
+vi.mock('@/features/projects/components/reminders-data', () => ({
+  RemindersData: () => null,
+}))
 vi.mock('@/features/projects/components/issue-comments-loader', () => ({
   IssueCommentsLoader: () => <div>Comment thread</div>,
 }))
 vi.mock('@/features/projects/components/attachments-data', () => ({
   AttachmentsData: () => <div>Attachments panel</div>,
 }))
-vi.mock('@/features/projects/components/external-tracking-data', () => ({
-  ExternalTrackingData: () => <div>External tracking</div>,
-}))
-vi.mock('@/features/projects/components/reminders-data', () => ({
-  RemindersData: () => <div>Reminders</div>,
-}))
-vi.mock('./issue-implementation-data', () => ({
-  IssueImplementationData: () => <div>Delivery projection</div>,
+vi.mock('@/features/delivery/components/linked-documents-data', () => ({
+  LinkedDocumentsData: (props: Record<string, unknown>) => {
+    mocks.documentsData(props)
+    return <div>Linked documents</div>
+  },
 }))
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound')
   },
+  redirect: (href: string) => {
+    throw new Error(`redirect:${href}`)
+  },
+  usePathname: () => '/issues/CONSOLE-2',
   useRouter: () => ({ refresh: vi.fn() }),
 }))
 
@@ -110,28 +128,31 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
   }
 }
 
-async function renderDetail(issue: Issue) {
+async function renderDetail(
+  issue: Issue,
+  section:
+    'overview' | 'delivery' | 'discussion' | 'activity' | 'files' = 'overview',
+  canViewDocs = false
+) {
   mocks.retrieve.mockResolvedValue({ data: issue, error: null })
   return render(
-    await IssueDetailData({
-      orgId: 'org_1',
-      userId: 'usr_1',
-      canEdit: true,
-      canToggleVisibility: false,
-      canViewDelivery: false,
-      issueRef: 'CONSOLE-2',
-      variant: 'inspector',
-    })
+    <Sheet>
+      {await IssueDetailData({
+        orgId: 'org_1',
+        userId: 'usr_1',
+        canEdit: true,
+        canToggleVisibility: false,
+        canViewDelivery: false,
+        canViewDocs,
+        issueRef: 'CONSOLE-2',
+        section,
+      })}
+    </Sheet>
   )
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubGlobal('matchMedia', () => ({
-    matches: true,
-    addEventListener() {},
-    removeEventListener() {},
-  }))
   mocks.listIssues.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listEvents.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
@@ -143,17 +164,20 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
-  it('shows the Blocked badge when the work item is blocked', async () => {
-    await renderDetail(makeIssue({ blocked: true }))
-
-    const blocked = screen.getAllByText('Blocked')
-    expect(blocked).toHaveLength(1)
-    expect(blocked[0]).toBeInTheDocument()
+  it('shows Issue-linked documentation only with Projects read access', async () => {
+    const restricted = await renderDetail(makeIssue())
+    expect(mocks.documentsData).not.toHaveBeenCalled()
+    restricted.unmount()
+    await renderDetail(makeIssue(), 'overview', true)
+    expect(screen.getByText('Linked documents')).toBeInTheDocument()
+    expect(mocks.documentsData).toHaveBeenCalledWith({
+      orgId: 'org_1',
+      projectId: 'prj_1',
+      issueId: 'iss_2',
+    })
   })
-
-  it('leaves the Blocked badge off when the work item is not blocked', async () => {
-    await renderDetail(makeIssue({ blocked: false }))
-
+  it('does not render a redundant blocked status badge', async () => {
+    await renderDetail(makeIssue({ blocked: true }))
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument()
   })
 
@@ -164,14 +188,18 @@ describe('IssueDetailData', () => {
     expect(mocks.linksData).toHaveBeenCalledWith({
       orgId: 'org_1',
       issueRef: 'CONSOLE-2',
-      variant: 'inspector',
+      canEdit: true,
     })
   })
 
-  it('keeps the comment thread alongside the links panel', async () => {
-    await renderDetail(makeIssue({ commentCount: 3 }))
+  it('keeps the comment thread out of Overview and mounts it in Discussion', async () => {
+    const overview = await renderDetail(makeIssue({ commentCount: 3 }))
 
     expect(screen.getByText('Links panel')).toBeInTheDocument()
+    expect(screen.queryByText('Comment thread')).not.toBeInTheDocument()
+    overview.unmount()
+
+    await renderDetail(makeIssue({ commentCount: 3 }), 'discussion')
     expect(screen.getByText('Comment thread')).toBeInTheDocument()
   })
 })

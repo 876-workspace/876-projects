@@ -36,6 +36,7 @@ import {
   handleWikiPageGet,
   handleWikiPageCreate,
   handleWikiPageUpdate,
+  handleWikiPagesList,
 } from './handlers'
 
 const mockCycle = {
@@ -276,6 +277,9 @@ const mockWikiPage = {
   issueId: null,
   implementationRunId: null,
   kind: null,
+  implementationPlanStatus: null,
+  implementationPlanSourceRef: null,
+  implementationPlanSummary: null,
   revisionCount: 2,
   createdAt: 1788400000,
   updatedAt: 1788400000,
@@ -683,6 +687,46 @@ describe('rollout read handlers', () => {
       'home',
       { body: '# Revised', authorExecutionId: 'agex_1' }
     )
+  })
+  it('discovers bounded documentation metadata with Issue/Run filters before creating pages', async () => {
+    const pages = {
+      object: 'list' as const,
+      data: [],
+      has_more: false,
+      total_count: null,
+      url: '/wiki/summaries',
+    }
+    const list = vi
+      .spyOn(client.wiki, 'summaries')
+      .mockResolvedValue({ data: pages, error: null })
+    const result = await handleWikiPagesList(client, readOnlyConfig, {
+      projectId: 'prj_console',
+      issueId: 'issue',
+      implementationRunId: 'run',
+      startingAfter: 'page',
+      limit: 10,
+    })
+    expect(result.isError).not.toBe(true)
+    expect(list).toHaveBeenCalledWith(
+      readOnlyConfig.organizationId,
+      'prj_console',
+      {
+        issueId: 'issue',
+        implementationRunId: 'run',
+        startingAfter: 'page',
+        limit: 10,
+      }
+    )
+    expect(result.structuredContent).toEqual({ pages })
+    expect(
+      (
+        await handleWikiPagesList(client, config, {
+          projectId: 'prj_console',
+          limit: 101,
+        })
+      ).isError
+    ).toBe(true)
+    expect(list).toHaveBeenCalledTimes(1)
   })
 
   it('time_entry_create falls back to the default user and forwards the entry', async () => {

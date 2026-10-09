@@ -13,6 +13,7 @@ import type {
   VerificationCheck,
 } from '@876/projects/contracts'
 import { formatImplementationBrief } from '@876/projects/delivery-brief'
+import { agentExecutionCreateSchema } from './schemas'
 
 import {
   config,
@@ -31,6 +32,7 @@ import {
   handleAgentExecutionUpdate,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
+  handleDevelopmentContextCompact,
   handleImplementationContext,
   handleImplementationDecisionsCreate,
   handleImplementationHandoff,
@@ -38,6 +40,7 @@ import {
   handleImplementationRunsCreate,
   handleImplementationRunsList,
   handleImplementationStepsCreate,
+  handleImplementationTasksList,
   handleRepositoriesCreate,
   handleRepositoriesList,
   handleVerificationCheckCreate,
@@ -45,6 +48,23 @@ import {
 } from './handlers'
 
 describe('delivery handlers', () => {
+  it('accepts exact model variants and separate raw reasoning attribution', () => {
+    expect(
+      agentExecutionCreateSchema.parse({
+        run: 'imprun_1',
+        role: 'implementer',
+        modelKey: 'gpt-6-luna',
+        rawModelIdentifier: 'GPT-6.1 Luna',
+        reasoningEffort: 'medium',
+        rawReasoningEffort: 'low',
+      })
+    ).toMatchObject({
+      modelKey: 'gpt-6-luna',
+      rawModelIdentifier: 'GPT-6.1 Luna',
+      reasoningEffort: 'medium',
+      rawReasoningEffort: 'low',
+    })
+  })
   const { client } = createClient()
 
   beforeEach(() => {
@@ -68,6 +88,13 @@ describe('delivery handlers', () => {
     completedAt: null,
     createdByUserId: null,
     sourceRef: null,
+    planPageId: null,
+    planRevisionId: null,
+    harnessSessionId: null,
+    executionPattern: null,
+    baseRevision: null,
+    outcome: null,
+    completionSummary: null,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -81,14 +108,98 @@ describe('delivery handlers', () => {
     title: 'Schema',
     descriptionMarkdown: 'Model the domain.',
     status: 'planned',
+    kind: null,
+    goalMarkdown: null,
+    completionCriteria: null,
+    sourceRef: null,
     position: 0,
+    startedAt: null,
+    finishedAt: null,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
 
+  it('formats compact run steps as Implementation Steps', async () => {
+    vi.spyOn(client.delivery.runs, 'compactContext').mockResolvedValueOnce({
+      data: {
+        object: 'projects.compact-implementation-context',
+        issue: {
+          id: 'iss_123',
+          identifier: 'PROJ-1',
+          title: 'Phase workspace',
+          status: 'in-progress',
+          assigneeUserId: null,
+        },
+        run: {
+          id: 'imprun_1',
+          number: 1,
+          title: 'Run #1',
+          status: 'implementing',
+          strategy: 'direct',
+          harnessSessionId: null,
+          executionPattern: 'direct',
+          baseRevision: null,
+          workingBranch: null,
+          planPageId: null,
+          planRevisionId: null,
+        },
+        plan: null,
+        projectPhase: {
+          id: 'ms_1',
+          key: 'phase-workspace-v1',
+          name: 'Phase Workspace & Progressive Software Planning V1',
+        },
+        steps: [
+          {
+            id: 'impstp_1',
+            key: 'contracts',
+            title: 'Contracts',
+            status: 'running',
+            goalMarkdown: null,
+            position: 0,
+          },
+        ],
+        phases: [
+          {
+            id: 'impstp_1',
+            key: 'contracts',
+            title: 'Contracts',
+            status: 'running',
+            goalMarkdown: null,
+            position: 0,
+          },
+        ],
+        taskCounts: {
+          total: 0,
+          pending: 0,
+          inProgress: 0,
+          blocked: 0,
+          completed: 0,
+          canceled: 0,
+          skipped: 0,
+          failed: 0,
+        },
+        executions: [],
+        developmentLinks: [],
+        verification: { canComplete: false, blockers: [] },
+      },
+      error: null,
+    })
+
+    const result = await handleDevelopmentContextCompact(client, config, {
+      run: 'imprun_1',
+    })
+
+    expect(textOf(result)).toContain(
+      'Implementation Step: contracts [running] Contracts'
+    )
+    expect(textOf(result)).toContain(
+      'Project Phase: phase-workspace-v1 — Phase Workspace & Progressive Software Planning V1'
+    )
+    expect(textOf(result)).not.toContain('Phase: contracts')
+  })
+
   const mockBrief: ImplementationBrief = {
-    authoredByExecutionId: null,
-    authoredByUserId: null,
     object: 'projects.implementation-brief',
     id: 'impbrf_1',
     tenantId: 'tnt_123',
@@ -129,6 +240,7 @@ describe('delivery handlers', () => {
     stepId: null,
     briefId: 'impbrf_1',
     parentExecutionId: null,
+    harnessSessionId: null,
     sourceRef: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
@@ -170,6 +282,8 @@ describe('delivery handlers', () => {
     summary: 'Implemented inventory tracking and tests.',
     bodyMarkdown: '## Completed\n- API contracts',
     sourceRef: null,
+    artifactType: null,
+    artifactMetadata: null,
     supersedesReportId: null,
     submittedAt: 1788400100,
     finalizedAt: 1788400100,
@@ -303,10 +417,22 @@ describe('delivery handlers', () => {
     await handleImplementationRunsCreate(client, config, {
       ref: 'CONSOLE-12',
       title: 'First run',
+      executionPattern: 'direct',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
       title: 'First run',
+      executionPattern: 'direct',
     })
+  })
+
+  it('requires an explicit execution topology for new Runs', async () => {
+    const createSpy = vi.spyOn(client.delivery.runs, 'create')
+    const result = await handleImplementationRunsCreate(client, config, {
+      ref: 'CONSOLE-12',
+      title: 'Missing topology',
+    })
+    expect(createSpy).not.toHaveBeenCalled()
+    expect(textOf(result)).toContain('executionPattern')
   })
 
   it('implementation_runs_complete finishes the run', async () => {
@@ -686,6 +812,25 @@ describe('delivery handlers', () => {
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
       description: 'Schema validates',
     })
+  })
+
+  it('implementation_tasks_list includes the selected run attempt', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.tasks, 'list')
+      .mockResolvedValueOnce({ data: listEnvelope([]), error: null })
+    const result = await handleImplementationTasksList(client, config, {
+      run: 'imprun_1',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
+    expect(textOf(result)).toBe('No implementation tasks found.')
+  })
+
+  it('implementation_tasks_list requires exactly one issue or run scope', async () => {
+    const result = await handleImplementationTasksList(client, config, {
+      issue: 'CONSOLE-12',
+      run: 'imprun_1',
+    })
+    expect(result.isError).toBe(true)
   })
 
   it('rejects unknown arguments on delivery tools', async () => {

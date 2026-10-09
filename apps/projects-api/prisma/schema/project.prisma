@@ -40,6 +40,9 @@ model Project {
   attachmentLinks AttachmentLink[]
   projectRepositories ProjectRepository[]
   implementationRuns ImplementationRun[]
+  implementationTasks ImplementationTask[]
+  harnessSessions HarnessSession[]
+  developmentTrackingPolicy ProjectDevelopmentPolicy?
 
   githubConfig GitHubProjectConfig?
 

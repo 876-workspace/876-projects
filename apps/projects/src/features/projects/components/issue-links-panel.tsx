@@ -4,21 +4,21 @@ import type {
   IssueDependencyType,
   IssueRelationType,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
+import Link from 'next/link'
+import { Badge } from '@876/ui/badge'
 import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@876/ui/sheet'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
-import Link from 'next/link'
+import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
+import { toast } from '@876/ui/sonner'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+
+import {
+  IssueRefRow,
+  RailSection,
+  stateDotClass,
+} from '@876/projects-ui/issue-rail'
 
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
@@ -29,102 +29,108 @@ import type {
   WorkItemOption,
 } from '@/types/issues'
 
-type ScheduleSuggestionView = {
-  earliestStart: number | null
-  earliestFinish: number | null
-  constrainedBy: readonly { identifier: string }[]
-}
-
 type Props = {
-  variant?: 'standalone' | 'workspace' | 'inspector'
   issueRef: string
   issueId: string
-  /** The project the work item belongs to, which the pickers search first. */
   projectId: string | null
   relations: readonly RelationLink[]
   dependencies: readonly DependencyLink[]
-  plannedStartDate: number | null
-  plannedFinishDate: number | null
-  plannedDurationMinutes: number | null
+  issueStateCategory?: string
+  canEdit?: boolean
 }
 
-const RELATION_TYPE_OPTIONS: readonly IssueRelationType[] = [
-  'relates-to',
-  'duplicates',
-  'blocks',
-]
-const DEPENDENCY_TYPE_OPTIONS: readonly IssueDependencyType[] = [
+type RelationChoice = 'relates-to' | 'blocks' | 'blocked-by' | 'duplicates'
+type SearchStatus = 'idle' | 'searching' | 'ready' | 'failed'
+type SearchResult = { options: WorkItemOption[]; status: SearchStatus }
+type KeyedSearchResult = { key: string; result: SearchResult }
+
+const NO_SEARCH: SearchResult = { options: [], status: 'idle' }
+const DEPENDENCY_TYPES: readonly IssueDependencyType[] = [
   'finish-to-start',
   'start-to-start',
   'finish-to-finish',
   'start-to-finish',
 ]
-/** How long the box waits after the last keystroke before searching. */
-const SEARCH_DEBOUNCE_MS = 300
+const SEARCH_DEBOUNCE_MS = 200
 
-/** What a picker can say about the query it is showing. */
-type WorkItemSearchStatus = 'idle' | 'searching' | 'ready' | 'failed'
-
-type WorkItemSearch = {
-  options: readonly WorkItemOption[]
-  status: WorkItemSearchStatus
+export function formatLag(minutes: number): string {
+  if (!minutes) return ''
+  const sign = minutes < 0 ? '−' : '+'
+  const amount = Math.abs(minutes)
+  if (amount % 1_440 === 0) return `${sign}${amount / 1_440}d`
+  if (amount % 60 === 0) return `${sign}${amount / 60}h`
+  return `${sign}${amount}m`
 }
 
-const NO_SEARCH: WorkItemSearch = { options: [], status: 'idle' }
-
-function relationLabel(link: RelationLink): string {
-  if (link.type === 'blocks')
-    return link.direction === 'incoming' ? 'blocked by' : 'blocks'
-  return link.type === 'duplicates' ? 'duplicates' : 'relates to'
+function dependencyCode(type: IssueDependencyType): string {
+  switch (type) {
+    case 'finish-to-start':
+      return 'FS'
+    case 'start-to-start':
+      return 'SS'
+    case 'finish-to-finish':
+      return 'FF'
+    case 'start-to-finish':
+      return 'SF'
+  }
 }
 
-function dependencyTypeLabel(type: IssueDependencyType): string {
+function dependencyName(type: IssueDependencyType): string {
   return type.replaceAll('-', ' ')
 }
 
-function lagLabel(lagMinutes: number): string {
-  if (lagMinutes === 0) return 'no lag'
-  const magnitude = Math.abs(lagMinutes)
-  const amount = `${magnitude} ${magnitude === 1 ? 'minute' : 'minutes'}`
-  return lagMinutes < 0 ? `${amount} lead` : `${amount} lag`
+function dependencyTooltip(type: IssueDependencyType, lagMinutes: number) {
+  const lag = Math.abs(lagMinutes)
+  if (!lag) return dependencyName(type)
+  const unit = lag % 1_440 === 0 ? 'day' : lag % 60 === 0 ? 'hour' : 'minute'
+  const count =
+    lag % 1_440 === 0 ? lag / 1_440 : lag % 60 === 0 ? lag / 60 : lag
+  return `${dependencyName(type)}, ${count} ${unit}${count === 1 ? '' : 's'} lag`
 }
 
-function dateInputValue(timestamp: number | null): string {
-  if (timestamp === null) return ''
-  return new Date(timestamp * 1000).toISOString().slice(0, 10)
+function relationGroup(link: RelationLink): string {
+  if (link.type === 'blocks')
+    return link.direction === 'incoming' ? 'Blocked by' : 'Blocks'
+  if (link.type === 'duplicates')
+    return link.direction === 'incoming' ? 'Duplicated by' : 'Duplicates'
+  return 'Relates to'
 }
 
-function dateTimestamp(value: string): number | null {
-  if (!value) return null
-  const parsed = Date.parse(`${value}T00:00:00Z`)
-  return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000)
-}
-
-/**
- * Searches work items on the server as the box is typed in.
- *
- * A picker has to reach every work item of the tenant, so it cannot hold a
- * preloaded window: whatever fell outside that window was unlinkable. Typing is
- * debounced so a burst of keystrokes is one request, and a query the user has
- * typed past is aborted on the wire so a slow older answer cannot overwrite a
- * newer one. An empty box searches nothing — the picker offers no list on
- * focus.
- */
-function useWorkItemSearch(input: {
+function useWorkItemSearch({
+  query,
+  projectId,
+  allProjects,
+  excludedIds,
+  retry,
+}: {
   query: string
   projectId: string | null
   allProjects: boolean
-}): WorkItemSearch {
-  const { query, projectId, allProjects } = input
-  const [search, setSearch] = useState<WorkItemSearch>(NO_SEARCH)
+  excludedIds: readonly string[]
+  retry: number
+}): SearchResult {
+  const [search, setSearch] = useState<KeyedSearchResult>({
+    key: '',
+    result: NO_SEARCH,
+  })
   const trimmed = query.trim()
+  const excludedKey = [...excludedIds].sort().join('|')
+  const searchKey = JSON.stringify([
+    trimmed,
+    projectId,
+    allProjects,
+    excludedKey,
+    retry,
+  ])
 
   useEffect(() => {
-    if (!trimmed) return
-
+    if (trimmed.length < 2) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
-      setSearch({ options: [], status: 'searching' })
+      setSearch({
+        key: searchKey,
+        result: { options: [], status: 'searching' },
+      })
       void issuesClient
         .search(
           { q: trimmed, ...(projectId && !allProjects ? { projectId } : {}) },
@@ -133,713 +139,756 @@ function useWorkItemSearch(input: {
         .then((result) => {
           if (controller.signal.aborted) return
           if (result.error) {
-            setSearch({ options: [], status: 'failed' })
+            setSearch({
+              key: searchKey,
+              result: { options: [], status: 'failed' },
+            })
             return
           }
-
+          const excluded = new Set(excludedKey ? excludedKey.split('|') : [])
           setSearch({
-            options: (result.data ?? []).map((issue) => ({
-              id: issue.id,
-              identifier: issue.identifier,
-              title: issue.title,
-            })),
-            status: 'ready',
+            key: searchKey,
+            result: {
+              options: (result.data ?? [])
+                .filter((item) => !excluded.has(item.id))
+                .slice(0, 8)
+                .map((item) => ({
+                  id: item.id,
+                  identifier: item.identifier,
+                  title: item.title,
+                  stateCategory: item.state?.category ?? 'todo',
+                  stateName: item.state?.name ?? item.status,
+                  projectKey: item.projectKey,
+                })),
+              status: 'ready',
+            },
           })
         })
     }, SEARCH_DEBOUNCE_MS)
-
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [trimmed, projectId, allProjects])
+  }, [trimmed, projectId, allProjects, excludedKey, retry, searchKey])
 
-  // An empty box searches nothing, so the picker offers no list on focus.
-  return trimmed ? search : NO_SEARCH
+  return trimmed.length >= 2 && search.key === searchKey
+    ? search.result
+    : NO_SEARCH
 }
 
-function pickerPlaceholder(status: WorkItemSearchStatus): string {
-  if (status === 'searching') return 'Searching…'
-  if (status === 'failed') return 'Search failed — try again'
-  return 'Select a work item'
+function WorkItemCombobox({
+  projectId,
+  excludedIds,
+  onSelect,
+  onEscape,
+}: {
+  projectId: string | null
+  excludedIds: readonly string[]
+  onSelect: (item: WorkItemOption) => void
+  onEscape: () => void
+}) {
+  const listId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const [allProjects, setAllProjects] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const search = useWorkItemSearch({
+    query,
+    projectId,
+    allProjects,
+    excludedIds,
+    retry,
+  })
+  const expanded = query.trim().length >= 2
+
+  const activeOptionIndex = Math.max(
+    0,
+    Math.min(activeIndex, search.options.length - 1)
+  )
+
+  function choose(item: WorkItemOption) {
+    onSelect(item)
+    setQuery('')
+    inputRef.current?.focus()
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (expanded) setQuery('')
+      else onEscape()
+      return
+    }
+    if (event.key === 'ArrowDown' && search.options.length) {
+      event.preventDefault()
+      setActiveIndex(Math.min(activeOptionIndex + 1, search.options.length - 1))
+    } else if (event.key === 'ArrowUp' && search.options.length) {
+      event.preventDefault()
+      setActiveIndex(Math.max(0, activeOptionIndex - 1))
+    } else if (event.key === 'Home' && search.options.length) {
+      event.preventDefault()
+      setActiveIndex(0)
+    } else if (event.key === 'End' && search.options.length) {
+      event.preventDefault()
+      setActiveIndex(search.options.length - 1)
+    } else if (event.key === 'Enter' && search.options[activeOptionIndex]) {
+      event.preventDefault()
+      choose(search.options[activeOptionIndex]!)
+    }
+  }
+
+  return (
+    <div className="relative min-w-0 flex-1">
+      <Input
+        ref={inputRef}
+        autoFocus
+        role="combobox"
+        aria-label="Search work items"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-activedescendant={
+          expanded && search.options[activeOptionIndex]
+            ? `${listId}-option-${activeOptionIndex}`
+            : undefined
+        }
+        aria-autocomplete="list"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setActiveIndex(0)
+        }}
+        onKeyDown={onKeyDown}
+        placeholder="Search work items…"
+        className="h-8 min-w-0 text-xs"
+      />
+      {expanded ? (
+        <div className="bg-popover absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-md border shadow-md">
+          <div
+            id={listId}
+            role="listbox"
+            aria-label="Matching work items"
+            className="876-scroll max-h-44 overflow-y-auto p-1"
+          >
+            {search.status === 'searching' ? (
+              <div
+                className="text-muted-foreground flex h-9 items-center gap-2 px-2 text-xs"
+                aria-live="polite"
+              >
+                <span className="bg-muted h-3 w-3 animate-pulse rounded-full" />{' '}
+                Searching…
+              </div>
+            ) : null}
+            {search.status === 'failed' ? (
+              <div
+                className="flex items-center justify-between gap-2 px-2 py-2 text-xs"
+                role="status"
+              >
+                <span className="text-destructive">
+                  Couldn&apos;t search. Try again.
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : null}
+            {search.status === 'ready' && search.options.length === 0 ? (
+              <p className="text-muted-foreground px-2 py-2 text-xs">
+                No matching work items.
+              </p>
+            ) : null}
+            {search.options.map((item, index) => (
+              <button
+                key={item.id}
+                id={`${listId}-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={index === activeOptionIndex}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(item)}
+                className={`flex min-h-9 w-full min-w-0 items-center gap-2 rounded px-2 text-left text-xs ${index === activeOptionIndex ? 'bg-muted' : 'hover:bg-muted/60'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${stateDotClass(item.stateCategory ?? 'todo')}`}
+                />
+                <span className="font-mono">{item.identifier}</span>
+                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                {allProjects && item.projectKey ? (
+                  <Badge
+                    variant="outline"
+                    className="px-1 py-0 text-[0.625rem]"
+                  >
+                    {item.projectKey}
+                  </Badge>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          <label className="text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={allProjects}
+              onChange={(event) => setAllProjects(event.target.checked)}
+            />
+            All projects
+          </label>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
-/**
- * Relationships and dependencies for one work item.
- *
- * Links are created and removed immediately because a link is a record of its
- * own, not a field of the issue. The planned schedule is the exception: the
- * suggestion is advisory, so it only fills the inputs and the user saves them
- * through the ordinary issue update.
- */
 export function IssueLinksPanel({
-  variant = 'standalone',
   issueRef,
   issueId,
   projectId,
   relations,
   dependencies,
-  plannedStartDate,
-  plannedFinishDate,
-  plannedDurationMinutes,
+  issueStateCategory = 'todo',
+  canEdit = true,
 }: Props) {
   const router = useRouter()
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
-  const [suggestion, setSuggestion] = useState<ScheduleSuggestionView | null>(
-    null
-  )
-  const [relationType, setRelationType] =
-    useState<IssueRelationType>('relates-to')
-  const [relationQuery, setRelationQuery] = useState('')
-  const [relationTargetId, setRelationTargetId] = useState('')
+  const relationBoxId = useId()
+  const dependencyBoxId = useId()
+  const [relationRows, setRelationRows] = useState([...relations])
+  const [dependencyRows, setDependencyRows] = useState([...dependencies])
+  const [relationOpen, setRelationOpen] = useState(false)
+  const [dependencyOpen, setDependencyOpen] = useState(false)
+  const [relationChoice, setRelationChoice] =
+    useState<RelationChoice>('relates-to')
   const [dependencyRole, setDependencyRole] = useState<
     'predecessor' | 'successor'
   >('predecessor')
-  const [dependencyQuery, setDependencyQuery] = useState('')
-  const [dependencyTargetId, setDependencyTargetId] = useState('')
-  const [dependencyType, setDependencyType] =
-    useState<IssueDependencyType>('finish-to-start')
-  const [dependencyLag, setDependencyLag] = useState('0')
-  const [allProjects, setAllProjects] = useState(false)
-  const [plannedStart, setPlannedStart] = useState(
-    dateInputValue(plannedStartDate)
-  )
-  const [plannedFinish, setPlannedFinish] = useState(
-    dateInputValue(plannedFinishDate)
-  )
-  const [plannedDuration, setPlannedDuration] = useState(
-    plannedDurationMinutes === null ? '' : String(plannedDurationMinutes)
-  )
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
 
-  const relationSearch = useWorkItemSearch({
-    query: relationQuery,
-    projectId,
-    allProjects,
-  })
-  const dependencySearch = useWorkItemSearch({
-    query: dependencyQuery,
-    projectId,
-    allProjects,
-  })
-  const predecessors = dependencies.filter(
+  const [serverRelations, setServerRelations] = useState(relations)
+  if (serverRelations !== relations) {
+    setServerRelations(relations)
+    setRelationRows([...relations])
+  }
+  const [serverDependencies, setServerDependencies] = useState(dependencies)
+  if (serverDependencies !== dependencies) {
+    setServerDependencies(dependencies)
+    setDependencyRows([...dependencies])
+  }
+
+  const predecessors = dependencyRows.filter(
     (link) => link.role === 'predecessor'
   )
-  const successors = dependencies.filter((link) => link.role === 'successor')
+  const successors = dependencyRows.filter((link) => link.role === 'successor')
+  const waitingCount = predecessors.filter(
+    (link) => !['completed', 'canceled'].includes(link.item.stateCategory ?? '')
+  ).length
+  const relationIds = [issueId, ...relationRows.map((link) => link.item.id)]
+  const dependencyIds = [issueId, ...dependencyRows.map((link) => link.item.id)]
 
-  async function addRelation() {
-    if (!relationTargetId || pending) return
-    setPending(true)
-    setError(null)
-    const result = await issueLinksClient.relations.create(issueRef, {
-      targetIssueId: relationTargetId,
-      type: relationType,
-    })
-    setPending(false)
-    if (result.error) {
-      setError(result.error)
-      return
+  async function addRelation(item: WorkItemOption) {
+    if (pending || !canEdit) return
+    const blockedBy = relationChoice === 'blocked-by'
+    const storedType: IssueRelationType =
+      relationChoice === 'blocked-by' ? 'blocks' : relationChoice
+    const optimistic: RelationLink = {
+      id: `pending-${Date.now()}`,
+      type: storedType,
+      direction: blockedBy ? 'incoming' : 'outgoing',
+      item,
     }
-    setRelationTargetId('')
-    setRelationQuery('')
-    router.refresh()
-  }
-
-  async function removeRelation(relationId: string) {
-    if (pending) return
+    const before = relationRows
+    setRelationRows((current) => [...current, optimistic])
     setPending(true)
-    setError(null)
-    const result = await issueLinksClient.relations.delete(issueRef, relationId)
-    setPending(false)
-    if (result.error) {
-      setError(result.error)
-      return
-    }
-    router.refresh()
-  }
-
-  async function addDependency() {
-    if (!dependencyTargetId || pending) return
-    setPending(true)
-    setError(null)
-    const result = await issueLinksClient.dependencies.create(issueRef, {
-      predecessorIssueId:
-        dependencyRole === 'predecessor' ? dependencyTargetId : issueId,
-      successorIssueId:
-        dependencyRole === 'predecessor' ? issueId : dependencyTargetId,
-      type: dependencyType,
-      lagMinutes: Number(dependencyLag) || 0,
-    })
-    setPending(false)
-    if (result.error) {
-      setError(result.error)
-      return
-    }
-    setDependencyTargetId('')
-    setDependencyQuery('')
-    router.refresh()
-  }
-
-  async function removeDependency(dependencyId: string) {
-    if (pending) return
-    setPending(true)
-    setError(null)
-    const result = await issueLinksClient.dependencies.delete(
-      issueRef,
-      dependencyId
+    setError('')
+    const result = await issueLinksClient.relations.create(
+      blockedBy ? item.identifier : issueRef,
+      { targetIssueId: blockedBy ? issueId : item.id, type: storedType }
     )
     setPending(false)
     if (result.error) {
-      setError(result.error)
+      setRelationRows(before)
+      setError(result.error.message)
       return
     }
+    toast.success('Relationship added')
+    router.refresh()
+  }
+
+  async function removeRelation(link: RelationLink) {
+    if (pending || !canEdit) return
+    const before = relationRows
+    setRelationRows((current) => current.filter((row) => row.id !== link.id))
+    setPending(true)
+    setError('')
+    const result = await issueLinksClient.relations.delete(issueRef, link.id)
+    setPending(false)
+    if (result.error) {
+      setRelationRows(before)
+      setError(result.error.message)
+      return
+    }
+    toast.success('Relationship removed')
+    router.refresh()
+  }
+
+  async function addDependency(item: WorkItemOption) {
+    if (pending || !canEdit) return
+    const role = dependencyRole
+    const optimistic: DependencyLink = {
+      id: `pending-${Date.now()}`,
+      role,
+      type: 'finish-to-start',
+      lagMinutes: 0,
+      item,
+    }
+    const before = dependencyRows
+    setDependencyRows((current) => [...current, optimistic])
+    setPending(true)
+    setError('')
+    const result = await issueLinksClient.dependencies.create(issueRef, {
+      predecessorIssueId: role === 'predecessor' ? item.id : issueId,
+      successorIssueId: role === 'predecessor' ? issueId : item.id,
+      type: 'finish-to-start',
+      lagMinutes: 0,
+    })
+    setPending(false)
+    if (result.error) {
+      setDependencyRows(before)
+      setError(result.error.message)
+      return
+    }
+    toast.success('Dependency added')
     router.refresh()
   }
 
   async function updateDependency(
-    dependencyId: string,
+    link: DependencyLink,
     input: { type: IssueDependencyType; lagMinutes: number }
   ) {
-    if (pending) return
+    if (pending || !canEdit) return
+    const before = dependencyRows
+    setDependencyRows((current) =>
+      current.map((row) => (row.id === link.id ? { ...row, ...input } : row))
+    )
     setPending(true)
-    setError(null)
+    setError('')
     const result = await issueLinksClient.dependencies.update(
       issueRef,
-      dependencyId,
+      link.id,
       input
     )
     setPending(false)
     if (result.error) {
-      setError(result.error)
+      setDependencyRows(before)
+      setError(result.error.message)
       return
     }
     router.refresh()
   }
 
-  async function suggestFromDependencies() {
-    if (pending) return
+  async function removeDependency(link: DependencyLink) {
+    if (pending || !canEdit) return
+    const before = dependencyRows
+    setDependencyRows((current) => current.filter((row) => row.id !== link.id))
     setPending(true)
-    setError(null)
-    const result = await issueLinksClient.dependencies.suggestSchedule(issueRef)
-    setPending(false)
-    if (result.error || !result.data) {
-      setError(
-        result.error ?? {
-          code: 'projects/schedule-suggestion-unavailable',
-          message: 'A schedule suggestion is not available yet.',
-        }
-      )
-      return
-    }
-    setSuggestion(result.data)
-    if (result.data.earliestStart !== null)
-      setPlannedStart(dateInputValue(result.data.earliestStart))
-    if (result.data.earliestFinish !== null)
-      setPlannedFinish(dateInputValue(result.data.earliestFinish))
-  }
-
-  async function savePlannedSchedule() {
-    if (pending) return
-    setPending(true)
-    setError(null)
-    const result = await issuesClient.update(issueRef, {
-      plannedStartDate: dateTimestamp(plannedStart),
-      plannedFinishDate: dateTimestamp(plannedFinish),
-      plannedDurationMinutes:
-        plannedDuration === '' ? null : Number(plannedDuration),
-    })
+    setError('')
+    const result = await issueLinksClient.dependencies.delete(issueRef, link.id)
     setPending(false)
     if (result.error) {
-      setError(result.error)
+      setDependencyRows(before)
+      setError(result.error.message)
       return
     }
+    toast.success('Dependency removed')
     router.refresh()
   }
 
-  const panel = (
-    <div className="space-y-6">
-      {error ? (
-        <AppError
-          title="Work item links not saved"
-          error={error}
-          variant="banner"
-        />
-      ) : null}
+  const groups = [
+    'Blocked by',
+    'Blocks',
+    'Relates to',
+    'Duplicates',
+    'Duplicated by',
+  ]
+    .map((name) => ({
+      name,
+      links: relationRows.filter((link) => relationGroup(link) === name),
+    }))
+    .filter((group) => group.links.length > 0)
 
-      <section
-        className={
-          variant === 'standalone'
-            ? '876-card space-y-4 p-5 sm:p-6'
-            : 'space-y-4 border-t pt-5'
-        }
+  return (
+    <>
+      <RailSection
+        title="Relationships"
+        summary={relationRows.length ? String(relationRows.length) : 'None'}
+        defaultOpen={relations.length > 0}
       >
-        <h2 className="text-base font-semibold">Relationships</h2>
-        {relations.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No relationships yet.</p>
-        ) : (
-          <ul aria-label="Relationships" className="space-y-2">
-            {relations.map((link) => (
-              <li
-                key={link.id}
-                className="flex flex-wrap items-center justify-between gap-3 text-sm"
-              >
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground">
-                    {relationLabel(link)}
-                  </span>
-                  <Link
+        <div className="space-y-2">
+          {error ? (
+            <p role="alert" className="text-destructive text-xs">
+              {error}
+            </p>
+          ) : null}
+          {groups.length ? (
+            groups.map((group) => (
+              <div key={group.name} className="space-y-1.5">
+                <h4 className="text-muted-foreground mt-3 text-xs font-medium first:mt-0">
+                  {group.name}
+                </h4>
+                {group.links.map((link) => (
+                  <IssueRefRow
+                    key={link.id}
+                    identifier={link.item.identifier}
+                    title={link.item.title}
                     href={`/issues/${encodeURIComponent(link.item.identifier)}`}
-                    className="text-info font-medium hover:underline"
-                  >
-                    {link.item.identifier}
-                  </Link>
-                  <span className="text-muted-foreground truncate">
-                    {link.item.title}
-                  </span>
-                </span>
+                    stateCategory={link.item.stateCategory ?? 'todo'}
+                    stateName={link.item.stateName}
+                    onRemove={
+                      canEdit ? () => void removeRelation(link) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            ))
+          ) : (
+            <p className="text-muted-foreground text-xs">
+              Nothing linked yet. Add a blocker, duplicate or related issue.
+            </p>
+          )}
+          {canEdit ? (
+            relationOpen ? (
+              <div id={relationBoxId} className="flex items-center gap-2 pt-1">
+                <NativeSelect
+                  aria-label="Relationship type"
+                  value={relationChoice}
+                  onChange={(event) =>
+                    setRelationChoice(event.target.value as RelationChoice)
+                  }
+                  className="h-8 w-28 shrink-0 text-xs"
+                >
+                  <option value="relates-to">Relates to</option>
+                  <option value="blocks">Blocks</option>
+                  <option value="blocked-by">Is blocked by</option>
+                  <option value="duplicates">Duplicates</option>
+                </NativeSelect>
+                <WorkItemCombobox
+                  projectId={projectId}
+                  excludedIds={relationIds}
+                  onSelect={(item) => void addRelation(item)}
+                  onEscape={() => setRelationOpen(false)}
+                />
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Remove relationship ${link.item.identifier}`}
-                  onClick={() => removeRelation(link.id)}
-                  disabled={pending}
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Close add relationship"
+                  onClick={() => setRelationOpen(false)}
                 >
-                  Remove
+                  ×
                 </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="border-border/60 space-y-3 border-t pt-4">
-          <FormRow label="Relationship type" htmlFor="relationship-type">
-            <NativeSelect
-              id="relationship-type"
-              value={relationType}
-              onChange={(event) =>
-                setRelationType(event.target.value as IssueRelationType)
-              }
-              className="w-full"
-            >
-              {RELATION_TYPE_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormRow>
-          <FormRow label="Search work items" htmlFor="relationship-search">
-            <Input
-              id="relationship-search"
-              value={relationQuery}
-              onChange={(event) => setRelationQuery(event.target.value)}
-              placeholder="Identifier or title"
-            />
-          </FormRow>
-          {projectId ? (
-            <FormRow label="All projects" htmlFor="relationship-all-projects">
-              <input
-                id="relationship-all-projects"
-                type="checkbox"
-                checked={allProjects}
-                onChange={(event) => setAllProjects(event.target.checked)}
-              />
-            </FormRow>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRelationOpen(true)}
+                className="text-info h-8 px-1"
+              >
+                ＋ Add relationship
+              </Button>
+            )
           ) : null}
-          <FormRow label="Related work item" htmlFor="relationship-target">
-            <NativeSelect
-              id="relationship-target"
-              value={relationTargetId}
-              onChange={(event) => setRelationTargetId(event.target.value)}
-              className="w-full"
-            >
-              <option value="">
-                {pickerPlaceholder(relationSearch.status)}
-              </option>
-              {relationSearch.options.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.identifier} · {item.title}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormRow>
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="info"
-              onClick={addRelation}
-              disabled={!relationTargetId || pending}
-            >
-              Add relationship
-            </Button>
-          </div>
         </div>
-      </section>
+      </RailSection>
 
-      <section
-        className={
-          variant === 'standalone'
-            ? '876-card space-y-4 p-5 sm:p-6'
-            : 'space-y-4 border-t pt-5'
+      <RailSection
+        title="Dependencies"
+        summary={
+          waitingCount ? (
+            <span className="text-warning">Waiting on {waitingCount}</span>
+          ) : dependencyRows.length ? (
+            'Clear'
+          ) : (
+            'None'
+          )
         }
+        defaultOpen={dependencies.length > 0}
       >
-        <h2 className="text-base font-semibold">Dependencies</h2>
-
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Predecessors</h3>
-          {predecessors.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Nothing has to finish before this work item.
-            </p>
-          ) : (
-            <ul aria-label="Predecessors" className="space-y-2">
-              {predecessors.map((link) => (
-                <DependencyRow
-                  key={`${link.id}:${link.type}:${link.lagMinutes}`}
-                  link={link}
-                  pending={pending}
-                  onSave={updateDependency}
-                  onRemove={removeDependency}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <h3 className="text-sm font-medium">Successors</h3>
-          {successors.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              Nothing waits on this work item.
-            </p>
-          ) : (
-            <ul aria-label="Successors" className="space-y-2">
-              {successors.map((link) => (
-                <DependencyRow
-                  key={`${link.id}:${link.type}:${link.lagMinutes}`}
-                  link={link}
-                  pending={pending}
-                  onSave={updateDependency}
-                  onRemove={removeDependency}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="border-border/60 space-y-3 border-t pt-4">
-          <FormRow label="Dependency role" htmlFor="dependency-role">
-            <NativeSelect
-              id="dependency-role"
-              value={dependencyRole}
-              onChange={(event) =>
-                setDependencyRole(
-                  event.target.value === 'successor'
-                    ? 'successor'
-                    : 'predecessor'
-                )
-              }
-              className="w-full"
-            >
-              <option value="predecessor">Predecessor of this work item</option>
-              <option value="successor">Successor of this work item</option>
-            </NativeSelect>
-          </FormRow>
-          <FormRow label="Search dependencies" htmlFor="dependency-search">
-            <Input
-              id="dependency-search"
-              value={dependencyQuery}
-              onChange={(event) => setDependencyQuery(event.target.value)}
-              placeholder="Identifier or title"
-            />
-          </FormRow>
-          <FormRow label="Dependency work item" htmlFor="dependency-target">
-            <NativeSelect
-              id="dependency-target"
-              value={dependencyTargetId}
-              onChange={(event) => setDependencyTargetId(event.target.value)}
-              className="w-full"
-            >
-              <option value="">
-                {pickerPlaceholder(dependencySearch.status)}
-              </option>
-              {dependencySearch.options.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.identifier} · {item.title}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormRow>
-          <FormRow label="Dependency type" htmlFor="dependency-type">
-            <NativeSelect
-              id="dependency-type"
-              value={dependencyType}
-              onChange={(event) =>
-                setDependencyType(event.target.value as IssueDependencyType)
-              }
-              className="w-full"
-            >
-              {DEPENDENCY_TYPE_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {dependencyTypeLabel(type)}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormRow>
-          <FormRow label="Lag minutes" htmlFor="dependency-lag">
-            <Input
-              id="dependency-lag"
-              type="number"
-              step={1}
-              value={dependencyLag}
-              onChange={(event) => setDependencyLag(event.target.value)}
-            />
-          </FormRow>
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="info"
-              onClick={addDependency}
-              disabled={!dependencyTargetId || pending}
-            >
-              Add dependency
-            </Button>
-          </div>
-        </div>
-
-        <div className="border-border/60 space-y-3 border-t pt-4">
-          <h3 className="text-sm font-medium">Planned schedule</h3>
-          <FormRow label="Planned start" htmlFor="planned-start">
-            <Input
-              id="planned-start"
-              type="date"
-              value={plannedStart}
-              onChange={(event) => setPlannedStart(event.target.value)}
-            />
-          </FormRow>
-          <FormRow label="Planned finish" htmlFor="planned-finish">
-            <Input
-              id="planned-finish"
-              type="date"
-              value={plannedFinish}
-              onChange={(event) => setPlannedFinish(event.target.value)}
-            />
-          </FormRow>
-          <FormRow
-            label="Planned duration (minutes)"
-            htmlFor="planned-duration"
-          >
-            <Input
-              id="planned-duration"
-              type="number"
-              min={0}
-              step={1}
-              value={plannedDuration}
-              onChange={(event) => setPlannedDuration(event.target.value)}
-            />
-          </FormRow>
-          {suggestion ? (
-            <p className="text-muted-foreground text-sm">
-              Earliest start {dateInputValue(suggestion.earliestStart) || '—'},
-              earliest finish {dateInputValue(suggestion.earliestFinish) || '—'}
-              {suggestion.constrainedBy.length > 0
-                ? ` · constrained by ${suggestion.constrainedBy
-                    .map((constraint) => constraint.identifier)
-                    .join(', ')}`
-                : ''}
+          {error ? (
+            <p role="alert" className="text-destructive text-xs">
+              {error}
             </p>
           ) : null}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={suggestFromDependencies}
-              disabled={pending}
-            >
-              Suggest from dependencies
-            </Button>
-            <Button
-              type="button"
-              variant="info"
-              onClick={savePlannedSchedule}
-              disabled={pending}
-            >
-              Save planned schedule
-            </Button>
-          </div>
+          {!dependencyRows.length ? (
+            <p className="text-muted-foreground text-xs">
+              No dependencies. Add what must finish first, or what waits on
+              this.
+            </p>
+          ) : (
+            <div className="relative ml-[7px] space-y-1 border-l-2 border-[var(--876-surface-border)] pl-4">
+              {predecessors.length ? (
+                <p className="text-muted-foreground text-xs font-medium">
+                  Blocked by
+                </p>
+              ) : null}
+              {predecessors.map((link) => (
+                <DependencyNode
+                  key={link.id}
+                  link={link}
+                  waiting={
+                    !['completed', 'canceled'].includes(
+                      link.item.stateCategory ?? ''
+                    )
+                  }
+                  canEdit={canEdit}
+                  pending={pending}
+                  onSave={updateDependency}
+                  onRemove={removeDependency}
+                />
+              ))}
+              <div className="bg-muted relative flex min-h-8 items-center gap-2 rounded-md px-2 text-xs">
+                <span
+                  aria-label={`This issue, ${issueStateCategory}`}
+                  title={`This issue, ${issueStateCategory}`}
+                  className="bg-primary absolute top-1/2 -left-[22px] size-3.5 -translate-y-1/2 rounded-full"
+                />
+                <span className="font-medium">This issue</span>
+                <span className="text-muted-foreground font-mono">
+                  {issueRef}
+                </span>
+              </div>
+              {successors.length ? (
+                <p className="text-muted-foreground pt-1 text-xs font-medium">
+                  Blocks
+                </p>
+              ) : null}
+              {successors.map((link) => (
+                <DependencyNode
+                  key={link.id}
+                  link={link}
+                  waiting={false}
+                  canEdit={canEdit}
+                  pending={pending}
+                  onSave={updateDependency}
+                  onRemove={removeDependency}
+                />
+              ))}
+            </div>
+          )}
+          {canEdit ? (
+            dependencyOpen ? (
+              <div
+                id={dependencyBoxId}
+                className="flex items-center gap-2 pt-1"
+              >
+                <NativeSelect
+                  aria-label="Dependency direction"
+                  value={dependencyRole}
+                  onChange={(event) =>
+                    setDependencyRole(
+                      event.target.value as 'predecessor' | 'successor'
+                    )
+                  }
+                  className="h-8 w-28 shrink-0 text-xs"
+                >
+                  <option value="predecessor">Waits on</option>
+                  <option value="successor">Unblocks</option>
+                </NativeSelect>
+                <WorkItemCombobox
+                  projectId={projectId}
+                  excludedIds={dependencyIds}
+                  onSelect={(item) => void addDependency(item)}
+                  onEscape={() => setDependencyOpen(false)}
+                />
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Close add dependency"
+                  onClick={() => setDependencyOpen(false)}
+                >
+                  ×
+                </Button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setDependencyOpen(true)}
+                className="text-info h-8 px-1"
+              >
+                ＋ Add dependency
+              </Button>
+            )
+          ) : null}
         </div>
-      </section>
-    </div>
-  )
-  if (variant !== 'inspector') return panel
-  return (
-    <section className="space-y-3 border-t pt-5">
-      <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-        Relationships and dependencies
-      </h2>
-      <ul className="space-y-2 text-sm">
-        {relations.map((link) => (
-          <li key={link.id} className="flex gap-2">
-            <span className="text-muted-foreground">{relationLabel(link)}</span>
-            <Link
-              className="text-primary hover:underline"
-              href={`/issues/${link.item.identifier}`}
-            >
-              {link.item.identifier}
-            </Link>
-          </li>
-        ))}
-        {dependencies.map((link) => (
-          <li key={link.id} className="flex gap-2">
-            <span className="text-muted-foreground">{link.role}</span>
-            <Link
-              className="text-primary hover:underline"
-              href={`/issues/${link.item.identifier}`}
-            >
-              {link.item.identifier}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {!relations.length && !dependencies.length ? (
-        <p className="text-muted-foreground text-sm">No linked work items.</p>
-      ) : null}
-      <Sheet>
-        <SheetTrigger render={<Button variant="outline" size="sm" />}>
-          View / edit all
-        </SheetTrigger>
-        <SheetContent className="sm:max-w-xl">
-          <SheetHeader>
-            <SheetTitle>Work item links</SheetTitle>
-          </SheetHeader>
-          <div className="min-h-0 overflow-y-auto px-5 pb-5">{panel}</div>
-        </SheetContent>
-      </Sheet>
-    </section>
+      </RailSection>
+    </>
   )
 }
 
-function DependencyRow({
+function DependencyNode({
   link,
+  waiting,
+  canEdit,
   pending,
   onSave,
   onRemove,
 }: {
   link: DependencyLink
+  waiting: boolean
+  canEdit: boolean
   pending: boolean
   onSave: (
-    dependencyId: string,
-    input: { type: IssueDependencyType; lagMinutes: number }
+    link: DependencyLink,
+    value: { type: IssueDependencyType; lagMinutes: number }
   ) => void
-  onRemove: (dependencyId: string) => void
+  onRemove: (link: DependencyLink) => void
 }) {
-  const [editing, setEditing] = useState(false)
   const [type, setType] = useState<IssueDependencyType>(link.type)
-  const [lag, setLag] = useState(String(link.lagMinutes))
+  const [amount, setAmount] = useState(String(Math.abs(link.lagMinutes)))
+  const [unit, setUnit] = useState<'minutes' | 'hours' | 'days'>(
+    Math.abs(link.lagMinutes) % 1_440 === 0
+      ? 'days'
+      : Math.abs(link.lagMinutes) % 60 === 0
+        ? 'hours'
+        : 'minutes'
+  )
+  const [sign, setSign] = useState(link.lagMinutes < 0 ? -1 : 1)
+  const displayAmount =
+    Number(amount) *
+    (unit === 'days' ? 1_440 : unit === 'hours' ? 60 : 1) *
+    sign
+  const lag = formatLag(link.lagMinutes)
+  const label = `${dependencyCode(link.type)}${lag ? ` ${lag}` : ''}`
 
   return (
-    <li className="space-y-2 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <Link
-            href={`/issues/${encodeURIComponent(link.item.identifier)}`}
-            className="text-info font-medium hover:underline"
+    <div className="relative flex min-h-8 min-w-0 items-center gap-1.5">
+      <span
+        aria-label={
+          waiting
+            ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
+            : (link.item.stateName ?? link.item.stateCategory)
+        }
+        title={
+          waiting
+            ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
+            : (link.item.stateName ?? link.item.stateCategory)
+        }
+        className={`absolute top-1/2 -left-[22px] size-3 -translate-y-1/2 rounded-full border-2 border-[var(--876-surface)] ${stateDotClass(link.item.stateCategory ?? 'todo', waiting)}`}
+      />
+      <Link
+        href={`/issues/${encodeURIComponent(link.item.identifier)}`}
+        className="text-info shrink-0 font-mono text-xs hover:underline"
+      >
+        {link.item.identifier}
+      </Link>
+      <Link
+        href={`/issues/${encodeURIComponent(link.item.identifier)}`}
+        title={link.item.title}
+        className="min-w-0 flex-1 truncate text-[0.8125rem] hover:underline"
+      >
+        {link.item.title}
+      </Link>
+      {canEdit ? (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                title={dependencyTooltip(link.type, link.lagMinutes)}
+                aria-label={`${dependencyTooltip(link.type, link.lagMinutes)} for ${link.item.identifier}`}
+                className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+              />
+            }
           >
-            {link.item.identifier}
-          </Link>
-          <span className="text-muted-foreground truncate">
-            {link.item.title}
-          </span>
-          <span className="text-muted-foreground text-xs">
-            {`${dependencyTypeLabel(link.type)} · ${lagLabel(link.lagMinutes)}`}
-          </span>
+            {label}
+          </PopoverTrigger>
+          <PopoverContent className="w-64 gap-3 p-3">
+            <label className="grid gap-1 text-xs">
+              Type
+              <NativeSelect
+                value={type}
+                onChange={(event) =>
+                  setType(event.target.value as IssueDependencyType)
+                }
+              >
+                {DEPENDENCY_TYPES.map((option) => (
+                  <option key={option} value={option}>
+                    {dependencyName(option)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2">
+              <label className="grid gap-1 text-xs">
+                Lag
+                <Input
+                  type="number"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+              </label>
+              <NativeSelect
+                aria-label="Lag unit"
+                value={unit}
+                onChange={(event) => setUnit(event.target.value as typeof unit)}
+              >
+                <option value="minutes">Minutes</option>
+                <option value="hours">Hours</option>
+                <option value="days">Days</option>
+              </NativeSelect>
+              <NativeSelect
+                aria-label="Lag direction"
+                value={String(sign)}
+                onChange={(event) =>
+                  setSign(Number(event.target.value) as -1 | 1)
+                }
+              >
+                <option value="1">+ lag</option>
+                <option value="-1">− lead</option>
+              </NativeSelect>
+            </div>
+            <div className="flex justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive"
+                disabled={pending}
+                onClick={() => onRemove(link)}
+              >
+                Remove dependency
+              </Button>
+              <Button
+                type="button"
+                variant="info"
+                size="sm"
+                disabled={pending || !Number.isFinite(displayAmount)}
+                onClick={() =>
+                  onSave(link, { type, lagMinutes: Math.round(displayAmount) })
+                }
+              >
+                Save
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <span
+          title={dependencyTooltip(link.type, link.lagMinutes)}
+          className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+        >
+          {label}
         </span>
-        <span className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={`Edit dependency ${link.item.identifier}`}
-            onClick={() => setEditing(true)}
-            disabled={pending}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label={`Remove dependency ${link.item.identifier}`}
-            onClick={() => onRemove(link.id)}
-            disabled={pending}
-          >
-            Remove
-          </Button>
-        </span>
-      </div>
-      {editing ? (
-        <div className="border-border/60 space-y-3 border-l-2 pl-3">
-          <FormRow
-            label={`${link.item.identifier} type`}
-            htmlFor={`dependency-type-${link.id}`}
-          >
-            <NativeSelect
-              id={`dependency-type-${link.id}`}
-              value={type}
-              onChange={(event) =>
-                setType(event.target.value as IssueDependencyType)
-              }
-              className="w-full"
-            >
-              {DEPENDENCY_TYPE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {dependencyTypeLabel(option)}
-                </option>
-              ))}
-            </NativeSelect>
-          </FormRow>
-          <FormRow
-            label={`${link.item.identifier} lag minutes`}
-            htmlFor={`dependency-lag-${link.id}`}
-          >
-            <Input
-              id={`dependency-lag-${link.id}`}
-              type="number"
-              step={1}
-              value={lag}
-              onChange={(event) => setLag(event.target.value)}
-            />
-          </FormRow>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setType(link.type)
-                setLag(String(link.lagMinutes))
-                setEditing(false)
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="info"
-              size="sm"
-              aria-label={`Save dependency ${link.item.identifier}`}
-              onClick={() => {
-                onSave(link.id, { type, lagMinutes: Number(lag) || 0 })
-                setEditing(false)
-              }}
-              disabled={pending}
-            >
-              Save
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </li>
+      )}
+    </div>
   )
 }

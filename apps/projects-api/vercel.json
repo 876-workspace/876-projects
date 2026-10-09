@@ -7,7 +7,7 @@
     },
     {
       "path": "/internal/github/webhooks/process",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 7 * * *"
     }
   ],
   "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs @876/projects-api"

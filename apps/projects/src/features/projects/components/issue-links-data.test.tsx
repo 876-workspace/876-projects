@@ -163,6 +163,9 @@ describe('IssueLinksData', () => {
           id: 'iss_1',
           identifier: 'CONSOLE-1',
           title: 'Ship the release',
+          stateCategory: 'todo',
+          stateName: 'todo',
+          projectKey: 'CONSOLE',
         },
       },
     ])
@@ -181,6 +184,9 @@ describe('IssueLinksData', () => {
           id: 'iss_3',
           identifier: 'CONSOLE-3',
           title: 'Write the migration',
+          stateCategory: 'todo',
+          stateName: 'todo',
+          projectKey: 'CONSOLE',
         },
       },
       {
@@ -192,6 +198,9 @@ describe('IssueLinksData', () => {
           id: 'iss_1',
           identifier: 'CONSOLE-1',
           title: 'Ship the release',
+          stateCategory: 'todo',
+          stateName: 'todo',
+          projectKey: 'CONSOLE',
         },
       },
     ])
@@ -224,26 +233,6 @@ describe('IssueLinksData', () => {
     expect(panelProps()).not.toHaveProperty('candidates')
   })
 
-  it('hands the planned schedule of the work item to the panel', async () => {
-    mocks.retrieve.mockImplementation(async () => ({
-      data: makeIssue({
-        plannedStartDate: 1788480000,
-        plannedFinishDate: 1788825600,
-        plannedDurationMinutes: 240,
-      }),
-      error: null,
-    }))
-
-    render(await IssueLinksData({ orgId: 'org_1', issueRef: 'CONSOLE-2' }))
-
-    expect(panelProps()).toMatchObject({
-      issueRef: 'CONSOLE-2',
-      plannedStartDate: 1788480000,
-      plannedFinishDate: 1788825600,
-      plannedDurationMinutes: 240,
-    })
-  })
-
   it('keeps a link row when its other end can no longer be read', async () => {
     mocks.retrieve.mockImplementation(async (_orgId: string, ref: string) =>
       ref === 'iss_1'
@@ -261,11 +250,11 @@ describe('IssueLinksData', () => {
 
     expect(panelProps().relations).toEqual([
       expect.objectContaining({
-        item: {
+        item: expect.objectContaining({
           id: 'iss_1',
           identifier: 'iss_1',
           title: 'Work item unavailable',
-        },
+        }),
       }),
     ])
   })
@@ -282,7 +271,7 @@ describe('IssueLinksData', () => {
     render(await IssueLinksData({ orgId: 'org_1', issueRef: 'CONSOLE-2' }))
 
     expect(
-      screen.getByText('Work item links could not be loaded')
+      screen.getByText(/Couldn't load relationships or dependencies/)
     ).toBeInTheDocument()
     expect(mocks.panel).not.toHaveBeenCalled()
   })

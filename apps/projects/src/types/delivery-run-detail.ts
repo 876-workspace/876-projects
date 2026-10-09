@@ -8,15 +8,16 @@ export type DeliveryRunQuery = {
   reportCursor?: string
   activityCursor?: string
   section?: string
+  issueRef?: string
+  readPlan?: string
 }
 export type DeliveryRunDetail = {
-  wikiPages: Response<ProjectsServiceClient['wiki']['summaries']>
-  repositories: Response<Delivery['repositories']['list']>
-  repositoryLinks: Response<Delivery['repositories']['listByProject']>
   run: ImplementationRun
+  plan: Response<Delivery['plans']['getForRun']>
   issue: Response<ProjectsServiceClient['issues']['retrieve']>
   project: Response<ProjectsServiceClient['projects']['retrieve']>
   steps: Response<Delivery['steps']['list']>
+  tasks: Response<Delivery['tasks']['list']>
   briefs: Response<Delivery['briefs']['list']>
   decisions: Response<Delivery['decisions']['list']>
   executions: Response<Delivery['executions']['list']>

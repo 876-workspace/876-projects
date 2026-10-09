@@ -2,7 +2,78 @@
 
 ## What the server is
 
-The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O (stdio) using the Model Context Protocol (MCP). It provides tools to read and mutate projects, issues, labels, comments, and audit events for a configured organization.
+The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O (stdio) using the Model Context Protocol (MCP). It is the system of record for issue work and harness-neutral development execution. It preserves the existing Delivery resources and clients while adding sessions, issue plans and tasks, generalized runs, execution lineage, evidence, and compact context.
+
+## Development execution protocol
+
+For implementation work, keep the issue as the durable unit of work and the run as one execution attempt. Start by resolving the real issue with `issue_get` and reading its comments. Then:
+
+1. Call `development_session_start` to create or resume the harness session. Include the authenticated user, harness key, client version, and a stable source reference when available. Session IDs identify the harness session; they do not contain transcript bodies.
+2. Read `development_policy_get` for the project's tracking defaults. Record the implementation work in a run attached to the issue and session. Runs retain the Delivery lifecycle and can describe direct, delegated, parallel, continued, or mixed execution.
+3. Use `development_context` for compact run context. It returns bounded Issue, plan, Project Phase (`projectPhase`), Implementation Step (`steps`), task-count, execution, and development-link summaries. The deprecated `phases` compatibility alias also contains Implementation Steps; never present it as Project Phase data. Retrieve full issue comments, plan bodies, or evidence only when the task needs them.
+4. Use `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history` for the durable issue plan. A run may pin a plan page and revision; that reference does not make the plan run-owned. The plan body remains backed by the existing Wiki revision history.
+5. Keep work breakdown concepts distinct: Project Phases and Task Lists are planning; Implementation Steps are run-local execution stages; Implementation Tasks are durable Issue work; task attempts record progress on a particular Run.
+6. For native todo synchronization, check that `nativeTaskSync` is enabled in the project policy. Pass the harness session/key and native list identity. Supplied revisions must increase; older/conflicting revisions are rejected. Without source revisions, the server orders snapshots by commit and allocates revisions. Unchanged snapshots are idempotent. Set `authoritative: true` only for a complete list snapshot. Omission marks its link stale and can cancel the current attempt; canonical cancellation requires sole harness ownership without another active source/run. Projects/manual tasks remain under Projects ownership. Native identity links remain stored so a task can reappear without duplicating its Projects record.
+7. Record delegated workers as child executions with parent lineage and actor attribution. Submit reports and verification evidence through Projects. The protocol does not capture transcript bodies or remotely control harnesses.
+
+Existing Delivery run, step, brief, report, verification, event, and activity clients remain supported. Extend those resources rather than creating a parallel history. Project policy is filled from defaults on first read and controls opt-in behaviors such as native task sync.
+
+## 876 Projects work model
+
+Use these meanings when selecting Projects tools and recording work:
+
+- **Project** — durable workspace for an application, product, service, program, or other body of managed work.
+- **Software Entity** — durable knowledge describing an application, such as a Feature, Subsystem, Component, Service, API Resource, Data Model, or Workflow.
+- **Software Feature** — durable application capability that remains after the work that creates or changes it. This is different from an Issue with WorkItemType `Feature`.
+- **Project Phase** — bounded, outcome-oriented planning stage in a Project. The durable model is `Milestone`; the product vocabulary is Project Phase. It can contain many Issues, while one Software Feature may span several Project Phases.
+- **Cycle** — recurring scheduling time box. A Project Phase answers what delivery outcome work contributes to; a Cycle answers when the work is scheduled. Phase groups work by outcome; Cycle groups work by time.
+- **Issue** — concrete schedulable unit of work. A coherent requested change maps to one Issue.
+- **Epic** — configured Issue WorkItemType that contains a substantial work hierarchy. It remains an Issue and is not a Project Phase.
+- **Run** — one implementation attempt for one Issue. One Issue can have multiple Runs over time.
+- **Implementation Step** — a run-local execution stage inside one Run. It is never a Project Phase.
+- **Brief** — bounded instruction for delegated work or another bounded execution.
+- **Execution Report** — durable report from one AgentExecution; reports may be partial or final.
+- **Verification** — structured evidence that required checks passed, failed, were skipped, or remain pending.
+
+For a concrete change, search and reuse same-scope work or create one Issue. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities when the work changes lasting application concepts. If implementation starts, create/resume a session and Issue-scoped Run, set the real execution topology, and register the executing AgentExecution before editing. Use Implementation Steps for real run stages; do not call them phases.
+
+The Phase Workspace & Progressive Software Planning V1 initiative uses Project `PROJ`, parent Epic `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its intended Project Phase is **Phase Workspace & Progressive Software Planning V1**; assign the Issues when that Project Phase can be created through the Projects workflow. The delivery groupings are Waves A–E, not Project Phases.
+
+## Live implementation tracking
+
+876 Projects is updated as implementation happens, not reconstructed only at the end. Write at meaningful lifecycle boundaries; do not write on every message, file save, or tool call.
+
+### Before the first implementation edit
+
+1. Resolve the real Issue with `issues_list`/`issue_get`; inspect its comments and reuse matching work rather than creating a duplicate.
+2. Resolve Project Phase membership during planning. Reuse the Issue's current meaningful Project Phase, assign the applicable existing one, or leave it unassigned when no Project Phase is warranted. Do not create a Project Phase for every Issue or infer a Cycle from Implementation Steps.
+3. Start or resume the harness session with `development_session_start` and a stable source reference when available.
+4. Create or resume the Issue-scoped Run before editing. Set `executionPattern` to the real topology (`direct` for one implementer, even when the Run has several Implementation Steps).
+5. Persist the durable Issue plan with `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history`. Reference Project, Project Phase when assigned, Issue, Run, known Software Entities, Implementation Steps, and acceptance/verification.
+6. Create Implementation Steps for real execution stages, sized for the worker's capability. They are not Project Phases.
+7. Register the executing `AgentExecution` before implementation. Direct work is role `implementer`; do not invent an orchestrator.
+8. Link the working branch when it exists; add the PR when opened and commits when useful.
+
+### At Implementation Step boundaries
+
+For long-running work or weaker models, each completed Implementation Step must leave a resume-ready checkpoint:
+
+1. Run the Step-specific verification and record the result with `verification_check_create`.
+2. Submit a concise `partial` AgentExecution report with `agent_execution_report_submit`. Include Step, Issue, Project Phase context, Run, completed scope, files/areas, decisions, verification, known gaps, and next Step. Do not paste full logs, diffs, or transcripts.
+3. Mark the current Implementation Step completed and the next Step running. Update the durable plan only when its scope or sequence actually changes.
+
+Do not use Issue comments for mechanical Step progress such as “started UI” or “tests passed”. Comments remain for questions, human-facing findings, scope clarification, important blockers, or decisions not captured in a structured record. Do not send model-driven heartbeat writes.
+
+### At completion and handoff
+
+- Submit a `final` execution report summarizing scope, key decisions, meaningful files/areas, migration notes, verification, known limitations, documentation, and follow-up Issues.
+- Record required verification and development links, including the PR when available. Complete the Run only after its gates pass; a completed Run does not complete its Project Phase.
+- Reconcile durable documentation and Software Entity context when the change warrants it.
+- Before ending, ask whether a fresh session can resume or review from `implementation_context`, the plan, Reports, verification, and development links without the original conversation. If not, bring Projects current.
+
+### Keep reads bounded
+
+At start, read the Issue/comments, compact implementation context, and Project Phase summary only when Phase context is not already present. Read bounded software context when available. Retain returned IDs and reuse them through the Run. Re-read full context only after an external state change, handoff, conflict, or lost context. At a Step boundary, write verification, the partial report, and the Step transition; do not repeat full-context reads.
 
 ## The reading protocol
 
@@ -21,6 +92,7 @@ The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O
 
 ## Tool reference table
 
+<!-- prettier-ignore -->
 | Tool                   | Use it when                                                                                                                 | Arguments                                                                                                                                                                                                                                                                                                                                                                                                                         | Required        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | `workspace_get`        | Discovering workspace orientation, tenant status, and all available project keys with open-issue counts.                    | None (`{}`)                                                                                                                                                                                                                                                                                                                                                                                                                       | None            |
@@ -30,6 +102,8 @@ The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O
 | `project_update`       | Updating an existing project's name, key, description, lead user ID, status, health, or target date.                        | `project` (string: `prj_...` ID or key), `name` (string), `key` (string), `description` (string), `leadUserId` (string), `status` (`planned`, `active`, `paused`, `completed`, `canceled`), `health` (`on-track`, `at-risk`, `off-track`), `targetDate` (Unix timestamp seconds or ISO-8601 string)                                                                                                                               | `project`       |
 | `issues_list`          | Listing and filtering issues by project, status, priority, assignee, label, parent, search text, or update timestamp.       | `project` (string: ID or key), `status` (string or array: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (string or array: `none`, `low`, `medium`, `high`, `urgent`), `assignee` (string), `label` (string or array), `parent` (string), `q` (string), `updatedSince` (Unix timestamp seconds or ISO-8601 string), `order` (`manual`, `updated`, `created`, `priority`), `limit` (number, 1–100) | None            |
 | `issue_get`            | Retrieving detailed specifications, status, priority, labels, timestamps, description, and the comment thread for an issue. | `issue` (string: `iss_...` ID or identifier like `CONSOLE-12`), `includeComments` (boolean; default `true`)                                                                                                                                                                                                                                                                                                                       | `issue`         |
+| `issue_dependencies_list` | Listing normalized predecessor and successor dependencies for an issue.                                                     | `issue` (string: ID or identifier)                                                                                                                                                                                                                                                                                                                                                                                               | `issue`         |
+| `issue_dependency_create` | Creating a normalized dependency between two existing issues.                                                               | `issue` (string: endpoint issue ID or identifier), `predecessorIssueId`, `successorIssueId` (string: IDs or identifiers), `type` (`finish-to-start`, `start-to-start`, `finish-to-finish`, `start-to-finish`), `lagMinutes` (integer)                                                                                                                                                                                              | `issue`, endpoints |
 | `issue_create`         | Filing a new issue in a specific project or Triage.                                                                         | `title` (string), `project` (string: ID or key; omits to file in Triage), `description` (string), `status` (`backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (`none`, `low`, `medium`, `high`, `urgent`), `assigneeUserId` (string), `parentIssue` (string), `estimate` (number, 0–100), `dueDate` (Unix timestamp seconds or ISO-8601 string), `labels` (array of strings)                         | `title`         |
 | `issue_update`         | Updating fields, moving project, reassigning, or retagging an existing issue.                                               | `issue` (string: `iss_...` ID or identifier), `title` (string), `project` (string: ID or key), `description` (string), `status` (`backlog`, `todo`, `in-progress`, `in-review`, `done`, `canceled`), `priority` (`none`, `low`, `medium`, `high`, `urgent`), `assigneeUserId` (string), `parentIssue` (string), `estimate` (number), `dueDate` (Unix timestamp seconds or ISO-8601 string), `labels` (array of strings)           | `issue`         |
 | `issue_comment`        | Adding a new comment to record decisions, share progress, or ask questions on an issue.                                     | `issue` (string: ID or identifier), `body` (string: markdown)                                                                                                                                                                                                                                                                                                                                                                     | `issue`, `body` |
@@ -47,7 +121,72 @@ The 876 Projects MCP server exposes the 876 Projects workspace over standard I/O
 
 Before creating or updating an issue, call `work_item_types_list` and `workflow_states_list` to use valid active keys. To inspect milestones for a project, call `milestones_list`, for example `{ "projectId": "prj_console", "status": "open" }`.
 
+## Issue hierarchy and dependencies
+
+An Epic is a configured `WorkItemType` on a normal Issue. Keep hierarchy in
+`parentIssue` relationships and use Milestones as the product-facing Phase
+grouping. Do not create a separate Epic or Phase model for presentation needs.
+
+`IssueDependency` edges are the canonical dependency graph. Keep prose for
+objective, scope, rationale, constraints and decisions. When converting a plan
+such as `A: 01 → 02 → 03` into structured work, resolve each sequence label to
+an existing child Issue first, then create real edges with
+`issue_dependency_create`; never guess identifiers from the labels. Set a
+Milestone only when the child belongs to a real planning Phase. Use
+`issue_dependencies_list` to inspect the resulting predecessor/successor edges.
+
+Use the normalized issue fields and relationships for type, status, priority,
+parent/children, Phase, assignee and dependencies. Avoid duplicating those
+values in description text. Rich narrative belongs in Issue sections or
+Markdown descriptions.
+
 ## A copy-paste block
+
+### Before implementation
+
+Every codebase change (source, tests, configuration, styles, rules, CI, or
+infrastructure) must resolve to one coherent 876 Projects Issue. Search first;
+reuse same-scope work or create a small Issue. Before the first implementation
+edit, start/resume the harness session, create/resume the Issue-scoped Run, set
+`executionPattern`, and register the executing `AgentExecution`.
+
+Choose the real topology: `direct` for one implementer, `orchestrated` for a
+coordinator with delegated children, `parallel` for peer workers, `continued`
+for a genuine continuation, or `mixed` when behavior combines or changes.
+Record the real harness independently (`cursor`, `codex-cli`, `claude-code`,
+and so on). Cursor can be a direct implementer or a delegated worker; it is not
+a model provider, and its model identity remains a separate field.
+Direct work uses role `implementer` and has no fake orchestrator. Register
+orchestrators before dispatch and child executions before dispatch with their
+parent, current Step, and Brief. Keep `strategy` for compatibility; topology UI
+uses `executionPattern`.
+
+Create Implementation Steps only for real Run stages and update each Step at
+its boundary. Do not call them Project Phases. Submit verification and a
+concise partial report at each boundary for long/weaker-model work, then submit
+the final report before Run completion. Do not issue routine model heartbeat
+calls: meaningful development writes refresh presence, a harness adapter may
+touch presence outside the LLM turn, and stale presence is allowed to expire.
+`Live now` requires fresh execution/session evidence; a nonterminal Run alone
+never proves that an agent is executing. Presence expiry never rewrites
+historical Run or Execution status.
+
+### Keeping Projects live without wasting model usage
+
+- Reuse Issue, Run, session, execution, and current Step IDs after the initial
+  bounded context read.
+- Resolve Project Phase membership before implementation when applicable.
+- Update Projects at real lifecycle transitions, not with Issue-comment or
+  model-heartbeat spam.
+- At each real Step boundary, write Step-specific verification, a partial
+  report for long/weaker-model Runs, and the Step transition.
+- Task progress comes from actual task-attempt transitions; never submit a
+  guessed percentage.
+- Prefer harness lifecycle hooks or adapters for presence touches outside the
+  model reasoning turn. Add a minimal explicit touch only if existing writes do
+  not maintain fresh evidence.
+- If no fresh evidence exists, let the execution stop appearing in Live Now;
+  do not keep it live because its Run remains implementing.
 
 ```markdown
 - When assigned an issue (e.g. CONSOLE-12), resolve it with `issue_get` and inspect comments — comments contain the active specification and override the description.
@@ -163,10 +302,33 @@ PRs as Projects development links; an internal issue does not imply a GitHub
 closing reference.
 
 The durable hierarchy is Projects work/Delivery records; gitignored
-`.876/delivery/` execution scratch; temporary `docs/delivery/<feature>/` PR
+`.876/delivery/` execution scratch; temporary `docs/delivery/<ISSUE-ID>-<slug>/` PR
 review projections; durable `docs/architecture/**`; selected formal GitHub
 Issues; and actual implementation review in GitHub PRs. `plans/**` is a
 read-only historical archive, not a destination for new planning.
+
+New review projections use an Issue-keyed folder and carry Projects identity
+metadata in every `plan.md`, `briefs/*.md`, and `reports/*.md` file:
+
+```yaml
+---
+projects:
+  project: PROJ
+  project_phase: <phase-key-or-id-or-null>
+  issue: PROJ-512
+  run: imprun_...
+  implementation_step: impstp_... # omit for a Run-wide artifact
+software: # optional, only when known
+  primary: swent_...
+  affects:
+    - swent_...
+---
+```
+
+Use `project_phase: null` when no Project Phase is assigned. Projects remains
+canonical; these files are temporary review projections. Preserve existing
+historical folder layouts and remove new `docs/delivery/**` projections before
+the final PR to `main`.
 
 The formal domain standard is available at `@876/projects/formal-issue`.
 The Projects MCP tool catalog includes the GitHub publication and relationship

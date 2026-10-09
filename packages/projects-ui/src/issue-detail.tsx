@@ -1,43 +1,38 @@
 import Link from 'next/link'
 import type { CustomField, Issue, IssueEvent } from '@876/projects/contracts'
 import { Badge } from '@876/ui/badge'
-import { Avatar, AvatarFallback, AvatarGroup } from '@876/ui/avatar'
 import { buttonVariants } from '@876/ui/button'
-import { DetailCardFact, DetailCardFacts } from '@876/ui/detail-card'
-import { Clock, Pencil } from '@876/ui/icons'
+import { ArrowLeft, Clock, Pencil } from '@876/ui/icons'
 import { Markdown } from '@876/ui/markdown'
-import type { ReactNode } from 'react'
+import { Avatar, AvatarFallback } from '@876/ui/avatar'
+import { useId, type ReactNode } from 'react'
 
-import { formatDateTime } from './format-date'
-import { MobileList, MobileListCell } from './mobile-list'
+import { formatDate, formatDateTime } from './format-date'
 import { IssuePriorityBadge } from './priority-badges'
-import { IssueStatusBadge } from './status-badges'
-import { IssueWorkspaceSection } from './issue-workspace'
 
 export type IssueDetailHeaderProps = {
   issue: Issue
   editHref?: string
   actions?: ReactNode
+  mobileActions?: ReactNode
+  mobileOverflow?: ReactNode
+  detailsTrigger?: ReactNode
+  parentIssue?: Issue | null
+  issuesHref?: string
+  projectHref?: string
 }
 export type IssueDetailBodyProps = {
   issue: Issue
-  events?: readonly IssueEvent[]
-  parentIssue?: Issue | null
   subIssues?: readonly Issue[]
-  userLabels?: Readonly<Record<string, string>>
-  issuesHref?: string
-  showWorkStructure?: boolean
-  showActivity?: boolean
+  editHref?: string
+  acceptanceCriteria?: ReactNode
 }
 export type IssueMetaRailProps = {
   issue: Issue
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
   projectHref?: string
-  parentIssue?: Issue | null
-  issuesHref?: string
-  variant?: 'card' | 'inspector'
-  followerUserIds?: readonly string[]
+  externalTracking?: ReactNode
 }
 export type IssueDetailProps = IssueDetailHeaderProps &
   IssueDetailBodyProps &
@@ -50,29 +45,23 @@ function formatEventType(type: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 function formatCustomFieldValue(value: Issue['customFields'][number]['value']) {
-  if (value === null || value === '') return 'Not set'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : 'Not set'
+  if (value === null || value === '') return '—'
+  if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
   return typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value)
 }
 function userLabel(
   userId: string | null,
   labels: Readonly<Record<string, string>>
 ) {
-  return userId ? (labels[userId] ?? userId) : 'Not assigned'
+  return userId ? (labels[userId] ?? 'Unknown member') : 'Not assigned'
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <IssueWorkspaceSection
-      id={
-        title === 'Description'
-          ? 'overview'
-          : title.toLowerCase().replaceAll(' ', '-')
-      }
-      title={title}
-    >
+    <section className="876-card min-w-0 space-y-3 p-4 sm:p-5">
+      <h2 className="876-section-title">{title}</h2>
       {children}
-    </IssueWorkspaceSection>
+    </section>
   )
 }
 
@@ -94,22 +83,30 @@ function Timeline({
           className="relative grid gap-1 pb-5 pl-5 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
         >
           <span className="bg-primary border-background absolute top-1.5 -left-1.5 size-3 rounded-full border-2" />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span className="text-foreground text-xs font-medium">
+          <p className="text-foreground min-w-0 text-sm">
+            <span className="font-medium">
               {event.actorUserId
-                ? (userLabels[event.actorUserId] ?? event.actorUserId)
+                ? (userLabels[event.actorUserId] ?? 'Unknown member')
                 : 'System'}
-            </span>
-            <span className="text-muted-foreground">
-              {formatEventType(event.type)}
-            </span>
-            {event.fromValue || event.toValue ? (
-              <span className="text-muted-foreground">
-                {event.fromValue ?? '—'} &rarr; {event.toValue ?? '—'}
-              </span>
-            ) : null}
-          </div>
-          <time className="text-muted-foreground text-xs sm:text-right">
+            </span>{' '}
+            {event.type === 'created' || event.type === 'issue_created' ? (
+              'created this issue'
+            ) : event.type === 'status_changed' &&
+              event.fromValue &&
+              event.toValue ? (
+              <>
+                moved this from{' '}
+                <span className="font-medium">{event.fromValue}</span> to{' '}
+                <span className="font-medium">{event.toValue}</span>
+              </>
+            ) : (
+              formatEventType(event.type).toLowerCase()
+            )}
+          </p>
+          <time
+            className="text-muted-foreground text-xs sm:text-right"
+            dateTime={new Date(event.createdAt * 1000).toISOString()}
+          >
             {formatDateTime(event.createdAt)}
           </time>
         </li>
@@ -122,38 +119,69 @@ export function IssueDetailHeader({
   issue,
   editHref,
   actions,
+  mobileActions,
+  mobileOverflow,
+  detailsTrigger,
+  parentIssue,
+  issuesHref = '/issues',
+  projectHref,
 }: IssueDetailHeaderProps) {
   return (
-    <header className="pb-3">
-      <div className="space-y-3">
-        <nav
-          aria-label="Issue breadcrumb"
-          className="text-muted-foreground text-xs"
+    <header className="876-detail-header-shell px-[var(--876-shell-gutter)] pt-2 pb-3 sm:pt-4">
+      <div className="flex h-8 items-center justify-between sm:hidden">
+        <Link
+          href={issuesHref}
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[0.8125rem]"
         >
-          <Link href="/issues" className="hover:underline">
-            Projects
-          </Link>{' '}
-          / {issue.projectKey} / {issue.identifier}
-        </nav>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-info font-mono text-xs font-semibold tracking-wide">
-            {issue.projectKey} · {issue.identifier}
-          </span>
-          <span className="flex items-center gap-2">
-            <IssueStatusBadge status={issue.status} />
-            <IssuePriorityBadge priority={issue.priority} />
-            {issue.blocked ? (
-              <Badge variant="destructive">Blocked</Badge>
-            ) : null}
-          </span>
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          Issues
+        </Link>
+        {mobileOverflow}
+      </div>
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mt-2">
+        <div className="min-w-0 flex-[1_1_28rem]">
+          <h1
+            title={issue.title}
+            className="876-page-title line-clamp-3 text-[1.0625rem] leading-snug sm:text-xl sm:leading-7"
+          >
+            {issue.title}
+          </h1>
+          <div className="mt-2 flex min-h-6 flex-wrap items-center gap-1.5">
+            <span className="text-muted-foreground font-mono text-xs">
+              {issue.identifier}
+            </span>
+            {issue.priority !== 'none' && (
+              <IssuePriorityBadge priority={issue.priority} showDot />
+            )}
+            <Badge
+              variant="outline"
+              style={
+                issue.type?.color
+                  ? {
+                      borderColor: issue.type.color,
+                      backgroundColor: `color-mix(in srgb, ${issue.type.color} 10%, transparent)`,
+                    }
+                  : undefined
+              }
+            >
+              {issue.type?.name ?? issue.typeKey}
+            </Badge>
+            {parentIssue && (
+              <Link
+                href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
+                className="text-info hidden max-w-[28ch] truncate text-xs hover:underline sm:inline"
+              >
+                Parent{' '}
+                <span className="font-mono">{parentIssue.identifier}</span>
+              </Link>
+            )}
+            <span className="ml-auto min-[901px]:hidden">{detailsTrigger}</span>
+          </div>
         </div>
-        <h1 className="text-foreground text-xl font-semibold tracking-tight sm:text-2xl">
-          {issue.title}
-        </h1>
-        {actions || editHref ? (
-          <div className="flex flex-wrap items-center gap-2">
+        {(actions || editHref) && (
+          <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
             {actions}
-            {editHref ? (
+            {editHref && (
               <Link
                 href={editHref}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
@@ -161,9 +189,27 @@ export function IssueDetailHeader({
                 <Pencil aria-hidden="true" className="size-4" />
                 Edit
               </Link>
-            ) : null}
+            )}
           </div>
-        ) : null}
+        )}
+        {mobileActions && (
+          <div className="flex w-full min-w-0 items-center gap-1.5 sm:hidden">
+            {mobileActions}
+            {editHref && (
+              <Link
+                href={editHref}
+                aria-label="Edit issue"
+                title="Edit issue"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'icon-lg',
+                })}
+              >
+                <Pencil aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </header>
   )
@@ -171,181 +217,171 @@ export function IssueDetailHeader({
 
 export function IssueDetailBody({
   issue,
-  events = [],
-  parentIssue = null,
   subIssues = [],
-  userLabels = {},
-  issuesHref,
-  showWorkStructure = true,
-  showActivity = true,
+  editHref,
+  acceptanceCriteria,
 }: IssueDetailBodyProps) {
+  const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
+  const completed = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'completed'
+  ).length
+  const active = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'in-progress'
+  ).length
+  const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
+  const phaseGroups = Array.from(
+    subIssues.reduce((groups, subIssue) => {
+      const phase = subIssue.milestone?.name ?? 'No phase'
+      const group = groups.get(phase) ?? []
+      group.push(subIssue)
+      groups.set(phase, group)
+      return groups
+    }, new Map<string, Issue[]>())
+  )
+
   return (
-    <div className="space-y-6">
-      <Section title="Description">
-        {issue.description ? (
-          <Markdown
-            content={issue.description}
-            minimumHeadingLevel={3}
-            className="-mx-4 px-4 text-[0.9375rem] leading-7 sm:mx-0 sm:max-w-3xl sm:px-0"
-          />
-        ) : (
-          <p className="text-muted-foreground text-sm italic">
-            No description has been added to this issue.
-          </p>
-        )}
-      </Section>
-      {showWorkStructure ? (
-        <Section title="Work structure">
-          <DetailCardFacts className="grid-cols-1 gap-y-5 sm:grid-cols-2">
-            <DetailCardFact
-              label="Type"
-              value={issue.type?.name ?? issue.typeKey}
-            />
-            <DetailCardFact
-              label="Workflow state"
-              value={issue.state?.name ?? issue.status}
-            />
-            <DetailCardFact
-              label="Phase"
-              value={issue.milestone?.name ?? 'No phase'}
-            />
-            <DetailCardFact
-              label="Parent"
-              mono={Boolean(issue.parentIssueId && !parentIssue)}
-              value={
-                parentIssue && issuesHref ? (
-                  <Link
-                    href={`${issuesHref}/${parentIssue.identifier}`}
-                    className="text-sky-600 hover:underline dark:text-sky-400"
-                  >
-                    <span className="font-mono text-xs">
-                      {parentIssue.identifier}
-                    </span>{' '}
-                    — {parentIssue.title}
-                  </Link>
-                ) : parentIssue ? (
-                  `${parentIssue.identifier} — ${parentIssue.title}`
-                ) : (
-                  (issue.parentIssueId ?? 'No parent')
-                )
-              }
-            />
-          </DetailCardFacts>
-        </Section>
-      ) : null}
-      {subIssues.length || issue.subIssueCount ? (
-        <Section title={`Sub-items (${issue.subIssueCount})`}>
+    <div className="space-y-3 sm:space-y-4">
+      {isContainer ? (
+        <section
+          aria-label="Container work summary"
+          className="min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
+        >
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="876-section-title">Progress</h2>
+            <p className="text-muted-foreground text-sm tabular-nums">
+              {subIssues.length
+                ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
+                : 'No child work yet'}
+            </p>
+          </div>
           {subIssues.length ? (
-            <>
-              <div className="divide-border hidden divide-y sm:block">
-                {subIssues.map((subIssue) => (
-                  <div
-                    key={subIssue.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      {issuesHref ? (
+            <div
+              role="progressbar"
+              aria-label="Child work completed"
+              aria-valuemin={0}
+              aria-valuemax={subIssues.length}
+              aria-valuenow={completed}
+              className="bg-muted mt-2 h-2 overflow-hidden rounded-full"
+            >
+              <div
+                className="bg-success h-full rounded-full"
+                style={{ width: `${(completed / subIssues.length) * 100}%` }}
+              />
+            </div>
+          ) : null}
+          <ul className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <li className="text-success">{completed} done</li>
+            <li className="text-info">{active} active</li>
+            {blocked ? (
+              <li className="text-warning">{blocked} blocked</li>
+            ) : null}
+          </ul>
+          {phaseGroups.length ? (
+            <div className="mt-4 space-y-1">
+              <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                Child work by phase
+              </h3>
+              {phaseGroups.map(([phase, items]) => (
+                <details key={phase} className="group min-w-0 border-t py-2">
+                  <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 font-medium break-words">
+                      {phase}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs">
+                      {
+                        items.filter(
+                          (item) => item.state?.category === 'completed'
+                        ).length
+                      }{' '}
+                      / {items.length}
+                    </span>
+                  </summary>
+                  <ul className="divide-y divide-[var(--876-surface-border)]">
+                    {items.map((item) => (
+                      <li key={item.id} className="min-w-0 py-2">
                         <Link
-                          href={`${issuesHref}/${subIssue.identifier}`}
-                          className="text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
+                          href={`/issues/${encodeURIComponent(item.identifier)}`}
+                          title={`${item.identifier} — ${item.title}`}
+                          className="flex min-h-10 min-w-0 items-center gap-2 text-sm hover:underline"
                         >
-                          {subIssue.title}
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor:
+                                item.state?.color ?? 'var(--muted-foreground)',
+                            }}
+                          />
+                          <span className="text-info shrink-0 font-mono text-xs">
+                            {item.identifier}
+                          </span>
+                          <span className="line-clamp-2 min-w-0 flex-1 break-words">
+                            {item.title}
+                          </span>
+                          <span className="text-muted-foreground shrink-0 text-xs">
+                            {item.state?.name ?? item.status}
+                          </span>
                         </Link>
-                      ) : (
-                        <span className="text-sm font-medium">
-                          {subIssue.title}
-                        </span>
-                      )}
-                      <p className="text-muted-foreground mt-0.5 font-mono text-xs">
-                        {subIssue.identifier}
-                      </p>
-                    </div>
-                    <IssueStatusBadge status={subIssue.status} />
-                  </div>
-                ))}
-              </div>
-              <MobileList>
-                {subIssues.map((subIssue) => (
-                  <MobileListCell
-                    key={subIssue.id}
-                    href={
-                      issuesHref
-                        ? `${issuesHref}/${subIssue.identifier}`
-                        : undefined
-                    }
-                    avatar={
-                      <span className="font-mono text-xs">
-                        {subIssue.identifier}
-                      </span>
-                    }
-                    avatarClassName="bg-muted text-foreground"
-                    title={subIssue.title}
-                    subtitle={subIssue.identifier}
-                    meta={<IssueStatusBadge status={subIssue.status} />}
-                  />
-                ))}
-              </MobileList>
-            </>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      <details
+        open
+        className="group min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <h2 className="876-section-title">Description</h2>
+          <span className="text-info text-[0.8125rem] group-open:hidden">
+            Expand
+          </span>
+          <span className="text-info hidden text-[0.8125rem] group-open:inline">
+            Collapse
+          </span>
+        </summary>
+        <div className="mt-3 max-w-[78ch] text-sm leading-6 break-words">
+          {issue.description ? (
+            <Markdown content={issue.description} />
           ) : (
-            <p className="text-muted-foreground text-sm">
-              {issue.subIssueCount} linked sub-item
-              {issue.subIssueCount === 1 ? '' : 's'}.
+            <p className="text-muted-foreground my-0">
+              No description yet.{' '}
+              {editHref ? (
+                <Link href={editHref} className="text-info hover:underline">
+                  Edit
+                </Link>
+              ) : null}
             </p>
           )}
-        </Section>
-      ) : null}
-      {showActivity ? (
-        <Section title="Activity">
-          {events.length ? (
-            <>
-              <div className="hidden sm:block">
-                <Timeline events={events} userLabels={userLabels} />
-              </div>
-              <details className="sm:hidden">
-                <summary className="text-foreground cursor-pointer text-sm font-medium">
-                  Show recent activity
-                </summary>
-                <div className="mt-4">
-                  <Timeline
-                    events={events.slice(0, 5)}
-                    userLabels={userLabels}
-                  />
-                </div>
-              </details>
-            </>
-          ) : (
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <Clock aria-hidden="true" className="size-4" />
-              No activity yet.
-            </div>
-          )}
-        </Section>
-      ) : null}
+        </div>
+      </details>
+      {acceptanceCriteria}
     </div>
   )
 }
 
-export function IssueActivity({
-  events = [],
+export function IssueActivityPanel({
+  events,
   userLabels = {},
-}: Pick<IssueDetailBodyProps, 'events' | 'userLabels'>) {
+}: {
+  events: readonly IssueEvent[]
+  userLabels?: Readonly<Record<string, string>>
+}) {
   return (
     <Section title="Activity">
       {events.length ? (
         <Timeline events={events} userLabels={userLabels} />
       ) : (
-        <p className="text-muted-foreground text-sm">No activity yet.</p>
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <Clock aria-hidden="true" className="size-4" />
+          No activity yet.
+        </div>
       )}
     </Section>
-  )
-}
-
-function MobileFact({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="border-border/60 grid grid-cols-2 gap-4 border-t py-3 first:border-t-0">
-      <dt className="text-muted-foreground text-xs font-medium">{label}</dt>
-      <dd className="text-right text-sm">{value}</dd>
-    </div>
   )
 }
 
@@ -354,322 +390,121 @@ export function IssueMetaRail({
   customFields = [],
   userLabels = {},
   projectHref,
-  parentIssue = null,
-  issuesHref,
-  variant = 'card',
-  followerUserIds = [],
+  externalTracking = <span className="text-muted-foreground">Not linked</span>,
 }: IssueMetaRailProps) {
+  const titleId = useId()
   const fieldLabels = new Map(
     customFields.map((field) => [field.id, field.label])
   )
   const project = projectHref ? (
     <Link
       href={projectHref}
-      className="font-mono text-xs text-sky-600 hover:underline dark:text-sky-400"
+      className="text-info font-mono text-xs hover:underline"
     >
       {issue.projectKey}
     </Link>
   ) : (
     issue.projectKey
   )
-  const facts = (
-    <>
-      <DetailCardFact label="Project" mono value={project} />
-      <DetailCardFact
-        label="Assignee"
-        value={userLabel(issue.assigneeUserId, userLabels)}
-        mono={Boolean(
-          issue.assigneeUserId && !userLabels[issue.assigneeUserId]
-        )}
-      />
-      <DetailCardFact
-        label="Creator"
-        value={
-          issue.creatorUserId
-            ? (userLabels[issue.creatorUserId] ?? issue.creatorUserId)
-            : 'Unknown creator'
-        }
-        mono={Boolean(issue.creatorUserId && !userLabels[issue.creatorUserId])}
-      />
-      <DetailCardFact label="Due date" value={formatDateTime(issue.dueDate)} />
-      <DetailCardFact
-        label="Estimate"
-        value={
-          issue.estimate === null ? 'No estimate' : `${issue.estimate} points`
-        }
-      />
-      <DetailCardFact label="Started" value={formatDateTime(issue.startedAt)} />
-      {issue.completedAt ? (
-        <DetailCardFact
-          label="Completed"
-          value={formatDateTime(issue.completedAt)}
-        />
-      ) : null}
-      {issue.canceledAt ? (
-        <DetailCardFact
-          label="Canceled"
-          value={formatDateTime(issue.canceledAt)}
-        />
-      ) : null}
-      <DetailCardFact label="Updated" value={formatDateTime(issue.updatedAt)} />
-      <DetailCardFact label="Created" value={formatDateTime(issue.createdAt)} />
-    </>
+  const assigneeName = userLabel(issue.assigneeUserId, userLabels)
+  const assignee = issue.assigneeUserId ? (
+    <span className="flex min-w-0 items-center gap-2">
+      <Avatar size="sm" className="size-5">
+        <AvatarFallback className="text-[0.625rem]">
+          {assigneeName
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join('')
+            .toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 truncate" title={assigneeName}>
+        {assigneeName}
+      </span>
+    </span>
+  ) : (
+    <span className="text-muted-foreground">Not assigned</span>
   )
-  if (variant === 'inspector')
-    return (
-      <div className="space-y-6 [&_dd]:min-w-0 [&_dd]:break-words">
-        <section>
-          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-            People
-          </h2>
-          <dl>
-            <MobileFact
-              label="Assignee"
-              value={userLabel(issue.assigneeUserId, userLabels)}
-            />
-            <MobileFact
-              label="Creator"
-              value={
-                issue.creatorUserId
-                  ? userLabel(issue.creatorUserId, userLabels)
-                  : 'Author not recorded'
-              }
-            />
-            <MobileFact
-              label="Followers"
-              value={
-                followerUserIds.length ? (
-                  <AvatarGroup>
-                    {followerUserIds.slice(0, 5).map((id) => (
-                      <Avatar
-                        key={id}
-                        size="sm"
-                        title={userLabel(id, userLabels)}
-                        aria-label={userLabel(id, userLabels)}
-                      >
-                        <AvatarFallback>
-                          {userLabel(id, userLabels).slice(0, 2)}
-                        </AvatarFallback>
-                      </Avatar>
-                    ))}
-                    {followerUserIds.length > 5 ? (
-                      <span className="text-xs">
-                        +{followerUserIds.length - 5}
-                      </span>
-                    ) : null}
-                  </AvatarGroup>
-                ) : (
-                  'None'
-                )
-              }
-            />
-          </dl>
-        </section>
-        <section>
-          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-            Planning
-          </h2>
-          <dl>
-            <MobileFact label="Project" value={project} />
-            <MobileFact
-              label="Estimate"
-              value={
-                issue.estimate === null
-                  ? 'No estimate'
-                  : `${issue.estimate} points`
-              }
-            />
-            <MobileFact
-              label="Started"
-              value={formatDateTime(issue.startedAt)}
-            />
-            <MobileFact label="Due" value={formatDateTime(issue.dueDate)} />
-            <MobileFact
-              label="Updated"
-              value={formatDateTime(issue.updatedAt)}
-            />
-            {issue.completedAt ? (
-              <MobileFact
-                label="Completed"
-                value={formatDateTime(issue.completedAt)}
-              />
-            ) : null}
-            {issue.canceledAt ? (
-              <MobileFact
-                label="Canceled"
-                value={formatDateTime(issue.canceledAt)}
-              />
-            ) : null}
-          </dl>
-        </section>
-        <section>
-          <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-            Work structure
-          </h2>
-          <dl>
-            <MobileFact
-              label="Type"
-              value={issue.type?.name ?? issue.typeKey}
-            />
-            <MobileFact
-              label="Workflow"
-              value={issue.state?.name ?? issue.status}
-            />
-            <MobileFact
-              label="Phase"
-              value={issue.milestone?.name ?? 'No phase'}
-            />
-            <MobileFact
-              label="Parent"
-              value={
-                parentIssue && issuesHref ? (
-                  <Link
-                    className="text-primary hover:underline"
-                    href={`${issuesHref}/${parentIssue.identifier}`}
-                  >
-                    {parentIssue.identifier}
-                  </Link>
-                ) : (
-                  (issue.parentIssueId ?? 'No parent')
-                )
-              }
-            />
-            <MobileFact label="Sub-items" value={issue.subIssueCount} />
-          </dl>
-        </section>
-        {issue.labels.length ? (
-          <section>
-            <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-              Labels
-            </h2>
-            <div className="flex flex-wrap gap-1">
-              {issue.labels.map((label) => (
-                <Badge key={label.id} variant="outline">
-                  {label.name}
-                </Badge>
-              ))}
-            </div>
-          </section>
+  const currentUtcDay = new Date().toISOString().slice(0, 10)
+  const dueUtcDay = issue.dueDate
+    ? new Date(issue.dueDate * 1000).toISOString().slice(0, 10)
+    : null
+  const isOverdue =
+    dueUtcDay !== null &&
+    dueUtcDay < currentUtcDay &&
+    issue.state?.category !== 'completed'
+  const rows: [string, ReactNode][] = [
+    ['Project', project],
+    ['Assignee', assignee],
+    [
+      'Creator',
+      issue.creatorUserId
+        ? (userLabels[issue.creatorUserId] ?? 'Unknown member')
+        : 'Unknown member',
+    ],
+    [
+      'Due date',
+      <span key="due-date">
+        {formatDate(issue.dueDate)}
+        {isOverdue ? (
+          <span className="text-destructive ml-1">Overdue</span>
         ) : null}
-        {issue.customFields.length ? (
-          <section>
-            <h2 className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-              Custom fields
-            </h2>
-            <dl>
-              {issue.customFields.map((field) => (
-                <MobileFact
-                  key={field.id}
-                  label={fieldLabels.get(field.fieldId) ?? field.fieldKey}
-                  value={formatCustomFieldValue(field.value)}
-                />
-              ))}
-            </dl>
-          </section>
-        ) : null}
-      </div>
-    )
-  return (
-    <div className="space-y-6">
-      <Section title="Details">
-        <div className="hidden sm:block">
-          <DetailCardFacts className="grid-cols-1 gap-y-5">
-            {facts}
-          </DetailCardFacts>
-        </div>
-        <dl className="sm:hidden">
-          <MobileFact
-            label="Status"
-            value={<IssueStatusBadge status={issue.status} />}
-          />
-          <MobileFact
-            label="Priority"
-            value={<IssuePriorityBadge priority={issue.priority} />}
-          />
-          {issue.blocked ? <MobileFact label="Blocked" value="Yes" /> : null}
-          <MobileFact label="Project" value={project} />
-          <MobileFact
-            label="Assignee"
-            value={userLabel(issue.assigneeUserId, userLabels)}
-          />
-          <MobileFact
-            label="Creator"
-            value={
-              issue.creatorUserId
-                ? (userLabels[issue.creatorUserId] ?? issue.creatorUserId)
-                : 'Unknown creator'
-            }
-          />
-          <MobileFact label="Due date" value={formatDateTime(issue.dueDate)} />
-          <MobileFact
-            label="Estimate"
-            value={
-              issue.estimate === null
-                ? 'No estimate'
-                : `${issue.estimate} points`
-            }
-          />
-          <MobileFact label="Started" value={formatDateTime(issue.startedAt)} />
-          {issue.completedAt ? (
-            <MobileFact
-              label="Completed"
-              value={formatDateTime(issue.completedAt)}
-            />
-          ) : null}
-          {issue.canceledAt ? (
-            <MobileFact
-              label="Canceled"
-              value={formatDateTime(issue.canceledAt)}
-            />
-          ) : null}
-          <MobileFact label="Updated" value={formatDateTime(issue.updatedAt)} />
-          <MobileFact label="Created" value={formatDateTime(issue.createdAt)} />
-          {issue.customFields.map((field) => (
-            <MobileFact
-              key={field.id}
-              label={fieldLabels.get(field.fieldId) ?? field.fieldKey}
-              value={formatCustomFieldValue(field.value)}
-            />
+      </span>,
+    ],
+    ['Estimate', issue.estimate === null ? '—' : `${issue.estimate} points`],
+    ['Started', formatDate(issue.startedAt)],
+    ['Type', issue.type?.name ?? issue.typeKey],
+    [
+      'Labels',
+      issue.labels.length ? (
+        <span className="flex flex-wrap gap-1">
+          {issue.labels.map((label) => (
+            <Badge
+              key={label.id}
+              variant="outline"
+              className="px-1.5 py-0 text-[0.6875rem]"
+            >
+              {label.name}
+            </Badge>
           ))}
-        </dl>
-      </Section>
-      {issue.labels?.length ? (
-        <Section title="Labels">
-          <div className="flex flex-wrap gap-1.5">
-            {issue.labels.map((label) => (
-              <Badge
-                key={label.id}
-                variant="outline"
-                className="px-2 py-0.5 text-xs"
-                style={label.color ? { borderColor: label.color } : undefined}
-              >
-                <span
-                  className="mr-1.5 size-2 rounded-full"
-                  style={{ backgroundColor: label.color }}
-                  aria-hidden="true"
-                />
-                {label.name}
-              </Badge>
-            ))}
+        </span>
+      ) : (
+        '—'
+      ),
+    ],
+    ...issue.customFields.flatMap((field) => {
+      const value = formatCustomFieldValue(field.value)
+      return value === '—'
+        ? []
+        : [
+            [fieldLabels.get(field.fieldId) ?? field.fieldKey, value] as [
+              string,
+              ReactNode,
+            ],
+          ]
+    }),
+    ['GitHub', externalTracking],
+  ]
+  return (
+    <section
+      data-issue-details-card
+      className="876-card min-w-0 p-4"
+      aria-labelledby={titleId}
+    >
+      <h2 id={titleId} className="876-section-title mb-3">
+        Details
+      </h2>
+      <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd className="min-w-0 text-left break-words">{value}</dd>
           </div>
-        </Section>
-      ) : null}
-      {issue.customFields.length ? (
-        <Section title="Custom fields">
-          <div className="hidden sm:block">
-            <DetailCardFacts className="grid-cols-1 gap-y-5 sm:grid-cols-2">
-              {issue.customFields.map((field) => (
-                <DetailCardFact
-                  key={field.id}
-                  label={fieldLabels.get(field.fieldId) ?? field.fieldKey}
-                  value={formatCustomFieldValue(field.value)}
-                />
-              ))}
-            </DetailCardFacts>
-          </div>
-        </Section>
-      ) : null}
-    </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 

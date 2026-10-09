@@ -6,8 +6,9 @@ import { Button } from '@876/ui/button'
 import { FormRow } from '@876/ui/form-row'
 import { Input } from '@876/ui/input'
 import { NativeSelect } from '@876/ui/native-select'
+import { XIcon } from '@876/ui/icons'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { describeRecurrence } from '@/features/projects/event-input'
 import {
@@ -27,6 +28,7 @@ type Props = {
   /** The date an offset counts back from, named for the reader. */
   base?: string
   loadError?: AppErrorValue | null
+  canEdit?: boolean
 }
 
 /**
@@ -38,8 +40,10 @@ export function RemindersPanel({
   reminders,
   base = 'the due date',
   loadError = null,
+  canEdit = true,
 }: Props) {
   const router = useRouter()
+  const id = useId()
   const [amount, setAmount] = useState('2')
   const [unit, setUnit] = useState<Unit>('hours')
   const [pending, setPending] = useState(false)
@@ -85,7 +89,7 @@ export function RemindersPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error ? (
         <AppError
           title="The reminder was not saved"
@@ -94,16 +98,21 @@ export function RemindersPanel({
         />
       ) : null}
       {!error && loadError ? (
-        <AppError
-          title="Reminders could not be loaded"
-          error={loadError}
-          variant="banner"
-        />
+        <p role="alert" className="text-destructive text-xs">
+          Couldn&apos;t load reminders.{' '}
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className="font-medium underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </p>
       ) : null}
 
-      {reminders.length === 0 ? (
+      {!loadError && reminders.length === 0 ? (
         <p className="text-muted-foreground text-sm">No reminders.</p>
-      ) : (
+      ) : !loadError ? (
         <ul aria-label="Reminders" className="space-y-2">
           {reminders.map((reminder) => (
             <li
@@ -118,56 +127,65 @@ export function RemindersPanel({
                   </span>
                 ) : null}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={`Remove reminder: ${formatReminderTiming(reminder, base)}`}
-                onClick={() => removeReminder(reminder.id)}
-                disabled={pending}
-              >
-                Remove
-              </Button>
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove reminder: ${formatReminderTiming(reminder, base)}`}
+                  onClick={() => removeReminder(reminder.id)}
+                  disabled={pending}
+                >
+                  <XIcon aria-hidden="true" className="size-4" />
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
 
-      <div className="border-border/60 grid gap-3 border-t pt-4 sm:grid-cols-3">
-        <FormRow label="Before" htmlFor="reminder-amount">
-          <Input
-            id="reminder-amount"
-            type="number"
-            min={1}
-            step={1}
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-        </FormRow>
-        <FormRow label="Unit" htmlFor="reminder-unit">
-          <NativeSelect
-            id="reminder-unit"
-            value={unit}
-            onChange={(event) => setUnit(event.target.value as Unit)}
-            className="w-full"
-          >
-            <option value="minutes">Minutes</option>
-            <option value="hours">Hours</option>
-            <option value="days">Days</option>
-          </NativeSelect>
-        </FormRow>
-        <div className="flex items-end">
-          <Button
-            type="button"
-            variant="info"
-            onClick={addReminder}
-            disabled={pending}
-            className="w-full"
-          >
-            Add reminder
-          </Button>
-        </div>
-      </div>
+      {canEdit ? (
+        <details className="border-border/60 border-t pt-3">
+          <summary className="text-info cursor-pointer py-1 text-sm font-medium hover:underline">
+            ＋ Add reminder
+          </summary>
+          <div className="space-y-3 pt-3">
+            <div className="grid grid-cols-2 gap-3">
+              <FormRow label="Before" htmlFor={`reminder-amount-${id}`}>
+                <Input
+                  id={`reminder-amount-${id}`}
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+              </FormRow>
+              <FormRow label="Unit" htmlFor={`reminder-unit-${id}`}>
+                <NativeSelect
+                  id={`reminder-unit-${id}`}
+                  value={unit}
+                  onChange={(event) => setUnit(event.target.value as Unit)}
+                  className="w-full"
+                >
+                  <option value="minutes">Minutes</option>
+                  <option value="hours">Hours</option>
+                  <option value="days">Days</option>
+                </NativeSelect>
+              </FormRow>
+            </div>
+            <Button
+              type="button"
+              variant="info"
+              onClick={addReminder}
+              disabled={pending}
+              className="w-full"
+            >
+              Add reminder
+            </Button>
+          </div>
+        </details>
+      ) : null}
     </div>
   )
 }

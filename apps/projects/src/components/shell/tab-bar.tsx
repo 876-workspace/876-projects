@@ -31,9 +31,9 @@ export function TabBar({
   return (
     <nav
       aria-label="Tabs"
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
+      className="tab-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t pb-[var(--projects-mobile-safe-bottom)] sm:hidden"
     >
-      <div className="tab-bar pointer-events-auto flex items-stretch rounded-full border p-1 backdrop-blur-2xl backdrop-saturate-150">
+      <div className="pointer-events-auto flex min-h-[var(--projects-mobile-tabbar-height)] items-stretch px-2 pt-1 backdrop-blur-2xl backdrop-saturate-150">
         {tabs.map((tab) => {
           const active = isActiveProjectsPath(pathname, tab.href)
 

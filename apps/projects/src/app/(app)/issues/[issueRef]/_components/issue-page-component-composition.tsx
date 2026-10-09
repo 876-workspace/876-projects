@@ -1,0 +1,57 @@
+import { Suspense } from 'react'
+
+import { IssueDetailData } from './issue-detail-data'
+import { IssueDetailSkeleton } from './issue-detail-skeleton'
+import type { IssuePageSection } from './issue-route-page'
+import { IssueSheetRoot } from './issue-sheet-root'
+
+/**
+ * Route composition for the issue view inside the existing Projects shell.
+ * The issue view owns its scrolling header, route navigation, active page and responsive
+ * details rail; global navigation remains in the app shell.
+ *
+ * - Header, overview content, activity timeline and Details card:
+ *   packages/projects-ui/src/issue-detail.tsx
+ * - Tabs, Overview grid, work/relationship/dependency accordions and responsive
+ *   Details sheet: issue-tabs.tsx, issue-details-rail.tsx, issue-sheet-root.tsx,
+ *   issue-work-panel.tsx and the feature rail panels.
+ * - Active tab loading and Delivery composition: issue-detail-data.tsx
+ */
+export function IssuePageComponentComposition({
+  orgId,
+  userId,
+  canEdit,
+  canToggleVisibility,
+  canViewDelivery,
+  canViewDocs = false,
+  issueRef,
+  section,
+}: {
+  orgId: string
+  userId: string
+  canEdit: boolean
+  canToggleVisibility: boolean
+  canViewDelivery: boolean
+  canViewDocs?: boolean
+  issueRef: string
+  section: IssuePageSection
+}) {
+  return (
+    <IssueSheetRoot>
+      <div className="mx-auto w-full max-w-[1280px] pb-36 sm:pb-8">
+        <Suspense fallback={<IssueDetailSkeleton section={section} />}>
+          <IssueDetailData
+            orgId={orgId}
+            userId={userId}
+            canEdit={canEdit}
+            canToggleVisibility={canToggleVisibility}
+            canViewDelivery={canViewDelivery}
+            canViewDocs={canViewDocs}
+            issueRef={issueRef}
+            section={section}
+          />
+        </Suspense>
+      </div>
+    </IssueSheetRoot>
+  )
+}

@@ -3,24 +3,20 @@ import type { ReactNode } from 'react'
 import type { Result } from '@876/projects/contracts'
 import { AppError } from '@876/ui/app-error'
 import { Markdown } from '@876/ui/markdown'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@876/ui/tabs'
+import { Tabs, TabsContent } from '@876/ui/tabs'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
 } from '@/types/delivery-run-detail'
 import { ActivityTimeline } from './activity-timeline'
 import { ExecutionTree } from './execution-tree'
-import { RunSummary, VerificationSummary } from './run-summary'
-import { DeliveryArtifactStrip } from './delivery-artifact-strip'
-import { DeliveryBriefList } from './delivery-brief-list'
-import { DeliveryDevelopmentBar } from './delivery-development-bar'
-import { ExecutionAttribution } from './execution-attribution'
-import { buildBriefLanes } from '../lib/brief-lanes'
+import { RunSummary } from './run-summary'
 
 export const DELIVERY_RUN_SECTIONS = [
   'Overview',
   'Plan',
   'Steps',
+  'Tasks',
   'Orchestration',
   'Briefs',
   'Reports',
@@ -28,6 +24,18 @@ export const DELIVERY_RUN_SECTIONS = [
   'Verification',
   'Development',
   'Activity',
+] as const
+
+const RUN_SECTION_GROUPS = [
+  { key: 'overview', label: 'Overview', sections: ['overview'] },
+  { key: 'work', label: 'Work', sections: ['plan', 'steps', 'tasks'] },
+  { key: 'agents', label: 'Agents', sections: ['orchestration', 'briefs'] },
+  {
+    key: 'evidence',
+    label: 'Evidence',
+    sections: ['reports', 'verification', 'decisions'],
+  },
+  { key: 'more', label: 'More', sections: ['development', 'activity'] },
 ] as const
 
 /** Server-only result boundary: expected errors remain local to their section. */
@@ -48,17 +56,31 @@ function ResultRegion<T>({
 function pageHref(
   runId: string,
   query: DeliveryRunQuery,
-  section: 'reports' | 'activity',
+  section: string,
   cursor?: string
 ) {
   const params = new URLSearchParams()
   params.set('section', section)
+  if (query.issueRef) params.set('issueRef', query.issueRef)
   if (query.reportCursor) params.set('reportCursor', query.reportCursor)
   if (query.activityCursor) params.set('activityCursor', query.activityCursor)
+  if (section === 'plan' && query.readPlan === 'true')
+    params.set('readPlan', 'true')
   const key = section === 'reports' ? 'reportCursor' : 'activityCursor'
   if (cursor) params.set(key, cursor)
   else params.delete(key)
   return `/delivery/runs/${encodeURIComponent(runId)}?${params.toString()}#${section}`
+}
+
+function safeDevelopmentUrl(url: string) {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+      ? url
+      : null
+  } catch {
+    return null
+  }
 }
 
 export function RunOverviewPanel({
@@ -145,12 +167,57 @@ export function RunOverviewPanel({
 
 export function RunPlanPanel({
   detail,
+  query = {},
 }: {
-  detail: Pick<DeliveryRunDetail, 'run' | 'wikiPages' | 'executions'>
+  detail: Pick<DeliveryRunDetail, 'run' | 'plan'>
+  query?: DeliveryRunQuery
 }) {
-  const { run, wikiPages, executions } = detail
+  const { run, plan } = detail
   return (
     <div className="space-y-4">
+      <ResultRegion
+        result={plan}
+        title="Implementation plan could not be loaded"
+      >
+        {(data) => (
+          <section className="min-w-0 border-b pb-3">
+            <div>
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">{data.title}</span>
+                <span className="text-muted-foreground text-xs">
+                  {data.status} · revision {data.revisionCount}
+                </span>
+              </div>
+              {data.summary ? (
+                <p className="text-muted-foreground mt-2 text-sm">
+                  {data.summary}
+                </p>
+              ) : null}
+              {data.bodyMarkdown ? (
+                <div className="mt-3 max-w-full min-w-0">
+                  <Markdown content={data.bodyMarkdown} />
+                </div>
+              ) : (
+                <p className="text-muted-foreground mt-2 text-sm">
+                  Plan content loads when you open it.
+                </p>
+              )}
+              <Link
+                href={pageHref(
+                  run.id,
+                  data.bodyMarkdown
+                    ? { ...query, readPlan: undefined }
+                    : { ...query, readPlan: 'true' },
+                  'plan'
+                )}
+                className="text-info mt-2 inline-flex min-h-11 items-center text-sm font-medium hover:underline"
+              >
+                {data.bodyMarkdown ? 'Close plan' : 'Read plan'}
+              </Link>
+            </div>
+          </section>
+        )}
+      </ResultRegion>
       <h3 className="font-medium">Delivery targets</h3>
       {run.targets.length ? (
         <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -163,16 +230,10 @@ export function RunPlanPanel({
       ) : (
         <p className="text-muted-foreground text-sm">No targets recorded.</p>
       )}
-      <ResultRegion result={wikiPages} title="Run documents unavailable">
-        {(data) => (
-          <DeliveryArtifactStrip
-            executions={executions.data?.data ?? []}
-            pages={data.data}
-            hasMore={data.has_more}
-            runId={run.id}
-          />
-        )}
-      </ResultRegion>
+      <p className="text-muted-foreground text-sm">
+        Phases, implementation tasks, briefs and decisions track execution under
+        this issue-owned plan.
+      </p>
     </div>
   )
 }
@@ -197,7 +258,17 @@ export function RunStepsPanel({
                       · {step.status}
                     </span>
                   </h3>
+                  {step.kind === 'phase' && step.goalMarkdown ? (
+                    <Markdown content={step.goalMarkdown} />
+                  ) : null}
                   <Markdown content={step.descriptionMarkdown} />
+                  {step.completionCriteria?.length ? (
+                    <ul className="list-disc space-y-1 pl-5 text-sm">
+                      {step.completionCriteria.map((criterion) => (
+                        <li key={criterion}>{criterion}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ol>
@@ -207,6 +278,49 @@ export function RunStepsPanel({
         }
       </ResultRegion>
     </div>
+  )
+}
+
+export function RunTasksPanel({
+  detail,
+}: {
+  detail: Pick<DeliveryRunDetail, 'tasks'>
+}) {
+  return (
+    <ResultRegion
+      result={detail.tasks}
+      title="Implementation tasks could not be loaded"
+    >
+      {(data) =>
+        data.data.length ? (
+          <ul className="space-y-3">
+            {data.data.map((task) => (
+              <li key={task.id} className="rounded-lg border p-3">
+                <div className="font-medium">
+                  {task.key ? `${task.key} · ` : ''}
+                  {task.title}{' '}
+                  <span className="text-muted-foreground text-sm">
+                    · {task.runAttempt?.status ?? task.status}
+                  </span>
+                </div>
+                {task.description ? (
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {task.description}
+                  </p>
+                ) : null}
+                {task.blockingReason ? (
+                  <p className="mt-1 text-sm">Blocked: {task.blockingReason}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No implementation tasks recorded.
+          </p>
+        )
+      }
+    </ResultRegion>
   )
 }
 
@@ -259,42 +373,29 @@ export function RunOrchestrationPanel({
 export function RunBriefsPanel({
   detail,
 }: {
-  detail: Pick<
-    DeliveryRunDetail,
-    'briefs' | 'executions' | 'reports' | 'checks'
-  >
+  detail: Pick<DeliveryRunDetail, 'briefs'>
 }) {
-  const { briefs, executions, reports, checks } = detail
+  const { briefs } = detail
   return (
     <div className="space-y-4">
-      {[executions.error, reports.error, checks.error].map((error, index) =>
-        error ? (
-          <AppError
-            key={index}
-            title="Some brief evidence is unavailable"
-            error={error}
-            variant="banner"
-          />
-        ) : null
-      )}
       <ResultRegion result={briefs} title="Briefs could not be loaded">
-        {(data) => (
-          <DeliveryBriefList
-            lanes={buildBriefLanes(
-              data.data,
-              executions.data?.data ?? [],
-              reports.data?.data ?? [],
-              checks.data?.data ?? []
-            )}
-          />
-        )}
+        {(data) =>
+          data.data.length ? (
+            <div className="space-y-4">
+              {data.data.map((brief) => (
+                <details key={brief.id} className="rounded-md border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {brief.title} · {brief.status}
+                  </summary>
+                  <Markdown content={brief.bodyMarkdown} />
+                </details>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-sm">No briefs recorded.</p>
+          )
+        }
       </ResultRegion>
-      {reports.data?.has_more ? (
-        <p className="text-muted-foreground text-xs">
-          Report history is limited to this page. Open Reports for older
-          evidence.
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -303,13 +404,10 @@ export function RunReportsPanel({
   detail,
   query,
 }: {
-  detail: Pick<
-    DeliveryRunDetail,
-    'run' | 'reports' | 'briefs' | 'executions' | 'checks'
-  >
+  detail: Pick<DeliveryRunDetail, 'run' | 'reports'>
   query: DeliveryRunQuery
 }) {
-  const { run, reports, briefs, executions, checks } = detail
+  const { run, reports } = detail
   return (
     <div className="space-y-4">
       <ResultRegion result={reports} title="Reports could not be loaded">
@@ -330,44 +428,6 @@ export function RunReportsPanel({
                       {report.outcome ?? 'Outcome unknown'} · #{report.sequence}
                     </p>
                     <p className="text-sm">{report.summary}</p>
-                    {(() => {
-                      const execution = executions.data?.data.find(
-                        (item) => item.id === report.executionId
-                      )
-                      const brief = briefs.data?.data.find(
-                        (item) => item.id === execution?.briefId
-                      )
-                      const attempts = execution
-                        ? (executions.data?.data
-                            .filter(
-                              (item) => item.briefId === execution.briefId
-                            )
-                            .sort((a, b) => a.createdAt - b.createdAt) ?? [])
-                        : []
-                      return (
-                        <div className="text-muted-foreground mt-2 space-y-2 text-xs">
-                          <p>
-                            Brief: {brief?.title ?? 'Not associated'}
-                            {execution?.briefId
-                              ? ` · Attempt ${attempts.findIndex((item) => item.id === execution.id) + 1}`
-                              : ''}
-                          </p>
-                          {execution ? (
-                            <ExecutionAttribution execution={execution} />
-                          ) : (
-                            <p>Execution attribution unavailable</p>
-                          )}
-                          <VerificationSummary
-                            checks={
-                              checks.data?.data.filter(
-                                (check) =>
-                                  check.executionId === report.executionId
-                              ) ?? []
-                            }
-                          />
-                        </div>
-                      )
-                    })()}
                   </li>
                 ))}
               </ul>
@@ -419,14 +479,21 @@ export function RunDecisionsPanel({
           data.data.length ? (
             <div className="space-y-5">
               {data.data.map((decision) => (
-                <article key={decision.id}>
-                  <h3 className="font-medium">
-                    {decision.title} · {decision.status}
-                  </h3>
-                  <Markdown content={decision.decisionMarkdown} />
-                  <h4 className="mt-3 text-sm font-medium">Rationale</h4>
-                  <Markdown content={decision.rationaleMarkdown} />
-                </article>
+                <details key={decision.id} className="border-b py-2">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0 flex-1 font-medium break-words">
+                      {decision.title}
+                    </span>
+                    <span className="text-muted-foreground shrink-0">
+                      {decision.status}
+                    </span>
+                  </summary>
+                  <div className="max-w-full min-w-0 pt-2">
+                    <Markdown content={decision.decisionMarkdown} />
+                    <h4 className="mt-3 text-sm font-medium">Rationale</h4>
+                    <Markdown content={decision.rationaleMarkdown} />
+                  </div>
+                </details>
               ))}
             </div>
           ) : (
@@ -505,47 +572,54 @@ export function RunVerificationPanel({
 export function RunDevelopmentPanel({
   detail,
 }: {
-  detail: Pick<
-    DeliveryRunDetail,
-    'run' | 'development' | 'executions' | 'repositories' | 'repositoryLinks'
-  >
+  detail: Pick<DeliveryRunDetail, 'run' | 'development' | 'executions'>
 }) {
-  const { run, development, executions, repositories, repositoryLinks } = detail
+  const { run, development, executions } = detail
   return (
     <div className="space-y-4">
-      {[executions.error, repositories.error, repositoryLinks.error].map(
-        (error, index) =>
-          error ? (
-            <AppError
-              key={index}
-              title="Development context unavailable"
-              error={error}
-              variant="banner"
-            />
-          ) : null
-      )}
       <ResultRegion
         result={development}
         title="Development evidence could not be loaded"
       >
         {(data) => (
-          <DeliveryDevelopmentBar
-            run={run}
-            repositories={
-              repositories.data?.data.filter((repository) =>
-                repositoryLinks.data?.data.some(
-                  (link) => link.repositoryId === repository.id
+          <ul className="space-y-2 text-sm">
+            {data.data
+              .filter(
+                (link) =>
+                  link.implementationRunId === run.id ||
+                  executions.data?.data.some(
+                    (e) => e.id === link.agentExecutionId
+                  )
+              )
+              .map((link) => {
+                const href = safeDevelopmentUrl(link.url)
+                return (
+                  <li key={link.id}>
+                    {href ? (
+                      <a
+                        className="underline underline-offset-4"
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {link.label ?? link.kind}
+                      </a>
+                    ) : (
+                      <span>{link.label ?? link.kind} · Link unavailable</span>
+                    )}
+                    {link.state ? ` · ${link.state}` : ''}
+                    {link.agentExecutionId ? (
+                      <Link
+                        href={`/delivery/executions/${link.agentExecutionId}`}
+                        className="ml-3 underline"
+                      >
+                        Execution
+                      </Link>
+                    ) : null}
+                  </li>
                 )
-              ) ?? []
-            }
-            links={data.data.filter(
-              (link) =>
-                link.implementationRunId === run.id ||
-                executions.data?.data.some(
-                  (execution) => execution.id === link.agentExecutionId
-                )
-            )}
-          />
+              })}
+          </ul>
         )}
       </ResultRegion>
     </div>
@@ -606,12 +680,21 @@ export function RunActivityPanel({
 }
 
 export function RunTabs({
+  runId,
   query,
   children,
 }: {
+  runId: string
   query: DeliveryRunQuery
   children: ReactNode
 }) {
+  const activeSection = query.section ?? 'overview'
+  const activeGroup =
+    RUN_SECTION_GROUPS.find((group) =>
+      (group.sections as readonly string[]).includes(activeSection)
+    ) ?? RUN_SECTION_GROUPS[0]
+  const sectionHref = (section: string) => pageHref(runId, query, section)
+
   return (
     <Tabs
       key={query.section ?? 'overview'}
@@ -620,17 +703,55 @@ export function RunTabs({
           (label) => label.toLowerCase() === query.section
         )?.toLowerCase() ?? 'overview'
       }
-      className="mt-4"
+      className="min-w-0"
     >
-      <div className="overflow-x-auto pb-2">
-        <TabsList aria-label="Delivery run sections" variant="line">
+      <nav aria-label="Delivery run sections" className="mt-4 min-w-0">
+        <div className="grid grid-cols-5 border-b sm:hidden">
+          {RUN_SECTION_GROUPS.map((group) => {
+            const active = group.key === activeGroup.key
+            return (
+              <Link
+                key={group.key}
+                href={sectionHref(group.sections[0])}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center text-xs font-medium ${active ? 'border-primary text-foreground' : 'text-muted-foreground border-transparent'}`}
+              >
+                <span className="truncate">{group.label}</span>
+              </Link>
+            )
+          })}
+        </div>
+        {activeGroup.sections.length > 1 ? (
+          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 py-2 sm:hidden">
+            {activeGroup.sections.map((section) => (
+              <Link
+                key={section}
+                href={sectionHref(section)}
+                aria-current={activeSection === section ? 'page' : undefined}
+                className={`min-h-10 content-center text-xs ${activeSection === section ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+              >
+                {DELIVERY_RUN_SECTIONS.find(
+                  (label) => label.toLowerCase() === section
+                )}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        <div className="hidden flex-wrap gap-1 border-b pb-2 sm:flex">
           {DELIVERY_RUN_SECTIONS.map((label) => (
-            <TabsTrigger key={label} value={label.toLowerCase()}>
+            <Link
+              key={label}
+              href={sectionHref(label.toLowerCase())}
+              aria-current={
+                activeSection === label.toLowerCase() ? 'page' : undefined
+              }
+              className={`min-h-10 content-center rounded-md px-3 text-sm font-medium ${activeSection === label.toLowerCase() ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
               {label}
-            </TabsTrigger>
+            </Link>
           ))}
-        </TabsList>
-      </div>
+        </div>
+      </nav>
       {children}
     </Tabs>
   )
@@ -645,15 +766,18 @@ export function RunDetailSections({
   now: number
 }) {
   return (
-    <RunTabs query={query}>
+    <RunTabs runId={detail.run.id} query={query}>
       <TabsContent value="overview" id="overview">
         <RunOverviewPanel detail={detail} now={now} />
       </TabsContent>
       <TabsContent value="plan" id="plan">
-        <RunPlanPanel detail={detail} />
+        <RunPlanPanel detail={detail} query={query} />
       </TabsContent>
       <TabsContent value="steps" id="steps">
         <RunStepsPanel detail={detail} />
+      </TabsContent>
+      <TabsContent value="tasks" id="tasks">
+        <RunTasksPanel detail={detail} />
       </TabsContent>
       <TabsContent value="orchestration" id="orchestration">
         <RunOrchestrationPanel detail={detail} now={now} query={query} />

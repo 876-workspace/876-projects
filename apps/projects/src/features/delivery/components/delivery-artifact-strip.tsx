@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type {
   AgentExecution,
@@ -60,7 +60,7 @@ function ArtifactReader({
                 : 'Copy'}
           </Button>
           <Link
-            href={`/projects/${page.projectId}/wiki/${page.slug}`}
+            href={`/projects/${encodeURIComponent(page.projectId)}/wiki/${encodeURIComponent(page.slug)}`}
             className="text-primary text-xs hover:underline"
           >
             Open full page / history
@@ -89,7 +89,7 @@ function ArtifactReader({
         <AppError title="Document unavailable" error={error} variant="banner" />
       ) : null}
       {detail ? (
-        <Markdown content={detail.body} minimumHeadingLevel={4} />
+        <Markdown content={detail.body} />
       ) : !error ? (
         <p role="status" className="text-muted-foreground text-sm">
           Loading document…
@@ -101,28 +101,66 @@ function ArtifactReader({
 export function DeliveryArtifactStrip({
   pages,
   hasMore = false,
+  projectId,
+  issueId,
   runId,
   executions = [],
 }: {
   pages: readonly WikiPageSummary[]
   hasMore?: boolean
-  runId: string
+  projectId: string
+  issueId?: string
+  runId?: string
   executions?: readonly AgentExecution[]
 }) {
   const [selected, setSelected] = useState<string | null>(null)
+  const [documents, setDocuments] = useState([...pages])
+  const [more, setMore] = useState(hasMore)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<AppErrorValue | null>(null)
   const readerId = useId()
-  const page = pages.find((item) => item.id === selected)
+  const paginationRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => paginationRequest.current?.abort(), [])
+  const page = documents.find((item) => item.id === selected)
+  async function loadMore() {
+    const controller = new AbortController()
+    paginationRequest.current = controller
+    setLoading(true)
+    const result = await wikiClient.summaries(
+      projectId,
+      {
+        issueId,
+        implementationRunId: runId,
+        startingAfter: documents.at(-1)?.id,
+        limit: 25,
+      },
+      controller.signal
+    )
+    if (controller.signal.aborted) return
+    setLoading(false)
+    setError(result.error)
+    if (result.data) {
+      const next = result.data
+      setDocuments((current) => {
+        const merged = new Map(current.map((item) => [item.id, item]))
+        for (const item of next.data) merged.set(item.id, item)
+        return [...merged.values()]
+      })
+      setMore(next.has_more)
+    }
+  }
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold">Artifacts</h3>
-      {!pages.some((item) => item.kind === 'implementation-plan') ? (
+      <h3 className="text-sm font-semibold">Linked documents</h3>
+      {!documents.length ? (
         <p className="text-muted-foreground text-sm">
-          No implementation plan recorded.
+          No linked documents yet. Specifications, architecture notes and other
+          Wiki documents linked to this work appear here.
         </p>
       ) : null}
-      {pages.length ? (
+      {documents.length ? (
         <div className="flex gap-3 overflow-x-auto pb-2">
-          {pages.map((item) => (
+          {documents.map((item) => (
             <button
               type="button"
               key={item.id}
@@ -160,13 +198,17 @@ export function DeliveryArtifactStrip({
           </>
         ) : null}
       </div>
-      {hasMore ? (
-        <Link
-          href={`/delivery/runs/${runId}?section=plan`}
-          className="text-primary text-xs hover:underline"
-        >
-          More artifacts in run audit view
-        </Link>
+      {error ? (
+        <AppError
+          title="Documents could not be loaded"
+          error={error}
+          variant="banner"
+        />
+      ) : null}
+      {more ? (
+        <Button variant="ghost" size="sm" disabled={loading} onClick={loadMore}>
+          {loading ? 'Loading documents…' : 'Load more documents'}
+        </Button>
       ) : null}
     </div>
   )

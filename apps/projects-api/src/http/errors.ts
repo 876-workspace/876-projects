@@ -70,6 +70,37 @@ export const PROJECTS_ERRORS = {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/harness-session-not-found': {
+    message: 'The harness session could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/harness-session-source-conflict': {
+    message:
+      'This harness session source reference is already used by another session.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-session-invalid': {
+    message:
+      'The harness session does not exist in this tenant and cannot be linked.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/implementation-plan-not-found': {
+    message: 'The implementation plan could not be found for this run.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-task-not-found': {
+    message: 'The implementation task could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/stale-task-revision': {
+    message:
+      'The task snapshot is based on an older revision. Refresh and retry the sync.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/step-source-conflict': {
+    message: 'This step source reference is already used by another run.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/execution-report-not-found': {
     message: 'The execution report could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -207,6 +238,26 @@ export const PROJECTS_ERRORS = {
   },
   'projects/milestone-key-taken': {
     message: 'Another milestone in this project already uses that key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-section-not-found': {
+    message: 'The Project Phase section could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-section-key-taken': {
+    message: 'This Project Phase already has a section with that key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-criterion-not-found': {
+    message: 'The Project Phase exit criterion could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-dependency-not-found': {
+    message: 'The Project Phase dependency could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-dependency-exists': {
+    message: 'This Project Phase dependency already exists.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/task-list-not-found': {

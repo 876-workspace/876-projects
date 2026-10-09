@@ -26,54 +26,78 @@ export function IssueStatusBadge({
   status,
   label,
   className,
+  showDot = false,
+  dotColor,
 }: {
   status: string
   label?: string
   className?: string
+  showDot?: boolean
+  dotColor?: string | null
 }) {
   const content = label ?? formatIssueStatus(status)
+  const dotClass =
+    status === 'done'
+      ? 'bg-success'
+      : status === 'in-progress' || status === 'in-review'
+        ? 'bg-info'
+        : status === 'canceled'
+          ? 'bg-muted-foreground/40'
+          : 'bg-muted-foreground/60'
+  const badgeContent = (
+    <>
+      {showDot ? (
+        <span
+          aria-hidden="true"
+          className={`size-1.5 shrink-0 rounded-full ${dotColor ? '' : dotClass}`}
+          style={dotColor ? { backgroundColor: dotColor } : undefined}
+        />
+      ) : null}
+      {content}
+    </>
+  )
 
   switch (status) {
     case 'backlog':
       return (
         <Badge variant="secondary" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     case 'todo':
       return (
         <Badge variant="outline" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     case 'in-progress':
       return (
         <Badge variant="warning" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     case 'in-review':
       return (
         <Badge variant="info" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     case 'done':
       return (
         <Badge variant="success" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     case 'canceled':
       return (
         <Badge variant="secondary" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
     default:
       return (
         <Badge variant="secondary" className={className}>
-          {content}
+          {badgeContent}
         </Badge>
       )
   }
@@ -195,16 +219,16 @@ export function ProjectHealthBadge({
 export function issueStatusTone(status: string): string {
   switch (status) {
     case 'todo':
-      return 'bg-sky-500'
+      return 'bg-muted-foreground/60'
     case 'in-progress':
-      return 'bg-amber-500'
+      return 'bg-info'
     case 'in-review':
-      return 'bg-violet-500'
+      return 'bg-info'
     case 'done':
-      return 'bg-emerald-500'
+      return 'bg-success'
     case 'canceled':
-      return 'bg-zinc-400'
+      return 'bg-muted-foreground/40'
     default:
-      return 'bg-slate-400'
+      return 'bg-muted-foreground/60'
   }
 }

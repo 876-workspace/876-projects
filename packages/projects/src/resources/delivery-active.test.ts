@@ -12,6 +12,8 @@ const item = {
     assigneeUserId: null,
   },
   project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
+  phase: null,
+  cycle: null,
   run: null,
   currentStep: null,
   orchestrator: null,
@@ -19,6 +21,19 @@ const item = {
   branch: null,
   latestActivity: { type: null, at: 1700000000 },
   blocked: false,
+  taskCounts: {
+    total: 0,
+    pending: 0,
+    inProgress: 0,
+    blocked: 0,
+    completed: 0,
+    canceled: 0,
+    skipped: 0,
+    failed: 0,
+  },
+  verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
+  harnessSession: null,
+  developmentLinks: [],
 }
 function setup(data: unknown) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
@@ -50,6 +65,8 @@ describe('active delivery resource', () => {
       {
         projectId: 'prj_1',
         assigneeUserId: 'user 1',
+        milestoneId: 'mil_1',
+        cycleId: 'cyc_1',
         limit: 5,
         startingAfter: 'iss_0',
       },
@@ -62,6 +79,8 @@ describe('active delivery resource', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       projectId: 'prj_1',
       assigneeUserId: 'user 1',
+      milestoneId: 'mil_1',
+      cycleId: 'cyc_1',
       limit: '5',
       starting_after: 'iss_0',
     })
@@ -78,5 +97,41 @@ describe('active delivery resource', () => {
     expect((await client.delivery.active.list('org_1')).error?.code).toBe(
       'projects/invalid-response'
     )
+  })
+
+  it('preserves exact model variants and normalized/raw reasoning in active summaries', async () => {
+    const activeExecution = {
+      id: 'agex_1',
+      role: 'implementer',
+      status: 'running',
+      modelProviderKey: 'openai',
+      modelKey: 'gpt-6-luna',
+      rawModelIdentifier: 'GPT-6.1 Luna',
+      reasoningEffort: 'medium',
+      rawReasoningEffort: 'low',
+      harnessKey: 'codex-cli',
+      routeKey: 'native',
+      startedAt: 1700000000,
+      lastActivityAt: 1700000000,
+      reportStatus: null,
+      harnessSessionId: null,
+    }
+    const { client } = setup({
+      object: 'list',
+      data: [{ ...item, activeExecutions: [activeExecution] }],
+      has_more: false,
+      total_count: null,
+      url: '/delivery/active',
+    })
+
+    const result = await client.delivery.active.list('org_1')
+
+    expect(result.data?.data[0]?.activeExecutions[0]).toMatchObject({
+      modelProviderKey: 'openai',
+      modelKey: 'gpt-6-luna',
+      rawModelIdentifier: 'GPT-6.1 Luna',
+      reasoningEffort: 'medium',
+      rawReasoningEffort: 'low',
+    })
   })
 })

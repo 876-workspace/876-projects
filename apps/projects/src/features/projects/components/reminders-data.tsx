@@ -4,6 +4,7 @@ import { remindersForTarget } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
 import { RemindersPanel } from './reminders-panel'
 import type { ReminderTarget } from '@/types/events'
+import { RailSection } from '@876/projects-ui/issue-rail'
 
 /**
  * The caller's reminders for one record.
@@ -17,33 +18,31 @@ export async function RemindersData({
   target,
   title = 'Reminders',
   base = 'the due date',
-  variant = 'card',
+  canEdit = true,
 }: {
   orgId: string
   userId: string
   target: ReminderTarget
   title?: string
-  variant?: 'card' | 'embedded'
   base?: string
+  canEdit?: boolean
 }) {
   const result = await projects.reminders.list(orgId, userId)
   const loadError: AppErrorValue | null = result.error
+  const reminders = remindersForTarget(result.data?.data ?? [], target)
 
   return (
-    <section
-      className={
-        variant === 'embedded'
-          ? 'space-y-3 border-t pt-5'
-          : '876-card space-y-4 p-5 sm:p-6'
-      }
+    <RailSection
+      title={title}
+      summary={reminders.length ? `${reminders.length} set` : 'None'}
     >
-      <h2 className="text-base font-semibold">{title}</h2>
       <RemindersPanel
         target={target}
-        reminders={remindersForTarget(result.data?.data ?? [], target)}
+        reminders={reminders}
         base={base}
         loadError={loadError}
+        canEdit={canEdit}
       />
-    </section>
+    </RailSection>
   )
 }

@@ -28,7 +28,7 @@ export async function listPages(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: { updatedAt: 'desc' },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
   })
   return rows as WikiPageRow[]
 }
@@ -65,6 +65,44 @@ export async function retrievePageBySlug(
   return (row ?? null) as WikiPageRow | null
 }
 
+export async function listPagesByRun(
+  tenantId: string,
+  projectId: string,
+  runId: string,
+  kind?: string | null
+): Promise<WikiPageRow[]> {
+  const rows = await prisma.wikiPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      implementationRunId: runId,
+      deletedAt: null,
+      ...(kind !== undefined ? { kind } : {}),
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+  return rows as WikiPageRow[]
+}
+
+export async function listPagesByIssue(
+  tenantId: string,
+  projectId: string,
+  issueId: string,
+  kind?: string | null
+): Promise<WikiPageRow[]> {
+  const rows = await prisma.wikiPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      issueId,
+      deletedAt: null,
+      ...(kind !== undefined ? { kind } : {}),
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  })
+  return rows as WikiPageRow[]
+}
+
 export async function createPage(params: {
   id: string
   tenantId: string
@@ -75,6 +113,9 @@ export async function createPage(params: {
   issueId: string | null
   implementationRunId: string | null
   kind: string | null
+  implementationPlanStatus?: string | null
+  implementationPlanSourceRef?: string | null
+  implementationPlanSummary?: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<WikiPageRow> {
@@ -90,6 +131,9 @@ export async function updatePage(
     issueId?: string | null
     implementationRunId?: string | null
     kind?: string | null
+    implementationPlanStatus?: string | null
+    implementationPlanSourceRef?: string | null
+    implementationPlanSummary?: string | null
     updatedAt: bigint
   }
 ): Promise<WikiPageRow> {
@@ -121,7 +165,26 @@ export async function createRevision(params: {
   authorExecutionId?: string | null
   createdAt: bigint
 }): Promise<WikiRevisionRow> {
-  const row = await prisma.wikiRevision.create({ data: params })
+  const row = await prisma.$transaction(async (tx) => {
+    const page = await tx.wikiPage.findUnique({ where: { id: params.pageId } })
+    const plan = page?.kind === 'implementation-plan'
+    return tx.wikiRevision.create({
+      data: {
+        ...params,
+        ...(plan
+          ? {
+              planRevisionNumber:
+                (await tx.wikiRevision.count({
+                  where: { pageId: params.pageId },
+                })) + 1,
+              planStatus: page.implementationPlanStatus,
+              planSummary: page.implementationPlanSummary,
+              planSourceRef: page.implementationPlanSourceRef,
+            }
+          : {}),
+      },
+    })
+  })
   return row as WikiRevisionRow
 }
 
@@ -130,7 +193,11 @@ export async function latestRevision(
 ): Promise<WikiRevisionRow | null> {
   const row = await prisma.wikiRevision.findFirst({
     where: { pageId },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [
+      { planRevisionNumber: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
   })
   return (row ?? null) as WikiRevisionRow | null
 }
@@ -148,7 +215,11 @@ export async function listRevisions(
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [
+      { planRevisionNumber: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
   })
   return rows as WikiRevisionRow[]
 }
