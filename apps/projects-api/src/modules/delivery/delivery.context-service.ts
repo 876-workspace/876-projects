@@ -41,7 +41,10 @@ import type {
   CompactImplementationContext,
   CompletionBlocker,
 } from '@876/projects/contracts'
-import { compactImplementationContextSchema } from '@876/projects/contracts'
+import {
+  compactImplementationContextSchema,
+  planWebUrl,
+} from '@876/projects/contracts'
 import * as implementationTasks from '../implementation-tasks/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
 
@@ -222,6 +225,13 @@ export async function getCompactRunContext(
             summary: plan.summary,
             status: plan.status,
             revisionCount: plan.revisionCount,
+            kind: 'implementation',
+            webUrl: planWebUrl(
+              run.projectId,
+              plan.id,
+              process.env.PROJECTS_WEB_URL ??
+                process.env.NEXT_PUBLIC_PROJECTS_URL
+            ),
           }
         : null,
       projectPhase: issue.milestone

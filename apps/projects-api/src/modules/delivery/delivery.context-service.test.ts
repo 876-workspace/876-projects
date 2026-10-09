@@ -241,7 +241,11 @@ describe('compact run context', () => {
     const compactBytes = Buffer.byteLength(JSON.stringify(compact.data))
     const fullBytes = Buffer.byteLength(JSON.stringify(fullContext))
     expect(compactBytes).toBeLessThan(fullBytes / 2)
-    expect(compactBytes).toBeLessThan(1400)
+    expect(compact.data?.plan).toMatchObject({
+      kind: 'implementation',
+      webUrl: expect.stringContaining('/plans/'),
+    })
+    expect(compactBytes).toBeLessThan(1600)
     process.stdout.write(
       JSON.stringify({
         benchmark: 'compact-implementation-context',
