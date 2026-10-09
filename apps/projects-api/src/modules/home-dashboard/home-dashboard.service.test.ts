@@ -173,7 +173,7 @@ describe('Home dashboard projection', () => {
       order: 'updated',
     })
     expect(mocks.listActiveWork).toHaveBeenCalledWith('org_1', {
-      limit: 25,
+      limit: 100,
       liveOnly: true,
     })
     expect(mocks.listExecutionReports).toHaveBeenCalledWith('org_1', {

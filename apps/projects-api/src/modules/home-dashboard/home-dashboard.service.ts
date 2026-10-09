@@ -7,15 +7,12 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
-import {
-  listActiveWork,
-  listExecutionReports,
-} from '../delivery/index.js'
+import { listActiveWork, listExecutionReports } from '../delivery/index.js'
 import { listWorkflowStates } from '../work-structure/index.js'
 
 const ISSUE_LIMIT = 100
 const PROJECT_LIMIT = 100
-const ACTIVE_LIMIT = 25
+const ACTIVE_LIMIT = 100
 const OUTCOME_LIMIT = 8
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
@@ -34,32 +31,41 @@ export async function retrieveHomeDashboard(
     return { data: null, error: getError('projects/workflow-state-not-found') }
   }
 
-  const [issuesResult, mineResult, projectsResult, activeResult, outcomesResult] =
-    await Promise.all([
-      listIssues(organizationId, { status, limit: ISSUE_LIMIT, order: 'updated' }),
-      listIssues(organizationId, {
-        status,
-        assignee: query.assigneeUserId,
-        limit: ISSUE_LIMIT,
-        order: 'priority',
-      }),
-      listProjects(organizationId, { limit: PROJECT_LIMIT }),
-      query.includeDelivery
-        ? listActiveWork(organizationId, { limit: ACTIVE_LIMIT, liveOnly: true })
-        : Promise.resolve({
-            data: { items: [], hasMore: false, totalCount: 0 },
-            error: null,
-          } as const),
-      query.includeDelivery
-        ? listExecutionReports(organizationId, {
-            status: 'final',
-            limit: OUTCOME_LIMIT,
-          })
-        : Promise.resolve({
-            data: { items: [], hasMore: false, totalCount: 0 },
-            error: null,
-          } as const),
-    ])
+  const [
+    issuesResult,
+    mineResult,
+    projectsResult,
+    activeResult,
+    outcomesResult,
+  ] = await Promise.all([
+    listIssues(organizationId, {
+      status,
+      limit: ISSUE_LIMIT,
+      order: 'updated',
+    }),
+    listIssues(organizationId, {
+      status,
+      assignee: query.assigneeUserId,
+      limit: ISSUE_LIMIT,
+      order: 'priority',
+    }),
+    listProjects(organizationId, { limit: PROJECT_LIMIT }),
+    query.includeDelivery
+      ? listActiveWork(organizationId, { limit: ACTIVE_LIMIT, liveOnly: true })
+      : Promise.resolve({
+          data: { items: [], hasMore: false, totalCount: 0 },
+          error: null,
+        } as const),
+    query.includeDelivery
+      ? listExecutionReports(organizationId, {
+          status: 'final',
+          limit: OUTCOME_LIMIT,
+        })
+      : Promise.resolve({
+          data: { items: [], hasMore: false, totalCount: 0 },
+          error: null,
+        } as const),
+  ])
 
   if (issuesResult.error) return { data: null, error: issuesResult.error }
   if (mineResult.error) return { data: null, error: mineResult.error }
@@ -94,11 +100,15 @@ export async function retrieveHomeDashboard(
       runs.add(work.run.id)
       liveRunsByProject.set(work.project.id, runs)
     }
-    const executions = executionsByProject.get(work.project.id) ?? new Set<string>()
+    const executions =
+      executionsByProject.get(work.project.id) ?? new Set<string>()
     if (work.orchestrator?.presence?.state === 'live')
       executions.add(work.orchestrator.id)
     for (const execution of work.activeExecutions) {
-      if (execution.status === 'running' && execution.presence?.state === 'live')
+      if (
+        execution.status === 'running' &&
+        execution.presence?.state === 'live'
+      )
         executions.add(execution.id)
     }
     executionsByProject.set(work.project.id, executions)
@@ -120,8 +130,7 @@ export async function retrieveHomeDashboard(
       activeExecutionCount: executionsByProject.get(project.id)?.size ?? 0,
     }))
     .sort(
-      (a, b) =>
-        b.liveRunCount - a.liveRunCount || b.updatedAt - a.updatedAt
+      (a, b) => b.liveRunCount - a.liveRunCount || b.updatedAt - a.updatedAt
     )
     .slice(0, 8)
 

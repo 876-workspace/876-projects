@@ -34,6 +34,7 @@ import {
   resolveHomePresence,
   sortHomeActiveWork,
   subAgents,
+  visibleSubAgents,
   type HomePresence,
 } from './live-presence'
 
@@ -107,7 +108,10 @@ function issueOrder(
 }
 
 function sectionClass(className?: string) {
-  return cn('min-w-0 border-t border-border/70 pt-5 lg:border-0 lg:pt-0', className)
+  return cn(
+    'min-w-0 border-t border-border/70 pt-5 lg:border-0 lg:pt-0',
+    className
+  )
 }
 
 function SectionHeading({
@@ -124,7 +128,9 @@ function SectionHeading({
       <div className="flex min-w-0 items-baseline gap-2">
         <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         {detail ? (
-          <span className="text-muted-foreground truncate text-xs">{detail}</span>
+          <span className="text-muted-foreground truncate text-xs">
+            {detail}
+          </span>
         ) : null}
       </div>
       {href ? (
@@ -200,18 +206,30 @@ function AgentIdentity({
     execution.presence?.state === 'live' &&
     execution.presence.expiresAt !== null &&
     execution.presence.expiresAt >= now
-  const stateLabel = execution.status === 'queued' ? 'Queued' : live ? 'Live' : 'Last active'
+  const stateLabel =
+    execution.status === 'queued' ? 'Queued' : live ? 'Live' : 'Last active'
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span
         aria-hidden="true"
         className={cn(
           'size-2 shrink-0 rounded-full',
-          live ? 'bg-emerald-500' : execution.status === 'queued' ? 'bg-sky-500' : 'bg-muted-foreground/60'
+          live
+            ? 'bg-emerald-500'
+            : execution.status === 'queued'
+              ? 'bg-sky-500'
+              : 'bg-muted-foreground/60'
         )}
       />
-      <AiMark iconKey={harness.iconKey} name={harness.name} className="size-4" />
-      <span className="min-w-0 truncate text-sm font-medium" title={harness.name}>
+      <AiMark
+        iconKey={harness.iconKey}
+        name={harness.name}
+        className="size-4"
+      />
+      <span
+        className="min-w-0 truncate text-sm font-medium"
+        title={harness.name}
+      >
         {harness.name}
       </span>
       <span className="text-muted-foreground min-w-0 truncate text-xs">
@@ -224,47 +242,66 @@ function AgentIdentity({
   )
 }
 
-function LiveWorkRow({
-  item,
-  now,
-}: {
-  item: ActiveDeliveryWork
-  now: number
-}) {
+function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
   const presence = resolveHomePresence(item, now)
   const agents = subAgents(item)
+  const workerPreview = visibleSubAgents(item)
   const pattern = item.run?.executionPattern
   const liveLead = item.activeExecutions.find(
-    (execution) => execution.status === 'running' && execution.presence?.state === 'live'
+    (execution) =>
+      execution.status === 'running' && execution.presence?.state === 'live'
   )
   const liveOrchestrator =
-    item.orchestrator?.status === 'running' && item.orchestrator.presence?.state === 'live'
+    item.orchestrator?.status === 'running' &&
+    item.orchestrator.presence?.state === 'live'
       ? item.orchestrator
       : null
-  const leadAgent = pattern === 'orchestrated' ? liveOrchestrator ?? liveLead : liveLead
+  const leadAgent =
+    pattern === 'orchestrated' ? (liveOrchestrator ?? liveLead) : liveLead
   const topologyLabel = executionTopologyLabel(item, now)
   const lastActivity = item.presence?.lastActivityAt ?? item.latestActivity.at
   return (
-    <li className="border-b border-border/60 last:border-b-0">
+    <li className="border-border/60 border-b last:border-b-0">
       <details className="group">
         <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <span
             aria-label={PRESENCE_LABEL[presence]}
-            className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', PRESENCE_STYLE[presence].dot)}
+            className={cn(
+              'mt-1.5 size-2.5 shrink-0 rounded-full',
+              PRESENCE_STYLE[presence].dot
+            )}
           />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
                 {item.project.key}
               </span>
+              {item.phase ? (
+                <>
+                  <span className="text-muted-foreground text-xs">·</span>
+                  <span
+                    className="min-w-0 truncate text-xs font-medium"
+                    title={item.phase.name}
+                  >
+                    {item.phase.name}
+                  </span>
+                </>
+              ) : null}
               <span className="text-muted-foreground text-xs">·</span>
-              <span className="text-xs font-semibold">{item.issue.identifier}</span>
-              <span className={cn('rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold', PRESENCE_STYLE[presence].badge)}>
+              <span className="text-xs font-semibold">
+                {item.issue.identifier}
+              </span>
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold',
+                  PRESENCE_STYLE[presence].badge
+                )}
+              >
                 {PRESENCE_LABEL[presence]}
               </span>
               <ActivityAge at={lastActivity} now={now} />
             </span>
-            <span className="mt-1 block line-clamp-2 break-words text-sm font-medium leading-5">
+            <span className="mt-1 line-clamp-2 block text-sm leading-5 font-medium break-words">
               {item.issue.title}
             </span>
             <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -272,19 +309,59 @@ function LiveWorkRow({
               {item.currentStep && (item.stepProgress?.total ?? 0) <= 1 ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="min-w-0 break-words">{item.currentStep.title}</span>
+                  <span className="min-w-0 break-words">
+                    {item.currentStep.title}
+                  </span>
                 </>
               ) : null}
             </span>
             <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              {leadAgent ? <AgentIdentity execution={leadAgent} now={now} primary={leadAgent.id === item.orchestrator?.id} /> : null}
+              {leadAgent ? (
+                <AgentIdentity
+                  execution={leadAgent}
+                  now={now}
+                  primary={leadAgent.id === item.orchestrator?.id}
+                />
+              ) : null}
               {activeAgentCount(item, now) > 0 ? (
                 <span className="text-muted-foreground inline-flex items-center gap-1">
                   <Users className="size-3.5" aria-hidden="true" />
-                  {activeAgentCount(item, now)} {pattern === 'parallel' ? 'workers' : 'agents'} executing
+                  {activeAgentCount(item, now)}{' '}
+                  {pattern === 'parallel' ? 'workers' : 'agents'} executing
                 </span>
               ) : null}
             </span>
+            {pattern !== 'direct' && workerPreview.agents.length ? (
+              <span
+                aria-label="Subagents running"
+                className="text-muted-foreground mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
+              >
+                <span className="font-medium">Subagents:</span>
+                {workerPreview.agents.map((agent) => {
+                  const attribution = resolveExecutionAttribution(agent)
+                  const isLive =
+                    agent.status === 'running' &&
+                    agent.presence?.state === 'live' &&
+                    agent.presence.expiresAt !== null &&
+                    agent.presence.expiresAt >= now
+                  const state =
+                    agent.status === 'queued'
+                      ? 'queued'
+                      : isLive
+                        ? 'live'
+                        : 'last active'
+                  return (
+                    <span key={agent.id} className="min-w-0 truncate">
+                      {attribution.harness.name} · {attribution.model.name} ·{' '}
+                      {state}
+                    </span>
+                  )
+                })}
+                {workerPreview.remaining ? (
+                  <span>+{workerPreview.remaining} more</span>
+                ) : null}
+              </span>
+            ) : null}
             <ProgressMini item={item} />
           </span>
           <ChevronDown
@@ -308,6 +385,14 @@ function LiveWorkRow({
                 View Run <ArrowRight className="ml-1 size-3.5" />
               </Link>
             ) : null}
+            {item.phase ? (
+              <Link
+                href={`/phases/${item.phase.id}`}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+              >
+                View Phase <ArrowRight className="ml-1 size-3.5" />
+              </Link>
+            ) : null}
             <Link
               href={`/projects/${item.project.id}`}
               className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
@@ -325,14 +410,16 @@ function LiveWorkRow({
           ) : null}
           {pattern === 'direct' && leadAgent ? (
             <div>
-              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">Agent</p>
+              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
+                Agent
+              </p>
               <AgentIdentity execution={leadAgent} now={now} />
             </div>
           ) : null}
           {pattern !== 'direct' && agents.length ? (
             <div>
               <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
-              {pattern === 'parallel' ? 'Parallel workers' : 'Agents'}
+                {pattern === 'parallel' ? 'Parallel workers' : 'Agents'}
               </p>
               <ul className="space-y-1.5">
                 {agents.map((agent) => (
@@ -367,7 +454,7 @@ function LiveWorkRow({
                     href={link.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 max-w-full items-center break-all text-xs font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+                    className="inline-flex min-h-11 max-w-full items-center text-xs font-medium break-all text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
                   >
                     {link.label ?? link.kind}
                   </a>
@@ -393,20 +480,42 @@ function LiveNow({
   refreshFailed: boolean
 }) {
   const items = result.data?.data ?? EMPTY_ACTIVE_WORK
-  const liveItems = items.filter((item) => resolveHomePresence(item, now) === 'live')
-  const sorted = useMemo(() => sortHomeActiveWork(liveItems, now), [liveItems, now])
-  const runCount = new Set(liveItems.flatMap((item) => (item.run ? [item.run.id] : []))).size
-  const agentCount = liveItems.reduce((count, item) => count + activeAgentCount(item, now), 0)
-  const interval = liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const liveItems = items.filter(
+    (item) => resolveHomePresence(item, now) === 'live'
+  )
+  const sorted = useMemo(
+    () => sortHomeActiveWork(liveItems, now),
+    [liveItems, now]
+  )
+  const runCount = new Set(
+    liveItems.flatMap((item) => (item.run ? [item.run.id] : []))
+  ).size
+  const agentCount = liveItems.reduce(
+    (count, item) => count + activeAgentCount(item, now),
+    0
+  )
+  const interval =
+    liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
-    <section id="live-now" className={sectionClass('order-1 lg:col-span-8 lg:row-span-2')}>
+    <section
+      id="live-now"
+      className={sectionClass('order-1 lg:col-span-8 lg:row-span-2')}
+    >
       <SectionHeading
         title="Live now"
-        detail={canViewDelivery ? `${agentCount} ${agentCount === 1 ? 'agent' : 'agents'} · ${runCount}${result.data?.has_more ? '+' : ''} ${runCount === 1 ? 'run' : 'runs'}` : undefined}
+        detail={
+          canViewDelivery
+            ? `${agentCount} ${agentCount === 1 ? 'agent' : 'agents'} · ${runCount}${result.data?.has_more ? '+' : ''} ${runCount === 1 ? 'run' : 'runs'}`
+            : undefined
+        }
       />
       {result.error ? (
-        <AppError title="Live work could not be loaded" error={result.error} variant="banner" />
+        <AppError
+          title="Live work could not be loaded"
+          error={result.error}
+          variant="banner"
+        />
       ) : null}
       {refreshFailed && items.length ? (
         <p role="status" className="text-muted-foreground mb-2 text-xs">
@@ -414,18 +523,28 @@ function LiveNow({
         </p>
       ) : null}
       {!canViewDelivery ? (
-        <p className="text-muted-foreground text-sm">Live delivery activity is not available for this workspace.</p>
+        <p className="text-muted-foreground text-sm">
+          Live delivery activity is not available for this workspace.
+        </p>
       ) : sorted.length === 0 && !result.error ? (
-        <p className="text-muted-foreground py-2 text-sm">No agents executing right now.</p>
+        <p className="text-muted-foreground py-2 text-sm">
+          No agents executing right now.
+        </p>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-border/60 divide-y">
           {sorted.map((item) => (
-            <LiveWorkRow key={item.run?.id ?? item.issue.id} item={item} now={now} />
+            <LiveWorkRow
+              key={item.run?.id ?? item.issue.id}
+              item={item}
+              now={now}
+            />
           ))}
         </ul>
       )}
       <span className="sr-only" aria-live="polite">
-        {sorted.length ? `Updating live work every ${interval / 1000} seconds.` : ''}
+        {sorted.length
+          ? `Updating live work every ${interval / 1000} seconds.`
+          : ''}
       </span>
     </section>
   )
@@ -435,17 +554,33 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
   const cells = [
     { label: 'Mine', value: summary.mine, href: '/issues', icon: User },
     { label: 'Open', value: summary.open, href: '/issues', icon: AlertCircle },
-    { label: 'Live', value: summary.activeRuns, href: '/delivery', icon: Activity },
+    {
+      label: 'Live',
+      value: summary.activeRuns,
+      href: '/delivery',
+      icon: Activity,
+    },
     { label: 'Due soon', value: summary.dueSoon, href: '/issues', icon: Clock },
   ]
   return (
-    <section className="order-3 grid grid-cols-4 divide-x divide-border/70 border-y border-border/70 py-3 lg:order-1 lg:col-span-12">
+    <section className="divide-border/70 border-border/70 order-3 grid grid-cols-4 divide-x border-y py-3 lg:order-1 lg:col-span-12">
       {cells.map(({ label, value, href, icon: Icon }) => (
-        <Link key={label} href={href} className="flex min-w-0 items-center justify-center gap-2 px-1 py-1 first:pl-0 last:pr-0 sm:gap-3">
-          <Icon aria-hidden="true" className="text-muted-foreground hidden size-4 shrink-0 sm:block" />
+        <Link
+          key={label}
+          href={href}
+          className="flex min-w-0 items-center justify-center gap-2 px-1 py-1 first:pl-0 last:pr-0 sm:gap-3"
+        >
+          <Icon
+            aria-hidden="true"
+            className="text-muted-foreground hidden size-4 shrink-0 sm:block"
+          />
           <span className="min-w-0 text-center sm:text-left">
-            <span className="block text-lg font-semibold leading-none tabular-nums sm:text-xl">{value}</span>
-            <span className="text-muted-foreground mt-1 block truncate text-[0.6875rem] sm:text-xs">{label}</span>
+            <span className="block text-lg leading-none font-semibold tabular-nums sm:text-xl">
+              {value}
+            </span>
+            <span className="text-muted-foreground mt-1 block truncate text-[0.6875rem] sm:text-xs">
+              {label}
+            </span>
           </span>
         </Link>
       ))}
@@ -459,27 +594,48 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
     <section className={sectionClass('order-4 lg:col-span-5')}>
       <SectionHeading title="My work" href="/issues" />
       {rows.length ? (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-border/60 divide-y">
           {rows.map((issue) => (
             <li key={issue.id}>
-              <Link href={`/issues/${issue.identifier}`} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
-                <span className={cn('size-2 shrink-0 rounded-full', issue.blocked ? 'bg-amber-500' : issue.startedAt ? 'bg-sky-500' : 'bg-muted-foreground/50')} aria-hidden="true" />
+              <Link
+                href={`/issues/${issue.identifier}`}
+                className="flex min-h-14 min-w-0 items-center gap-3 py-2"
+              >
+                <span
+                  className={cn(
+                    'size-2 shrink-0 rounded-full',
+                    issue.blocked
+                      ? 'bg-amber-500'
+                      : issue.startedAt
+                        ? 'bg-sky-500'
+                        : 'bg-muted-foreground/50'
+                  )}
+                  aria-hidden="true"
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{issue.title}</span>
+                  <span className="block truncate text-sm font-medium">
+                    {issue.title}
+                  </span>
                   <span className="text-muted-foreground mt-0.5 block truncate text-xs">
                     {issue.identifier} · {issue.status}
-                    {issue.dueDate ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                    {issue.dueDate
+                      ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                      : ''}
                   </span>
                 </span>
                 {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                  <span className="shrink-0 text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">{issue.priority}</span>
+                  <span className="shrink-0 text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">
+                    {issue.priority}
+                  </span>
                 ) : null}
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground py-1 text-sm">Nothing assigned to you.</p>
+        <p className="text-muted-foreground py-1 text-sm">
+          Nothing assigned to you.
+        </p>
       )}
     </section>
   )
@@ -494,7 +650,10 @@ function ActiveProjects({
 }) {
   const counts = new Map<string, { runs: Set<string>; agents: Set<string> }>()
   for (const work of active) {
-    const entry = counts.get(work.project.id) ?? { runs: new Set(), agents: new Set() }
+    const entry = counts.get(work.project.id) ?? {
+      runs: new Set(),
+      agents: new Set(),
+    }
     if (work.run) entry.runs.add(work.run.id)
     if (work.orchestrator?.presence?.state === 'live')
       entry.agents.add(work.orchestrator.id)
@@ -505,9 +664,13 @@ function ActiveProjects({
     counts.set(work.project.id, entry)
   }
   const rows = projects
-    .filter((project) => project.status !== 'completed' && project.status !== 'canceled')
+    .filter(
+      (project) =>
+        project.status !== 'completed' && project.status !== 'canceled'
+    )
     .sort((a, b) => {
-      const byRuns = (counts.get(b.id)?.runs.size ?? 0) - (counts.get(a.id)?.runs.size ?? 0)
+      const byRuns =
+        (counts.get(b.id)?.runs.size ?? 0) - (counts.get(a.id)?.runs.size ?? 0)
       return byRuns || b.updatedAt - a.updatedAt
     })
     .slice(0, PROJECT_LIMIT)
@@ -516,17 +679,22 @@ function ActiveProjects({
     <section className={sectionClass('order-5 lg:col-span-7')}>
       <SectionHeading title="Projects" href="/projects" />
       {rows.length ? (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-border/60 divide-y">
           {rows.map((project) => {
             const activity = counts.get(project.id)
             return (
               <li key={project.id}>
-                <Link href={`/projects/${project.id}`} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
-                  <span className="bg-sky-500/10 text-sky-700 dark:text-sky-300 flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold">
+                <Link
+                  href={`/projects/${project.id}`}
+                  className="flex min-h-14 min-w-0 items-center gap-3 py-2"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-xs font-bold text-sky-700 dark:text-sky-300">
                     {project.key.slice(0, 3)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{project.name}</span>
+                    <span className="block truncate text-sm font-medium">
+                      {project.name}
+                    </span>
                     <span className="text-muted-foreground mt-0.5 flex min-w-0 flex-wrap gap-x-2 text-xs">
                       <span>{project.key}</span>
                       <span>·</span>
@@ -534,7 +702,9 @@ function ActiveProjects({
                     </span>
                     {activity?.runs.size ? (
                       <span className="text-muted-foreground mt-1 block max-w-full truncate text-xs tabular-nums">
-                        {activity.runs.size} {activity.runs.size === 1 ? 'run' : 'runs'} · {activity.agents.size} agents
+                        {activity.runs.size}{' '}
+                        {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
+                        {activity.agents.size} agents
                       </span>
                     ) : null}
                   </span>
@@ -544,7 +714,9 @@ function ActiveProjects({
           })}
         </ul>
       ) : (
-        <p className="text-muted-foreground py-1 text-sm">No active projects.</p>
+        <p className="text-muted-foreground py-1 text-sm">
+          No active projects.
+        </p>
       )}
     </section>
   )
@@ -559,33 +731,51 @@ function RecentOutcomes({
     <section className={sectionClass('order-6 lg:col-span-12')}>
       <SectionHeading title="Recently completed" href="/reports/delivery" />
       {outcomes.length ? (
-        <ul className="grid min-w-0 gap-x-8 divide-y divide-border/60 lg:grid-cols-2 lg:divide-y-0">
+        <ul className="divide-border/60 grid min-w-0 gap-x-8 divide-y lg:grid-cols-2 lg:divide-y-0">
           {outcomes.slice(0, OUTCOME_LIMIT).map((report) => (
-            <li key={report.id} className="min-w-0 border-border/60 py-2.5 first:pt-0 lg:border-b lg:last:border-b-0">
-              <Link href={`/reports/delivery/${report.id}`} className="flex min-h-11 min-w-0 items-start gap-2">
+            <li
+              key={report.id}
+              className="border-border/60 min-w-0 py-2.5 first:pt-0 lg:border-b lg:last:border-b-0"
+            >
+              <Link
+                href={`/reports/delivery/${report.id}`}
+                className="flex min-h-11 min-w-0 items-start gap-2"
+              >
                 {report.outcome === 'failed' ? (
-                  <XCircle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+                  <XCircle
+                    className="mt-0.5 size-4 shrink-0 text-rose-600"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <CheckCircle className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                  <CheckCircle
+                    className="mt-0.5 size-4 shrink-0 text-emerald-600"
+                    aria-hidden="true"
+                  />
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
-                    {report.projectKey} · {report.issueIdentifier} · Run #{report.runNumber}
+                    {report.projectKey} · {report.issueIdentifier} · Run #
+                    {report.runNumber}
                   </span>
-                  <span className="text-muted-foreground mt-0.5 block line-clamp-2 break-words text-xs">
+                  <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs break-words">
                     {report.summary || report.title}
                     {report.outcome ? ` · ${report.outcome}` : ''}
                   </span>
                 </span>
                 <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                  {new Date(report.submittedAt * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                  {new Date(report.submittedAt * 1000).toLocaleTimeString(
+                    undefined,
+                    { hour: 'numeric', minute: '2-digit' }
+                  )}
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground py-1 text-sm">Completed Runs and reports will appear here.</p>
+        <p className="text-muted-foreground py-1 text-sm">
+          Completed Runs and reports will appear here.
+        </p>
       )}
     </section>
   )
@@ -603,7 +793,9 @@ export function HomeDashboard({
   const [activeResult, setActiveResult] = useState(initialActive)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [now, setNow] = useState(initialNow)
-  const interval = activeResult.data?.data.length ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const interval = activeResult.data?.data.length
+    ? HOME_POLL_ACTIVE_MS
+    : HOME_POLL_IDLE_MS
 
   useEffect(() => {
     let disposed = false
@@ -615,7 +807,7 @@ export function HomeDashboard({
       pending = true
       controller = new AbortController()
       try {
-        const next = await deliveryClient.active(25, controller.signal, true)
+        const next = await deliveryClient.active(100, controller.signal, true)
         if (disposed) return
         if (next.error) setRefreshFailed(true)
         else {
@@ -659,8 +851,12 @@ export function HomeDashboard({
   }, [])
 
   const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
-  const live = active.filter((item) => resolveHomePresence(item, now) === 'live')
-  const workingRuns = new Set(live.flatMap((item) => (item.run ? [item.run.id] : []))).size
+  const live = active.filter(
+    (item) => resolveHomePresence(item, now) === 'live'
+  )
+  const workingRuns = new Set(
+    live.flatMap((item) => (item.run ? [item.run.id] : []))
+  ).size
   const runningAgents = new Set(
     live.flatMap((item) => [
       ...(item.orchestrator?.presence?.state === 'live'
@@ -686,7 +882,12 @@ export function HomeDashboard({
   return (
     <div className="grid min-w-0 grid-cols-1 gap-y-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-7">
       <SummaryStrip summary={effectiveSummary} />
-      <LiveNow result={activeResult} canViewDelivery={canViewDelivery} now={now} refreshFailed={refreshFailed} />
+      <LiveNow
+        result={activeResult}
+        canViewDelivery={canViewDelivery}
+        now={now}
+        refreshFailed={refreshFailed}
+      />
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={live} />
       <RecentOutcomes outcomes={outcomes} />
