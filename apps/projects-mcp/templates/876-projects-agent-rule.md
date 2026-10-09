@@ -12,6 +12,11 @@ outcome-oriented planning stage; a Cycle is a time box; an Issue is schedulable
 work; a Run is one Issue implementation attempt; and an Implementation Step is
 a run-local execution stage, never a Project Phase.
 
+Before any Issue, session, Run, or Phase setup, classify the work shape —
+exploration, bug, single-change, feature, or initiative — after resolving
+Project context. The taxonomy, examples, and fixture table live in
+`docs/projects/mcp-agent-guide.md`.
+
 ## Harness integration
 
 - **Codex**: add the canonical rule to the repository `AGENTS.md` or to the
@@ -33,10 +38,13 @@ drift when the source changes.
 ## Interpret requests into visible work
 
 Before editing, translate the request into the existing work model with bounded
-lookups. Resolve the owning Project from known context or one focused search;
-search `issues_list` with `project`, `q`, and a small `limit`. Reuse matches and
-retain IDs for the session. Create only missing deliverables; do not repeatedly
-load all Projects or Issue bodies.
+lookups. Resolve the owning Project from known context or one focused search,
+then classify the work shape — exploration, bug, single-change, feature, or
+initiative — and resolve configured types before selecting an Issue or
+starting a session or Run (taxonomy, examples, and fixture table:
+`docs/projects/mcp-agent-guide.md`). Then search `issues_list` with `project`,
+`q`, and a small `limit`. Reuse matches and retain IDs for the session. Create
+only missing deliverables; do not repeatedly load all Projects or Issue bodies.
 
 A substantial feature/improvement spanning independently deliverable changes
 warrants one outcome-oriented Project Phase: describe what becomes possible and

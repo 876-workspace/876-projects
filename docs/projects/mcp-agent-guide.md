@@ -54,6 +54,60 @@ Use these meanings when selecting Projects tools and recording work:
 - **Execution Report** — durable report from one AgentExecution; reports may be partial or final.
 - **Verification** — structured evidence that required checks passed, failed, were skipped, or remain pending.
 
+## Work-shape intake — classify before Issue/Run setup
+
+Mandatory ordering for every implementation request: resolve **Project
+context**, **classify** the work shape, **resolve configured types**, run
+**bounded discovery**, **prepare or reuse hierarchy**, **select the Issue**,
+start the **session**, create the **Run**, register the **execution**, and only
+then begin **implementation**. Never start Issue, session, Run, or Phase setup
+before the classification step.
+
+### Work shapes
+
+- **Exploration** — read-only investigation, explanation, or orientation. The
+  request may produce no repository change. An exploration never starts an
+  implementation Run by itself; record a Capture/Plan, or a tracking-only Issue
+  when the user wants it visible.
+- **Bug** — restore intended behavior that already exists. One coherent defect
+  maps to one Issue; use the configured Bug work-item type when the workspace
+  has one.
+- **Single-change** — one coherent, bounded change with an obvious completion
+  condition, however many files it touches. One Issue, one Run (usually
+  `direct`); no new Project Phase.
+- **Feature** — add or change a user-visible or API-visible capability whose
+  parts can be delivered and verified independently. Substantial feature work
+  may earn an Epic, child Issues, and a Project Phase.
+- **Initiative** — a multi-Issue program steered toward one outcome over time.
+  It is structure — Epic, child Issues, Project Phases, dependencies — never
+  one giant Issue.
+
+Shapes classify the request, not the diff size: a one-file change that opens a
+new capability is still a Feature, and a thirty-file rename stays a
+single-change.
+
+### Three different "feature" concepts
+
+- **Feature WorkItemType** — a configured Issue type value that labels one
+  schedulable Issue. It carries no durability.
+- **Software Feature / Software Entity** — durable knowledge of what an
+  application is or can do. It outlives the work that changed it and can span
+  several Project Phases.
+- **Feature-set initiative** — an initiative framed as a set of features to
+  deliver together. It is planning structure (Epic, Phases, child Issues), not
+  a Feature-typed Issue and not a Software Feature.
+
+### Classification fixtures
+
+| Request as heard                                                              | Work shape    | Projects structure                                                          |
+| ----------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------- |
+| "Fix Plan context rail overflow on mobile."                                   | Bug           | One Bug Issue and Run; no new Phase.                                        |
+| "Add Shopify-style customer segments."                                        | Feature       | Configured Feature Issue; reuse a Phase only when its outcome fits.         |
+| "Build Human-in-the-Loop work across the three major plans."                  | Initiative    | One outcome Phase, optional Epic, and three Feature areas.                  |
+| "Investigate Editor.js versus Tiptap; do not implement."                      | Exploration   | Capture/Plan or investigation; no implementation Run.                       |
+| "Upgrade Zod in one package."                                                 | Single-change | One Task Issue and Run; no new Project Phase.                               |
+| "Add rich editor, persistence, HTML artifacts, mobile editing, and comments." | Feature       | Feature parent with bounded child work and a suitable Phase when warranted. |
+
 ## Project boundary discovery
 
 A repository boundary is not automatically a Project boundary, and a package or
@@ -155,7 +209,11 @@ unless migration is requested.
 
 For a concrete change, search and reuse same-scope work or create one Issue. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities when the work changes lasting application concepts. If implementation starts, create/resume a session and Issue-scoped Run, set the real execution topology, and register the executing AgentExecution before editing. Use Implementation Steps for real run stages; do not call them phases.
 
-The Phase Workspace & Progressive Software Planning V1 initiative uses Project `PROJ`, parent Epic `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its intended Project Phase is **Phase Workspace & Progressive Software Planning V1**; assign the Issues when that Project Phase can be created through the Projects workflow. The delivery groupings are Waves A–E, not Project Phases.
+The Phase Workspace & Progressive Software Planning V1 initiative uses Project
+`PROJ`, parent Epic `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its
+existing Project Phase is **Phase Workspace & Progressive Software Planning
+V1**; reuse it and assign contributing Issues to it. The delivery groupings
+are Waves A–E, not Project Phases.
 
 ## Live implementation tracking
 
@@ -289,11 +347,12 @@ touch presence outside the LLM turn, and stale presence is allowed to expire.
 never proves that an agent is executing. Presence expiry never rewrites
 historical Run or Execution status.
 
-For local CLI delegates, an installed `876-projects-presence` wrapper can keep
-their existing harness session fresh while the actual child process runs. Pass
-the registered session and execution IDs (and known Run/Project IDs); the
-wrapper validates the links and never creates replacement delivery records.
-Tracking failure remains non-blocking.
+For local CLI delegates, use
+`pnpm --filter @876/projects-mcp presence -- <command>` to keep their existing
+harness session fresh while the actual child process runs. Pass the registered
+session and execution IDs (and known Run/Project IDs); the command loads the
+Projects MCP package `.env` when present, validates the links, and never creates
+replacement delivery records. Tracking failure remains non-blocking.
 
 ### Keeping Projects live without wasting model usage
 
@@ -462,10 +521,13 @@ raw GitHub API calls.
 ## Interpret requests into visible work
 
 Before editing, translate the request into the existing work model with bounded
-lookups. Resolve the owning Project from known context or one focused search;
-search `issues_list` with `project`, `q`, and a small `limit`. Reuse matches and
-retain IDs for the session. Create only missing deliverables; do not repeatedly
-load all Projects or Issue bodies.
+lookups. Resolve the owning Project from known context or one focused search,
+then classify the work shape — exploration, bug, single-change, feature, or
+initiative — and resolve configured types before selecting an Issue or
+starting a session or Run (taxonomy, examples, and fixture table:
+`docs/projects/mcp-agent-guide.md`). Then search `issues_list` with `project`,
+`q`, and a small `limit`. Reuse matches and retain IDs for the session. Create
+only missing deliverables; do not repeatedly load all Projects or Issue bodies.
 
 A substantial feature/improvement spanning independently deliverable changes
 warrants one outcome-oriented Project Phase: describe what becomes possible and
