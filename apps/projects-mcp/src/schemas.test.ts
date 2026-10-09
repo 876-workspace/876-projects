@@ -8,6 +8,7 @@ import {
   issueGetSchema,
   issuesListSchema,
   issueUpdateSchema,
+  developmentPolicyUpdateSchema,
   labelCreateSchema,
   labelsListSchema,
   milestonesListSchema,
@@ -21,6 +22,51 @@ import {
 } from './schemas'
 
 describe('schemas', () => {
+  describe('developmentPolicyUpdateSchema', () => {
+    it('allows explicit human-policy-controlled archive settings', () => {
+      const parsed = developmentPolicyUpdateSchema.safeParse({
+        project: 'PRJ',
+        transcriptCapture: 'redacted',
+        traceCapture: 'tool-metadata',
+        captureMainAgent: true,
+        captureSubagents: true,
+        transcriptRetentionDays: 90,
+        traceRetentionDays: 90,
+      })
+      expect(parsed.success).toBe(true)
+    })
+
+    it('does not expose unsupported raw or full-payload capture modes', () => {
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          transcriptCapture: 'raw-restricted',
+        }).success
+      ).toBe(false)
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          traceCapture: 'full-redacted',
+        }).success
+      ).toBe(false)
+    })
+
+    it('bounds archive retention periods', () => {
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          transcriptRetentionDays: 0,
+        }).success
+      ).toBe(false)
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          traceRetentionDays: 3651,
+        }).success
+      ).toBe(false)
+    })
+  })
+
   describe('issuesListSchema', () => {
     it('accepts string or array for status, priority, and label', () => {
       // Single strings

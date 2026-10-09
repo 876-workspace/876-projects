@@ -2,6 +2,7 @@ import {
   create876ProjectsOperatorClient,
   type ProjectsOperatorClient,
 } from '@876/projects/operator'
+import { createServiceCredential } from '@876/core/service-auth/client'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config'
@@ -19,6 +20,19 @@ export function createProjectsOperatorClient(
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
     credential: serviceCredential(),
+  })
+}
+
+/** Capture runtime client; its key is granted capture-specific scopes only. */
+export function createCaptureProjectsOperatorClient(
+  config: Config
+): ProjectsOperatorClient {
+  return create876ProjectsOperatorClient({
+    baseUrl: config.apiUrl,
+    credential: createServiceCredential({
+      secretKey: config.secretKey,
+      apiUrl: process.env.API_URL,
+    }),
   })
 }
 
