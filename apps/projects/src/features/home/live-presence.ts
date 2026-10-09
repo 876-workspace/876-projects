@@ -82,7 +82,7 @@ export function executionTopologyLabel(
   const pattern = item.run?.executionPattern
   const phase =
     item.currentStep && item.stepProgress && item.stepProgress.total > 1
-      ? ` · Phase ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
+      ? ` · Step ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
       : ''
   if (pattern === 'direct')
     return `Direct · Run #${item.run?.number ?? 1}${phase}`
@@ -101,17 +101,6 @@ export function subAgents(item: ActiveDeliveryWork) {
   return item.activeExecutions.filter(
     (execution) => execution.id !== orchestratorId
   )
-}
-
-export function visibleSubAgents(
-  item: ActiveDeliveryWork,
-  limit = 3
-): { agents: ReturnType<typeof subAgents>; remaining: number } {
-  const agents = subAgents(item)
-  return {
-    agents: agents.slice(0, Math.max(0, limit)),
-    remaining: Math.max(0, agents.length - Math.max(0, limit)),
-  }
 }
 
 export function relativeActivity(at: number, nowSeconds: number): string {

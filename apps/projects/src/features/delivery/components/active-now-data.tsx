@@ -9,7 +9,10 @@ export async function ActiveNowData({
   orgId: string
   limit?: number
 }) {
-  const result = await projects.delivery.active.list(orgId, { limit })
+  const result = await projects.delivery.active.list(orgId, {
+    limit,
+    liveOnly: false,
+  })
 
   return <ActiveRefresh key={orgId} initialResult={result} limit={limit} />
 }

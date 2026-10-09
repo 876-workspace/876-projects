@@ -90,12 +90,12 @@ the coding session.
 
 ### Keep delegated CLI work visible while it runs
 
-Wrap a real child process with `876-projects-presence` to refresh its existing
+Wrap a real child process with the package `presence` command to refresh its existing
 Projects harness session while the process is alive:
 
 ```sh
-876-projects-presence -- cline -c /path/to/repository -m <model> --thinking xhigh "<task>"
-876-projects-presence -- opencode run -m <model> --variant max --auto "<task>"
+pnpm --filter @876/projects-mcp presence -- cline -c /path/to/repository -m <model> --thinking xhigh "<task>"
+pnpm --filter @876/projects-mcp presence -- opencode run -m <model> --variant max --auto "<task>"
 ```
 
 The wrapper needs the standard Projects operator configuration above plus

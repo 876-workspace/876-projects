@@ -49,19 +49,51 @@ describe('active work route', () => {
     expect(mocks.list).toHaveBeenCalledWith('org_session', {
       limit: 25,
       liveOnly: false,
+      startingAfter: undefined,
     })
     expect(await response.json()).toMatchObject({ data })
     expect(response.headers.get('cache-control')).toBe('private, no-store')
   })
   it('accepts a bounded live-only projection for Home polling', async () => {
     mocks.list.mockResolvedValue({
-      data: { object: 'list', data: [], has_more: false, total_count: null, url: '/delivery/active' },
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: null,
+        url: '/delivery/active',
+      },
       error: null,
     })
-    await GET(new Request('http://localhost/api/delivery/active?limit=25&liveOnly=true'))
+    await GET(
+      new Request('http://localhost/api/delivery/active?limit=25&liveOnly=true')
+    )
     expect(mocks.list).toHaveBeenCalledWith('org_session', {
       limit: 25,
       liveOnly: true,
+      startingAfter: undefined,
+    })
+  })
+  it('passes a bounded pagination cursor through to the active-work service', async () => {
+    mocks.list.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: null,
+        url: '/delivery/active',
+      },
+      error: null,
+    })
+    await GET(
+      new Request(
+        'http://localhost/api/delivery/active?limit=25&starting_after=iss_123'
+      )
+    )
+    expect(mocks.list).toHaveBeenCalledWith('org_session', {
+      limit: 25,
+      liveOnly: false,
+      startingAfter: 'iss_123',
     })
   })
 })

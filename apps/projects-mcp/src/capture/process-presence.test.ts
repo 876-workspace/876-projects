@@ -330,10 +330,17 @@ describe('process-owned Projects session presence', () => {
     const child = new FakeChild()
     const spawnChild = vi.fn(() => child)
     const signals = new EventEmitter()
+    const privateEnv = {
+      ...env,
+      API_876_SECRET_KEY: 'projects-secret',
+      API_INTERNAL_KEY: 'internal-secret',
+      PROJECTS_CAPTURE_TOKEN: 'capture-secret',
+      PROJECTS_INTERNAL_KEY: 'projects-internal-secret',
+    }
     const done = runChildCommand('cline', ['task'], {
       client,
       config,
-      env,
+      env: privateEnv,
       spawnChild,
       signals,
       warn: vi.fn(),

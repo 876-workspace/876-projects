@@ -9,7 +9,7 @@ import {
   executionTopologyLabel,
   resolveHomePresence,
   sortHomeActiveWork,
-  visibleSubAgents,
+  subAgents,
 } from './live-presence'
 
 function work(overrides: Partial<ActiveDeliveryWork> = {}) {
@@ -122,7 +122,7 @@ describe('Home live presence', () => {
     ])
   })
 
-  it('uses topology-specific labels and only shows real multi-step phases', () => {
+  it('uses topology-specific labels and identifies Run-local work as steps', () => {
     const direct = work()
     expect(executionTopologyLabel(direct, 1000)).toBe('Direct · Run #1')
 
@@ -149,7 +149,7 @@ describe('Home live presence', () => {
       stepProgress: { currentIndex: 2, total: 5 },
     })
     expect(executionTopologyLabel(phased, 1000)).toBe(
-      'Orchestrated · Phase 2 of 5 · Home UI'
+      'Orchestrated · Step 2 of 5 · Home UI'
     )
 
     const parallel = work({
@@ -158,7 +158,7 @@ describe('Home live presence', () => {
     expect(executionTopologyLabel(parallel, 1000)).toBe('Parallel · 1 worker')
   })
 
-  it('shows a bounded preview of child agents without listing the orchestrator twice', () => {
+  it('shows every child agent without listing the orchestrator twice', () => {
     const orchestrator = {
       ...work().activeExecutions[0]!,
       id: 'orchestrator-1',
@@ -176,9 +176,6 @@ describe('Home live presence', () => {
       activeExecutions: [orchestrator, ...children],
     })
 
-    expect(visibleSubAgents(item)).toEqual({
-      agents: children.slice(0, 3),
-      remaining: 1,
-    })
+    expect(subAgents(item)).toEqual(children)
   })
 })

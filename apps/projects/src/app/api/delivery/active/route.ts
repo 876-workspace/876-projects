@@ -6,7 +6,11 @@ import { serviceFailure, searchParamsOf } from '@/app/api/_lib/reporting-api'
 
 const querySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(5),
-  liveOnly: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  liveOnly: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  starting_after: z.string().trim().min(1).optional(),
 })
 
 export async function GET(request: Request) {
@@ -23,7 +27,11 @@ export async function GET(request: Request) {
       { status: 422 }
     )
 
-  const result = await projects.delivery.active.list(auth.orgId, parsed.data)
+  const result = await projects.delivery.active.list(auth.orgId, {
+    limit: parsed.data.limit,
+    liveOnly: parsed.data.liveOnly,
+    startingAfter: parsed.data.starting_after,
+  })
   if (result.error)
     return serviceFailure(result.error, 'Active work could not be loaded.')
 

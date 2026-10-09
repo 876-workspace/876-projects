@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Result } from '@876/projects'
 import type {
   ActiveDeliveryWork,
@@ -34,7 +34,6 @@ import {
   resolveHomePresence,
   sortHomeActiveWork,
   subAgents,
-  visibleSubAgents,
   type HomePresence,
 } from './live-presence'
 
@@ -245,7 +244,6 @@ function AgentIdentity({
 function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
   const presence = resolveHomePresence(item, now)
   const agents = subAgents(item)
-  const workerPreview = visibleSubAgents(item)
   const pattern = item.run?.executionPattern
   const liveLead = item.activeExecutions.find(
     (execution) =>
@@ -256,8 +254,25 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
     item.orchestrator.presence?.state === 'live'
       ? item.orchestrator
       : null
+  const runningOrchestrator =
+    item.orchestrator?.status === 'running' ||
+    item.orchestrator?.status === 'queued'
+      ? item.orchestrator
+      : null
+  const runningExecution = item.activeExecutions.find(
+    (execution) => execution.status === 'running'
+  )
+  const queuedExecution = item.activeExecutions.find(
+    (execution) => execution.status === 'queued'
+  )
   const leadAgent =
-    pattern === 'orchestrated' ? (liveOrchestrator ?? liveLead) : liveLead
+    pattern === 'orchestrated'
+      ? (liveOrchestrator ??
+        runningOrchestrator ??
+        liveLead ??
+        runningExecution ??
+        queuedExecution)
+      : (liveLead ?? runningExecution ?? queuedExecution)
   const topologyLabel = executionTopologyLabel(item, now)
   const lastActivity = item.presence?.lastActivityAt ?? item.latestActivity.at
   return (
@@ -279,14 +294,36 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
               {item.phase ? (
                 <>
                   <span className="text-muted-foreground text-xs">·</span>
-                  <span
+                  <Link
+                    href={`/phases/${item.phase.id}`}
                     className="min-w-0 truncate text-xs font-medium"
                     title={item.phase.name}
                   >
                     {item.phase.name}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <span className="text-muted-foreground text-xs">·</span>
+                  <span className="text-muted-foreground text-xs">
+                    No Phase
                   </span>
                 </>
-              ) : null}
+              )}
+              <span className="text-muted-foreground text-xs">·</span>
+              {item.cycle ? (
+                <Link
+                  href={`/cycles/${item.cycle.id}`}
+                  className="min-w-0 truncate text-xs underline underline-offset-4"
+                  title={item.cycle.name}
+                >
+                  {item.cycle.name}
+                </Link>
+              ) : (
+                <span className="min-w-0 truncate text-xs">
+                  No cycle assigned
+                </span>
+              )}
               <span className="text-muted-foreground text-xs">·</span>
               <span className="text-xs font-semibold">
                 {item.issue.identifier}
@@ -331,13 +368,15 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                 </span>
               ) : null}
             </span>
-            {pattern !== 'direct' && workerPreview.agents.length ? (
+            {pattern !== 'direct' && agents.length ? (
               <span
                 aria-label="Subagents running"
                 className="text-muted-foreground mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
               >
-                <span className="font-medium">Subagents:</span>
-                {workerPreview.agents.map((agent) => {
+                <span className="font-medium">
+                  Subagents ({agents.length}):
+                </span>
+                {agents.map((agent) => {
                   const attribution = resolveExecutionAttribution(agent)
                   const isLive =
                     agent.status === 'running' &&
@@ -357,9 +396,6 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                     </span>
                   )
                 })}
-                {workerPreview.remaining ? (
-                  <span>+{workerPreview.remaining} more</span>
-                ) : null}
               </span>
             ) : null}
             <ProgressMini item={item} />
@@ -483,19 +519,15 @@ function LiveNow({
   const liveItems = items.filter(
     (item) => resolveHomePresence(item, now) === 'live'
   )
-  const sorted = useMemo(
-    () => sortHomeActiveWork(liveItems, now),
-    [liveItems, now]
-  )
-  const runCount = new Set(
-    liveItems.flatMap((item) => (item.run ? [item.run.id] : []))
+  const sorted = sortHomeActiveWork(items, now)
+  const activeRunCount = new Set(
+    items.flatMap((item) => (item.run ? [item.run.id] : []))
   ).size
   const agentCount = liveItems.reduce(
     (count, item) => count + activeAgentCount(item, now),
     0
   )
-  const interval =
-    liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const interval = items.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
     <section
@@ -503,10 +535,11 @@ function LiveNow({
       className={sectionClass('order-1 lg:col-span-8 lg:row-span-2')}
     >
       <SectionHeading
-        title="Live now"
+        title="Live & active work"
+        href={canViewDelivery ? '/delivery' : undefined}
         detail={
           canViewDelivery
-            ? `${agentCount} ${agentCount === 1 ? 'agent' : 'agents'} · ${runCount}${result.data?.has_more ? '+' : ''} ${runCount === 1 ? 'run' : 'runs'}`
+            ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
             : undefined
         }
       />
@@ -528,7 +561,7 @@ function LiveNow({
         </p>
       ) : sorted.length === 0 && !result.error ? (
         <p className="text-muted-foreground py-2 text-sm">
-          No agents executing right now.
+          No active Runs or agents right now.
         </p>
       ) : (
         <ul className="divide-border/60 divide-y">
@@ -807,7 +840,7 @@ export function HomeDashboard({
       pending = true
       controller = new AbortController()
       try {
-        const next = await deliveryClient.active(100, controller.signal, true)
+        const next = await deliveryClient.active(100, controller.signal, false)
         if (disposed) return
         if (next.error) setRefreshFailed(true)
         else {

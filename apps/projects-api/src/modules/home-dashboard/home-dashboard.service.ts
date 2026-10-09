@@ -51,7 +51,7 @@ export async function retrieveHomeDashboard(
     }),
     listProjects(organizationId, { limit: PROJECT_LIMIT }),
     query.includeDelivery
-      ? listActiveWork(organizationId, { limit: ACTIVE_LIMIT, liveOnly: true })
+      ? listActiveWork(organizationId, { limit: ACTIVE_LIMIT })
       : Promise.resolve({
           data: { items: [], hasMore: false, totalCount: 0 },
           error: null,
@@ -74,7 +74,8 @@ export async function retrieveHomeDashboard(
   if (outcomesResult.error) return { data: null, error: outcomesResult.error }
 
   const now = Math.floor(Date.now() / 1000)
-  const liveNow = activeResult.data.items
+  const activeWork = activeResult.data.items
+  const liveNow = activeWork.filter((work) => work.presence?.state === 'live')
   const activeRuns = new Set(
     liveNow.flatMap((work) => (work.run ? [work.run.id] : []))
   )
@@ -145,7 +146,9 @@ export async function retrieveHomeDashboard(
         activeExecutions: activeExecutions.size,
         dueSoon,
       },
-      liveNow,
+      // Keep stale nonterminal Runs visible so the workspace can show their
+      // last known agent and explicitly label their presence as stale.
+      liveNow: activeWork,
       liveNowHasMore: activeResult.data.hasMore,
       myIssues: mineResult.data.items.map((issue) => ({
         id: issue.id,

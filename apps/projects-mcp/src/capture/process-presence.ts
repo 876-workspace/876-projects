@@ -5,7 +5,6 @@ import type {
   HarnessSession,
   ImplementationRun,
   Issue,
-  RequestOptions,
   Result,
 } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -13,6 +12,13 @@ import type { Config } from '../config'
 
 const PRESENCE_INTERVAL_MS = 20_000
 const REQUEST_TIMEOUT_MS = 5_000
+const PRIVATE_PROJECTS_ENV_KEYS = [
+  'API_876_SECRET_KEY',
+  'API_INTERNAL_KEY',
+  'INTERNAL_API_KEY',
+  'PROJECTS_CAPTURE_TOKEN',
+  'PROJECTS_INTERNAL_KEY',
+] as const
 
 type SessionResource = Pick<
   ProjectsOperatorClient['delivery']['sessions'],
@@ -260,6 +266,12 @@ type SignalSource = {
   off(signal: NodeJS.Signals, listener: () => void): unknown
 }
 
+function childEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const childEnv = { ...env }
+  for (const key of PRIVATE_PROJECTS_ENV_KEYS) delete childEnv[key]
+  return childEnv
+}
+
 const CHILD_SIGNALS: NodeJS.Signals[] = [
   'SIGINT',
   'SIGTERM',
@@ -293,7 +305,11 @@ export async function runChildCommand(
   const spawnChild = dependencies.spawnChild ?? spawn
   let child: ChildLike
   try {
-    child = spawnChild(command, args, { stdio: 'inherit', shell: false, env })
+    child = spawnChild(command, args, {
+      stdio: 'inherit',
+      shell: false,
+      env: childEnvironment(env),
+    })
   } catch {
     safeWarning(warn, 'command')
     return 127

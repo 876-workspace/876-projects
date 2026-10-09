@@ -140,6 +140,30 @@ beforeEach(() => {
 
 describe('Home dashboard projection', () => {
   it('composes bounded reads and returns only summary-sized Home data', async () => {
+    const staleWork = {
+      ...work,
+      issue: { ...work.issue, id: 'iss_stale', identifier: 'PROJ-2' },
+      run: { ...work.run!, id: 'run_stale', number: 2 },
+      presence: {
+        state: 'stale' as const,
+        lastActivityAt: 1,
+        ageSeconds: 600,
+        expiresAt: null,
+      },
+      activeExecutions: work.activeExecutions.map((execution) => ({
+        ...execution,
+        id: 'execution_stale',
+        modelProviderKey: null,
+        presence: {
+          state: 'stale' as const,
+          lastActivityAt: 1,
+          ageSeconds: 600,
+          expiresAt: null,
+        },
+      })),
+    }
+    mocks.listActiveWork.mockResolvedValue(listResult([work, staleWork]))
+
     const result = await retrieveHomeDashboard('org_1', {
       assigneeUserId: 'user_1',
       includeDelivery: true,
@@ -163,6 +187,7 @@ describe('Home dashboard projection', () => {
           modelProviderKey: null,
         })),
       },
+      staleWork,
     ])
     expect(result.data).not.toHaveProperty('attention')
     expect(JSON.stringify(result.data)).not.toContain('bodyMarkdown')
@@ -174,7 +199,6 @@ describe('Home dashboard projection', () => {
     })
     expect(mocks.listActiveWork).toHaveBeenCalledWith('org_1', {
       limit: 100,
-      liveOnly: true,
     })
     expect(mocks.listExecutionReports).toHaveBeenCalledWith('org_1', {
       status: 'final',

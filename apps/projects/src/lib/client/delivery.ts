@@ -18,13 +18,18 @@ export const deliveryClient = {
       body: JSON.stringify({ isEnabled }),
     })
   },
-  active(limit: number, signal?: AbortSignal, liveOnly = false) {
-    return request<ActiveDeliveryWorkList>(
-      `/api/delivery/active?limit=${limit}${liveOnly ? '&liveOnly=true' : ''}`,
-      {
-        signal,
-      }
-    )
+  active(
+    limit: number,
+    signal?: AbortSignal,
+    liveOnly = false,
+    startingAfter?: string
+  ) {
+    const search = new URLSearchParams({ limit: String(limit) })
+    if (liveOnly) search.set('liveOnly', 'true')
+    if (startingAfter) search.set('starting_after', startingAfter)
+    return request<ActiveDeliveryWorkList>(`/api/delivery/active?${search}`, {
+      signal,
+    })
   },
   activeScopes(limit = 25, signal?: AbortSignal) {
     return request<ActiveDeliveryScopeList>(
@@ -66,8 +71,7 @@ export const deliveryClient = {
     if (filters.failedOnly) search.set('failedOnly', '1')
     if (filters.from !== undefined) search.set('from', String(filters.from))
     if (filters.to !== undefined) search.set('to', String(filters.to))
-    if (filters.limit !== undefined)
-      search.set('limit', String(filters.limit))
+    if (filters.limit !== undefined) search.set('limit', String(filters.limit))
     const suffix = search.size > 0 ? `?${search}` : ''
     return request<AgentTraceEventsResponse>(
       `/api/delivery/runs/${encodeURIComponent(runId)}/traces/${encodeURIComponent(traceId)}/events${suffix}`,
