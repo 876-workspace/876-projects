@@ -53,6 +53,7 @@ export const ENTITY_PREFIXES = {
   discussionPost: 'dpt_',
   discussionPostEdit: 'dpe_',
   wikiPage: 'wpg_',
+  wikiPageAssociation: 'wpga_',
   wikiRevision: 'wrv_',
   clientGrant: 'cgt_',
   attachmentLink: 'att_',

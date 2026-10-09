@@ -23,6 +23,7 @@ import {
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
 import { writeIssuePlan } from './wiki.plan.repository.js'
+import { planWebUrl } from '@876/projects/contracts'
 import type {
   CreateImplementationPlanInput,
   ImplementationPlan,
@@ -78,6 +79,7 @@ export async function writeImplementationPlan(
   return {
     data: {
       object: 'projects.implementation-plan',
+      webUrl: planWebUrl(page.projectId, page.id, process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL),
       id: page.id,
       tenantId: page.tenantId,
       projectId: page.projectId,
@@ -229,7 +231,7 @@ async function resolveParent(
   return null
 }
 
-async function validateRevisionAuthor(
+export async function validateRevisionAuthor(
   organizationId: string,
   projectId: string,
   runId: string | null | undefined,
@@ -354,6 +356,13 @@ export async function createPage(
   projectIdOrKey: string,
   body: CreatePageBody
 ): Promise<ServiceResult<SerializedWikiPage>> {
+  if (body.kind === 'plan')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Create planning documents through the Plans API.',
+      }),
+    }
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -491,6 +500,18 @@ export async function updatePage(
   )
   if (resolution.error) return { data: null, error: resolution.error }
   const page = resolution.page
+
+  if (
+    body.kind !== undefined &&
+    body.kind !== page.kind &&
+    (body.kind === 'plan' || page.kind === 'plan')
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Plan kind is managed by the Plans API.',
+      }),
+    }
 
   if (body.parentPageId !== undefined) {
     const parentError = await resolveParent(

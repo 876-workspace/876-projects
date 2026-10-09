@@ -45,6 +45,7 @@ import { createActivityRouter } from '../modules/collaboration/activity.routes.j
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import { createWikiRouter } from '../modules/wiki/wiki.routes.js'
+import { createPlansRouter } from '../modules/wiki/wiki.plans.routes.js'
 import {
   createAttachmentLinksRouter,
   createClientGrantsRouter,
@@ -54,6 +55,10 @@ import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 
 export function buildRoutes() {
   const router = Router()
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/plans',
+    createPlansRouter()
+  )
   router.use(createGitHubWebhookRouter())
   router.use('/v1/tenants', createTenantsRouter())
   router.use(

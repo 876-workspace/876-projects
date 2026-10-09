@@ -91,12 +91,46 @@ model WikiPage {
   children  WikiPage[]     @relation("WikiPageTree")
   revisions WikiRevision[]
   implementationTasks ImplementationTask[]
+  associations WikiPageAssociation[]
+  planMetadata WikiPlanMetadata?
 
+  @@unique([tenantId, projectId, id])
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
   @@index([tenantId, issueId, kind, implementationPlanStatus])
   @@index([tenantId, projectId, implementationRunId, updatedAt, id], map: "projects_wiki_pages_run_summary_idx")
   @@map("projects_wiki_pages")
+}
+
+model WikiPageAssociation {
+  id String @id
+  tenantId String @map("tenant_id")
+  projectId String @map("project_id")
+  pageId String @map("page_id")
+  targetType String @map("target_type")
+  targetId String @map("target_id")
+  relation String
+  createdByUserId String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt BigInt @map("created_at")
+
+  page WikiPage @relation(fields: [tenantId, projectId, pageId], references: [tenantId, projectId, id], onDelete: Cascade)
+
+  @@unique([pageId, targetType, targetId, relation])
+  @@index([tenantId, projectId, targetType, targetId])
+  @@index([tenantId, pageId])
+  @@map("projects_wiki_page_associations")
+}
+
+model WikiPlanMetadata {
+  pageId String @id @map("page_id")
+  kind String
+  status String @default("draft")
+  summary String?
+
+  page WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@map("projects_wiki_plan_metadata")
 }
 
 model WikiRevision {

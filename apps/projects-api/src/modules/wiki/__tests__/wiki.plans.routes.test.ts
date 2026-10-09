@@ -1,0 +1,117 @@
+import express from 'express'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { errorHandler } from '../../../http/error-handler.js'
+
+const service = vi.hoisted(() => ({
+  list: vi.fn(),
+  create: vi.fn(),
+  retrieve: vi.fn(),
+  update: vi.fn(),
+  linksUpdate: vi.fn(),
+  createWork: vi.fn(),
+}))
+vi.mock('../wiki.plans.service.js', () => service)
+const { createPlansRouter } = await import('../wiki.plans.routes.js')
+const base = '/v1/organizations/org_1/projects/prj_1/plans'
+async function request(
+  method: string,
+  suffix = '',
+  body?: unknown,
+  token = 'scoped-test-token'
+) {
+  const app = express()
+  app.use(express.json())
+  app.use(
+    '/v1/organizations/:organizationId/projects/:projectId/plans',
+    createPlansRouter()
+  )
+  app.use(errorHandler)
+  const server = app.listen(0)
+  await new Promise<void>((resolve) => server.once('listening', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('No port')
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${address.port}${base}${suffix}`,
+      {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          'x-876-service-token': token,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }
+    )
+    return {
+      status: response.status,
+      body: response.headers.get('content-type')?.includes('application/json')
+        ? await response.json()
+        : await response.text(),
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+beforeEach(() => {
+  vi.clearAllMocks()
+  service.list.mockResolvedValue({
+    data: {
+      items: [
+        {
+          object: 'projects.plan',
+          id: 'wpg_1',
+          title: 'Intent',
+          webUrl: 'https://876-projects.vercel.app/projects/prj_1/plans/wpg_1',
+        },
+      ],
+      hasMore: false,
+      totalCount: null,
+    },
+    error: null,
+  })
+})
+describe('Plan API', () => {
+  it('guards reads and writes with service credentials', async () => {
+    expect((await request('GET', '', undefined, 'wrong')).status).toBe(401)
+    expect(
+      (await request('POST', '', { title: 'Intent', body: 'Design' }, 'wrong'))
+        .status
+    ).toBe(401)
+    expect(service.list).not.toHaveBeenCalled()
+    expect(service.create).not.toHaveBeenCalled()
+  })
+  it('parses bounded filters and forwards tenant scope', async () => {
+    const response = await request(
+      'GET',
+      '?limit=2&status=draft&starting_after=wpg_0'
+    )
+    expect(response.status).toBe(200)
+    expect(service.list).toHaveBeenCalledWith('org_1', 'prj_1', {
+      limit: 2,
+      status: 'draft',
+      starting_after: 'wpg_0',
+    })
+    expect(response.body.data).toMatchObject({
+      object: 'list',
+      has_more: false,
+      data: [{ webUrl: expect.stringContaining('/plans/wpg_1') }],
+    })
+    expect(response.body.data.data[0]).not.toHaveProperty('body')
+  })
+  it('rejects oversized list requests before querying', async () => {
+    expect((await request('GET', '?limit=101')).status).toBe(400)
+    expect(service.list).not.toHaveBeenCalled()
+  })
+  it('rejects duplicate links before persistence', async () => {
+    const link = { targetType: 'phase', targetId: 'ms_1', relation: 'plans' }
+    expect(
+      (await request('PUT', '/wpg_1/links', { associations: [link, link] }))
+        .status
+    ).toBe(400)
+    expect(service.linksUpdate).not.toHaveBeenCalled()
+  })
+  it('keeps unmatched paths as 404', async () => {
+    const response = await request('GET', '/wpg_1/unknown', undefined, 'wrong')
+    expect(response.status).toBe(404)
+  })
+})
