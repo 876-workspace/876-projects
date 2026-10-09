@@ -9,7 +9,8 @@ import type {
 export function startDeliveryRun(
   orgId: string,
   runId: string,
-  query: DeliveryRunQuery = {}
+  query: DeliveryRunQuery = {},
+  includeArchives = false
 ): DeliveryRunSources {
   const delivery = projects.delivery
   const run = delivery.runs.retrieve(orgId, runId)
@@ -52,6 +53,19 @@ export function startDeliveryRun(
       limit: 50,
       startingAfter: query.activityCursor,
     }),
+    transcripts: includeArchives
+      ? delivery.agentArtifacts.listTranscriptsForRun(orgId, runId)
+      : Promise.resolve({ data: [], error: null }),
+    traces: includeArchives
+      ? delivery.agentArtifacts.listTracesForRun(orgId, runId)
+      : Promise.resolve({ data: [], error: null }),
+    capturePolicy: includeArchives
+      ? run.then((result) =>
+          result.error
+            ? { data: null, error: result.error }
+            : delivery.policy.retrieve(orgId, result.data.projectId)
+        )
+      : Promise.resolve(null),
   }
   // Observe eager reads immediately. Each section still awaits its original
   // promise and exposes unexpected failures through its render boundary.

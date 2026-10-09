@@ -3,6 +3,7 @@ import type { ImplementationRun, Result } from '@876/projects/contracts'
 
 type Response<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>
 type Delivery = ProjectsServiceClient['delivery']
+type AgentArtifacts = Delivery['agentArtifacts']
 
 export type DeliveryRunQuery = {
   reportCursor?: string
@@ -33,4 +34,9 @@ export type DeliveryRunSources = {
   [Key in Exclude<keyof DeliveryRunDetail, 'run'>]: Promise<
     DeliveryRunDetail[Key]
   >
-} & { run: Promise<Result<ImplementationRun>> }
+} & {
+  run: Promise<Result<ImplementationRun>>
+  transcripts: Promise<Response<AgentArtifacts['listTranscriptsForRun']>>
+  traces: Promise<Response<AgentArtifacts['listTracesForRun']>>
+  capturePolicy: Promise<Response<Delivery['policy']['retrieve']> | null>
+}
