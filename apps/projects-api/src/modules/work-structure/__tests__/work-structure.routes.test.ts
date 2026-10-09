@@ -15,6 +15,7 @@ const {
   taskListsRepo,
   cyclesRepo,
   automation,
+  milestonePlanning,
 } = vi.hoisted(() => ({
   layoutsRepo: {
     listLayouts: vi.fn(),
@@ -78,6 +79,17 @@ const {
     transaction: vi.fn(),
   },
   automation: { appendOutboxEvent: vi.fn() },
+  milestonePlanning: {
+    retrieveMilestonePlanning: vi.fn(),
+    createMilestoneSection: vi.fn(),
+    updateMilestoneSection: vi.fn(),
+    deleteMilestoneSection: vi.fn(),
+    createMilestoneCriterion: vi.fn(),
+    updateMilestoneCriterion: vi.fn(),
+    deleteMilestoneCriterion: vi.fn(),
+    createMilestoneDependency: vi.fn(),
+    deleteMilestoneDependency: vi.fn(),
+  },
   tenants: { resolveTenant: vi.fn(), setPresetKey: vi.fn() },
   projects: { resolveProject: vi.fn() },
   issues: { resolveIssue: vi.fn() },
@@ -139,6 +151,7 @@ vi.mock('../milestone-details.repository.js', () => milestoneDetailsRepo)
 vi.mock('../milestone-list.repository.js', () => milestoneListRepo)
 vi.mock('../task-lists.repository.js', () => taskListsRepo)
 vi.mock('../cycles.repository.js', () => cyclesRepo)
+vi.mock('../milestone-planning.service.js', () => milestonePlanning)
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -264,6 +277,21 @@ beforeEach(() => {
   vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   tenants.setPresetKey.mockResolvedValue(undefined)
+  milestonePlanning.retrieveMilestonePlanning.mockResolvedValue({
+    data: {
+      object: 'projects.milestone-planning',
+      milestoneId: 'ms_1',
+      sections: [],
+      exitCriteria: [],
+      dependencies: [],
+      hasMore: { sections: false, exitCriteria: false, dependencies: false },
+    },
+    error: null,
+  })
+  milestonePlanning.createMilestoneSection.mockResolvedValue({
+    data: { object: 'projects.milestone-section', id: 'msec_1' },
+    error: null,
+  })
   projects.resolveProject.mockResolvedValue(project)
   issues.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
   repository.listWorkItemTypes.mockResolvedValue([])
@@ -683,6 +711,44 @@ describe('milestone routes', () => {
 
     expect(status).toBe(200)
     expect(body.data.deleted).toBe(true)
+  })
+})
+
+describe('milestone planning routes', () => {
+  it('returns the bounded planning projection', async () => {
+    const { status, body } = await requestJson(
+      'GET',
+      `${ORG}/milestones/ms_1/planning`
+    )
+
+    expect(status).toBe(200)
+    expect(body.data).toMatchObject({
+      object: 'projects.milestone-planning',
+      milestoneId: 'ms_1',
+      hasMore: { sections: false, exitCriteria: false, dependencies: false },
+    })
+  })
+
+  it('validates structured sections and returns 201 on creation', async () => {
+    const invalid = await requestJson(
+      'POST',
+      `${ORG}/milestones/ms_1/sections`,
+      { title: 'Missing key and body' }
+    )
+    expect(invalid.status).toBe(400)
+
+    const created = await requestJson(
+      'POST',
+      `${ORG}/milestones/ms_1/sections`,
+      { key: 'outcome', title: 'Outcome', bodyMarkdown: 'Ship V1' }
+    )
+    expect(created.status).toBe(201)
+    expect(created.body.data.object).toBe('projects.milestone-section')
+    expect(milestonePlanning.createMilestoneSection).toHaveBeenCalledWith(
+      'org_1',
+      'ms_1',
+      { key: 'outcome', title: 'Outcome', bodyMarkdown: 'Ship V1' }
+    )
   })
 })
 

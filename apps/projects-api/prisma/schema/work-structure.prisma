@@ -72,11 +72,71 @@ model Milestone {
   customFieldValues MilestoneCustomFieldValue[]
   taskLists TaskList[]
   budgets Budget[]
+  sections                MilestoneSection[]
+  acceptanceCriteria      MilestoneAcceptanceCriterion[]
+  predecessorDependencies MilestoneDependency[]          @relation("MilestoneDependencyPredecessor")
+  successorDependencies   MilestoneDependency[]          @relation("MilestoneDependencySuccessor")
 
   @@unique([projectId, key])
   @@index([tenantId, status])
   @@index([tenantId, ownerUserId])
   @@map("projects_milestones")
+}
+
+model MilestoneSection {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  milestoneId  String @map("milestone_id")
+  key          String
+  title        String
+  bodyMarkdown String @map("body_markdown")
+  position     Int    @default(0)
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@unique([milestoneId, key])
+  @@index([tenantId, milestoneId, position])
+  @@map("projects_milestone_sections")
+}
+
+model MilestoneAcceptanceCriterion {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  milestoneId           String  @map("milestone_id")
+  description           String
+  position              Int     @default(0)
+  status                String  @default("pending")
+  verifiedAt            BigInt? @map("verified_at")
+  verifiedByUserId      String? @map("verified_by_user_id")
+  verifiedByExecutionId String? @map("verified_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  milestone Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, milestoneId, position])
+  @@map("projects_milestone_acceptance_criteria")
+}
+
+model MilestoneDependency {
+  id                     String @id
+  tenantId               String @map("tenant_id")
+  predecessorMilestoneId String @map("predecessor_milestone_id")
+  successorMilestoneId   String @map("successor_milestone_id")
+  createdAt              BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  predecessor Milestone @relation("MilestoneDependencyPredecessor", fields: [predecessorMilestoneId], references: [id], onDelete: Cascade)
+  successor   Milestone @relation("MilestoneDependencySuccessor", fields: [successorMilestoneId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, predecessorMilestoneId, successorMilestoneId], map: "projects_milestone_dep_tenant_pre_succ_key")
+  @@index([tenantId, predecessorMilestoneId], map: "projects_milestone_dep_tenant_pre_idx")
+  @@index([tenantId, successorMilestoneId], map: "projects_milestone_dep_tenant_succ_idx")
+  @@map("projects_milestone_dependencies")
 }
 
 model MilestoneComment {

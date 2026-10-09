@@ -240,6 +240,26 @@ export const PROJECTS_ERRORS = {
     message: 'Another milestone in this project already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/milestone-section-not-found': {
+    message: 'The Project Phase section could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-section-key-taken': {
+    message: 'This Project Phase already has a section with that key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-criterion-not-found': {
+    message: 'The Project Phase exit criterion could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-dependency-not-found': {
+    message: 'The Project Phase dependency could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/milestone-dependency-exists': {
+    message: 'This Project Phase dependency already exists.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/task-list-not-found': {
     message: 'The task list could not be found.',
     httpStatus: 404 as HttpStatusCode,

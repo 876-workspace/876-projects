@@ -14,6 +14,105 @@ export const milestoneDetailSchema = milestoneSchema.extend({
 export type MilestoneDetail = z.infer<typeof milestoneDetailSchema>
 export const milestoneDetailListSchema = createListSchema(milestoneDetailSchema)
 
+export const milestoneSectionSchema = z.strictObject({
+  object: z.literal('projects.milestone-section'),
+  id: z.string(),
+  tenantId: z.string(),
+  milestoneId: z.string(),
+  key: z.string(),
+  title: z.string(),
+  bodyMarkdown: z.string(),
+  position: z.number().int(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type MilestoneSection = z.infer<typeof milestoneSectionSchema>
+
+export const milestoneAcceptanceCriterionSchema = z.strictObject({
+  object: z.literal('projects.milestone-acceptance-criterion'),
+  id: z.string(),
+  tenantId: z.string(),
+  milestoneId: z.string(),
+  description: z.string(),
+  position: z.number().int(),
+  status: z.enum(['pending', 'passed', 'failed', 'waived']),
+  verifiedAt: z.number().nullable(),
+  verifiedByUserId: z.string().nullable(),
+  verifiedByExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type MilestoneAcceptanceCriterion = z.infer<
+  typeof milestoneAcceptanceCriterionSchema
+>
+
+export const milestoneDependencySchema = z.strictObject({
+  object: z.literal('projects.milestone-dependency'),
+  id: z.string(),
+  tenantId: z.string(),
+  predecessorMilestoneId: z.string(),
+  successorMilestoneId: z.string(),
+  createdAt: z.number(),
+})
+export type MilestoneDependency = z.infer<typeof milestoneDependencySchema>
+
+export const createMilestoneSectionInputSchema = z.strictObject({
+  key: z.string().min(1),
+  title: z.string().min(1),
+  bodyMarkdown: z.string(),
+  position: z.number().int().optional(),
+})
+export type CreateMilestoneSectionInput = z.infer<
+  typeof createMilestoneSectionInputSchema
+>
+export const updateMilestoneSectionInputSchema = z
+  .strictObject({
+    title: z.string().min(1).optional(),
+    bodyMarkdown: z.string().optional(),
+    position: z.number().int().min(0).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0)
+export type UpdateMilestoneSectionInput = z.infer<
+  typeof updateMilestoneSectionInputSchema
+>
+
+export const createMilestoneAcceptanceCriterionInputSchema = z.strictObject({
+  description: z.string().min(1),
+  position: z.number().int().optional(),
+})
+export type CreateMilestoneAcceptanceCriterionInput = z.infer<
+  typeof createMilestoneAcceptanceCriterionInputSchema
+>
+export const updateMilestoneAcceptanceCriterionInputSchema = z.strictObject({
+  description: z.string().min(1).optional(),
+  position: z.number().int().optional(),
+  status: z.enum(['pending', 'passed', 'failed', 'waived']).optional(),
+})
+export type UpdateMilestoneAcceptanceCriterionInput = z.infer<
+  typeof updateMilestoneAcceptanceCriterionInputSchema
+>
+
+export const createMilestoneDependencyInputSchema = z.strictObject({
+  predecessorMilestoneId: z.string().min(1),
+})
+export type CreateMilestoneDependencyInput = z.infer<
+  typeof createMilestoneDependencyInputSchema
+>
+
+export const milestonePlanningSchema = z.strictObject({
+  object: z.literal('projects.milestone-planning'),
+  milestoneId: z.string(),
+  sections: z.array(milestoneSectionSchema),
+  exitCriteria: z.array(milestoneAcceptanceCriterionSchema),
+  dependencies: z.array(milestoneDependencySchema),
+  hasMore: z.strictObject({
+    sections: z.boolean(),
+    exitCriteria: z.boolean(),
+    dependencies: z.boolean(),
+  }),
+})
+export type MilestonePlanning = z.infer<typeof milestonePlanningSchema>
+
 export const milestoneSummarySchema = z.object({
   object: z.literal('projects.milestone-summary'),
   milestoneId: z.string(),
@@ -33,7 +132,9 @@ export const milestoneCommentSchema = z.object({
   updatedAt: z.number(),
 })
 export type MilestoneComment = z.infer<typeof milestoneCommentSchema>
-export const milestoneCommentListSchema = createListSchema(milestoneCommentSchema)
+export const milestoneCommentListSchema = createListSchema(
+  milestoneCommentSchema
+)
 
 export const milestoneEventSchema = z.object({
   object: z.literal('projects.milestone-event'),
