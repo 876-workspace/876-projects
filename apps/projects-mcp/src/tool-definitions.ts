@@ -1,6 +1,7 @@
 import { registerGitHubTools } from './github-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerPhaseWriteTools } from './phase-tools'
+import { registerDevelopmentWorkTools } from './development-work-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -320,6 +321,7 @@ export function registerProjectTools(
   registerGitHubTools(server, client, config)
   registerPlanningTools(server, client, config)
   registerPhaseWriteTools(server, client, config)
+  registerDevelopmentWorkTools(server, client, config)
 
   // 1. workspace_get
   server.registerTool(
@@ -484,7 +486,7 @@ export function registerProjectTools(
     'issue_create',
     {
       description:
-        'Create a new issue using the organization’s configured work structure. Omit status to use the tenant default workflow state; omit typeKey to use the project default work item type and then tenant default. Use workflow_states_list and work_item_types_list before supplying explicit keys.',
+        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Epic, or Subtask role. Omit it only when intentionally accepting the Project default. Use work_item_types_list and workflow_states_list to resolve configured values.',
       inputSchema: issueCreateSchema,
       outputSchema: issueCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -886,7 +888,7 @@ export function registerProjectTools(
     'wiki_page_create',
     {
       description:
-        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and implementationRunId when relevant. Use implementation_plan_upsert for the canonical implementation plan. Supply authorExecutionId for AI revision authorship; the API verifies tenant, project and run.',
+        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and implementationRunId when relevant. Use implementation_plan_upsert for the canonical implementation plan. Supply authorExecutionId for agent authorship; the API verifies tenant, project and run. Human authorship comes from authenticated web context and cannot be supplied through MCP.',
       inputSchema: wikiPageCreateSchema,
       outputSchema: wikiPageGetOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -908,7 +910,7 @@ export function registerProjectTools(
     'wiki_page_update',
     {
       description:
-        'Write a new Wiki revision with human or execution authorship. Historical revisions remain unchanged.',
+        'Write a new Wiki revision with validated agent-execution authorship when supplied. Human authorship comes from authenticated web context and cannot be supplied through MCP. Historical revisions remain unchanged.',
       inputSchema: wikiPageUpdateSchema,
       outputSchema: wikiPageGetOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1018,7 +1020,7 @@ export function registerProjectTools(
     'development_session_start',
     {
       description:
-        'Start or resume a harness-neutral development session and return only its stable Projects ID, harness, and status. Pass trusted user, project, repository, and harness-native session IDs when available. Requires the projects:write scope.',
+        'Start or resume a harness-neutral development session and return only its stable Projects ID, harness, and status. Pass compact workIntent and trackingWarnings from development_work_prepare as structured fields; the server stores them in session metadata. Pass trusted project, repository, and harness-native session IDs when available. Never copy the user prompt or private reasoning. Requires the projects:write scope.',
       inputSchema: developmentSessionStartSchema,
       outputSchema: developmentSessionStartOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1152,7 +1154,7 @@ export function registerProjectTools(
     'development_context',
     {
       description:
-        'Read a compact development snapshot: Issue/Run identity, bounded Project Phase and current Implementation Step summaries, plan, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
+        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Project Phase and all run-local Implementation Steps, plan, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
       inputSchema: developmentContextCompactSchema,
       outputSchema: developmentContextCompactOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1222,7 +1224,7 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development policy. Transcript and trace settings control human-only archival outside model context and remain off unless the user explicitly enables them. Archived bodies are not readable through MCP. Requires the projects:write scope.',
+        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Transcript and trace settings control human-only archival outside model context and remain off unless the user explicitly enables them. Archived bodies are not readable through MCP. Requires the projects:write scope.',
       inputSchema: developmentPolicyUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

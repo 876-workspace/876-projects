@@ -35,6 +35,7 @@ function serializePolicy(row: {
   transcriptRetentionDays: number | null
   traceRetentionDays: number | null
   captureToolPayloads: boolean
+  workItemRoles: unknown
   createdAt: bigint
   updatedAt: bigint
 }): DevelopmentTrackingPolicy {

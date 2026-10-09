@@ -5,6 +5,7 @@ import {
   executionReportStatusSchema,
   executionPatternSchema,
   runOutcomeSchema,
+  workItemRolesSchema,
 } from '@876/projects/contracts'
 import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
@@ -421,6 +422,7 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     traceRetentionDays: z.number().int().min(1).max(3650).nullable().optional(),
     captureToolPayloads: z.literal(false).optional(),
+    workItemRoles: workItemRolesSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one development tracking policy field is required.',

@@ -1997,10 +1997,21 @@ export async function handleDevelopmentSessionStart(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = developmentSessionStartSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const { workIntent, trackingWarnings, ...sessionInput } = parsed.data
+  const metadata = { ...(sessionInput.metadata ?? {}) }
+  delete metadata.workIntent
+  delete metadata.trackingWarnings
+  if (workIntent) metadata.workIntent = workIntent
+  if (trackingWarnings) metadata.trackingWarnings = trackingWarnings
+  const hasWorkMetadata =
+    workIntent !== undefined || trackingWarnings !== undefined
   const result = await client.delivery.sessions.createOrResume(
     config.organizationId,
     {
-      ...parsed.data,
+      ...sessionInput,
+      ...(sessionInput.metadata !== undefined || hasWorkMetadata
+        ? { metadata }
+        : {}),
       userId: config.defaultUserId ?? null,
     }
   )
@@ -2198,11 +2209,19 @@ export async function handleDevelopmentContextCompact(
   const lines = [
     `${context.issue.identifier}: ${context.issue.title}`,
     `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
+    ...(context.workIntent
+      ? [
+          `Work intent: ${context.workIntent.shape} — ${context.workIntent.summary}`,
+        ]
+      : []),
     ...(context.projectPhase
       ? [
           `Project Phase: ${context.projectPhase.key} — ${context.projectPhase.name}`,
         ]
       : []),
+    ...(context.trackingWarnings ?? []).map(
+      (item) => `Tracking warning [${item.code}]: ${item.message}`
+    ),
     ...(currentStep
       ? [
           `Implementation Step: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,

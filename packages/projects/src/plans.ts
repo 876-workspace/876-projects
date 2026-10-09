@@ -1,11 +1,15 @@
 import { z } from 'zod'
 import { createListSchema } from './list-schema'
-import { wikiPageSchema, wikiRevisionSchema } from './types'
+import {
+  issuePrioritySchema,
+  wikiPageSchema,
+  wikiRevisionSchema,
+} from './types'
 
 export const planKindSchema = z.enum([
   'exploration',
   'project',
-  'phase',
+  'phase-plan',
   'implementation',
 ])
 export const planStatusSchema = z.enum([
@@ -96,7 +100,14 @@ export const planUpdateSchema = z
     { message: 'Provide a plan change.' }
   )
 export const plansQuerySchema = z.strictObject({
-  phaseId: z.string().trim().min(1).optional().describe('Optional existing Project Phase ID; filter linked plans before pagination.'),
+  phaseId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Optional existing Project Phase ID; filter linked plans before pagination.'
+    ),
   status: planStatusSchema
     .optional()
     .describe('Optional lifecycle filter; never an execution approval gate.'),
@@ -155,6 +166,17 @@ export const planningCapabilities = {
   maxInteractiveArtifactBytes: 0,
   planUrlsSupported: true,
   richComments: false,
+  associationTargets: {
+    readable: [
+      'project',
+      'phase',
+      'issue',
+      'run',
+      'capture',
+      'software-entity',
+    ],
+    writable: ['project', 'phase', 'issue', 'run', 'capture'],
+  },
 } as const
 export type DocumentLink = z.infer<typeof documentLinkSchema>
 export type CreatePlanInput = z.input<typeof planCreateSchema>
@@ -165,12 +187,28 @@ export type PlanSummary = z.infer<typeof planSummarySchema>
 export const planWorkSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('create-issues'),
-    titles: z.array(z.string().trim().min(1).max(300)).min(1).max(20),
+    items: z
+      .array(
+        z.strictObject({
+          title: z.string().trim().min(1).max(300),
+          typeKey: z.string().trim().min(1).optional(),
+          description: z.string().trim().nullable().optional(),
+          priority: issuePrioritySchema.optional(),
+        })
+      )
+      .min(1)
+      .max(20),
+    phaseId: z.string().trim().min(1).nullable().optional(),
+    parentIssueId: z.string().trim().min(1).nullable().optional(),
   }),
   z.strictObject({
     action: z.literal('create-phase'),
     key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1).max(100),
+    description: z.string().trim().nullable().optional(),
+    startDate: z.number().int().nullable().optional(),
+    targetDate: z.number().int().nullable().optional(),
+    ownerUserId: z.string().trim().min(1).nullable().optional(),
   }),
   z.strictObject({
     action: z.literal('implementation-plan'),

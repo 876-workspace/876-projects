@@ -274,7 +274,7 @@ export async function createWork(
   if (current.error) return current
   if (
     current.data.associations.length +
-      (body.action === 'create-issues' ? body.titles.length : 1) >
+      (body.action === 'create-issues' ? body.items.length : 1) >
     100
   )
     return {
@@ -332,7 +332,10 @@ export async function createWork(
         projectId: plan.projectId,
         key: body.key,
         name: body.name,
-        description: plan.summary,
+        description: body.description ?? plan.summary,
+        startDate: body.startDate,
+        targetDate: body.targetDate,
+        ownerUserId: body.ownerUserId,
         actorUserId: authorUserId,
       }
     )
@@ -348,12 +351,76 @@ export async function createWork(
       authorUserId
     )
   }
+
+  const linkedPhaseIds = plan.associations
+    .filter((link) => link.targetType === 'phase' && link.relation === 'plans')
+    .map((link) => link.targetId)
+  let milestoneId = body.phaseId
+  if (milestoneId === undefined) {
+    if (linkedPhaseIds.length > 1)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description:
+            'Choose one linked Project Phase or explicitly select No Phase before creating Issues from this Plan.',
+        }),
+      }
+    milestoneId = linkedPhaseIds[0] ?? null
+  }
+  if (milestoneId) {
+    const milestones = await workStructure.listMilestones(
+      organizationId,
+      plan.projectId
+    )
+    if (milestones.error) return milestones
+    if (!milestones.data.some((phase) => phase.id === milestoneId))
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description:
+            'The selected Project Phase must belong to this Project.',
+        }),
+      }
+  }
+
+  let parentIssueId = body.parentIssueId ?? null
+  if (parentIssueId) {
+    const parent = await issues.retrieve(organizationId, parentIssueId)
+    if (parent.error) return parent
+    if (parent.data.projectId !== plan.projectId)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'The parent Issue must belong to this Project.',
+        }),
+      }
+    parentIssueId = parent.data.id
+  }
+
   const linkedIssueIds: string[] = []
-  for (const title of body.titles) {
+  for (const item of body.items) {
+    const existingLink = current.data.associations.find(
+      (link) =>
+        link.targetType === 'issue' &&
+        link.relation === 'plans' &&
+        link.title === item.title
+    )
+    if (existingLink) {
+      linkedIssueIds.push(existingLink.targetId)
+      continue
+    }
     const issue = await issues.create(organizationId, {
       projectId: plan.projectId,
-      title,
-      description: `Plan: ${plan.webUrl}\n\n${plan.summary ?? ''}`,
+      title: item.title,
+      description: `Plan: ${plan.webUrl}${
+        (item.description ?? plan.summary)
+          ? `\n\n${item.description ?? plan.summary}`
+          : ''
+      }`,
+      typeKey: item.typeKey,
+      priority: item.priority,
+      milestoneId,
+      parentIssueId,
       creatorUserId: authorUserId,
     })
     if (issue.error) {
@@ -362,7 +429,7 @@ export async function createWork(
         data: null,
         error: {
           ...issue.error,
-          description: `Created and linked ${linkedIssueIds.length} of ${body.titles.length} Issues (${linkedIssueIds.join(', ')}). Failed on "${title}": ${issue.error.description ?? issue.error.message} Retry only the remaining titles to avoid duplication.`,
+          description: `Created or reused ${linkedIssueIds.length} of ${body.items.length} Issues (${linkedIssueIds.join(', ')}). Failed on "${item.title}": ${issue.error.description ?? issue.error.message} Retry the same batch; Issues already linked to this Plan will be reused to avoid duplication.`,
         },
       }
     }
@@ -382,7 +449,7 @@ export async function createWork(
         data: null,
         error: {
           ...next.error,
-          description: `${next.error.description ?? next.error.message} Created Issue ${issue.data.id} ("${title}") was not linked, and ${linkedIssueIds.length} earlier Issue(s) remain linked${linkedIssueIds.length > 0 ? ` (${linkedIssueIds.join(', ')})` : ''}. Relink ${issue.data.id} before retrying remaining titles to avoid duplication.`,
+          description: `${next.error.description ?? next.error.message} Created Issue ${issue.data.id} ("${item.title}") was not linked, and ${linkedIssueIds.length} earlier Issue(s) remain linked${linkedIssueIds.length > 0 ? ` (${linkedIssueIds.join(', ')})` : ''}. Link ${issue.data.id} to this Plan before retrying the batch to avoid duplication.`,
         },
       }
     linkedIssueIds.push(issue.data.id)

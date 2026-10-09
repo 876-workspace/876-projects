@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     listChecksByRun: vi.fn(),
     listCompletionReportsByRun: vi.fn(),
     getCompletionRequirements: vi.fn(),
+    getHarnessSessionMetadata: vi.fn(),
   },
   developmentLinks: { list: vi.fn() },
   implementationTasks: { listRunTasks: vi.fn() },
@@ -77,6 +78,16 @@ beforeEach(() => {
       goalMarkdown: 'Ship the foundation.',
       position: 0,
     },
+    {
+      id: 'impstp_2',
+      key: 'verification',
+      title: 'Verification',
+      descriptionMarkdown: 'SECRET_VERIFICATION_STEP_DESCRIPTION',
+      kind: null,
+      status: 'ready',
+      goalMarkdown: 'Verify the live implementation.',
+      position: 1,
+    },
   ])
   mocks.repository.listExecutionsByRun.mockResolvedValue([
     {
@@ -101,6 +112,7 @@ beforeEach(() => {
     taskAttempts: [],
     policy: null,
   })
+  mocks.repository.getHarnessSessionMetadata.mockResolvedValue(null)
   mocks.developmentLinks.list.mockResolvedValue({ data: [], error: null })
   mocks.implementationTasks.listRunTasks.mockResolvedValue({
     data: [
@@ -147,12 +159,22 @@ describe('compact run context', () => {
           key: 'implementation',
           goalMarkdown: 'Ship the foundation.',
         },
+        {
+          id: 'impstp_2',
+          key: 'verification',
+          goalMarkdown: 'Verify the live implementation.',
+        },
       ],
       phases: [
         {
           id: 'impstp_1',
           key: 'implementation',
           goalMarkdown: 'Ship the foundation.',
+        },
+        {
+          id: 'impstp_2',
+          key: 'verification',
+          goalMarkdown: 'Verify the live implementation.',
         },
       ],
       taskCounts: { total: 1, inProgress: 1, completed: 0 },
@@ -163,6 +185,7 @@ describe('compact run context', () => {
     for (const secret of [
       'SECRET_ISSUE_DESCRIPTION',
       'SECRET_STEP_DESCRIPTION',
+      'SECRET_VERIFICATION_STEP_DESCRIPTION',
       'SECRET_TASK_DESCRIPTION',
       'SECRET_PLAN_BODY',
       'SECRET_EXECUTION_REPORT',
@@ -207,6 +230,44 @@ describe('compact run context', () => {
     })
   })
 
+  it('includes only the structured Work Intent and tracking warnings from session metadata', async () => {
+    mocks.repository.getHarnessSessionMetadata.mockResolvedValue({
+      workIntent: {
+        shape: 'feature',
+        summary: 'Make active Runs visible with their workers.',
+        projectId: 'prj_1',
+        phaseId: 'ms_1',
+        issueId: 'iss_1',
+      },
+      trackingWarnings: [
+        {
+          code: 'projects/phase-membership-missing',
+          message: 'The Issue is not assigned to its intended Phase.',
+        },
+      ],
+      prompt: 'Do not copy this user prompt into context.',
+    })
+
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.data?.workIntent).toEqual({
+      shape: 'feature',
+      summary: 'Make active Runs visible with their workers.',
+      projectId: 'prj_1',
+      phaseId: 'ms_1',
+      issueId: 'iss_1',
+    })
+    expect(result.data?.trackingWarnings).toEqual([
+      {
+        code: 'projects/phase-membership-missing',
+        message: 'The Issue is not assigned to its intended Phase.',
+      },
+    ])
+    expect(JSON.stringify(result.data)).not.toContain(
+      'Do not copy this user prompt'
+    )
+  })
+
   it('serializes under half the bytes of a representative full-context response', async () => {
     const compact = await getCompactRunContext('org_1', 'imprun_1')
     if (compact.error !== null) throw new Error('Expected compact context.')
@@ -245,7 +306,7 @@ describe('compact run context', () => {
       kind: 'implementation',
       webUrl: expect.stringContaining('/plans/'),
     })
-    expect(compactBytes).toBeLessThan(1600)
+    expect(compactBytes).toBeLessThan(1800)
     process.stdout.write(
       JSON.stringify({
         benchmark: 'compact-implementation-context',

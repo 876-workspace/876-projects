@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   },
   associations: { readAssociations: vi.fn(), replaceAssociations: vi.fn() },
   issues: { retrieve: vi.fn(), create: vi.fn() },
-  workStructure: { milestoneDetails: { createMilestone: vi.fn() } },
+  workStructure: {
+    listMilestones: vi.fn(),
+    milestoneDetails: { createMilestone: vi.fn() },
+  },
   delivery: { upsertIssuePlan: vi.fn() },
 }))
 
@@ -93,6 +96,10 @@ beforeEach(() => {
   mocks.projects.resolveProject.mockResolvedValue(PROJECT)
   mocks.wiki.validateRevisionAuthor.mockResolvedValue(null)
   mocks.associations.replaceAssociations.mockResolvedValue(null)
+  mocks.workStructure.listMilestones.mockResolvedValue({
+    data: [],
+    error: null,
+  })
 })
 
 describe('Wiki Plans service validation', () => {
@@ -235,7 +242,10 @@ describe('Wiki Plans service validation', () => {
       'org_1',
       'prj_1',
       'wpg_1',
-      { action: 'create-issues', titles: ['First work', 'Second work'] },
+      {
+        action: 'create-issues',
+        items: [{ title: 'First work' }, { title: 'Second work' }],
+      },
       'usr_1'
     )
     expect(result.data).toBeNull()
@@ -254,5 +264,158 @@ describe('Wiki Plans service validation', () => {
     expect(result.error?.description).toContain('iss_10')
     expect(result.error?.description).toContain('Second work')
     expect(result.error?.description?.toLowerCase()).toContain('duplication')
+  })
+
+  it('inherits one linked Phase and carries the selected type and priority to created work', async () => {
+    setupPlanRetrieve('plan')
+    mocks.associations.readAssociations.mockResolvedValue([
+      { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+    ])
+    mocks.repository.associationTitles.mockResolvedValue(new Map())
+    mocks.workStructure.listMilestones.mockResolvedValue({
+      data: [{ id: 'ms_1' }],
+      error: null,
+    })
+    mocks.issues.create.mockResolvedValue({
+      data: { id: 'iss_new' },
+      error: null,
+    })
+
+    await service.createWork(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      {
+        action: 'create-issues',
+        items: [
+          { title: 'Feature child', typeKey: 'feature', priority: 'high' },
+        ],
+      },
+      'usr_1'
+    )
+
+    expect(mocks.issues.create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        typeKey: 'feature',
+        priority: 'high',
+        milestoneId: 'ms_1',
+        parentIssueId: null,
+      })
+    )
+  })
+
+  it('requires an explicit choice when a Plan links multiple Phases', async () => {
+    setupPlanRetrieve('plan')
+    mocks.associations.readAssociations.mockResolvedValue([
+      { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+      { targetType: 'phase', targetId: 'ms_2', relation: 'plans' },
+    ])
+    mocks.repository.associationTitles.mockResolvedValue(new Map())
+
+    const result = await service.createWork(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      { action: 'create-issues', items: [{ title: 'One' }] },
+      'usr_1'
+    )
+
+    expect(result.error?.description).toContain(
+      'Choose one linked Project Phase'
+    )
+    expect(mocks.issues.create).not.toHaveBeenCalled()
+  })
+
+  it('allows intentional No Phase and applies the selected parent Issue', async () => {
+    setupPlanRetrieve('plan')
+    mocks.issues.retrieve.mockResolvedValue({
+      data: { id: 'iss_parent', projectId: PROJECT.id },
+      error: null,
+    })
+    mocks.issues.create.mockResolvedValue({
+      data: { id: 'iss_child' },
+      error: null,
+    })
+
+    await service.createWork(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      {
+        action: 'create-issues',
+        phaseId: null,
+        parentIssueId: 'iss_parent',
+        items: [{ title: 'Child' }],
+      },
+      'usr_1'
+    )
+
+    expect(mocks.issues.create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        milestoneId: null,
+        parentIssueId: 'iss_parent',
+      })
+    )
+  })
+
+  it('rejects a parent Issue from another Project', async () => {
+    setupPlanRetrieve('plan')
+    mocks.issues.retrieve.mockResolvedValue({
+      data: { id: 'iss_foreign', projectId: 'prj_other' },
+      error: null,
+    })
+
+    const result = await service.createWork(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      {
+        action: 'create-issues',
+        parentIssueId: 'iss_foreign',
+        items: [{ title: 'Child' }],
+      },
+      'usr_1'
+    )
+
+    expect(result.error?.description).toContain('parent Issue must belong')
+    expect(mocks.issues.create).not.toHaveBeenCalled()
+  })
+
+  it('preserves supplied Phase outcome fields when creating a Phase from a Plan', async () => {
+    setupPlanRetrieve('plan')
+    mocks.workStructure.milestoneDetails.createMilestone.mockResolvedValue({
+      data: { id: 'ms_new' },
+      error: null,
+    })
+
+    await service.createWork(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      {
+        action: 'create-phase',
+        key: 'planning-v2',
+        name: 'Planning V2',
+        description: 'Deliver the next planning outcome.',
+        startDate: 1788000000,
+        targetDate: 1789000000,
+        ownerUserId: 'usr_owner',
+      },
+      'usr_1'
+    )
+
+    expect(
+      mocks.workStructure.milestoneDetails.createMilestone
+    ).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        description: 'Deliver the next planning outcome.',
+        startDate: 1788000000,
+        targetDate: 1789000000,
+        ownerUserId: 'usr_owner',
+      })
+    )
   })
 })

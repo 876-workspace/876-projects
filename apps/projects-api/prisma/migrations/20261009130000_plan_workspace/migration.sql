@@ -25,7 +25,7 @@ CREATE INDEX "projects_wiki_page_associations_tenant_id_page_id_idx"
 
 CREATE TABLE "projects_wiki_plan_metadata" (
   "page_id" TEXT PRIMARY KEY,
-  "kind" TEXT NOT NULL CHECK ("kind" IN ('exploration','project','phase')),
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('exploration','project','phase-plan')),
   "status" TEXT NOT NULL DEFAULT 'draft' CHECK ("status" IN ('draft','active','superseded','completed')),
   "summary" TEXT,
   CONSTRAINT "projects_wiki_plan_metadata_page_id_fkey" FOREIGN KEY ("page_id")

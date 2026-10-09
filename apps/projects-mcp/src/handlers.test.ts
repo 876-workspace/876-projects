@@ -73,6 +73,46 @@ describe('handlers', () => {
     }
   )
 
+  it('persists validated work intent and warnings in session metadata', async () => {
+    const create = vi
+      .spyOn(client.delivery.sessions, 'createOrResume')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/invalid-request', message: 'Test response' },
+      })
+    const workIntent = {
+      shape: 'feature' as const,
+      summary: 'Add Plan Workspace filters.',
+      projectId: 'prj_console',
+      issueId: 'iss_123',
+    }
+    const trackingWarnings = [
+      {
+        code: 'projects/feature-defaulted-to-task',
+        message: 'The selected Issue is a Task.',
+      },
+    ]
+
+    await handleDevelopmentSessionStart(client, config, {
+      projectId: 'prj_console',
+      harnessKey: 'codex-cli',
+      metadata: {
+        source: 'test',
+        workIntent: { shape: 'bug', summary: 'untrusted metadata value' },
+        trackingWarnings: [{ code: 'untrusted', message: 'untrusted' }],
+      },
+      workIntent,
+      trackingWarnings,
+    })
+
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({
+        metadata: { source: 'test', workIntent, trackingWarnings },
+      })
+    )
+  })
+
   it('issues_list forwards tenant-configured workflow-state keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
       data: {

@@ -34,7 +34,10 @@ import {
   workflowStateKeySchema,
   workflowStateSchema,
   workItemTypeSchema,
+  workItemRolesSchema,
   wikiPageSummaryListSchema,
+  trackingWarningSchema,
+  workIntentSchema,
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
@@ -1085,68 +1088,56 @@ export const wikiPageGetSchema = z
   })
   .strict()
 
-export const wikiPageCreateSchema = z
-  .strictObject({
-    projectId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('Project ID owning this Wiki page.'),
-    title: z.string().trim().min(1).max(300).describe('Document title.'),
-    body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100000)
-      .describe('Document Markdown body.'),
-    slug: z
-      .string()
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-      .max(200)
-      .optional()
-      .describe('Unique document slug; generated from title when omitted.'),
-    parentPageId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Parent Wiki page ID.'),
-    issueId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Issue ID associated with this document.'),
-    implementationRunId: z
-      .string()
-      .min(1)
-      .nullable()
-      .optional()
-      .describe('Canonical Delivery run ID associated with this document.'),
-    kind: wikiPageKindSchema
-      .nullable()
-      .optional()
-      .describe('Canonical Wiki document kind.'),
-    authorExecutionId: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .describe(
-        'Execution that authored this revision; validated against tenant and run.'
-      ),
-    authorUserId: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .describe(
-        'Human author user ID; mutually exclusive with execution author.'
-      ),
-  })
-  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
-    message: 'Choose one revision author.',
-  })
+export const wikiPageCreateSchema = z.strictObject({
+  projectId: z
+    .string()
+    .trim()
+    .min(1)
+    .describe('Project ID owning this Wiki page.'),
+  title: z.string().trim().min(1).max(300).describe('Document title.'),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100000)
+    .describe('Document Markdown body.'),
+  slug: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .max(200)
+    .optional()
+    .describe('Unique document slug; generated from title when omitted.'),
+  parentPageId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Parent Wiki page ID.'),
+  issueId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Issue ID associated with this document.'),
+  implementationRunId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Canonical Delivery run ID associated with this document.'),
+  kind: wikiPageKindSchema
+    .nullable()
+    .optional()
+    .describe('Canonical Wiki document kind.'),
+  authorExecutionId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Execution that authored this revision; validated against tenant and run.'
+    ),
+})
 export const wikiPagesListSchema = z.strictObject({
   projectId: z
     .string()
@@ -1212,20 +1203,9 @@ export const wikiPageUpdateSchema = z
       .describe(
         'Execution that authored this revision; validated against tenant and run.'
       ),
-    authorUserId: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .describe(
-        'Human author user ID; mutually exclusive with execution author.'
-      ),
   })
   .refine((body) => !!body.title || !!body.body, {
     message: 'Provide document content.',
-  })
-  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
-    message: 'Choose one revision author.',
   })
 
 export const timeEntryCreateSchema = z
@@ -2203,6 +2183,11 @@ export const developmentPolicyUpdateSchema = z
       .nullable()
       .optional()
       .describe('Days to retain trace bytes; null means no automatic expiry.'),
+    workItemRoles: workItemRolesSchema
+      .optional()
+      .describe(
+        'Map semantic roles (bug, task, feature, epic, subtask) to configured WorkItemType keys.'
+      ),
   })
   .strict()
 export const harnessSessionsCreateSchema = z
@@ -2298,7 +2283,22 @@ export const harnessSessionsCreateSchema = z
     startedAt: timestampSchema.describe('Session start time.'),
   })
   .strict()
-export const developmentSessionStartSchema = harnessSessionsCreateSchema
+export const developmentSessionStartSchema = harnessSessionsCreateSchema.extend(
+  {
+    workIntent: workIntentSchema
+      .optional()
+      .describe(
+        'Compact work classification returned by development_work_prepare.'
+      ),
+    trackingWarnings: z
+      .array(trackingWarningSchema)
+      .max(50)
+      .optional()
+      .describe(
+        'Non-blocking Projects tracking warnings from work preparation.'
+      ),
+  }
+)
 export const harnessSessionsGetSchema = z
   .object({
     session: deliveryRunRef('The harness session ID.'),

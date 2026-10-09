@@ -122,6 +122,7 @@ export {
   acceptanceCriterionListSchema,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
+  workItemRolesSchema,
   agentArtifactCaptureStatusSchema,
   agentArtifactRedactionStatusSchema,
   agentTranscriptScopeSchema,
@@ -431,6 +432,7 @@ export type {
   UpdateAcceptanceCriterionInput,
   DeliveryModuleState,
   DevelopmentTrackingPolicy,
+  WorkItemRoles,
   UpdateDevelopmentTrackingPolicyInput,
   AgentTranscriptMetadata,
   AgentTraceArtifactMetadata,
@@ -735,3 +737,4 @@ export type {
 } from './types'
 export * from './layout-rules'
 export * from './plans'
+export * from './work-intake'

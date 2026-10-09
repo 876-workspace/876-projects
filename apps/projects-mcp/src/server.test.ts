@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 118 tools', async () => {
+  it('builds server with instructions and registers all 119 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(118)
+    expect(toolsRes.tools.length).toBe(119)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -58,6 +58,7 @@ describe('server', () => {
         'development_context',
         'development_policy_get',
         'development_policy_update',
+        'development_work_prepare',
         'development_session_start',
         'github_issue_get',
         'github_issue_link',
@@ -339,8 +340,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(118)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(118)
+    expect(toolsRes.tools.length).toBe(119)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(119)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -402,6 +403,11 @@ describe('server', () => {
       'high',
       'urgent',
     ])
+    expect(issueCreate?.description).toContain('configured WorkItemTypes')
+
+    const workPrepare = toolMap.get('development_work_prepare')
+    expect(workPrepare?.annotations?.readOnlyHint).toBe(false)
+    expect(workPrepare?.description).toContain('never creates a Run')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)

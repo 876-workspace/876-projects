@@ -29,6 +29,22 @@ const write = {
   idempotentHint: false,
   openWorldHint: false,
 }
+const { authorUserId: _createAuthorUserId, ...planMcpCreateFields } =
+  planCreateSchema.shape
+const { authorUserId: _updateAuthorUserId, ...planMcpUpdateFields } =
+  planUpdateSchema.shape
+void _createAuthorUserId
+void _updateAuthorUserId
+const planMcpCreateSchema = z.strictObject(planMcpCreateFields)
+const planMcpUpdateSchema = z
+  .strictObject(planMcpUpdateFields)
+  .refine(
+    (value) =>
+      ['title', 'body', 'kind', 'status', 'summary'].some(
+        (key) => key in value
+      ),
+    { message: 'Provide a plan change.' }
+  )
 
 export function registerPlanningTools(
   server: McpServer,
@@ -80,6 +96,10 @@ export function registerPlanningTools(
         maxInteractiveArtifactBytes: z.number(),
         planUrlsSupported: z.boolean(),
         richComments: z.boolean(),
+        associationTargets: z.object({
+          readable: z.array(z.string()),
+          writable: z.array(z.string()),
+        }),
       }),
       annotations: read,
     },
@@ -143,7 +163,7 @@ export function registerPlanningTools(
         'Create a draft planning document over Wiki without creating Issues or starting a Run. Use implementation_plan_upsert for canonical Issue plans.',
       inputSchema: z.strictObject({
         projectId: project,
-        input: planCreateSchema.describe(
+        input: planMcpCreateSchema.describe(
           'Plan content, lifecycle and verified associations.'
         ),
       }),
@@ -171,7 +191,7 @@ export function registerPlanningTools(
       description:
         'Revise a generic Plan with human or AgentExecution authorship. No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
       inputSchema: item.extend({
-        input: planUpdateSchema.describe(
+        input: planMcpUpdateSchema.describe(
           'Changed content or lifecycle fields and revision author.'
         ),
       }),

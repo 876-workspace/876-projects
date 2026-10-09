@@ -4113,6 +4113,15 @@ export const deliveryModuleStateSchema = z.object({
 })
 export type DeliveryModuleState = z.infer<typeof deliveryModuleStateSchema>
 
+export const workItemRolesSchema = z.strictObject({
+  bug: z.string().trim().min(1).optional(),
+  task: z.string().trim().min(1).optional(),
+  feature: z.string().trim().min(1).optional(),
+  epic: z.string().trim().min(1).optional(),
+  subtask: z.string().trim().min(1).optional(),
+})
+export type WorkItemRoles = z.infer<typeof workItemRolesSchema>
+
 export const developmentTrackingPolicySchema = z.object({
   object: z.literal('projects.development-tracking-policy'),
   id: z.string(),
@@ -4143,6 +4152,7 @@ export const developmentTrackingPolicySchema = z.object({
   transcriptRetentionDays: z.number().int().nonnegative().nullable(),
   traceRetentionDays: z.number().int().nonnegative().nullable(),
   captureToolPayloads: z.boolean(),
+  workItemRoles: workItemRolesSchema.default({}),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -4164,6 +4174,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'captureSubagents'
   | 'transcriptRetentionDays'
   | 'traceRetentionDays'
+  | 'workItemRoles'
 >
 
 export type UpdateDevelopmentTrackingPolicyInput = Partial<

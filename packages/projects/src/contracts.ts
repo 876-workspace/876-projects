@@ -116,6 +116,7 @@ export {
   acceptanceCriterionListSchema,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
+  workItemRolesSchema,
   agentArtifactCaptureStatusSchema,
   agentArtifactRedactionStatusSchema,
   agentTranscriptScopeSchema,
@@ -614,6 +615,7 @@ export type {
   UpdateAcceptanceCriterionInput,
   DeliveryModuleState,
   DevelopmentTrackingPolicy,
+  WorkItemRoles,
   UpdateDevelopmentTrackingPolicyInput,
   AgentTranscriptMetadata,
   AgentTraceArtifactMetadata,
@@ -657,3 +659,4 @@ export type {
   WikiRevision,
 } from './types'
 export * from './plans'
+export * from './work-intake'

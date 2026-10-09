@@ -27,6 +27,17 @@ export async function getModuleState(
   return row as OrganizationModuleRow | null
 }
 
+export async function getHarnessSessionMetadata(
+  tenantId: string,
+  sessionId: string
+): Promise<unknown> {
+  const row = await prisma.harnessSession.findFirst({
+    where: { id: sessionId, tenantId },
+    select: { metadata: true },
+  })
+  return row?.metadata ?? null
+}
+
 export async function saveModuleState(params: {
   id: string
   tenantId: string
