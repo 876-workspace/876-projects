@@ -6,7 +6,8 @@
   "type": "module",
   "bin": {
     "876-projects-mcp": "./dist/index.js",
-    "876-projects-capture": "./dist/capture-cli.js"
+    "876-projects-capture": "./dist/capture-cli.js",
+    "876-projects-presence": "./dist/presence-cli.js"
   },
   "scripts": {
     "dev": "tsx -C react-server --env-file-if-exists=.env src/index.ts",

@@ -1,0 +1,355 @@
+import { spawn } from 'node:child_process'
+import type {
+  AgentExecution,
+  CreateHarnessSessionInput,
+  HarnessSession,
+  ImplementationRun,
+  Issue,
+  RequestOptions,
+  Result,
+} from '@876/projects'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import type { Config } from '../config'
+
+const PRESENCE_INTERVAL_MS = 20_000
+const REQUEST_TIMEOUT_MS = 5_000
+
+type SessionResource = Pick<
+  ProjectsOperatorClient['delivery']['sessions'],
+  'retrieve' | 'createOrResume'
+>
+type ExecutionResource = Pick<
+  ProjectsOperatorClient['delivery']['executions'],
+  'retrieve'
+>
+type RunResource = Pick<ProjectsOperatorClient['delivery']['runs'], 'retrieve'>
+type IssueResource = Pick<ProjectsOperatorClient['issues'], 'retrieve'>
+
+export type ProcessPresenceClient = {
+  delivery: {
+    sessions: SessionResource
+    executions: ExecutionResource
+    runs: RunResource
+  }
+  issues: IssueResource
+}
+
+type PresenceEnvironment = Record<string, string | undefined>
+type WarningCode = 'config' | 'identity' | 'lookup' | 'refresh' | 'command'
+
+function safeWarning(warn: (message: string) => void, code: WarningCode) {
+  warn(`[876 Projects presence] ${code}; command continues.`)
+}
+
+function requestSignal(lifetime: AbortSignal) {
+  return AbortSignal.any([lifetime, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+}
+
+function readId(env: PresenceEnvironment, key: string) {
+  const value = env[key]?.trim()
+  return value ? value : null
+}
+
+async function readOwnedActiveSession(
+  client: ProcessPresenceClient,
+  config: Config,
+  env: PresenceEnvironment,
+  lifetime: AbortSignal,
+  warn: (message: string) => void
+): Promise<HarnessSession | null> {
+  const sessionId = readId(env, 'PROJECTS_HARNESS_SESSION_ID')
+  const executionId = readId(env, 'PROJECTS_EXECUTION_ID')
+  if (!sessionId || !executionId) {
+    safeWarning(warn, 'identity')
+    return null
+  }
+
+  let sessionResult: Result<HarnessSession>
+  let executionResult: Result<AgentExecution>
+  try {
+    const signal = requestSignal(lifetime)
+    ;[sessionResult, executionResult] = await Promise.all([
+      client.delivery.sessions.retrieve(config.organizationId, sessionId, {
+        signal,
+      }),
+      client.delivery.executions.retrieve(config.organizationId, executionId, {
+        signal,
+      }),
+    ])
+  } catch {
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
+    return null
+  }
+  if (sessionResult.error || executionResult.error) {
+    safeWarning(warn, 'lookup')
+    return null
+  }
+
+  const session = sessionResult.data
+  const execution = executionResult.data
+  if (
+    session.id !== sessionId ||
+    session.status !== 'active' ||
+    !session.sourceRef?.trim() ||
+    !session.projectId ||
+    execution.id !== executionId ||
+    execution.status !== 'running' ||
+    execution.harnessSessionId !== session.id ||
+    (readId(env, 'PROJECTS_RUN_ID') !== null &&
+      execution.runId !== readId(env, 'PROJECTS_RUN_ID'))
+  ) {
+    safeWarning(warn, 'identity')
+    return null
+  }
+
+  let runResult: Result<ImplementationRun>
+  try {
+    runResult = await client.delivery.runs.retrieve(
+      config.organizationId,
+      execution.runId,
+      { signal: requestSignal(lifetime) }
+    )
+  } catch {
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
+    return null
+  }
+  if (runResult.error) {
+    safeWarning(warn, 'lookup')
+    return null
+  }
+  const run = runResult.data
+  const expectedProjectId = readId(env, 'PROJECTS_PROJECT_ID')
+  if (
+    run.id !== execution.runId ||
+    run.projectId !== session.projectId ||
+    (expectedProjectId !== null && run.projectId !== expectedProjectId)
+  ) {
+    safeWarning(warn, 'identity')
+    return null
+  }
+
+  let issueResult: Result<Issue>
+  try {
+    issueResult = await client.issues.retrieve(
+      config.organizationId,
+      run.issueId,
+      { signal: requestSignal(lifetime) }
+    )
+  } catch {
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
+    return null
+  }
+  if (issueResult.error) {
+    safeWarning(warn, 'lookup')
+    return null
+  }
+  if (
+    issueResult.data.id !== run.issueId ||
+    issueResult.data.projectId !== run.projectId
+  ) {
+    safeWarning(warn, 'identity')
+    return null
+  }
+  return session
+}
+
+function existingSessionInput(
+  session: HarnessSession
+): CreateHarnessSessionInput {
+  return {
+    projectId: session.projectId,
+    repositoryId: session.repositoryId,
+    userId: session.userId,
+    harnessKey: session.harnessKey,
+    harnessVersion: session.harnessVersion,
+    clientName: session.clientName,
+    clientVersion: session.clientVersion,
+    externalSessionId: session.externalSessionId,
+    sourceRef: session.sourceRef,
+    parentSessionId: session.parentSessionId,
+    startedAt: session.startedAt,
+  }
+}
+
+/**
+ * Keep only a validated, pre-existing harness session fresh while this process
+ * owns a child command. Validation and refresh calls are bounded, serialized,
+ * and stopped when the child exits.
+ */
+export function startProcessPresence(
+  client: ProcessPresenceClient,
+  config: Config,
+  env: PresenceEnvironment,
+  lifetime: AbortSignal,
+  warn: (message: string) => void = (message) =>
+    process.stderr.write(`${message}\n`)
+): () => void {
+  let stopped = false
+  let refreshing = false
+  let warnedRefresh = false
+  let interval: ReturnType<typeof setInterval> | undefined
+
+  const stop = () => {
+    stopped = true
+    if (interval) clearInterval(interval)
+    interval = undefined
+  }
+
+  const warnRefreshOnce = () => {
+    if (warnedRefresh) return
+    warnedRefresh = true
+    safeWarning(warn, 'refresh')
+  }
+
+  const initialize = async () => {
+    const session = await readOwnedActiveSession(
+      client,
+      config,
+      env,
+      lifetime,
+      warn
+    )
+    if (!session || stopped || lifetime.aborted) return
+
+    const refresh = async () => {
+      if (stopped || lifetime.aborted || refreshing) return
+      refreshing = true
+      try {
+        const result = await client.delivery.sessions.createOrResume(
+          config.organizationId,
+          existingSessionInput(session),
+          { signal: requestSignal(lifetime) }
+        )
+        if (result.error || result.data.id !== session.id) {
+          warnRefreshOnce()
+          if (result.data && result.data.id !== session.id) stop()
+        }
+      } catch {
+        if (!lifetime.aborted) warnRefreshOnce()
+      } finally {
+        refreshing = false
+      }
+    }
+
+    await refresh()
+    if (!stopped && !lifetime.aborted)
+      interval = setInterval(() => void refresh(), PRESENCE_INTERVAL_MS)
+  }
+
+  void initialize().catch(() => {
+    if (!stopped && !lifetime.aborted) safeWarning(warn, 'lookup')
+  })
+  return stop
+}
+
+type ChildLike = {
+  once(event: 'error', listener: (error: Error) => void): unknown
+  once(
+    event: 'close',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void
+  ): unknown
+  kill(signal?: NodeJS.Signals): boolean
+}
+type SpawnChild = (
+  command: string,
+  args: string[],
+  options: { stdio: 'inherit'; shell: false; env: NodeJS.ProcessEnv }
+) => ChildLike
+type SignalSource = {
+  on(signal: NodeJS.Signals, listener: () => void): unknown
+  off(signal: NodeJS.Signals, listener: () => void): unknown
+}
+
+const CHILD_SIGNALS: NodeJS.Signals[] = [
+  'SIGINT',
+  'SIGTERM',
+  'SIGHUP',
+  'SIGQUIT',
+]
+const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
+  SIGHUP: 129,
+  SIGINT: 130,
+  SIGQUIT: 131,
+  SIGTERM: 143,
+}
+
+/** Spawn without a shell and forward wrapper signals to the owned child. */
+export async function runChildCommand(
+  command: string,
+  args: string[],
+  dependencies: {
+    client?: ProcessPresenceClient
+    config?: Config
+    env?: NodeJS.ProcessEnv
+    warn?: (message: string) => void
+    spawnChild?: SpawnChild
+    signals?: SignalSource
+    presenceStarter?: typeof startProcessPresence
+  } = {}
+): Promise<number> {
+  const env = dependencies.env ?? process.env
+  const warn =
+    dependencies.warn ?? ((message) => process.stderr.write(`${message}\n`))
+  const spawnChild = dependencies.spawnChild ?? spawn
+  let child: ChildLike
+  try {
+    child = spawnChild(command, args, { stdio: 'inherit', shell: false, env })
+  } catch {
+    safeWarning(warn, 'command')
+    return 127
+  }
+
+  const lifetime = new AbortController()
+  let stopPresence: () => void = () => {}
+  if (dependencies.client && dependencies.config) {
+    const starter = dependencies.presenceStarter ?? startProcessPresence
+    stopPresence = starter(
+      dependencies.client,
+      dependencies.config,
+      env,
+      lifetime.signal,
+      warn
+    )
+  }
+
+  const signalSource = dependencies.signals ?? process
+  let receivedSignal: NodeJS.Signals | null = null
+  const forwarders = new Map<NodeJS.Signals, () => void>()
+  for (const signal of CHILD_SIGNALS) {
+    const forward = () => {
+      receivedSignal = signal
+      child.kill(signal)
+    }
+    forwarders.set(signal, forward)
+    signalSource.on(signal, forward)
+  }
+
+  const exitCode = await new Promise<number>((resolve) => {
+    let settled = false
+    const finish = (code: number) => {
+      if (settled) return
+      settled = true
+      resolve(code)
+    }
+    child.once('error', () => {
+      safeWarning(warn, 'command')
+      finish(127)
+    })
+    child.once(
+      'close',
+      (code: number | null, signal: NodeJS.Signals | null) => {
+        finish(
+          code ??
+            (signal ? SIGNAL_EXIT_CODES[signal] : undefined) ??
+            (receivedSignal ? SIGNAL_EXIT_CODES[receivedSignal] : undefined) ??
+            1
+        )
+      }
+    )
+  })
+
+  for (const [signal, forward] of forwarders) signalSource.off(signal, forward)
+  lifetime.abort()
+  stopPresence()
+  return exitCode
+}
