@@ -2163,6 +2163,46 @@ export const developmentPolicyUpdateSchema = z
       .enum(['manual', 'link-if-known', 'auto-create-on-first-use'])
       .optional()
       .describe('How repositories are linked or created for development.'),
+    transcriptCapture: z
+      .enum(['off', 'metadata-only', 'redacted'])
+      .optional()
+      .describe(
+        'Human archive policy. Keep off unless the user explicitly enables capture.'
+      ),
+    traceCapture: z
+      .enum(['off', 'lifecycle', 'tool-metadata'])
+      .optional()
+      .describe(
+        'Human observability archive policy. Tool payload bodies are not captured.'
+      ),
+    captureMainAgent: z
+      .boolean()
+      .optional()
+      .describe('Whether transcript/trace capture includes the main session.'),
+    captureSubagents: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether transcript/trace capture includes sub-agent sessions.'
+      ),
+    transcriptRetentionDays: z
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .nullable()
+      .optional()
+      .describe(
+        'Days to retain transcript bytes; null means no automatic expiry.'
+      ),
+    traceRetentionDays: z
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .nullable()
+      .optional()
+      .describe('Days to retain trace bytes; null means no automatic expiry.'),
   })
   .strict()
 export const harnessSessionsCreateSchema = z

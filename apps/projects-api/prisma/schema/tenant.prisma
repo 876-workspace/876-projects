@@ -87,6 +87,8 @@ model Tenant {
   implementationTasks           ImplementationTask[]
   developmentTrackingPolicies   ProjectDevelopmentPolicy[]
   agentTranscripts              AgentTranscript[]
+  agentTranscriptSegments       AgentTranscriptSegment[]
+  agentTraceArtifacts           AgentTraceArtifact[]
   implementationTaskAttempts    ImplementationTaskAttempt[]
   implementationTaskSyncLinks   ImplementationTaskSyncLink[]
   implementationTaskSyncStates  ImplementationTaskSyncState[]

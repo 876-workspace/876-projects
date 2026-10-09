@@ -11,6 +11,12 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   childResultVisibility: 'summary',
   repositoryBootstrapPolicy: 'link-if-known',
   transcriptCapture: 'off',
+  traceCapture: 'off',
+  captureMainAgent: true,
+  captureSubagents: true,
+  transcriptRetentionDays: 30,
+  traceRetentionDays: 30,
+  captureToolPayloads: false,
 } as const
 
 export async function ensurePolicy(params: {

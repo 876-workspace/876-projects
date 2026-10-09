@@ -408,6 +408,19 @@ export const updateDevelopmentPolicyBodySchema = z
     repositoryBootstrapPolicy: z
       .enum(['manual', 'link-if-known', 'auto-create-on-first-use'])
       .optional(),
+    transcriptCapture: z.enum(['off', 'metadata-only', 'redacted']).optional(),
+    traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata']).optional(),
+    captureMainAgent: z.boolean().optional(),
+    captureSubagents: z.boolean().optional(),
+    transcriptRetentionDays: z
+      .number()
+      .int()
+      .min(1)
+      .max(3650)
+      .nullable()
+      .optional(),
+    traceRetentionDays: z.number().int().min(1).max(3650).nullable().optional(),
+    captureToolPayloads: z.literal(false).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one development tracking policy field is required.',

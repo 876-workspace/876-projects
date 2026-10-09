@@ -4129,27 +4129,324 @@ export const developmentTrackingPolicySchema = z.object({
     'link-if-known',
     'auto-create-on-first-use',
   ]),
-  transcriptCapture: z.literal('off'),
+  transcriptCapture: z.enum([
+    'off',
+    'metadata-only',
+    'redacted',
+    'raw-restricted',
+  ]),
+  traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata', 'full-redacted']),
+  captureMainAgent: z.boolean(),
+  captureSubagents: z.boolean(),
+  transcriptRetentionDays: z.number().int().nonnegative().nullable(),
+  traceRetentionDays: z.number().int().nonnegative().nullable(),
+  captureToolPayloads: z.boolean(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 export type DevelopmentTrackingPolicy = z.infer<
   typeof developmentTrackingPolicySchema
 >
-export type UpdateDevelopmentTrackingPolicyInput = Partial<
-  Pick<
-    DevelopmentTrackingPolicy,
-    | 'trackingMode'
-    | 'planPolicy'
-    | 'nativeTaskSync'
-    | 'briefPolicy'
-    | 'reportPolicy'
-    | 'verificationPolicy'
-    | 'docsImpactPolicy'
-    | 'childResultVisibility'
-    | 'repositoryBootstrapPolicy'
-  >
+type MutableDevelopmentTrackingPolicyFields = Pick<
+  DevelopmentTrackingPolicy,
+  | 'trackingMode'
+  | 'planPolicy'
+  | 'nativeTaskSync'
+  | 'briefPolicy'
+  | 'reportPolicy'
+  | 'verificationPolicy'
+  | 'docsImpactPolicy'
+  | 'childResultVisibility'
+  | 'repositoryBootstrapPolicy'
+  | 'captureMainAgent'
+  | 'captureSubagents'
+  | 'transcriptRetentionDays'
+  | 'traceRetentionDays'
 >
+
+export type UpdateDevelopmentTrackingPolicyInput = Partial<
+  MutableDevelopmentTrackingPolicyFields & {
+    transcriptCapture: 'off' | 'metadata-only' | 'redacted'
+    traceCapture: 'off' | 'lifecycle' | 'tool-metadata'
+    captureToolPayloads: false
+  }
+>
+
+export const agentArtifactCaptureStatusSchema = z.enum([
+  'pending',
+  'uploading',
+  'captured',
+  'failed',
+  'incomplete',
+  'expired',
+])
+
+export const agentArtifactRedactionStatusSchema = z.enum([
+  'pending',
+  'redacted',
+  'skipped',
+])
+
+export const agentTranscriptScopeSchema = z.enum([
+  'session',
+  'execution',
+  'subagent',
+])
+
+/** Metadata for human archive views. It deliberately has no Storage file ID. */
+export const agentTranscriptMetadataSchema = z.object({
+  object: z.literal('projects.agent-transcript'),
+  id: z.string(),
+  harnessSessionId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  runId: z.string().nullable(),
+  chunkIndex: z.number().int().nonnegative(),
+  scope: agentTranscriptScopeSchema,
+  sourceAgentId: z.string().nullable(),
+  sourceSessionRef: z.string().nullable(),
+  harnessKey: z.string().nullable(),
+  harnessVersion: z.string().nullable(),
+  modelKey: z.string().nullable(),
+  format: z.string(),
+  mimeType: z.string().nullable(),
+  sourceFormatVersion: z.string().nullable(),
+  encoding: z.string(),
+  messageCount: z.number().int().nonnegative(),
+  byteSize: z.number().int().nonnegative(),
+  capturePolicy: z.enum(['metadata-only', 'redacted', 'raw-restricted']),
+  captureStatus: agentArtifactCaptureStatusSchema,
+  redactionStatus: agentArtifactRedactionStatusSchema,
+  startedAt: z.number().nullable(),
+  endedAt: z.number().nullable(),
+  capturedAt: z.number().nullable(),
+  failureCode: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AgentTranscriptMetadata = z.infer<
+  typeof agentTranscriptMetadataSchema
+>
+
+export const agentTraceArtifactMetadataSchema = z.object({
+  object: z.literal('projects.agent-trace-artifact'),
+  id: z.string(),
+  harnessSessionId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  runId: z.string().nullable(),
+  chunkIndex: z.number().int().nonnegative(),
+  harnessKey: z.string().nullable(),
+  harnessVersion: z.string().nullable(),
+  modelKey: z.string().nullable(),
+  format: z.literal('ndjson'),
+  encoding: z.string(),
+  eventCount: z.number().int().nonnegative(),
+  byteSize: z.number().int().nonnegative(),
+  capturePolicy: z.enum(['lifecycle', 'tool-metadata', 'full-redacted']),
+  captureStatus: agentArtifactCaptureStatusSchema,
+  redactionStatus: agentArtifactRedactionStatusSchema,
+  startedAt: z.number().nullable(),
+  endedAt: z.number().nullable(),
+  capturedAt: z.number().nullable(),
+  failureCode: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AgentTraceArtifactMetadata = z.infer<
+  typeof agentTraceArtifactMetadataSchema
+>
+export const agentTranscriptMetadataListSchema = z.array(
+  agentTranscriptMetadataSchema
+)
+export const agentTraceArtifactMetadataListSchema = z.array(
+  agentTraceArtifactMetadataSchema
+)
+
+export const agentTranscriptSearchResultSchema = z.object({
+  messageIndex: z.number().int().positive(),
+  timestamp: z.number().nullable(),
+  speaker: z.string().nullable(),
+  excerpt: z.string().min(1).max(300),
+})
+export const agentTranscriptSearchResponseSchema = z.object({
+  object: z.literal('projects.agent-transcript-search'),
+  transcriptId: z.string(),
+  query: z.string(),
+  results: z.array(agentTranscriptSearchResultSchema).max(20),
+})
+export type AgentTranscriptSearchResponse = z.infer<
+  typeof agentTranscriptSearchResponseSchema
+>
+
+export const agentTraceEventSummarySchema = z.object({
+  at: z.number().int().nonnegative(),
+  harness: z.string(),
+  nativeAgentId: z.string().nullable(),
+  event: z.enum([
+    'session.start',
+    'session.end',
+    'turn.stop',
+    'tool.start',
+    'tool.finish',
+    'tool.failure',
+    'subagent.start',
+    'subagent.stop',
+    'compact.start',
+    'compact.finish',
+  ]),
+  tool: z
+    .object({
+      name: z.string(),
+      durationMs: z.number().nonnegative().optional(),
+      success: z.boolean().optional(),
+    })
+    .optional(),
+})
+export const agentTraceEventsResponseSchema = z.object({
+  object: z.literal('projects.agent-trace-events'),
+  traceId: z.string(),
+  events: z.array(agentTraceEventSummarySchema).max(100),
+})
+export type AgentTraceEventsResponse = z.infer<
+  typeof agentTraceEventsResponseSchema
+>
+
+export const agentTranscriptSegmentSchema = z.object({
+  object: z.literal('projects.agent-transcript-segment'),
+  id: z.string(),
+  transcriptId: z.string(),
+  runId: z.string(),
+  executionId: z.string().nullable(),
+  startOffset: z.number().int().nonnegative().nullable(),
+  endOffset: z.number().int().nonnegative().nullable(),
+  startedAt: z.number().nullable(),
+  endedAt: z.number().nullable(),
+})
+export type AgentTranscriptSegment = z.infer<
+  typeof agentTranscriptSegmentSchema
+>
+
+export const agentArtifactCaptureInitInputSchema = z.discriminatedUnion(
+  'kind',
+  [
+    z.strictObject({
+      kind: z.literal('transcript'),
+      harnessSessionId: z.string().min(1),
+      runId: z.string().min(1).nullable().optional(),
+      executionId: z.string().min(1).nullable().optional(),
+      sourceAgentId: z.string().min(1).nullable().optional(),
+      sourceSessionRef: z.string().min(1).nullable().optional(),
+      scope: agentTranscriptScopeSchema,
+      idempotencyKey: z.string().min(1).max(300),
+      chunkIndex: z.number().int().nonnegative().optional(),
+      format: z.string().min(1).max(100),
+      mimeType: z.string().min(1).max(150),
+      sourceFormatVersion: z.string().max(100).nullable().optional(),
+      byteSize: z.number().int().nonnegative().max(2_147_483_647),
+      incomplete: z.boolean().optional(),
+      contentSha256: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .nullable()
+        .optional(),
+      messageCount: z.number().int().nonnegative().optional(),
+      startedAt: z.number().int().nonnegative().nullable().optional(),
+      endedAt: z.number().int().nonnegative().nullable().optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('trace'),
+      harnessSessionId: z.string().min(1),
+      runId: z.string().min(1).nullable().optional(),
+      executionId: z.string().min(1).nullable().optional(),
+      sourceAgentId: z.string().min(1).nullable().optional(),
+      sourceSessionRef: z.string().min(1).nullable().optional(),
+      scope: agentTranscriptScopeSchema,
+      idempotencyKey: z.string().min(1).max(300),
+      chunkIndex: z.number().int().nonnegative().optional(),
+      format: z.literal('ndjson'),
+      mimeType: z.string().min(1).max(150),
+      byteSize: z
+        .number()
+        .int()
+        .nonnegative()
+        .max(25 * 1024 * 1024),
+      incomplete: z.boolean().optional(),
+      contentSha256: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .nullable()
+        .optional(),
+      eventCount: z.number().int().nonnegative().optional(),
+      startedAt: z.number().int().nonnegative().nullable().optional(),
+      endedAt: z.number().int().nonnegative().nullable().optional(),
+    }),
+  ]
+)
+export type AgentArtifactCaptureInitInput = z.infer<
+  typeof agentArtifactCaptureInitInputSchema
+>
+
+export const agentArtifactUploadTargetSchema = z.strictObject({
+  sessionId: z.string().min(1),
+  fileId: z.string().min(1),
+  uploadUrl: z.url(),
+  method: z.literal('PUT'),
+  headers: z.record(z.string(), z.string()),
+})
+
+export const agentArtifactCaptureInitResultSchema = z.strictObject({
+  object: z.literal('projects.agent-artifact-capture'),
+  captureId: z.string().nullable(),
+  status: z.enum([
+    'disabled',
+    'metadata-only',
+    'uploading',
+    'captured',
+    'incomplete',
+    'failed',
+  ]),
+  upload: agentArtifactUploadTargetSchema.nullable(),
+})
+export type AgentArtifactCaptureInitResult = z.infer<
+  typeof agentArtifactCaptureInitResultSchema
+>
+
+export const agentArtifactCaptureFinalizeInputSchema = z.strictObject({
+  contentSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  byteSize: z
+    .number()
+    .int()
+    .positive()
+    .max(50 * 1024 * 1024),
+  messageCount: z.number().int().nonnegative().optional(),
+  eventCount: z.number().int().nonnegative().optional(),
+  redactionStatus: agentArtifactRedactionStatusSchema,
+  redactionRulesVersion: z.string().min(1).max(100).optional(),
+  incomplete: z.boolean().optional(),
+})
+export type AgentArtifactCaptureFinalizeInput = z.infer<
+  typeof agentArtifactCaptureFinalizeInputSchema
+>
+export const agentArtifactCaptureFailInputSchema = z.strictObject({
+  failureCode: z.string().regex(/^[a-z0-9-]{1,80}$/),
+})
+export type AgentArtifactCaptureFailInput = z.infer<
+  typeof agentArtifactCaptureFailInputSchema
+>
+export const agentArtifactCaptureFinalizeResultSchema = z.strictObject({
+  captureId: z.string().min(1),
+  status: z.enum(['captured', 'failed', 'incomplete']),
+})
+export type AgentArtifactCaptureFinalizeResult = z.infer<
+  typeof agentArtifactCaptureFinalizeResultSchema
+>
+
+/** Short-lived read capability; the Storage file ID remains server-only. */
+export const agentArtifactReadUrlSchema = z.strictObject({
+  object: z.literal('projects.agent-artifact-read-url'),
+  url: z.url(),
+  expiresAt: z.number().int().positive().nullable(),
+})
+export type AgentArtifactReadUrl = z.infer<typeof agentArtifactReadUrlSchema>
 
 export const implementationContextSchema = z.object({
   object: z.literal('projects.implementation-context'),

@@ -45,7 +45,8 @@ export function validateConfig(
 ): Config {
   const apiUrl = env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
 
-  const secretKey = env.API_876_SECRET_KEY?.trim()
+  const secretKey =
+    env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim()
   if (!secretKey) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
@@ -85,4 +86,22 @@ export function loadConfig(
     }
     throw error
   }
+}
+
+/** Capture hooks use a dedicated, narrowly scoped service key. */
+export function loadCaptureConfig(
+  env: Record<string, string | undefined> = process.env
+): Config {
+  const captureToken = env.PROJECTS_CAPTURE_TOKEN?.trim()
+  if (!captureToken)
+    throw new ConfigError(
+      'PROJECTS_CAPTURE_TOKEN',
+      'Missing required capture credential.'
+    )
+  if (!env.PROJECTS_PROJECT_ID?.trim())
+    throw new ConfigError(
+      'PROJECTS_PROJECT_ID',
+      'Missing required capture Project.'
+    )
+  return validateConfig({ ...env, API_876_SECRET_KEY: captureToken })
 }

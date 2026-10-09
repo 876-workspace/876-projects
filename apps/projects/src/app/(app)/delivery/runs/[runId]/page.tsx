@@ -47,6 +47,8 @@ export default async function DeliveryRunPage({
             canAccessModule(access, 'projects') &&
             canAccess(access, 'projects.view')
           }
+          canViewTranscripts={canAccess(access, 'delivery.transcripts')}
+          canDownloadArchives={canAccess(access, 'delivery.download-archives')}
           params={params}
           searchParams={Promise.resolve(query)}
         />

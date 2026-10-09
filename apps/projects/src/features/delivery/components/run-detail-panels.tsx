@@ -24,6 +24,7 @@ export const DELIVERY_RUN_SECTIONS = [
   'Verification',
   'Development',
   'Activity',
+  'Transcripts & traces',
 ] as const
 
 const RUN_SECTION_GROUPS = [
@@ -35,7 +36,11 @@ const RUN_SECTION_GROUPS = [
     label: 'Evidence',
     sections: ['reports', 'verification', 'decisions'],
   },
-  { key: 'more', label: 'More', sections: ['development', 'activity'] },
+  {
+    key: 'more',
+    label: 'More',
+    sections: ['development', 'activity', 'transcripts'],
+  },
 ] as const
 
 /** Server-only result boundary: expected errors remain local to their section. */
@@ -682,37 +687,53 @@ export function RunActivityPanel({
 export function RunTabs({
   runId,
   query,
+  canViewTranscripts = false,
   children,
 }: {
   runId: string
   query: DeliveryRunQuery
+  canViewTranscripts?: boolean
   children: ReactNode
 }) {
-  const activeSection = query.section ?? 'overview'
+  const sectionLabels = DELIVERY_RUN_SECTIONS.filter(
+    (label) => label !== 'Transcripts & traces' || canViewTranscripts
+  )
+  const availableSections = new Set(
+    sectionLabels.map((label) => label.toLowerCase())
+  )
+  const activeSection = availableSections.has(query.section ?? 'overview')
+    ? (query.section ?? 'overview')
+    : 'overview'
+  const sectionGroups = RUN_SECTION_GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter((section) =>
+      availableSections.has(section)
+    ),
+  })).filter((group) => group.sections.length > 0)
   const activeGroup =
-    RUN_SECTION_GROUPS.find((group) =>
+    sectionGroups.find((group) =>
       (group.sections as readonly string[]).includes(activeSection)
-    ) ?? RUN_SECTION_GROUPS[0]
+    ) ?? sectionGroups[0]!
   const sectionHref = (section: string) => pageHref(runId, query, section)
 
   return (
     <Tabs
       key={query.section ?? 'overview'}
       defaultValue={
-        DELIVERY_RUN_SECTIONS.find(
-          (label) => label.toLowerCase() === query.section
-        )?.toLowerCase() ?? 'overview'
+        sectionLabels
+          .find((label) => label.toLowerCase() === query.section)
+          ?.toLowerCase() ?? 'overview'
       }
       className="min-w-0"
     >
       <nav aria-label="Delivery run sections" className="mt-4 min-w-0">
         <div className="grid grid-cols-5 border-b sm:hidden">
-          {RUN_SECTION_GROUPS.map((group) => {
+          {sectionGroups.map((group) => {
             const active = group.key === activeGroup.key
             return (
               <Link
                 key={group.key}
-                href={sectionHref(group.sections[0])}
+                href={sectionHref(group.sections[0]!)}
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center text-xs font-medium ${active ? 'border-primary text-foreground' : 'text-muted-foreground border-transparent'}`}
               >
@@ -730,15 +751,13 @@ export function RunTabs({
                 aria-current={activeSection === section ? 'page' : undefined}
                 className={`min-h-10 content-center text-xs ${activeSection === section ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
               >
-                {DELIVERY_RUN_SECTIONS.find(
-                  (label) => label.toLowerCase() === section
-                )}
+                {sectionLabels.find((label) => label.toLowerCase() === section)}
               </Link>
             ))}
           </div>
         ) : null}
         <div className="hidden flex-wrap gap-1 border-b pb-2 sm:flex">
-          {DELIVERY_RUN_SECTIONS.map((label) => (
+          {sectionLabels.map((label) => (
             <Link
               key={label}
               href={sectionHref(label.toLowerCase())}

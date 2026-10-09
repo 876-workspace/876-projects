@@ -29,6 +29,12 @@ function serializePolicy(row: {
   childResultVisibility: string
   repositoryBootstrapPolicy: string
   transcriptCapture: string
+  traceCapture: string
+  captureMainAgent: boolean
+  captureSubagents: boolean
+  transcriptRetentionDays: number | null
+  traceRetentionDays: number | null
+  captureToolPayloads: boolean
   createdAt: bigint
   updatedAt: bigint
 }): DevelopmentTrackingPolicy {

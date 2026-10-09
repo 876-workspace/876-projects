@@ -16,7 +16,8 @@ let credential: ServiceCredential | undefined
  */
 export function serviceCredential(): ServiceCredential {
   credential ??= createServiceCredential({
-    secretKey: process.env.API_876_SECRET_KEY,
+    secretKey:
+      process.env.API_876_SECRET_KEY ?? process.env.PROJECTS_INTERNAL_KEY,
     apiUrl: process.env.API_URL,
   })
   return credential

@@ -13,6 +13,15 @@ describe('config', () => {
     expect(config.apiUrl).toBe('https://876-projects-api.vercel.app')
   })
 
+  it('accepts the legacy Projects internal key as the service key alias', () => {
+    const config = validateConfig({
+      PROJECTS_INTERNAL_KEY: '876_sk_legacy_internal',
+      PROJECTS_ORGANIZATION_ID: 'org_test',
+    })
+
+    expect(config.secretKey).toBe('876_sk_legacy_internal')
+  })
+
   it('defaults PROJECTS_API_URL when the variable is present but blank', () => {
     const config = validateConfig({
       PROJECTS_API_URL: '   ',

@@ -29,6 +29,13 @@ import {
   deletedSchema,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
+  agentArtifactCaptureInitResultSchema,
+  agentArtifactCaptureFinalizeResultSchema,
+  agentArtifactReadUrlSchema,
+  agentTranscriptMetadataListSchema,
+  agentTranscriptSearchResponseSchema,
+  agentTraceArtifactMetadataListSchema,
+  agentTraceEventsResponseSchema,
   harnessSessionSchema,
   resolvedAiAttributionSchema,
   implementationBriefContextSchema,
@@ -59,6 +66,9 @@ import {
   verificationCheckSchema,
   type CreateAcceptanceCriterionInput,
   type UpdateDevelopmentTrackingPolicyInput,
+  type AgentArtifactCaptureInitInput,
+  type AgentArtifactCaptureFinalizeInput,
+  type AgentArtifactCaptureFailInput,
   type CreateAgentExecutionInput,
   type CreateHarnessSessionInput,
   type CreateImplementationBriefInput,
@@ -1056,6 +1066,170 @@ export function createDeliveryResource(runtime: Runtime) {
         )
       },
     },
+    agentArtifacts: {
+      initialize(
+        organizationId: string,
+        input: AgentArtifactCaptureInitInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/agent-artifacts/captures`,
+            body: input,
+            signal: options.signal,
+          },
+          agentArtifactCaptureInitResultSchema
+        )
+      },
+      finalize(
+        organizationId: string,
+        captureId: string,
+        input: AgentArtifactCaptureFinalizeInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/agent-artifacts/captures/${encodeURIComponent(captureId)}/finalize`,
+            body: input,
+            signal: options.signal,
+          },
+          agentArtifactCaptureFinalizeResultSchema
+        )
+      },
+      fail(
+        organizationId: string,
+        captureId: string,
+        input: AgentArtifactCaptureFailInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/agent-artifacts/captures/${encodeURIComponent(captureId)}/fail`,
+            body: input,
+            signal: options.signal,
+          },
+          agentArtifactCaptureFinalizeResultSchema
+        )
+      },
+      listTranscriptsForRun(
+        organizationId: string,
+        runId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/transcripts`,
+            signal: options.signal,
+          },
+          agentTranscriptMetadataListSchema
+        )
+      },
+      listTracesForRun(
+        organizationId: string,
+        runId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/traces`,
+            signal: options.signal,
+          },
+          agentTraceArtifactMetadataListSchema
+        )
+      },
+      createHumanReadUrl(
+        organizationId: string,
+        input: {
+          runId: string
+          artifactId: string
+          kind: 'transcript' | 'trace'
+          actorUserId: string
+          action?: 'view' | 'download'
+        },
+        options: RequestOptions = {}
+      ) {
+        const query = new URLSearchParams({ actorUserId: input.actorUserId })
+        if (input.action) query.set('action', input.action)
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(input.runId)}/agent-artifacts/${input.kind}/${encodeURIComponent(input.artifactId)}/read-url?${query.toString()}`,
+            signal: options.signal,
+          },
+          agentArtifactReadUrlSchema
+        )
+      },
+      searchTranscript(
+        organizationId: string,
+        runId: string,
+        transcriptId: string,
+        query: string,
+        options: RequestOptions & { actorUserId: string; limit?: number }
+      ) {
+        const search = new URLSearchParams({
+          actorUserId: options.actorUserId,
+          query,
+        })
+        if (options.limit !== undefined)
+          search.set('limit', String(options.limit))
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/transcripts/${encodeURIComponent(transcriptId)}/search?${search}`,
+            signal: options.signal,
+          },
+          agentTranscriptSearchResponseSchema
+        )
+      },
+      listTraceEvents(
+        organizationId: string,
+        runId: string,
+        traceId: string,
+        params: {
+          actorUserId: string
+          event?: string
+          tool?: string
+          agentId?: string
+          failedOnly?: boolean
+          from?: number
+          to?: number
+          limit?: number
+        },
+        options: RequestOptions = {}
+      ) {
+        const search = new URLSearchParams({ actorUserId: params.actorUserId })
+        if (params.event) search.set('event', params.event)
+        if (params.tool) search.set('tool', params.tool)
+        if (params.agentId) search.set('agentId', params.agentId)
+        if (params.failedOnly) search.set('failedOnly', '1')
+        if (params.from !== undefined) search.set('from', String(params.from))
+        if (params.to !== undefined) search.set('to', String(params.to))
+        if (params.limit !== undefined)
+          search.set('limit', String(params.limit))
+        const queryString = search.toString()
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/traces/${encodeURIComponent(traceId)}/events${queryString ? `?${queryString}` : ''}`,
+            signal: options.signal,
+          },
+          agentTraceEventsResponseSchema
+        )
+      },
+    },
     repositories,
     runs,
     steps,
@@ -1173,6 +1347,54 @@ export function createDeliveryResource(runtime: Runtime) {
             signal: options.signal,
           },
           harnessSessionSchema
+        )
+      },
+    },
+    captureRuntime: {
+      createOrResumeSession(
+        organizationId: string,
+        input: CreateHarnessSessionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/agent-artifacts/sessions`,
+            body: input,
+            signal: options.signal,
+          },
+          harnessSessionSchema
+        )
+      },
+      completeSession(
+        organizationId: string,
+        sessionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/agent-artifacts/sessions/${encodeURIComponent(sessionId)}/complete`,
+            signal: options.signal,
+          },
+          harnessSessionSchema
+        )
+      },
+      retrievePolicy(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/agent-artifacts/projects/${encodeURIComponent(projectId)}/policy`,
+            signal: options.signal,
+          },
+          developmentTrackingPolicySchema
         )
       },
     },

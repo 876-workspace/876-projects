@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 
+import { getError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import * as service from './harness-session.service.js'
 import {
@@ -22,6 +23,21 @@ export async function createOrResumeSession(req: Request, res: Response) {
   )
 }
 
+export async function createCaptureSession(req: Request, res: Response) {
+  const params = organizationSessionParamsSchema.parse(req.params)
+  const body = createSessionBodySchema.parse(req.body)
+  const result = await service.createOrResumeSession(params.organizationId, {
+    ...body,
+    metadata: { ...(body.metadata ?? {}), captureManaged: true },
+  })
+  if (result.error !== null) return sendProjectsResult(res, result)
+  return sendProjectsResult(
+    res,
+    { data: result.data.session, error: null },
+    result.data.created ? 201 : 200
+  )
+}
+
 export async function retrieveSession(req: Request, res: Response) {
   const params = sessionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -32,6 +48,24 @@ export async function retrieveSession(req: Request, res: Response) {
 
 export async function completeSession(req: Request, res: Response) {
   const params = sessionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.completeSession(params.organizationId, params.sessionId)
+  )
+}
+
+export async function completeCaptureSession(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  const current = await service.retrieveSession(
+    params.organizationId,
+    params.sessionId
+  )
+  if (current.error !== null) return sendProjectsResult(res, current)
+  if (current.data.metadata?.captureManaged !== true)
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/forbidden'),
+    })
   return sendProjectsResult(
     res,
     await service.completeSession(params.organizationId, params.sessionId)

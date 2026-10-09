@@ -78,6 +78,8 @@ model ImplementationRun {
   taskAttempts ImplementationTaskAttempt[]
   taskSyncStates ImplementationTaskSyncState[]
   transcripts  AgentTranscript[]
+  transcriptSegments AgentTranscriptSegment[]
+  traceArtifacts AgentTraceArtifact[]
 
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
@@ -359,6 +361,8 @@ model AgentExecution {
   authoredBriefs   ImplementationBrief[]     @relation("BriefAuthor")
   authoredSections IssueSection[]            @relation("IssueSectionAuthor")
   transcripts      AgentTranscript[]
+  transcriptSegments AgentTranscriptSegment[]
+  traceArtifacts   AgentTraceArtifact[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -517,6 +521,12 @@ model ProjectDevelopmentPolicy {
   childResultVisibility    String @default("summary") @map("child_result_visibility")
   repositoryBootstrapPolicy String @default("link-if-known") @map("repository_bootstrap_policy")
   transcriptCapture        String @default("off") @map("transcript_capture")
+  traceCapture             String @default("off") @map("trace_capture")
+  captureMainAgent         Boolean @default(true) @map("capture_main_agent")
+  captureSubagents         Boolean @default(true) @map("capture_subagents")
+  transcriptRetentionDays  Int? @default(30) @map("transcript_retention_days")
+  traceRetentionDays       Int? @default(30) @map("trace_retention_days")
+  captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
   createdAt                BigInt @map("created_at")
   updatedAt                BigInt @map("updated_at")
 
@@ -559,6 +569,7 @@ model HarnessSession {
   taskSyncStates ImplementationTaskSyncState[]
   implementationRuns ImplementationRun[]
   transcripts  AgentTranscript[]
+  traceArtifacts AgentTraceArtifact[]
   project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
   repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
   parent HarnessSession? @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
@@ -579,14 +590,28 @@ model AgentTranscript {
   harnessSessionId String? @map("harness_session_id")
   executionId      String? @map("execution_id")
   runId            String? @map("run_id")
-  fileId           String  @map("file_id")           // opaque 876 Storage file ID
+  captureKey       String  @map("capture_key")
+  chunkIndex       Int     @default(0) @map("chunk_index")
+  scope            String  @default("session")
+  sourceAgentId    String? @map("source_agent_id")
+  sourceSessionRef String? @map("source_session_ref")
+  storageUploadSessionId String? @map("storage_upload_session_id")
+  fileId           String? @map("file_id")           // opaque 876 Storage file ID
   format           String  @default("jsonl")         // jsonl|markdown
+  mimeType         String? @map("mime_type")
+  sourceFormatVersion String? @map("source_format_version")
+  encoding         String  @default("identity")
   messageCount     Int     @default(0) @map("message_count")
   byteSize         Int     @default(0) @map("byte_size")
   capturePolicy    String  @map("capture_policy")    // copied from ProjectDevelopmentPolicy at capture time
+  captureStatus    String  @default("pending") @map("capture_status")
   redactionStatus  String  @default("pending") @map("redaction_status") // pending|redacted|skipped
+  contentSha256    String? @map("content_sha256")
+  redactionRulesVersion String? @map("redaction_rules_version")
   startedAt        BigInt? @map("started_at")
   endedAt          BigInt? @map("ended_at")
+  capturedAt       BigInt? @map("captured_at")
+  failureCode      String? @map("failure_code")
   createdAt        BigInt  @map("created_at")
   updatedAt        BigInt  @map("updated_at")
 
@@ -594,8 +619,75 @@ model AgentTranscript {
   harnessSession HarnessSession?    @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   execution      AgentExecution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
   run            ImplementationRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  segments       AgentTranscriptSegment[]
 
+  @@unique([tenantId, harnessSessionId, captureKey])
   @@index([tenantId, runId])
   @@index([tenantId, executionId])
+  @@index([tenantId, captureStatus, updatedAt])
   @@map("projects_agent_transcripts")
+}
+
+model AgentTranscriptSegment {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  transcriptId String  @map("transcript_id")
+  runId        String  @map("run_id")
+  executionId  String? @map("execution_id")
+  startOffset  BigInt? @map("start_offset")
+  endOffset    BigInt? @map("end_offset")
+  startedAt    BigInt? @map("started_at")
+  endedAt      BigInt? @map("ended_at")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transcript AgentTranscript   @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  run        ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  execution  AgentExecution?   @relation(fields: [executionId], references: [id], onDelete: SetNull)
+
+  @@unique([transcriptId, runId, executionId])
+  @@index([tenantId, runId, startedAt])
+  @@index([tenantId, executionId])
+  @@map("projects_agent_transcript_segments")
+}
+
+// Trace events are kept in a compact NDJSON bundle in private 876 Storage.
+// Projects stores bundle metadata here instead of one row per event.
+model AgentTraceArtifact {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  harnessSessionId      String? @map("harness_session_id")
+  executionId           String? @map("execution_id")
+  runId                 String? @map("run_id")
+  captureKey            String  @map("capture_key")
+  chunkIndex             Int     @default(0) @map("chunk_index")
+  storageUploadSessionId String? @map("storage_upload_session_id")
+  fileId                String? @map("file_id")
+  format                String  @default("ndjson")
+  encoding              String  @default("identity")
+  eventCount            Int     @default(0) @map("event_count")
+  byteSize              Int     @default(0) @map("byte_size")
+  capturePolicy         String  @map("capture_policy")
+  captureStatus         String  @default("pending") @map("capture_status")
+  redactionStatus       String  @default("pending") @map("redaction_status")
+  contentSha256         String? @map("content_sha256")
+  redactionRulesVersion String? @map("redaction_rules_version")
+  startedAt             BigInt? @map("started_at")
+  endedAt               BigInt? @map("ended_at")
+  capturedAt            BigInt? @map("captured_at")
+  failureCode           String? @map("failure_code")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession? @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  execution      AgentExecution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run            ImplementationRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, harnessSessionId, captureKey])
+  @@index([tenantId, runId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, captureStatus, updatedAt])
+  @@map("projects_agent_trace_artifacts")
 }

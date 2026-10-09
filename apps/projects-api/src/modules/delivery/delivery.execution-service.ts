@@ -41,6 +41,7 @@ import {
   type SerializedAgentExecution,
   type SerializedVerificationCheck,
 } from './delivery.serializers.js'
+import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reconciliation-service.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -202,6 +203,7 @@ export async function createExecution(
           data: null,
           error: getError('projects/execution-source-conflict'),
         }
+      await reconcileExecutionArtifacts(tenantId, existing)
       return { data: serializeAgentExecution(existing), error: null }
     }
   }
@@ -257,9 +259,11 @@ export async function createExecution(
         data: null,
         error: getError('projects/execution-source-conflict'),
       }
+    await reconcileExecutionArtifacts(tenantId, raced)
     return { data: serializeAgentExecution(raced), error: null }
   }
   if (!row) return { data: null, error: getError('projects/run-immutable') }
+  await reconcileExecutionArtifacts(tenantId, row)
   return { data: serializeAgentExecution(row), error: null }
 }
 

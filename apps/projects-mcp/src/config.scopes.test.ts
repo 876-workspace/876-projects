@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasWriteScope, validateConfig } from './config'
+import {
+  ConfigError,
+  hasWriteScope,
+  loadCaptureConfig,
+  validateConfig,
+} from './config'
 
 describe('write scopes', () => {
   it('treats a missing PROJECTS_SCOPES as full operator access', () => {
@@ -37,5 +42,36 @@ describe('write scopes', () => {
     })
     expect(config.scopes).toEqual(['projects:read'])
     expect(hasWriteScope(config)).toBe(false)
+  })
+})
+
+describe('capture credential configuration', () => {
+  it('requires the dedicated capture key instead of falling back to the MCP key', () => {
+    expect(() =>
+      loadCaptureConfig({
+        API_876_SECRET_KEY: '876_sk_operator',
+        PROJECTS_ORGANIZATION_ID: 'org_1',
+      })
+    ).toThrow(ConfigError)
+  })
+
+  it('requires a Project so the runtime can apply the correct capture policy', () => {
+    expect(() =>
+      loadCaptureConfig({
+        PROJECTS_CAPTURE_TOKEN: '876_sk_capture',
+        PROJECTS_ORGANIZATION_ID: 'org_1',
+      })
+    ).toThrow(ConfigError)
+  })
+
+  it('uses the capture key for the capture runtime client', () => {
+    const config = loadCaptureConfig({
+      API_876_SECRET_KEY: '876_sk_operator',
+      PROJECTS_CAPTURE_TOKEN: '876_sk_capture',
+      PROJECTS_ORGANIZATION_ID: 'org_1',
+      PROJECTS_PROJECT_ID: 'prj_1',
+    })
+
+    expect(config.secretKey).toBe('876_sk_capture')
   })
 })

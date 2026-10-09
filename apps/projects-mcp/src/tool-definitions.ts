@@ -1233,7 +1233,7 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development tracking policy. Transcript capture remains disabled in this foundation. Requires the projects:write scope.',
+        'Update project development policy. Transcript and trace settings control human-only archival outside model context and remain off unless the user explicitly enables them. Archived bodies are not readable through MCP. Requires the projects:write scope.',
       inputSchema: developmentPolicyUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

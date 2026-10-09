@@ -24,6 +24,7 @@ import {
   RunDevelopmentPanel,
   RunActivityPanel,
 } from './run-detail-panels'
+import { RunTranscriptsPanel } from './run-transcripts-panel'
 
 async function RunPanelData({
   orgId,
@@ -33,6 +34,8 @@ async function RunPanelData({
   query,
   now,
   canViewDocs,
+  canViewTranscripts,
+  canDownloadArchives,
 }: {
   orgId: string
   section: string
@@ -41,6 +44,8 @@ async function RunPanelData({
   query: DeliveryRunQuery
   now: number
   canViewDocs: boolean
+  canViewTranscripts: boolean
+  canDownloadArchives: boolean
 }) {
   switch (section) {
     case 'overview': {
@@ -145,6 +150,30 @@ async function RunPanelData({
         />
       )
     }
+    case 'transcripts': {
+      if (!canViewTranscripts)
+        return (
+          <p className="text-muted-foreground text-sm">
+            Your role does not allow transcript archive access.
+          </p>
+        )
+      const [transcripts, traces, capturePolicy] = await Promise.all([
+        sources.transcripts,
+        sources.traces,
+        sources.capturePolicy,
+      ])
+      const executions = await sources.executions
+      return (
+        <RunTranscriptsPanel
+          runId={run.id}
+          transcripts={transcripts}
+          traces={traces}
+          capturePolicy={capturePolicy}
+          canDownloadArchives={canDownloadArchives}
+          executions={executions.data?.data ?? []}
+        />
+      )
+    }
     default:
       return null
   }
@@ -155,14 +184,23 @@ export async function RunDetailData({
   params,
   searchParams,
   canViewDocs = false,
+  canViewTranscripts = false,
+  canDownloadArchives = false,
 }: {
   orgId: string
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
   canViewDocs?: boolean
+  canViewTranscripts?: boolean
+  canDownloadArchives?: boolean
 }) {
   const [{ runId }, query] = await Promise.all([params, searchParams])
-  const sources = startDeliveryRun(orgId, runId, query)
+  const sources = startDeliveryRun(
+    orgId,
+    runId,
+    query,
+    canViewTranscripts && query.section === 'transcripts'
+  )
   const result = await sources.run
   if (result.error)
     return (
@@ -174,7 +212,11 @@ export async function RunDetailData({
     )
   const now = nowUnixSeconds()
   return (
-    <RunTabs runId={result.data.id} query={query}>
+    <RunTabs
+      runId={result.data.id}
+      query={query}
+      canViewTranscripts={canViewTranscripts}
+    >
       {DELIVERY_RUN_SECTIONS.map((label) => {
         const section = label.toLowerCase()
         return (
@@ -195,6 +237,8 @@ export async function RunDetailData({
                 query={query}
                 now={now}
                 canViewDocs={canViewDocs}
+                canViewTranscripts={canViewTranscripts}
+                canDownloadArchives={canDownloadArchives}
               />
             </Suspense>
           </TabsContent>
