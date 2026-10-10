@@ -40,6 +40,8 @@ model Project {
   clientGrants ClientGrant[]
   attachmentLinks AttachmentLink[]
   projectRepositories ProjectRepository[]
+  softwareEntities SoftwareEntity[]
+  softwareBindingLinks SoftwareBindingLink[]
   implementationRuns ImplementationRun[]
   implementationTasks ImplementationTask[]
   harnessSessions HarnessSession[]

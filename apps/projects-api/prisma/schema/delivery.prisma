@@ -5,6 +5,8 @@ model Repository {
   url           String?
   providerKey   String? @map("provider_key")
   defaultBranch String? @map("default_branch")
+  lastObservedRevision String? @map("last_observed_revision")
+  lastObservedAt BigInt? @map("last_observed_at")
   createdAt     BigInt  @map("created_at")
   updatedAt     BigInt  @map("updated_at")
 
@@ -16,6 +18,8 @@ model Repository {
   externalPublications ExternalPublication[]
   githubConnection GitHubRepositoryConnection?
   harnessSessions HarnessSession[]
+  softwareBindings SoftwareBinding[]
+  changes RepositoryChange[]
 
   @@index([tenantId, name])
   @@map("projects_repositories")
@@ -59,6 +63,10 @@ model ImplementationRun {
   harnessSessionId String? @map("harness_session_id")
   executionPattern String? @map("execution_pattern")
   baseRevision    String?  @map("base_revision")
+  headRevision    String?  @map("head_revision")
+  docsStatus      String?  @map("docs_status")
+  docsNote        String?  @map("docs_note")
+  publicContractChanged Boolean @default(false) @map("public_contract_changed")
   outcome         String?
   completionSummary String? @map("completion_summary")
   summary           String? // one-line outcome for the run picker and run card
@@ -245,6 +253,7 @@ model ImplementationBrief {
   stepId                String?  @map("step_id")
   key                   String
   title                 String
+  goal                  String?
   bodyMarkdown          String   @map("body_markdown")
   status                String   @default("draft")
   scopePaths            String[] @map("scope_paths")
@@ -293,6 +302,9 @@ model ImplementationDecision {
   runId             String  @map("run_id")
   stepId            String? @map("step_id")
   title             String
+  kind              String @default("decision")
+  createdByUserId String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
   decisionMarkdown  String  @map("decision_markdown")
   rationaleMarkdown String  @default("") @map("rationale_markdown")
   status            String  @default("proposed")
@@ -511,7 +523,7 @@ model ProjectDevelopmentPolicy {
   id                       String @id
   tenantId                 String @map("tenant_id")
   projectId                String @unique @map("project_id")
-  trackingMode             String @default("standard") @map("tracking_mode")
+  trackingMode             String @default("light") @map("tracking_mode")
   planPolicy               String @default("on-demand") @map("plan_policy")
   nativeTaskSync           Boolean @default(false) @map("native_task_sync")
   briefPolicy              String @default("delegated-only") @map("brief_policy")
