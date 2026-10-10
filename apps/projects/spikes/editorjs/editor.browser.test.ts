@@ -53,6 +53,11 @@ describe('editorjs spike browser', () => {
       'blk_typing'
     )
     expect(handle.editor.caret.setToBlock(0, 'end')).toBe(true)
+    const typingElement = handle.editor.blocks
+      .getBlockByIndex(0)
+      ?.holder.querySelector<HTMLElement>('[contenteditable="true"]')
+    expect(typingElement).toBeTruthy()
+    await page.elementLocator(typingElement!).click()
     const user = userEvent.setup()
     const samples: number[] = []
     const typed = 'zzqj09 typing probe text 123'
@@ -129,11 +134,11 @@ describe('editorjs spike browser', () => {
     })
     handles.push(handle)
     expect(handle.editor.readOnly.isEnabled).toBe(true)
-    const before = await handle.editor.save()
+    const before = handle.holder.textContent
     await page.getByText('Kickoff notes', { exact: false }).first().click()
     await userEvent.setup().keyboard('should not appear')
-    const after = await handle.editor.save()
-    // save() stamps a fresh `time` on every call; blocks carry the content.
-    expect(after.blocks).toEqual(before.blocks)
+    // Editor.js intentionally disables save() in read-only mode.
+    expect(handle.holder.textContent).toBe(before)
+    expect(handle.editor.blocks.getBlocksCount()).toBe(doc.blocks.length)
   })
 })

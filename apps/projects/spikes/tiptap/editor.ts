@@ -41,7 +41,11 @@ export function mountSpikeTiptap(
     content,
     editable: !(options.readOnly ?? false),
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: false,
+        trailingNode: false,
+      }),
       Link.configure({
         openOnClick: false,
         isAllowedUri: (url) => isAllowedRichDocUrl(url, 'link'),
