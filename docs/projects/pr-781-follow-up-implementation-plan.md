@@ -162,10 +162,12 @@ No separate local brief or report for that assignment is retained.
 - [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
       validation against the current MCP tool contract.
 
-### Latest CI results on pushed follow-up head `53b7edf2da60aaf350cc6f698c2f64d3e4bec5b3`
+### Latest CI results on pushed follow-up head `6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`
 
 The API container image, Chromium smoke, and widget-browser checks passed. The
 complete local Projects MCP suite (226 tests), typecheck, and lint also pass.
+The latest Plan form and API route suites pass (25 tests); Projects app
+typecheck, file-scoped ESLint, Prettier, and `pnpm check:rsc-boundaries` pass.
 Required PR CI remains red:
 
 - App structure: shared UI transpile sync passes; `apps/events` lacks the
@@ -187,6 +189,11 @@ The failed checks are confirmed base/environment problems rather than
 regressions from this follow-up. Projects app/API/MCP/shared package typechecks,
 focused suites, lint, formatting, and `git diff --check` passed locally. This
 does not satisfy the required green-CI completion criterion.
+
+The active Projects MCP tools mounted in this Codex session do not yet include
+`development_work_prepare`, so fresh Codex/Claude acceptance against that tool
+is pending a server refresh. Projects MCP and harness unavailability remain
+non-blocking for repository work.
 
 ## Completion checklist
 
