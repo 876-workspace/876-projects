@@ -6,6 +6,7 @@ import {
   PLAN_ARTIFACT_MAX_SUMMARY_CHARS,
 } from './plan-artifacts'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
+import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software'
 import {
   issuePrioritySchema,
   wikiPageSchema,
@@ -235,6 +236,14 @@ export const planningCapabilities = {
   maxInteractiveArtifactBytes: PLAN_ARTIFACT_MAX_SOURCE_BYTES,
   planUrlsSupported: true,
   richComments: true,
+  softwareEntities: {
+    read: true,
+    write: true,
+    kinds: SOFTWARE_ENTITY_KINDS,
+    profiles: SOFTWARE_PROFILES,
+  },
+  codeReferences: true,
+  changeTour: true,
   associationTargets: {
     readable: [
       'project',
@@ -244,7 +253,14 @@ export const planningCapabilities = {
       'capture',
       'software-entity',
     ],
-    writable: ['project', 'phase', 'issue', 'run', 'capture'],
+    writable: [
+      'project',
+      'phase',
+      'issue',
+      'run',
+      'capture',
+      'software-entity',
+    ],
   },
 } as const
 export type DocumentLink = z.infer<typeof documentLinkSchema>

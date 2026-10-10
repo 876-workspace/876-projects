@@ -28,6 +28,7 @@ export type BriefMarkdownBrief = {
   key: string
   title: string
   bodyMarkdown: string
+  goal?: string | null
   status: string
   stepId: string | null
   scopePaths: readonly string[]
@@ -126,9 +127,7 @@ function nodeLabel(
   return brief ? `brief ${brief.key} (${brief.title})` : `brief ${id}`
 }
 
-function sortSteps(
-  steps: readonly BriefMarkdownStep[]
-): BriefMarkdownStep[] {
+function sortSteps(steps: readonly BriefMarkdownStep[]): BriefMarkdownStep[] {
   return [...steps].sort(
     (left, right) =>
       left.position - right.position || left.id.localeCompare(right.id)
@@ -154,7 +153,9 @@ function sortCriteria(
   )
 }
 
-export function formatImplementationBrief(input: ImplementationBriefInput): string {
+export function formatImplementationBrief(
+  input: ImplementationBriefInput
+): string {
   const { issue, run } = input
   const steps = sortSteps(input.steps ?? [])
   const briefs = sortBriefs(input.briefs ?? [])
@@ -171,6 +172,7 @@ export function formatImplementationBrief(input: ImplementationBriefInput): stri
       : (briefs.find((brief) => brief.id === input.focusBriefId) ?? null)
 
   const sections: string[] = [
+    ...(focus?.goal ? [`**Goal:** ${truncate(focus.goal, 500)}`, ''] : []),
     `# ${issue.identifier} run ${run.number} — ${run.title}`,
     '',
     '## Objective',
@@ -201,10 +203,7 @@ export function formatImplementationBrief(input: ImplementationBriefInput): stri
       '',
       '## Steps',
       '',
-      ...steps.map(
-        (step) =>
-          `- [${step.status}] ${step.key} — ${step.title}`
-      )
+      ...steps.map((step) => `- [${step.status}] ${step.key} — ${step.title}`)
     )
   }
 
@@ -226,7 +225,9 @@ export function formatImplementationBrief(input: ImplementationBriefInput): stri
   )
 
   const scopedBriefs = focus ? [focus] : briefs
-  const scopePaths = [...new Set(scopedBriefs.flatMap((brief) => brief.scopePaths))]
+  const scopePaths = [
+    ...new Set(scopedBriefs.flatMap((brief) => brief.scopePaths)),
+  ]
   const forbiddenPaths = [
     ...new Set(scopedBriefs.flatMap((brief) => brief.forbiddenPaths)),
   ]
@@ -285,8 +286,9 @@ export function formatImplementationBrief(input: ImplementationBriefInput): stri
     '',
     ...(checks.length === 0
       ? ['_No verification checks recorded._']
-      : checks.map((check) =>
-          `- [${check.status}] ${check.kind}/${check.level} ${check.name}${check.summary ? ` — ${truncate(check.summary, 200)}` : ''}`
+      : checks.map(
+          (check) =>
+            `- [${check.status}] ${check.kind}/${check.level} ${check.name}${check.summary ? ` — ${truncate(check.summary, 200)}` : ''}`
         )),
     '',
     ...bulletList(
@@ -372,7 +374,9 @@ export function formatImplementationHandoff(
     '',
     ...(briefs.length === 0
       ? ['_No briefs._']
-      : briefs.map((brief) => `- [${brief.status}] ${brief.key} — ${brief.title}`)),
+      : briefs.map(
+          (brief) => `- [${brief.status}] ${brief.key} — ${brief.title}`
+        )),
     '',
     '## Accepted Decisions',
     '',

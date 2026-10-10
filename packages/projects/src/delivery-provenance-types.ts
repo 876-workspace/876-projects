@@ -257,6 +257,9 @@ export type ActiveExecutionSummary = z.infer<
 >
 export const activeDeliveryWorkSchema = z.object({
   object: z.literal('projects.active-delivery-work'),
+  softwareEntities: z
+    .array(z.object({ id: z.string(), key: z.string(), name: z.string() }))
+    .default([]),
   issue: z.object({
     id: z.string(),
     identifier: z.string(),
@@ -628,6 +631,7 @@ export const completionBlockerSchema = z.object({
     'steps',
     'tasks',
     'plan',
+    'documentation',
   ]),
   ids: z.array(z.string()),
 })

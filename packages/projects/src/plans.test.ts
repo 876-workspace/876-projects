@@ -152,13 +152,17 @@ describe('planning contracts', () => {
     expect(planningCapabilities.richComments).toBe(true)
   })
 
-  it('advertises Software Entity reads without claiming unsupported writes', () => {
+  it('advertises Software Entity reads and ownership-checked writes', () => {
     expect(planningCapabilities.associationTargets.readable).toContain(
       'software-entity'
     )
-    expect(planningCapabilities.associationTargets.writable).not.toContain(
+    expect(planningCapabilities.associationTargets.writable).toContain(
       'software-entity'
     )
+    expect(planningCapabilities.softwareEntities).toMatchObject({
+      read: true,
+      write: true,
+    })
   })
 
   it('requires explicit Plan work item rows and supports Phase and parent links', () => {
