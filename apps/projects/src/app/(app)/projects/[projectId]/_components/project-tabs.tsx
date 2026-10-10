@@ -25,6 +25,10 @@ export function ProjectTabs({
       href: `${base}/plans`,
     },
     {
+      label: 'Software',
+      href: `${base}/software`,
+    },
+    {
       label: 'Discussions',
       href: `${base}/discussions`,
     },

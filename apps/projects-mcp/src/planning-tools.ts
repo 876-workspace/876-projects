@@ -138,6 +138,14 @@ export function registerPlanningTools(
         maxInteractiveArtifactBytes: z.number(),
         planUrlsSupported: z.boolean(),
         richComments: z.boolean(),
+        softwareEntities: z.object({
+          read: z.boolean(),
+          write: z.boolean(),
+          kinds: z.array(z.string()),
+          profiles: z.array(z.string()),
+        }),
+        codeReferences: z.boolean(),
+        changeTour: z.boolean(),
         associationTargets: z.object({
           readable: z.array(z.string()),
           writable: z.array(z.string()),

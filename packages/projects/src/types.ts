@@ -3865,6 +3865,7 @@ export const implementationBriefSchema = z.object({
   key: z.string(),
   title: z.string(),
   bodyMarkdown: z.string(),
+  goal: z.string().nullable(),
   status: briefStatusSchema,
   scopePaths: z.array(z.string()),
   forbiddenPaths: z.array(z.string()),
@@ -3884,6 +3885,7 @@ export type CreateImplementationBriefInput = {
   key: string
   title: string
   bodyMarkdown: string
+  goal?: string | null
   stepId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
@@ -3895,6 +3897,7 @@ export type CreateImplementationBriefInput = {
 export type UpdateImplementationBriefInput = {
   title?: string
   bodyMarkdown?: string
+  goal?: string | null
   stepId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
@@ -3939,6 +3942,9 @@ export const implementationDecisionSchema = z.object({
   runId: z.string(),
   stepId: z.string().nullable(),
   title: z.string(),
+  kind: z.enum(['decision', 'deviation', 'constraint', 'assumption']),
+  createdByUserId: z.string().nullable(),
+  createdByExecutionId: z.string().nullable(),
   decisionMarkdown: z.string(),
   rationaleMarkdown: z.string(),
   status: decisionStatusSchema,
@@ -3957,6 +3963,7 @@ export type ImplementationDecisionList = z.infer<
 >
 export type CreateImplementationDecisionInput = {
   title: string
+  kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown: string
   rationaleMarkdown?: string
   stepId?: string | null
@@ -3965,6 +3972,7 @@ export type CreateImplementationDecisionInput = {
 }
 export type UpdateImplementationDecisionInput = {
   title?: string
+  kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown?: string
   rationaleMarkdown?: string | null
   stepId?: string | null

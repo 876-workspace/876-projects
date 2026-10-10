@@ -134,6 +134,7 @@ export type ImplementationBriefRow = {
   key: string
   title: string
   bodyMarkdown: string
+  goal: string | null
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -160,6 +161,9 @@ export type ImplementationDecisionRow = {
   runId: string
   stepId: string | null
   title: string
+  kind: string
+  createdByUserId: string | null
+  createdByExecutionId: string | null
   decisionMarkdown: string
   rationaleMarkdown: string
   status: string
@@ -328,6 +332,7 @@ export type SerializedImplementationBrief = {
   key: string
   title: string
   bodyMarkdown: string
+  goal: string | null
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -356,6 +361,9 @@ export type SerializedImplementationDecision = {
   runId: string
   stepId: string | null
   title: string
+  kind: string
+  createdByUserId: string | null
+  createdByExecutionId: string | null
   decisionMarkdown: string
   rationaleMarkdown: string
   status: string
@@ -507,6 +515,7 @@ export function serializeImplementationBrief(
     key: row.key,
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
+    goal: row.goal ?? null,
     status: row.status,
     scopePaths: [...row.scopePaths],
     forbiddenPaths: [...row.forbiddenPaths],
@@ -543,6 +552,9 @@ export function serializeImplementationDecision(
     runId: row.runId,
     stepId: row.stepId,
     title: row.title,
+    kind: row.kind ?? 'decision',
+    createdByUserId: row.createdByUserId ?? null,
+    createdByExecutionId: row.createdByExecutionId ?? null,
     decisionMarkdown: row.decisionMarkdown,
     rationaleMarkdown: row.rationaleMarkdown,
     status: row.status,

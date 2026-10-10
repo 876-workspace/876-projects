@@ -34,6 +34,7 @@ const item = {
   verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
   harnessSession: null,
   developmentLinks: [],
+  softwareEntities: [],
 }
 function setup(data: unknown) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(

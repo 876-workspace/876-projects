@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  tenants: { resolveTenant: vi.fn() },
+  projects: { resolveProject: vi.fn() },
+  delivery: { listProjectRepositories: vi.fn() },
+  repository: {
+    moduleEnabled: vi.fn(),
+    getById: vi.fn(),
+    getByKey: vi.fn(),
+    subjectBelongsToProject: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    upsertBinding: vi.fn(),
+    createBindingLink: vi.fn(),
+  },
+}))
+
+vi.mock('../tenants/index.js', () => mocks.tenants)
+vi.mock('../projects/index.js', () => mocks.projects)
+vi.mock('../delivery/index.js', () => mocks.delivery)
+vi.mock('./software.repository.js', () => mocks.repository)
+
+const service = await import('./software.service.js')
+const input = {
+  key: 'customer-segments',
+  name: 'Customer Segments',
+  aliases: [],
+  kind: 'feature' as const,
+  profile: 'product-feature' as const,
+  summary: 'Reusable customer groups.',
+  lifecycle: 'active' as const,
+  docDepth: 'stub' as const,
+  evidenceSource: 'repository' as const,
+  confidence: 'medium' as const,
+  verificationState: 'observed' as const,
+  clientVisible: false,
+}
+const row = {
+  id: 'swent_1',
+  tenantId: 'ten_1',
+  projectId: 'prj_1',
+  ...input,
+  reviewState: 'proposed',
+  origin: 'agent',
+  parentEntityId: null,
+  docPageId: null,
+  attributes: null,
+  revision: 1,
+  archivedAt: null,
+  createdAt: 1n,
+  updatedAt: 1n,
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
+  mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
+  mocks.repository.moduleEnabled.mockResolvedValue(true)
+  mocks.repository.getByKey.mockResolvedValue(null)
+  mocks.repository.getById.mockResolvedValue(row)
+  mocks.repository.subjectBelongsToProject.mockResolvedValue(true)
+  mocks.repository.create.mockResolvedValue(row)
+})
+
+describe('software service ownership', () => {
+  it('rejects a document outside the owning Project before creating an entity', async () => {
+    mocks.repository.subjectBelongsToProject.mockResolvedValue(false)
+    const result = await service.upsert('org_1', 'prj_1', {
+      ...input,
+      docPageId: 'wpg_foreign',
+    })
+    expect(result.error?.code).toBe('projects/software-entity-not-found')
+    expect(mocks.repository.create).not.toHaveBeenCalled()
+  })
+
+  it('detects a parent cycle instead of saving it', async () => {
+    mocks.repository.getByKey.mockResolvedValue(row)
+    mocks.repository.getById.mockResolvedValue({
+      ...row,
+      id: 'swent_parent',
+      parentEntityId: row.id,
+    })
+    const result = await service.upsert('org_1', 'prj_1', {
+      ...input,
+      expectedRevision: 1,
+      parentEntityId: 'swent_parent',
+    })
+    expect(result.error?.code).toBe('projects/software-entity-conflict')
+    expect(mocks.repository.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects a source binding from an unlinked repository', async () => {
+    mocks.delivery.listProjectRepositories.mockResolvedValue({
+      data: [],
+      error: null,
+    })
+    const result = await service.addBinding('org_1', 'prj_1', row.id, {
+      kind: 'path',
+      repositoryId: 'repo_foreign',
+      locator: 'src/customer.ts',
+      role: 'entry-point',
+      evidenceSource: 'repository',
+      confidence: 'high',
+      verificationState: 'observed',
+    })
+    expect(result.error?.code).toBe('projects/project-repository-not-found')
+    expect(mocks.repository.upsertBinding).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unsafe path without storing a binding', async () => {
+    const result = await service.addBinding('org_1', 'prj_1', row.id, {
+      kind: 'path',
+      repositoryId: 'repo_1',
+      locator: '../secret',
+      role: 'entry-point',
+      evidenceSource: 'repository',
+      confidence: 'high',
+      verificationState: 'observed',
+    })
+    expect(result.error?.code).toBe('projects/software-binding-invalid')
+    expect(mocks.repository.upsertBinding).not.toHaveBeenCalled()
+  })
+})

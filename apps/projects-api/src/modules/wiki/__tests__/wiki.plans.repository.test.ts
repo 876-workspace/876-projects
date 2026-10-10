@@ -8,6 +8,7 @@ const { tx, prisma } = vi.hoisted(() => {
     issue: { findFirst: vi.fn() },
     implementationRun: { findFirst: vi.fn() },
     capture: { findFirst: vi.fn(), updateMany: vi.fn() },
+    softwareEntity: { findFirst: vi.fn() },
     wikiPage: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -134,6 +135,7 @@ describe('Wiki Plan persistence invariants', () => {
   })
 
   it('rejects unverifiable Software Entity IDs rather than inventing a catalog', async () => {
+    tx.softwareEntity.findFirst.mockResolvedValue(null)
     const error = await associations.replaceAssociations(
       page,
       [
@@ -145,8 +147,39 @@ describe('Wiki Plan persistence invariants', () => {
       ],
       1n
     )
-    expect(error).toContain('ownership resolver')
+    expect(error).toContain('tenant and Project')
+    expect(tx.softwareEntity.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'unknown',
+        tenantId: 'ten_1',
+        projectId: 'prj_1',
+        archivedAt: null,
+      },
+      select: { id: true },
+    })
     expect(tx.wikiPageAssociation.createMany).not.toHaveBeenCalled()
+  })
+
+  it('accepts Software Entity targets that resolve in this tenant and Project', async () => {
+    tx.softwareEntity.findFirst.mockResolvedValue({ id: 'swent_1' })
+    const error = await associations.replaceAssociations(
+      page,
+      [
+        {
+          targetType: 'software-entity',
+          targetId: 'swent_1',
+          relation: 'plans',
+        },
+      ],
+      1n
+    )
+    expect(error).toBeNull()
+    expect(
+      tx.wikiPageAssociation.createMany.mock.calls[0]![0].data
+    ).toHaveLength(1)
+    expect(
+      tx.wikiPageAssociation.createMany.mock.calls[0]![0].data[0]
+    ).toMatchObject({ targetType: 'software-entity', targetId: 'swent_1' })
   })
 
   it('does not mutate links on a deleted page', async () => {

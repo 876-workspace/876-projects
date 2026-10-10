@@ -365,6 +365,7 @@ export async function createBrief(
     key: body.key,
     title: body.title,
     bodyMarkdown: body.bodyMarkdown,
+    goal: body.goal ?? null,
     status: body.status ?? 'draft',
     scopePaths: body.scopePaths ?? [],
     forbiddenPaths: body.forbiddenPaths ?? [],
@@ -438,6 +439,7 @@ export async function updateBrief(
     ...(body.bodyMarkdown !== undefined
       ? { bodyMarkdown: body.bodyMarkdown }
       : {}),
+    ...(body.goal !== undefined ? { goal: body.goal } : {}),
     ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.scopePaths !== undefined ? { scopePaths: body.scopePaths } : {}),
@@ -654,6 +656,8 @@ export async function createDecision(
     runId: run.data.id,
     stepId: body.stepId ?? null,
     title: body.title,
+    kind: body.kind,
+    createdByExecutionId: body.agentExecutionId ?? null,
     decisionMarkdown: body.decisionMarkdown,
     rationaleMarkdown: body.rationaleMarkdown ?? '',
     status: body.status ?? 'proposed',
@@ -755,6 +759,7 @@ export async function updateDecision(
     }
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
+    ...(body.kind !== undefined ? { kind: body.kind } : {}),
     ...(body.decisionMarkdown !== undefined
       ? { decisionMarkdown: body.decisionMarkdown }
       : {}),

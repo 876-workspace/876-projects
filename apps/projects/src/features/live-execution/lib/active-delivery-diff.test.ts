@@ -118,6 +118,7 @@ describe('ActiveDeliveryScope diff', () => {
       harnessSession: null,
       developmentLinks: [],
       blocked: false,
+      softwareEntities: [],
     }
     const first = scope({ currentWork: [work] })
     const later = scope({

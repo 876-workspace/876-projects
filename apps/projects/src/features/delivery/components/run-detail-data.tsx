@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
 import { AppError } from '@876/ui/app-error'
@@ -212,38 +213,48 @@ export async function RunDetailData({
     )
   const now = nowUnixSeconds()
   return (
-    <RunTabs
-      runId={result.data.id}
-      query={query}
-      canViewTranscripts={canViewTranscripts}
-    >
-      {DELIVERY_RUN_SECTIONS.map((label) => {
-        const section = label.toLowerCase()
-        return (
-          <TabsContent key={section} value={section} id={section}>
-            <Suspense
-              fallback={
-                <div
-                  className="bg-muted h-52 animate-pulse rounded"
-                  aria-label={`Loading ${label}`}
+    <>
+      {canViewDocs ? (
+        <Link
+          className="mb-4 inline-block text-sm underline"
+          href={`/projects/${encodeURIComponent(result.data.projectId)}/software/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
+        >
+          View Change Tour
+        </Link>
+      ) : null}
+      <RunTabs
+        runId={result.data.id}
+        query={query}
+        canViewTranscripts={canViewTranscripts}
+      >
+        {DELIVERY_RUN_SECTIONS.map((label) => {
+          const section = label.toLowerCase()
+          return (
+            <TabsContent key={section} value={section} id={section}>
+              <Suspense
+                fallback={
+                  <div
+                    className="bg-muted h-52 animate-pulse rounded"
+                    aria-label={`Loading ${label}`}
+                  />
+                }
+              >
+                <RunPanelData
+                  orgId={orgId}
+                  section={section}
+                  sources={sources}
+                  run={result.data}
+                  query={query}
+                  now={now}
+                  canViewDocs={canViewDocs}
+                  canViewTranscripts={canViewTranscripts}
+                  canDownloadArchives={canDownloadArchives}
                 />
-              }
-            >
-              <RunPanelData
-                orgId={orgId}
-                section={section}
-                sources={sources}
-                run={result.data}
-                query={query}
-                now={now}
-                canViewDocs={canViewDocs}
-                canViewTranscripts={canViewTranscripts}
-                canDownloadArchives={canDownloadArchives}
-              />
-            </Suspense>
-          </TabsContent>
-        )
-      })}
-    </RunTabs>
+              </Suspense>
+            </TabsContent>
+          )
+        })}
+      </RunTabs>
+    </>
   )
 }

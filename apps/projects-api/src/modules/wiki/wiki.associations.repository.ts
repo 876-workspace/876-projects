@@ -96,8 +96,11 @@ export async function validateAssociationTargets(
         })
         break
       case 'software-entity':
-        // PROJ-492/catalog must supply an ownership resolver before accepting IDs.
-        return 'Software Entity associations require the Software Catalog ownership resolver.'
+        target = await tx.softwareEntity.findFirst({
+          where: { ...where, archivedAt: null },
+          select: { id: true },
+        })
+        break
     }
     if (!target)
       return 'Every association target must exist in this tenant and Project.'

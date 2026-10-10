@@ -9,6 +9,7 @@ import type { Config } from './config'
 import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
 import { serviceCredential } from './service-credential'
 import { registerProjectTools } from './tool-definitions'
+import { forToolProfile } from './tool-profile'
 
 /**
  * Builds and returns a configured McpServer instance for 876 Projects.
@@ -52,7 +53,11 @@ export function buildProjectsMcpServer(
     }
   )
 
-  registerProjectTools(server, client, config)
+  registerProjectTools(
+    forToolProfile(server, config.profile ?? 'full'),
+    client,
+    config
+  )
 
   return server
 }

@@ -31,6 +31,31 @@ const orchestrator = {
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
 describe('run completion blockers', () => {
+  it('requires a declared documentation outcome only under required policy, and permits pending', () => {
+    const policy = {
+      trackingMode: 'light',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    expect(resolveCompletionBlockers(state({ policy }))).toContainEqual({
+      kind: 'documentation',
+      ids: ['run'],
+    })
+    expect(
+      resolveCompletionBlockers(
+        state({
+          policy,
+          run: { id: 'run', strategy: 'direct', docsStatus: 'pending' },
+        })
+      )
+    ).toEqual([])
+    expect(
+      resolveCompletionBlockers(
+        state({ policy: { ...policy, docsImpactPolicy: 'ask-on-change' } })
+      )
+    ).toEqual([])
+  })
   it('honors configured plan, verification and report requirements', () => {
     const policy = {
       trackingMode: 'standard',

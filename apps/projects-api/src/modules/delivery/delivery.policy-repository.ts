@@ -1,7 +1,7 @@
 import { prisma } from '../../db/index.js'
 
 export const DEVELOPMENT_POLICY_DEFAULTS = {
-  trackingMode: 'standard',
+  trackingMode: 'light',
   planPolicy: 'on-demand',
   nativeTaskSync: false,
   briefPolicy: 'delegated-only',

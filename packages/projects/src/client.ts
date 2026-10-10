@@ -1,5 +1,6 @@
 import 'server-only'
 import { createExternalWorkItemsResource } from './resources/external-work-items'
+import { createSoftwareResource } from './resources/software'
 import { createPlanArtifactsResource } from './resources/plan-artifacts'
 import { createPlansResource } from './resources/plans'
 
@@ -55,6 +56,7 @@ export function create876ProjectsClient(options: ClientOptions) {
   return {
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
+    software: createSoftwareResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
