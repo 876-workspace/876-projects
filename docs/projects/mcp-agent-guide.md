@@ -474,7 +474,7 @@ default_tools_approval_mode = "writes"
 
 ## Selective formal GitHub publication
 
-Every meaningful implementation change must remain tracked in 876 Projects.
+Using Projects for meaningful implementation changes is encouraged. When available, record useful Issues, Runs, reports and durable software context. Never let an unavailable tracker or missing record delay the requested work.
 GitHub Issues are a selected formal repository-facing subset, never a required
 Delivery stage. Not every Projects work item should have a GitHub issue.
 

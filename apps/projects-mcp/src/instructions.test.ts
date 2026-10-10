@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
+
+const root = resolve(import.meta.dirname, '../../..')
+
+describe('generated Projects guidance', () => {
+  it('matches the single protocol source and stays inside the token budgets', () => {
+    const source = readFileSync(
+      resolve(root, 'docs/projects/agent-protocol.md'),
+      'utf8'
+    ).trimEnd()
+    const portable = readFileSync(
+      resolve(root, 'docs/projects/agent-rules/876-projects-mcp.md'),
+      'utf8'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS.trim()).toBe(source)
+    expect(portable).toContain(source)
+    expect(source.trim().split(/\s+/).length).toBeLessThanOrEqual(450)
+    expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(900)
+  })
+})

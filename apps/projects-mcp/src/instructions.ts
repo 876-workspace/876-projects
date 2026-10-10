@@ -1,51 +1,15 @@
-/**
- * Canonical instructions advertised by the 876 Projects MCP server.
- * Keep this short: issue guardrails, the work model, one operational
- * sequence, and pointers to the canonical guide in
- * docs/projects/mcp-agent-guide.md, which owns the taxonomy, examples,
- * fixture table, GitHub publication policy, and project-boundary guidance.
- */
-export const PROJECTS_SERVER_INSTRUCTIONS = `876 Projects is the authoritative project and issue tracker for this workspace.
-When an issue is named, retrieve it with issue_get and inspect its comments;
-comments may contain the active specification and can supersede the original
-description. Never invent issue identifiers. Discover configured workflow
-states and work-item types before assigning explicit values. Do not change an
-issue's status unless explicitly requested.
+/** Generated from docs/projects/agent-protocol.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */
+export const PROJECTS_SERVER_INSTRUCTIONS = `876 Projects makes work and software knowledge visible. Its use is encouraged when its tools are available, never required to complete the user's request. Follow the user's message and repository, harness, or organization rules for planning, delegation, branching, tests, and code design. Projects guidance decides where facts are recorded and linked.
 
-876 Projects work model:
-- Project: durable workspace for managed work. Software Entity: durable knowledge describing what an application is. Software Feature: durable application capability, distinct from an Issue whose WorkItemType is Feature.
-- Project Phase: outcome-oriented planning stage backed by a Milestone. Cycle: scheduling time box. Phase groups work by outcome; Cycle groups work by time.
-- Issue: concrete schedulable work. Epic: Issue WorkItemType/container, not a Project Phase. Run: one execution attempt for one Issue.
-- Implementation Step: run-local execution stage, never a Project Phase. Brief: bounded delegated instruction. Execution Report: durable AgentExecution report, partial or final. Verification: structured evidence of check outcomes.
+When implementation is requested, use existing work if it matches. Search the owning Project and relevant Issues before creating records. Shape useful work records from the agent's own plan: a Customers CRUD request may need an outcome Phase and separate Issues for list, detail, create, and edit if those are meaningful deliverables. A Phase groups outcomes; an Epic groups Issues; a Cycle is a time box; a Run is one attempt on one Issue; Steps belong to a Run. A Software Feature is durable application knowledge, not an Issue or Phase. Exploration may create a Capture or Plan, but no implementation Run.
 
-Follow the user's request and repository/harness rules for how to work. Projects
-guidance governs where facts are recorded and linked. Read development_policy_get
-when a Project is known; its trackingMode sets the recording depth. Classify
-work as exploration, bug, single-change, feature, or initiative. Exploration
-does not start an implementation Run.
+Tracking is a side effect, never a precondition. If Projects is unreachable, continue the work and save a gitignored note under .876/pending-tracking/ for later reconciliation. If the Project is unclear, file a Capture when possible. If no Issue matches, create one small Issue or a useful Phase and child Issues. If a write fails, continue. Reuse records and stable source references; never invent IDs or retry indefinitely. Summarize a tracking failure in one warning line.
 
-Tracking is a side effect, never a precondition for authorized work:
-- Projects unreachable: continue and save a gitignored reconciliation note under
-  .876/pending-tracking/. Replay it when Projects is available.
-- Project unclear: use capture_create without inventing an owner, then continue.
-- Project known, no matching Issue: search, then create one small Issue. If the
-  write fails, use a Capture when possible and continue.
-- Issue exists: record a session, Issue-scoped Run, and real AgentExecution at
-  the depth required by policy.
-- Work already happened: record it after the fact, searching and reusing first.
+Read development_policy_get when a Project is known. Light records an Issue or Capture, a final report, and a development link. Standard adds a session, Run, execution, a plan for nontrivial work, verification, and completion reconciliation. Strict adds Steps, delegated briefs, and partial reports at meaningful boundaries. Completing a Run does not complete its Phase.
 
-For light tracking, record an Issue or Capture, final report, and development
-link. Standard adds session, Run, execution, a plan for non-trivial work,
-verification, and completion reconciliation when supported. Strict adds Steps,
-briefs for delegation, and partial reports at meaningful boundaries. Missing
-tools or failed writes produce one warning, not an implementation failure.
-Never retry indefinitely or fabricate Project, Phase, Issue, Run, or entity IDs.
-An Issue-scoped Run is created only when an Issue actually exists. Completing a
-Run never completes its Project Phase.
+Read local rules first. If they keep working plans or briefs in files, follow them and mirror meaningful milestones to Projects. Otherwise, create plans and briefs in Projects and link them. A brief Goal states an outcome and verifiable stop condition. Orchestrators own work structure and acceptance; workers own their actual execution, decisions, checks, report, and development links.
 
-Call planning_capabilities_get before using Software Entity, RichDoc, or HTML
-artifact guidance. If the capability is absent, skip that action and record
-the missing software context in the report without inventing an entity ID.
+Call planning_capabilities_get before using Software Entities, RichDoc, or HTML artifacts. Search existing entities by touched paths or names before creating one. Document only what current work touched, using reliable evidence and explicit uncertainty. A new durable concept starts as a small proposed stub with a name, kind, purpose, and entry point. Do not scan unrelated repository areas. Reconcile changed entities, source bindings, and documentation at completion when supported. If a capability is absent, skip it without fabricating IDs. Code determines current behavior; flag disagreements with documentation.
 
-Full work-model taxonomy, examples, fixture table, GitHub publication policy, and project-boundary discovery: docs/projects/mcp-agent-guide.md. Portable agent rule: docs/projects/agent-rules/876-projects-mcp.md.
+The detailed model and examples are in docs/projects/mcp-agent-guide.md.
 `
