@@ -313,7 +313,13 @@ At start, read the Issue/comments, compact implementation context, and Project P
 
 ## Work structure discovery
 
-Before creating or updating an issue, call `work_item_types_list` and `workflow_states_list` to use valid active keys. To inspect milestones for a project, call `milestones_list`, for example `{ "projectId": "prj_console", "status": "open" }`.
+For authorized implementation, prefer `development_work_prepare`; it resolves
+configured semantic WorkItemType roles and workflow states during creation.
+When using the low-level `issue_create` or `issue_update` tools instead, call
+`work_item_types_list` and `workflow_states_list` once for the intake, then
+reuse the resolved keys for child Issues. To inspect phases manually, call
+`phases_list` with the Project ID; `milestones_list` remains a compatibility
+alias.
 
 ## Issue hierarchy and dependencies
 
@@ -538,14 +544,14 @@ raw GitHub API calls.
 
 ## Interpret requests into visible work
 
-Before editing, translate the request into the existing work model with bounded
-lookups. Resolve the owning Project from known context or one focused search,
-then classify the work shape — exploration, bug, single-change, feature, or
-initiative — and resolve configured types before selecting an Issue or
-starting a session or Run (taxonomy, examples, and fixture table:
-`docs/projects/mcp-agent-guide.md`). Then search `issues_list` with `project`,
-`q`, and a small `limit`. Reuse matches and retain IDs for the session. Create
-only missing deliverables; do not repeatedly load all Projects or Issue bodies.
+Before editing, resolve the owning Project from known context or one focused
+lookup, then classify the work shape — exploration, bug, single-change, feature,
+or initiative. For authorized implementation, prefer
+`development_work_prepare` to resolve configured roles and bounded-search
+same-Project records. Mark exactly one concrete Issue for implementation and
+map its returned `intent` to session `workIntent`. If unavailable, use bounded
+individual tools and continue coding through tracking outages. Reuse matching
+records; create only missing deliverables and retain IDs for the session.
 
 A substantial feature/improvement spanning independently deliverable changes
 warrants one outcome-oriented Project Phase: describe what becomes possible and

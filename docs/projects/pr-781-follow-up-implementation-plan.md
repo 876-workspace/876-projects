@@ -58,8 +58,16 @@ associations, Plan MCP surface, work-intake tool and semantic type-role policy,
 bounded WorkIntent context, compact root guidance, and broad Live view updates.
 Plan → Issue service contracts support explicit Phase membership, WorkItemType,
 parent Issue, Phase details, and recoverable multi-Issue creation. MCP Plan
-writes reject caller-supplied human authorship. A warning now reports when
-Feature-classified work reuses a Task Issue; it does not stop work.
+writes reject caller-supplied human authorship. Warnings now report when
+Feature-classified work reuses a Task Issue or when implementation work has no
+selected concrete Issue; neither warning stops work.
+
+The instruction audit found stale manual Issue-first sequences in the Claude
+mirror and conflicting root guidance that incorrectly said the MCP lacked Phase
+write tools. Those instructions now direct agents through
+`development_work_prepare` when available, map `intent` to session
+`workIntent`, preserve the non-blocking fallback, and accurately name
+`phase_create`/`phase_update`.
 
 Existing active work remains visible as an actual current Run/session. Failed
 Codex Muse attempts are terminal (`quota-exhausted`) and are not shown as active
@@ -135,9 +143,11 @@ No separate local brief or report for that assignment is retained.
   authenticated server context. Advertise Software Entity associations as
   readable but not writable until ownership validation exists.
 
-### E. Verify and update PR #781 — completed
+### E. Verify and update PR #781 — in progress
 
 - [x] Run focused API, MCP, and UI tests/typechecks for changed areas.
+- [x] Run the complete Projects MCP suite after the missing selected-Issue
+      warning: 226 tests pass; typecheck, lint, and formatting pass.
 - [x] Run `pnpm check:transpile`; identify the existing `apps/events` base drift
       separately from PR-introduced failures.
 - [x] Review the complete implementation diff for duplication, unsafe type
@@ -145,11 +155,15 @@ No separate local brief or report for that assignment is retained.
       explicit Issue reuse preserving Phase/Cycle/parent links.
 - [x] Push the follow-up to PR #781, update its description, and inspect all
       checks. No AI review was requested or triggered; the PR remains open.
+- [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
+      validation against the current MCP tool contract.
 
-### CI results on pushed follow-up head `6de1814646b77ba48f49c1bbcfbdd6cf8d9026c2`
+### CI results on pushed follow-up head `2233ab69c9aa03736c1cda91dec024876051ddde`
 
-The API container image, Chromium smoke, and widget-browser checks passed.
-Failures were confirmed to match existing `main`/previous-PR-head problems:
+The API container image, Chromium smoke, and widget-browser checks passed. The
+complete local Projects MCP suite (226 tests), typecheck, and lint also pass.
+Required PR CI remains red; the latest checks below are on pushed head
+`2233ab69c9aa03736c1cda91dec024876051ddde`, before the current follow-up:
 
 - App structure: shared UI transpile sync passes; `apps/events` lacks the
   `@876/crm-ui` Tailwind source declaration. The same `pnpm check:transpile`
@@ -160,14 +174,15 @@ Failures were confirmed to match existing `main`/previous-PR-head problems:
   original PR head.
 - Billing API quality: `tsc` runs out of its 2 GB Node heap, as it did at the
   original PR head.
-- Billing/Couriers API container images and Cloudflare Worker builds for
-  `876-console`, `876-invoice`, and `876-widgets-api` fail on unchanged services;
-  the same deployment failures were present at the original PR head. The API
-  container image now passes.
+- Billing and Couriers API container images fail on unresolved `@876/*` package
+  exports in unchanged service code; these failures were also present at the
+  reviewed PR head. Earlier Cloudflare Worker failures are retired deployment
+  checks and are not treated as deployment signals.
 
 The failed CI items are documented base/environment failures rather than
 regressions from this follow-up. Projects app/API/MCP/shared package typechecks,
-focused suites, lint, formatting, and `git diff --check` passed locally.
+focused suites, lint, formatting, and `git diff --check` passed locally. This
+does not satisfy the required green-CI completion criterion.
 
 ## Completion checklist
 
@@ -183,6 +198,8 @@ focused suites, lint, formatting, and `git diff --check` passed locally.
       presence.
 - [x] Codex/Claude guidance places classification before Issue/Run setup.
 - [x] Existing hierarchy is reconciled without duplicate records.
-- [x] Required CI is green or documented as a confirmed base failure.
+- [ ] Required PR CI is green.
+- [ ] Fresh Codex and Claude sessions pass the Feature/Initiative intake
+      scenarios against the current MCP contract.
 - [x] Rich Plan Editor and Progressive Software Understanding remain unstarted
       until separately authorized.
