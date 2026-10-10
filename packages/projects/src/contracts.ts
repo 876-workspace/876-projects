@@ -1,5 +1,8 @@
 export * from './types/external-work-item'
 export * from './types/execution-metadata'
+export * from './types/software'
+export * from './software-path'
+export * from './software-source'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
 export {

@@ -1,0 +1,436 @@
+import { z } from 'zod'
+
+export const SOFTWARE_ENTITY_KINDS = [
+  'application',
+  'area',
+  'subsystem',
+  'feature',
+  'module',
+  'component',
+  'service',
+  'api-resource',
+  'data-model',
+  'workflow',
+  'worker',
+  'ui-surface',
+  'integration',
+] as const
+
+export const SOFTWARE_RELATION_TYPES = [
+  'depends-on',
+  'uses',
+  'calls',
+  'exposes',
+  'consumes',
+  'owns-data',
+  'reads-from',
+  'writes-to',
+  'integrates-with',
+  'related',
+] as const
+
+export const SOFTWARE_BINDING_KINDS = [
+  'path',
+  'symbol',
+  'http-route',
+  'database-object',
+  'event',
+  'queue',
+  'package',
+  'deployment-unit',
+] as const
+
+export const SOFTWARE_PROFILES = [
+  'product-feature',
+  'ui-surface',
+  'http-api',
+  'sdk-library',
+  'cli',
+  'data-model',
+  'service-runtime',
+  'workflow',
+  'generic',
+] as const
+
+export const softwareEntityKindSchema = z.enum(SOFTWARE_ENTITY_KINDS)
+export const softwareRelationTypeSchema = z.enum(SOFTWARE_RELATION_TYPES)
+export const softwareBindingKindSchema = z.enum(SOFTWARE_BINDING_KINDS)
+export const softwareProfileSchema = z.enum(SOFTWARE_PROFILES)
+export const softwareLifecycleSchema = z.enum([
+  'planned',
+  'active',
+  'deprecated',
+  'removed',
+])
+export const softwareDocDepthSchema = z.enum(['stub', 'outline', 'documented'])
+export const softwareReviewStateSchema = z.enum(['proposed', 'accepted'])
+export const softwareEvidenceSourceSchema = z.enum([
+  'human',
+  'repository',
+  'generated',
+  'external',
+  'issue',
+  'agent-inference',
+])
+export const softwareConfidenceSchema = z.enum(['high', 'medium', 'low'])
+export const softwareVerificationStateSchema = z.enum([
+  'inferred',
+  'observed',
+  'confirmed',
+])
+export const softwareFreshnessSchema = z.enum([
+  'unverified',
+  'current',
+  'possibly-stale',
+  'needs-review',
+  'unavailable',
+])
+export const softwareBindingRoleSchema = z.enum([
+  'entry-point',
+  'implementation',
+  'contract',
+  'test',
+  'config',
+  'example',
+])
+export const softwareLinkRoleSchema = z.enum([
+  'primary',
+  'affects',
+  'implements',
+  'documents',
+  'migrates',
+  'deprecates',
+  'touched',
+  'planned',
+])
+export const softwareLinkSubjectSchema = z.enum([
+  'issue',
+  'run',
+  'phase',
+  'wiki-page',
+  'decision',
+  'report',
+])
+
+export const softwareEntitySchema = z.strictObject({
+  object: z.literal('projects.software-entity'),
+  id: z.string(),
+  projectId: z.string(),
+  key: z.string(),
+  name: z.string(),
+  aliases: z.array(z.string()),
+  kind: softwareEntityKindSchema,
+  profile: softwareProfileSchema,
+  summary: z.string().nullable(),
+  lifecycle: softwareLifecycleSchema,
+  docDepth: softwareDocDepthSchema,
+  reviewState: softwareReviewStateSchema,
+  origin: z.enum(['manual', 'agent', 'import']),
+  evidenceSource: softwareEvidenceSourceSchema,
+  confidence: softwareConfidenceSchema,
+  verificationState: softwareVerificationStateSchema,
+  parentEntityId: z.string().nullable(),
+  docPageId: z.string().nullable(),
+  attributes: z.record(z.string(), z.json()).nullable(),
+  clientVisible: z.boolean(),
+  revision: z.number().int().positive(),
+  archivedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+
+export const softwareEntityListSchema = z.strictObject({
+  object: z.literal('list'),
+  data: z.array(softwareEntitySchema),
+  has_more: z.boolean(),
+  total_count: z.number().int().nullable(),
+  url: z.string(),
+})
+
+export const softwareEntityDetailSchema = z.object({
+  entity: softwareEntitySchema,
+  relations: z.array(
+    z.object({
+      id: z.string(),
+      fromEntityId: z.string(),
+      toEntityId: z.string(),
+      type: softwareRelationTypeSchema,
+      note: z.string().nullable(),
+      relatedEntity: z.object({
+        id: z.string(),
+        key: z.string(),
+        name: z.string(),
+      }),
+      createdAt: z.number(),
+    })
+  ),
+  links: z.array(
+    z.object({
+      id: z.string(),
+      subjectType: softwareLinkSubjectSchema,
+      subjectId: z.string(),
+      relation: softwareLinkRoleSchema,
+      createdAt: z.number(),
+    })
+  ),
+  bindings: z.array(
+    z.object({
+      id: z.string(),
+      role: softwareBindingRoleSchema,
+      label: z.string().nullable(),
+      rangeStart: z.number().nullable(),
+      rangeEnd: z.number().nullable(),
+      observedRevision: z.string().nullable(),
+      verifiedAt: z.number().nullable(),
+      verifiedByKind: z.string().nullable(),
+      freshness: softwareFreshnessSchema,
+      freshnessReason: z.string().nullable(),
+      source: z
+        .object({
+          provider: z.enum(['github', 'gitlab', 'bitbucket', 'generic-git']),
+          permalink: z.string().nullable(),
+          branchUrl: z.string().nullable(),
+          copyPath: z.string(),
+        })
+        .nullable(),
+      binding: z.object({
+        id: z.string(),
+        repositoryId: z.string().nullable(),
+        kind: softwareBindingKindSchema,
+        locator: z.string(),
+        symbolName: z.string().nullable(),
+        symbolKind: z.string().nullable(),
+        language: z.string().nullable(),
+      }),
+    })
+  ),
+})
+
+export const softwareEntityInputSchema = z.strictObject({
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+    .max(100),
+  name: z.string().trim().min(1).max(160),
+  aliases: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
+  kind: softwareEntityKindSchema,
+  profile: softwareProfileSchema.default('generic'),
+  summary: z.string().trim().max(600).nullable().optional(),
+  lifecycle: softwareLifecycleSchema.default('active'),
+  docDepth: softwareDocDepthSchema.default('stub'),
+  reviewState: softwareReviewStateSchema.optional(),
+  evidenceSource: softwareEvidenceSourceSchema.default('agent-inference'),
+  confidence: softwareConfidenceSchema.default('low'),
+  verificationState: softwareVerificationStateSchema.default('inferred'),
+  parentEntityId: z.string().nullable().optional(),
+  docPageId: z.string().nullable().optional(),
+  attributes: z.record(z.string(), z.json()).nullable().optional(),
+  clientVisible: z.boolean().default(false),
+  expectedRevision: z.number().int().positive().optional(),
+})
+
+export const softwareRelationInputSchema = z.strictObject({
+  toEntityId: z.string(),
+  type: softwareRelationTypeSchema,
+  note: z.string().max(500).nullable().optional(),
+})
+
+export const softwareBindingInputSchema = z.strictObject({
+  repositoryId: z.string().nullable().optional(),
+  kind: softwareBindingKindSchema,
+  locator: z.string().trim().min(1).max(1024),
+  symbolName: z.string().trim().min(1).max(300).nullable().optional(),
+  symbolKind: z.string().trim().min(1).max(100).nullable().optional(),
+  language: z.string().trim().min(1).max(80).nullable().optional(),
+  role: softwareBindingRoleSchema,
+  label: z.string().trim().max(300).nullable().optional(),
+  observedRevision: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable()
+    .optional(),
+  observedContentHash: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .nullable()
+    .optional(),
+  rangeStart: z.number().int().positive().nullable().optional(),
+  rangeEnd: z.number().int().positive().nullable().optional(),
+  evidenceSource: softwareEvidenceSourceSchema.default('agent-inference'),
+  confidence: softwareConfidenceSchema.default('low'),
+  verificationState: softwareVerificationStateSchema.default('inferred'),
+})
+
+export const softwareWorkLinkInputSchema = z.strictObject({
+  subjectType: softwareLinkSubjectSchema,
+  subjectId: z.string(),
+  relation: softwareLinkRoleSchema,
+})
+
+export const softwareReviewInputSchema = z
+  .strictObject({
+    expectedRevision: z.number().int().positive(),
+    name: z.string().trim().min(1).max(160).optional(),
+    accept: z.boolean().optional(),
+  })
+  .refine(
+    (value) => value.name !== undefined || value.accept === true,
+    'Provide a name or accept the proposal.'
+  )
+export type SoftwareReviewInput = z.infer<typeof softwareReviewInputSchema>
+
+export const softwareBindingReviewInputSchema = z
+  .strictObject({
+    action: z.enum(['mark-current', 'needs-review']),
+    observedRevision: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
+    reason: z.string().trim().max(500).optional(),
+    userId: z.string().min(1).optional(),
+  })
+  .refine(
+    (value) =>
+      value.action !== 'mark-current' || Boolean(value.observedRevision),
+    'A full commit ID is required to mark current.'
+  )
+export type SoftwareBindingReviewInput = z.infer<
+  typeof softwareBindingReviewInputSchema
+>
+
+export const softwareReconcileInputSchema = z.strictObject({
+  runId: z.string().min(1),
+  sourceRef: z.string().min(1).max(200),
+  executionId: z.string().min(1).optional(),
+  entities: z
+    .array(
+      z.strictObject({
+        entityRef: z.string().min(1),
+        relation: softwareLinkRoleSchema.default('touched'),
+        docs: z.enum(['updated', 'no-impact', 'pending']),
+        reason: z.string().max(1000).optional(),
+        rereadPaths: z.array(z.string().min(1).max(1024)).max(50).default([]),
+      })
+    )
+    .max(25)
+    .default([]),
+  changes: z
+    .array(
+      z.strictObject({
+        repositoryId: z.string().min(1),
+        headRevision: z.string().regex(/^[0-9a-f]{40,64}$/),
+        baseRevision: z
+          .string()
+          .regex(/^[0-9a-f]{40,64}$/)
+          .optional(),
+        paths: z
+          .array(
+            z.strictObject({
+              path: z.string().min(1).max(1024),
+              oldPath: z.string().min(1).max(1024).optional(),
+              status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+            })
+          )
+          .max(5000),
+      })
+    )
+    .max(10)
+    .default([]),
+  docsStatus: z.enum(['not-needed', 'updated', 'pending', 'skipped']),
+  docsNote: z.string().max(2000).optional(),
+  publicContractChanged: z.boolean().default(false),
+})
+
+export const softwareReconcileResultSchema = z.object({
+  object: z.literal('projects.software-reconciliation'),
+  runId: z.string(),
+  docsStatus: z.string(),
+  linkedEntities: z.number(),
+  staleBindings: z.number(),
+  warnings: z.array(z.string()),
+})
+
+export const softwareChangeTourSchema = z.object({
+  object: z.literal('projects.change-tour'),
+  issue: z.object({
+    id: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+  }),
+  run: z.object({
+    id: z.string(),
+    number: z.number(),
+    status: z.string(),
+    docsStatus: z.string().nullable(),
+  }),
+  otherRuns: z.array(
+    z.object({ id: z.string(), number: z.number(), status: z.string() })
+  ),
+  plan: z
+    .object({ pageId: z.string(), revisionId: z.string(), goal: z.string() })
+    .nullable(),
+  whatChanged: z.string(),
+  why: z.string(),
+  howItWorksNow: z.string(),
+  codeAreas: z.array(z.string()),
+  decisions: z.array(
+    z.object({ id: z.string(), title: z.string(), explanation: z.string() })
+  ),
+  deviations: z.array(
+    z.object({ id: z.string(), title: z.string(), explanation: z.string() })
+  ),
+  verification: z.array(
+    z.object({ name: z.string(), status: z.string(), summary: z.string() })
+  ),
+  followUp: z.array(z.string()),
+  links: z.array(
+    z.object({
+      kind: z.string(),
+      url: z.string(),
+      label: z.string().nullable(),
+    })
+  ),
+  entities: z.array(
+    z.object({ id: z.string(), key: z.string(), name: z.string() })
+  ),
+})
+export type SoftwareChangeTour = z.infer<typeof softwareChangeTourSchema>
+
+export const softwareOverviewSchema = z.object({
+  object: z.literal('projects.software-overview'),
+  project: z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+  }),
+  totalEntities: z.number(),
+  kinds: z.array(
+    z.object({ kind: softwareEntityKindSchema, count: z.number() })
+  ),
+  areas: z.array(
+    z.object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      summary: z.string().nullable(),
+    })
+  ),
+  recent: z.array(
+    z.object({ id: z.string(), key: z.string(), name: z.string() })
+  ),
+  needsAttention: z.object({
+    staleBindings: z.number(),
+    proposedEntities: z.number(),
+    pendingRuns: z.number(),
+  }),
+})
+
+export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
+export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>
+export type SoftwareEntityInput = z.infer<typeof softwareEntityInputSchema>
+export type SoftwareRelationInput = z.infer<typeof softwareRelationInputSchema>
+export type SoftwareBindingInput = z.infer<typeof softwareBindingInputSchema>
+export type SoftwareWorkLinkInput = z.infer<typeof softwareWorkLinkInputSchema>
+export type SoftwareReconcileInput = z.infer<
+  typeof softwareReconcileInputSchema
+>

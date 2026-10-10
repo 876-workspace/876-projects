@@ -93,6 +93,7 @@ describe('client / runtime', () => {
       'rates',
       'reminders',
       'reports',
+      'software',
       'taskLists',
       'tenants',
       'timeEntries',
