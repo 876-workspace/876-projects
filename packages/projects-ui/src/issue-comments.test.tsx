@@ -5,12 +5,18 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Comment } from '@876/projects/contracts'
 
-import { IssueComments } from './issue-comments'
+import { IssueComments, type IssueCommentInput } from './issue-comments'
+
+function inputBody(input: IssueCommentInput): string {
+  return input.contentFormat === 'markdown' ? input.body : ''
+}
 
 type CreateCommentResult = {
   data: Comment | null
@@ -44,15 +50,17 @@ const seedB = makeComment({
 })
 
 function successHandler(result: Comment) {
-  return vi.fn(async (body: string): Promise<CreateCommentResult> => ({
-    data: { ...result, body },
-    error: null,
-  }))
+  return vi.fn(
+    async (input: IssueCommentInput): Promise<CreateCommentResult> => ({
+      data: { ...result, body: inputBody(input) || result.body },
+      error: null,
+    })
+  )
 }
 
 function renderComments(
   comments: readonly Comment[],
-  onCreateComment: (body: string) => Promise<CreateCommentResult>
+  onCreateComment: (input: IssueCommentInput) => Promise<CreateCommentResult>
 ) {
   return render(
     <IssueComments comments={comments} onCreateComment={onCreateComment} />
@@ -197,7 +205,10 @@ describe('IssueComments', () => {
 
     expect(await screen.findByText('Trim this draft')).toBeInTheDocument()
 
-    expect(onCreateComment).toHaveBeenCalledWith('Trim this draft')
+    expect(onCreateComment).toHaveBeenCalledWith({
+      contentFormat: 'markdown',
+      body: 'Trim this draft',
+    })
   })
 
   it('submit, on success, appends the returned comment to the list', async () => {
@@ -242,8 +253,8 @@ describe('IssueComments', () => {
   it('submit, on success, clears a prior error banner', async () => {
     const reply = makeComment({ id: 'comment_reply_5' })
     const onCreateComment = vi.fn(
-      async (body: string): Promise<CreateCommentResult> => ({
-        data: { ...reply, body },
+      async (input: IssueCommentInput): Promise<CreateCommentResult> => ({
+        data: { ...reply, body: inputBody(input) },
         error: null,
       })
     )
@@ -427,8 +438,8 @@ describe('IssueComments', () => {
       body: 'Second follow-up.',
     })
     const onCreateComment = vi.fn(
-      async (body: string): Promise<CreateCommentResult> => ({
-        data: body === 'First follow-up.' ? first : second,
+      async (input: IssueCommentInput): Promise<CreateCommentResult> => ({
+        data: inputBody(input) === 'First follow-up.' ? first : second,
         error: null,
       })
     )
@@ -480,12 +491,12 @@ describe('IssueComments', () => {
       return vi.fn(
         async (
           commentId: string,
-          body: string
+          input: IssueCommentInput
         ): Promise<{
           data: Comment | null
           error: { code: string; message: string } | null
         }> => ({
-          data: { ...seedA, id: commentId, body },
+          data: { ...seedA, id: commentId, body: inputBody(input) },
           error: null,
         })
       )
@@ -595,5 +606,95 @@ describe('IssueComments', () => {
         screen.getByRole('button', { name: 'Comment actions' })
       ).toBeInTheDocument()
     })
+  })
+})
+
+describe('IssueComments rich comments', () => {
+  beforeAll(async () => {
+    await import('./richdoc/editor')
+  })
+
+  afterEach(cleanup)
+
+  const RICH_DOC = {
+    schema: '876.richdoc',
+    version: 1,
+    blocks: [
+      {
+        id: 'blk_c1',
+        type: 'paragraph',
+        data: { content: [{ type: 'text', text: 'Rich body' }] },
+      },
+    ],
+  }
+
+  it('renders stored rich comments through the static reader', () => {
+    renderComments(
+      [
+        makeComment({
+          body: 'Rich body',
+          contentFormat: 'richdoc',
+          content: RICH_DOC,
+          contentSchemaVersion: 1,
+        }),
+      ],
+      successHandler(makeComment())
+    )
+
+    expect(screen.getByText('Rich body')).toBeInTheDocument()
+    expect(document.querySelector('.rd-reader')).not.toBeNull()
+  })
+
+  it('falls back to the Markdown body when stored rich JSON is corrupt', () => {
+    renderComments(
+      [
+        makeComment({
+          body: 'Fallback body',
+          contentFormat: 'richdoc',
+          content: { bogus: true },
+          contentSchemaVersion: 1,
+        }),
+      ],
+      successHandler(makeComment())
+    )
+
+    expect(screen.getByText('Fallback body')).toBeInTheDocument()
+    expect(document.querySelector('.rd-reader')).toBeNull()
+  })
+
+  it('creates rich comments through the comment-profile field', async () => {
+    const user = userEvent.setup()
+    const created = makeComment({ id: 'comment_rich_1' })
+    const onCreateComment = vi.fn<
+      (input: IssueCommentInput) => Promise<CreateCommentResult>
+    >(async () => ({
+      data: {
+        ...created,
+        body: 'Converted note',
+        contentFormat: 'richdoc',
+        content: RICH_DOC,
+        contentSchemaVersion: 1,
+      },
+      error: null,
+    }))
+    renderComments([], onCreateComment)
+
+    await user.click(screen.getByRole('button', { name: 'Use rich editor' }))
+    await user.type(
+      screen.getByLabelText('Comment', { selector: 'textarea' }),
+      'Converted note'
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Convert to rich document' })
+    )
+    await screen.findByLabelText('Comment')
+    await user.click(screen.getByRole('button', { name: 'Add comment' }))
+
+    await waitFor(() => expect(onCreateComment).toHaveBeenCalled())
+    const input = onCreateComment.mock.calls[0]?.[0] as IssueCommentInput
+    expect(input.contentFormat).toBe('richdoc')
+    if (input.contentFormat !== 'richdoc') throw new Error('wrong format')
+    expect(JSON.stringify(input.content)).toContain('Converted note')
+    expect(await screen.findByText('Rich body')).toBeInTheDocument()
   })
 })

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Comment } from '@876/projects/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
-import { IssueComments } from './issue-comments'
+import { IssueComments, type IssueCommentInput } from './issue-comments'
 
 function makeComment(overrides?: Partial<Comment>): Comment {
   return {
@@ -20,8 +20,11 @@ function makeComment(overrides?: Partial<Comment>): Comment {
   }
 }
 
-const createSuccess = vi.fn(async (body: string) => ({
-  data: makeComment({ id: 'comment_created', body }),
+const createSuccess = vi.fn(async (input: IssueCommentInput) => ({
+  data: makeComment({
+    id: 'comment_created',
+    body: input.contentFormat === 'markdown' ? input.body : 'Rich comment',
+  }),
   error: null,
 }))
 
