@@ -158,12 +158,11 @@ No separate local brief or report for that assignment is retained.
 - [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
       validation against the current MCP tool contract.
 
-### CI results on pushed follow-up head `2233ab69c9aa03736c1cda91dec024876051ddde`
+### Latest CI results on pushed follow-up head `53b7edf2da60aaf350cc6f698c2f64d3e4bec5b3`
 
 The API container image, Chromium smoke, and widget-browser checks passed. The
 complete local Projects MCP suite (226 tests), typecheck, and lint also pass.
-Required PR CI remains red; the latest checks below are on pushed head
-`2233ab69c9aa03736c1cda91dec024876051ddde`, before the current follow-up:
+Required PR CI remains red:
 
 - App structure: shared UI transpile sync passes; `apps/events` lacks the
   `@876/crm-ui` Tailwind source declaration. The same `pnpm check:transpile`
@@ -178,8 +177,9 @@ Required PR CI remains red; the latest checks below are on pushed head
   exports in unchanged service code; these failures were also present at the
   reviewed PR head. Earlier Cloudflare Worker failures are retired deployment
   checks and are not treated as deployment signals.
+- Cross-browser nightly is skipped.
 
-The failed CI items are documented base/environment failures rather than
+The failed checks are confirmed base/environment problems rather than
 regressions from this follow-up. Projects app/API/MCP/shared package typechecks,
 focused suites, lint, formatting, and `git diff --check` passed locally. This
 does not satisfy the required green-CI completion criterion.
