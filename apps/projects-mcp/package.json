@@ -10,6 +10,8 @@
     "876-projects-presence": "./dist/presence-cli.js"
   },
   "scripts": {
+    "instructions:check": "node scripts/sync-instructions.mjs --check",
+    "instructions:write": "node scripts/sync-instructions.mjs --write",
     "dev": "tsx -C react-server --env-file-if-exists=.env src/index.ts",
     "start": "node --conditions=react-server dist/index.js",
     "presence": "node --env-file-if-exists=.env --conditions=react-server dist/presence-cli.js",

@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 124 tools', async () => {
+  it('builds server with instructions and registers all 130 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(124)
+    expect(toolsRes.tools.length).toBe(130)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -55,6 +55,8 @@ describe('server', () => {
         'custom_records_list',
         'cycle_get',
         'cycles_list',
+        'change_tour_get',
+        'development_reconcile',
         'development_context',
         'development_policy_get',
         'development_policy_update',
@@ -143,6 +145,10 @@ describe('server', () => {
         'repositories_get',
         'repositories_list',
         'repositories_update',
+        'software_context',
+        'software_entities_list',
+        'software_entity_get',
+        'software_entity_upsert',
         'task_lists_list',
         'template_get',
         'templates_list',
@@ -161,6 +167,26 @@ describe('server', () => {
       ].sort()
     )
 
+    await client.close()
+    await server.close()
+  })
+
+  it('loads a bounded worker profile without administrative writes', async () => {
+    const server = buildProjectsMcpServer(
+      { ...config, profile: 'worker' },
+      operatorClient
+    )
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'worker-test', version: '1.0.0' })
+    await client.connect(clientTransport)
+    const names = (await client.listTools()).tools.map((tool) => tool.name)
+    expect(names.length).toBeLessThanOrEqual(30)
+    expect(names).toContain('implementation_brief_context')
+    expect(names).toContain('development_reconcile')
+    expect(names).not.toContain('issue_update')
+    expect(names).not.toContain('project_create')
     await client.close()
     await server.close()
   })
@@ -345,8 +371,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(124)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(124)
+    expect(toolsRes.tools.length).toBe(130)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(130)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -418,10 +444,10 @@ describe('server', () => {
       'Tracking is a side effect, never a precondition'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Project unclear: use capture_create'
+      'If the Project is unclear, file a Capture when possible'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Never retry indefinitely or fabricate'
+      'never invent IDs or retry indefinitely'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')

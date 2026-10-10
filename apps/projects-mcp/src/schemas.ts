@@ -2590,6 +2590,14 @@ export const implementationBriefsCreateSchema = z
       .max(100)
       .describe('Kebab-case brief key, unique within the run.'),
     title: z.string().trim().min(1).max(300).describe('Brief title.'),
+    goal: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .nullable()
+      .optional()
+      .describe('Outcome and verifiable stop condition.'),
     bodyMarkdown: z
       .string()
       .trim()
@@ -2621,6 +2629,14 @@ export const implementationBriefsUpdateSchema = z
   .object({
     brief: deliveryRunRef('The implementation brief ID.'),
     title: deliveryTitleField('New brief title.'),
+    goal: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .nullable()
+      .optional()
+      .describe('New outcome and verifiable stop condition, or null to clear.'),
     bodyMarkdown: z
       .string()
       .trim()
@@ -2666,6 +2682,12 @@ export const implementationDecisionsCreateSchema = z
   .object({
     run: deliveryRunRef('The implementation run ID.'),
     title: z.string().trim().min(1).max(300).describe('Decision title.'),
+    kind: z
+      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .optional()
+      .describe(
+        'Whether this records a decision, plan deviation, constraint, or assumption.'
+      ),
     decisionMarkdown: z
       .string()
       .trim()

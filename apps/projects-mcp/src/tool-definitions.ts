@@ -2,6 +2,7 @@ import { registerGitHubTools } from './github-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerPhaseWriteTools } from './phase-tools'
 import { registerDevelopmentWorkTools } from './development-work-tools'
+import { registerSoftwareTools } from './software-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -322,6 +323,7 @@ export function registerProjectTools(
   registerPlanningTools(server, client, config)
   registerPhaseWriteTools(server, client, config)
   registerDevelopmentWorkTools(server, client, config)
+  registerSoftwareTools(server, client, config)
 
   // 1. workspace_get
   server.registerTool(
