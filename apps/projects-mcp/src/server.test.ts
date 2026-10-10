@@ -415,10 +415,13 @@ describe('server', () => {
     expect(workPrepare?.description).toContain('never creates a Run')
 
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'call development_work_prepare when available'
+      'Tracking is a side effect, never a precondition'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'map returned intent to workIntent and pass trackingWarnings'
+      'Project unclear: use capture_create'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Never retry indefinitely or fabricate'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')
