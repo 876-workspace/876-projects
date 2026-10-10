@@ -200,6 +200,22 @@ export function ActiveRefresh({
                   {item.run.title}
                 </p>
               ) : null}
+              {item.softwareEntities?.length ? (
+                <div
+                  className="flex flex-wrap gap-2"
+                  aria-label="Software affected"
+                >
+                  {item.softwareEntities.slice(0, 3).map((entity) => (
+                    <Link
+                      key={entity.id}
+                      href={`/projects/${encodeURIComponent(item.project.id)}/software/${encodeURIComponent(entity.key)}`}
+                      className="rounded-md border px-2 py-0.5 text-xs hover:underline"
+                    >
+                      {entity.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
               {item.currentStep || item.taskCounts.total > 0 || item.branch ? (
                 <div className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs">
                   {item.currentStep ? (
