@@ -25,6 +25,7 @@ const {
     latestRevision: vi.fn(),
     countRevisions: vi.fn(),
     updatePage: vi.fn(),
+    updatePageContent: vi.fn(),
     listAllPageLinks: vi.fn(),
     listRevisions: vi.fn(),
     retrieveRevision: vi.fn(),
@@ -35,7 +36,10 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../collaboration/index.js', async () => {
   const mentions = await import('../../collaboration/mentions.js')
+  const { validateExecutionAuthor } =
+    await import('../../collaboration/execution-authorship.js')
   return {
+    validateExecutionAuthor,
     mentionedUserIds: (body: string, authorUserId?: string | null) =>
       mentions.parseMentionedUserIds(body, {
         selfUserId: authorUserId ?? null,
@@ -63,6 +67,7 @@ function pageRow(overrides: Record<string, unknown> = {}) {
     slug: 'launch-plan',
     title: 'Launch Plan',
     parentPageId: null,
+    currentRevisionId: 'wrv_1',
     deletedAt: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -76,6 +81,9 @@ const revisionRow = {
   pageId: 'wpg_1',
   title: 'Launch Plan',
   body: 'Version one',
+  contentFormat: 'markdown',
+  contentJson: null,
+  contentSchemaVersion: null,
   authorUserId: 'usr_author',
   createdAt: CREATED_AT,
 }
@@ -146,34 +154,49 @@ describe('wiki service', () => {
 
   it('appends a revision on content change but not on moves alone', async () => {
     repository.retrievePageById.mockResolvedValue(pageRow())
-    repository.updatePage.mockImplementation(
-      async (id: string, patch: unknown) => ({
-        ...pageRow(),
-        ...(patch as Record<string, unknown>),
+    repository.updatePageContent.mockImplementation(
+      async (params: unknown) => ({
+        status: 'ok',
+        page: pageRow(),
+        revision:
+          (params as { revision: unknown }).revision === null
+            ? null
+            : revisionRow,
       })
     )
 
     await service.updatePage('org_1', project.id, 'wpg_1', {
       body: 'Version two',
       authorUserId: 'usr_author',
+      expectedRevisionId: 'wrv_1',
     })
-    expect(repository.createRevision).toHaveBeenCalledTimes(1)
-    expect(repository.createRevision).toHaveBeenCalledWith(
-      expect.objectContaining({ body: 'Version two' })
+    expect(repository.updatePageContent).toHaveBeenCalledTimes(1)
+    expect(repository.updatePageContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedRevisionId: 'wrv_1',
+        revision: expect.objectContaining({ body: 'Version two' }),
+      })
     )
 
-    repository.createRevision.mockClear()
+    repository.updatePageContent.mockClear()
     await service.updatePage('org_1', project.id, 'wpg_1', {
       parentPageId: null,
+      expectedRevisionId: 'wrv_1',
     })
-    expect(repository.createRevision).not.toHaveBeenCalled()
+    expect(repository.updatePageContent).toHaveBeenCalledWith(
+      expect.objectContaining({ revision: null })
+    )
   })
 
   it('keeps revisions append-only across successive saves', async () => {
     repository.retrievePageBySlug.mockResolvedValue(null)
     repository.createPage.mockResolvedValue(pageRow())
     repository.retrievePageById.mockResolvedValue(pageRow())
-    repository.updatePage.mockImplementation(async () => pageRow())
+    repository.updatePageContent.mockResolvedValue({
+      status: 'ok',
+      page: pageRow(),
+      revision: revisionRow,
+    })
 
     await service.createPage('org_1', project.id, {
       title: 'Launch Plan',
@@ -181,36 +204,101 @@ describe('wiki service', () => {
     })
     await service.updatePage('org_1', project.id, 'wpg_1', {
       body: 'Version two',
+      expectedRevisionId: 'wrv_1',
     })
     await service.updatePage('org_1', project.id, 'wpg_1', {
       body: 'Version three',
+      expectedRevisionId: 'wrv_2',
     })
 
-    expect(repository.createRevision).toHaveBeenCalledTimes(3)
+    expect(repository.createRevision).toHaveBeenCalledTimes(1)
+    expect(repository.updatePageContent).toHaveBeenCalledTimes(2)
+    expect(
+      repository.updatePageContent.mock.calls.map(
+        (call) => (call[0] as { revision: { body: string } }).revision.body
+      )
+    ).toEqual(['Version two', 'Version three'])
+  })
+
+  it('rejects updates without the concurrency token', async () => {
+    repository.retrievePageById.mockResolvedValue(pageRow())
+
+    const result = await service.updatePage('org_1', project.id, 'wpg_1', {
+      body: 'Version two',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/wiki-revision-conflict')
+    expect(result.error?.description).toContain('wrv_1')
+    expect(repository.updatePageContent).not.toHaveBeenCalled()
+  })
+
+  it('maps a stale token to the conflict error with the current revision', async () => {
+    repository.retrievePageById.mockResolvedValue(pageRow())
+    repository.updatePageContent.mockResolvedValue({
+      status: 'conflict',
+      currentRevisionId: 'wrv_9',
+    })
+
+    const result = await service.updatePage('org_1', project.id, 'wpg_1', {
+      body: 'Version two',
+      expectedRevisionId: 'wrv_1',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/wiki-revision-conflict')
+    expect(result.error?.description).toContain('wrv_9')
   })
 
   it('restores by appending a new revision that copies the old one', async () => {
     const oldRevision = { ...revisionRow, id: 'wrv_old', body: 'Original text' }
     repository.retrievePageById.mockResolvedValue(pageRow())
     repository.retrieveRevision.mockResolvedValue(oldRevision)
-    repository.updatePage.mockImplementation(async () => pageRow())
+    repository.updatePageContent.mockResolvedValue({
+      status: 'ok',
+      page: pageRow(),
+      revision: oldRevision,
+    })
 
     const result = await service.restoreRevision(
       'org_1',
       project.id,
       'wpg_1',
       'wrv_old',
-      'usr_author'
+      'usr_author',
+      undefined,
+      'wrv_1'
     )
 
     expect(result.error).toBeNull()
-    expect(repository.createRevision).toHaveBeenCalledWith(
+    expect(repository.updatePageContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: oldRevision.title,
-        body: 'Original text',
-        authorUserId: 'usr_author',
+        expectedRevisionId: 'wrv_1',
+        revision: expect.objectContaining({
+          title: oldRevision.title,
+          body: 'Original text',
+          contentFormat: 'markdown',
+          authorUserId: 'usr_author',
+        }),
       })
     )
+  })
+
+  it('rejects restores without the concurrency token', async () => {
+    repository.retrievePageById.mockResolvedValue(pageRow())
+    repository.retrieveRevision.mockResolvedValue(revisionRow)
+
+    const result = await service.restoreRevision(
+      'org_1',
+      project.id,
+      'wpg_1',
+      'wrv_1',
+      'usr_author'
+    )
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/wiki-revision-conflict')
+    expect(repository.updatePageContent).not.toHaveBeenCalled()
   })
 
   it('returns 404 when restoring from a missing revision', async () => {

@@ -733,9 +733,39 @@ export const PROJECTS_ERRORS = {
     message: 'The wiki revision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/wiki-revision-conflict': {
+    message:
+      'The page changed since it was read. Re-read the page and retry with the current revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/wiki-invalid-parent': {
     message: 'A page cannot be its own ancestor.',
     httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/artifact-not-found': {
+    message: 'The artifact could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/artifact-version-not-found': {
+    message: 'That artifact version does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/artifact-revoked': {
+    message: 'The artifact was revoked. Its stored fallback still renders.',
+    httpStatus: 410 as HttpStatusCode,
+  },
+  'projects/artifact-source-too-large': {
+    message: 'The artifact source exceeds the 1 MiB limit.',
+    httpStatus: 413 as HttpStatusCode,
+  },
+  'projects/artifact-upload-failed': {
+    message: 'The artifact upload could not be verified.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/artifact-stale-version': {
+    message:
+      'A newer artifact version exists. Re-read the artifact and retry with the current version.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/attachment-link-not-found': {
     message: 'The attachment link could not be found.',
@@ -771,12 +801,14 @@ export type ProjectsError = {
   description?: string
   param?: string
   blockers?: CompletionBlocker[]
+  details?: Record<string, string | number | boolean | null>
 }
 
 export type ErrorOptions = {
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
+  details?: Record<string, string | number | boolean | null>
 }
 
 export function getError(
@@ -791,6 +823,7 @@ export function getError(
     ...(options?.param ? { param: options.param } : {}),
     ...(options?.description ? { description: options.description } : {}),
     ...(options?.blockers ? { blockers: options.blockers } : {}),
+    ...(options?.details ? { details: options.details } : {}),
   }
 }
 

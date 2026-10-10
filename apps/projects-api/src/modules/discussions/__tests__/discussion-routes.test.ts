@@ -36,7 +36,15 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
-vi.mock('../../collaboration/index.js', () => collaborationMod)
+vi.mock('../../collaboration/index.js', async () => {
+  const content = await import('../../collaboration/comment-content.js')
+  return {
+    ...collaborationMod,
+    resolveCommentContent: content.resolveCommentContent,
+    commentMentionedUserIds: content.commentMentionedUserIds,
+    storedCommentMentionedUserIds: content.storedCommentMentionedUserIds,
+  }
+})
 vi.mock('../discussions.repository.js', () => repository)
 
 const { createDiscussionsRouter } = await import('../discussions.routes.js')

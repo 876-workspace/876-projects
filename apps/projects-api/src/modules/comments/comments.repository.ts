@@ -1,5 +1,14 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { CommentRow } from './comments.serializers.js'
+
+/**
+ * Nullable-JSON write shape: absent content writes SQL NULL so a Markdown
+ * write always clears any prior rich payload instead of leaving residue.
+ */
+function jsonValue(value: unknown): Prisma.InputJsonValue {
+  return (value ?? Prisma.DbNull) as Prisma.InputJsonValue
+}
 
 export type ListCommentsOptions = {
   limit: number
@@ -47,11 +56,25 @@ export async function create(params: {
   issueId: string
   authorUserId?: string | null
   body: string
+  contentFormat: string
+  contentJson?: unknown
+  contentSchemaVersion?: number | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<CommentRow> {
   const row = await prisma.comment.create({
-    data: params,
+    data: {
+      id: params.id,
+      tenantId: params.tenantId,
+      issueId: params.issueId,
+      authorUserId: params.authorUserId,
+      body: params.body,
+      contentFormat: params.contentFormat,
+      contentJson: jsonValue(params.contentJson),
+      contentSchemaVersion: params.contentSchemaVersion,
+      createdAt: params.createdAt,
+      updatedAt: params.updatedAt,
+    },
   })
 
   return row as CommentRow
@@ -61,12 +84,21 @@ export async function update(
   id: string,
   params: {
     body: string
+    contentFormat: string
+    contentJson?: unknown
+    contentSchemaVersion?: number | null
     updatedAt: bigint
   }
 ): Promise<CommentRow> {
   const row = await prisma.comment.update({
     where: { id },
-    data: params,
+    data: {
+      body: params.body,
+      contentFormat: params.contentFormat,
+      contentJson: jsonValue(params.contentJson),
+      contentSchemaVersion: params.contentSchemaVersion,
+      updatedAt: params.updatedAt,
+    },
   })
 
   return row as CommentRow

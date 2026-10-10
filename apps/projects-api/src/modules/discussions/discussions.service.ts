@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -109,9 +110,7 @@ export async function listDiscussions(
   const paged = hasMore ? rows.slice(0, limit) : rows
   const items: SerializedDiscussion[] = []
   for (const row of paged) {
-    items.push(
-      serializeDiscussion(row, await repository.countPosts(row.id))
-    )
+    items.push(serializeDiscussion(row, await repository.countPosts(row.id)))
   }
   return { data: { items, hasMore, totalCount: null }, error: null }
 }
@@ -252,10 +251,7 @@ export async function updateDiscussion(
   }
 
   return {
-    data: serializeDiscussion(
-      updated,
-      await repository.countPosts(updated.id)
-    ),
+    data: serializeDiscussion(updated, await repository.countPosts(updated.id)),
     error: null,
   }
 }
@@ -386,19 +382,40 @@ export async function createPost(
   if (resolution.discussion.locked)
     return { data: null, error: getError('projects/discussion-locked') }
 
+  const content = collaboration.resolveCommentContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+    maxBodyChars: 20000,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'markdown' && !body.body) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown post requires a body.',
+      }),
+    }
+  }
+
   const timestamp = now()
   const created = await repository.createPost({
     id: generateId('discussionPost'),
     tenantId: tenant.id,
     discussionId: resolution.discussion.id,
     authorUserId: body.authorUserId ?? null,
-    body: body.body,
+    body: content.data.body,
+    contentFormat: content.data.format,
+    contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
 
-  const mentioned = collaboration.mentionedUserIds(
-    body.body,
+  const mentioned = collaboration.commentMentionedUserIds(
+    content.data,
     body.authorUserId ?? null
   )
   const follows: Array<{
@@ -473,43 +490,79 @@ export async function updatePost(
       error: getError('projects/discussion-post-forbidden'),
     }
 
+  const content = collaboration.resolveCommentContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+    maxBodyChars: 20000,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'markdown' && !body.body) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown post requires a body.',
+      }),
+    }
+  }
+
   if (
     !postEditWindowOpen(existing.createdAt, nowSeconds) &&
-    existing.body !== body.body
+    (existing.body !== content.data.body ||
+      (existing.contentFormat ?? 'markdown') !== content.data.format ||
+      !isDeepStrictEqual(
+        existing.contentJson ?? null,
+        content.data.format === 'richdoc' ? content.data.doc : null
+      ))
   ) {
     await repository.recordPostEdit({
       id: generateId('discussionPostEdit'),
       tenantId: tenant.id,
       postId: existing.id,
       body: existing.body,
+      contentFormat: existing.contentFormat ?? 'markdown',
+      contentJson: (existing.contentJson as unknown) ?? null,
+      contentSchemaVersion: existing.contentSchemaVersion ?? null,
       editedBy: body.authorUserId,
       createdAt: toDbUnixSeconds(nowSeconds),
     })
   }
 
   const updated = await repository.updatePost(existing.id, {
-    body: body.body,
+    body: content.data.body,
+    contentFormat: content.data.format,
+    contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
     updatedAt: toDbUnixSeconds(nowSeconds),
   })
 
-  const mentioned = collaboration.mentionedUserIds(body.body, body.authorUserId)
-  const follows = mentioned.map((userId) => ({
-    subjectType: 'project',
-    subjectId: projectResolution.project.id,
-    userId,
-  }))
-  await collaboration.ensureFollows(
-    repository.discussionWriter(),
-    tenant.id,
-    follows
+  const before = new Set(
+    collaboration.storedCommentMentionedUserIds(existing, existing.authorUserId)
   )
-  await collaboration.notifyMentionedUsers({
-    tenantId: tenant.id,
-    userIds: mentioned,
-    subjectType: 'discussion',
-    subjectId: resolution.discussion.id,
-    title: `You were mentioned in ${resolution.discussion.title}`,
-  })
+  const mentioned = collaboration
+    .commentMentionedUserIds(content.data, existing.authorUserId)
+    .filter((userId) => !before.has(userId))
+  if (mentioned.length > 0) {
+    const follows = mentioned.map((userId) => ({
+      subjectType: 'project',
+      subjectId: projectResolution.project.id,
+      userId,
+    }))
+    await collaboration.ensureFollows(
+      repository.discussionWriter(),
+      tenant.id,
+      follows
+    )
+    await collaboration.notifyMentionedUsers({
+      tenantId: tenant.id,
+      userIds: mentioned,
+      subjectType: 'discussion',
+      subjectId: resolution.discussion.id,
+      title: `You were mentioned in ${resolution.discussion.title}`,
+    })
+  }
 
   return {
     data: serializeDiscussionPost(

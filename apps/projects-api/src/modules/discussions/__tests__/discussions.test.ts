@@ -27,11 +27,15 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../collaboration/index.js', async () => {
   const mentions = await import('../../collaboration/mentions.js')
+  const content = await import('../../collaboration/comment-content.js')
   return {
     mentionedUserIds: (body: string, authorUserId?: string | null) =>
       mentions.parseMentionedUserIds(body, {
         selfUserId: authorUserId ?? null,
       }),
+    resolveCommentContent: content.resolveCommentContent,
+    commentMentionedUserIds: content.commentMentionedUserIds,
+    storedCommentMentionedUserIds: content.storedCommentMentionedUserIds,
     ensureFollows: collaborationMocks.ensureFollows,
     notifyMentionedUsers: collaborationMocks.notifyMentionedUsers,
   }
@@ -113,9 +117,7 @@ describe('discussions service', () => {
   it('edits a post in place inside the 15 minute window', async () => {
     repository.retrieveDiscussion.mockResolvedValue(discussionRow)
     repository.retrievePost.mockResolvedValue(postRow())
-    repository.updatePost.mockResolvedValue(
-      postRow({ body: 'Edited body' })
-    )
+    repository.updatePost.mockResolvedValue(postRow({ body: 'Edited body' }))
 
     const result = await service.updatePost(
       'org_1',
@@ -212,5 +214,222 @@ describe('discussions service', () => {
     const created = Number(CREATED_AT)
     expect(service.postEditWindowOpen(CREATED_AT, created + 900)).toBe(true)
     expect(service.postEditWindowOpen(CREATED_AT, created + 901)).toBe(false)
+  })
+
+  it('creates rich posts with a generated body and node mentions', async () => {
+    repository.retrieveDiscussion.mockResolvedValue(discussionRow)
+    repository.createPost.mockResolvedValue(
+      postRow({
+        body: 'Hello @[usr_2](user:usr_2)',
+        contentFormat: 'richdoc',
+        contentJson: { schema: '876.richdoc' },
+        contentSchemaVersion: 1,
+      })
+    )
+
+    const result = await service.createPost('org_1', project.id, 'dsc_1', {
+      contentFormat: 'richdoc',
+      content: {
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'blk_p1',
+            type: 'paragraph',
+            data: {
+              content: [
+                { type: 'text', text: 'Hello ' },
+                { type: 'mention', userId: 'usr_2', label: 'Bee' },
+              ],
+            },
+          },
+        ],
+      },
+      authorUserId: 'usr_author',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.contentFormat).toBe('richdoc')
+    expect(result.data?.body).toContain('@[usr_2](user:usr_2)')
+    expect(repository.createPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentFormat: 'richdoc',
+        contentSchemaVersion: 1,
+      })
+    )
+    expect(collaborationMocks.notifyMentionedUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['usr_2'] })
+    )
+  })
+
+  it('rejects artifact blocks in posts', async () => {
+    repository.retrieveDiscussion.mockResolvedValue(discussionRow)
+
+    const result = await service.createPost('org_1', project.id, 'dsc_1', {
+      contentFormat: 'richdoc',
+      content: {
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'blk_a1',
+            type: 'interactive-html',
+            data: {
+              artifactId: 'art_1',
+              artifactVersion: 1,
+              title: 'Viz',
+            },
+          },
+        ],
+      },
+      authorUserId: 'usr_author',
+    })
+
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(repository.createPost).not.toHaveBeenCalled()
+  })
+
+  it('snapshots the prior format triple when a rich post is edited late', async () => {
+    const before = {
+      schema: '876.richdoc',
+      version: 1,
+      blocks: [
+        {
+          id: 'blk_p1',
+          type: 'paragraph',
+          data: { content: [{ type: 'text', text: 'Before' }] },
+        },
+      ],
+    }
+    repository.retrieveDiscussion.mockResolvedValue(discussionRow)
+    repository.retrievePost.mockResolvedValue(
+      postRow({
+        body: 'Before',
+        contentFormat: 'richdoc',
+        contentJson: before,
+        contentSchemaVersion: 1,
+      })
+    )
+    repository.updatePost.mockResolvedValue(
+      postRow({
+        body: 'After',
+        contentFormat: 'richdoc',
+        contentJson: before,
+        contentSchemaVersion: 1,
+      })
+    )
+
+    const result = await service.updatePost(
+      'org_1',
+      project.id,
+      discussionRow.id,
+      'dpt_1',
+      {
+        contentFormat: 'richdoc',
+        content: {
+          schema: '876.richdoc',
+          version: 1,
+          blocks: [
+            {
+              id: 'blk_p1',
+              type: 'paragraph',
+              data: { content: [{ type: 'text', text: 'After' }] },
+            },
+          ],
+        },
+        authorUserId: 'usr_author',
+      },
+      Number(CREATED_AT) + 5000
+    )
+
+    expect(result.error).toBeNull()
+    expect(repository.recordPostEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        postId: 'dpt_1',
+        body: 'Before',
+        contentFormat: 'richdoc',
+        contentJson: before,
+        contentSchemaVersion: 1,
+        editedBy: 'usr_author',
+      })
+    )
+  })
+
+  it('snapshots rich metadata edits with an unchanged Markdown projection', async () => {
+    const before = {
+      schema: '876.richdoc',
+      version: 1,
+      blocks: [
+        {
+          id: 'blk_p1',
+          type: 'paragraph',
+          attrs: { alignment: 'left' },
+          data: { content: [{ type: 'text', text: 'Same' }] },
+        },
+      ],
+    }
+    const after = structuredClone(before)
+    after.blocks[0]!.attrs.alignment = 'center'
+    repository.retrieveDiscussion.mockResolvedValue(discussionRow)
+    repository.retrievePost.mockResolvedValue(
+      postRow({
+        body: 'Same\n',
+        contentFormat: 'richdoc',
+        contentJson: before,
+        contentSchemaVersion: 1,
+      })
+    )
+    repository.updatePost.mockResolvedValue(
+      postRow({
+        body: 'Same\n',
+        contentFormat: 'richdoc',
+        contentJson: after,
+        contentSchemaVersion: 1,
+      })
+    )
+    const result = await service.updatePost(
+      'org_1',
+      project.id,
+      discussionRow.id,
+      'dpt_1',
+      {
+        contentFormat: 'richdoc',
+        content: after,
+        authorUserId: 'usr_author',
+      },
+      Number(CREATED_AT) + 5000
+    )
+    expect(result.error).toBeNull()
+    expect(repository.recordPostEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ contentJson: before })
+    )
+  })
+
+  it('notifies only newly added mentions on post edit', async () => {
+    repository.retrieveDiscussion.mockResolvedValue(discussionRow)
+    repository.retrievePost.mockResolvedValue(
+      postRow({ body: 'Hello @[usr_2](user:usr_2)' })
+    )
+    repository.updatePost.mockResolvedValue(
+      postRow({ body: 'Hello @[usr_2](user:usr_2) @[usr_3](user:usr_3)' })
+    )
+
+    const result = await service.updatePost(
+      'org_1',
+      project.id,
+      discussionRow.id,
+      'dpt_1',
+      {
+        body: 'Hello @[usr_2](user:usr_2) @[usr_3](user:usr_3)',
+        authorUserId: 'usr_author',
+      },
+      Number(CREATED_AT) + 60
+    )
+
+    expect(result.error).toBeNull()
+    expect(collaborationMocks.notifyMentionedUsers).toHaveBeenCalledTimes(1)
+    expect(collaborationMocks.notifyMentionedUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['usr_3'] })
+    )
   })
 })

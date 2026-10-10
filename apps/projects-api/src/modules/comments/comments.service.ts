@@ -82,7 +82,10 @@ export async function retrieve(
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const issueResolution = await resolveIssue(tenantResolution.tenant.id, issueRef)
+  const issueResolution = await resolveIssue(
+    tenantResolution.tenant.id,
+    issueRef
+  )
   if (issueResolution.error !== null)
     return { data: null, error: issueResolution.error }
 
@@ -107,19 +110,40 @@ export async function create(
     return { data: null, error: issueResolution.error }
   const issue = issueResolution.issue
 
+  const content = collaboration.resolveCommentContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+    maxBodyChars: 10000,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'markdown' && !body.body) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown comment requires a body.',
+      }),
+    }
+  }
+
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const created = await repository.create({
     id: generateId('comment'),
     tenantId: tenant.id,
     issueId: issue.id,
     authorUserId: body.authorUserId ?? null,
-    body: body.body,
+    body: content.data.body,
+    contentFormat: content.data.format,
+    contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
 
-  const mentioned = collaboration.mentionedUserIds(
-    body.body,
+  const mentioned = collaboration.commentMentionedUserIds(
+    content.data,
     body.authorUserId ?? null
   )
   await collaboration.ensureFollowsForTenant(tenant.id, [
@@ -158,18 +182,71 @@ export async function update(
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const issueResolution = await resolveIssue(tenantResolution.tenant.id, issueRef)
+  const issueResolution = await resolveIssue(
+    tenantResolution.tenant.id,
+    issueRef
+  )
   if (issueResolution.error !== null)
     return { data: null, error: issueResolution.error }
 
-  const existing = await repository.retrieve(issueResolution.issue.id, commentId)
+  const existing = await repository.retrieve(
+    issueResolution.issue.id,
+    commentId
+  )
   if (!existing)
     return { data: null, error: getError('projects/comment-not-found') }
 
-  const updated = await repository.update(commentId, {
+  const content = collaboration.resolveCommentContent({
     body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+    maxBodyChars: 10000,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'markdown' && !body.body) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown comment requires a body.',
+      }),
+    }
+  }
+
+  const updated = await repository.update(commentId, {
+    body: content.data.body,
+    contentFormat: content.data.format,
+    contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
+
+  // Notify only newly added mentions: removed and carried-over identities
+  // were already notified (or deliberately unmentioned) on a prior write.
+  const before = new Set(
+    collaboration.storedCommentMentionedUserIds(existing, existing.authorUserId)
+  )
+  const added = collaboration
+    .commentMentionedUserIds(content.data, existing.authorUserId)
+    .filter((userId) => !before.has(userId))
+  if (added.length > 0) {
+    await collaboration.ensureFollowsForTenant(
+      tenantResolution.tenant.id,
+      added.map((userId) => ({
+        subjectType: 'work-item',
+        subjectId: issueResolution.issue.id,
+        userId,
+      }))
+    )
+    await collaboration.notifyMentionedUsers({
+      tenantId: tenantResolution.tenant.id,
+      userIds: added,
+      subjectType: 'work-item',
+      subjectId: issueResolution.issue.id,
+      title: `You were mentioned in ${issueResolution.issue.identifier}`,
+    })
+  }
 
   return { data: serializeComment(updated), error: null }
 }
@@ -182,20 +259,23 @@ export async function remove(
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const issueResolution = await resolveIssue(tenantResolution.tenant.id, issueRef)
+  const issueResolution = await resolveIssue(
+    tenantResolution.tenant.id,
+    issueRef
+  )
   if (issueResolution.error !== null)
     return { data: null, error: issueResolution.error }
 
-  const existing = await repository.retrieve(issueResolution.issue.id, commentId)
+  const existing = await repository.retrieve(
+    issueResolution.issue.id,
+    commentId
+  )
   if (!existing)
     return { data: null, error: getError('projects/comment-not-found') }
 
-  if (process.env.DELETION_MODE === 'hard') await repository.hardDelete(commentId)
-  else
-    await repository.softDelete(
-      commentId,
-      toDbUnixSeconds(nowUnixSeconds())
-    )
+  if (process.env.DELETION_MODE === 'hard')
+    await repository.hardDelete(commentId)
+  else await repository.softDelete(commentId, toDbUnixSeconds(nowUnixSeconds()))
 
   return {
     data: {
@@ -225,9 +305,7 @@ export async function listVisibleComments(
   const limit = 100
   const rows = await repository.list(issueResolution.issue.id, { limit })
   return {
-    data: rows
-      .filter((row) => row.clientVisible)
-      .map(serializeComment),
+    data: rows.filter((row) => row.clientVisible).map(serializeComment),
     error: null,
   }
 }
@@ -243,7 +321,10 @@ export async function setCommentVisibility(
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const issueResolution = await resolveIssue(tenantResolution.tenant.id, issueRef)
+  const issueResolution = await resolveIssue(
+    tenantResolution.tenant.id,
+    issueRef
+  )
   if (issueResolution.error !== null)
     return { data: null, error: issueResolution.error }
 

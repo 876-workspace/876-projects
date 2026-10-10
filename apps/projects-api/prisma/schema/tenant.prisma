@@ -54,6 +54,7 @@ model Tenant {
   discussionPostEdits           DiscussionPostEdit[]
   wikiPages                     WikiPage[]
   wikiRevisions                 WikiRevision[]
+  planArtifacts                 PlanArtifact[]
   clientGrants                  ClientGrant[]
   attachmentLinks               AttachmentLink[]
   customModules                 CustomModule[]

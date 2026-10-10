@@ -112,22 +112,18 @@ export function createPlansRouter() {
   })
   router.get('/:pageRef/export', requireInternalKey, async (req, res) => {
     const p = pageParamsSchema.parse(req.params)
-    const plan = await service.retrieve(
-      p.organizationId,
-      p.projectId,
-      p.pageRef
+    const query = z
+      .strictObject({
+        format: z
+          .enum(['markdown', 'static-html', 'self-contained-html'])
+          .optional(),
+        revisionId: z.string().trim().min(1).optional(),
+      })
+      .parse(req.query)
+    return sendProjectsResult(
+      res,
+      await service.exportPlan(p.organizationId, p.projectId, p.pageRef, query)
     )
-    if (plan.error) return sendProjectsResult(res, plan)
-    return sendProjectsResult(res, {
-      data: {
-        object: 'projects.plan-export',
-        format: 'markdown',
-        title: plan.data.title,
-        body: plan.data.page.body,
-        webUrl: plan.data.webUrl,
-      },
-      error: null,
-    })
   })
   return router
 }

@@ -24,6 +24,9 @@ export type DiscussionPostRow = {
   discussionId: string
   authorUserId: string | null
   body: string
+  contentFormat: string
+  contentJson: unknown
+  contentSchemaVersion: number | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -34,6 +37,9 @@ export type DiscussionPostEditRow = {
   tenantId: string
   postId: string
   body: string
+  contentFormat: string
+  contentJson: unknown
+  contentSchemaVersion: number | null
   editedBy: string | null
   createdAt: bigint | number
 }
@@ -61,6 +67,9 @@ export type SerializedDiscussionPost = {
   discussionId: string
   authorUserId: string | null
   body: string
+  contentFormat: string
+  content: unknown
+  contentSchemaVersion: number | null
   editCount: number
   createdAt: number
   updatedAt: number
@@ -71,6 +80,9 @@ export type SerializedDiscussionPostEdit = {
   id: string
   postId: string
   body: string
+  contentFormat: string
+  content: unknown
+  contentSchemaVersion: number | null
   editedBy: string | null
   createdAt: number
 }
@@ -119,6 +131,9 @@ export function serializeDiscussionPost(
     discussionId: row.discussionId,
     authorUserId: row.authorUserId,
     body: row.body,
+    contentFormat: row.contentFormat ?? 'markdown',
+    content: (row.contentJson as unknown) ?? null,
+    contentSchemaVersion: row.contentSchemaVersion ?? null,
     editCount,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
@@ -133,6 +148,9 @@ export function serializeDiscussionPostEdit(
     id: row.id,
     postId: row.postId,
     body: row.body,
+    contentFormat: row.contentFormat ?? 'markdown',
+    content: (row.contentJson as unknown) ?? null,
+    contentSchemaVersion: row.contentSchemaVersion ?? null,
     editedBy: row.editedBy,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
@@ -146,8 +164,6 @@ export function serializeVisibility(
   return { object, id, clientVisible }
 }
 
-export function discussionDeletedAt(
-  row: DiscussionRow
-): number | null {
+export function discussionDeletedAt(row: DiscussionRow): number | null {
   return nullableFromDbUnixSeconds(row.deletedAt)
 }

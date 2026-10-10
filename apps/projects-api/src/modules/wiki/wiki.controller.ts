@@ -134,7 +134,8 @@ export async function restoreRevision(req: Request, res: Response) {
       params.pageRef,
       body.revisionId,
       body.authorUserId ?? null,
-      body.authorExecutionId
+      body.authorExecutionId,
+      body.expectedRevisionId
     )
   )
 }

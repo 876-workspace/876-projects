@@ -101,6 +101,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           title: 'Second',
           bodyMarkdown: 'Revision two',
           summary: 'Second summary',
+          expectedRevisionId: one.revisionId ?? '',
         })
       )
       expect(two.revisionId).not.toBe(one.revisionId)
@@ -111,6 +112,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         revisionId: one.revisionId,
         title: 'First',
         bodyMarkdown: 'Revision one',
+        contentFormat: 'markdown',
         summary: 'First summary',
         revisionCount: 1,
       })
@@ -124,6 +126,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await plans.upsertIssuePlan(organizationId, issueId, {
           bodyMarkdown: 'Revision three',
           status: 'completed',
+          expectedRevisionId: two.revisionId ?? '',
         })
       )
       expect(
@@ -144,13 +147,46 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(JSON.stringify(compact)).not.toContain('Revision three')
     })
 
+    it('reports the rich format on canonical rich revisions', async () => {
+      const richdoc = {
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'blk_c1',
+            type: 'paragraph',
+            data: { content: [{ type: 'text', text: 'Canonical rich' }] },
+          },
+        ],
+      }
+      const written = data(
+        await plans.upsertPlan(organizationId, runId, {
+          title: 'Canonical',
+          contentFormat: 'richdoc',
+          content: richdoc,
+        })
+      )
+      expect(written.bodyMarkdown).toContain('Canonical rich')
+      expect(written.contentFormat).toBe('richdoc')
+      expect(written.revisionId).toMatch(/^wrv_/)
+      const read = data(
+        await plans.getPlan(organizationId, runId, { include_body: true })
+      )
+      expect(read.contentFormat).toBe('richdoc')
+      expect(read.bodyMarkdown).toContain('Canonical rich')
+    })
+
     it('serializes concurrent first-plan writes and rejects cross-issue pins atomically', async () => {
       const input = { bodyMarkdown: 'Same content', sourceRef: 'same-plan' }
       const results = await Promise.all([
         plans.upsertPlan(organizationId, runId, input),
         plans.upsertPlan(organizationId, runId, input),
       ])
-      expect(data(results[0]).revisionId).toBe(data(results[1]).revisionId)
+      const winners = results.filter((result) => !result.error)
+      const losers = results.filter((result) => result.error)
+      expect(winners).toHaveLength(1)
+      expect(losers).toHaveLength(1)
+      expect(losers[0]?.error?.code).toBe('projects/wiki-revision-conflict')
       expect(
         await prisma.wikiPage.count({
           where: { tenantId, implementationPlanStatus: 'active' },

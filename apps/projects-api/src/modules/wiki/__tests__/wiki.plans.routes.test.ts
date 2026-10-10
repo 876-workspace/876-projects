@@ -9,6 +9,7 @@ const service = vi.hoisted(() => ({
   update: vi.fn(),
   linksUpdate: vi.fn(),
   createWork: vi.fn(),
+  exportPlan: vi.fn(),
 }))
 vi.mock('../wiki.plans.service.js', () => service)
 const { createPlansRouter } = await import('../wiki.plans.routes.js')
@@ -113,5 +114,51 @@ describe('Plan API', () => {
   it('keeps unmatched paths as 404', async () => {
     const response = await request('GET', '/wpg_1/unknown', undefined, 'wrong')
     expect(response.status).toBe(404)
+  })
+  it('exports plans through the export service', async () => {
+    service.exportPlan.mockResolvedValue({
+      data: {
+        object: 'projects.plan-export',
+        format: 'markdown',
+        contentType: 'text/markdown; charset=utf-8',
+        sourceFormat: 'markdown',
+        converterVersion: 'markdown/1',
+        title: 'Intent',
+        body: '# Intent',
+        webUrl: 'https://example.test/plans/wpg_1',
+        revisionId: 'wrv_1',
+        exportedAt: 1700000000,
+      },
+      error: null,
+    })
+    const response = await request('GET', '/wpg_1/export')
+    expect(response.status).toBe(200)
+    expect(service.exportPlan).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      'wpg_1',
+      {}
+    )
+    expect(response.body.data).toMatchObject({
+      object: 'projects.plan-export',
+      format: 'markdown',
+    })
+  })
+  it('passes export format and exact revision through', async () => {
+    service.exportPlan.mockResolvedValue({ data: { id: 'x' }, error: null })
+    const response = await request(
+      'GET',
+      '/wpg_1/export?format=self-contained-html&revisionId=wrv_3'
+    )
+    expect(response.status).toBe(200)
+    expect(service.exportPlan).toHaveBeenCalledWith('org_1', 'prj_1', 'wpg_1', {
+      format: 'self-contained-html',
+      revisionId: 'wrv_3',
+    })
+  })
+  it('rejects unknown export formats before the service', async () => {
+    const response = await request('GET', '/wpg_1/export?format=pdf')
+    expect(response.status).toBe(400)
+    expect(service.exportPlan).not.toHaveBeenCalled()
   })
 })
