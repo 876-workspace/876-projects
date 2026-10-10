@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DocumentLink, Plan, PlanWorkInput } from '@876/projects/contracts'
 import { Button } from '@876/ui/button'
@@ -45,11 +45,13 @@ export function PlanWorkForm({
   initialPlan,
   phases,
   workItemTypes = [],
+  phaseOwnerField,
 }: {
   projectId: string
   initialPlan: Plan
   phases: { id: string; label: string }[]
   workItemTypes?: WorkItemTypeOption[]
+  phaseOwnerField: ReactNode
 }) {
   const router = useRouter()
   const [plan, setPlan] = useState(initialPlan)
@@ -159,6 +161,7 @@ export function PlanWorkForm({
         }
       } else if (action === 'create-phase') {
         const description = String(data.get('description') ?? '').trim()
+        const ownerUserId = String(data.get('ownerUserId') ?? '').trim()
         input = {
           action,
           name: String(data.get('name')),
@@ -166,6 +169,7 @@ export function PlanWorkForm({
           description: description ? description : null,
           startDate: dateToTimestamp(String(data.get('startDate') ?? '')),
           targetDate: dateToTimestamp(String(data.get('targetDate') ?? '')),
+          ...(ownerUserId ? { ownerUserId } : {}),
         }
       } else {
         if (!canonicalIssue) {
@@ -345,6 +349,7 @@ export function PlanWorkForm({
               <Input id="phase-target" name="targetDate" type="date" />
             </div>
           </div>
+          {phaseOwnerField}
         </>
       ) : (
         <div>

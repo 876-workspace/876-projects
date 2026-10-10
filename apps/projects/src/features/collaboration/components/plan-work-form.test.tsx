@@ -100,6 +100,15 @@ function renderForm(plan?: Plan) {
       initialPlan={plan ?? makePlan()}
       phases={phases}
       workItemTypes={workItemTypes}
+      phaseOwnerField={
+        <div>
+          <label htmlFor="phase-owner">Owner (optional)</label>
+          <select id="phase-owner" name="ownerUserId">
+            <option value="">Unassigned</option>
+            <option value="usr_owner">Project owner</option>
+          </select>
+        </div>
+      }
     />
   )
 }
@@ -397,6 +406,9 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Target date (optional)'), {
       target: { value: '2026-12-31' },
     })
+    fireEvent.change(screen.getByLabelText('Owner (optional)'), {
+      target: { value: 'usr_owner' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
@@ -410,6 +422,7 @@ describe('PlanWorkForm explicit submit', () => {
         targetDate: Math.floor(
           new Date('2026-12-31T00:00:00Z').getTime() / 1000
         ),
+        ownerUserId: 'usr_owner',
       })
     )
   })

@@ -35,7 +35,10 @@ beforeEach(() => {
 describe('Plan work boundary', () => {
   it('creates issues with the authenticated tenant and human author', async () => {
     const response = await POST(
-      request({ action: 'create-issues', titles: ['First'] }),
+      request({
+        action: 'create-issues',
+        items: [{ title: 'First', typeKey: 'feature' }],
+      }),
       context
     )
     expect(response.status).toBe(201)
@@ -51,7 +54,10 @@ describe('Plan work boundary', () => {
       'org_1',
       'prj_1',
       'wpg_1',
-      { action: 'create-issues', titles: ['First'] },
+      {
+        action: 'create-issues',
+        items: [{ title: 'First', typeKey: 'feature' }],
+      },
       'usr_1'
     )
   })
@@ -99,7 +105,11 @@ describe('Plan work boundary', () => {
   })
 
   it.each([
-    { action: 'create-issues', titles: ['First'], authorUserId: 'usr_other' },
+    {
+      action: 'create-issues',
+      items: [{ title: 'First', typeKey: 'feature' }],
+      authorUserId: 'usr_other',
+    },
     {
       action: 'implementation-plan',
       issueId: 'iss_1',
@@ -118,7 +128,7 @@ describe('Plan work boundary', () => {
 
   it('rejects invalid work details without writing', async () => {
     expect(
-      (await POST(request({ action: 'create-issues', titles: [] }), context))
+      (await POST(request({ action: 'create-issues', items: [] }), context))
         .status
     ).toBe(422)
     expect(mocks.createWork).not.toHaveBeenCalled()
@@ -131,7 +141,10 @@ describe('Plan work boundary', () => {
     expect(
       (
         await POST(
-          request({ action: 'create-issues', titles: ['First'] }),
+          request({
+            action: 'create-issues',
+            items: [{ title: 'First', typeKey: 'feature' }],
+          }),
           context
         )
       ).status
@@ -156,7 +169,10 @@ describe('Plan work boundary', () => {
     expect(
       (
         await POST(
-          request({ action: 'create-issues', titles: ['First'] }),
+          request({
+            action: 'create-issues',
+            items: [{ title: 'First', typeKey: 'feature' }],
+          }),
           context
         )
       ).status
@@ -170,7 +186,10 @@ describe('Plan work boundary', () => {
       error: { code: 'projects/unavailable', message: 'Try again later.' },
     })
     const response = await POST(
-      request({ action: 'create-issues', titles: ['First'] }),
+      request({
+        action: 'create-issues',
+        items: [{ title: 'First', typeKey: 'feature' }],
+      }),
       context
     )
     expect(response.status).toBe(400)
