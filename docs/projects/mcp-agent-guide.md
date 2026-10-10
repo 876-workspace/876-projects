@@ -110,7 +110,7 @@ non-blocking tracking warnings. It does not start a session or Run.
 
 Map the returned `intent` to `workIntent` and forward `trackingWarnings` to
 `development_session_start`; then create/resume the selected Issue's Run and
-register the real execution before implementation. If the high-level tool is
+register the real execution when tracking is available. If the high-level tool is
 unavailable, use the bounded individual tools. A Projects outage never blocks
 requested coding. Exploration does not manufacture an implementation Issue or
 Run.
@@ -225,7 +225,19 @@ historical Issues when introducing Projects. Route new work to the correct
 Project, review open work selectively, and leave completed history in place
 unless migration is requested.
 
-For a concrete change, search and reuse same-scope work or create one Issue. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities when the work changes lasting application concepts. If implementation starts, create/resume a session and Issue-scoped Run, set the real execution topology, and register the executing AgentExecution before editing. Use Implementation Steps for real run stages; do not call them phases.
+For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and AgentExecution at the depth required by Project policy. A failed tracking write never delays authorized implementation. Use Implementation Steps for real run stages; do not call them phases.
+
+### Non-blocking tracking ladder
+
+1. **Projects unavailable:** continue the requested work. Save known facts and a stable source reference in a gitignored `.876/pending-tracking/` note; replay once Projects is reachable.
+2. **Project unclear:** file a Capture without a Project hint. Continue unless the user's own rules require an owner decision.
+3. **Project known, no Issue:** search for same-scope work and create one small Issue. If creation fails, file a Capture when possible and continue.
+4. **Issue exists:** record the session, Run, execution, report, verification, and development links according to `development_policy_get`. Do not invent IDs for missing records.
+5. **Work already happened:** reconcile afterward. Search and reuse records first, using stable source references so replay is idempotent.
+
+Light tracking asks for an Issue or Capture, a final report, and a development link. Standard adds session, Run, execution, a plan for non-trivial work, verification, and completion reconciliation when supported. Strict adds Steps, delegated briefs, and partial reports at meaningful boundaries. A Run remains Issue-scoped; if the Issue cannot be created, the code work proceeds and the Run is recorded later. Retry a failed tracking write once at most and mention unresolved tracking in one handoff line.
+
+Read `planning_capabilities_get` before acting on Software Entity, RichDoc, or HTML artifact guidance. Skip absent capabilities and never invent a Software Entity ID. When software context cannot be recorded, state that in the final report.
 
 The Phase Workspace & Progressive Software Planning V1 initiative uses Project
 `PROJ`, parent Epic `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its
@@ -237,15 +249,17 @@ are Waves A–E, not Project Phases.
 
 876 Projects is updated as implementation happens, not reconstructed only at the end. Write at meaningful lifecycle boundaries; do not write on every message, file save, or tool call.
 
-### Before the first implementation edit
+### Recording at implementation start
+
+The following is the tracked path when its tools and records are available. It is not an editing gate. Follow the user's and repository's planning rules before Projects defaults.
 
 1. Resolve the real Issue with `issues_list`/`issue_get`; inspect its comments and reuse matching work rather than creating a duplicate.
 2. Resolve Project Phase membership during planning. Reuse the Issue's current meaningful Project Phase, assign the applicable existing one, or leave it unassigned when no Project Phase is warranted. Do not create a Project Phase for every Issue or infer a Cycle from Implementation Steps.
 3. Start or resume the harness session with `development_session_start` and a stable source reference when available.
-4. Create or resume the Issue-scoped Run before editing. Set `executionPattern` to the real topology (`direct` for one implementer, even when the Run has several Implementation Steps).
-5. Persist the durable Issue plan with `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history`. Reference Project, Project Phase when assigned, Issue, Run, known Software Entities, Implementation Steps, and acceptance/verification.
-6. Create Implementation Steps for real execution stages, sized for the worker's capability. They are not Project Phases.
-7. Register the executing `AgentExecution` before implementation. Direct work is role `implementer`; do not invent an orchestrator.
+4. Create or resume the Issue-scoped Run when the Issue exists. Set `executionPattern` to the real topology (`direct` for one implementer, even when the Run has several Implementation Steps).
+5. Persist the durable Issue plan for non-trivial work in standard mode and as required by strict mode, using `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history`. Reference only real Project, Phase, Issue, Run, entity, and Step IDs.
+6. Create Implementation Steps for real execution stages when strict policy or the work warrants them. They are not Project Phases.
+7. Register the executing `AgentExecution` when the tracker accepts the Run. Direct work is role `implementer`; do not invent an orchestrator.
 8. Link the working branch when it exists; add the PR when opened and commits when useful.
 
 ### At Implementation Step boundaries
@@ -344,11 +358,12 @@ Markdown descriptions.
 
 ### Before implementation
 
-Every codebase change (source, tests, configuration, styles, rules, CI, or
-infrastructure) must resolve to one coherent 876 Projects Issue. Search first;
-reuse same-scope work or create a small Issue. Before the first implementation
-edit, start/resume the harness session, create/resume the Issue-scoped Run, set
-`executionPattern`, and register the executing `AgentExecution`.
+Every coherent codebase change should eventually resolve to one 876 Projects
+Issue. Search first; reuse same-scope work or create a small Issue. Projects
+tracking is a side effect, not a precondition: if a Project, Issue, Run, or tool
+is unavailable, continue the authorized change and reconcile later. When
+available and policy calls for it, start/resume the session, Issue-scoped Run,
+and actual AgentExecution. Never fabricate an ID.
 
 Choose the real topology: `direct` for one implementer, `orchestrated` for a
 coordinator with delegated children, `parallel` for peer workers, `continued`
@@ -563,7 +578,7 @@ normalized dependencies for actual blockers. Create a Cycle only when the user
 or existing schedule supplies a real time box. Loose ideas stay Captures/Plans.
 No extra approval is needed to structure work already authorized by the user.
 
-Before implementation, create/resume the Issue Run and transition it through
+When Projects tracking is available, create/resume the Issue Run and transition it through
 `planning` → `ready` → `implementing`; register the execution and explicitly
 transition `queued` → `running` with its actual start time. Attach the harness
 session and current Step. A proposed Run and queued execution do not represent
