@@ -106,6 +106,9 @@ export const projects = {
   get plans() {
     return getServiceClient().plans
   },
+  get planArtifacts() {
+    return getServiceClient().planArtifacts
+  },
   get clientGrants() {
     return getServiceClient().clientGrants
   },

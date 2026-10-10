@@ -218,4 +218,36 @@ describe('POST /api/comments', () => {
     expect(json.error).toBeNull()
     expect(json.data).toEqual({ object: 'projects.comment', id: 'cmt_1' })
   })
+
+  it('forwards rich content with the session author', async () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const response = await POST(
+      request({
+        issueRef: 'CONSOLE-12',
+        contentFormat: 'richdoc',
+        content,
+      })
+    )
+
+    expect(mocks.create).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      contentFormat: 'richdoc',
+      content,
+      authorUserId: 'usr_1',
+    })
+    expect(response.status).toBe(201)
+  })
+
+  it('rejects mixed bodies without calling the client', async () => {
+    const response = await POST(
+      request({
+        issueRef: 'CONSOLE-12',
+        body: 'Note',
+        contentFormat: 'richdoc',
+        content: {},
+      })
+    )
+
+    expect(response.status).toBe(422)
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
 })

@@ -7,6 +7,11 @@ import type {
 } from '@/types/attachments'
 
 import { request } from './request'
+import {
+  putToSignedUrl,
+  signedUploadFailure,
+  type SignedPutResult,
+} from './signed-upload'
 import type { ClientResult } from '@/types/client'
 
 type UploadSessionParams = AttachmentResourceRef & {
@@ -22,80 +27,6 @@ type LinkFileParams = AttachmentResourceRef & { fileId: string }
 type UploadFileParams = AttachmentResourceRef & {
   file: File
   onProgress?: (fraction: number) => void
-}
-
-type PutResult = { ok: boolean; status: number }
-
-/**
- * `PUT`s the bytes straight to the signed provider URL, reporting progress.
- *
- * `fetch` cannot report the fraction of a request body that has been sent, and
- * this is the one request in the flow long enough for a user to watch. The
- * bytes never pass through a Projects route handler — the URL is the provider's.
- */
-function putToSignedUrl(
-  session: AttachmentUploadSession,
-  file: File,
-  onProgress?: (fraction: number) => void
-): Promise<PutResult> {
-  return new Promise<PutResult>((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open(session.method, session.uploadUrl, true)
-
-    for (const [name, value] of Object.entries(session.headers)) {
-      if (
-        session.uploadBody === 'multipart' &&
-        /^(content-type|content-length)$/i.test(name)
-      )
-        continue
-      xhr.setRequestHeader(name, value)
-    }
-
-    if (onProgress)
-      xhr.upload.addEventListener('progress', (event) => {
-        if (!event.lengthComputable || event.total <= 0) return
-
-        onProgress(Math.min(1, event.loaded / event.total))
-      })
-
-    xhr.addEventListener('load', () => {
-      onProgress?.(1)
-      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status })
-    })
-    xhr.addEventListener('error', () =>
-      reject(new TypeError('Failed to fetch'))
-    )
-    xhr.addEventListener('abort', () =>
-      reject(new DOMException('Upload aborted', 'AbortError'))
-    )
-
-    if (session.uploadBody === 'multipart') {
-      const form = new FormData()
-      form.append('file', file)
-      xhr.send(form)
-    } else {
-      xhr.send(file)
-    }
-  })
-}
-
-function uploadFailure(status: number): { code: string; message: string } {
-  if (status === 403)
-    return {
-      code: 'storage/upload-expired',
-      message:
-        'The upload link expired before the file finished sending. Try again.',
-    }
-  if (status === 413)
-    return {
-      code: 'storage/file-too-large',
-      message: 'The file is larger than this upload allows.',
-    }
-
-  return {
-    code: 'storage/provider-error',
-    message: `The storage provider refused the upload (status ${status}).`,
-  }
 }
 
 /**
@@ -163,7 +94,7 @@ export const attachmentsClient = {
         },
       }
 
-    let sent: PutResult
+    let sent: SignedPutResult
     try {
       sent = await putToSignedUrl(sessionResult.data, file, onProgress)
     } catch {
@@ -180,7 +111,7 @@ export const attachmentsClient = {
     if (!sent.ok)
       return {
         data: null,
-        error: uploadFailure(sent.status),
+        error: signedUploadFailure(sent.status),
       }
 
     return attachmentsClient.completeUpload({

@@ -8,12 +8,16 @@ import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
+import { commentContentShape, isCommentContent } from '../_lib/comment-content'
+
 export const runtime = 'nodejs'
 
-const createCommentSchema = z.strictObject({
-  issueRef: z.string().trim().min(1).max(120),
-  body: z.string().trim().min(1).max(10000),
-})
+const createCommentSchema = z
+  .strictObject({
+    issueRef: z.string().trim().min(1).max(120),
+    ...commentContentShape(10000),
+  })
+  .refine(isCommentContent)
 
 export async function POST(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({
@@ -27,14 +31,11 @@ export async function POST(request: NextRequest) {
   if (!parsed.success)
     return apiJson({ error: 'Enter a comment.' }, { status: 422 })
 
-  const result = await projects.comments.create(
-    auth.orgId,
-    parsed.data.issueRef,
-    {
-      body: parsed.data.body,
-      authorUserId: auth.userId,
-    }
-  )
+  const { issueRef, ...content } = parsed.data
+  const result = await projects.comments.create(auth.orgId, issueRef, {
+    ...content,
+    authorUserId: auth.userId,
+  })
   if (result.error)
     return apiJson({ error: result.error.message }, { status: 400 })
 

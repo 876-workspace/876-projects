@@ -13,6 +13,11 @@ function root(projectId: string) {
   return `/api/projects/${encodeURIComponent(projectId)}/plans`
 }
 export const plansClient = {
+  retrieve(projectId: string, ref: string, signal?: AbortSignal) {
+    return request<Plan>(`${root(projectId)}/${encodeURIComponent(ref)}`, {
+      signal,
+    })
+  },
   createWork(projectId: string, ref: string, input: PlanWorkInput) {
     return request<Plan>(`${root(projectId)}/${encodeURIComponent(ref)}/work`, {
       method: 'POST',

@@ -7,13 +7,18 @@ import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
+import {
+  commentContentShape,
+  isCommentContent,
+} from '@/app/api/_lib/comment-content'
+
 export const runtime = 'nodejs'
 
 type Context = { params: Promise<{ projectId: string; discussionId: string }> }
 
-const replySchema = z.strictObject({
-  body: z.string().trim().min(1).max(20000),
-})
+const replySchema = z
+  .strictObject({ ...commentContentShape(20000) })
+  .refine(isCommentContent)
 
 function errorStatus(code: string): 400 | 403 | 404 {
   if (code === 'projects/discussion-not-found') return 404

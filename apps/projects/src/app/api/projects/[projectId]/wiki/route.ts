@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -18,12 +19,18 @@ const slugSchema = z
   .max(200)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
-const createPageSchema = z.strictObject({
-  title: z.string().trim().min(1).max(300),
-  body: z.string().trim().min(1).max(100000),
-  slug: slugSchema.optional(),
-  parentPageId: z.string().trim().min(1).nullable().optional(),
-})
+const createPageSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(100000).optional(),
+    contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+    content: z.unknown().optional(),
+    slug: slugSchema.optional(),
+    parentPageId: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((value) => !!value.body !== (value.content !== undefined), {
+    message: 'Provide a Markdown body or rich content, not both.',
+  })
 
 export async function POST(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
@@ -47,9 +54,12 @@ export async function POST(request: Request, { params }: Context) {
   if (result.error || !result.data)
     return apiJson(
       {
-        error: result.error?.message ?? 'The wiki page could not be created.',
+        error: result.error ?? {
+          code: 'projects/invalid-response',
+          message: 'The wiki page could not be created.',
+        },
       },
-      { status: 400 }
+      { status: projectsErrorStatus(result.error?.code ?? '') }
     )
 
   return apiJson({ data: result.data }, { status: 201 })

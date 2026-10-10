@@ -56,6 +56,7 @@ describe('IssueCommentsData', () => {
 
     expect(createMock).toHaveBeenCalledWith({
       issueRef: 'CONSOLE-12',
+      contentFormat: 'markdown',
       body: 'Requester specification',
     })
     expect(

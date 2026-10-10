@@ -71,4 +71,64 @@ describe('POST /api/projects/[projectId]/wiki', () => {
     expect(response.status).toBe(422)
     expect(mocks.create).not.toHaveBeenCalled()
   })
+
+  it('forwards rich content without a Markdown body', async () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const response = await POST(
+      request({
+        title: 'Rich',
+        contentFormat: 'richdoc',
+        content,
+      }),
+      context
+    )
+
+    expect(response.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith('org_1', 'prj_1', {
+      title: 'Rich',
+      contentFormat: 'richdoc',
+      content,
+      authorUserId: 'usr_1',
+    })
+  })
+
+  it('rejects a body alongside rich content', async () => {
+    const response = await POST(
+      request({
+        title: 'Rich',
+        body: 'Welcome',
+        contentFormat: 'richdoc',
+        content: { schema: '876.richdoc', version: 1, blocks: [] },
+      }),
+      context
+    )
+
+    expect(response.status).toBe(422)
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('maps revision conflicts to 409 with revision details', async () => {
+    mocks.create.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/wiki-revision-conflict',
+        message:
+          'Expected revision "wrv_1" but the current revision is "wrv_2".',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    })
+    const response = await POST(
+      request({ title: 'Home', body: 'Welcome' }),
+      context
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({
+      data: null,
+      error: {
+        code: 'projects/wiki-revision-conflict',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    })
+  })
 })

@@ -39,3 +39,16 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
 }
+
+// jsdom has no hit testing or Range layout; ProseMirror needs these during
+// click/focus handling to establish a selection in editor tests.
+if (
+  typeof document !== 'undefined' &&
+  typeof document.elementFromPoint !== 'function'
+) {
+  document.elementFromPoint = () => null
+}
+if (typeof Range !== 'undefined') {
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+}

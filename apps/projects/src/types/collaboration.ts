@@ -35,6 +35,9 @@ export type UiDiscussionPost = {
   id: string
   authorLabel: string
   bodyMarkdown: string
+  contentFormat: 'markdown' | 'richdoc'
+  /** Canonical rich payload; present only when contentFormat is richdoc. */
+  content?: unknown
   editedAt: number | null
   createdAt: number
 }
@@ -47,6 +50,11 @@ export type UiWikiPage = {
   title: string
   parentId: string | null
   currentRevision: number
+  /** OCC token for the next content write; null when the service omits it. */
+  currentRevisionId: string | null
+  contentFormat: 'markdown' | 'richdoc'
+  /** Canonical rich payload; present only when contentFormat is richdoc. */
+  content?: unknown
   updatedAt: number
 }
 
@@ -57,6 +65,9 @@ export type UiWikiRevision = {
   revision: number
   authorLabel: string
   bodyMarkdown: string
+  contentFormat: 'markdown' | 'richdoc'
+  /** Canonical rich payload; present only when contentFormat is richdoc. */
+  content?: unknown
   createdAt: number
 }
 

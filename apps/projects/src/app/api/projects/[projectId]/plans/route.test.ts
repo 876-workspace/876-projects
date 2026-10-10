@@ -67,4 +67,41 @@ describe('Plan creation boundary', () => {
     ).toBe(403)
     expect(mocks.create).not.toHaveBeenCalled()
   })
+  it('forwards rich content without a Markdown body', async () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const response = await POST(
+      request({ title: 'Intent', contentFormat: 'richdoc', content }),
+      context
+    )
+    expect(response.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      expect.objectContaining({
+        contentFormat: 'richdoc',
+        content,
+        authorUserId: 'usr_1',
+      })
+    )
+  })
+  it('maps revision conflicts to 409', async () => {
+    mocks.create.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/wiki-revision-conflict',
+        message: 'Stale.',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    })
+    const response = await POST(
+      request({ title: 'Intent', body: 'Design' }),
+      context
+    )
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({
+      error: expect.objectContaining({
+        code: 'projects/wiki-revision-conflict',
+      }),
+    })
+  })
 })

@@ -54,6 +54,11 @@ export const projectsClient = {
 }
 
 export const issuesClient = {
+  retrieve(issueRef: string, signal?: AbortSignal) {
+    return request<Issue>(`/api/issues/${encodeURIComponent(issueRef)}`, {
+      signal,
+    })
+  },
   create(params: CreateIssueParams) {
     return request<Issue>('/api/issues', {
       method: 'POST',
@@ -85,6 +90,12 @@ export const issuesClient = {
 }
 
 export const phasesClient = {
+  retrieve(phaseId: string, signal?: AbortSignal) {
+    return request<MilestoneDetail>(
+      `/api/phases/${encodeURIComponent(phaseId)}`,
+      { signal }
+    )
+  },
   create(params: CreatePhaseParams) {
     return request<MilestoneDetail>('/api/phases', {
       method: 'POST',
@@ -225,15 +236,24 @@ export const labelsClient = {
   },
 }
 
+export type CommentContentInput = {
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+}
+
 export const commentsClient = {
-  create(params: { issueRef: string; body: string }) {
+  create(params: { issueRef: string } & CommentContentInput) {
     return request<Comment>('/api/comments', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     })
   },
-  update(commentId: string, params: { issueRef: string; body: string }) {
+  update(
+    commentId: string,
+    params: { issueRef: string } & CommentContentInput
+  ) {
     return request<Comment>(`/api/comments/${encodeURIComponent(commentId)}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },

@@ -111,8 +111,26 @@ describe('mapDiscussionPost', () => {
     expect(mapped).toMatchObject({
       authorLabel: 'Ada',
       bodyMarkdown: 'Hello **world**',
+      contentFormat: 'markdown',
       editedAt: null,
     })
+    expect(mapped.content).toBeUndefined()
+  })
+
+  it('carries the rich payload for rich posts', () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const mapped = mapDiscussionPost(
+      {
+        ...post,
+        contentFormat: 'richdoc',
+        content,
+        contentSchemaVersion: 1,
+      },
+      {}
+    )
+
+    expect(mapped.contentFormat).toBe('richdoc')
+    expect(mapped.content).toEqual(content)
   })
 
   it('marks edited posts from the edit count', () => {
@@ -160,6 +178,72 @@ describe('mapWikiPage', () => {
       currentRevision: 4,
       slug: 'kickoff',
     })
+    expect(page.currentRevisionId).toBeNull()
+    expect(page.contentFormat).toBe('markdown')
+    expect(page).not.toHaveProperty('content')
+  })
+
+  it('passes the revision token and rich payload through', () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const page = mapWikiPage({
+      object: 'projects.wiki-page',
+      id: 'wiki_1',
+      tenantId: 'tnt_1',
+      projectId: 'prj_1',
+      slug: 'kickoff',
+      authorUserId: null,
+      authorExecutionId: null,
+      title: 'Kickoff',
+      body: 'Body',
+      contentFormat: 'richdoc',
+      content,
+      contentSchemaVersion: 1,
+      currentRevisionId: 'rev_9',
+      parentPageId: null,
+      issueId: null,
+      implementationRunId: null,
+      kind: null,
+      implementationPlanStatus: null,
+      implementationPlanSourceRef: null,
+      implementationPlanSummary: null,
+      revisionCount: 4,
+      createdAt: 1,
+      updatedAt: 2,
+    })
+
+    expect(page.currentRevisionId).toBe('rev_9')
+    expect(page.contentFormat).toBe('richdoc')
+    expect(page.content).toBe(content)
+  })
+
+  it('drops unknown formats to Markdown without content', () => {
+    const page = mapWikiPage({
+      object: 'projects.wiki-page',
+      id: 'wiki_1',
+      tenantId: 'tnt_1',
+      projectId: 'prj_1',
+      slug: 'kickoff',
+      authorUserId: null,
+      authorExecutionId: null,
+      title: 'Kickoff',
+      body: 'Body',
+      contentFormat: 'future-format',
+      content: { blocks: [] },
+      currentRevisionId: null,
+      parentPageId: null,
+      issueId: null,
+      implementationRunId: null,
+      kind: null,
+      implementationPlanStatus: null,
+      implementationPlanSourceRef: null,
+      implementationPlanSummary: null,
+      revisionCount: 4,
+      createdAt: 1,
+      updatedAt: 2,
+    })
+
+    expect(page.contentFormat).toBe('markdown')
+    expect(page).not.toHaveProperty('content')
   })
 })
 
@@ -196,6 +280,25 @@ describe('mapWikiRevision', () => {
 
     expect(mapped.authorLabel).toBe('Ada')
     expect(mapped.bodyMarkdown).toBe('Body')
+  })
+
+  it('defaults revisions to the Markdown format', () => {
+    const mapped = mapWikiRevision(revision, { index: 0, total: 1 }, {})
+
+    expect(mapped.contentFormat).toBe('markdown')
+    expect(mapped).not.toHaveProperty('content')
+  })
+
+  it('passes rich revision payloads through for diffs', () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const mapped = mapWikiRevision(
+      { ...revision, contentFormat: 'richdoc', content },
+      { index: 0, total: 1 },
+      {}
+    )
+
+    expect(mapped.contentFormat).toBe('richdoc')
+    expect(mapped.content).toBe(content)
   })
 })
 

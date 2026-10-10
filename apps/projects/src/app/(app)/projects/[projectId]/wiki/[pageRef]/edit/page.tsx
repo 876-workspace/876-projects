@@ -18,7 +18,7 @@ export default async function WikiEditPage({ params }: Props) {
     module: 'projects',
     permission: 'projects.edit',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId, pageRef } = await params
 
   return (
@@ -30,8 +30,15 @@ export default async function WikiEditPage({ params }: Props) {
       />
       <ProjectTabs projectId={projectId} />
       <h1 className="876-page-title mb-4">Edit wiki page</h1>
-      <Suspense fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}>
-        <WikiEditPageData orgId={orgId} projectId={projectId} pageRef={pageRef} />
+      <Suspense
+        fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}
+      >
+        <WikiEditPageData
+          orgId={orgId}
+          userId={userId}
+          projectId={projectId}
+          pageRef={pageRef}
+        />
       </Suspense>
     </div>
   )

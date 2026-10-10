@@ -18,7 +18,7 @@ export default async function WikiNewPage({ params }: Props) {
     module: 'projects',
     permission: 'projects.edit',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
 
   return (
@@ -30,8 +30,10 @@ export default async function WikiNewPage({ params }: Props) {
       />
       <ProjectTabs projectId={projectId} />
       <h1 className="876-page-title mb-4">New wiki page</h1>
-      <Suspense fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}>
-        <WikiNewPageData orgId={orgId} projectId={projectId} />
+      <Suspense
+        fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}
+      >
+        <WikiNewPageData orgId={orgId} userId={userId} projectId={projectId} />
       </Suspense>
     </div>
   )

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
 import { Markdown } from '@876/ui/markdown'
 import { AppError } from '@876/ui/app-error'
 import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
@@ -7,6 +8,8 @@ import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { PlanForm } from './plan-form'
 import { PlanActions } from './plan-actions'
+import { RichDocView } from './richdoc-view'
+import { mapMentionMembers } from '../mappers'
 
 function targetHref(link: DocumentLink) {
   const id = encodeURIComponent(link.targetId)
@@ -132,12 +135,14 @@ export async function PlansData({
 
 export async function PlanData({
   orgId,
+  userId,
   projectId,
   planRef,
   canEdit,
   editing = false,
 }: {
   orgId: string
+  userId?: string
   projectId: string
   planRef: string
   canEdit: boolean
@@ -154,19 +159,50 @@ export async function PlanData({
       />
     )
   const plan = result.data
-  if (editing && plan.kind !== 'implementation')
-    return <PlanForm projectId={projectId} plan={plan} />
+  if (editing && plan.kind !== 'implementation') {
+    const members = await loadMemberLabels(orgId)
+    return (
+      <PlanForm
+        projectId={projectId}
+        plan={plan}
+        members={mapMentionMembers(members.labels)}
+        draftScope={
+          userId
+            ? {
+                tenantId: orgId,
+                userId,
+                projectId,
+                pageId: plan.page.id,
+                kind: 'plan',
+              }
+            : null
+        }
+      />
+    )
+  }
   const [history, members] = await Promise.all([
     projects.plans.history(orgId, projectId, plan.id, { limit: 25 }),
     loadMemberLabels(orgId),
   ])
+  const richdoc =
+    plan.page.contentFormat === 'richdoc'
+      ? parseStoredRichDoc(plan.page.content)
+      : null
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-4">
         <h1 className="mb-8 text-3xl font-semibold tracking-tight">
           {plan.title}
         </h1>
-        <Markdown content={plan.page.body} />
+        {richdoc ? (
+          <RichDocView
+            value={richdoc}
+            headingOffset={1}
+            projectId={projectId}
+          />
+        ) : (
+          <Markdown content={plan.page.body} />
+        )}
       </article>
       <aside
         className="space-y-6 border-t pt-6 text-sm lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pl-6"

@@ -22,7 +22,7 @@ vi.mock('@/lib/clients/projects', () => ({
   },
 }))
 
-const { PATCH } = await import('./route')
+const { GET, PATCH } = await import('./route')
 
 function request(body: unknown) {
   return new NextRequest('http://localhost/api/issues/CONSOLE-12', {
@@ -174,5 +174,33 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.assignIssues).not.toHaveBeenCalled()
     expect(mocks.unassignIssue).not.toHaveBeenCalled()
     expect(mocks.retrieve).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/issues/[issueRef]', () => {
+  it('retrieves the issue without a body', async () => {
+    const response = await GET(
+      new NextRequest('http://localhost/api/issues/CONSOLE-12'),
+      context
+    )
+
+    expect(response.status).toBe(200)
+    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'CONSOLE-12')
+    expect(await response.json()).toMatchObject({
+      data: { id: 'issue_1', identifier: 'CONSOLE-12' },
+    })
+  })
+
+  it('maps a missing issue to 404', async () => {
+    mocks.retrieve.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/issue-not-found', message: 'Missing.' },
+    })
+    const response = await GET(
+      new NextRequest('http://localhost/api/issues/MISSING-1'),
+      { params: Promise.resolve({ issueRef: 'MISSING-1' }) }
+    )
+
+    expect(response.status).toBe(404)
   })
 })

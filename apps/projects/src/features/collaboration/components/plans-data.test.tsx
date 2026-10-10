@@ -232,6 +232,55 @@ describe('PlanData reader', () => {
     )
   }
 
+  it('renders stored rich documents through the static reader', async () => {
+    const plan = makePlan()
+    plan.page.contentFormat = 'richdoc'
+    plan.page.content = {
+      schema: '876.richdoc',
+      version: 1,
+      blocks: [
+        {
+          id: 'blk_p1',
+          type: 'heading',
+          data: {
+            level: 2,
+            content: [{ type: 'text', text: 'Rich heading' }],
+          },
+        },
+      ],
+    }
+    mocks.retrieve.mockResolvedValue({ data: plan, error: null })
+    mocks.history.mockResolvedValue(revisionEnvelope())
+    const { container } = render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(container.querySelector('.rd-reader')).not.toBeNull()
+    expect(screen.getByText('Rich heading')).toBeInTheDocument()
+  })
+
+  it('falls back to Markdown when stored rich content is invalid', async () => {
+    const plan = makePlan()
+    plan.page.contentFormat = 'richdoc'
+    plan.page.content = { schema: '876.richdoc', version: 99, blocks: [] }
+    mocks.retrieve.mockResolvedValue({ data: plan, error: null })
+    mocks.history.mockResolvedValue(revisionEnvelope())
+    const { container } = render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(container.querySelector('.rd-reader')).toBeNull()
+    expect(screen.getByText('Design before work')).toBeInTheDocument()
+  })
+
   it('shows human and AI revision authors without fabricating revision URLs', async () => {
     mocks.retrieve.mockResolvedValue({ data: makePlan(), error: null })
     mocks.history.mockResolvedValue(revisionEnvelope())

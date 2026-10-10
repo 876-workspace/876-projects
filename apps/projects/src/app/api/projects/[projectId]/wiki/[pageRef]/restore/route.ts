@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -13,14 +14,8 @@ type Context = { params: Promise<{ projectId: string; pageRef: string }> }
 
 const restoreSchema = z.strictObject({
   revisionId: z.string().trim().min(1),
+  expectedRevisionId: z.string().trim().min(1).optional(),
 })
-
-function errorStatus(code: string): 400 | 404 {
-  return code === 'projects/wiki-page-not-found' ||
-    code === 'projects/wiki-revision-not-found'
-    ? 404
-    : 400
-}
 
 export async function POST(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
@@ -42,8 +37,13 @@ export async function POST(request: Request, { params }: Context) {
   )
   if (result.error || !result.data)
     return apiJson(
-      { error: result.error?.message ?? 'The revision could not be restored.' },
-      { status: errorStatus(result.error?.code ?? '') }
+      {
+        error: result.error ?? {
+          code: 'projects/invalid-response',
+          message: 'The revision could not be restored.',
+        },
+      },
+      { status: projectsErrorStatus(result.error?.code ?? '') }
     )
 
   return apiJson({ data: result.data })

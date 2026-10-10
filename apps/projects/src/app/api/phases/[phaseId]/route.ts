@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -27,6 +28,24 @@ const updatePhaseSchema = z
 
 function errorStatus(code: string): 400 | 404 {
   return code === 'projects/milestone-not-found' ? 404 : 400
+}
+
+export async function GET(_request: Request, { params }: Context) {
+  const auth: ApiContext = await requireApiAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  if (auth.response) return auth.response
+
+  const { phaseId } = await params
+  const result = await projects.milestones.retrieve(
+    auth.orgId,
+    decodeURIComponent(phaseId)
+  )
+  return apiJson(result, {
+    status: result.error ? projectsErrorStatus(result.error.code) : 200,
+    headers: { 'Cache-Control': 'private, no-store' },
+  })
 }
 
 export async function PATCH(request: Request, { params }: Context) {
