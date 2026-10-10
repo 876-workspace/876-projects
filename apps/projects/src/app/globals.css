@@ -1,5 +1,8 @@
 @import '@876/ui/styles.css';
 @import '@876/ui/876.css';
+/* Projects-owned design system (namespaced tokens + Tailwind theme map). */
+@import '../design-system/theme/tokens.css';
+@import '../design-system/theme/theme.css';
 
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';
@@ -9,7 +12,8 @@
 @source '../../../../packages/time-ui/src/**/*.{ts,tsx}';
 
 /* ─────────────────────────────────────────────────────────────────────────
-   CRM-specific overrides only — everything else comes from 876.css.
+   Projects-specific overrides only — everything else comes from 876.css
+   and the Margin system above.
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --projects-mobile-tabbar-height: 3.75rem;
