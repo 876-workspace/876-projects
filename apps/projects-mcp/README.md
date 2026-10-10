@@ -22,8 +22,8 @@ Set these variables in `apps/projects-mcp/.env` or in the MCP client definition:
 | Variable                   | Required | Purpose                                                                                                                       |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
-| `API_876_SECRET_KEY`       | Yes      | Service key used to mint the Projects and Time audience tokens.                                                                |
-| `API_URL`                  | Yes      | Core API origin used to exchange service keys for audience tokens.                                                              |
+| `API_876_SECRET_KEY`       | Yes      | Service key used to mint the Projects and Time audience tokens.                                                               |
+| `API_URL`                  | Yes      | Core API origin used to exchange service keys for audience tokens.                                                            |
 | `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
 | `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |
 | `PROJECTS_SCOPES`          | No       | Comma-separated scopes (e.g. `projects:read,projects:write`). Writes require `projects:write`; omit for full operator access. |
@@ -48,18 +48,18 @@ pnpm --filter @876/projects-mcp build
 Set these variables in the harness process environment, not in hook output or
 repository settings:
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `PROJECTS_CAPTURE_TOKEN` | Yes | Dedicated platform-bound service key granted only `projects.capture.write`. Do not reuse `API_876_SECRET_KEY`. |
-| `API_URL` | Yes | Core token-exchange API origin. |
-| `PROJECTS_API_URL` | No | Projects API origin; defaults to production. |
-| `PROJECTS_ORGANIZATION_ID` | Yes | Organization that owns the Project. |
-| `PROJECTS_PROJECT_ID` | Yes | Project whose capture policy governs this harness session. |
-| `PROJECTS_RUN_ID` | No | Active Implementation Run, when known. |
-| `PROJECTS_EXECUTION_ID` | No | Active AgentExecution, when known. |
-| `PROJECTS_DEFAULT_USER_ID` | No | User recorded on a newly registered HarnessSession. |
-| `PROJECTS_HARNESS_VERSION` | No | Harness version stored with the session metadata. |
-| `PROJECTS_CAPTURE_STATE_DIR` | No | Writable state directory; defaults to `~/.876/runtime/capture`. |
+| Variable                     | Required | Purpose                                                                                                        |
+| ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `PROJECTS_CAPTURE_TOKEN`     | Yes      | Dedicated platform-bound service key granted only `projects.capture.write`. Do not reuse `API_876_SECRET_KEY`. |
+| `API_URL`                    | Yes      | Core token-exchange API origin.                                                                                |
+| `PROJECTS_API_URL`           | No       | Projects API origin; defaults to production.                                                                   |
+| `PROJECTS_ORGANIZATION_ID`   | Yes      | Organization that owns the Project.                                                                            |
+| `PROJECTS_PROJECT_ID`        | Yes      | Project whose capture policy governs this harness session.                                                     |
+| `PROJECTS_RUN_ID`            | No       | Active Implementation Run, when known.                                                                         |
+| `PROJECTS_EXECUTION_ID`      | No       | Active AgentExecution, when known.                                                                             |
+| `PROJECTS_DEFAULT_USER_ID`   | No       | User recorded on a newly registered HarnessSession.                                                            |
+| `PROJECTS_HARNESS_VERSION`   | No       | Harness version stored with the session metadata.                                                              |
+| `PROJECTS_CAPTURE_STATE_DIR` | No       | Writable state directory; defaults to `~/.876/runtime/capture`.                                                |
 
 The scope permits capture-session registration, policy lookup, and artifact
 capture/finalization. It does not grant Issue edits. Storage upload is mediated
@@ -87,6 +87,26 @@ unfinished sessions in local state; `recover` also retries sessions marked
 ended. Both commands print aggregate counts only. Hook output contains no
 transcript text. Errors go to stderr as a safe operation code and never fail
 the coding session.
+
+### Keep delegated CLI work visible while it runs
+
+Wrap a real child process with the package `presence` command to refresh its existing
+Projects harness session while the process is alive:
+
+```sh
+pnpm --filter @876/projects-mcp presence -- cline -c /path/to/repository -m <model> --thinking xhigh "<task>"
+pnpm --filter @876/projects-mcp presence -- opencode run -m <model> --variant max --auto "<task>"
+```
+
+The wrapper needs the standard Projects operator configuration above plus
+`PROJECTS_HARNESS_SESSION_ID` and `PROJECTS_EXECUTION_ID`. Set
+`PROJECTS_RUN_ID` and `PROJECTS_PROJECT_ID` when known; they are checked against
+the linked execution. The wrapper verifies that the execution is running, is
+linked to the active session, and belongs to the same Project before refreshing
+session presence every 20 seconds. It does not create work records or change Run
+or execution status. It starts the command even if Projects is unavailable,
+reports only a short safe warning, forwards signals, and stops refreshing when
+the child exits.
 
 Internal Projects should be configured explicitly with
 `transcriptCapture: "redacted"` and `traceCapture: "tool-metadata"`. The

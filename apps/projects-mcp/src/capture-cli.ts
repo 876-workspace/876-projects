@@ -1,5 +1,3 @@
-#!/usr/bin/env node
-
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { appendFile, stat } from 'node:fs/promises'
@@ -34,6 +32,7 @@ import {
 } from './capture/transcript-redactor.js'
 import { serializeTraceEvent, toTraceEvent } from './capture/trace-writer.js'
 import type { CaptureHookEvent } from './capture/types.js'
+import { refreshSessionPresence } from './capture/session-presence.js'
 
 const POLICY_CACHE_SECONDS = 60
 const CHECKPOINT_SECONDS = 60
@@ -76,9 +75,13 @@ async function markCaptureFailed(
   error: unknown
 ) {
   try {
-    await client.delivery.agentArtifacts.fail(config.organizationId, captureId, {
-      failureCode: safeErrorCode(error),
-    })
+    await client.delivery.agentArtifacts.fail(
+      config.organizationId,
+      captureId,
+      {
+        failureCode: safeErrorCode(error),
+      }
+    )
   } catch {
     // Capture failure reporting is best-effort and must not affect the Run.
   }
@@ -141,9 +144,17 @@ async function ensureState(
     localAgentKey
   )
   if (existing) {
+    const presence = await refreshSessionPresence(
+      client,
+      existing,
+      event,
+      config.defaultUserId
+    )
+    if (presence.error)
+      throw new CaptureFailure('session-presence-refresh-failed')
     const currentRunId = runIdFromEnv()
     const currentExecutionId = child ? null : (executionIdFromEnv() ?? null)
-    let changed = false
+    let changed = presence.refreshed
     if (currentRunId && currentRunId !== existing.runId) {
       existing.runId = currentRunId
       changed = true
@@ -370,12 +381,7 @@ async function uploadBytes(
       throw new CaptureFailure('capture-finalize-failed')
     return finalized.data.status
   } catch (error) {
-    await markCaptureFailed(
-      client,
-      config,
-      initialized.data.captureId,
-      error
-    )
+    await markCaptureFailed(client, config, initialized.data.captureId, error)
     throw error
   }
 }

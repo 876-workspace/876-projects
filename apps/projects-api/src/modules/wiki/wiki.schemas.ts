@@ -37,6 +37,7 @@ export const listPagesQuerySchema = z.strictObject({
 
 export const WIKI_PAGE_KINDS = [
   'document',
+  'plan',
   'specification',
   'implementation-plan',
   'investigation',

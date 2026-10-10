@@ -17,6 +17,7 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   transcriptRetentionDays: 30,
   traceRetentionDays: 30,
   captureToolPayloads: false,
+  workItemRoles: {},
 } as const
 
 export async function ensurePolicy(params: {

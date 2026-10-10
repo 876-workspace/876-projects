@@ -1,4 +1,8 @@
 import { prisma } from '../../db/index.js'
+import {
+  associationRows,
+  legacyAssociations,
+} from './wiki.associations.repository.js'
 import type { WikiPageRow, WikiRevisionRow } from './wiki.serializers.js'
 
 export async function listPages(
@@ -17,10 +21,44 @@ export async function listPages(
       tenantId,
       projectId,
       deletedAt: null,
-      ...(options.issueId ? { issueId: options.issueId } : {}),
-      ...(options.implementationRunId
-        ? { implementationRunId: options.implementationRunId }
-        : {}),
+      AND: [
+        ...(options.issueId
+          ? [
+              {
+                OR: [
+                  { issueId: options.issueId },
+                  {
+                    associations: {
+                      some: {
+                        tenantId,
+                        targetType: 'issue',
+                        targetId: options.issueId,
+                      },
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+        ...(options.implementationRunId
+          ? [
+              {
+                OR: [
+                  { implementationRunId: options.implementationRunId },
+                  {
+                    associations: {
+                      some: {
+                        tenantId,
+                        targetType: 'run',
+                        targetId: options.implementationRunId,
+                      },
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
       ...(options.parentPageId !== undefined
         ? { parentPageId: options.parentPageId }
         : {}),
@@ -75,7 +113,14 @@ export async function listPagesByRun(
     where: {
       tenantId,
       projectId,
-      implementationRunId: runId,
+      OR: [
+        { implementationRunId: runId },
+        {
+          associations: {
+            some: { tenantId, targetType: 'run', targetId: runId },
+          },
+        },
+      ],
       deletedAt: null,
       ...(kind !== undefined ? { kind } : {}),
     },
@@ -94,7 +139,14 @@ export async function listPagesByIssue(
     where: {
       tenantId,
       projectId,
-      issueId,
+      OR: [
+        { issueId },
+        {
+          associations: {
+            some: { tenantId, targetType: 'issue', targetId: issueId },
+          },
+        },
+      ],
       deletedAt: null,
       ...(kind !== undefined ? { kind } : {}),
     },
@@ -119,7 +171,25 @@ export async function createPage(params: {
   createdAt: bigint
   updatedAt: bigint
 }): Promise<WikiPageRow> {
-  const row = await prisma.wikiPage.create({ data: params })
+  const row = await prisma.wikiPage.create({
+    data: {
+      ...params,
+      associations: {
+        create: associationRows(
+          params,
+          legacyAssociations(params),
+          params.createdAt
+        ).map(
+          ({
+            pageId: _pageId,
+            tenantId: _tenantId,
+            projectId: _projectId,
+            ...link
+          }) => link
+        ),
+      },
+    },
+  })
   return row as WikiPageRow
 }
 
@@ -137,7 +207,29 @@ export async function updatePage(
     updatedAt: bigint
   }
 ): Promise<WikiPageRow> {
-  const row = await prisma.wikiPage.update({ where: { id }, data: params })
+  const row = await prisma.$transaction(async (tx) => {
+    const previous = await tx.wikiPage.findUniqueOrThrow({ where: { id } })
+    const updated = await tx.wikiPage.update({ where: { id }, data: params })
+    if (
+      params.issueId !== undefined ||
+      params.implementationRunId !== undefined
+    ) {
+      for (const link of legacyAssociations(previous)) {
+        await tx.wikiPageAssociation.deleteMany({
+          where: { pageId: id, tenantId: previous.tenantId, ...link },
+        })
+      }
+      await tx.wikiPageAssociation.createMany({
+        data: associationRows(
+          updated,
+          legacyAssociations(updated),
+          params.updatedAt
+        ),
+        skipDuplicates: true,
+      })
+    }
+    return updated
+  })
   return row as WikiPageRow
 }
 
@@ -167,7 +259,13 @@ export async function createRevision(params: {
 }): Promise<WikiRevisionRow> {
   const row = await prisma.$transaction(async (tx) => {
     const page = await tx.wikiPage.findUnique({ where: { id: params.pageId } })
-    const plan = page?.kind === 'implementation-plan'
+    const plan = page?.kind === 'implementation-plan' || page?.kind === 'plan'
+    const metadata =
+      page?.kind === 'plan'
+        ? await tx.wikiPlanMetadata.findUniqueOrThrow({
+            where: { pageId: page.id },
+          })
+        : null
     return tx.wikiRevision.create({
       data: {
         ...params,
@@ -177,8 +275,10 @@ export async function createRevision(params: {
                 (await tx.wikiRevision.count({
                   where: { pageId: params.pageId },
                 })) + 1,
-              planStatus: page.implementationPlanStatus,
-              planSummary: page.implementationPlanSummary,
+              planStatus: metadata?.status ?? page.implementationPlanStatus,
+              planSummary: metadata
+                ? metadata.summary
+                : page.implementationPlanSummary,
               planSourceRef: page.implementationPlanSourceRef,
             }
           : {}),

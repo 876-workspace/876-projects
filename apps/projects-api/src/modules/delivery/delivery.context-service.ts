@@ -41,9 +41,15 @@ import type {
   CompactImplementationContext,
   CompletionBlocker,
 } from '@876/projects/contracts'
-import { compactImplementationContextSchema } from '@876/projects/contracts'
+import {
+  compactImplementationContextSchema,
+  planWebUrl,
+  trackingWarningSchema,
+  workIntentSchema,
+} from '@876/projects/contracts'
 import * as implementationTasks from '../implementation-tasks/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
+import { z } from 'zod'
 
 export type RunContextPayload = {
   object: 'projects.implementation-context'
@@ -132,6 +138,7 @@ export async function getCompactRunContext(
     links,
     planResult,
     requirements,
+    sessionMetadata,
   ] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),
     implementationTasks.listRunTasks(organizationId, run.id),
@@ -142,6 +149,9 @@ export async function getCompactRunContext(
     developmentLinks.list(organizationId, run.issueId),
     getPlan(organizationId, run.id, { include_body: false }),
     repository.getCompletionRequirements(tenant.id, run.id, run.projectId),
+    run.harnessSessionId
+      ? repository.getHarnessSessionMetadata(tenant.id, run.harnessSessionId)
+      : Promise.resolve(null),
   ])
   if (tasks.error !== null) return { data: null, error: tasks.error }
   if (links.error !== null) return { data: null, error: links.error }
@@ -181,16 +191,24 @@ export async function getCompactRunContext(
     reports,
   })
   const plan = planResult.data
-  const compactSteps = steps
-    .filter((step) => step.kind === 'phase')
-    .map((step) => ({
-      id: step.id,
-      key: step.key,
-      title: step.title,
-      status: step.status,
-      goalMarkdown: step.goalMarkdown,
-      position: step.position,
-    }))
+  const sessionRecord =
+    sessionMetadata &&
+    typeof sessionMetadata === 'object' &&
+    !Array.isArray(sessionMetadata)
+      ? (sessionMetadata as Record<string, unknown>)
+      : {}
+  const workIntent = workIntentSchema.safeParse(sessionRecord.workIntent)
+  const trackingWarnings = z
+    .array(trackingWarningSchema)
+    .safeParse(sessionRecord.trackingWarnings)
+  const compactSteps = steps.map((step) => ({
+    id: step.id,
+    key: step.key,
+    title: step.title,
+    status: step.status,
+    goalMarkdown: step.goalMarkdown,
+    position: step.position,
+  }))
 
   return {
     data: compactImplementationContextSchema.parse({
@@ -222,6 +240,13 @@ export async function getCompactRunContext(
             summary: plan.summary,
             status: plan.status,
             revisionCount: plan.revisionCount,
+            kind: 'implementation',
+            webUrl: planWebUrl(
+              run.projectId,
+              plan.id,
+              process.env.PROJECTS_WEB_URL ??
+                process.env.NEXT_PUBLIC_PROJECTS_URL
+            ),
           }
         : null,
       projectPhase: issue.milestone
@@ -231,6 +256,10 @@ export async function getCompactRunContext(
             name: issue.milestone.name,
           }
         : null,
+      ...(workIntent.success ? { workIntent: workIntent.data } : {}),
+      ...(trackingWarnings.success && trackingWarnings.data.length > 0
+        ? { trackingWarnings: trackingWarnings.data }
+        : {}),
       steps: compactSteps,
       phases: compactSteps,
       taskCounts,

@@ -36,6 +36,21 @@ export type WorkItemOption = {
   projectKey?: string
 }
 
+export type IssueSearchMatch = {
+  id: string
+  identifier: string
+  title: string
+  stateCategory: string
+  stateName: string
+  projectKey: string
+}
+
+export type IssueSearchPage = {
+  results: IssueSearchMatch[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
 export type RelationLink = {
   id: string
   type: IssueRelationType

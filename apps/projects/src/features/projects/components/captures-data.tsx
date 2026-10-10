@@ -12,15 +12,28 @@ import {
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { DevelopCapture } from './develop-capture'
 
 export async function CapturesData({
   status,
+  canEdit = false,
 }: {
   status?: 'inbox' | 'promoted' | 'discarded'
+  canEdit?: boolean
 }) {
   const { orgId } = await requireProjectsContext()
   const result = await projects.captures.list(orgId, status ? { status } : {})
   const captures = result.data?.data ?? []
+  const projectOptions = canEdit
+    ? await projects.projects.list(orgId, { limit: 100 })
+    : null
+  if (projectOptions?.error)
+    return <AppError error={projectOptions.error} variant="banner" />
+  const options =
+    projectOptions?.data?.data.map((project) => ({
+      id: project.id,
+      name: project.name,
+    })) ?? []
 
   return (
     <div className="space-y-3">
@@ -39,7 +52,18 @@ export async function CapturesData({
             <MobileListCell
               key={capture.id}
               avatar={capture.title.slice(0, 1).toUpperCase()}
-              title={capture.title}
+              title={
+                <span>
+                  {capture.title}
+                  {canEdit && capture.status === 'inbox' ? (
+                    <DevelopCapture
+                      captureId={capture.id}
+                      projectId={capture.projectId}
+                      projects={options}
+                    />
+                  ) : null}
+                </span>
+              }
               subtitle={capture.body ?? capture.status}
             />
           ))
@@ -68,7 +92,16 @@ export async function CapturesData({
             ) : (
               captures.map((capture) => (
                 <TableRow key={capture.id}>
-                  <TableCell>{capture.title}</TableCell>
+                  <TableCell>
+                    {capture.title}
+                    {canEdit && capture.status === 'inbox' ? (
+                      <DevelopCapture
+                        captureId={capture.id}
+                        projectId={capture.projectId}
+                        projects={options}
+                      />
+                    ) : null}
+                  </TableCell>
                   <TableCell>{capture.status}</TableCell>
                   <TableCell>{capture.projectId ?? '—'}</TableCell>
                 </TableRow>

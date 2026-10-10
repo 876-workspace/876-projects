@@ -1,6 +1,7 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { associationRows } from './wiki.associations.repository.js'
 
 // The run lock precedes the issue lock, matching completion. The issue lock
 // serializes first creation as well as later revisions and current-plan choice.
@@ -112,6 +113,16 @@ export async function writeIssuePlan(params: {
             createdAt: params.timestamp,
           },
         })
+    await tx.wikiPageAssociation.createMany({
+      data: associationRows(
+        page,
+        [{ targetType: 'issue', targetId: params.issueId, relation: 'plans' }],
+        params.timestamp,
+        params.createdByUserId ?? undefined,
+        params.createdByExecutionId ?? undefined
+      ),
+      skipDuplicates: true,
+    })
     const changed =
       !previous ||
       previous.body !== params.bodyMarkdown ||

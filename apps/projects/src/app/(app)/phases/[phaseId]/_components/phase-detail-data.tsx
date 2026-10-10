@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { FollowData } from '@/features/collaboration/components/follow-data'
+import { PlansData } from '@/features/collaboration/components/plans-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { PhaseComments } from '@/features/projects/components/phase-comments'
 import { PhaseCustomFieldsForm } from '@/features/projects/components/phase-custom-fields-form'
@@ -129,6 +130,13 @@ export async function PhaseDetailData({
         fieldValues={values.data?.data ?? []}
         canEdit={canEdit}
       />
+
+      <section aria-labelledby="phase-plans">
+        <h2 id="phase-plans" className="text-lg font-medium">Linked Plans</h2>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading plans…</p>}>
+          <PlansData orgId={orgId} projectId={phase.projectId} query={{ phaseId: phase.id }} />
+        </Suspense>
+      </section>
 
       <PhaseComments
         phaseId={phase.id}

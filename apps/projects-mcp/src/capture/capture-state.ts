@@ -36,6 +36,7 @@ export type CaptureState = {
   nativeAgentId: string | null
   localAgentKey: string | null
   projectsHarnessSessionId: string
+  lastPresenceAt?: number
   projectId: string | null
   startedAt: number
   parentProjectsHarnessSessionId: string | null

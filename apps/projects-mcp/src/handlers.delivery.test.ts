@@ -149,6 +149,8 @@ describe('delivery handlers', () => {
           key: 'phase-workspace-v1',
           name: 'Phase Workspace & Progressive Software Planning V1',
         },
+        workIntent: null,
+        trackingWarnings: [],
         steps: [
           {
             id: 'impstp_1',

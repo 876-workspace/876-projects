@@ -85,6 +85,13 @@ const dependencies: DependencyLink[] = [
   },
 ]
 
+function searchPage(results: WorkItemOption[]) {
+  return {
+    data: { results, hasMore: false, nextCursor: null },
+    error: null,
+  }
+}
+
 function timestamp(date: string) {
   return Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000)
 }
@@ -132,7 +139,7 @@ async function openAndSearch(
   const addLabel =
     label === 'relationships' ? '＋ Add relationship' : '＋ Add dependency'
   fireEvent.click(screen.getByRole('button', { name: addLabel }))
-  mocks.searchIssues.mockResolvedValue({ data: [result], error: null })
+  mocks.searchIssues.mockResolvedValue(searchPage([result]))
   fireEvent.change(
     screen.getByRole('combobox', { name: 'Search work items' }),
     { target: { value: query } }
@@ -151,7 +158,7 @@ beforeEach(() => {
   mocks.removeDependency.mockResolvedValue({ data: null, error: null })
   mocks.updateIssue.mockResolvedValue({ data: null, error: null })
   mocks.suggestSchedule.mockResolvedValue({ data: null, error: null })
-  mocks.searchIssues.mockResolvedValue({ data: [], error: null })
+  mocks.searchIssues.mockResolvedValue(searchPage([]))
 })
 
 describe('formatLag', () => {
@@ -224,7 +231,7 @@ describe('IssueLinksPanel', () => {
     fireEvent.change(screen.getByLabelText('Relationship type'), {
       target: { value: 'blocked-by' },
     })
-    mocks.searchIssues.mockResolvedValue({ data: [unrelated], error: null })
+    mocks.searchIssues.mockResolvedValue(searchPage([unrelated]))
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Search work items' }),
       { target: { value: 'unrelated' } }

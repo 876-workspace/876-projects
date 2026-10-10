@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/capture-cli.ts'],
+  entry: ['src/index.ts', 'src/capture-cli.ts', 'src/presence-cli.ts'],
   outDir: 'dist',
   format: ['esm'],
   target: 'node22',

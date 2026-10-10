@@ -527,6 +527,7 @@ model ProjectDevelopmentPolicy {
   transcriptRetentionDays  Int? @default(30) @map("transcript_retention_days")
   traceRetentionDays       Int? @default(30) @map("trace_retention_days")
   captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
+  workItemRoles             Json @default("{}") @map("work_item_roles")
   createdAt                BigInt @map("created_at")
   updatedAt                BigInt @map("updated_at")
 

@@ -1,4 +1,5 @@
 import { request } from '../request'
+import { planSchema } from '../plans'
 import type { Runtime } from '../runtime'
 import {
   captureListSchema,
@@ -17,6 +18,27 @@ function root(organizationId: string) {
 
 export function createCapturesResource(runtime: Runtime) {
   return {
+    developIntoPlan(
+      organizationId: string,
+      captureId: string,
+      input: {
+        projectId: string
+        authorUserId?: string
+        authorExecutionId?: string
+      },
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/${encodeURIComponent(captureId)}/plan`,
+          body: input,
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
     list(
       organizationId: string,
       input: { status?: 'inbox' | 'promoted' | 'discarded' } = {},

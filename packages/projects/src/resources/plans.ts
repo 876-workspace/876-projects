@@ -1,0 +1,174 @@
+import { z } from 'zod'
+import { request } from '../request'
+import type { Runtime } from '../runtime'
+import type { RequestOptions } from '../types'
+import {
+  planListSchema,
+  planRevisionListSchema,
+  planSchema,
+  type CreatePlanInput,
+  type UpdatePlanInput,
+  type DocumentLink,
+  type PlansQuery,
+  type PlanWorkInput,
+} from '../plans'
+
+export function createPlansResource(runtime: Runtime) {
+  function root(org: string, project: string) {
+    return `/v1/organizations/${encodeURIComponent(org)}/projects/${encodeURIComponent(project)}/plans`
+  }
+  function item(org: string, project: string, ref: string) {
+    return `${root(org, project)}/${encodeURIComponent(ref)}`
+  }
+  return {
+    createWork(
+      org: string,
+      project: string,
+      ref: string,
+      input: PlanWorkInput,
+      authorUserId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, ref)}/work`,
+          body: { input, authorUserId },
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
+    list(
+      org: string,
+      project: string,
+      query: Partial<PlansQuery> & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      for (const key of ['status', 'kind', 'phaseId', 'limit', 'starting_after'] as const)
+        if (query[key] !== undefined) search.set(key, String(query[key]))
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org, project)}?${search}`,
+          signal: query.signal,
+        },
+        planListSchema
+      )
+    },
+    retrieve(
+      org: string,
+      project: string,
+      ref: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: item(org, project, ref),
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
+    create(
+      org: string,
+      project: string,
+      input: CreatePlanInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: root(org, project),
+          body: input,
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
+    update(
+      org: string,
+      project: string,
+      ref: string,
+      input: UpdatePlanInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: item(org, project, ref),
+          body: input,
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
+    linksUpdate(
+      org: string,
+      project: string,
+      ref: string,
+      associations: DocumentLink[],
+      author: { authorUserId?: string; authorExecutionId?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PUT',
+          path: `${item(org, project, ref)}/links`,
+          body: { associations, ...author },
+          signal: options.signal,
+        },
+        planSchema
+      )
+    },
+    history(
+      org: string,
+      project: string,
+      ref: string,
+      query: { limit?: number; starting_after?: string } & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.limit) search.set('limit', String(query.limit))
+      if (query.starting_after)
+        search.set('starting_after', query.starting_after)
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, ref)}/history?${search}`,
+          signal: query.signal,
+        },
+        planRevisionListSchema
+      )
+    },
+    export(
+      org: string,
+      project: string,
+      ref: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, ref)}/export`,
+          signal: options.signal,
+        },
+        z.object({
+          object: z.literal('projects.plan-export'),
+          format: z.literal('markdown'),
+          title: z.string(),
+          body: z.string(),
+          webUrl: z.string(),
+        })
+      )
+    },
+  }
+}

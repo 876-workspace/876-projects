@@ -82,9 +82,10 @@ export function executionTopologyLabel(
   const pattern = item.run?.executionPattern
   const phase =
     item.currentStep && item.stepProgress && item.stepProgress.total > 1
-      ? ` · Phase ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
+      ? ` · Step ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
       : ''
-  if (pattern === 'direct') return `Direct · Run #${item.run?.number ?? 1}${phase}`
+  if (pattern === 'direct')
+    return `Direct · Run #${item.run?.number ?? 1}${phase}`
   if (pattern === 'orchestrated') return `Orchestrated${phase}`
   if (pattern === 'parallel') {
     const count = activeAgentCount(item, nowSeconds)

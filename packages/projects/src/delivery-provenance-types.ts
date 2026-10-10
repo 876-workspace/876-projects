@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { trackingWarningSchema, workIntentSchema } from './work-intake'
 
 import {
   executionRoleSchema,
@@ -419,12 +420,16 @@ const compactImplementationContextInputSchema = z.object({
       summary: z.string().nullable(),
       status: z.string(),
       revisionCount: z.number().int(),
+      kind: z.literal('implementation').optional(),
+      webUrl: z.string().optional(),
     })
     .nullable(),
   projectPhase: z
     .object({ id: z.string(), key: z.string(), name: z.string() })
     .nullable()
     .default(null),
+  workIntent: workIntentSchema.nullable().optional(),
+  trackingWarnings: z.array(trackingWarningSchema).optional(),
   steps: z.array(compactImplementationStepSchema).optional(),
   phases: z
     .array(compactImplementationStepSchema)
@@ -477,6 +482,8 @@ const compactImplementationContextInputSchema = z.object({
 // MCP advertises serialized output; it cannot describe a runtime transform.
 export const compactImplementationContextOutputSchema =
   compactImplementationContextInputSchema.extend({
+    workIntent: workIntentSchema.nullable().optional(),
+    trackingWarnings: z.array(trackingWarningSchema).optional(),
     steps: z.array(compactImplementationStepSchema),
     phases: z
       .array(compactImplementationStepSchema)

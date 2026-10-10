@@ -19,8 +19,37 @@ const { ActiveNowData } = await import('./active-now-data')
 
 function item(id: string, blocked = false) {
   return {
-    issue: { id, identifier: id, title: `Title ${id}` },
-    run: { id: `run-${id}`, number: 1 },
+    issue: {
+      id,
+      identifier: id,
+      title: `Title ${id}`,
+      status: 'in-progress',
+      assigneeUserId: null,
+    },
+    project: { id: 'project-1', key: 'PROJ', name: 'Projects' },
+    phase: null,
+    cycle: null,
+    run: {
+      id: `run-${id}`,
+      number: 1,
+      title: `Run ${id}`,
+      status: 'implementing',
+    },
+    currentStep: null,
+    stepProgress: null,
+    activeExecutions: [],
+    taskCounts: {
+      total: 0,
+      pending: 0,
+      inProgress: 0,
+      blocked: 0,
+      completed: 0,
+      canceled: 0,
+      skipped: 0,
+      failed: 0,
+    },
+    verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
+    branch: null,
     blocked,
   }
 }
@@ -31,10 +60,13 @@ beforeEach(() => {
 })
 
 describe('ActiveNowData', () => {
-  it('reads the shared active dataset with a bounded limit', async () => {
+  it('reads bounded active work including Runs without fresh presence', async () => {
     render(await ActiveNowData({ orgId: 'org_1', limit: 5 }))
 
-    expect(mocks.list).toHaveBeenCalledWith('org_1', { limit: 5 })
+    expect(mocks.list).toHaveBeenCalledWith('org_1', {
+      limit: 5,
+      liveOnly: false,
+    })
     expect(screen.getByText('A-1')).toBeInTheDocument()
   })
 
@@ -47,6 +79,187 @@ describe('ActiveNowData', () => {
     render(await ActiveNowData({ orgId: 'org_1' }))
 
     expect(screen.getByText('Blocked')).toBeInTheDocument()
+  })
+
+  it('shows Phase, Cycle, Run, and registered agents in the active list', async () => {
+    const active = {
+      ...item('PROJ-7'),
+      phase: {
+        id: 'phase-1',
+        key: 'planning-v1',
+        name: 'Planning V1',
+        status: 'open',
+      },
+      cycle: {
+        id: 'cycle-1',
+        number: 3,
+        name: 'October Cycle',
+        startsAt: 100,
+        endsAt: 200,
+      },
+      activeExecutions: [
+        {
+          id: 'execution-1',
+          role: 'implementer',
+          status: 'running',
+          modelProviderKey: null,
+          modelKey: 'mimo-v2.6-flash',
+          rawModelIdentifier: 'Mimo v2.6 Flash',
+          reasoningEffort: 'xhigh',
+          rawReasoningEffort: null,
+          harnessKey: 'cline',
+          routeKey: null,
+          startedAt: 100,
+          lastActivityAt: 100,
+          sessionLastSeenAt: 100,
+          presence: {
+            state: 'live',
+            lastActivityAt: 100,
+            ageSeconds: 0,
+            expiresAt: 160,
+          },
+          reportStatus: null,
+          harnessSessionId: 'session-1',
+        },
+      ],
+      currentStep: {
+        id: 'step-1',
+        key: 'capture-flow',
+        title: 'Capture flow',
+        status: 'running',
+      },
+      stepProgress: { currentIndex: 2, total: 4 },
+      taskCounts: {
+        total: 4,
+        pending: 1,
+        inProgress: 1,
+        blocked: 0,
+        completed: 2,
+        canceled: 0,
+        skipped: 0,
+        failed: 0,
+      },
+      verification: { passed: 1, failed: 1, pending: 2, skipped: 0 },
+      branch: 'feature/live-plan-workspace',
+    }
+    mocks.list.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [active],
+        has_more: false,
+        total_count: 1,
+        url: '/delivery/active',
+      },
+      error: null,
+    })
+
+    render(await ActiveNowData({ orgId: 'org_1' }))
+
+    expect(screen.getByRole('link', { name: 'Planning V1' })).toHaveAttribute(
+      'href',
+      '/phases/phase-1'
+    )
+    expect(screen.getByRole('link', { name: 'October Cycle' })).toHaveAttribute(
+      'href',
+      '/cycles/cycle-1'
+    )
+    expect(screen.getByText('Run #1 · implementing')).toBeInTheDocument()
+    expect(
+      screen.getByText('Implementation step 2/4: Capture flow · running')
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Tasks: 2\/4 complete/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Branch: feature\/live-plan-workspace/)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Verification: 1 passed · 1 failed/)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Mimo v2\.6 Flash/)).toBeInTheDocument()
+    expect(screen.getByText(/implementer/)).toBeInTheDocument()
+    expect(screen.getByText(/Live/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'cline' })).toHaveAttribute(
+      'href',
+      '/delivery/executions/execution-1'
+    )
+  })
+
+  it('keeps a nonterminal Run visible when its execution presence is stale', async () => {
+    const stale = {
+      ...item('PROJ-8'),
+      activeExecutions: [
+        {
+          id: 'execution-stale',
+          role: 'implementer',
+          status: 'running',
+          modelProviderKey: null,
+          modelKey: 'gpt-6-sol',
+          rawModelIdentifier: null,
+          reasoningEffort: null,
+          rawReasoningEffort: null,
+          harnessKey: 'codex-cli',
+          routeKey: null,
+          startedAt: 100,
+          lastActivityAt: 100,
+          sessionLastSeenAt: 100,
+          presence: {
+            state: 'stale',
+            lastActivityAt: 100,
+            ageSeconds: 600,
+            expiresAt: null,
+          },
+          reportStatus: null,
+          harnessSessionId: 'session-stale',
+        },
+      ],
+    }
+    mocks.list.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [stale],
+        has_more: false,
+        total_count: 1,
+        url: '/delivery/active',
+      },
+      error: null,
+    })
+
+    render(await ActiveNowData({ orgId: 'org_1' }))
+
+    expect(screen.getByText('PROJ-8')).toBeInTheDocument()
+    expect(screen.getByText(/Running · stale presence/)).toBeInTheDocument()
+  })
+
+  it('loads later active-work pages without dropping the selected Issue cursor', async () => {
+    mocks.list.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [item('PROJ-1')],
+        has_more: true,
+        total_count: null,
+        url: '/delivery/active',
+      },
+      error: null,
+    })
+    mocks.active.mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [item('PROJ-2')],
+        has_more: false,
+        total_count: null,
+        url: '/delivery/active',
+      },
+      error: null,
+    })
+
+    render(await ActiveNowData({ orgId: 'org_1', limit: 1 }))
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Load more active work' }).click()
+    })
+
+    expect(mocks.active).toHaveBeenCalledWith(1, undefined, false, 'PROJ-1')
+    expect(screen.getByText('PROJ-1')).toBeInTheDocument()
+    expect(screen.getByText('PROJ-2')).toBeInTheDocument()
   })
 
   it('renders an empty state as text when nothing is active', async () => {

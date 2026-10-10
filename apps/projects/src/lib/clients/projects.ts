@@ -103,6 +103,9 @@ export const projects = {
   get wiki() {
     return getServiceClient().wiki
   },
+  get plans() {
+    return getServiceClient().plans
+  },
   get clientGrants() {
     return getServiceClient().clientGrants
   },

@@ -687,6 +687,18 @@ describe('rollout read handlers', () => {
       'home',
       { body: '# Revised', authorExecutionId: 'agex_1' }
     )
+    update.mockClear()
+    expect(
+      (
+        await handleWikiPageUpdate(client, config, {
+          projectId,
+          page: 'home',
+          body: '# Spoofed author',
+          authorUserId: 'usr_1',
+        })
+      ).isError
+    ).toBe(true)
+    expect(update).not.toHaveBeenCalled()
   })
   it('discovers bounded documentation metadata with Issue/Run filters before creating pages', async () => {
     const pages = {

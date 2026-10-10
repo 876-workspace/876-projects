@@ -22,10 +22,15 @@ export default async function DeliveryLandingPage() {
       <div className="space-y-6">
         <section className="space-y-3">
           <h2 className="text-base font-semibold">Active now</h2>
+          <p className="text-muted-foreground text-sm">
+            Shows all open Delivery work, including nonterminal Runs. Agent
+            presence is labeled Live, queued, or by its last known activity so
+            stale sessions remain visible.
+          </p>
           <Suspense
             fallback={<div className="bg-muted h-24 animate-pulse rounded" />}
           >
-            <ActiveNowData orgId={orgId} limit={25} />
+            <ActiveNowData orgId={orgId} limit={100} />
           </Suspense>
         </section>
 

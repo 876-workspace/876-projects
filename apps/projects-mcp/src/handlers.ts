@@ -780,6 +780,14 @@ export async function handleIssueCreate(
     ...(config.defaultUserId ? { creatorUserId: config.defaultUserId } : {}),
   }
 
+  if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
+    const parent = await client.issues.retrieve(
+      config.organizationId,
+      input.parentIssueId
+    )
+    if (parent.error) return toolError(parent.error)
+    input.parentIssueId = parent.data.id
+  }
   const result = await client.issues.create(config.organizationId, input)
   if (result.error !== null) return toolError(result.error)
 
@@ -823,6 +831,14 @@ export async function handleIssueUpdate(
   if (parsed.data.dueDate !== undefined) input.dueDate = parsed.data.dueDate
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (config.defaultUserId) input.actorUserId = config.defaultUserId
+  if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
+    const parent = await client.issues.retrieve(
+      config.organizationId,
+      input.parentIssueId
+    )
+    if (parent.error) return toolError(parent.error)
+    input.parentIssueId = parent.data.id
+  }
 
   const result = await client.issues.update(
     config.organizationId,
@@ -1981,10 +1997,21 @@ export async function handleDevelopmentSessionStart(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = developmentSessionStartSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const { workIntent, trackingWarnings, ...sessionInput } = parsed.data
+  const metadata = { ...(sessionInput.metadata ?? {}) }
+  delete metadata.workIntent
+  delete metadata.trackingWarnings
+  if (workIntent) metadata.workIntent = workIntent
+  if (trackingWarnings) metadata.trackingWarnings = trackingWarnings
+  const hasWorkMetadata =
+    workIntent !== undefined || trackingWarnings !== undefined
   const result = await client.delivery.sessions.createOrResume(
     config.organizationId,
     {
-      ...parsed.data,
+      ...sessionInput,
+      ...(sessionInput.metadata !== undefined || hasWorkMetadata
+        ? { metadata }
+        : {}),
       userId: config.defaultUserId ?? null,
     }
   )
@@ -2182,11 +2209,19 @@ export async function handleDevelopmentContextCompact(
   const lines = [
     `${context.issue.identifier}: ${context.issue.title}`,
     `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
+    ...(context.workIntent
+      ? [
+          `Work intent: ${context.workIntent.shape} — ${context.workIntent.summary}`,
+        ]
+      : []),
     ...(context.projectPhase
       ? [
           `Project Phase: ${context.projectPhase.key} — ${context.projectPhase.name}`,
         ]
       : []),
+    ...(context.trackingWarnings ?? []).map(
+      (item) => `Tracking warning [${item.code}]: ${item.message}`
+    ),
     ...(currentStep
       ? [
           `Implementation Step: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,
@@ -2239,7 +2274,7 @@ export async function handleImplementationPlansGet(
   if (result.error !== null) return toolError(result.error)
   const plan = result.data
   return toolSuccess(
-    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}`,
+    `${plan.title} [${plan.status}] revision ${plan.revisionCount}; ${plan.summary ?? 'no summary'}${plan.webUrl ? `\nPlan: ${plan.webUrl}` : ''}`,
     { plan }
   )
 }
@@ -2260,7 +2295,7 @@ export async function handleImplementationPlansUpsert(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.`,
+    `${result.data.title} [${result.data.status}] revision ${result.data.revisionCount} saved.${result.data.webUrl ? `\nPlan: ${result.data.webUrl}` : ''}`,
     { plan: result.data }
   )
 }
