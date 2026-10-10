@@ -162,14 +162,15 @@ No separate local brief or report for that assignment is retained.
 - [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
       validation against the current MCP tool contract.
 
-### Latest CI results on current PR head `25541835fad08b0ee4b6299f8b320e3fcfe3a0f0`
+### Latest completed CI run on docs-only PR head `f5aa34497ff40cbec333c2e826df7fa1a85ff2e8`
 
-This docs-only head follows the latest code-bearing commit
-`6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`.
-The current GitHub run is `38009977417` (App structure), `38009977450`
-(Couriers image), `38009977457` (Billing API quality), `38009977468` (UI
-tests), `38009977481` (Billing image), and `38009977440` (API image). API image,
-Chromium smoke, and widget-browser passed; cross-browser nightly was skipped.
+The latest code-bearing commit is `6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`;
+the current PR head only updates this evidence. GitHub run `38010516393` (App
+structure), `38010516522` (Couriers image), `38010516405` (Billing API quality),
+`38010516574` (UI tests), `38010516345` (Billing image), and `38010516385` (API
+image) completed. API image, Chromium smoke, and widget-browser passed;
+cross-browser nightly was skipped. The previous CI run on `25541835` had the
+same outcomes.
 Latest local focused suites pass: Projects MCP 226 tests, Projects API 32,
 Projects UI 40, and shared Projects contracts 9 (307 total). Projects
 MCP/API/app/shared package typechecks also pass. Focused lint, formatting, RSC
