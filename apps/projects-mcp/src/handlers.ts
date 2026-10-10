@@ -874,11 +874,11 @@ export async function handleIssueComment(
         'A default user ID is required to create comments so ownership remains enforceable.',
     })
 
-  const result = await client.comments.create(
-    config.organizationId,
-    parsed.data.issue,
-    { body: parsed.data.body, authorUserId: config.defaultUserId }
-  )
+  const { issue, ...content } = parsed.data
+  const result = await client.comments.create(config.organizationId, issue, {
+    ...content,
+    authorUserId: config.defaultUserId,
+  })
   if (result.error !== null) return toolError(result.error)
 
   return toolSuccess(formatComment(result.data), {

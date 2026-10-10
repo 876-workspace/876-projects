@@ -638,9 +638,31 @@ export const issueCommentSchema = z
       .string()
       .trim()
       .min(1)
+      .optional()
       .describe('Markdown text content of the comment.'),
+    contentFormat: z
+      .enum(['markdown', 'richdoc'])
+      .optional()
+      .describe(
+        'Content format. Use "richdoc" with structured content for rich comments.'
+      ),
+    content: z
+      .unknown()
+      .optional()
+      .describe(
+        'RichDoc JSON in the constrained comment profile. Requires contentFormat "richdoc"; never combine with body.'
+      ),
   })
   .strict()
+  .refine(
+    (value) => {
+      if (value.content !== undefined)
+        return value.contentFormat === 'richdoc' && value.body === undefined
+      if (value.contentFormat === 'richdoc') return false
+      return value.body !== undefined
+    },
+    { message: 'Provide a Markdown body or rich content, not both.' }
+  )
 
 export const issueCommentsSchema = z
   .object({
@@ -1088,56 +1110,71 @@ export const wikiPageGetSchema = z
   })
   .strict()
 
-export const wikiPageCreateSchema = z.strictObject({
-  projectId: z
-    .string()
-    .trim()
-    .min(1)
-    .describe('Project ID owning this Wiki page.'),
-  title: z.string().trim().min(1).max(300).describe('Document title.'),
-  body: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100000)
-    .describe('Document Markdown body.'),
-  slug: z
-    .string()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .max(200)
-    .optional()
-    .describe('Unique document slug; generated from title when omitted.'),
-  parentPageId: z
-    .string()
-    .min(1)
-    .nullable()
-    .optional()
-    .describe('Parent Wiki page ID.'),
-  issueId: z
-    .string()
-    .min(1)
-    .nullable()
-    .optional()
-    .describe('Issue ID associated with this document.'),
-  implementationRunId: z
-    .string()
-    .min(1)
-    .nullable()
-    .optional()
-    .describe('Canonical Delivery run ID associated with this document.'),
-  kind: wikiPageKindSchema
-    .nullable()
-    .optional()
-    .describe('Canonical Wiki document kind.'),
-  authorExecutionId: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe(
-      'Execution that authored this revision; validated against tenant and run.'
-    ),
-})
+export const wikiPageCreateSchema = z
+  .strictObject({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID owning this Wiki page.'),
+    title: z.string().trim().min(1).max(300).describe('Document title.'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100000)
+      .optional()
+      .describe('Document Markdown body. Provide body or content, not both.'),
+    contentFormat: z
+      .enum(['markdown', 'richdoc'])
+      .optional()
+      .describe('Set "richdoc" when content carries a RichDoc document.'),
+    content: z
+      .unknown()
+      .optional()
+      .describe(
+        'RichDoc document JSON; the Markdown body is generated from it.'
+      ),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(200)
+      .optional()
+      .describe('Unique document slug; generated from title when omitted.'),
+    parentPageId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Parent Wiki page ID.'),
+    issueId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Issue ID associated with this document.'),
+    implementationRunId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('Canonical Delivery run ID associated with this document.'),
+    kind: wikiPageKindSchema
+      .nullable()
+      .optional()
+      .describe('Canonical Wiki document kind.'),
+    authorExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Execution that authored this revision; validated against tenant and run.'
+      ),
+  })
+  .refine((value) => !!value.body !== (value.content !== undefined), {
+    message: 'Provide a Markdown body or rich content, not both.',
+  })
 export const wikiPagesListSchema = z.strictObject({
   projectId: z
     .string()
@@ -1194,7 +1231,26 @@ export const wikiPageUpdateSchema = z
       .min(1)
       .max(100000)
       .optional()
-      .describe('Replacement Markdown body.'),
+      .describe(
+        'Replacement Markdown body. Provide body or content, not both.'
+      ),
+    contentFormat: z
+      .enum(['markdown', 'richdoc'])
+      .optional()
+      .describe('Set "richdoc" when content carries a RichDoc document.'),
+    content: z
+      .unknown()
+      .optional()
+      .describe(
+        'RichDoc document JSON; the Markdown body is generated from it.'
+      ),
+    expectedRevisionId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Current revision ID from wiki_page_get; the write is rejected when stale.'
+      ),
     authorExecutionId: z
       .string()
       .trim()
@@ -1204,8 +1260,11 @@ export const wikiPageUpdateSchema = z
         'Execution that authored this revision; validated against tenant and run.'
       ),
   })
-  .refine((body) => !!body.title || !!body.body, {
+  .refine((body) => !!body.title || !!body.body || body.content !== undefined, {
     message: 'Provide document content.',
+  })
+  .refine((body) => !(body.body && body.content !== undefined), {
+    message: 'Provide a Markdown body or rich content, not both.',
   })
 
 export const timeEntryCreateSchema = z
@@ -2336,7 +2395,28 @@ export const implementationPlansUpsertSchema = z
     bodyMarkdown: z
       .string()
       .max(100000)
-      .describe('Full implementation plan body in Markdown.'),
+      .optional()
+      .describe(
+        'Full implementation plan body in Markdown. Provide bodyMarkdown or content, not both.'
+      ),
+    contentFormat: z
+      .enum(['markdown', 'richdoc'])
+      .optional()
+      .describe('Set "richdoc" when content carries a RichDoc document.'),
+    content: z
+      .unknown()
+      .optional()
+      .describe(
+        'RichDoc document JSON; the Markdown body is generated from it.'
+      ),
+    expectedRevisionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Current revision ID from implementation_plan_get; guards revisions against stale writes. Omit when creating the first revision.'
+      ),
     status: z
       .enum(['draft', 'active', 'superseded', 'completed'])
       .optional()
@@ -2375,6 +2455,9 @@ export const implementationPlansUpsertSchema = z
       .describe('Run to pin to this plan revision.'),
   })
   .strict()
+  .refine((value) => !!value.bodyMarkdown !== (value.content !== undefined), {
+    message: 'Provide bodyMarkdown or rich content, not both.',
+  })
 export const implementationPlansHistorySchema = z
   .object({
     issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),

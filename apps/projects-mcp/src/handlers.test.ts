@@ -392,6 +392,44 @@ describe('handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
+  it('issue_comment forwards rich content and rejects mixed bodies', async () => {
+    const commentSpy = vi.spyOn(client.comments, 'create')
+    const withUser: Config = { ...config, defaultUserId: 'usr_commenter' }
+    const content = {
+      schema: '876.richdoc',
+      version: 1,
+      blocks: [
+        {
+          id: 'blk_c1',
+          type: 'paragraph',
+          data: { content: [{ type: 'text', text: 'Rich note' }] },
+        },
+      ],
+    }
+    commentSpy.mockResolvedValueOnce({ data: mockComment, error: null })
+    const result = await handleIssueComment(client, withUser, {
+      issue: 'CONSOLE-12',
+      contentFormat: 'richdoc',
+      content,
+    })
+    expect(result.isError).toBeUndefined()
+    expect(commentSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
+      contentFormat: 'richdoc',
+      content,
+      authorUserId: 'usr_commenter',
+    })
+
+    commentSpy.mockClear()
+    const mixed = await handleIssueComment(client, withUser, {
+      issue: 'CONSOLE-12',
+      body: 'Markdown',
+      contentFormat: 'richdoc',
+      content,
+    })
+    expect(mixed.isError).toBe(true)
+    expect(commentSpy).not.toHaveBeenCalled()
+  })
+
   it('issue_comments preserves thread order and validates limits', async () => {
     const older = { ...mockComment, id: 'cmt_old', body: 'First thought' }
     const newer = { ...mockComment, id: 'cmt_new', body: 'Second thought' }
