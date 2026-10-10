@@ -82,6 +82,62 @@ describe('wiki resource', () => {
     )
   })
 
+  it('forwards rich content on create and update', async () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    await resource.create('org_1', 'prj_1', {
+      title: 'Kickoff',
+      contentFormat: 'richdoc',
+      content,
+    })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki',
+        body: { title: 'Kickoff', contentFormat: 'richdoc', content },
+        signal: undefined,
+      },
+      wikiPageSchema
+    )
+
+    await resource.update('org_1', 'prj_1', 'wpg_1', {
+      contentFormat: 'richdoc',
+      content,
+      expectedRevisionId: 'wrv_9',
+    })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'PATCH',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki/wpg_1',
+        body: {
+          contentFormat: 'richdoc',
+          content,
+          expectedRevisionId: 'wrv_9',
+        },
+        signal: undefined,
+      },
+      wikiPageSchema
+    )
+  })
+
+  it('forwards the concurrency token on restore', async () => {
+    await resource.restore('org_1', 'prj_1', 'wpg_1', {
+      revisionId: 'wrv_1',
+      expectedRevisionId: 'wrv_9',
+    })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki/wpg_1/restore',
+        body: { revisionId: 'wrv_1', expectedRevisionId: 'wrv_9' },
+        signal: undefined,
+      },
+      wikiPageSchema
+    )
+  })
+
   it('lists and retrieves revisions', async () => {
     await resource.listRevisions('org_1', 'prj_1', 'wpg_1', { limit: 5 })
     expect(requestMock).toHaveBeenCalledWith(

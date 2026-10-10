@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { createListSchema } from './list-schema'
 import {
+  PLAN_ARTIFACT_MAX_FALLBACK_BYTES,
+  PLAN_ARTIFACT_MAX_SOURCE_BYTES,
+  PLAN_ARTIFACT_MAX_SUMMARY_CHARS,
+} from './plan-artifacts'
+import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
+import {
   issuePrioritySchema,
   wikiPageSchema,
   wikiRevisionSchema,
@@ -61,6 +67,14 @@ const authorFields = {
   authorUserId: z.string().trim().min(1).optional(),
   authorExecutionId: z.string().trim().min(1).optional(),
 }
+export const planContentFormatSchema = z.enum(['markdown', 'richdoc'])
+const richContentFields = {
+  contentFormat: planContentFormatSchema.optional(),
+  content: z.unknown().optional(),
+}
+const concurrencyFields = {
+  expectedRevisionId: z.string().trim().min(1).optional(),
+}
 const editableFields = {
   title: z.string().trim().min(1).max(300),
   body: z.string().trim().min(1).max(100000),
@@ -71,11 +85,13 @@ const editableFields = {
 export const planCreateSchema = z
   .strictObject({
     ...editableFields,
+    body: editableFields.body.optional(),
     kind: editableFields.kind.default('exploration'),
     status: planStatusSchema.default('draft'),
     summary: editableFields.summary.optional(),
     associations: planLinksSchema.default([]),
     ...authorFields,
+    ...richContentFields,
   })
   .refine((value) => !(value.authorUserId && value.authorExecutionId), {
     message: 'Choose one revision author.',
@@ -88,13 +104,15 @@ export const planUpdateSchema = z
     status: planStatusSchema.optional(),
     summary: editableFields.summary.optional(),
     ...authorFields,
+    ...richContentFields,
+    ...concurrencyFields,
   })
   .refine((value) => !(value.authorUserId && value.authorExecutionId), {
     message: 'Choose one revision author.',
   })
   .refine(
     (value) =>
-      ['title', 'body', 'kind', 'status', 'summary'].some(
+      ['title', 'body', 'content', 'kind', 'status', 'summary'].some(
         (key) => key in value
       ),
     { message: 'Provide a plan change.' }
@@ -134,7 +152,7 @@ export const planSummarySchema = z.object({
   kind: planKindSchema,
   status: planStatusSchema,
   summary: z.string().nullable(),
-  format: z.literal('markdown'),
+  format: planContentFormatSchema,
   webUrl: z.string(),
   updatedAt: z.number().int(),
   currentRevision: z.number().int().nonnegative(),
@@ -151,21 +169,72 @@ export const planSchema = planSummarySchema.extend({
 export const planListSchema = createListSchema(planSummarySchema)
 export const planRevisionSchema = wikiRevisionSchema.omit({ body: true })
 export const planRevisionListSchema = createListSchema(planRevisionSchema)
+export const planExportFormatSchema = z.enum([
+  'markdown',
+  'static-html',
+  'self-contained-html',
+])
+export type PlanExportFormat = z.infer<typeof planExportFormatSchema>
+export const planExportOptionsSchema = z
+  .strictObject({
+    format: planExportFormatSchema.optional(),
+    revisionId: z.string().trim().min(1).optional(),
+  })
+  .describe('Export profile and optional exact revision.')
+export type PlanExportOptions = z.infer<typeof planExportOptionsSchema>
+const planExportLossSchema = z.object({
+  code: z.string().min(1),
+  message: z.string(),
+  line: z.number().int().positive().optional(),
+  snippet: z.string().max(240).optional(),
+  blockId: z.string().optional(),
+  blockType: z.string().optional(),
+})
+const planExportExternalRefSchema = z.object({
+  url: z.string().max(2048),
+  reason: z.string(),
+})
+export const planExportSchema = z.object({
+  object: z.literal('projects.plan-export'),
+  format: planExportFormatSchema,
+  contentType: z.enum([
+    'text/markdown; charset=utf-8',
+    'text/html; charset=utf-8',
+  ]),
+  sourceFormat: planContentFormatSchema,
+  converterVersion: z.string().min(1),
+  title: z.string(),
+  body: z.string(),
+  webUrl: z.string(),
+  revisionId: z.string(),
+  exportedAt: z.number().int(),
+  /** True only when no network fetch is needed to render the file. */
+  selfContained: z.boolean().optional(),
+  externalRefs: z.array(planExportExternalRefSchema).optional(),
+  assetsEmbedded: z
+    .object({ count: z.number().int(), bytes: z.number().int() })
+    .optional(),
+  losses: z.array(planExportLossSchema).optional(),
+})
+export type PlanExport = z.infer<typeof planExportSchema>
 export const planningCapabilities = {
-  supportedDocumentFormats: ['markdown'],
-  supportedBlocks: [
-    'heading',
-    'paragraph',
-    'list',
-    'table',
-    'code',
-    'blockquote',
-    'link',
-  ],
-  interactiveHtml: false,
-  maxInteractiveArtifactBytes: 0,
+  supportedDocumentFormats: ['markdown', 'richdoc'],
+  exportFormats: ['markdown', 'static-html', 'self-contained-html'],
+  exportAssetBudgets: {
+    perAssetBytes: 524288,
+    totalBytes: 2097152,
+    maxAssets: 20,
+  },
+  artifactBounds: {
+    maxSourceBytes: PLAN_ARTIFACT_MAX_SOURCE_BYTES,
+    maxFallbackBytes: PLAN_ARTIFACT_MAX_FALLBACK_BYTES,
+    maxSummaryChars: PLAN_ARTIFACT_MAX_SUMMARY_CHARS,
+  },
+  supportedBlocks: RICHDOC_BLOCK_TYPES,
+  interactiveHtml: true,
+  maxInteractiveArtifactBytes: PLAN_ARTIFACT_MAX_SOURCE_BYTES,
   planUrlsSupported: true,
-  richComments: false,
+  richComments: true,
   associationTargets: {
     readable: [
       'project',

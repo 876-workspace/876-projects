@@ -83,6 +83,8 @@ describe('client / runtime', () => {
       'milestones',
       'myWork',
       'notifications',
+      'planArtifacts',
+      'plans',
       'presets',
       'projectBilling',
       'projectCustomFields',

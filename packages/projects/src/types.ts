@@ -35,6 +35,11 @@ export interface ClientError {
   code: string
   message: string
   blockers?: CompletionBlocker[]
+  /**
+   * Caller-safe machine-readable error metadata. Conflict errors carry
+   * `{ expectedRevisionId, currentRevisionId }` (IDs only, never bodies).
+   */
+  details?: unknown
 }
 
 export type Result<T> =
@@ -763,6 +768,9 @@ export const commentSchema = z.object({
   issueId: z.string(),
   authorUserId: z.string().nullable(),
   body: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -1204,12 +1212,16 @@ export interface ListCommentsQuery {
 }
 
 export interface CreateCommentInput {
-  body: string
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
   authorUserId?: string
 }
 
 export interface UpdateCommentInput {
-  body: string
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
 }
 
 export interface CreateWorkItemTypeInput {
@@ -2561,6 +2573,9 @@ export const discussionPostSchema = z.object({
   discussionId: z.string(),
   authorUserId: z.string().nullable(),
   body: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
   editCount: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -2591,6 +2606,10 @@ export const wikiPageSchema = z.object({
   slug: z.string(),
   title: z.string(),
   body: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
+  currentRevisionId: z.string().nullable().optional(),
   parentPageId: z.string().nullable(),
   issueId: z.string().nullable(),
   implementationRunId: z.string().nullable(),
@@ -2610,6 +2629,9 @@ export const wikiPageSchema = z.object({
 export type WikiPage = z.infer<typeof wikiPageSchema>
 export const wikiPageSummarySchema = wikiPageSchema.omit({
   body: true,
+  content: true,
+  contentFormat: true,
+  contentSchemaVersion: true,
   revisionCount: true,
   authorUserId: true,
   authorExecutionId: true,
@@ -2626,6 +2648,9 @@ export const wikiRevisionSchema = z.object({
   pageId: z.string(),
   title: z.string(),
   body: z.string(),
+  contentFormat: z.string().optional(),
+  content: z.unknown().optional(),
+  contentSchemaVersion: z.number().nullable().optional(),
   authorUserId: z.string().nullable(),
   authorExecutionId: z.string().nullable().default(null),
   createdAt: z.number(),
@@ -2719,12 +2744,16 @@ export interface UpdateDiscussionInput {
 }
 
 export interface CreateDiscussionPostInput {
-  body: string
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
   authorUserId?: string
 }
 
 export interface UpdateDiscussionPostInput {
-  body: string
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
   authorUserId: string
 }
 
@@ -2738,7 +2767,9 @@ export interface ListWikiPagesQuery {
 
 export interface CreateWikiPageInput {
   title: string
-  body: string
+  body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
   slug?: string
   parentPageId?: string | null
   issueId?: string | null
@@ -2755,6 +2786,9 @@ export interface CreateWikiPageInput {
 export interface UpdateWikiPageInput {
   title?: string
   body?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+  expectedRevisionId?: string
   parentPageId?: string | null
   issueId?: string | null
   implementationRunId?: string | null
@@ -2769,6 +2803,7 @@ export interface UpdateWikiPageInput {
 
 export interface RestoreWikiRevisionInput {
   revisionId: string
+  expectedRevisionId?: string
   authorUserId?: string
   authorExecutionId?: string
 }
@@ -3606,6 +3641,7 @@ export const implementationPlanSchema = z.object({
   title: z.string(),
   summary: z.string().nullable().default(null),
   bodyMarkdown: z.string().nullable(),
+  contentFormat: z.enum(['markdown', 'richdoc']).default('markdown'),
   revisionCount: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -3614,7 +3650,10 @@ export type ImplementationPlan = z.infer<typeof implementationPlanSchema>
 export type CreateImplementationPlanInput = {
   title?: string
   summary?: string | null
-  bodyMarkdown: string
+  bodyMarkdown?: string
+  contentFormat?: 'markdown' | 'richdoc'
+  content?: unknown
+  expectedRevisionId?: string
   status?: 'draft' | 'active' | 'superseded' | 'completed'
   sourceRef?: string | null
   createdByUserId?: string | null

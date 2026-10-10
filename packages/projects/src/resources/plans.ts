@@ -1,14 +1,15 @@
-import { z } from 'zod'
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import type { RequestOptions } from '../types'
 import {
+  planExportSchema,
   planListSchema,
   planRevisionListSchema,
   planSchema,
   type CreatePlanInput,
   type UpdatePlanInput,
   type DocumentLink,
+  type PlanExportOptions,
   type PlansQuery,
   type PlanWorkInput,
 } from '../plans'
@@ -46,7 +47,13 @@ export function createPlansResource(runtime: Runtime) {
       query: Partial<PlansQuery> & RequestOptions = {}
     ) {
       const search = new URLSearchParams()
-      for (const key of ['status', 'kind', 'phaseId', 'limit', 'starting_after'] as const)
+      for (const key of [
+        'status',
+        'kind',
+        'phaseId',
+        'limit',
+        'starting_after',
+      ] as const)
         if (query[key] !== undefined) search.set(key, String(query[key]))
       return request(
         runtime,
@@ -152,22 +159,20 @@ export function createPlansResource(runtime: Runtime) {
       org: string,
       project: string,
       ref: string,
-      options: RequestOptions = {}
+      options: RequestOptions & PlanExportOptions = {}
     ) {
+      const search = new URLSearchParams()
+      if (options.format) search.set('format', options.format)
+      if (options.revisionId) search.set('revisionId', options.revisionId)
+      const query = search.size > 0 ? `?${search}` : ''
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${item(org, project, ref)}/export`,
+          path: `${item(org, project, ref)}/export${query}`,
           signal: options.signal,
         },
-        z.object({
-          object: z.literal('projects.plan-export'),
-          format: z.literal('markdown'),
-          title: z.string(),
-          body: z.string(),
-          webUrl: z.string(),
-        })
+        planExportSchema
       )
     },
   }

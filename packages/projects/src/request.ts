@@ -14,6 +14,7 @@ const errorSchema = z.object({
   code: z.string(),
   message: z.string(),
   blockers: z.array(completionBlockerSchema).optional(),
+  details: z.unknown().optional(),
 })
 
 const envelopeSchema = z.object({

@@ -33,6 +33,7 @@ export interface IntegrationClientOptions {
 const errorSchema = z.object({
   code: z.string(),
   message: z.string(),
+  details: z.unknown().optional(),
 })
 
 const envelopeSchema = z.object({
@@ -42,7 +43,10 @@ const envelopeSchema = z.object({
 
 function reportInvalidResponse(stage: string, issues: unknown): void {
   if (typeof window !== 'undefined') return
-  console.error(`[projects/invalid-response] ${stage} failed validation:`, issues)
+  console.error(
+    `[projects/invalid-response] ${stage} failed validation:`,
+    issues
+  )
 }
 
 function integrationClientError(

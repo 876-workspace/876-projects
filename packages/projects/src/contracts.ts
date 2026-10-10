@@ -659,4 +659,5 @@ export type {
   WikiRevision,
 } from './types'
 export * from './plans'
+export * from './plan-artifacts'
 export * from './work-intake'
