@@ -86,14 +86,18 @@ worker is currently active.
 Plan work creation now requires a configured WorkItemType, preserves optional
 parent Issue and explicit Phase membership, and preselects the sole linked
 Phase. Multiple linked Phases require a choice, with “No Phase” available.
-Phase creation accepts a description and start/target dates. Plan issue linking
-uses bounded, searchable, keyboard-accessible pagination while retaining
-selected IDs. Plans filters survive pagination, and `phase-plan` displays as
-**Phase Plan**.
+Phase creation accepts a description, start/target dates, and an optional
+Project member owner. Owner options load independently so they do not delay the
+rest of the form. Plan issue linking uses bounded, searchable,
+keyboard-accessible pagination while retaining selected IDs. Plans filters
+survive pagination, and `phase-plan` displays as **Phase Plan**.
 
 Focused verification: Projects app tests passed serially (70 tests), and the
 Projects app, API, MCP, and shared Projects package typechecks passed. The
 focused API, MCP, and shared contract suites passed (18, 96, and 7 tests).
+After adding Phase owner selection to the Plan work form, the focused Plan form
+and route suites pass (25 tests); Projects app typecheck, ESLint, Prettier,
+`pnpm check:rsc-boundaries`, and `git diff --check` pass.
 `pnpm check:transpile` passes the shared UI transpile check and fails on the
 untouched `apps/events` Tailwind source declaration for `@876/crm-ui`.
 
