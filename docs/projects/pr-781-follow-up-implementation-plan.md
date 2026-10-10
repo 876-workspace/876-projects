@@ -159,8 +159,11 @@ No separate local brief or report for that assignment is retained.
       explicit Issue reuse preserving Phase/Cycle/parent links.
 - [x] Push the follow-up to PR #781, update its description, and inspect all
       checks. No AI review was requested or triggered; the PR remains open.
-- [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
-      validation against the current MCP tool contract.
+- [ ] Pass the required PR CI checks.
+- [x] Fresh Codex work-intake validation passes when using the documented CLI
+      invocation with the Projects MCP connected.
+- [ ] Fresh Claude work-intake validation; blocked by the organization’s
+      `oauth_not_allowed_for_organization` response.
 
 ### CI verification for code-bearing head `6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`
 
@@ -198,11 +201,31 @@ typechecks, focused suites, lint, formatting, and `git diff --check` pass
 locally. Required CI is still red, so this does not satisfy the green-CI
 completion criterion.
 
-The active Projects MCP tools mounted in this Codex session do not include
-`development_work_prepare`, although the local server implements and tests its
-schema and registration. Fresh Codex/Claude acceptance against the mounted tool
-is pending a server refresh. Projects MCP and harness unavailability remain
-non-blocking for repository work.
+The current PR-head rerun on `aa50f77160e5f49d30383056ac738024ac7b2345`
+(2026-10-10) repeats the same five unrelated failures: App structure, Billing
+API container image, Billing API quality, Couriers API container image, and UI
+component tests. The core API container image, Chromium smoke, and
+widget-browser checks pass; cross-browser nightly is skipped. No AI code review
+was requested or triggered.
+
+The current outer Codex host tool inventory still omits
+`development_work_prepare`. A direct stdio probe of the repository MCP server
+returns 119 tools, including `development_work_prepare`. Fresh Codex CLI runs
+using sandboxed modes connected to the server but did not expose its tools;
+using the documented `--dangerously-bypass-approvals-and-sandbox` invocation,
+fresh Codex successfully called `workspace_get` and then called
+`development_work_prepare` with reuse-only Phase/Epic/Feature IDs. The latter
+returned the expected Phase, PROJ-489, PROJ-526, and `executionStarted: false`;
+no Projects records or Runs were created. The no-implementation-Issue warning
+was expected for this reuse-only acceptance probe.
+
+Fresh Claude Code acceptance remains unavailable in this environment. Its MCP
+status reports `876-projects` connected, but Claude CLI returned HTTP 403
+`oauth_not_allowed_for_organization` before starting the session because the
+organization disables Claude subscription access. The Projects MCP package's
+local `.env` supplies `API_URL`; the `.mcp.json` interpolation warning does not
+prevent the server from loading that package environment. Projects/MCP
+unavailability remains non-blocking for repository work.
 
 ## Completion checklist
 
@@ -219,7 +242,9 @@ non-blocking for repository work.
 - [x] Codex/Claude guidance places classification before Issue/Run setup.
 - [x] Existing hierarchy is reconciled without duplicate records.
 - [ ] Required PR CI is green.
-- [ ] Fresh Codex and Claude sessions pass the Feature/Initiative intake
-      scenarios against the current MCP contract.
+- [x] A fresh Codex session runs the Feature intake preparation through the
+      current MCP contract, reusing existing records and creating no Run.
+- [ ] A fresh Claude session runs the Feature/Initiative intake scenarios;
+      Claude CLI access is blocked by the organization’s authentication policy.
 - [x] Rich Plan Editor and Progressive Software Understanding remain unstarted
       until separately authorized.
