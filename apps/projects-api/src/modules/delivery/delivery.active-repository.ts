@@ -134,6 +134,7 @@ export function buildActiveWorkQuery(
     )
     SELECT jsonb_build_object(
       'object', 'projects.active-delivery-work',
+      'softwareEntities', COALESCE(software_entities.items, '[]'::jsonb),
       'issue', jsonb_build_object('id', i.id, 'identifier', i.identifier, 'title', i.title,
         'status', i.status, 'assigneeUserId', i.assignee_user_id),
       'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name),
@@ -168,6 +169,21 @@ export function buildActiveWorkQuery(
       AND (cycle.project_id IS NULL OR cycle.project_id = i.project_id)
       AND cycle.deleted_at IS NULL
     LEFT JOIN projects_implementation_runs r ON r.id = page.run_id AND r.tenant_id = ${tenantId}
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('id', selected.id, 'key', selected.key, 'name', selected.name)
+        ORDER BY selected.name, selected.id) AS items
+      FROM (
+        SELECT DISTINCT entity.id, entity.key, entity.name
+        FROM projects_software_entity_links entity_link
+        JOIN projects_software_entities entity ON entity.id = entity_link.entity_id
+          AND entity.tenant_id = ${tenantId} AND entity.project_id = i.project_id
+          AND entity.archived_at IS NULL
+        WHERE entity_link.tenant_id = ${tenantId}
+          AND ((entity_link.subject_type = 'issue' AND entity_link.subject_id = i.id)
+            OR (r.id IS NOT NULL AND entity_link.subject_type = 'run' AND entity_link.subject_id = r.id))
+        ORDER BY entity.name, entity.id LIMIT 3
+      ) selected
+    ) software_entities ON TRUE
     LEFT JOIN LATERAL (
       SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status) AS item,
         jsonb_build_object(

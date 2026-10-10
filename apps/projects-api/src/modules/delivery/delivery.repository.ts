@@ -524,6 +524,7 @@ export async function createBrief(params: {
   key: string
   title: string
   bodyMarkdown: string
+  goal: string | null
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -541,6 +542,7 @@ export async function updateBrief(
   params: {
     title?: string
     bodyMarkdown?: string
+    goal?: string | null
     stepId?: string | null
     status?: string
     scopePaths?: string[]
@@ -627,6 +629,8 @@ export async function createDecision(params: {
   runId: string
   stepId: string | null
   title: string
+  kind: string
+  createdByExecutionId: string | null
   decisionMarkdown: string
   rationaleMarkdown: string
   status: string
@@ -641,6 +645,7 @@ export async function updateDecision(
   id: string,
   params: {
     title?: string
+    kind?: string
     decisionMarkdown?: string
     rationaleMarkdown?: string | null
     stepId?: string | null

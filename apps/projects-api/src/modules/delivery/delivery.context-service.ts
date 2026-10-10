@@ -305,6 +305,7 @@ function toBriefInput(brief: SerializedImplementationBrief) {
     key: brief.key,
     title: brief.title,
     bodyMarkdown: brief.bodyMarkdown,
+    goal: brief.goal,
     status: brief.status,
     stepId: brief.stepId,
     scopePaths: brief.scopePaths,

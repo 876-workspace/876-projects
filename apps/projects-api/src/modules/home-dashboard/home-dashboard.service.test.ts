@@ -103,6 +103,7 @@ const work = {
   harnessSession: null,
   developmentLinks: [],
   blocked: true,
+  softwareEntities: [],
 }
 
 const project = {

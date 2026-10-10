@@ -516,6 +516,7 @@ export const createBriefBodySchema = z.strictObject({
     }),
   title: requiredText(300),
   bodyMarkdown: z.string().trim().min(1).max(100000),
+  goal: z.string().trim().min(1).max(500).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
@@ -538,6 +539,7 @@ export const updateBriefBodySchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
     bodyMarkdown: z.string().trim().min(1).max(100000).optional(),
+    goal: z.string().trim().min(1).max(500).nullable().optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: briefStatusSchema.optional(),
     scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
@@ -569,6 +571,9 @@ export const createDependencyBodySchema = z.strictObject({
 
 export const createDecisionBodySchema = z.strictObject({
   title: requiredText(300),
+  kind: z
+    .enum(['decision', 'deviation', 'constraint', 'assumption'])
+    .default('decision'),
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
@@ -579,6 +584,9 @@ export const createDecisionBodySchema = z.strictObject({
 export const updateDecisionBodySchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
+    kind: z
+      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .optional(),
     decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
     rationaleMarkdown: z.string().max(50000).nullable().optional(),
     stepId: z.string().trim().min(1).nullable().optional(),

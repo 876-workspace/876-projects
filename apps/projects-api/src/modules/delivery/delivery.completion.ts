@@ -11,6 +11,7 @@ export type RunCompletionState = {
   run: Pick<ImplementationRunRow, 'id' | 'strategy'> & {
     planPageId?: string | null
     planRevisionId?: string | null
+    docsStatus?: string | null
   }
   steps?: readonly { id: string; status: string }[]
   taskAttempts?: readonly { id: string; status: string }[]
@@ -19,6 +20,7 @@ export type RunCompletionState = {
     planPolicy: string
     reportPolicy: string
     verificationPolicy?: string
+    docsImpactPolicy?: string
   } | null
   checks: readonly Pick<VerificationCheckRow, 'id' | 'status'>[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
@@ -37,6 +39,8 @@ export function resolveCompletionBlockers(
 ): CompletionBlocker[] {
   const blockers: CompletionBlocker[] = []
   const mode = state.policy?.trackingMode ?? 'standard'
+  if (state.policy?.docsImpactPolicy === 'required' && !state.run.docsStatus)
+    blockers.push({ kind: 'documentation', ids: [state.run.id] })
   {
     const openSteps = (state.steps ?? []).filter(
       (step) => !['completed', 'canceled', 'skipped'].includes(step.status)
