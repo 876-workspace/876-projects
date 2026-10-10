@@ -438,6 +438,42 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
     })
 
     it('keeps plan revisions and run pins on the original version after republish', async () => {
+      const issueId = generateId('issue')
+      await prisma.issue.create({
+        data: {
+          id: issueId,
+          tenantId,
+          projectId,
+          number: 1,
+          identifier: 'ART-1',
+          title: 'Flow issue',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const authorRun = await prisma.implementationRun.create({
+        data: {
+          id: generateId('implementationRun'),
+          tenantId,
+          issueId,
+          projectId,
+          number: 1,
+          title: 'Flow run',
+          targets: [],
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const author = await prisma.agentExecution.create({
+        data: {
+          id: generateId('agentExecution'),
+          tenantId,
+          runId: authorRun.id,
+          role: 'implementer',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
       const sources = {
         upl_flow_one: Buffer.from('<p>flow one</p>'),
         upl_flow_two: Buffer.from('<p>flow two</p>'),
@@ -465,7 +501,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
       const created = data(
         await artifacts.create(organizationId, projectId, {
           title: 'Flow viz',
-          authorExecutionId: 'agex_flow',
+          authorExecutionId: author.id,
         })
       )
       const v1 = data(
@@ -477,7 +513,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
             uploadSessionId: 'upl_flow_one',
             fallbackText: 'Flow fallback',
             searchableSummary: 'Flow summary',
-            authorExecutionId: 'agex_flow',
+            authorExecutionId: author.id,
           },
           withOwner as never
         )
@@ -507,32 +543,11 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         })
       )
       const revisionId = plan.page.currentRevisionId ?? ''
-      const issueId = generateId('issue')
-      await prisma.issue.create({
+      await prisma.implementationRun.update({
+        where: { id: authorRun.id },
         data: {
-          id: issueId,
-          tenantId,
-          projectId,
-          number: 1,
-          identifier: 'ART-1',
-          title: 'Flow issue',
-          createdAt: stamp,
-          updatedAt: stamp,
-        },
-      })
-      await prisma.implementationRun.create({
-        data: {
-          id: generateId('implementationRun'),
-          tenantId,
-          issueId,
-          projectId,
-          number: 1,
-          title: 'Flow run',
-          targets: [],
           planPageId: plan.id,
           planRevisionId: revisionId,
-          createdAt: stamp,
-          updatedAt: stamp,
         },
       })
       const before = await prisma.wikiRevision.findUniqueOrThrow({
@@ -550,7 +565,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
             fallbackText: 'Flow fallback two',
             searchableSummary: 'Flow summary two',
             expectedVersion: 1,
-            authorExecutionId: 'agex_flow',
+            authorExecutionId: author.id,
           },
           withOwner as never
         )
