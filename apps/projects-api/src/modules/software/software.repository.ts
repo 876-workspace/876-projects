@@ -1,0 +1,761 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
+
+export async function moduleEnabled(tenantId: string) {
+  const record = await prisma.organizationModule.findUnique({
+    where: { tenantId_module: { tenantId, module: 'software' } },
+    select: { isEnabled: true },
+  })
+  return record?.isEnabled ?? true
+}
+
+export type EntityRow =
+  Awaited<ReturnType<typeof getById>> extends infer T ? NonNullable<T> : never
+
+export async function list(
+  tenantId: string,
+  projectId: string,
+  filters: {
+    q?: string
+    kind?: string
+    parentEntityId?: string | null
+    path?: string
+    limit: number
+    after?: string
+  }
+) {
+  const matchingIds = filters.path
+    ? (
+        await prisma.softwareBindingLink.findMany({
+          where: {
+            tenantId,
+            projectId,
+            ownerType: 'software-entity',
+            binding: {
+              kind: { in: ['path', 'symbol'] },
+              locator: filters.path,
+            },
+          },
+          select: { ownerId: true },
+          take: 100,
+        })
+      ).map((row) => row.ownerId)
+    : undefined
+
+  return prisma.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId,
+      archivedAt: null,
+      ...(filters.kind ? { kind: filters.kind } : {}),
+      ...(filters.parentEntityId !== undefined
+        ? { parentEntityId: filters.parentEntityId }
+        : {}),
+      ...(filters.q
+        ? {
+            OR: [
+              { name: { contains: filters.q, mode: 'insensitive' as const } },
+              { key: { contains: filters.q, mode: 'insensitive' as const } },
+              { aliases: { has: filters.q } },
+            ],
+          }
+        : {}),
+      ...(matchingIds ? { id: { in: matchingIds } } : {}),
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: filters.limit + 1,
+    ...(filters.after ? { cursor: { id: filters.after }, skip: 1 } : {}),
+  })
+}
+
+export function getById(tenantId: string, projectId: string, id: string) {
+  return prisma.softwareEntity.findFirst({
+    where: { id, tenantId, projectId, archivedAt: null },
+  })
+}
+
+export function getByKey(tenantId: string, projectId: string, key: string) {
+  return prisma.softwareEntity.findFirst({
+    where: { tenantId, projectId, key, archivedAt: null },
+  })
+}
+
+export function create(data: Prisma.SoftwareEntityUncheckedCreateInput) {
+  return prisma.softwareEntity.create({ data })
+}
+
+export async function update(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  revision: number,
+  data: Prisma.SoftwareEntityUncheckedUpdateManyInput
+) {
+  const result = await prisma.softwareEntity.updateMany({
+    where: { tenantId, projectId, id, revision, archivedAt: null },
+    data: { ...data, revision: { increment: 1 } },
+  })
+  if (result.count === 0) return null
+  return getById(tenantId, projectId, id)
+}
+
+export function acceptOrRename(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  revision: number,
+  data: Prisma.SoftwareEntityUncheckedUpdateManyInput
+) {
+  return update(tenantId, projectId, id, revision, data)
+}
+
+export function listRelations(tenantId: string, entityId: string) {
+  return prisma.softwareEntityRelation.findMany({
+    where: {
+      tenantId,
+      OR: [{ fromEntityId: entityId }, { toEntityId: entityId }],
+    },
+    include: {
+      fromEntity: { select: { id: true, key: true, name: true } },
+      toEntity: { select: { id: true, key: true, name: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
+export function createRelation(
+  data: Prisma.SoftwareEntityRelationUncheckedCreateInput
+) {
+  return prisma.softwareEntityRelation.upsert({
+    where: {
+      fromEntityId_toEntityId_type: {
+        fromEntityId: data.fromEntityId,
+        toEntityId: data.toEntityId,
+        type: data.type,
+      },
+    },
+    create: data,
+    update: { note: data.note },
+  })
+}
+
+export function listLinks(tenantId: string, entityId: string) {
+  return prisma.softwareEntityLink.findMany({
+    where: { tenantId, entityId },
+    orderBy: { createdAt: 'desc' },
+  })
+}
+
+export function createLink(
+  data: Prisma.SoftwareEntityLinkUncheckedCreateInput
+) {
+  return prisma.softwareEntityLink.upsert({
+    where: {
+      entityId_subjectType_subjectId_relation: {
+        entityId: data.entityId,
+        subjectType: data.subjectType,
+        subjectId: data.subjectId,
+        relation: data.relation,
+      },
+    },
+    create: data,
+    update: {},
+  })
+}
+
+export async function subjectBelongsToProject(
+  tenantId: string,
+  projectId: string,
+  subjectType: string,
+  subjectId: string
+) {
+  const where = { tenantId, projectId, id: subjectId }
+  switch (subjectType) {
+    case 'issue':
+      return Boolean(
+        await prisma.issue.findFirst({
+          where: { ...where, deletedAt: null },
+          select: { id: true },
+        })
+      )
+    case 'run':
+      return Boolean(
+        await prisma.implementationRun.findFirst({
+          where,
+          select: { id: true },
+        })
+      )
+    case 'phase':
+      return Boolean(
+        await prisma.milestone.findFirst({
+          where: { ...where, deletedAt: null },
+          select: { id: true },
+        })
+      )
+    case 'wiki-page':
+      return Boolean(
+        await prisma.wikiPage.findFirst({
+          where: { ...where, deletedAt: null },
+          select: { id: true },
+        })
+      )
+    case 'decision':
+      return Boolean(
+        await prisma.implementationDecision.findFirst({
+          where: { id: subjectId, tenantId, run: { projectId } },
+          select: { id: true },
+        })
+      )
+    case 'report':
+      return Boolean(
+        await prisma.agentExecutionReport.findFirst({
+          where: { id: subjectId, tenantId, execution: { run: { projectId } } },
+          select: { id: true },
+        })
+      )
+    default:
+      return false
+  }
+}
+
+export function listBindings(
+  tenantId: string,
+  projectId: string,
+  ownerId: string
+) {
+  return prisma.softwareBindingLink.findMany({
+    where: { tenantId, projectId, ownerType: 'software-entity', ownerId },
+    include: { binding: { include: { repository: true } } },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  })
+}
+
+export function upsertBinding(
+  data: Prisma.SoftwareBindingUncheckedCreateInput
+) {
+  return prisma.softwareBinding.upsert({
+    where: {
+      tenantId_identityKey: {
+        tenantId: data.tenantId,
+        identityKey: data.identityKey,
+      },
+    },
+    create: data,
+    update: {},
+  })
+}
+
+export function createBindingLink(
+  data: Prisma.SoftwareBindingLinkUncheckedCreateInput
+) {
+  return prisma.softwareBindingLink.upsert({
+    where: {
+      ownerType_ownerId_bindingId_role: {
+        ownerType: data.ownerType,
+        ownerId: data.ownerId,
+        bindingId: data.bindingId,
+        role: data.role,
+      },
+    },
+    create: data,
+    update: {
+      label: data.label,
+      rangeStart: data.rangeStart,
+      rangeEnd: data.rangeEnd,
+      evidenceSource: data.evidenceSource,
+      confidence: data.confidence,
+      verificationState: data.verificationState,
+      updatedAt: data.updatedAt,
+    },
+  })
+}
+
+export function getBindingLink(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  linkId: string
+) {
+  return prisma.softwareBindingLink.findFirst({
+    where: {
+      id: linkId,
+      tenantId,
+      projectId,
+      ownerType: 'software-entity',
+      ownerId: entityId,
+    },
+  })
+}
+
+export function updateBindingLink(
+  linkId: string,
+  data: Prisma.SoftwareBindingLinkUncheckedUpdateInput
+) {
+  return prisma.softwareBindingLink.update({ where: { id: linkId }, data })
+}
+
+export function withTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> {
+  return prisma.$transaction(fn)
+}
+
+export function findTourIssue(
+  tenantId: string,
+  projectId: string,
+  issueRef: string
+) {
+  return prisma.issue.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      deletedAt: null,
+      OR: [{ id: issueRef }, { identifier: issueRef }],
+    },
+    select: { id: true, identifier: true, title: true, summary: true },
+  })
+}
+
+export function listTourRuns(
+  tenantId: string,
+  projectId: string,
+  issueId: string
+) {
+  return prisma.implementationRun.findMany({
+    where: { tenantId, projectId, issueId },
+    orderBy: [{ number: 'desc' }],
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      docsStatus: true,
+      completionSummary: true,
+      planPageId: true,
+      planRevisionId: true,
+    },
+  })
+}
+
+export function findTourPlanRevision(
+  tenantId: string,
+  revisionId: string,
+  pageId: string | null
+) {
+  return prisma.wikiRevision.findFirst({
+    where: {
+      id: revisionId,
+      tenantId,
+      pageId: pageId ?? undefined,
+    },
+    select: { id: true, pageId: true, body: true },
+  })
+}
+
+export function listTourFinalReports(tenantId: string, runId: string) {
+  return prisma.agentExecutionReport.findMany({
+    where: {
+      tenantId,
+      execution: { runId },
+      status: 'final',
+    },
+    include: { execution: { select: { role: true } } },
+    orderBy: { finalizedAt: 'desc' },
+    take: 10,
+  })
+}
+
+export function listTourDecisions(tenantId: string, runId: string) {
+  return prisma.implementationDecision.findMany({
+    where: { tenantId, runId, status: 'accepted' },
+    orderBy: { createdAt: 'asc' },
+    take: 16,
+  })
+}
+
+export function listTourChecks(tenantId: string, runId: string) {
+  return prisma.verificationCheck.findMany({
+    where: { tenantId, runId },
+    orderBy: { createdAt: 'asc' },
+    take: 10,
+    select: { name: true, status: true, summary: true },
+  })
+}
+
+export function listTourRunEntityLinks(tenantId: string, runId: string) {
+  return prisma.softwareEntityLink.findMany({
+    where: { tenantId, subjectType: 'run', subjectId: runId },
+    include: {
+      entity: {
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          summary: true,
+          projectId: true,
+        },
+      },
+    },
+    take: 25,
+  })
+}
+
+export function listTourRunChanges(tenantId: string, runId: string) {
+  return prisma.repositoryChange.findMany({
+    where: { tenantId, runId },
+    include: { changedPaths: { take: 10, select: { path: true } } },
+    take: 10,
+  })
+}
+
+export function listTourDevelopmentLinks(
+  tenantId: string,
+  issueId: string,
+  runId: string
+) {
+  return prisma.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId,
+      workItemId: issueId,
+      OR: [{ implementationRunId: runId }, { implementationRunId: null }],
+    },
+    select: { kind: true, url: true, label: true },
+    take: 20,
+  })
+}
+
+export function countEntitiesByKind(tenantId: string, projectId: string) {
+  return prisma.softwareEntity.groupBy({
+    by: ['kind'],
+    where: { tenantId, projectId, archivedAt: null },
+    _count: { _all: true },
+  })
+}
+
+export function listAreaEntities(tenantId: string, projectId: string) {
+  return prisma.softwareEntity.findMany({
+    where: { tenantId, projectId, kind: 'area', archivedAt: null },
+    select: { id: true, key: true, name: true, summary: true },
+    orderBy: { name: 'asc' },
+    take: 12,
+  })
+}
+
+export function listRecentRunEntityLinks(tenantId: string, projectId: string) {
+  return prisma.softwareEntityLink.findMany({
+    where: {
+      tenantId,
+      entity: { projectId, archivedAt: null },
+      subjectType: 'run',
+    },
+    include: { entity: { select: { id: true, key: true, name: true } } },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  })
+}
+
+export function countAttentionBindingLinks(
+  tenantId: string,
+  projectId: string
+) {
+  return prisma.softwareBindingLink.count({
+    where: {
+      tenantId,
+      projectId,
+      freshness: { in: ['possibly-stale', 'needs-review'] },
+    },
+  })
+}
+
+export function countProposedEntities(tenantId: string, projectId: string) {
+  return prisma.softwareEntity.count({
+    where: { tenantId, projectId, reviewState: 'proposed', archivedAt: null },
+  })
+}
+
+export function countPendingDocRuns(tenantId: string, projectId: string) {
+  return prisma.implementationRun.count({
+    where: { tenantId, projectId, docsStatus: 'pending' },
+  })
+}
+
+export function findReconcileRun(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return prisma.implementationRun.findFirst({
+    where: { id: runId, tenantId, projectId },
+  })
+}
+
+export function findReconcileExecution(
+  tenantId: string,
+  runId: string,
+  executionId: string
+) {
+  return prisma.agentExecution.findFirst({
+    where: { id: executionId, tenantId, runId },
+    select: { id: true },
+  })
+}
+
+export function findProjectRepositoryLink(
+  tenantId: string,
+  projectId: string,
+  repositoryId: string
+) {
+  return prisma.projectRepository.findFirst({
+    where: { tenantId, projectId, repositoryId },
+    select: { id: true },
+  })
+}
+
+export function resolveEntityReference(
+  tenantId: string,
+  projectId: string,
+  entityRef: string
+) {
+  return prisma.softwareEntity.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      archivedAt: null,
+      OR: [{ id: entityRef }, { key: entityRef }],
+    },
+    select: { id: true, docPageId: true },
+  })
+}
+
+export function findPriorRepositoryChange(tenantId: string, sourceRef: string) {
+  return prisma.repositoryChange.findUnique({
+    where: { tenantId_sourceRef: { tenantId, sourceRef } },
+    include: {
+      changedPaths: { select: { path: true, oldPath: true, status: true } },
+    },
+  })
+}
+
+export function upsertRunEntityLink(
+  tx: Prisma.TransactionClient,
+  input: {
+    linkId: string
+    tenantId: string
+    entityId: string
+    runId: string
+    relation: string
+    executionId: string | null
+    createdAt: bigint
+  }
+) {
+  return tx.softwareEntityLink.upsert({
+    where: {
+      entityId_subjectType_subjectId_relation: {
+        entityId: input.entityId,
+        subjectType: 'run',
+        subjectId: input.runId,
+        relation: input.relation,
+      },
+    },
+    create: {
+      id: input.linkId,
+      tenantId: input.tenantId,
+      entityId: input.entityId,
+      subjectType: 'run',
+      subjectId: input.runId,
+      relation: input.relation,
+      createdByExecutionId: input.executionId,
+      createdAt: input.createdAt,
+    },
+    update: {},
+  })
+}
+
+export function findAuthoredWikiRevision(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    pageId: string
+    executionId: string
+    since: bigint
+  }
+) {
+  return tx.wikiRevision.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      pageId: input.pageId,
+      authorExecutionId: input.executionId,
+      createdAt: { gte: input.since },
+    },
+    select: { id: true },
+  })
+}
+
+export function findBindingLinksByLocator(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    ownerId: string
+    locator: string
+  }
+) {
+  return tx.softwareBindingLink.findMany({
+    where: {
+      tenantId: input.tenantId,
+      projectId: input.projectId,
+      ownerType: 'software-entity',
+      ownerId: input.ownerId,
+      binding: { kind: { in: ['path', 'symbol'] }, locator: input.locator },
+    },
+    select: { id: true, binding: { select: { repositoryId: true } } },
+  })
+}
+
+export function markBindingLinkVerified(
+  tx: Prisma.TransactionClient,
+  linkId: string,
+  input: {
+    observedRevision: string
+    verifiedAt: bigint
+    verifiedByKind: string
+    executionId: string | null
+    updatedAt: bigint
+  }
+) {
+  return tx.softwareBindingLink.update({
+    where: { id: linkId },
+    data: {
+      observedRevision: input.observedRevision,
+      verifiedAt: input.verifiedAt,
+      verifiedByKind: input.verifiedByKind,
+      verifiedByExecutionId: input.executionId,
+      freshness: 'current',
+      freshnessReason: null,
+      freshnessRunId: null,
+      updatedAt: input.updatedAt,
+    },
+  })
+}
+
+export function findTransactionRepositoryChange(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sourceRef: string
+) {
+  return tx.repositoryChange.findUnique({
+    where: { tenantId_sourceRef: { tenantId, sourceRef } },
+    select: { id: true },
+  })
+}
+
+export async function createRepositoryChangeWithPaths(
+  tx: Prisma.TransactionClient,
+  change: Prisma.RepositoryChangeUncheckedCreateInput,
+  paths: Array<
+    Omit<Prisma.RepositoryChangedPathUncheckedCreateInput, 'changeId'>
+  >
+) {
+  const created = await tx.repositoryChange.create({ data: change })
+  for (const path of paths)
+    await tx.repositoryChangedPath.create({
+      data: { ...path, changeId: created.id },
+    })
+  return created
+}
+
+export function findBindingLinksForChangedPath(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    repositoryId: string
+    locator: string
+  }
+) {
+  return tx.softwareBindingLink.findMany({
+    where: {
+      tenantId: input.tenantId,
+      projectId: input.projectId,
+      binding: {
+        repositoryId: input.repositoryId,
+        kind: { in: ['path', 'symbol'] },
+        locator: input.locator,
+      },
+    },
+    select: { id: true, verifiedAt: true },
+  })
+}
+
+export function markBindingLinkStale(
+  tx: Prisma.TransactionClient,
+  linkId: string,
+  input: {
+    freshness: string
+    reason: string
+    runId: string
+    suggestedLocator: string | null
+    updatedAt: bigint
+  }
+) {
+  return tx.softwareBindingLink.update({
+    where: { id: linkId },
+    data: {
+      freshness: input.freshness,
+      freshnessReason: input.reason,
+      freshnessRunId: input.runId,
+      suggestedNewLocator: input.suggestedLocator,
+      updatedAt: input.updatedAt,
+    },
+  })
+}
+
+export function touchRepositoryObserved(
+  tx: Prisma.TransactionClient,
+  repositoryId: string,
+  headRevision: string,
+  observedAt: bigint
+) {
+  return tx.repository.update({
+    where: { id: repositoryId },
+    data: { lastObservedRevision: headRevision, lastObservedAt: observedAt },
+  })
+}
+
+export function updateRunDocs(
+  tx: Prisma.TransactionClient,
+  runId: string,
+  input: {
+    docsStatus: string
+    docsNote: string | null
+    publicContractChanged: boolean
+    headRevision: string | null
+    updatedAt: bigint
+  }
+) {
+  return tx.implementationRun.update({
+    where: { id: runId },
+    data: {
+      docsStatus: input.docsStatus,
+      docsNote: input.docsNote,
+      publicContractChanged: input.publicContractChanged,
+      headRevision: input.headRevision,
+      updatedAt: input.updatedAt,
+    },
+  })
+}
+
+export function countStaleBindingsForEntities(
+  tenantId: string,
+  projectId: string,
+  entityIds: string[]
+) {
+  return prisma.softwareBindingLink.count({
+    where: {
+      tenantId,
+      projectId,
+      ownerType: 'software-entity',
+      ownerId: { in: entityIds },
+      freshness: { in: ['possibly-stale', 'needs-review'] },
+    },
+  })
+}

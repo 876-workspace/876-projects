@@ -1,0 +1,648 @@
+import { createHash } from 'node:crypto'
+import type {
+  SoftwareBindingInput,
+  SoftwareEntityInput,
+  SoftwareRelationInput,
+  SoftwareWorkLinkInput,
+  SoftwareReviewInput,
+  SoftwareBindingReviewInput,
+} from '@876/projects/contracts'
+import {
+  normalizeRepositoryPath,
+  resolveSourceTarget,
+} from '@876/projects/contracts'
+
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as delivery from '../delivery/index.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+import * as repository from './software.repository.js'
+
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+function serializeEntity(row: repository.EntityRow) {
+  return {
+    object: 'projects.software-entity' as const,
+    id: row.id,
+    projectId: row.projectId,
+    key: row.key,
+    name: row.name,
+    aliases: row.aliases,
+    kind: row.kind,
+    profile: row.profile,
+    summary: row.summary,
+    lifecycle: row.lifecycle,
+    docDepth: row.docDepth,
+    reviewState: row.reviewState,
+    origin: row.origin,
+    evidenceSource: row.evidenceSource,
+    confidence: row.confidence,
+    verificationState: row.verificationState,
+    parentEntityId: row.parentEntityId,
+    docPageId: row.docPageId,
+    attributes: row.attributes,
+    clientVisible: row.clientVisible,
+    revision: row.revision,
+    archivedAt: row.archivedAt === null ? null : Number(row.archivedAt),
+    createdAt: Number(row.createdAt),
+    updatedAt: Number(row.updatedAt),
+  }
+}
+
+export type SerializedEntity = ReturnType<typeof serializeEntity>
+
+async function resolveProject(organizationId: string, projectRef: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return {
+      tenantId: null,
+      projectId: null,
+      error: getError('projects/tenant-not-found'),
+    }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return {
+      tenantId: null,
+      projectId: null,
+      error: getError('projects/project-not-found'),
+    }
+  const enabled = await repository.moduleEnabled(tenant.id)
+  if (!enabled)
+    return {
+      tenantId: null,
+      projectId: null,
+      error: getError('projects/software-disabled'),
+    }
+  return { tenantId: tenant.id, projectId: project.id, error: null }
+}
+
+export async function list(
+  organizationId: string,
+  projectRef: string,
+  filters: {
+    q?: string
+    kind?: string
+    parentEntityId?: string | null
+    path?: string
+    limit?: number
+    after?: string
+  }
+): Promise<
+  ServiceResult<{
+    object: 'list'
+    data: SerializedEntity[]
+    has_more: boolean
+    total_count: null
+    url: string
+  }>
+> {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const limit = Math.min(Math.max(filters.limit ?? 25, 1), 50)
+  let path: string | undefined
+  if (filters.path) {
+    try {
+      path = normalizeRepositoryPath(filters.path)
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    }
+  }
+  const rows = await repository.list(scope.tenantId, scope.projectId, {
+    ...filters,
+    path,
+    limit,
+  })
+  return {
+    data: {
+      object: 'list',
+      data: rows.slice(0, limit).map(serializeEntity),
+      has_more: rows.length > limit,
+      total_count: null,
+      url: `/v1/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(scope.projectId)}/software-entities`,
+    },
+    error: null,
+  }
+}
+
+export async function get(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string
+): Promise<ServiceResult<SerializedEntity>> {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const row = entityRef.startsWith('swent_')
+    ? await repository.getById(scope.tenantId, scope.projectId, entityRef)
+    : await repository.getByKey(scope.tenantId, scope.projectId, entityRef)
+  if (!row)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  return { data: serializeEntity(row), error: null }
+}
+
+export async function upsert(
+  organizationId: string,
+  projectRef: string,
+  input: SoftwareEntityInput
+): Promise<ServiceResult<SerializedEntity>> {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+
+  if (
+    input.docPageId &&
+    !(await repository.subjectBelongsToProject(
+      scope.tenantId,
+      scope.projectId,
+      'wiki-page',
+      input.docPageId
+    ))
+  )
+    return { data: null, error: getError('projects/software-entity-not-found') }
+
+  if (input.parentEntityId) {
+    const parent = await repository.getById(
+      scope.tenantId,
+      scope.projectId,
+      input.parentEntityId
+    )
+    if (!parent)
+      return {
+        data: null,
+        error: getError('projects/software-entity-not-found'),
+      }
+  }
+
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  const existing = await repository.getByKey(
+    scope.tenantId,
+    scope.projectId,
+    input.key
+  )
+  if (existing) {
+    if (!input.expectedRevision || input.expectedRevision !== existing.revision)
+      return {
+        data: null,
+        error: getError('projects/software-entity-conflict'),
+      }
+    let ancestorId = input.parentEntityId
+    while (ancestorId) {
+      if (ancestorId === existing.id)
+        return {
+          data: null,
+          error: getError('projects/software-entity-conflict'),
+        }
+      const ancestor = await repository.getById(
+        scope.tenantId,
+        scope.projectId,
+        ancestorId
+      )
+      ancestorId = ancestor?.parentEntityId ?? null
+    }
+    const updated = await repository.update(
+      scope.tenantId,
+      scope.projectId,
+      existing.id,
+      input.expectedRevision,
+      {
+        name: input.name,
+        aliases: input.aliases,
+        kind: input.kind,
+        profile: input.profile,
+        summary: input.summary ?? null,
+        lifecycle: input.lifecycle,
+        docDepth: input.docDepth,
+        evidenceSource: input.evidenceSource,
+        confidence: input.confidence,
+        verificationState: input.verificationState,
+        parentEntityId: input.parentEntityId ?? null,
+        docPageId: input.docPageId ?? null,
+        attributes: input.attributes ?? undefined,
+        clientVisible: input.clientVisible,
+        updatedAt: now,
+      }
+    )
+    if (!updated)
+      return {
+        data: null,
+        error: getError('projects/software-entity-conflict'),
+      }
+    return { data: serializeEntity(updated), error: null }
+  }
+
+  if (input.expectedRevision)
+    return { data: null, error: getError('projects/software-entity-conflict') }
+
+  try {
+    const created = await repository.create({
+      id: generateId('softwareEntity'),
+      tenantId: scope.tenantId,
+      projectId: scope.projectId,
+      key: input.key,
+      name: input.name,
+      aliases: input.aliases,
+      kind: input.kind,
+      profile: input.profile,
+      summary: input.summary ?? null,
+      lifecycle: input.lifecycle,
+      docDepth: input.docDepth,
+      reviewState: input.reviewState ?? 'proposed',
+      origin: 'agent',
+      evidenceSource: input.evidenceSource,
+      confidence: input.confidence,
+      verificationState: input.verificationState,
+      parentEntityId: input.parentEntityId ?? null,
+      docPageId: input.docPageId ?? null,
+      attributes: input.attributes ?? undefined,
+      clientVisible: input.clientVisible,
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+    return { data: serializeEntity(created), error: null }
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    )
+      return {
+        data: null,
+        error: getError('projects/software-entity-conflict'),
+      }
+    throw error
+  }
+}
+
+export async function detail(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const found = await get(organizationId, projectRef, entityRef)
+  if (found.error) return found
+  const entity = found.data
+  const [relations, links, bindings] = await Promise.all([
+    repository.listRelations(scope.tenantId, entity.id),
+    repository.listLinks(scope.tenantId, entity.id),
+    repository.listBindings(scope.tenantId, scope.projectId, entity.id),
+  ])
+  return {
+    data: {
+      entity,
+      relations: relations.map((relation) => ({
+        id: relation.id,
+        fromEntityId: relation.fromEntityId,
+        toEntityId: relation.toEntityId,
+        type: relation.type,
+        note: relation.note,
+        relatedEntity:
+          relation.fromEntityId === entity.id
+            ? relation.toEntity
+            : relation.fromEntity,
+        createdAt: Number(relation.createdAt),
+      })),
+      links: links.map((link) => ({
+        ...link,
+        createdAt: Number(link.createdAt),
+      })),
+      bindings: bindings.map((link) => ({
+        ...link,
+        source:
+          link.binding.repository &&
+          (link.binding.kind === 'path' || link.binding.kind === 'symbol')
+            ? resolveSourceTarget({
+                repositoryUrl: link.binding.repository.url,
+                providerKey: link.binding.repository.providerKey,
+                defaultBranch: link.binding.repository.defaultBranch,
+                path: link.binding.locator,
+                observedRevision: link.observedRevision,
+                startLine: link.rangeStart,
+                endLine: link.rangeEnd,
+              })
+            : null,
+        verifiedAt: link.verifiedAt === null ? null : Number(link.verifiedAt),
+        createdAt: Number(link.createdAt),
+        updatedAt: Number(link.updatedAt),
+        binding: {
+          id: link.binding.id,
+          repositoryId: link.binding.repositoryId,
+          kind: link.binding.kind,
+          locator: link.binding.locator,
+          symbolName: link.binding.symbolName,
+          symbolKind: link.binding.symbolKind,
+          language: link.binding.language,
+          createdAt: Number(link.binding.createdAt),
+        },
+      })),
+    },
+    error: null,
+  }
+}
+
+export async function review(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  input: SoftwareReviewInput
+): Promise<ServiceResult<SerializedEntity>> {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const entity = entityRef.startsWith('swent_')
+    ? await repository.getById(scope.tenantId, scope.projectId, entityRef)
+    : await repository.getByKey(scope.tenantId, scope.projectId, entityRef)
+  if (!entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  if (entity.revision !== input.expectedRevision)
+    return { data: null, error: getError('projects/software-entity-conflict') }
+  const nameChanged = input.name && input.name !== entity.name
+  const updated = await repository.acceptOrRename(
+    scope.tenantId,
+    scope.projectId,
+    entity.id,
+    input.expectedRevision,
+    {
+      ...(nameChanged
+        ? {
+            name: input.name,
+            aliases: [...new Set([...entity.aliases, entity.name])].slice(
+              0,
+              20
+            ),
+          }
+        : {}),
+      ...(input.accept ? { reviewState: 'accepted' } : {}),
+      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    }
+  )
+  if (!updated)
+    return { data: null, error: getError('projects/software-entity-conflict') }
+  return { data: serializeEntity(updated), error: null }
+}
+
+export async function reviewBinding(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  linkId: string,
+  input: SoftwareBindingReviewInput
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const entity = entityRef.startsWith('swent_')
+    ? await repository.getById(scope.tenantId, scope.projectId, entityRef)
+    : await repository.getByKey(scope.tenantId, scope.projectId, entityRef)
+  if (!entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const link = await repository.getBindingLink(
+    scope.tenantId,
+    scope.projectId,
+    entity.id,
+    linkId
+  )
+  if (!link)
+    return { data: null, error: getError('projects/software-binding-invalid') }
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  const updated = await repository.updateBindingLink(
+    link.id,
+    input.action === 'mark-current'
+      ? {
+          observedRevision: input.observedRevision,
+          verifiedAt: now,
+          verifiedByKind: 'human',
+          verifiedByUserId: input.userId ?? null,
+          verifiedByExecutionId: null,
+          freshness: 'current',
+          freshnessReason: null,
+          freshnessRunId: null,
+          suggestedNewLocator: null,
+          updatedAt: now,
+        }
+      : {
+          freshness: 'needs-review',
+          freshnessReason: input.reason || 'flagged',
+          updatedAt: now,
+        }
+  )
+  return {
+    data: {
+      id: updated.id,
+      freshness: updated.freshness,
+      verifiedAt:
+        updated.verifiedAt === null ? null : Number(updated.verifiedAt),
+      verifiedByKind: updated.verifiedByKind,
+    },
+    error: null,
+  }
+}
+
+export async function relate(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  input: SoftwareRelationInput
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const from = await repository.getById(
+    scope.tenantId,
+    scope.projectId,
+    entityRef
+  )
+  const to = await repository.getById(
+    scope.tenantId,
+    scope.projectId,
+    input.toEntityId
+  )
+  if (!from || !to || from.id === to.id)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const relation = await repository.createRelation({
+    id: generateId('softwareEntityRelation'),
+    tenantId: scope.tenantId,
+    fromEntityId: from.id,
+    toEntityId: to.id,
+    type: input.type,
+    note: input.note ?? null,
+    createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  return {
+    data: { ...relation, createdAt: Number(relation.createdAt) },
+    error: null,
+  }
+}
+
+export async function addBinding(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  input: SoftwareBindingInput
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const entity = await repository.getById(
+    scope.tenantId,
+    scope.projectId,
+    entityRef
+  )
+  if (!entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  let locator = input.locator
+  if (input.kind === 'path' || input.kind === 'symbol') {
+    if (!input.repositoryId)
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    try {
+      locator = normalizeRepositoryPath(locator)
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/software-binding-invalid'),
+      }
+    }
+  }
+  if (input.repositoryId) {
+    const linked = await delivery.listProjectRepositories(
+      organizationId,
+      scope.projectId
+    )
+    if (
+      linked.error ||
+      !linked.data.some((item) => item.repositoryId === input.repositoryId)
+    )
+      return {
+        data: null,
+        error: getError('projects/project-repository-not-found'),
+      }
+  }
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  const identityKey = createHash('sha256')
+    .update(
+      JSON.stringify([
+        input.repositoryId ?? null,
+        input.kind,
+        locator,
+        input.symbolName ?? null,
+      ])
+    )
+    .digest('hex')
+  const binding = await repository.upsertBinding({
+    id: generateId('softwareBinding'),
+    tenantId: scope.tenantId,
+    repositoryId: input.repositoryId ?? null,
+    kind: input.kind,
+    locator,
+    identityKey,
+    symbolName: input.symbolName ?? null,
+    symbolKind: input.symbolKind ?? null,
+    language: input.language ?? null,
+    createdAt: now,
+  })
+  const link = await repository.createBindingLink({
+    id: generateId('softwareBindingLink'),
+    tenantId: scope.tenantId,
+    projectId: scope.projectId,
+    bindingId: binding.id,
+    ownerType: 'software-entity',
+    ownerId: entity.id,
+    role: input.role,
+    label: input.label ?? null,
+    rangeStart: input.rangeStart ?? null,
+    rangeEnd: input.rangeEnd ?? null,
+    evidenceSource: input.evidenceSource,
+    confidence: input.confidence,
+    verificationState: input.verificationState,
+    observedRevision: input.observedRevision ?? null,
+    observedContentHash: input.observedContentHash ?? null,
+    freshness: 'unverified',
+    createdAt: now,
+    updatedAt: now,
+  })
+  return {
+    data: {
+      ...link,
+      createdAt: Number(link.createdAt),
+      updatedAt: Number(link.updatedAt),
+    },
+    error: null,
+  }
+}
+
+export async function linkWork(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  input: SoftwareWorkLinkInput
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const entity = await repository.getById(
+    scope.tenantId,
+    scope.projectId,
+    entityRef
+  )
+  if (!entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const subjectExists = await repository.subjectBelongsToProject(
+    scope.tenantId,
+    scope.projectId,
+    input.subjectType,
+    input.subjectId
+  )
+  if (!subjectExists)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const link = await repository.createLink({
+    id: generateId('softwareEntityLink'),
+    tenantId: scope.tenantId,
+    entityId: entity.id,
+    subjectType: input.subjectType,
+    subjectId: input.subjectId,
+    relation: input.relation,
+    createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  return { data: { ...link, createdAt: Number(link.createdAt) }, error: null }
+}

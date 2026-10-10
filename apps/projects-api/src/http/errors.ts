@@ -46,6 +46,27 @@ export const PROJECTS_ERRORS = {
     message: 'That repository is not linked to this project.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/software-entity-not-found': {
+    message: 'The software entity could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/software-entity-conflict': {
+    message: 'The software entity changed. Refresh it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/software-disabled': {
+    message: 'Software understanding is disabled for this organization.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/software-binding-invalid': {
+    message: 'The source binding is invalid for this project.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/software-reconciliation-conflict': {
+    message:
+      'This reconciliation source reference already records a different change set.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/implementation-run-not-found': {
     message: 'The implementation run could not be found.',
     httpStatus: 404 as HttpStatusCode,

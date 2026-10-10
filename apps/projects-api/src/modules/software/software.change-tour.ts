@@ -1,0 +1,155 @@
+import { getError } from '../../http/errors.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+import * as repository from './software.repository.js'
+
+const truncate = (text: string | null | undefined, max: number) =>
+  text ? text.slice(0, max) : ''
+
+export async function getChangeTour(
+  organizationId: string,
+  projectRef: string,
+  issueRef: string,
+  runId?: string
+) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const issue = await repository.findTourIssue(tenant.id, project.id, issueRef)
+  if (!issue) return { data: null, error: getError('projects/issue-not-found') }
+  const runs = await repository.listTourRuns(tenant.id, project.id, issue.id)
+  const run = runId
+    ? runs.find((item) => item.id === runId)
+    : (runs.find((item) => item.status === 'completed') ??
+      runs.find((item) => item.status !== 'canceled'))
+  if (!run)
+    return {
+      data: null,
+      error: getError('projects/implementation-run-not-found'),
+    }
+  const [
+    plan,
+    reports,
+    decisions,
+    checks,
+    entityLinks,
+    changes,
+    developmentLinks,
+  ] = await Promise.all([
+    run.planRevisionId
+      ? repository.findTourPlanRevision(
+          tenant.id,
+          run.planRevisionId,
+          run.planPageId
+        )
+      : Promise.resolve(null),
+    repository.listTourFinalReports(tenant.id, run.id),
+    repository.listTourDecisions(tenant.id, run.id),
+    repository.listTourChecks(tenant.id, run.id),
+    repository.listTourRunEntityLinks(tenant.id, run.id),
+    repository.listTourRunChanges(tenant.id, run.id),
+    repository.listTourDevelopmentLinks(tenant.id, issue.id, run.id),
+  ])
+  const selectedReport =
+    reports.find((report) => report.execution.role === 'orchestrator') ??
+    reports[0]
+  const visibleEntities = entityLinks
+    .filter((link) => link.entity.projectId === project.id)
+    .map((link) => link.entity)
+  const separateDecisions = decisions
+    .filter((item) => item.kind !== 'deviation')
+    .slice(0, 8)
+  const deviations = decisions
+    .filter((item) => item.kind === 'deviation')
+    .slice(0, 8)
+  const goal = plan?.body.match(/^\*\*Goal:\*\*\s*(.+)$/m)?.[1] ?? ''
+  const data = {
+    object: 'projects.change-tour' as const,
+    issue: { id: issue.id, identifier: issue.identifier, title: issue.title },
+    run: {
+      id: run.id,
+      number: run.number,
+      status: run.status,
+      docsStatus: run.docsStatus,
+    },
+    otherRuns: runs
+      .filter((item) => item.id !== run.id)
+      .slice(0, 10)
+      .map((item) => ({
+        id: item.id,
+        number: item.number,
+        status: item.status,
+      })),
+    plan: plan
+      ? { pageId: plan.pageId, revisionId: plan.id, goal: truncate(goal, 500) }
+      : null,
+    whatChanged:
+      truncate(selectedReport?.summary || run.completionSummary, 1200) ||
+      'No final report recorded.',
+    why:
+      truncate(
+        [issue.summary || issue.title, goal].filter(Boolean).join(' '),
+        800
+      ) || 'No plan recorded.',
+    howItWorksNow:
+      truncate(
+        visibleEntities
+          .map(
+            (entity) =>
+              `${entity.name}: ${entity.summary ?? 'No explanation yet.'}`
+          )
+          .join('\n'),
+        1500
+      ) || 'No linked software explanation recorded.',
+    codeAreas: [
+      ...new Set(
+        changes.flatMap((change) =>
+          change.changedPaths.map((path) => path.path)
+        )
+      ),
+    ]
+      .slice(0, 8)
+      .map((path) => truncate(path, 160)),
+    decisions: separateDecisions.slice(0, 5).map((item) => ({
+      id: item.id,
+      title: truncate(item.title, 100),
+      explanation: truncate(item.decisionMarkdown, 180),
+    })),
+    deviations: deviations.slice(0, 5).map((item) => ({
+      id: item.id,
+      title: truncate(item.title, 100),
+      explanation: truncate(item.decisionMarkdown, 180),
+    })),
+    verification: checks.slice(0, 6).map((item) => ({
+      name: truncate(item.name, 100),
+      status: item.status,
+      summary: truncate(item.summary, 150),
+    })),
+    followUp: [
+      run.docsStatus === 'pending'
+        ? 'Documentation reconciliation pending.'
+        : '',
+      ...reports.flatMap(
+        (report) => report.bodyMarkdown.match(/^Follow-ups:\s*(.+)$/gm) ?? []
+      ),
+    ]
+      .filter(Boolean)
+      .slice(0, 5)
+      .map((item) => truncate(item, 160)),
+    links: developmentLinks
+      .filter((link) => link.url.length <= 500)
+      .slice(0, 4)
+      .map((link) => ({
+        kind: link.kind,
+        url: link.url,
+        label: link.label ? truncate(link.label, 100) : null,
+      })),
+    entities: visibleEntities
+      .slice(0, 10)
+      .map((entity) => ({ id: entity.id, key: entity.key, name: entity.name })),
+  }
+  return { data, error: null }
+}

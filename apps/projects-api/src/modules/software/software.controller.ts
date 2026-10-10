@@ -1,0 +1,167 @@
+import type { Request, Response } from 'express'
+
+import { sendProjectsResult } from '../../http/result.js'
+import {
+  bindingBodySchema,
+  changeTourQuerySchema,
+  entityParamsSchema,
+  listEntitiesQuerySchema,
+  projectParamsSchema,
+  relationBodySchema,
+  reconcileBodySchema,
+  reviewBodySchema,
+  bindingReviewBodySchema,
+  upsertEntityBodySchema,
+  workLinkBodySchema,
+} from './software.schemas.js'
+import * as service from './software.service.js'
+import * as reconciliation from './software.reconcile.js'
+import * as changeTour from './software.change-tour.js'
+import * as overviewService from './software.overview.js'
+
+export async function list(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = listEntitiesQuerySchema.parse(req.query)
+  const result = await service.list(params.organizationId, params.projectId, {
+    q: query.q,
+    kind: query.kind,
+    parentEntityId: query.parent,
+    path: query.path,
+    limit: query.limit,
+    after: query.starting_after,
+  })
+  return sendProjectsResult(res, result)
+}
+
+export async function upsert(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = upsertEntityBodySchema.parse(req.body)
+  const result = await service.upsert(
+    params.organizationId,
+    params.projectId,
+    body
+  )
+  return sendProjectsResult(
+    res,
+    result,
+    result.data?.revision === 1 ? 201 : 200
+  )
+}
+
+export async function retrieve(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const result = await service.get(
+    params.organizationId,
+    params.projectId,
+    params.entityRef
+  )
+  return sendProjectsResult(res, result)
+}
+
+export async function detail(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const result = await service.detail(
+    params.organizationId,
+    params.projectId,
+    params.entityRef
+  )
+  return sendProjectsResult(res, result)
+}
+
+export async function relate(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const body = relationBodySchema.parse(req.body)
+  const result = await service.relate(
+    params.organizationId,
+    params.projectId,
+    params.entityRef,
+    body
+  )
+  return sendProjectsResult(res, result, 201)
+}
+
+export async function bind(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const body = bindingBodySchema.parse(req.body)
+  const result = await service.addBinding(
+    params.organizationId,
+    params.projectId,
+    params.entityRef,
+    body
+  )
+  return sendProjectsResult(res, result, 201)
+}
+
+export async function linkWork(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const body = workLinkBodySchema.parse(req.body)
+  const result = await service.linkWork(
+    params.organizationId,
+    params.projectId,
+    params.entityRef,
+    body
+  )
+  return sendProjectsResult(res, result, 201)
+}
+
+export async function reconcile(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = reconcileBodySchema.parse(req.body)
+  const result = await reconciliation.reconcile(
+    params.organizationId,
+    params.projectId,
+    body
+  )
+  return sendProjectsResult(res, result)
+}
+
+export async function tour(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = changeTourQuerySchema.parse(req.query)
+  const result = await changeTour.getChangeTour(
+    params.organizationId,
+    params.projectId,
+    query.issue,
+    query.run
+  )
+  return sendProjectsResult(res, result)
+}
+
+export async function overview(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await overviewService.overview(params.organizationId, params.projectId)
+  )
+}
+
+export async function review(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const body = reviewBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.review(
+      params.organizationId,
+      params.projectId,
+      params.entityRef,
+      body
+    )
+  )
+}
+
+export async function reviewBinding(req: Request, res: Response) {
+  const params = entityParamsSchema
+    .extend({ linkId: entityParamsSchema.shape.entityRef })
+    .parse(req.params)
+  const body = bindingReviewBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.reviewBinding(
+      params.organizationId,
+      params.projectId,
+      params.entityRef,
+      params.linkId,
+      body
+    )
+  )
+}
