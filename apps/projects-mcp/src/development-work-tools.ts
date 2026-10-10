@@ -785,18 +785,15 @@ export function registerDevelopmentWorkTools(
             'This initiative has no Project Phase. Add one if its work represents a bounded multi-Issue outcome.'
           )
         )
-      if (
-        preparedIssues.some((item) => item.implementNow) &&
-        preparedIssues.filter((item) => item.implementNow).length > 1
-      )
+      const selected = preparedIssues.find((item) => item.implementNow)
+      if (input.intent.shape !== 'exploration' && !selected)
         trackingWarnings.push(
           warning(
-            'projects/multiple-implementation-issues',
-            'More than one Issue was selected for implementation; choose one concrete Issue before creating a Run.'
+            'projects/no-implementation-issue-selected',
+            'No concrete Issue was selected for implementation. Select one before creating a Run.'
           )
         )
 
-      const selected = preparedIssues.find((item) => item.implementNow)
       const workIntent = workIntentSchema.parse({
         shape: input.intent.shape,
         summary: input.intent.summary,

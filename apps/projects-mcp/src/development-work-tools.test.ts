@@ -192,6 +192,31 @@ describe('development_work_prepare', () => {
     expect(result.structuredContent.issues[0].implementNow).toBe(true)
   })
 
+  it('warns when implementation work has no selected Issue without starting a Run', async () => {
+    const { client, invoke } = createHarness()
+    const result = (await invoke({
+      ...defaults,
+      intent: { shape: 'feature', summary: 'Add the planning capability.' },
+      items: [
+        {
+          mode: 'create',
+          title: 'Add planning feature',
+          implementNow: false,
+        },
+      ],
+    })) as PreparedWorkResult
+
+    expect(result.isError).not.toBe(true)
+    expect(result.structuredContent.intent.issueId).toBeUndefined()
+    expect(result.structuredContent.executionStarted).toBe(false)
+    expect(result.structuredContent.trackingWarnings).toContainEqual(
+      expect.objectContaining({
+        code: 'projects/no-implementation-issue-selected',
+      })
+    )
+    expect(client.issues.create).toHaveBeenCalledOnce()
+  })
+
   it('creates an Initiative Phase, Epic, Cycle-assigned Feature children, and preserves hierarchy', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
