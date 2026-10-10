@@ -243,6 +243,38 @@
       "types": "./src/collaboration/mention-input.tsx",
       "default": "./src/collaboration/mention-input.tsx"
     },
+    "./richdoc/editor": {
+      "types": "./src/richdoc/editor.tsx",
+      "default": "./src/richdoc/editor.tsx"
+    },
+    "./richdoc/field": {
+      "types": "./src/richdoc/field.tsx",
+      "default": "./src/richdoc/field.tsx"
+    },
+    "./richdoc/reader": {
+      "types": "./src/richdoc/reader.tsx",
+      "default": "./src/richdoc/reader.tsx"
+    },
+    "./richdoc/references": {
+      "types": "./src/richdoc/references.tsx",
+      "default": "./src/richdoc/references.tsx"
+    },
+    "./artifact/frame": {
+      "types": "./src/artifact/artifact-frame.tsx",
+      "default": "./src/artifact/artifact-frame.tsx"
+    },
+    "./artifact/bridge": {
+      "types": "./src/artifact/artifact-bridge.ts",
+      "default": "./src/artifact/artifact-bridge.ts"
+    },
+    "./artifact/dialog": {
+      "types": "./src/artifact/artifact-dialog.tsx",
+      "default": "./src/artifact/artifact-dialog.tsx"
+    },
+    "./artifact/enhancer": {
+      "types": "./src/artifact/artifact-enhancer.tsx",
+      "default": "./src/artifact/artifact-enhancer.tsx"
+    },
     "./custom-modules/types": {
       "types": "./src/custom-modules/types.ts",
       "default": "./src/custom-modules/types.ts"
@@ -342,11 +374,31 @@
     "./finance/billing-projection-panel": {
       "types": "./src/finance/billing-projection-panel.tsx",
       "default": "./src/finance/billing-projection-panel.tsx"
+    },
+    "./richdoc/adapter": {
+      "types": "./src/richdoc/adapter.ts",
+      "default": "./src/richdoc/adapter.ts"
+    },
+    "./richdoc/format": {
+      "types": "./src/richdoc/format.ts",
+      "default": "./src/richdoc/format.ts"
+    },
+    "./richdoc/ids": {
+      "types": "./src/richdoc/ids.ts",
+      "default": "./src/richdoc/ids.ts"
+    },
+    "./richdoc/toolbar": {
+      "types": "./src/richdoc/toolbar.tsx",
+      "default": "./src/richdoc/toolbar.tsx"
     }
   },
   "scripts": {
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:browser:artifact": "vitest run --config vitest.artifact.config.ts",
+    "test:browser:cross": "vitest run --config vitest.cross-browser.config.ts",
     "typecheck": "tsc --noEmit",
+    "bundle:richdoc": "node scripts/bundle-richdoc.mjs",
     "clean": "rm -rf .turbo"
   },
   "dependencies": {
@@ -355,7 +407,26 @@
     "@876/projects": "workspace:*",
     "@876/time": "workspace:*",
     "@876/time-ui": "workspace:*",
-    "@876/ui": "workspace:*"
+    "@876/ui": "workspace:*",
+    "@tiptap/core": "3.31.3",
+    "@tiptap/extension-blockquote": "3.31.3",
+    "@tiptap/extension-bold": "3.31.3",
+    "@tiptap/extension-code": "3.31.3",
+    "@tiptap/extension-code-block": "3.31.3",
+    "@tiptap/extension-document": "3.31.3",
+    "@tiptap/extension-hard-break": "3.31.3",
+    "@tiptap/extension-heading": "3.31.3",
+    "@tiptap/extension-horizontal-rule": "3.31.3",
+    "@tiptap/extension-image": "3.31.3",
+    "@tiptap/extension-italic": "3.31.3",
+    "@tiptap/extension-list": "3.31.3",
+    "@tiptap/extension-paragraph": "3.31.3",
+    "@tiptap/extension-strike": "3.31.3",
+    "@tiptap/extension-table": "3.31.3",
+    "@tiptap/extension-text": "3.31.3",
+    "@tiptap/extensions": "3.31.3",
+    "@tiptap/pm": "3.31.3",
+    "@tiptap/react": "3.31.3"
   },
   "peerDependencies": {
     "next": "^16.3.1",

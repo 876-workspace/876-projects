@@ -21,6 +21,7 @@ export function toClientError(error: ProjectsError) {
     code: error.code,
     message: error.message,
     ...(error.blockers ? { blockers: error.blockers } : {}),
+    ...(error.details ? { details: error.details } : {}),
   }
 }
 

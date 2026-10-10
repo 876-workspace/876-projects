@@ -46,6 +46,7 @@ import { createFollowersRouter } from '../modules/collaboration/followers.routes
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import { createWikiRouter } from '../modules/wiki/wiki.routes.js'
 import { createPlansRouter } from '../modules/wiki/wiki.plans.routes.js'
+import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import {
   createAttachmentLinksRouter,
   createClientGrantsRouter,
@@ -121,6 +122,10 @@ export function buildRoutes() {
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/wiki',
     createWikiRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/plan-artifacts',
+    createPlanArtifactsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/client-grants',

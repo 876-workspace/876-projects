@@ -55,6 +55,24 @@ const updateIssueSchema = z
     message: 'At least one field is required.',
   })
 
+export async function GET(_request: NextRequest, { params }: Context) {
+  const auth: ApiContext = await requireApiAccess({
+    module: 'issues',
+    permission: 'issues.view',
+  })
+  if (auth.response) return auth.response
+
+  const { issueRef } = await params
+  const result = await projects.issues.retrieve(
+    auth.orgId,
+    decodeURIComponent(issueRef)
+  )
+  return apiJson(result, {
+    status: result.error ? projectsErrorStatus(result.error.code) : 200,
+    headers: { 'Cache-Control': 'private, no-store' },
+  })
+}
+
 export async function PATCH(request: NextRequest, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
     module: 'issues',

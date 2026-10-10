@@ -84,6 +84,24 @@ describe('/api/comments/[commentId]', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('forwards rich content on update', async () => {
+    const content = { schema: '876.richdoc', version: 1, blocks: [] }
+    const response = await PATCH(
+      request('PATCH', {
+        issueRef: 'CONSOLE-12',
+        contentFormat: 'richdoc',
+        content,
+      }),
+      context
+    )
+
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', 'cmt_1', {
+      contentFormat: 'richdoc',
+      content,
+    })
+    expect(response.status).toBe(200)
+  })
+
   it('deletes a comment through the authorized organization and session user', async () => {
     const response = await DELETE(request('DELETE'), context)
 

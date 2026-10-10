@@ -677,6 +677,7 @@ describe('rollout read handlers', () => {
           projectId,
           page: 'home',
           body: '# Revised',
+          expectedRevisionId: 'wrv_9',
           authorExecutionId: 'agex_1',
         })
       ).isError
@@ -685,7 +686,11 @@ describe('rollout read handlers', () => {
       config.organizationId,
       projectId,
       'home',
-      { body: '# Revised', authorExecutionId: 'agex_1' }
+      {
+        body: '# Revised',
+        expectedRevisionId: 'wrv_9',
+        authorExecutionId: 'agex_1',
+      }
     )
     update.mockClear()
     expect(
@@ -700,6 +705,82 @@ describe('rollout read handlers', () => {
     ).toBe(true)
     expect(update).not.toHaveBeenCalled()
   })
+  it('forwards rich content and the concurrency token on wiki writes', async () => {
+    const richdoc = { schema: '876.richdoc', version: 1, blocks: [] }
+    const create = vi
+      .spyOn(client.wiki, 'create')
+      .mockResolvedValue({ data: mockWikiPage, error: null })
+    const created = await handleWikiPageCreate(client, config, {
+      projectId: 'prj_console',
+      title: 'Rich',
+      contentFormat: 'richdoc',
+      content: richdoc,
+      authorExecutionId: 'agex_1',
+    })
+    expect(created.isError).not.toBe(true)
+    expect(create).toHaveBeenCalledWith(config.organizationId, 'prj_console', {
+      title: 'Rich',
+      contentFormat: 'richdoc',
+      content: richdoc,
+      authorExecutionId: 'agex_1',
+    })
+
+    const update = vi
+      .spyOn(client.wiki, 'update')
+      .mockResolvedValue({ data: mockWikiPage, error: null })
+    const updated = await handleWikiPageUpdate(client, config, {
+      projectId: 'prj_console',
+      page: 'home',
+      contentFormat: 'richdoc',
+      content: richdoc,
+      expectedRevisionId: 'wrv_9',
+    })
+    expect(updated.isError).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_console',
+      'home',
+      {
+        contentFormat: 'richdoc',
+        content: richdoc,
+        expectedRevisionId: 'wrv_9',
+      }
+    )
+  })
+
+  it('rejects wiki writes without a concurrency token', async () => {
+    const update = vi.spyOn(client.wiki, 'update')
+    const result = await handleWikiPageUpdate(client, config, {
+      projectId: 'prj_console',
+      page: 'home',
+      body: '# No token',
+    })
+    expect(result.isError).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('surfaces revision conflicts with both revision IDs', async () => {
+    const update = vi.spyOn(client.wiki, 'update').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/wiki-revision-conflict',
+        message:
+          'Expected revision "wrv_1" but the current revision is "wrv_2".',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    })
+    const result = await handleWikiPageUpdate(client, config, {
+      projectId: 'prj_console',
+      page: 'home',
+      body: '# Stale',
+      expectedRevisionId: 'wrv_1',
+    })
+    expect(result.isError).toBe(true)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(textOf(result)).toContain('wrv_1')
+    expect(textOf(result)).toContain('wrv_2')
+  })
+
   it('discovers bounded documentation metadata with Issue/Run filters before creating pages', async () => {
     const pages = {
       object: 'list' as const,

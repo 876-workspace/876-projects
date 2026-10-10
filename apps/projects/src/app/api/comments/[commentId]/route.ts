@@ -9,12 +9,19 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
 
+import {
+  commentContentShape,
+  isCommentContent,
+} from '../../_lib/comment-content'
+
 export const runtime = 'nodejs'
 
-const updateCommentSchema = z.strictObject({
-  issueRef: z.string().trim().min(1).max(120),
-  body: z.string().trim().min(1).max(10000),
-})
+const updateCommentSchema = z
+  .strictObject({
+    issueRef: z.string().trim().min(1).max(120),
+    ...commentContentShape(10000),
+  })
+  .refine(isCommentContent)
 
 const deleteCommentSchema = z.strictObject({
   issueRef: z.string().trim().min(1).max(120),
@@ -62,11 +69,12 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   )
   if (ownershipError) return ownershipError
 
+  const { issueRef, ...content } = parsed.data
   const result = await projects.comments.update(
     auth.orgId,
-    parsed.data.issueRef,
+    issueRef,
     commentId,
-    { body: parsed.data.body }
+    content
   )
   if (result.error)
     return apiJson(

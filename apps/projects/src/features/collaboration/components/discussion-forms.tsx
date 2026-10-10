@@ -1,12 +1,24 @@
 'use client'
 
+import { validateRichDoc } from '@876/projects/richdoc'
+import {
+  RichDocField,
+  richDocFieldIsEmpty,
+  type RichDocFieldValue,
+} from '@876/projects-ui/richdoc/field'
+import { RichDocReader } from '@876/projects-ui/richdoc/reader'
+import {
+  ReferenceEnhancer,
+  type ReferenceResolver,
+} from '@876/projects-ui/richdoc/references'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Button } from '@876/ui/button'
 import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { discussionsClient } from '@/lib/client/collaboration'
+import { createReferenceResolver } from '@/lib/client/references'
 
 import { ClientVisibleToggle } from './client-visible-toggle'
 import { MentionInput } from './mention-input'
@@ -163,17 +175,34 @@ export function DiscussionReplyForm({
 }) {
   const router = useRouter()
   const [body, setBody] = useState('')
+  const [richMode, setRichMode] = useState(false)
+  const [fieldValue, setFieldValue] = useState<RichDocFieldValue>({
+    contentFormat: 'markdown',
+    body: '',
+  })
+  const [formKey, setFormKey] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
 
+  const canSubmit = richMode
+    ? !richDocFieldIsEmpty(fieldValue)
+    : body.trim() !== ''
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (pending || locked || !body.trim()) return
+    if (pending || locked || !canSubmit) return
     setPending(true)
     setError(null)
-    const result = await discussionsClient.reply(projectId, discussionId, {
-      body: body.trim(),
-    })
+    const input =
+      richMode && fieldValue.contentFormat === 'richdoc'
+        ? { contentFormat: 'richdoc' as const, content: fieldValue.content }
+        : {
+            body: (richMode && fieldValue.contentFormat === 'markdown'
+              ? fieldValue.body
+              : body
+            ).trim(),
+          }
+    const result = await discussionsClient.reply(projectId, discussionId, input)
     setPending(false)
     if (result.error || !result.data) {
       setError(
@@ -185,6 +214,8 @@ export function DiscussionReplyForm({
       return
     }
     setBody('')
+    setFieldValue({ contentFormat: 'markdown', body: '' })
+    setFormKey((key) => key + 1)
     router.refresh()
   }
 
@@ -196,27 +227,81 @@ export function DiscussionReplyForm({
     >
       {error ? <AppError error={error} variant="banner" /> : null}
       <div className="space-y-1">
-        <span id="reply-body-label" className="text-sm font-medium">
-          Reply
-        </span>
-        <MentionInput
-          id="reply-body"
-          name="body"
-          value={body}
-          onValueChange={setBody}
-          members={members}
-          disabled={pending || locked}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <span id="reply-body-label" className="text-sm font-medium">
+            Reply
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending || locked}
+            onClick={() => {
+              if (richMode && fieldValue.contentFormat === 'markdown')
+                setBody(fieldValue.body)
+              setRichMode((mode) => !mode)
+            }}
+          >
+            {richMode ? 'Use Markdown' : 'Use rich editor'}
+          </Button>
+        </div>
+        {richMode ? (
+          <RichDocField
+            key={formKey}
+            id="reply-body-rich"
+            label="Reply"
+            profile="comment"
+            initialFormat="markdown"
+            markdown={body}
+            members={members}
+            disabled={pending || locked}
+            rows={6}
+            onChange={setFieldValue}
+          />
+        ) : (
+          <MentionInput
+            id="reply-body"
+            name="body"
+            value={body}
+            onValueChange={setBody}
+            members={members}
+            disabled={pending || locked}
+          />
+        )}
       </div>
       {locked ? (
         <p className="text-muted-foreground text-sm">
           This discussion is locked.
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || locked || !body.trim()}>
+      <Button type="submit" disabled={pending || locked || !canSubmit}>
         {pending ? 'Posting…' : 'Reply'}
       </Button>
     </form>
+  )
+}
+
+function DiscussionPostBody({
+  post,
+  resolve,
+}: {
+  post: UiDiscussionPost
+  resolve: ReferenceResolver
+}) {
+  const rich =
+    post.contentFormat === 'richdoc' && post.content !== undefined
+      ? validateRichDoc(post.content)
+      : null
+  if (!rich || !rich.success)
+    return (
+      <p className="mt-2 text-sm whitespace-pre-wrap">{post.bodyMarkdown}</p>
+    )
+  return (
+    <div className="mt-2 text-sm">
+      <ReferenceEnhancer value={rich.doc} resolve={resolve}>
+        <RichDocReader value={rich.doc} />
+      </ReferenceEnhancer>
+    </div>
   )
 }
 
@@ -227,6 +312,7 @@ export function DiscussionThreadView({
   discussion: UiDiscussion
   posts: readonly UiDiscussionPost[]
 }) {
+  const resolve = useMemo(() => createReferenceResolver(), [])
   return (
     <section
       data-slot="discussion-thread"
@@ -244,9 +330,7 @@ export function DiscussionThreadView({
               <span className="font-medium">{post.authorLabel}</span>
               {post.editedAt !== null ? <span>Edited</span> : null}
             </div>
-            <p className="mt-2 text-sm whitespace-pre-wrap">
-              {post.bodyMarkdown}
-            </p>
+            <DiscussionPostBody post={post} resolve={resolve} />
           </article>
         ))
       )}

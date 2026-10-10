@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 
-import { mapWikiPage, mapWikiRevision } from '../mappers'
+import { mapMentionMembers, mapWikiPage, mapWikiRevision } from '../mappers'
 
 import { WikiPageForm } from './wiki-forms'
 import { WikiPageView } from './wiki-page-view'
@@ -16,10 +16,7 @@ import type { MentionMember } from '@/types/collaboration'
 
 async function loadMembers(orgId: string): Promise<readonly MentionMember[]> {
   const members = await loadMemberLabels(orgId)
-  return Object.entries(members.labels).map(([userId, label]) => ({
-    userId,
-    label,
-  }))
+  return mapMentionMembers(members.labels)
 }
 
 export async function ProjectWikiData({
@@ -141,6 +138,7 @@ export async function WikiPageData({
             pageRef={pageResult.data.id}
             pageTitle={page.title}
             revisions={revisions}
+            currentRevisionId={pageResult.data.currentRevisionId ?? null}
           />
         ) : null}
       </div>
@@ -150,9 +148,11 @@ export async function WikiPageData({
 
 export async function WikiNewPageData({
   orgId,
+  userId,
   projectId,
 }: {
   orgId: string
+  userId: string
   projectId: string
 }) {
   const [pagesResult, members] = await Promise.all([
@@ -162,21 +162,31 @@ export async function WikiNewPageData({
   return (
     <WikiPageForm
       projectId={projectId}
+      initialBody=""
       pages={(pagesResult.data?.data ?? []).map((page) => ({
         id: page.id,
         title: page.title,
       }))}
       members={members}
+      draftScope={{
+        tenantId: orgId,
+        userId,
+        projectId,
+        pageId: null,
+        kind: 'wiki',
+      }}
     />
   )
 }
 
 export async function WikiEditPageData({
   orgId,
+  userId,
   projectId,
   pageRef,
 }: {
   orgId: string
+  userId: string
   projectId: string
   pageRef: string
 }) {
@@ -204,11 +214,19 @@ export async function WikiEditPageData({
     <WikiPageForm
       projectId={projectId}
       page={mapWikiPage(pageResult.data)}
+      initialBody={pageResult.data.body}
       pages={(pagesResult.data?.data ?? []).map((page) => ({
         id: page.id,
         title: page.title,
       }))}
       members={members}
+      draftScope={{
+        tenantId: orgId,
+        userId,
+        projectId,
+        pageId: pageResult.data.id,
+        kind: 'wiki',
+      }}
     />
   )
 }

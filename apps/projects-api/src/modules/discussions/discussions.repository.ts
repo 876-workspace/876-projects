@@ -1,8 +1,17 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type {
   DiscussionPostRow,
   DiscussionRow,
 } from './discussions.serializers.js'
+
+/**
+ * Nullable-JSON write shape: absent content writes SQL NULL so a Markdown
+ * write always clears any prior rich payload instead of leaving residue.
+ */
+function jsonValue(value: unknown): Prisma.InputJsonValue {
+  return (value ?? Prisma.DbNull) as Prisma.InputJsonValue
+}
 
 export async function listDiscussions(
   tenantId: string,
@@ -144,20 +153,48 @@ export async function createPost(params: {
   discussionId: string
   authorUserId: string | null
   body: string
+  contentFormat: string
+  contentJson?: unknown
+  contentSchemaVersion?: number | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DiscussionPostRow> {
-  const row = await prisma.discussionPost.create({ data: params })
+  const row = await prisma.discussionPost.create({
+    data: {
+      id: params.id,
+      tenantId: params.tenantId,
+      discussionId: params.discussionId,
+      authorUserId: params.authorUserId,
+      body: params.body,
+      contentFormat: params.contentFormat,
+      contentJson: jsonValue(params.contentJson),
+      contentSchemaVersion: params.contentSchemaVersion,
+      createdAt: params.createdAt,
+      updatedAt: params.updatedAt,
+    },
+  })
   return row as DiscussionPostRow
 }
 
 export async function updatePost(
   id: string,
-  params: { body: string; updatedAt: bigint }
+  params: {
+    body: string
+    contentFormat: string
+    contentJson?: unknown
+    contentSchemaVersion?: number | null
+    updatedAt: bigint
+  }
 ): Promise<DiscussionPostRow> {
   const row = await prisma.discussionPost.update({
     where: { id },
-    data: params,
+    data: {
+      body: params.body,
+      contentFormat: params.contentFormat,
+      contentJson: jsonValue(params.contentJson),
+      contentSchemaVersion: params.contentSchemaVersion,
+      updatedAt: params.updatedAt,
+    },
   })
   return row as DiscussionPostRow
 }
@@ -167,10 +204,25 @@ export async function recordPostEdit(params: {
   tenantId: string
   postId: string
   body: string
+  contentFormat: string
+  contentJson?: unknown
+  contentSchemaVersion?: number | null
   editedBy: string | null
   createdAt: bigint
 }): Promise<void> {
-  await prisma.discussionPostEdit.create({ data: params })
+  await prisma.discussionPostEdit.create({
+    data: {
+      id: params.id,
+      tenantId: params.tenantId,
+      postId: params.postId,
+      body: params.body,
+      contentFormat: params.contentFormat,
+      contentJson: jsonValue(params.contentJson),
+      contentSchemaVersion: params.contentSchemaVersion,
+      editedBy: params.editedBy,
+      createdAt: params.createdAt,
+    },
+  })
 }
 
 export async function countPostEdits(postId: string): Promise<number> {
@@ -183,6 +235,9 @@ export async function listPostEdits(postId: string): Promise<
     tenantId: string
     postId: string
     body: string
+    contentFormat: string
+    contentJson: unknown
+    contentSchemaVersion: number | null
     editedBy: string | null
     createdAt: bigint
   }>

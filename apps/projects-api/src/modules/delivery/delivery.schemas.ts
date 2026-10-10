@@ -482,7 +482,10 @@ export const updateStepBodySchema = z
 export const upsertPlanBodySchema = z.strictObject({
   title: z.string().trim().min(1).max(300).optional(),
   summary: z.string().max(5000).nullable().optional(),
-  bodyMarkdown: z.string().min(1).max(100000),
+  bodyMarkdown: z.string().min(1).max(100000).optional(),
+  contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+  content: z.unknown().optional(),
+  expectedRevisionId: z.string().trim().min(1).optional(),
   status: z.enum(['draft', 'active', 'superseded', 'completed']).optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   createdByUserId: z.string().trim().min(1).max(200).nullable().optional(),

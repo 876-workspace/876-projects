@@ -4,6 +4,7 @@ import type {
   AgentTraceEventsResponse,
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
+  ImplementationRun,
 } from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
@@ -11,6 +12,12 @@ import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
+  retrieveRun(runId: string, signal?: AbortSignal) {
+    return request<ImplementationRun>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}`,
+      { signal }
+    )
+  },
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {
       method: 'PATCH',

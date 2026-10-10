@@ -20,6 +20,7 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
       retrievePageBySlug: vi.fn(),
       createPage: vi.fn(),
       updatePage: vi.fn(),
+      updatePageContent: vi.fn(),
       softDeletePage: vi.fn(),
       hardDeletePage: vi.fn(),
       createRevision: vi.fn(),
@@ -33,7 +34,10 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
-vi.mock('../../collaboration/index.js', () => collaborationMod)
+vi.mock('../../collaboration/index.js', () => ({
+  ...collaborationMod,
+  validateExecutionAuthor: vi.fn(async () => null),
+}))
 vi.mock('../wiki.repository.js', () => repository)
 
 const { createWikiRouter } = await import('../wiki.routes.js')
@@ -51,6 +55,7 @@ function pageRow(overrides: Record<string, unknown> = {}) {
     slug: 'launch-plan',
     title: 'Launch Plan',
     parentPageId: null,
+    currentRevisionId: 'wrv_1',
     deletedAt: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -65,6 +70,9 @@ function revisionRow(overrides: Record<string, unknown> = {}) {
     pageId: 'wpg_1',
     title: 'Launch Plan',
     body: 'Version one',
+    contentFormat: 'markdown',
+    contentJson: null,
+    contentSchemaVersion: null,
     authorUserId: 'usr_author',
     createdAt: CREATED_AT,
     ...overrides,
@@ -278,21 +286,45 @@ describe('wiki item routes', () => {
   })
 
   it('updates a page title over HTTP', async () => {
-    repository.updatePage.mockImplementation(
-      async (id: string, patch: unknown) => ({
-        ...pageRow(),
-        id,
-        ...(patch as Record<string, unknown>),
+    repository.updatePageContent.mockImplementation(
+      async (params: unknown) => ({
+        status: 'ok',
+        page: {
+          ...pageRow(),
+          ...((params as { page: Record<string, unknown> }).page ?? {}),
+        },
+        revision: revisionRow(),
       })
     )
 
     const { status, body } = await requestJson('PATCH', `${BASE}/wpg_1`, {
       title: 'Renamed Plan',
+      expectedRevisionId: 'wrv_1',
     })
 
     expect(status).toBe(200)
     expect(body.data.title).toBe('Renamed Plan')
-    expect(repository.createRevision).toHaveBeenCalledTimes(1)
+    expect(body.data.currentRevisionId).toBe('wrv_1')
+    expect(repository.updatePageContent).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects page updates with a stale token over HTTP', async () => {
+    repository.updatePageContent.mockResolvedValue({
+      status: 'conflict',
+      currentRevisionId: 'wrv_9',
+    })
+
+    const { status, body } = await requestJson('PATCH', `${BASE}/wpg_1`, {
+      title: 'Renamed Plan',
+      expectedRevisionId: 'wrv_1',
+    })
+
+    expect(status).toBe(409)
+    expect(body.error.code).toBe('projects/wiki-revision-conflict')
+    expect(body.error.details).toEqual({
+      expectedRevisionId: 'wrv_1',
+      currentRevisionId: 'wrv_9',
+    })
   })
 
   it('deletes a page over HTTP', async () => {
@@ -387,20 +419,28 @@ describe('wiki revision routes', () => {
 
   it('restores a revision by appending over HTTP', async () => {
     repository.retrieveRevision.mockResolvedValue(revisionRow())
-    repository.updatePage.mockImplementation(async () => pageRow())
+    repository.updatePageContent.mockResolvedValue({
+      status: 'ok',
+      page: pageRow(),
+      revision: revisionRow(),
+    })
 
     const { status, body } = await requestJson(
       'POST',
       `${BASE}/wpg_1/restore`,
       {
         revisionId: 'wrv_1',
+        expectedRevisionId: 'wrv_1',
       }
     )
 
     expect(status).toBe(200)
     expect(body.data.object).toBe('projects.wiki-page')
-    expect(repository.createRevision).toHaveBeenCalledWith(
-      expect.objectContaining({ pageId: 'wpg_1', body: 'Version one' })
+    expect(repository.updatePageContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedRevisionId: 'wrv_1',
+        revision: expect.objectContaining({ body: 'Version one' }),
+      })
     )
   })
 
@@ -460,6 +500,7 @@ describe('run artifact summary reads', () => {
         projectId: project.id,
         slug: 'launch-plan',
         title: 'Launch Plan',
+        currentRevisionId: 'wrv_1',
         parentPageId: null,
         issueId: 'iss_1',
         implementationRunId: 'run_1',

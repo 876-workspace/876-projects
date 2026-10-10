@@ -1,6 +1,7 @@
 'use client'
 
 import type { Comment } from '@876/projects/contracts'
+import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,9 +23,17 @@ import {
 import { MoreHorizontalIcon, Pencil, Trash } from '@876/ui/icons'
 import { Markdown } from '@876/ui/markdown'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { formatDateTime } from './format-date'
+import {
+  RichDocField,
+  richDocFieldIsEmpty,
+  type RichDocFieldValue,
+} from './richdoc/field'
+import { RichDocReader } from './richdoc/reader'
+import { ReferenceEnhancer, type ReferenceResolver } from './richdoc/references'
+import type { PickedReference, RichDocEditorMember } from './richdoc/editor'
 
 type CommentResult = {
   data: Comment | null
@@ -36,39 +45,94 @@ type DeleteResult = {
   error: { code: string; message: string } | null
 }
 
+export type IssueCommentInput =
+  | { contentFormat: 'markdown'; body: string }
+  | { contentFormat: 'richdoc'; content: RichDoc }
+
 export type IssueCommentsProps = {
   comments: readonly Comment[]
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
-  onCreateComment: (body: string) => Promise<CommentResult>
-  onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
+  members?: readonly RichDocEditorMember[]
+  onCreateComment: (input: IssueCommentInput) => Promise<CommentResult>
+  onUpdateComment?: (
+    commentId: string,
+    input: IssueCommentInput
+  ) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
+  onPickReference?: () => Promise<PickedReference | null>
+  resolveReference?: ReferenceResolver
+}
+
+function storedRichDoc(comment: Comment): RichDoc | null {
+  if (comment.contentFormat !== 'richdoc' || comment.content == null)
+    return null
+  const validated = validateRichDoc(comment.content)
+  return validated.success ? validated.doc : null
+}
+
+function CommentBody({
+  comment,
+  resolveReference,
+}: {
+  comment: Comment
+  resolveReference?: ReferenceResolver
+}) {
+  const rich = storedRichDoc(comment)
+  if (!rich) return <Markdown content={comment.body} className="mt-2" />
+  const reader = <RichDocReader value={rich} />
+  if (!resolveReference) return <div className="mt-2">{reader}</div>
+  return (
+    <div className="mt-2">
+      <ReferenceEnhancer value={rich} resolve={resolveReference}>
+        {reader}
+      </ReferenceEnhancer>
+    </div>
+  )
 }
 
 export function IssueComments({
   comments,
   currentUserId,
   userLabels = {},
+  members = [],
   onCreateComment,
   onUpdateComment,
   onDeleteComment,
+  onPickReference,
+  resolveReference,
 }: IssueCommentsProps) {
   const [items, setItems] = useState([...comments])
+  const [lastComments, setLastComments] = useState(comments)
+  if (comments !== lastComments) {
+    setLastComments(comments)
+    setItems([...comments])
+  }
   const [body, setBody] = useState('')
+  const [richMode, setRichMode] = useState(false)
+  const [fieldValue, setFieldValue] = useState<RichDocFieldValue>({
+    contentFormat: 'markdown',
+    body: '',
+  })
+  const [formKey, setFormKey] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
 
-  useEffect(() => {
-    setItems([...comments])
-  }, [comments])
+  const canSubmit = richMode
+    ? !richDocFieldIsEmpty(fieldValue)
+    : body.trim() !== ''
 
   async function submit() {
-    const trimmed = body.trim()
-    if (!trimmed || pending) return
+    if (!canSubmit || pending) return
 
     setPending(true)
     setError(null)
-    const result = await onCreateComment(trimmed)
+    const input: IssueCommentInput = richMode
+      ? fieldValue.contentFormat === 'richdoc'
+        ? { contentFormat: 'richdoc', content: fieldValue.content }
+        : { contentFormat: 'markdown', body: fieldValue.body.trim() }
+      : { contentFormat: 'markdown', body: body.trim() }
+    const result = await onCreateComment(input)
     setPending(false)
 
     if (!result.data || result.error) {
@@ -81,6 +145,8 @@ export function IssueComments({
 
     setItems((current) => [...current, result.data as Comment])
     setBody('')
+    setFieldValue({ contentFormat: 'markdown', body: '' })
+    setFormKey((key) => key + 1)
   }
 
   function replaceComment(comment: Comment) {
@@ -113,10 +179,13 @@ export function IssueComments({
                   ? (userLabels[comment.authorUserId] ?? 'Unknown member')
                   : 'Unknown member'
               }
+              members={members}
               onUpdateComment={onUpdateComment}
               onDeleteComment={onDeleteComment}
               onUpdated={replaceComment}
               onDeleted={removeComment}
+              onPickReference={onPickReference}
+              resolveReference={resolveReference}
             />
           ))}
         </div>
@@ -127,19 +196,50 @@ export function IssueComments({
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium">Add a comment</h3>
-          <span className="text-muted-foreground text-xs">
-            Markdown supported
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-xs">
+              {richMode ? 'Rich text' : 'Markdown supported'}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                if (richMode && fieldValue.contentFormat === 'markdown')
+                  setBody(fieldValue.body)
+                setRichMode((mode) => !mode)
+              }}
+            >
+              {richMode ? 'Use Markdown' : 'Use rich editor'}
+            </Button>
+          </div>
         </div>
-        <MarkdownEditor
-          value={body}
-          onValueChange={setBody}
-          placeholder="Add a comment in Markdown…"
-          disabled={pending}
-          minRows={4}
-          id="comment-body"
-          name="body"
-        />
+        {richMode ? (
+          <RichDocField
+            key={formKey}
+            id="comment-body-rich"
+            label="Comment"
+            profile="comment"
+            initialFormat="markdown"
+            markdown={body}
+            members={members}
+            disabled={pending}
+            rows={6}
+            onPickReference={onPickReference}
+            onChange={setFieldValue}
+          />
+        ) : (
+          <MarkdownEditor
+            value={body}
+            onValueChange={setBody}
+            placeholder="Add a comment in Markdown…"
+            disabled={pending}
+            minRows={4}
+            id="comment-body"
+            name="body"
+          />
+        )}
         {error ? (
           <div className="mt-3">
             <AppError
@@ -154,7 +254,7 @@ export function IssueComments({
             type="button"
             variant="info"
             onClick={submit}
-            disabled={!body.trim() || pending}
+            disabled={!canSubmit || pending}
           >
             {pending ? 'Adding comment…' : 'Add comment'}
           </Button>
@@ -168,21 +268,34 @@ function CommentItem({
   comment,
   canModify,
   authorLabel,
+  members,
   onUpdateComment,
   onDeleteComment,
   onUpdated,
   onDeleted,
+  onPickReference,
+  resolveReference,
 }: {
   comment: Comment
   canModify: boolean
   authorLabel: string
-  onUpdateComment?: (commentId: string, body: string) => Promise<CommentResult>
+  members: readonly RichDocEditorMember[]
+  onUpdateComment?: (
+    commentId: string,
+    input: IssueCommentInput
+  ) => Promise<CommentResult>
   onDeleteComment?: (commentId: string) => Promise<DeleteResult>
   onUpdated: (comment: Comment) => void
   onDeleted: (commentId: string) => void
+  onPickReference?: () => Promise<PickedReference | null>
+  resolveReference?: ReferenceResolver
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(comment.body)
+  const [richEdit, setRichEdit] = useState(
+    () => storedRichDoc(comment) !== null
+  )
+  const [fieldValue, setFieldValue] = useState<RichDocFieldValue | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
   const [deleteError, setDeleteError] = useState<AppErrorValue | null>(null)
@@ -191,13 +304,30 @@ function CommentItem({
   const canEdit = canModify && Boolean(onUpdateComment)
   const canDelete = canModify && Boolean(onDeleteComment)
 
+  function beginEdit() {
+    setDraft(comment.body)
+    setRichEdit(storedRichDoc(comment) !== null)
+    setFieldValue(null)
+    setError(null)
+    setEditing(true)
+  }
+
+  const canSave = richEdit
+    ? fieldValue !== null && !richDocFieldIsEmpty(fieldValue)
+    : draft.trim() !== ''
+
   async function saveEdit() {
-    const trimmed = draft.trim()
-    if (!trimmed || pending || !onUpdateComment) return
+    if (!canSave || pending || !onUpdateComment) return
 
     setPending(true)
     setError(null)
-    const result = await onUpdateComment(comment.id, trimmed)
+    const input: IssueCommentInput =
+      richEdit && fieldValue
+        ? fieldValue.contentFormat === 'richdoc'
+          ? { contentFormat: 'richdoc', content: fieldValue.content }
+          : { contentFormat: 'markdown', body: fieldValue.body.trim() }
+        : { contentFormat: 'markdown', body: draft.trim() }
+    const result = await onUpdateComment(comment.id, input)
     setPending(false)
 
     if (!result.data || result.error) {
@@ -250,12 +380,7 @@ function CommentItem({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-36">
                 {canEdit ? (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setDraft(comment.body)
-                      setEditing(true)
-                    }}
-                  >
+                  <DropdownMenuItem onClick={beginEdit}>
                     <Pencil aria-hidden="true" className="size-4" />
                     Edit
                   </DropdownMenuItem>
@@ -316,14 +441,48 @@ function CommentItem({
           aria-label="Edit comment"
           className="border-border/60 bg-muted/20 mt-3 space-y-3 rounded-lg border p-3"
         >
-          <MarkdownEditor
-            value={draft}
-            onValueChange={setDraft}
-            disabled={pending}
-            minRows={4}
-            id={`comment-edit-${comment.id}`}
-            name="body"
-          />
+          {storedRichDoc(comment) === null ? (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                onClick={() => {
+                  if (richEdit && fieldValue?.contentFormat === 'markdown')
+                    setDraft(fieldValue.body)
+                  setRichEdit((value) => !value)
+                  setFieldValue(null)
+                }}
+              >
+                {richEdit ? 'Use Markdown' : 'Use rich editor'}
+              </Button>
+            </div>
+          ) : null}
+          {richEdit ? (
+            <RichDocField
+              id={`comment-edit-${comment.id}`}
+              label="Comment"
+              profile="comment"
+              initialFormat={storedRichDoc(comment) ? 'richdoc' : 'markdown'}
+              markdown={draft}
+              richdoc={storedRichDoc(comment)}
+              members={members}
+              disabled={pending}
+              rows={6}
+              onPickReference={onPickReference}
+              onChange={setFieldValue}
+            />
+          ) : (
+            <MarkdownEditor
+              value={draft}
+              onValueChange={setDraft}
+              disabled={pending}
+              minRows={4}
+              id={`comment-edit-${comment.id}`}
+              name="body"
+            />
+          )}
           {error ? (
             <AppError
               title="Comment not updated"
@@ -347,14 +506,14 @@ function CommentItem({
               type="button"
               variant="info"
               onClick={saveEdit}
-              disabled={!draft.trim() || pending}
+              disabled={!canSave || pending}
             >
               {pending ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </section>
       ) : (
-        <Markdown content={comment.body} className="mt-2" />
+        <CommentBody comment={comment} resolveReference={resolveReference} />
       )}
     </article>
   )

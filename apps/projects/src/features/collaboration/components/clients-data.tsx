@@ -1,9 +1,7 @@
 import { AppError } from '@876/ui/app-error'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import {
-  listAttachmentLinks,
-} from '@/lib/attachment-links'
+import { listAttachmentLinks } from '@/lib/attachment-links'
 import { projects } from '@/lib/clients/projects'
 
 import { mapClientGrant } from '../mappers'
@@ -50,8 +48,8 @@ export async function ProjectClientsData({
         <div>
           <h2 className="text-sm font-semibold">Clients</h2>
           <p className="text-muted-foreground text-xs">
-            Invited members open the client portal. Revoked grants lose
-            access immediately.
+            Invited members open the client portal. Revoked grants lose access
+            immediately.
           </p>
         </div>
         {canEdit ? <GrantInviteForm projectId={projectId} /> : null}

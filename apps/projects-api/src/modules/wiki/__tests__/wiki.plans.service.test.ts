@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
-  wiki: { retrievePage: vi.fn(), validateRevisionAuthor: vi.fn() },
+  wiki: { retrievePage: vi.fn() },
+  authorship: { validateExecutionAuthor: vi.fn() },
   repository: {
     listPlans: vi.fn(),
+    currentRevisionFormats: vi.fn(),
     planContext: vi.fn(),
     associationTitles: vi.fn(),
     createPlan: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock('../wiki.associations.repository.js', () => mocks.associations)
 vi.mock('../../issues/index.js', () => mocks.issues)
 vi.mock('../../work-structure/index.js', () => mocks.workStructure)
 vi.mock('../../delivery/index.js', () => mocks.delivery)
+vi.mock('../../collaboration/index.js', () => mocks.authorship)
 
 const service = await import('../wiki.plans.service.js')
 
@@ -45,6 +48,10 @@ function createWikiPage(overrides: Record<string, unknown> = {}) {
     slug: 'plan-wpg_1',
     title: 'Launch intent',
     body: 'Launch body',
+    contentFormat: 'markdown',
+    content: null,
+    contentSchemaVersion: null,
+    currentRevisionId: 'wrv_1',
     parentPageId: null,
     issueId: null,
     implementationRunId: null,
@@ -94,7 +101,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.tenants.resolveTenant.mockResolvedValue(TENANT)
   mocks.projects.resolveProject.mockResolvedValue(PROJECT)
-  mocks.wiki.validateRevisionAuthor.mockResolvedValue(null)
+  mocks.authorship.validateExecutionAuthor.mockResolvedValue(null)
   mocks.associations.replaceAssociations.mockResolvedValue(null)
   mocks.workStructure.listMilestones.mockResolvedValue({
     data: [],
@@ -113,6 +120,7 @@ describe('Wiki Plans service validation', () => {
         implementationPlanStatus: null,
         implementationPlanSummary: null,
         updatedAt: CREATED_AT,
+        currentRevisionId: 'wrv_3',
         planMetadata: {
           kind: 'exploration',
           status: 'draft',
@@ -121,6 +129,9 @@ describe('Wiki Plans service validation', () => {
         _count: { revisions: 3 },
       },
     ])
+    mocks.repository.currentRevisionFormats.mockResolvedValue(
+      new Map([['wrv_3', 'richdoc']])
+    )
     const result = await service.list('org_1', 'prj_1', { limit: 1 })
     expect(result.error).toBeNull()
     expect(mocks.tenants.resolveTenant).toHaveBeenCalledWith('org_1')
@@ -144,6 +155,11 @@ describe('Wiki Plans service validation', () => {
       currentRevision: 3,
     })
     expect(item?.webUrl).toContain('/projects/prj_1/plans/wpg_1')
+    expect(item).toMatchObject({ format: 'richdoc' })
+    expect(mocks.repository.currentRevisionFormats).toHaveBeenCalledWith(
+      TENANT.id,
+      ['wrv_3']
+    )
     expect(item).not.toHaveProperty('body')
     expect(item).not.toHaveProperty('page')
     expect(item).not.toHaveProperty('associations')
@@ -195,7 +211,7 @@ describe('Wiki Plans service validation', () => {
 
   it('validates revision author execution before writing', async () => {
     setupPlanRetrieve('plan')
-    mocks.wiki.validateRevisionAuthor.mockResolvedValue({
+    mocks.authorship.validateExecutionAuthor.mockResolvedValue({
       code: 'projects/agent-execution-not-found',
       message: 'The agent execution could not be found.',
       httpStatus: 404,
@@ -221,6 +237,70 @@ describe('Wiki Plans service validation', () => {
       code: 'projects/agent-execution-not-found',
     })
     expect(mocks.associations.replaceAssociations).not.toHaveBeenCalled()
+  })
+
+  it('rejects plan updates without the concurrency token', async () => {
+    setupPlanRetrieve('plan')
+    const result = await service.update('org_1', 'prj_1', 'wpg_1', {
+      title: 'Updated',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/wiki-revision-conflict')
+    expect(result.error?.details).toEqual({
+      expectedRevisionId: null,
+      currentRevisionId: 'wrv_1',
+    })
+    expect(mocks.repository.updatePlan).not.toHaveBeenCalled()
+  })
+
+  it('maps a stale plan token to the conflict error', async () => {
+    setupPlanRetrieve('plan')
+    mocks.repository.updatePlan.mockResolvedValue({
+      status: 'conflict',
+      currentRevisionId: 'wrv_9',
+    })
+    const result = await service.update('org_1', 'prj_1', 'wpg_1', {
+      title: 'Updated',
+      expectedRevisionId: 'wrv_1',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/wiki-revision-conflict')
+    expect(result.error?.details).toEqual({
+      expectedRevisionId: 'wrv_1',
+      currentRevisionId: 'wrv_9',
+    })
+  })
+
+  it('inherits the latest snapshot on metadata-only plan updates', async () => {
+    setupPlanRetrieve('plan')
+    mocks.wiki.retrievePage.mockResolvedValue({
+      data: createWikiPage({
+        body: 'Rich projection',
+        contentFormat: 'richdoc',
+        content: { schema: '876.richdoc', version: 1, blocks: [] },
+        contentSchemaVersion: 1,
+      }),
+      error: null,
+    })
+    mocks.repository.updatePlan.mockResolvedValue({ status: 'ok' })
+    const result = await service.update('org_1', 'prj_1', 'wpg_1', {
+      status: 'active',
+      expectedRevisionId: 'wrv_1',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.repository.updatePlan).toHaveBeenCalledWith(
+      TENANT.id,
+      PROJECT.id,
+      'wpg_1',
+      expect.objectContaining({
+        body: 'Rich projection',
+        contentFormat: 'richdoc',
+        contentJson: { schema: '876.richdoc', version: 1, blocks: [] },
+        contentSchemaVersion: 1,
+      }),
+      expect.anything(),
+      'wrv_1'
+    )
   })
 
   it('explains partial Plan to Issues completion and guides retry without duplication', async () => {

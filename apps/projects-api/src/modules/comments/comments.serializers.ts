@@ -6,6 +6,9 @@ export type CommentRow = {
   issueId: string
   authorUserId: string | null
   body: string
+  contentFormat: string
+  contentJson: unknown
+  contentSchemaVersion: number | null
   clientVisible: boolean
   deletedAt: bigint | number | null
   createdAt: bigint | number
@@ -19,6 +22,9 @@ export type SerializedComment = {
   issueId: string
   authorUserId: string | null
   body: string
+  contentFormat: string
+  content: unknown
+  contentSchemaVersion: number | null
   createdAt: number
   updatedAt: number
 }
@@ -37,6 +43,9 @@ export function serializeComment(row: CommentRow): SerializedComment {
     issueId: row.issueId,
     authorUserId: row.authorUserId,
     body: row.body,
+    contentFormat: row.contentFormat ?? 'markdown',
+    content: (row.contentJson as unknown) ?? null,
+    contentSchemaVersion: row.contentSchemaVersion ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

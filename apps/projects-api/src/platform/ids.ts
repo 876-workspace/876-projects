@@ -96,6 +96,7 @@ export const ENTITY_PREFIXES = {
   implementationTaskSyncLink: 'itasksyncl_',
   implementationTaskSyncState: 'itasksyncs_',
   developmentTrackingPolicy: 'dtpol_',
+  planArtifact: 'art_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

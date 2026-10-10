@@ -19,6 +19,7 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
       retrievePageBySlug: vi.fn(),
       createPage: vi.fn(),
       updatePage: vi.fn(),
+      updatePageContent: vi.fn(),
       softDeletePage: vi.fn(),
       hardDeletePage: vi.fn(),
       createRevision: vi.fn(),
@@ -32,7 +33,10 @@ const { tenantsMod, projectsMod, collaborationMod, repository } = vi.hoisted(
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
-vi.mock('../../collaboration/index.js', () => collaborationMod)
+vi.mock('../../collaboration/index.js', () => ({
+  ...collaborationMod,
+  validateExecutionAuthor: vi.fn(async () => null),
+}))
 vi.mock('../wiki.repository.js', () => repository)
 
 const service = await import('../wiki.service.js')
@@ -49,6 +53,7 @@ function pageRow(overrides: Record<string, unknown> = {}) {
     slug: 'launch-plan',
     title: 'Launch Plan',
     parentPageId: null,
+    currentRevisionId: 'wrv_1',
     deletedAt: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -144,22 +149,31 @@ describe('wiki reparent cycles', () => {
       { id: 'wpg_1', parentPageId: null },
       { id: 'wpg_other', parentPageId: null },
     ])
-    repository.updatePage.mockImplementation(async (id: string, patch: unknown) => ({
-      ...pageRow(),
-      id,
-      ...(patch as Record<string, unknown>),
-    }))
+    repository.updatePageContent.mockImplementation(
+      async (params: unknown) => ({
+        status: 'ok',
+        page: {
+          ...pageRow(),
+          ...((params as { page: Record<string, unknown> }).page ?? {}),
+        },
+        revision: null,
+      })
+    )
     repository.latestRevision.mockResolvedValue(null)
     repository.countRevisions.mockResolvedValue(1)
 
     const result = await service.updatePage('org_1', project.id, 'wpg_1', {
       parentPageId: 'wpg_other',
+      expectedRevisionId: 'wrv_1',
     })
 
     expect(result.error).toBeNull()
-    expect(repository.updatePage).toHaveBeenCalledWith(
-      'wpg_1',
-      expect.objectContaining({ parentPageId: 'wpg_other' })
+    expect(repository.updatePageContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedRevisionId: 'wrv_1',
+        page: expect.objectContaining({ parentPageId: 'wpg_other' }),
+        revision: null,
+      })
     )
   })
 

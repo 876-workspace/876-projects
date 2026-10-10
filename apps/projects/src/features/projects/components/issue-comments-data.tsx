@@ -2,15 +2,19 @@
 
 import type { Comment } from '@876/projects/contracts'
 import { IssueComments } from '@876/projects-ui/issue-comments'
+import type { RichDocEditorMember } from '@876/projects-ui/richdoc/editor'
+import { useMemo } from 'react'
 
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { commentsClient } from '@/lib/client'
+import { createReferenceResolver } from '@/lib/client/references'
 
 export function IssueCommentsData({
   issueRef,
   comments,
   currentUserId,
   userLabels,
+  members,
   visibilityById,
   visibilityBasePath,
   canToggleClientVisibility,
@@ -19,10 +23,12 @@ export function IssueCommentsData({
   comments: readonly Comment[]
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
+  members?: readonly RichDocEditorMember[]
   visibilityById?: Readonly<Record<string, boolean>>
   visibilityBasePath?: string
   canToggleClientVisibility?: boolean
 }) {
+  const resolveReference = useMemo(() => createReferenceResolver(), [])
   const visibilityBase = (visibilityBasePath ?? '').replace(/\/+$/, '')
   const toggleable =
     canToggleClientVisibility === true &&
@@ -36,13 +42,17 @@ export function IssueCommentsData({
         comments={comments}
         currentUserId={currentUserId}
         userLabels={userLabels}
-        onCreateComment={(body) => commentsClient.create({ issueRef, body })}
-        onUpdateComment={(commentId, body) =>
-          commentsClient.update(commentId, { issueRef, body })
+        members={members}
+        onCreateComment={(input) =>
+          commentsClient.create({ issueRef, ...input })
+        }
+        onUpdateComment={(commentId, input) =>
+          commentsClient.update(commentId, { issueRef, ...input })
         }
         onDeleteComment={(commentId) =>
           commentsClient.delete(commentId, issueRef)
         }
+        resolveReference={resolveReference}
       />
       {toggleable.length > 0 ? (
         <section

@@ -3,6 +3,7 @@ import { apiJson } from '@876/core/api'
 import { planCreateSchema } from '@876/projects/contracts'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 
 export async function POST(
   request: Request,
@@ -27,5 +28,7 @@ export async function POST(
     ...parsed.data,
     authorUserId: auth.userId,
   })
-  return apiJson(result, { status: result.error ? 400 : 201 })
+  return apiJson(result, {
+    status: result.error ? projectsErrorStatus(result.error.code) : 201,
+  })
 }

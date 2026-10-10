@@ -36,6 +36,7 @@ model Project {
   templateInstantiations ProjectTemplateInstantiation[] @relation("TemplateInstantiationProject")
   discussions Discussion[]
   wikiPages WikiPage[]
+  planArtifacts PlanArtifact[]
   clientGrants ClientGrant[]
   attachmentLinks AttachmentLink[]
   projectRepositories ProjectRepository[]

@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -15,15 +16,17 @@ const updatePageSchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
     body: z.string().trim().min(1).max(100000).optional(),
+    contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+    content: z.unknown().optional(),
+    expectedRevisionId: z.string().trim().min(1).optional(),
     parentPageId: z.string().trim().min(1).nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one page field is required.',
   })
-
-function errorStatus(code: string): 400 | 404 {
-  return code === 'projects/wiki-page-not-found' ? 404 : 400
-}
+  .refine((data) => !(data.body && data.content !== undefined), {
+    message: 'Provide a Markdown body or rich content, not both.',
+  })
 
 async function ids(context: Context) {
   const { projectId, pageRef } = await context.params
@@ -44,7 +47,7 @@ export async function GET(request: Request, context: Context) {
     signal: request.signal,
   })
   return apiJson(result, {
-    status: result.error ? errorStatus(result.error.code) : 200,
+    status: result.error ? projectsErrorStatus(result.error.code) : 200,
     headers: { 'Cache-Control': 'private, no-store' },
   })
 }
@@ -72,8 +75,13 @@ export async function PATCH(request: Request, context: Context) {
   })
   if (result.error || !result.data)
     return apiJson(
-      { error: result.error?.message ?? 'The wiki page could not be updated.' },
-      { status: errorStatus(result.error?.code ?? '') }
+      {
+        error: result.error ?? {
+          code: 'projects/invalid-response',
+          message: 'The wiki page could not be updated.',
+        },
+      },
+      { status: projectsErrorStatus(result.error?.code ?? '') }
     )
 
   return apiJson({ data: result.data })
@@ -90,8 +98,8 @@ export async function DELETE(_request: Request, context: Context) {
   const result = await projects.wiki.delete(auth.orgId, projectId, pageRef)
   if (result.error)
     return apiJson(
-      { error: result.error.message },
-      { status: errorStatus(result.error.code) }
+      { error: result.error },
+      { status: projectsErrorStatus(result.error.code) }
     )
 
   return apiJson({ data: result.data })

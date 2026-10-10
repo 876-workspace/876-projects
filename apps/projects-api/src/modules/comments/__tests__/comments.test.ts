@@ -11,22 +11,36 @@ const { tenantsRepo, issuesRepo, repository, collaboration } = vi.hoisted(
       ensureFollows: vi.fn(),
       ensureFollowsForTenant: vi.fn(),
       notifyMentionedUsers: vi.fn(),
-      mentionedUserIds: vi.fn(() => []),
     },
-  repository: {
-    list: vi.fn(),
-    count: vi.fn(),
-    retrieve: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    softDelete: vi.fn(),
-    hardDelete: vi.fn(),
+    repository: {
+      list: vi.fn(),
+      count: vi.fn(),
+      retrieve: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      softDelete: vi.fn(),
+      hardDelete: vi.fn(),
     },
   })
 )
 
 vi.mock('../../tenants/index.js', () => tenantsRepo)
-vi.mock('../../collaboration/index.js', () => collaboration)
+vi.mock('../../collaboration/index.js', async () => {
+  const content = await import('../../collaboration/comment-content.js')
+  const mentions = await import('../../collaboration/mentions.js')
+  return {
+    mentionedUserIds: (body: string, authorUserId?: string | null) =>
+      mentions.parseMentionedUserIds(body, {
+        selfUserId: authorUserId ?? null,
+      }),
+    resolveCommentContent: content.resolveCommentContent,
+    commentMentionedUserIds: content.commentMentionedUserIds,
+    storedCommentMentionedUserIds: content.storedCommentMentionedUserIds,
+    ensureFollows: collaboration.ensureFollows,
+    ensureFollowsForTenant: collaboration.ensureFollowsForTenant,
+    notifyMentionedUsers: collaboration.notifyMentionedUsers,
+  }
+})
 vi.mock('../../issues/index.js', () => issuesRepo)
 vi.mock('../comments.repository.js', () => repository)
 
@@ -71,9 +85,35 @@ const mockCommentRow = {
   issueId: mockIssueRow.id,
   authorUserId: 'usr_author_1',
   body: 'This is a test comment',
+  contentFormat: 'markdown',
+  contentJson: null,
+  contentSchemaVersion: null,
   deletedAt: null,
   createdAt: 1787767200n,
   updatedAt: 1787767200n,
+}
+
+function richParagraph(text: string, mentions: string[] = []) {
+  return {
+    schema: '876.richdoc',
+    version: 1,
+    blocks: [
+      {
+        id: 'blk_c1',
+        type: 'paragraph',
+        data: {
+          content: [
+            { type: 'text', text },
+            ...mentions.map((userId) => ({
+              type: 'mention',
+              userId,
+              label: userId,
+            })),
+          ],
+        },
+      },
+    ],
+  }
 }
 
 async function requestJson(
@@ -191,6 +231,184 @@ describe('comments module', () => {
       expect.objectContaining({
         body: 'Updated body content',
         updatedAt: expect.any(BigInt),
+      })
+    )
+  })
+
+  it('creates rich comments with a generated body and node mentions', async () => {
+    repository.create.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Hello @[usr_2](user:usr_2)',
+      contentFormat: 'richdoc',
+      contentJson: richParagraph('Hello ', ['usr_2']),
+      contentSchemaVersion: 1,
+    })
+
+    const result = await service.create('org_test_1', mockIssueRow.id, {
+      contentFormat: 'richdoc',
+      content: richParagraph('Hello ', ['usr_2']),
+      authorUserId: 'usr_author_1',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.contentFormat).toBe('richdoc')
+    expect(result.data?.body).toContain('@[usr_2](user:usr_2)')
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentFormat: 'richdoc',
+        contentSchemaVersion: 1,
+      })
+    )
+    expect(collaboration.notifyMentionedUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['usr_2'] })
+    )
+  })
+
+  it('rejects Plan-only blocks, run links, and mixed bodies', async () => {
+    const profile = await service.create('org_test_1', mockIssueRow.id, {
+      contentFormat: 'richdoc',
+      content: {
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'blk_t1',
+            type: 'timeline',
+            data: {
+              entries: [{ label: [{ type: 'text', text: 'M1' }] }],
+            },
+          },
+        ],
+      },
+    })
+    expect(profile.error?.code).toBe('projects/invalid-request')
+    expect(profile.error?.description).toContain('timeline')
+
+    const run = await service.create('org_test_1', mockIssueRow.id, {
+      contentFormat: 'richdoc',
+      content: {
+        schema: '876.richdoc',
+        version: 1,
+        blocks: [
+          {
+            id: 'blk_r1',
+            type: 'reference',
+            data: {
+              targetType: 'run',
+              targetId: 'imprun_1',
+              fallback: { title: 'R' },
+            },
+          },
+        ],
+      },
+    })
+    expect(run.error?.code).toBe('projects/invalid-request')
+
+    const mixed = await service.create('org_test_1', mockIssueRow.id, {
+      body: 'Markdown body',
+      contentFormat: 'richdoc',
+      content: richParagraph('Rich'),
+    })
+    expect(mixed.error?.code).toBe('projects/invalid-request')
+    expect(repository.create).not.toHaveBeenCalled()
+  })
+
+  it('notifies only newly added mentions on edit', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Hello @[usr_2](user:usr_2)',
+    })
+    repository.update.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Hello @[usr_2](user:usr_2) @[usr_3](user:usr_3)',
+    })
+
+    const result = await service.update(
+      'org_test_1',
+      mockIssueRow.id,
+      mockCommentRow.id,
+      { body: 'Hello @[usr_2](user:usr_2) @[usr_3](user:usr_3)' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(collaboration.notifyMentionedUsers).toHaveBeenCalledTimes(1)
+    expect(collaboration.notifyMentionedUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['usr_3'] })
+    )
+  })
+
+  it('stays silent on edit when no mentions are added', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Hello @[usr_2](user:usr_2)',
+    })
+    repository.update.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Hello there',
+    })
+
+    const result = await service.update(
+      'org_test_1',
+      mockIssueRow.id,
+      mockCommentRow.id,
+      { body: 'Hello there' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(collaboration.notifyMentionedUsers).not.toHaveBeenCalled()
+  })
+
+  it('converts Markdown to rich on explicit edit and back without residue', async () => {
+    repository.retrieve.mockResolvedValue(mockCommentRow)
+    repository.update.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Converted',
+      contentFormat: 'richdoc',
+      contentJson: richParagraph('Converted'),
+      contentSchemaVersion: 1,
+    })
+
+    const toRich = await service.update(
+      'org_test_1',
+      mockIssueRow.id,
+      mockCommentRow.id,
+      { contentFormat: 'richdoc', content: richParagraph('Converted') }
+    )
+    expect(toRich.error).toBeNull()
+    const richCall = repository.update.mock.calls.at(-1)?.[1] as {
+      body: string
+      contentFormat: string
+      contentSchemaVersion: number | null
+    }
+    expect(richCall.body).toContain('Converted')
+    expect(richCall.contentFormat).toBe('richdoc')
+    expect(richCall.contentSchemaVersion).toBe(1)
+
+    repository.retrieve.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Converted',
+      contentFormat: 'richdoc',
+      contentJson: richParagraph('Converted'),
+      contentSchemaVersion: 1,
+    })
+    repository.update.mockResolvedValue({
+      ...mockCommentRow,
+      body: 'Back to markdown',
+    })
+    const toMarkdown = await service.update(
+      'org_test_1',
+      mockIssueRow.id,
+      mockCommentRow.id,
+      { body: 'Back to markdown' }
+    )
+    expect(toMarkdown.error).toBeNull()
+    expect(repository.update).toHaveBeenCalledWith(
+      mockCommentRow.id,
+      expect.objectContaining({
+        body: 'Back to markdown',
+        contentFormat: 'markdown',
+        contentJson: null,
+        contentSchemaVersion: null,
       })
     )
   })

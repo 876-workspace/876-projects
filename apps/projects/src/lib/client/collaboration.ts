@@ -65,7 +65,15 @@ export const discussionsClient = {
       { method: 'DELETE' }
     )
   },
-  reply(projectId: string, discussionId: string, params: { body: string }) {
+  reply(
+    projectId: string,
+    discussionId: string,
+    params: {
+      body?: string
+      contentFormat?: 'markdown' | 'richdoc'
+      content?: unknown
+    }
+  ) {
     return request<DiscussionPost>(
       `/api/projects/${encodeURIComponent(projectId)}/discussions/${encodeURIComponent(discussionId)}/posts`,
       {
@@ -120,7 +128,9 @@ export const wikiClient = {
     projectId: string,
     params: {
       title: string
-      body: string
+      body?: string
+      contentFormat?: 'markdown' | 'richdoc'
+      content?: unknown
       slug?: string
       parentPageId?: string | null
     }
@@ -137,7 +147,14 @@ export const wikiClient = {
   update(
     projectId: string,
     pageRef: string,
-    params: { title?: string; body?: string; parentPageId?: string | null }
+    params: {
+      title?: string
+      body?: string
+      contentFormat?: 'markdown' | 'richdoc'
+      content?: unknown
+      expectedRevisionId?: string
+      parentPageId?: string | null
+    }
   ) {
     return request<WikiPage>(
       `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`,
@@ -154,7 +171,11 @@ export const wikiClient = {
       { method: 'DELETE' }
     )
   },
-  restore(projectId: string, pageRef: string, params: { revisionId: string }) {
+  restore(
+    projectId: string,
+    pageRef: string,
+    params: { revisionId: string; expectedRevisionId?: string }
+  ) {
     return request<WikiPage>(
       `/api/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}/restore`,
       {

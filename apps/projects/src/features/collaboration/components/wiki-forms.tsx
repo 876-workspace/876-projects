@@ -1,5 +1,9 @@
 'use client'
 
+import { exportMarkdown } from '@876/projects/richdoc'
+import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
+import { richDocFieldIsEmpty } from '@876/projects-ui/richdoc/field'
+import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
 import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { Button } from '@876/ui/button'
 import { Input } from '@876/ui/input'
@@ -9,8 +13,17 @@ import { useState } from 'react'
 import { wikiClient } from '@/lib/client/collaboration'
 
 import type { UiWikiPage, UiWikiRevision } from '@/types/collaboration'
-import { MentionInput } from './mention-input'
 import type { MentionMember } from '@/types/collaboration'
+import type { DraftScope } from '../drafts'
+import {
+  ConflictPanel,
+  conflictDetailsOf,
+  type ConflictServerState,
+} from './conflict-panel'
+import { DraftBanner } from './draft-banner'
+import type { DiffableBody } from './revision-diff'
+import { RichDocFieldHost } from './richdoc-field'
+import { useDraft } from './use-draft'
 import { WikiRevisionList } from './wiki-revision-list'
 
 import type { WikiPageOption } from '@/types/collaboration'
@@ -23,50 +36,164 @@ function slugify(title: string): string {
     .slice(0, 200)
 }
 
+function initialFieldValue(
+  page: UiWikiPage | null | undefined,
+  initialBody: string
+): RichDocFieldValue {
+  if (page?.contentFormat === 'richdoc') {
+    const richdoc = parseStoredRichDoc(page.content)
+    if (richdoc) return { contentFormat: 'richdoc', content: richdoc }
+  }
+  return { contentFormat: 'markdown', body: page ? initialBody : '' }
+}
+
 export function WikiPageForm({
   projectId,
   page,
   pages,
   members,
   parentPageId,
+  initialBody,
+  draftScope,
 }: {
   projectId: string
   page?: UiWikiPage | null
   pages: readonly WikiPageOption[]
   members: readonly MentionMember[]
   parentPageId?: string | null
+  initialBody: string
+  draftScope?: DraftScope | null
 }) {
   const router = useRouter()
   const [title, setTitle] = useState(page?.title ?? '')
-  const [body, setBody] = useState('')
+  const [initial, setInitial] = useState<RichDocFieldValue>(() =>
+    initialFieldValue(page, initialBody)
+  )
+  const [markdownProjection, setMarkdownProjection] = useState(initialBody)
+  const [fieldValue, setFieldValue] = useState<RichDocFieldValue>(initial)
+  const [fieldEpoch, setFieldEpoch] = useState(0)
   const [parent, setParent] = useState<string>(
     parentPageId ?? page?.parentId ?? ''
   )
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AppErrorValue | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(
+    page?.currentRevisionId ?? null
+  )
+  const [conflict, setConflict] = useState<{
+    expectedRevisionId: string | null
+    server: ConflictServerState | null
+    loading: boolean
+  } | null>(null)
 
   const editing = page !== null && page !== undefined
+  const initialTitle = page?.title ?? ''
+
+  const drafts = useDraft({
+    scope: draftScope ?? null,
+    baseRevisionId: token,
+    title,
+    summary: null,
+    value: fieldValue,
+    initialTitle,
+    initialSummary: null,
+    initialValue: initial,
+  })
+
+  function applyLoaded(
+    nextTitle: string,
+    nextValue: RichDocFieldValue,
+    nextMarkdown: string
+  ) {
+    setTitle(nextTitle)
+    setInitial(nextValue)
+    setMarkdownProjection(nextMarkdown)
+    setFieldValue(nextValue)
+    setFieldEpoch((epoch) => epoch + 1)
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (pending || !title.trim() || (!editing && !body.trim())) return
+    if (pending || !title.trim()) return
+    if (!editing && richDocFieldIsEmpty(fieldValue)) return
     setPending(true)
     setError(null)
+    setNotice(null)
+    // Editing keeps the Markdown "clear to keep" behavior; new pages and
+    // rich edits always send an explicit body.
+    const content =
+      fieldValue.contentFormat === 'richdoc'
+        ? { contentFormat: 'richdoc' as const, content: fieldValue.content }
+        : fieldValue.body.trim() || !editing
+          ? { body: fieldValue.body }
+          : {}
     const params = {
       title: title.trim(),
-      ...(body.trim() ? { body: body.trim() } : {}),
+      ...content,
       ...(parent ? { parentPageId: parent } : { parentPageId: null }),
+      ...(editing && token ? { expectedRevisionId: token } : {}),
     }
     const result = editing
       ? await wikiClient.update(projectId, page.id, params)
       : await wikiClient.create(projectId, {
           title: title.trim(),
-          body: body.trim(),
+          ...(fieldValue.contentFormat === 'richdoc'
+            ? {
+                contentFormat: 'richdoc' as const,
+                content: fieldValue.content,
+              }
+            : { body: fieldValue.body }),
           ...(slugify(title.trim()) ? { slug: slugify(title.trim()) } : {}),
           ...(parent ? { parentPageId: parent } : {}),
         })
     setPending(false)
     if (result.error || !result.data) {
+      // Final-keypress flush: the failed save's exact state is kept.
+      drafts.flush()
+      const conflictDetails = conflictDetailsOf(result.error ?? null)
+      if (editing && conflictDetails) {
+        setConflict({
+          expectedRevisionId: conflictDetails.expectedRevisionId,
+          server: null,
+          loading: true,
+        })
+        const fresh = await wikiClient.retrieve(projectId, page.id)
+        if (fresh.error || !fresh.data) {
+          setError(
+            fresh.error ?? {
+              code: 'projects/wiki-reload-failed',
+              message: 'The latest revision could not be loaded.',
+            }
+          )
+          setConflict((current) =>
+            current ? { ...current, loading: false } : current
+          )
+          return
+        }
+        const rich =
+          fresh.data.contentFormat === 'richdoc'
+            ? parseStoredRichDoc(fresh.data.content)
+            : null
+        setConflict({
+          expectedRevisionId: conflictDetails.expectedRevisionId,
+          server: {
+            title: fresh.data.title,
+            summary: null,
+            body:
+              rich && fresh.data.contentFormat === 'richdoc'
+                ? {
+                    contentFormat: 'richdoc',
+                    body: fresh.data.body,
+                    content: rich,
+                  }
+                : { contentFormat: 'markdown', body: fresh.data.body },
+            currentRevisionId: fresh.data.currentRevisionId ?? '',
+          },
+          loading: false,
+        })
+        return
+      }
       setError(
         result.error ?? {
           code: 'projects/wiki-save-failed',
@@ -75,11 +202,69 @@ export function WikiPageForm({
       )
       return
     }
+    drafts.clear()
     router.push(
       `/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(result.data.slug)}`
     )
     router.refresh()
   }
+
+  function restoreDraft() {
+    const restored = drafts.restore()
+    if (!restored) {
+      setError({
+        code: 'projects/draft-unusable',
+        message: 'That draft could not be restored.',
+      })
+      return
+    }
+    applyLoaded(
+      restored.title,
+      restored.value,
+      restored.value.contentFormat === 'markdown'
+        ? restored.value.body
+        : exportMarkdown(restored.value.content).markdown
+    )
+  }
+
+  function reloadServer() {
+    if (!conflict?.server) return
+    const server = conflict.server
+    const rich =
+      server.body.contentFormat === 'richdoc'
+        ? parseStoredRichDoc(server.body.content)
+        : null
+    const nextValue: RichDocFieldValue = rich
+      ? { contentFormat: 'richdoc', content: rich }
+      : { contentFormat: 'markdown', body: server.body.body }
+    drafts.acceptRemote({
+      title: server.title,
+      summary: null,
+      value: nextValue,
+    })
+    applyLoaded(server.title, nextValue, server.body.body)
+    setToken(server.currentRevisionId || null)
+    setConflict(null)
+    setNotice('Reloaded the latest revision. Your draft stays restorable.')
+  }
+
+  function mergeWithServer() {
+    if (!conflict?.server) return
+    setToken(conflict.server.currentRevisionId || null)
+    setConflict(null)
+    setNotice(
+      'Token updated to the latest revision. Review your content and save to overwrite it deliberately.'
+    )
+  }
+
+  const yours: DiffableBody =
+    fieldValue.contentFormat === 'markdown'
+      ? { contentFormat: 'markdown', body: fieldValue.body }
+      : {
+          contentFormat: 'richdoc',
+          body: exportMarkdown(fieldValue.content).markdown,
+          content: fieldValue.content,
+        }
 
   return (
     <form
@@ -91,6 +276,36 @@ export function WikiPageForm({
         {editing ? 'Edit wiki page' : 'New wiki page'}
       </h2>
       {error ? <AppError error={error} variant="banner" /> : null}
+      {notice ? (
+        <p
+          role="status"
+          className="rounded-md border p-3 text-sm"
+          data-slot="wiki-form-notice"
+        >
+          {notice}
+        </p>
+      ) : null}
+      <DraftBanner
+        draft={drafts.pendingDraft}
+        stale={drafts.stale}
+        status={drafts.status}
+        error={drafts.error}
+        savedAt={drafts.savedAt}
+        onRestore={restoreDraft}
+        onDiscard={drafts.discard}
+      />
+      {conflict ? (
+        <ConflictPanel
+          expectedRevisionId={conflict.expectedRevisionId}
+          server={conflict.server}
+          loading={conflict.loading}
+          yoursTitle={title}
+          yours={yours}
+          pending={pending}
+          onReload={reloadServer}
+          onMerge={mergeWithServer}
+        />
+      ) : null}
       <div className="space-y-1">
         <label htmlFor="wiki-title" className="text-sm font-medium">
           Title
@@ -125,23 +340,28 @@ export function WikiPageForm({
             ))}
         </select>
       </div>
-      <div className="space-y-1">
-        <span className="text-sm font-medium">
-          {editing ? 'New revision (leave empty to keep the body)' : 'Body'}
-        </span>
-        <MentionInput
-          id="wiki-body"
-          name="body"
-          value={body}
-          onValueChange={setBody}
-          members={members}
-          disabled={pending}
-          required={!editing}
-        />
-      </div>
+      <RichDocFieldHost
+        key={fieldEpoch}
+        id="wiki-body"
+        label="Body"
+        projectId={projectId}
+        initialFormat={initial.contentFormat}
+        markdown={
+          initial.contentFormat === 'markdown'
+            ? initial.body
+            : markdownProjection
+        }
+        richdoc={initial.contentFormat === 'richdoc' ? initial.content : null}
+        members={members}
+        onChange={setFieldValue}
+      />
       <Button
         type="submit"
-        disabled={pending || !title.trim() || (!editing && !body.trim())}
+        disabled={
+          pending ||
+          !title.trim() ||
+          (!editing && richDocFieldIsEmpty(fieldValue))
+        }
       >
         {pending ? 'Saving…' : editing ? 'Save new revision' : 'Create page'}
       </Button>
@@ -166,6 +386,7 @@ export function WikiRevisionHistory({
       pageRef={pageRef}
       pageTitle={page.title}
       revisions={revisions}
+      currentRevisionId={page.currentRevisionId}
     />
   )
 }

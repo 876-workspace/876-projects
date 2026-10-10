@@ -51,6 +51,117 @@ const created = await projects.projects.create(organizationId, {
 import { ISSUE_STATUSES, type Issue } from '@876/projects/contracts'
 ```
 
+## RichDoc documents
+
+`@876/projects/richdoc` owns the portable rich-document contract
+(`{ schema: '876.richdoc', version: 1, blocks: [...] }`). It is
+renderer-independent: zod only, no React, editor packages, or browser and
+server runtimes. Raw `richDocSchema` parsing enforces structure; the canonical
+entry points below also enforce version dispatch, unknown-type detection,
+unique IDs, nesting depth, and document totals.
+
+```ts
+import {
+  migrateRichDoc,
+  parseRichDoc,
+  regenerateRichDocIds,
+  validateRichDoc,
+  validateRichDocComment,
+} from '@876/projects/richdoc'
+
+const { success } = validateRichDoc(snapshot)
+const doc = parseRichDoc(snapshot) // throws RichDocError with typed issues
+const current = migrateRichDoc(snapshot) // version dispatch, ids preserved
+const copy = regenerateRichDocIds(doc) // duplicate flow: fresh ids
+const comment = validateRichDocComment(snapshot) // compact comment profile
+```
+
+Thirty-two block types cover writing (paragraph, headings 1–3, bulleted,
+numbered and checklist lists, quote, divider, callout, code, table, image,
+attachment, bookmark), project records (reference, decision, risk, assumption,
+acceptance criteria, verification check, dependency, code and file reference),
+visual planning cards (timeline, architecture, mermaid, comparison,
+before/after, implementation sequence, API sample, UI mockup, change summary)
+and one `interactive-html` artifact reference (artifact ID plus immutable
+version and fallback metadata; never executable source). Inline content is an
+876-owned node/mark model (bold, italic, strike, link, inline code, mentions);
+unknown block types, versions, and fields fail visibly with `richdoc/*` issue
+codes instead of being discarded. V1 bounds: 1000 blocks, list depth 6 and
+1000 items per list, 20000 chars per text run, 200000 serialized chars and
+524288 bytes per document, https-only media URLs.
+
+## RichDoc interchange
+
+The same subpath owns Markdown interchange, semantic plain text, the safe
+static HTML renderer, normalized block diff and the engine-agnostic adapter
+interface. No new dependencies: conversion is a purpose-built subset
+implementation because no portable Markdown parser exists to reuse
+(`packages/ui` renders React-bound `react-markdown`; `sanitize-html` serves
+other services).
+
+```ts
+import {
+  diffRichDocs,
+  exportMarkdown,
+  importMarkdown,
+  richDocToPlainText,
+  richDocToStaticHtml,
+} from '@876/projects/richdoc'
+
+const imported = importMarkdown(markdown) // { doc, losses }
+const exported = exportMarkdown(doc) // { markdown, losses }
+const text = richDocToPlainText(doc) // search/notification safe
+const html = richDocToStaticHtml(doc) // escaped, no script/SVG/handlers
+const diff = diffRichDocs(before, after) // { added, removed, moved, changed }
+```
+
+Interchange never silently drops content: `RichDocLoss` entries
+(`markdown/unsupported-block`, `markdown/unsupported-inline`,
+`markdown/degraded`, `markdown/export-loss`) disclose HTML blocks, math,
+footnotes, frontmatter, demoted headings, normalized lists and every export
+that degrades a block to prose. Portable `876:<type>/<id>` links round-trip
+references and dependency targets; mentions use `@[label](user:<id>)` tokens.
+Plain text and HTML export artifact title/description/preview only — never
+executable source. `RICHDOC_SPIKE_MARKDOWN` plus `createRichDocSpikeDoc`
+publish the round-trip guarantees the B1 editor spikes share: zero-loss
+import, structural equality modulo IDs, byte-stable export and lossless
+re-import.
+
+## Comment profile
+
+`validateRichDocComment` enforces the compact subset accepted for Issue
+comments and Discussion posts: paragraph, bulleted/numbered lists,
+checklist, quote, code, reference, image, attachment, and callout — at most
+50 blocks. Headings, tables, planning cards, project records, and
+`interactive-html` are rejected, and reference blocks may only target
+`issue`, `phase`, or `software-entity` (`richdoc/comment-reference-not-allowed`
+for Run links). `richDocMentionedUserIds` derives notification identities
+from validated mention nodes (deduped, author excluded). Servers validate
+every write; the editor additionally filters menus, toolbars, reference
+targets, and Markdown conversion to the same subset.
+
+## HTML artifacts
+
+`planArtifacts.*` manages versioned HTML visualizations pinned from Plans:
+create a shell, PUT one `text/html` file (≤ 1 MiB) to a short-lived signed
+URL, then publish an immutable version (`uploadSessionId`, `fallbackText`,
+and `searchableSummary`; optional OCC `expectedVersion`). Versions are dense,
+sha256-verified, and never rewritten; revoke keeps pins addressable with
+their stored fallback. Plans pin exact `(artifactId, version)` pairs, which
+the API validates at write time against the same tenant/project. Content
+serves behind permission/revocation checks with a header CSP
+(`sandbox allow-scripts`, scripts-only) and `private, no-store`; static
+export, bodies, and search projections carry title/description/fallback and
+the explicit summary only — never executable source.
+
+## Capabilities
+
+`planningCapabilities` reports exactly the implemented surface:
+`supportedDocumentFormats` (`markdown`, `richdoc`), `supportedBlocks` (the
+32 `RICHDOC_BLOCK_TYPES`), `interactiveHtml` with real byte bounds, and
+`richComments`. MCP's `planning_capabilities_get` mirrors the same object —
+only implemented features are advertised.
+
 ## Conventions
 
 - Resources are plural: `tenants`, `projects`, `issues`, `labels`, `comments`.

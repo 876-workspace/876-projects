@@ -71,6 +71,7 @@ describe('human artifact read route', () => {
       kind: 'transcript',
       artifactId: 'artifact_1',
       actorUserId: 'user_1',
+      action: 'view',
     })
     expect(mocks.fetch).toHaveBeenCalledWith(
       'https://storage.example.test/signed',
@@ -87,6 +88,10 @@ describe('human artifact read route', () => {
 
   it('marks explicit human downloads as attachments', async () => {
     const response = await get('trace', 'download=1')
+    expect(mocks.readUrl).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ action: 'download' })
+    )
     expect(response.headers.get('content-type')).toBe(
       'application/x-ndjson; charset=utf-8'
     )

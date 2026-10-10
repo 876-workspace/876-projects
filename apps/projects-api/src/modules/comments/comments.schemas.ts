@@ -25,13 +25,19 @@ export const listCommentsQuerySchema = z
     message: 'starting_after and ending_before are mutually exclusive',
   })
 
+const commentContentFields = {
+  body: z.string().trim().min(1).max(10000).optional(),
+  contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+  content: z.unknown().optional(),
+}
+
 export const createCommentBodySchema = z.strictObject({
-  body: z.string().trim().min(1).max(10000),
+  ...commentContentFields,
   authorUserId: z.string().trim().min(1).optional(),
 })
 
 export const updateCommentBodySchema = z.strictObject({
-  body: z.string().trim().min(1).max(10000),
+  ...commentContentFields,
 })
 
 export type ListCommentsQuery = z.infer<typeof listCommentsQuerySchema>

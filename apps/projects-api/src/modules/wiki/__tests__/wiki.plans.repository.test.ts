@@ -40,6 +40,16 @@ const { tx, prisma } = vi.hoisted(() => {
 vi.mock('../../../db/index.js', () => ({ prisma }))
 const repository = await import('../wiki.plans.repository.js')
 const associations = await import('../wiki.associations.repository.js')
+
+function resolved<T extends { body?: string }>(input: T) {
+  return {
+    ...input,
+    body: input.body ?? '',
+    contentFormat: 'markdown',
+    contentJson: null,
+    contentSchemaVersion: null,
+  }
+}
 const page = {
   id: 'wpg_1',
   tenantId: 'ten_1',
@@ -58,16 +68,18 @@ beforeEach(() => {
 
 describe('Wiki Plan persistence invariants', () => {
   it('stores one body/revision for a Phase and two Issues', async () => {
-    const input = planCreateSchema.parse({
-      title: 'Outcome',
-      body: 'One body',
-      authorExecutionId: 'agex_1',
-      associations: [
-        { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
-        { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
-        { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
-      ],
-    })
+    const input = resolved(
+      planCreateSchema.parse({
+        title: 'Outcome',
+        body: 'One body',
+        authorExecutionId: 'agex_1',
+        associations: [
+          { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+          { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
+          { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
+        ],
+      })
+    )
     const result = await repository.createPlan('ten_1', 'prj_1', input, 1n)
     expect(result.error).toBeNull()
     expect(tx.wikiPage.create).toHaveBeenCalledTimes(1)
@@ -106,13 +118,15 @@ describe('Wiki Plan persistence invariants', () => {
     const result = await repository.createPlan(
       'ten_1',
       'prj_1',
-      planCreateSchema.parse({
-        title: 'Plan',
-        body: 'Intent',
-        associations: [
-          { targetType: 'issue', targetId: 'foreign', relation: 'plans' },
-        ],
-      }),
+      resolved(
+        planCreateSchema.parse({
+          title: 'Plan',
+          body: 'Intent',
+          associations: [
+            { targetType: 'issue', targetId: 'foreign', relation: 'plans' },
+          ],
+        })
+      ),
       1n
     )
     expect(result.error).toContain('tenant and Project')
@@ -193,7 +207,10 @@ describe('Wiki Plan persistence invariants', () => {
         take: 3,
         cursor: { id: 'wpg_0' },
         skip: 1,
-        include: { planMetadata: true, _count: { select: { revisions: true } } },
+        include: {
+          planMetadata: true,
+          _count: { select: { revisions: true } },
+        },
       })
     )
     expect(tx.wikiPage.findMany.mock.calls[0]![0]).not.toHaveProperty(
@@ -202,16 +219,44 @@ describe('Wiki Plan persistence invariants', () => {
   })
 
   it('filters Phase links in the scoped database query before pagination', async () => {
-    await repository.listPlans('ten_1', 'prj_1', plansQuerySchema.parse({ phaseId: 'ms_1', limit: 2 }))
-    expect(tx.wikiPage.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ associations: { some: { tenantId: 'ten_1', projectId: 'prj_1', targetType: 'phase', targetId: 'ms_1' } } }), take: 3,
-    }))
+    await repository.listPlans(
+      'ten_1',
+      'prj_1',
+      plansQuerySchema.parse({ phaseId: 'ms_1', limit: 2 })
+    )
+    expect(tx.wikiPage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          associations: {
+            some: {
+              tenantId: 'ten_1',
+              projectId: 'prj_1',
+              targetType: 'phase',
+              targetId: 'ms_1',
+            },
+          },
+        }),
+        take: 3,
+      })
+    )
   })
 
   it('reads bounded revision metadata without historical bodies', async () => {
-    await repository.planHistory('ten_1', 'wpg_1', { limit: 5, starting_after: 'wrv_0' })
-    expect(tx.wikiRevision.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tenantId: 'ten_1', pageId: 'wpg_1' }, take: 6, cursor: { id: 'wrv_0' }, skip: 1 }))
-    expect(tx.wikiRevision.findMany.mock.calls[0]![0].select).not.toHaveProperty('body')
+    await repository.planHistory('ten_1', 'wpg_1', {
+      limit: 5,
+      starting_after: 'wrv_0',
+    })
+    expect(tx.wikiRevision.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: 'ten_1', pageId: 'wpg_1' },
+        take: 6,
+        cursor: { id: 'wrv_0' },
+        skip: 1,
+      })
+    )
+    expect(
+      tx.wikiRevision.findMany.mock.calls[0]![0].select
+    ).not.toHaveProperty('body')
   })
 
   it('promotes a Capture atomically without creating an Issue or Run', async () => {
@@ -225,16 +270,23 @@ describe('Wiki Plan persistence invariants', () => {
     await repository.createPlan(
       'ten_1',
       'prj_1',
-      planCreateSchema.parse({
-        title: 'Ignored',
-        body: 'Ignored',
-        authorUserId: 'user_1',
-      }),
+      resolved(
+        planCreateSchema.parse({
+          title: 'Ignored',
+          body: 'Ignored',
+          authorUserId: 'user_1',
+        })
+      ),
       1n,
       'cap_1'
     )
     expect(tx.capture.updateMany).toHaveBeenCalledWith({
-      where: { id: 'cap_1', tenantId: 'ten_1', status: 'inbox', OR: [{ projectId: 'prj_1' }, { projectId: null }] },
+      where: {
+        id: 'cap_1',
+        tenantId: 'ten_1',
+        status: 'inbox',
+        OR: [{ projectId: 'prj_1' }, { projectId: null }],
+      },
       data: { status: 'promoted', projectId: 'prj_1', updatedAt: 1n },
     })
     expect(tx.wikiPage.create.mock.calls[0]![0].data).toMatchObject({
@@ -258,7 +310,7 @@ describe('Wiki Plan persistence invariants', () => {
     const result = await repository.createPlan(
       'ten_1',
       'prj_1',
-      planCreateSchema.parse({ title: 'T', body: 'B' }),
+      resolved(planCreateSchema.parse({ title: 'T', body: 'B' })),
       1n,
       'cap_1'
     )

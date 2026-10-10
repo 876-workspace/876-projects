@@ -18,7 +18,11 @@ describe('ClientVisibleToggle', () => {
 
   it('offers to share an internal record', () => {
     render(
-      <ClientVisibleToggle endpoint="/api/x/visibility" initialVisible={false} label="Phase" />
+      <ClientVisibleToggle
+        endpoint="/api/x/visibility"
+        initialVisible={false}
+        label="Phase"
+      />
     )
 
     expect(
@@ -29,7 +33,11 @@ describe('ClientVisibleToggle', () => {
 
   it('shows the badge and hide action for a visible record', () => {
     render(
-      <ClientVisibleToggle endpoint="/api/x/visibility" initialVisible={true} label="Phase" />
+      <ClientVisibleToggle
+        endpoint="/api/x/visibility"
+        initialVisible={true}
+        label="Phase"
+      />
     )
 
     expect(screen.getByText('Client visible')).toBeInTheDocument()
@@ -49,7 +57,11 @@ describe('ClientVisibleToggle', () => {
         }),
     })
     render(
-      <ClientVisibleToggle endpoint="/api/x/visibility" initialVisible={false} label="Phase" />
+      <ClientVisibleToggle
+        endpoint="/api/x/visibility"
+        initialVisible={false}
+        label="Phase"
+      />
     )
 
     await user.click(screen.getByRole('button', { name: /share with client/i }))
@@ -72,7 +84,11 @@ describe('ClientVisibleToggle', () => {
         Promise.resolve({ data: null, error: { message: 'Forbidden.' } }),
     })
     render(
-      <ClientVisibleToggle endpoint="/api/x/visibility" initialVisible={false} label="Phase" />
+      <ClientVisibleToggle
+        endpoint="/api/x/visibility"
+        initialVisible={false}
+        label="Phase"
+      />
     )
 
     await user.click(screen.getByRole('button', { name: /share with client/i }))

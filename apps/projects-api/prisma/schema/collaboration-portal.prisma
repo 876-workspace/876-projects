@@ -41,6 +41,9 @@ model DiscussionPost {
   discussionId String  @map("discussion_id")
   authorUserId String? @map("author_user_id")
   body         String
+  contentFormat String @default("markdown") @map("content_format")
+  contentJson Json? @map("content_json")
+  contentSchemaVersion Int? @map("content_schema_version")
   deletedAt    BigInt? @map("deleted_at")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
@@ -58,6 +61,9 @@ model DiscussionPostEdit {
   tenantId  String  @map("tenant_id")
   postId    String  @map("post_id")
   body      String
+  contentFormat String @default("markdown") @map("content_format")
+  contentJson Json? @map("content_json")
+  contentSchemaVersion Int? @map("content_schema_version")
   editedBy  String? @map("edited_by")
   createdAt BigInt  @map("created_at")
 
@@ -81,6 +87,7 @@ model WikiPage {
   implementationPlanStatus String? @map("implementation_plan_status")
   implementationPlanSourceRef String? @map("implementation_plan_source_ref")
   implementationPlanSummary String? @map("implementation_plan_summary")
+  currentRevisionId String? @map("current_revision_id")
   deletedAt    BigInt? @map("deleted_at")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
@@ -133,12 +140,57 @@ model WikiPlanMetadata {
   @@map("projects_wiki_plan_metadata")
 }
 
+model PlanArtifact {
+  id String @id
+  tenantId String @map("tenant_id")
+  projectId String @map("project_id")
+  title String
+  description String @default("")
+  status String @default("active")
+  currentVersion Int @default(0) @map("current_version")
+  authorUserId String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  createdAt BigInt @map("created_at")
+  updatedAt BigInt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions PlanArtifactVersion[]
+
+  @@unique([tenantId, projectId, id])
+  @@index([tenantId, projectId])
+  @@map("projects_plan_artifacts")
+}
+
+model PlanArtifactVersion {
+  artifactId String @map("artifact_id")
+  version Int
+  tenantId String @map("tenant_id")
+  contentHash String @map("content_hash")
+  byteSize Int @map("byte_size")
+  fileId String @map("file_id")
+  fallbackText String @map("fallback_text")
+  searchableSummary String @map("searchable_summary")
+  authorUserId String? @map("author_user_id")
+  authorExecutionId String? @map("author_execution_id")
+  createdAt BigInt @map("created_at")
+
+  artifact PlanArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@id([artifactId, version])
+  @@index([tenantId, artifactId])
+  @@map("projects_plan_artifact_versions")
+}
+
 model WikiRevision {
   id           String  @id
   tenantId     String  @map("tenant_id")
   pageId       String  @map("page_id")
   title        String
   body         String
+  contentFormat String @default("markdown") @map("content_format")
+  contentJson Json? @map("content_json")
+  contentSchemaVersion Int? @map("content_schema_version")
   authorUserId String? @map("author_user_id")
   authorExecutionId String? @map("author_execution_id")
   planRevisionNumber Int? @map("plan_revision_number")

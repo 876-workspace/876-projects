@@ -1,4 +1,5 @@
 import type {
+  MentionMember,
   UiActivityItem,
   UiClientGrant,
   UiDiscussion,
@@ -86,6 +87,7 @@ export function mapDiscussionPost(
   post: ServiceDiscussionPost,
   labels: Readonly<Record<string, string>>
 ): UiDiscussionPost {
+  const rich = post.contentFormat === 'richdoc'
   return {
     object: 'projects.discussion-post',
     id: post.id,
@@ -94,12 +96,21 @@ export function mapDiscussionPost(
         ? 'Unknown'
         : (labels[post.authorUserId] ?? post.authorUserId),
     bodyMarkdown: post.body,
+    contentFormat: rich ? 'richdoc' : 'markdown',
+    ...(rich && post.content !== undefined ? { content: post.content } : {}),
     editedAt: post.editCount > 0 ? post.updatedAt : null,
     createdAt: post.createdAt,
   }
 }
 
+export function mapMentionMembers(
+  labels: Readonly<Record<string, string>>
+): MentionMember[] {
+  return Object.entries(labels).map(([userId, label]) => ({ userId, label }))
+}
+
 export function mapWikiPage(page: ServiceWikiPage): UiWikiPage {
+  const rich = page.contentFormat === 'richdoc'
   return {
     object: 'projects.wiki-page',
     id: page.id,
@@ -108,6 +119,9 @@ export function mapWikiPage(page: ServiceWikiPage): UiWikiPage {
     title: page.title,
     parentId: page.parentPageId,
     currentRevision: page.revisionCount,
+    currentRevisionId: page.currentRevisionId ?? null,
+    contentFormat: rich ? 'richdoc' : 'markdown',
+    ...(rich && page.content !== undefined ? { content: page.content } : {}),
     updatedAt: page.updatedAt,
   }
 }
@@ -117,6 +131,7 @@ export function mapWikiRevision(
   position: { index: number; total: number },
   labels: Readonly<Record<string, string>>
 ): UiWikiRevision {
+  const rich = revision.contentFormat === 'richdoc'
   return {
     object: 'projects.wiki-revision',
     id: revision.id,
@@ -127,6 +142,10 @@ export function mapWikiRevision(
         ? 'Unknown'
         : (labels[revision.authorUserId] ?? revision.authorUserId),
     bodyMarkdown: revision.body,
+    contentFormat: rich ? 'richdoc' : 'markdown',
+    ...(rich && revision.content !== undefined
+      ? { content: revision.content }
+      : {}),
     createdAt: revision.createdAt,
   }
 }

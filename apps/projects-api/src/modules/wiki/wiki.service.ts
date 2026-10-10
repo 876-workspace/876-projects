@@ -4,9 +4,14 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as collaboration from '../collaboration/index.js'
 import * as delivery from '../delivery/index.js'
 import * as issues from '../issues/index.js'
+import * as planArtifacts from '../plan-artifacts/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './wiki.repository.js'
+import {
+  resolveRevisionContent,
+  revisionConflictError,
+} from './wiki.content.js'
 import type {
   CreatePageBody,
   ListPagesQuery,
@@ -58,8 +63,38 @@ export async function writeImplementationPlan(
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
+  const content = resolveRevisionContent({
+    body: body.bodyMarkdown,
+    content: body.content,
+    contentFormat: body.contentFormat,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'richdoc') {
+    const pinError = await planArtifacts.validatePins(
+      tenant.id,
+      projectId,
+      content.data.doc
+    )
+    if (pinError) return { data: null, error: pinError }
+  }
+  if (content.data.format === 'markdown' && !body.bodyMarkdown) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'bodyMarkdown',
+        description: 'A Markdown plan revision requires bodyMarkdown.',
+      }),
+    }
+  }
   const result = await writeIssuePlan({
     ...body,
+    bodyMarkdown: content.data.body,
+    contentFormat: content.data.format,
+    contentJson:
+      content.data.format === 'richdoc' ? content.data.doc : undefined,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
+    expectedRevisionId: body.expectedRevisionId ?? null,
     status: body.status ?? 'active',
     tenantId: tenant.id,
     projectId,
@@ -67,7 +102,7 @@ export async function writeImplementationPlan(
     slug,
     timestamp: now(),
   })
-  if (!result)
+  if (result.status === 'run-closed')
     return {
       data: null,
       error: getError('projects/invalid-request', {
@@ -75,11 +110,23 @@ export async function writeImplementationPlan(
           'The plan run must be mutable and belong to the same issue.',
       }),
     }
+  if (result.status === 'conflict')
+    return {
+      data: null,
+      error: revisionConflictError(
+        body.expectedRevisionId,
+        result.currentRevisionId
+      ),
+    }
   const { page, revision, revisionCount } = result
   return {
     data: {
       object: 'projects.implementation-plan',
-      webUrl: planWebUrl(page.projectId, page.id, process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL),
+      webUrl: planWebUrl(
+        page.projectId,
+        page.id,
+        process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL
+      ),
       id: page.id,
       tenantId: page.tenantId,
       projectId: page.projectId,
@@ -93,6 +140,8 @@ export async function writeImplementationPlan(
       title: revision.title,
       summary: revision.planSummary,
       bodyMarkdown: revision.body,
+      contentFormat:
+        revision.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
       revisionCount,
       createdAt: Number(page.createdAt),
       updatedAt: Number(revision.createdAt),
@@ -118,6 +167,10 @@ export async function retrievePlanSnapshot(
         ...page.data,
         title: revision.title,
         body: revision.body,
+        contentFormat: revision.contentFormat,
+        content: revision.contentJson ?? null,
+        contentSchemaVersion: revision.contentSchemaVersion,
+        currentRevisionId: revision.id,
         authorUserId: revision.authorUserId,
         authorExecutionId: revision.authorExecutionId,
         implementationPlanStatus: revision.planStatus ?? 'active',
@@ -231,27 +284,6 @@ async function resolveParent(
   return null
 }
 
-export async function validateRevisionAuthor(
-  organizationId: string,
-  projectId: string,
-  runId: string | null | undefined,
-  executionId: string | undefined
-): Promise<ProjectsError | null> {
-  if (!executionId) return null
-  const execution = await delivery.retrieveExecution(
-    organizationId,
-    executionId
-  )
-  if (execution.error) return execution.error
-  if (runId && execution.data.runId !== runId)
-    return getError('projects/agent-execution-not-found')
-  const run = await delivery.retrieveRun(organizationId, execution.data.runId)
-  if (run.error) return run.error
-  return run.data.projectId === projectId
-    ? null
-    : getError('projects/agent-execution-not-found')
-}
-
 async function validatePageLinks(
   organizationId: string,
   projectId: string,
@@ -289,7 +321,13 @@ export async function listPageSummaries(
   ServiceResult<{
     items: Omit<
       SerializedWikiPage,
-      'body' | 'revisionCount' | 'authorUserId' | 'authorExecutionId'
+      | 'body'
+      | 'content'
+      | 'contentFormat'
+      | 'contentSchemaVersion'
+      | 'revisionCount'
+      | 'authorUserId'
+      | 'authorExecutionId'
     >[]
     hasMore: boolean
     totalCount: null
@@ -388,7 +426,7 @@ export async function createPage(
   )
   if (parentError) return { data: null, error: parentError }
 
-  const authorError = await validateRevisionAuthor(
+  const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     project.id,
     body.implementationRunId,
@@ -402,6 +440,29 @@ export async function createPage(
     body.implementationRunId
   )
   if (linkError) return { data: null, error: linkError }
+  const content = resolveRevisionContent({
+    body: body.body,
+    content: body.content,
+    contentFormat: body.contentFormat,
+  })
+  if (content.error) return { data: null, error: content.error }
+  if (content.data.format === 'richdoc') {
+    const pinError = await planArtifacts.validatePins(
+      tenant.id,
+      project.id,
+      content.data.doc
+    )
+    if (pinError) return { data: null, error: pinError }
+  }
+  if (content.data.format === 'markdown' && !body.body) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'body',
+        description: 'A Markdown page requires a body.',
+      }),
+    }
+  }
   const timestamp = now()
   const created = await repository.createPage({
     id: generateId('wikiPage'),
@@ -419,19 +480,25 @@ export async function createPage(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  const revisionId = generateId('wikiRevision')
   await repository.createRevision({
-    id: generateId('wikiRevision'),
+    id: revisionId,
     tenantId: tenant.id,
     pageId: created.id,
     title: body.title,
-    body: body.body,
+    body: content.data.body,
+    contentFormat: content.data.format,
+    contentJson:
+      content.data.format === 'richdoc' ? content.data.doc : undefined,
+    contentSchemaVersion:
+      content.data.format === 'richdoc' ? content.data.doc.version : null,
     authorUserId: body.authorUserId ?? null,
     authorExecutionId: body.authorExecutionId ?? null,
     createdAt: timestamp,
   })
 
   const mentioned = collaboration.mentionedUserIds(
-    `${body.title}\n${body.body}`,
+    `${body.title}\n${content.data.body}`,
     body.authorUserId ?? null
   )
   const follows: Array<{
@@ -456,7 +523,12 @@ export async function createPage(
     title: `You were mentioned in ${body.title}`,
   })
 
-  return { data: await pageDetail(created), error: null }
+  // The creation row predates the revision pointer; project the known id so
+  // the response carries a usable concurrency token without a re-read.
+  return {
+    data: await pageDetail({ ...created, currentRevisionId: revisionId }),
+    error: null,
+  }
 }
 
 export async function retrievePage(
@@ -523,7 +595,7 @@ export async function updatePage(
     if (parentError) return { data: null, error: parentError }
   }
 
-  const authorError = await validateRevisionAuthor(
+  const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     page.projectId,
     body.implementationRunId === undefined
@@ -544,48 +616,121 @@ export async function updatePage(
     )
     if (linkError) return { data: null, error: linkError }
   }
-  const contentChanged = body.title !== undefined || body.body !== undefined
+  // Rollout contract: every page update carries the revision the writer
+  // read. A missing or stale token fails visibly with the current revision;
+  // there is no unguarded overwrite path.
+  if (body.expectedRevisionId === undefined) {
+    return {
+      data: null,
+      error: revisionConflictError(undefined, page.currentRevisionId),
+    }
+  }
+  const contentChanged =
+    body.title !== undefined ||
+    body.body !== undefined ||
+    body.content !== undefined ||
+    body.contentFormat !== undefined
   const timestamp = now()
 
-  const updated = await repository.updatePage(page.id, {
-    ...(body.title !== undefined ? { title: body.title } : {}),
-    ...(body.parentPageId !== undefined
-      ? { parentPageId: body.parentPageId }
-      : {}),
-    ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
-    ...(body.implementationRunId !== undefined
-      ? { implementationRunId: body.implementationRunId }
-      : {}),
-    ...(body.kind !== undefined ? { kind: body.kind } : {}),
-    ...(body.implementationPlanStatus !== undefined
-      ? { implementationPlanStatus: body.implementationPlanStatus }
-      : {}),
-    ...(body.implementationPlanSourceRef !== undefined
-      ? { implementationPlanSourceRef: body.implementationPlanSourceRef }
-      : {}),
-    ...(body.implementationPlanSummary !== undefined
-      ? { implementationPlanSummary: body.implementationPlanSummary }
-      : {}),
-    updatedAt: timestamp,
-  })
-
+  let revision: Omit<
+    repository.CreateRevisionParams,
+    'tenantId' | 'pageId'
+  > | null = null
+  let revisionBody: string | null = null
   if (contentChanged) {
     const latest = await repository.latestRevision(page.id)
-    await repository.createRevision({
-      id: generateId('wikiRevision'),
-      tenantId: tenant.id,
-      pageId: page.id,
-      title: nextTitle,
-      body: body.body ?? latest?.body ?? '',
-      authorUserId: body.authorUserId ?? null,
-      authorExecutionId: body.authorExecutionId ?? null,
-      createdAt: timestamp,
-    })
+    if (
+      body.content === undefined &&
+      body.body === undefined &&
+      body.contentFormat === undefined
+    ) {
+      // Title-only change: snapshot the new title against the latest body,
+      // inheriting its format triple so rich pages are never downgraded.
+      revisionBody = latest?.body ?? ''
+      revision = {
+        id: generateId('wikiRevision'),
+        title: nextTitle,
+        body: revisionBody,
+        contentFormat: latest?.contentFormat ?? 'markdown',
+        contentJson: latest?.contentJson,
+        contentSchemaVersion: latest?.contentSchemaVersion ?? null,
+        authorUserId: body.authorUserId ?? null,
+        authorExecutionId: body.authorExecutionId ?? null,
+        createdAt: timestamp,
+      }
+    } else {
+      const content = resolveRevisionContent({
+        body: body.body,
+        content: body.content,
+        contentFormat: body.contentFormat,
+      })
+      if (content.error) return { data: null, error: content.error }
+      if (content.data.format === 'richdoc') {
+        const pinError = await planArtifacts.validatePins(
+          tenant.id,
+          page.projectId,
+          content.data.doc
+        )
+        if (pinError) return { data: null, error: pinError }
+      }
+      revisionBody = content.data.body
+      revision = {
+        id: generateId('wikiRevision'),
+        title: nextTitle,
+        body: revisionBody,
+        contentFormat: content.data.format,
+        contentJson:
+          content.data.format === 'richdoc' ? content.data.doc : undefined,
+        contentSchemaVersion:
+          content.data.format === 'richdoc' ? content.data.doc.version : null,
+        authorUserId: body.authorUserId ?? null,
+        authorExecutionId: body.authorExecutionId ?? null,
+        createdAt: timestamp,
+      }
+    }
   }
 
-  if (body.body !== undefined) {
+  const written = await repository.updatePageContent({
+    tenantId: tenant.id,
+    pageId: page.id,
+    expectedRevisionId: body.expectedRevisionId,
+    page: {
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.parentPageId !== undefined
+        ? { parentPageId: body.parentPageId }
+        : {}),
+      ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
+      ...(body.implementationRunId !== undefined
+        ? { implementationRunId: body.implementationRunId }
+        : {}),
+      ...(body.kind !== undefined ? { kind: body.kind } : {}),
+      ...(body.implementationPlanStatus !== undefined
+        ? { implementationPlanStatus: body.implementationPlanStatus }
+        : {}),
+      ...(body.implementationPlanSourceRef !== undefined
+        ? { implementationPlanSourceRef: body.implementationPlanSourceRef }
+        : {}),
+      ...(body.implementationPlanSummary !== undefined
+        ? { implementationPlanSummary: body.implementationPlanSummary }
+        : {}),
+      updatedAt: timestamp,
+    },
+    revision,
+  })
+  if (written.status === 'not-found')
+    return { data: null, error: getError('projects/wiki-page-not-found') }
+  if (written.status === 'conflict')
+    return {
+      data: null,
+      error: revisionConflictError(
+        body.expectedRevisionId,
+        written.currentRevisionId
+      ),
+    }
+
+  if (revisionBody !== null) {
     const mentioned = collaboration.mentionedUserIds(
-      body.body,
+      revisionBody,
       body.authorUserId ?? null
     )
     const follows = mentioned.map((userId) => ({
@@ -607,7 +752,7 @@ export async function updatePage(
     })
   }
 
-  return { data: await pageDetail(updated), error: null }
+  return { data: await pageDetail(written.page), error: null }
 }
 
 export async function removePage(
@@ -718,7 +863,8 @@ export async function restoreRevision(
   pageRef: string,
   revisionId: string,
   authorUserId?: string | null,
-  authorExecutionId?: string
+  authorExecutionId?: string,
+  expectedRevisionId?: string
 ): Promise<ServiceResult<SerializedWikiPage>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -744,28 +890,52 @@ export async function restoreRevision(
       error: getError('projects/wiki-revision-not-found'),
     }
 
-  const authorError = await validateRevisionAuthor(
+  const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     resolution.page.projectId,
     resolution.page.implementationRunId,
     authorExecutionId
   )
   if (authorError) return { data: null, error: authorError }
+  if (expectedRevisionId === undefined) {
+    return {
+      data: null,
+      error: revisionConflictError(
+        undefined,
+        resolution.page.currentRevisionId
+      ),
+    }
+  }
   const timestamp = now()
-  await repository.createRevision({
-    id: generateId('wikiRevision'),
+  // Restore snapshots the old content verbatim — including its format triple
+  // — under a new revision id and author. History is never mutated.
+  const written = await repository.updatePageContent({
     tenantId: tenant.id,
     pageId: resolution.page.id,
-    title: revision.title,
-    body: revision.body,
-    authorUserId: authorUserId ?? null,
-    authorExecutionId: authorExecutionId ?? null,
-    createdAt: timestamp,
+    expectedRevisionId,
+    page: { title: revision.title, updatedAt: timestamp },
+    revision: {
+      id: generateId('wikiRevision'),
+      title: revision.title,
+      body: revision.body,
+      contentFormat: revision.contentFormat,
+      contentJson: revision.contentJson,
+      contentSchemaVersion: revision.contentSchemaVersion,
+      authorUserId: authorUserId ?? null,
+      authorExecutionId: authorExecutionId ?? null,
+      createdAt: timestamp,
+    },
   })
-  const updated = await repository.updatePage(resolution.page.id, {
-    title: revision.title,
-    updatedAt: timestamp,
-  })
+  if (written.status === 'not-found')
+    return { data: null, error: getError('projects/wiki-page-not-found') }
+  if (written.status === 'conflict')
+    return {
+      data: null,
+      error: revisionConflictError(
+        expectedRevisionId,
+        written.currentRevisionId
+      ),
+    }
 
-  return { data: await pageDetail(updated), error: null }
+  return { data: await pageDetail(written.page), error: null }
 }

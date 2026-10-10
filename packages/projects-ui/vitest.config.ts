@@ -7,5 +7,6 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    exclude: ['**/*.browser.test.{ts,tsx}', '**/node_modules/**'],
   },
 })

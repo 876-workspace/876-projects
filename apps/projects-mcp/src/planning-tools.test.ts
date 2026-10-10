@@ -1,0 +1,513 @@
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { config, createClient } from './handlers.test-fixtures'
+import { buildProjectsMcpServer } from './server'
+
+const mockPage = {
+  object: 'projects.wiki-page' as const,
+  id: 'wpg_1',
+  tenantId: 'tnt_123',
+  projectId: 'prj_1',
+  slug: 'intent',
+  title: 'Intent',
+  body: '# Intent',
+  contentFormat: 'markdown',
+  content: null,
+  contentSchemaVersion: null,
+  currentRevisionId: 'wrv_9',
+  parentPageId: null,
+  issueId: null,
+  implementationRunId: null,
+  kind: 'plan' as const,
+  implementationPlanStatus: null,
+  implementationPlanSourceRef: null,
+  implementationPlanSummary: null,
+  revisionCount: 1,
+  authorUserId: 'usr_1',
+  authorExecutionId: null,
+  createdAt: 1788400000,
+  updatedAt: 1788400000,
+}
+
+const mockPlan = {
+  object: 'projects.plan' as const,
+  id: 'wpg_1',
+  projectId: 'prj_1',
+  title: 'Intent',
+  kind: 'exploration' as const,
+  status: 'draft' as const,
+  summary: null,
+  format: 'markdown' as const,
+  webUrl: 'https://example.test/plans/wpg_1',
+  updatedAt: 1788400000,
+  currentRevision: 1,
+  page: mockPage,
+  associations: [],
+  pinnedRuns: [],
+}
+
+async function connectedClient() {
+  const { client: operatorClient } = createClient()
+  const server = buildProjectsMcpServer(config, operatorClient)
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'test-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+  return { client, operatorClient }
+}
+
+function textOf(result: { content: unknown }): string {
+  const content = result.content as Array<{ type: string; text?: string }>
+  return content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text ?? '')
+    .join('\n')
+}
+
+describe('planning tools', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('advertises rich documents without claiming future capabilities', async () => {
+    const { client } = await connectedClient()
+    const result = await client.callTool({
+      name: 'planning_capabilities_get',
+      arguments: {},
+    })
+    const structured = (
+      result as unknown as {
+        structuredContent: Record<string, unknown>
+      }
+    ).structuredContent
+    expect(structured.supportedDocumentFormats).toEqual(['markdown', 'richdoc'])
+    expect(structured.interactiveHtml).toBe(true)
+    expect(structured.richComments).toBe(true)
+    expect(structured.maxInteractiveArtifactBytes).toBe(1048576)
+    expect(structured.artifactBounds).toEqual({
+      maxSourceBytes: 1048576,
+      maxFallbackBytes: 8192,
+      maxSummaryChars: 4000,
+    })
+  })
+
+  it('requires the concurrency token on plan_update', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const update = vi.spyOn(operatorClient.plans, 'update')
+    const result = await client.callTool({
+      name: 'plan_update',
+      arguments: {
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        input: { body: 'No token' },
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('forwards rich content and the token on plan_update', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const richdoc = { schema: '876.richdoc', version: 1, blocks: [] }
+    const update = vi
+      .spyOn(operatorClient.plans, 'update')
+      .mockResolvedValue({ data: mockPlan, error: null })
+    const result = await client.callTool({
+      name: 'plan_update',
+      arguments: {
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        input: {
+          contentFormat: 'richdoc',
+          content: richdoc,
+          expectedRevisionId: 'wrv_9',
+        },
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(update).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {
+      contentFormat: 'richdoc',
+      content: richdoc,
+      expectedRevisionId: 'wrv_9',
+    })
+  })
+
+  it('surfaces stale plan writes with both revision IDs', async () => {
+    const { client, operatorClient } = await connectedClient()
+    vi.spyOn(operatorClient.plans, 'update').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/wiki-revision-conflict',
+        message:
+          'Expected revision "wrv_1" but the current revision is "wrv_2".',
+        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+      },
+    })
+    const result = await client.callTool({
+      name: 'plan_update',
+      arguments: {
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        input: { body: 'Stale', expectedRevisionId: 'wrv_1' },
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('wrv_1')
+    expect(textOf(result)).toContain('wrv_2')
+  })
+
+  it('upserts canonical plans with rich content and the token', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const richdoc = { schema: '876.richdoc', version: 1, blocks: [] }
+    const upsert = vi
+      .spyOn(operatorClient.delivery.plans, 'upsert')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.implementation-plan',
+          webUrl: 'https://example.test/plans/wpg_9',
+          id: 'wpg_9',
+          tenantId: 'tnt_123',
+          projectId: 'prj_1',
+          issueId: 'iss_1',
+          runId: null,
+          revisionId: 'wrv_10',
+          status: 'active',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: 'agex_1',
+          title: 'Canonical',
+          summary: null,
+          bodyMarkdown: '# Canonical',
+          contentFormat: 'richdoc',
+          revisionCount: 2,
+          createdAt: 1788400000,
+          updatedAt: 1788400000,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'implementation_plan_upsert',
+      arguments: {
+        issue: 'iss_1',
+        contentFormat: 'richdoc',
+        content: richdoc,
+        expectedRevisionId: 'wrv_9',
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(upsert).toHaveBeenCalledWith('org_test_123', 'iss_1', {
+      contentFormat: 'richdoc',
+      content: richdoc,
+      expectedRevisionId: 'wrv_9',
+    })
+  })
+
+  it('reports export source format and converter version', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const exportSpy = vi
+      .spyOn(operatorClient.plans, 'export')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.plan-export',
+          format: 'markdown',
+          contentType: 'text/markdown; charset=utf-8',
+          sourceFormat: 'richdoc',
+          converterVersion: 'richdoc-markdown/1',
+          title: 'Intent',
+          body: '# Intent',
+          webUrl: 'https://example.test/plans/wpg_1',
+          revisionId: 'wrv_1',
+          exportedAt: 1700000000,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_export',
+      arguments: { projectId: 'prj_1', planRef: 'wpg_1' },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {})
+    const structured = (
+      result as unknown as {
+        structuredContent: {
+          export: { sourceFormat: string; converterVersion: string }
+        }
+      }
+    ).structuredContent
+    expect(structured.export.sourceFormat).toBe('richdoc')
+    expect(structured.export.converterVersion).toBe('richdoc-markdown/1')
+  })
+
+  it('passes export format and exact revision through', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const exportSpy = vi
+      .spyOn(operatorClient.plans, 'export')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.plan-export',
+          format: 'self-contained-html',
+          contentType: 'text/html; charset=utf-8',
+          sourceFormat: 'richdoc',
+          converterVersion: 'richdoc-html/1',
+          title: 'Intent',
+          body: '<!doctype html>',
+          webUrl: 'https://example.test/plans/wpg_1',
+          revisionId: 'wrv_3',
+          exportedAt: 1700000000,
+          selfContained: true,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_export',
+      arguments: {
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        format: 'self-contained-html',
+        revisionId: 'wrv_3',
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {
+      format: 'self-contained-html',
+      revisionId: 'wrv_3',
+    })
+  })
+
+  it('creates artifact shells with execution authorship', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const create = vi
+      .spyOn(operatorClient.planArtifacts, 'create')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.plan-artifact',
+          id: 'art_abcdefgh',
+          organizationId: 'org_test_123',
+          projectId: 'prj_1',
+          title: 'Viz',
+          description: '',
+          status: 'active',
+          currentVersion: 0,
+          versionCount: 0,
+          authorUserId: null,
+          authorExecutionId: 'agex_1',
+          createdAt: 1788400000,
+          updatedAt: 1788400000,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_artifact_create',
+      arguments: {
+        projectId: 'prj_1',
+        input: { title: 'Viz', authorExecutionId: 'agex_1' },
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(create).toHaveBeenCalledWith('org_test_123', 'prj_1', {
+      title: 'Viz',
+      description: '',
+      authorExecutionId: 'agex_1',
+    })
+  })
+
+  it('refuses human authorship on artifact writes', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const create = vi.spyOn(operatorClient.planArtifacts, 'create')
+    const publish = vi.spyOn(operatorClient.planArtifacts, 'publishVersion')
+    const created = await client.callTool({
+      name: 'plan_artifact_create',
+      arguments: {
+        projectId: 'prj_1',
+        input: { title: 'Viz', authorUserId: 'usr_human' },
+      },
+    })
+    expect(created.isError).toBe(true)
+    expect(create).not.toHaveBeenCalled()
+    const published = await client.callTool({
+      name: 'plan_artifact_publish',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        input: {
+          uploadSessionId: 'upl_1',
+          fallbackText: 'fallback',
+          searchableSummary: 'summary',
+          authorUserId: 'usr_human',
+        },
+      },
+    })
+    expect(published.isError).toBe(true)
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('opens HTML-only upload sessions for agents', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const openUpload = vi
+      .spyOn(operatorClient.planArtifacts, 'openUpload')
+      .mockResolvedValue({
+        data: {
+          sessionId: 'upl_1',
+          fileId: 'file_1',
+          uploadUrl: 'https://r2.example/upload',
+          uploadBody: 'raw',
+          method: 'PUT',
+          headers: {},
+          expiresAt: 1788400300,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_artifact_upload',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        input: { contentType: 'text/html', sizeBytes: 100, fileName: 'v.html' },
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(openUpload).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'art_abcdefgh',
+      { contentType: 'text/html', sizeBytes: 100, fileName: 'v.html' }
+    )
+    expect(textOf(result)).toContain('100 bytes')
+  })
+
+  it('rejects non-HTML agent uploads before the service call', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const openUpload = vi.spyOn(operatorClient.planArtifacts, 'openUpload')
+    const result = await client.callTool({
+      name: 'plan_artifact_upload',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        input: {
+          contentType: 'application/javascript',
+          sizeBytes: 10,
+          fileName: 'evil.js',
+        },
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(openUpload).not.toHaveBeenCalled()
+  })
+
+  it('publishes versions with fallback, summary, and the token', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const publish = vi
+      .spyOn(operatorClient.planArtifacts, 'publishVersion')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.plan-artifact-version',
+          artifactId: 'art_abcdefgh',
+          version: 2,
+          contentHash: 'a'.repeat(64),
+          byteSize: 100,
+          fileId: 'file_1',
+          fallbackText: 'fallback',
+          searchableSummary: 'summary',
+          authorUserId: null,
+          authorExecutionId: 'agex_1',
+          createdAt: 1788400000,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_artifact_publish',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        input: {
+          uploadSessionId: 'upl_1',
+          fallbackText: 'fallback',
+          searchableSummary: 'summary',
+          expectedVersion: 1,
+          authorExecutionId: 'agex_1',
+        },
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(publish).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'art_abcdefgh',
+      {
+        uploadSessionId: 'upl_1',
+        fallbackText: 'fallback',
+        searchableSummary: 'summary',
+        expectedVersion: 1,
+        authorExecutionId: 'agex_1',
+      }
+    )
+    expect(textOf(result)).toContain('version 2')
+  })
+
+  it('surfaces stale artifact publishes with both versions', async () => {
+    const { client, operatorClient } = await connectedClient()
+    vi.spyOn(operatorClient.planArtifacts, 'publishVersion').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/artifact-stale-version',
+        message: 'Expected version 1 but the current version is 2.',
+        details: { expectedVersion: 1, currentVersion: 2 },
+      },
+    })
+    const result = await client.callTool({
+      name: 'plan_artifact_publish',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        input: {
+          uploadSessionId: 'upl_1',
+          fallbackText: 'fallback',
+          searchableSummary: 'summary',
+          expectedVersion: 1,
+        },
+      },
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('1')
+    expect(textOf(result)).toContain('2')
+  })
+
+  it('resolves pins with availability and stored fallback', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const resolve = vi
+      .spyOn(operatorClient.planArtifacts, 'resolve')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.plan-artifact-resolution',
+          artifactId: 'art_abcdefgh',
+          version: 1,
+          status: 'revoked',
+          available: false,
+          title: 'Viz',
+          description: '',
+          fallbackText: 'Stored fallback.',
+          contentHash: null,
+        },
+        error: null,
+      })
+    const result = await client.callTool({
+      name: 'plan_artifact_resolve',
+      arguments: {
+        projectId: 'prj_1',
+        artifactRef: 'art_abcdefgh',
+        version: 1,
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(resolve).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      'art_abcdefgh',
+      1
+    )
+    expect(textOf(result)).toContain('stored fallback')
+  })
+})

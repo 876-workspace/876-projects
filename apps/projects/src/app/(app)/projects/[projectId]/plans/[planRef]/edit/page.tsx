@@ -13,7 +13,7 @@ export default async function EditPlanPage({
   params: Promise<{ projectId: string; planRef: string }>
 }) {
   await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId, planRef } = await params
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
@@ -32,6 +32,7 @@ export default async function EditPlanPage({
       >
         <PlanData
           orgId={orgId}
+          userId={userId}
           projectId={projectId}
           planRef={planRef}
           canEdit

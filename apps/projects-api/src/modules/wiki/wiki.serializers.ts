@@ -13,6 +13,7 @@ export type WikiPageRow = {
   implementationPlanStatus: string | null
   implementationPlanSourceRef: string | null
   implementationPlanSummary: string | null
+  currentRevisionId: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -28,6 +29,9 @@ export type WikiRevisionRow = {
   pageId: string
   title: string
   body: string
+  contentFormat: string
+  contentJson: unknown
+  contentSchemaVersion: number | null
   authorUserId: string | null
   authorExecutionId: string | null
   createdAt: bigint | number
@@ -41,6 +45,10 @@ export type SerializedWikiPage = {
   slug: string
   title: string
   body: string
+  contentFormat: string
+  content: unknown
+  contentSchemaVersion: number | null
+  currentRevisionId: string | null
   parentPageId: string | null
   issueId: string | null
   implementationRunId: string | null
@@ -61,6 +69,9 @@ export type SerializedWikiRevision = {
   pageId: string
   title: string
   body: string
+  contentFormat: string
+  content: unknown
+  contentSchemaVersion: number | null
   authorUserId: string | null
   authorExecutionId: string | null
   createdAt: number
@@ -76,7 +87,13 @@ export function serializeWikiPageSummary(
   row: WikiPageRow
 ): Omit<
   SerializedWikiPage,
-  'body' | 'revisionCount' | 'authorUserId' | 'authorExecutionId'
+  | 'body'
+  | 'content'
+  | 'contentFormat'
+  | 'contentSchemaVersion'
+  | 'revisionCount'
+  | 'authorUserId'
+  | 'authorExecutionId'
 > {
   return {
     object: 'projects.wiki-page',
@@ -85,6 +102,7 @@ export function serializeWikiPageSummary(
     projectId: row.projectId,
     slug: row.slug,
     title: row.title,
+    currentRevisionId: row.currentRevisionId,
     parentPageId: row.parentPageId,
     issueId: row.issueId,
     implementationRunId: row.implementationRunId,
@@ -100,14 +118,18 @@ export function serializeWikiPage(
   row: WikiPageRow,
   body: string,
   revisionCount: number,
-  author: WikiRevisionRow | null = null
+  latest: WikiRevisionRow | null = null
 ): SerializedWikiPage {
   return {
     ...serializeWikiPageSummary(row),
     body,
+    contentFormat: latest?.contentFormat ?? 'markdown',
+    content: latest?.contentJson ?? null,
+    contentSchemaVersion: latest?.contentSchemaVersion ?? null,
+    currentRevisionId: row.currentRevisionId,
     revisionCount,
-    authorUserId: author?.authorUserId ?? null,
-    authorExecutionId: author?.authorExecutionId ?? null,
+    authorUserId: latest?.authorUserId ?? null,
+    authorExecutionId: latest?.authorExecutionId ?? null,
   }
 }
 
@@ -120,6 +142,9 @@ export function serializeWikiRevision(
     pageId: row.pageId,
     title: row.title,
     body: row.body,
+    contentFormat: row.contentFormat,
+    content: row.contentJson ?? null,
+    contentSchemaVersion: row.contentSchemaVersion,
     authorUserId: row.authorUserId,
     authorExecutionId: row.authorExecutionId,
     createdAt: fromDbUnixSeconds(row.createdAt),

@@ -51,13 +51,19 @@ export const updateDiscussionBodySchema = z
     message: 'At least one field must be provided',
   })
 
+const postContentFields = {
+  body: z.string().trim().min(1).max(20000).optional(),
+  contentFormat: z.enum(['markdown', 'richdoc']).optional(),
+  content: z.unknown().optional(),
+}
+
 export const createPostBodySchema = z.strictObject({
-  body: z.string().trim().min(1).max(20000),
+  ...postContentFields,
   authorUserId: z.string().trim().min(1).optional(),
 })
 
 export const updatePostBodySchema = z.strictObject({
-  body: z.string().trim().min(1).max(20000),
+  ...postContentFields,
   authorUserId: z.string().trim().min(1),
 })
 

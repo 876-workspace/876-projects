@@ -82,6 +82,10 @@ function serializePlan(
     title: latest?.title ?? page.title,
     summary: page.implementationPlanSummary,
     bodyMarkdown: options.includeBody ? (latest?.body ?? page.body) : null,
+    contentFormat:
+      (latest?.contentFormat ?? page.contentFormat) === 'richdoc'
+        ? 'richdoc'
+        : 'markdown',
     revisionCount: page.revisionCount,
     createdAt: page.createdAt,
     updatedAt: page.updatedAt,

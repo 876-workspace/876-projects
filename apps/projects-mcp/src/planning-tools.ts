@@ -8,8 +8,18 @@ import {
   plansQuerySchema,
   planSchema,
   planListSchema,
+  planExportFormatSchema,
+  planExportSchema,
   planningCapabilities,
   planRevisionListSchema,
+  planArtifactCreateSchema,
+  planArtifactDetailSchema,
+  planArtifactResolveSchema,
+  planArtifactSchema,
+  planArtifactUploadOpenSchema,
+  planArtifactUploadSessionSchema,
+  planArtifactVersionCreateSchema,
+  planArtifactVersionSchema,
 } from '@876/projects/contracts'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
@@ -35,12 +45,33 @@ const { authorUserId: _updateAuthorUserId, ...planMcpUpdateFields } =
   planUpdateSchema.shape
 void _createAuthorUserId
 void _updateAuthorUserId
+const { authorUserId: _artifactAuthorUserId, ...planMcpArtifactCreateFields } =
+  planArtifactCreateSchema.shape
+const {
+  authorUserId: _artifactVersionAuthorUserId,
+  ...planMcpArtifactVersionFields
+} = planArtifactVersionCreateSchema.shape
+void _artifactAuthorUserId
+void _artifactVersionAuthorUserId
+const planMcpArtifactCreateSchema = z.strictObject(planMcpArtifactCreateFields)
+const planMcpArtifactVersionCreateSchema = z.strictObject(
+  planMcpArtifactVersionFields
+)
 const planMcpCreateSchema = z.strictObject(planMcpCreateFields)
 const planMcpUpdateSchema = z
-  .strictObject(planMcpUpdateFields)
+  .strictObject({
+    ...planMcpUpdateFields,
+    expectedRevisionId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Current revision ID from plan_get (page.currentRevisionId); the write is rejected when stale.'
+      ),
+  })
   .refine(
     (value) =>
-      ['title', 'body', 'kind', 'status', 'summary'].some(
+      ['title', 'body', 'content', 'kind', 'status', 'summary'].some(
         (key) => key in value
       ),
     { message: 'Provide a plan change.' }
@@ -92,6 +123,17 @@ export function registerPlanningTools(
       outputSchema: z.object({
         supportedDocumentFormats: z.array(z.string()),
         supportedBlocks: z.array(z.string()),
+        exportFormats: z.array(z.string()),
+        exportAssetBudgets: z.object({
+          perAssetBytes: z.number(),
+          totalBytes: z.number(),
+          maxAssets: z.number(),
+        }),
+        artifactBounds: z.object({
+          maxSourceBytes: z.number(),
+          maxFallbackBytes: z.number(),
+          maxSummaryChars: z.number(),
+        }),
         interactiveHtml: z.boolean(),
         maxInteractiveArtifactBytes: z.number(),
         planUrlsSupported: z.boolean(),
@@ -189,10 +231,10 @@ export function registerPlanningTools(
     'plan_update',
     {
       description:
-        'Revise a generic Plan with human or AgentExecution authorship. No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
+        'Revise a generic Plan with human or AgentExecution authorship. Requires the current revision ID from plan_get; stale writes are rejected. Accepts Markdown bodies or RichDoc content (not both). No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
       inputSchema: item.extend({
         input: planMcpUpdateSchema.describe(
-          'Changed content or lifecycle fields and revision author.'
+          'Changed content or lifecycle fields, revision author, and the required concurrency token.'
         ),
       }),
       outputSchema: z.object({ plan: planSchema }),
@@ -289,27 +331,191 @@ export function registerPlanningTools(
   server.registerTool(
     'plan_export',
     {
-      description: 'Export one Plan as Markdown with its stable web URL.',
-      inputSchema: item,
-      outputSchema: z.object({
-        export: z.object({
-          object: z.literal('projects.plan-export'),
-          format: z.literal('markdown'),
-          title: z.string(),
-          body: z.string(),
-          webUrl: z.string(),
-        }),
+      description:
+        'Export one Plan as Markdown, semantic static HTML, or self-contained HTML with its stable web URL. HTML builds on the sanitized static renderer and never executes scripts; self-contained output embeds approved images within budget and discloses remote references.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        planRef: ref,
+        format: planExportFormatSchema
+          .optional()
+          .describe('Export profile; defaults to markdown.'),
+        revisionId: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(
+            'Exact revision ID to export; defaults to the current revision.'
+          ),
       }),
+      outputSchema: z.object({ export: planExportSchema }),
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
       const result = await client.plans.export(
         config.organizationId,
         args.projectId,
-        args.planRef
+        args.planRef,
+        {
+          ...(args.format ? { format: args.format } : {}),
+          ...(args.revisionId ? { revisionId: args.revisionId } : {}),
+        }
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(result.data.body, { export: result.data })
+    })
+  )
+  server.registerTool(
+    'plan_artifact_create',
+    {
+      description:
+        'Create an interactive-HTML artifact shell (title, description) for later versioned uploads. Versions are immutable; Plans pin exact versions.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        input: planMcpArtifactCreateSchema.describe(
+          'Artifact title, description, and AgentExecution author. Human authorship is never accepted from agents.'
+        ),
+      }),
+      outputSchema: z.object({ artifact: planArtifactSchema }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const result = await client.planArtifacts.create(
+        config.organizationId,
+        args.projectId,
+        args.input
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Artifact ${result.data.id} version ${result.data.currentVersion}.`,
+        { artifact: result.data }
+      )
+    })
+  )
+  server.registerTool(
+    'plan_artifact_upload',
+    {
+      description:
+        'Open a signed upload session for one HTML source file (text/html only, 1 MiB ceiling). PUT the bytes to the returned URL, then call plan_artifact_publish.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        artifactRef: z.string().trim().min(1).describe('Existing artifact ID.'),
+        input: planArtifactUploadOpenSchema.describe(
+          'Declared content type, byte size, and file name.'
+        ),
+      }),
+      outputSchema: z.object({ session: planArtifactUploadSessionSchema }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const result = await client.planArtifacts.openUpload(
+        config.organizationId,
+        args.projectId,
+        args.artifactRef,
+        args.input
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `PUT ${args.input.sizeBytes} bytes to the session URL, then publish.`,
+        { session: result.data }
+      )
+    })
+  )
+  server.registerTool(
+    'plan_artifact_publish',
+    {
+      description:
+        'Publish an uploaded HTML file as a new immutable artifact version with its static fallback and searchable summary. Source bytes are never indexed and never execute outside the sandbox.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        artifactRef: z.string().trim().min(1).describe('Existing artifact ID.'),
+        input: planMcpArtifactVersionCreateSchema.describe(
+          'Upload session, fallback, summary, AgentExecution author, and optional expected version. Human authorship is never accepted from agents.'
+        ),
+      }),
+      outputSchema: z.object({ version: planArtifactVersionSchema }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const result = await client.planArtifacts.publishVersion(
+        config.organizationId,
+        args.projectId,
+        args.artifactRef,
+        args.input
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Published artifact ${result.data.artifactId} version ${result.data.version}.`,
+        { version: result.data }
+      )
+    })
+  )
+  server.registerTool(
+    'plan_artifact_get',
+    {
+      description:
+        'Read one artifact with its immutable versions, pins, and fallbacks.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        artifactRef: z.string().trim().min(1).describe('Existing artifact ID.'),
+      }),
+      outputSchema: z.object({ artifact: planArtifactDetailSchema }),
+      annotations: read,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.planArtifacts.retrieve(
+        config.organizationId,
+        args.projectId,
+        args.artifactRef
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(result.data.artifact.title, {
+        artifact: result.data,
+      })
+    })
+  )
+  server.registerTool(
+    'plan_artifact_resolve',
+    {
+      description:
+        'Resolve one exact pinned artifact version for rendering. Revoked pins report unavailable with their stored fallback and are never repointed.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        artifactRef: z.string().trim().min(1).describe('Existing artifact ID.'),
+        version: z.number().int().min(1).describe('Exact version number.'),
+      }),
+      outputSchema: z.object({ resolution: planArtifactResolveSchema }),
+      annotations: read,
+    },
+    withToolErrorBoundary(async (args) => {
+      const result = await client.planArtifacts.resolve(
+        config.organizationId,
+        args.projectId,
+        args.artifactRef,
+        args.version
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        result.data.available
+          ? `Version ${result.data.version} available.`
+          : `Version ${result.data.version} unavailable; use the stored fallback.`,
+        { resolution: result.data }
+      )
     })
   )
 }
