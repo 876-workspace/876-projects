@@ -162,36 +162,43 @@ No separate local brief or report for that assignment is retained.
 - [ ] Pass the required PR CI checks and repeat fresh Codex/Claude work-intake
       validation against the current MCP tool contract.
 
-### Latest CI results on pushed follow-up head `6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`
+### Latest CI results on current PR head `25541835fad08b0ee4b6299f8b320e3fcfe3a0f0`
 
-The API container image, Chromium smoke, and widget-browser checks passed. The
-complete local Projects MCP suite (226 tests), typecheck, and lint also pass.
-The latest Plan form and API route suites pass (25 tests); Projects app
-typecheck, file-scoped ESLint, Prettier, and `pnpm check:rsc-boundaries` pass.
+This docs-only head follows the latest code-bearing commit
+`6a4e55ed3a74bd771577ce11bddf5e75b174a5f6`.
+The current GitHub run is `38009977417` (App structure), `38009977450`
+(Couriers image), `38009977457` (Billing API quality), `38009977468` (UI
+tests), `38009977481` (Billing image), and `38009977440` (API image). API image,
+Chromium smoke, and widget-browser passed; cross-browser nightly was skipped.
+Latest local focused suites pass: Projects MCP 226 tests, Projects API 32,
+Projects UI 40, and shared Projects contracts 9 (307 total). Projects
+MCP/API/app/shared package typechecks also pass. Focused lint, formatting, RSC
+boundary, and diff checks passed on the code-bearing head.
 Required PR CI remains red:
 
-- App structure: shared UI transpile sync passes; `apps/events` lacks the
-  `@876/crm-ui` Tailwind source declaration. The same `pnpm check:transpile`
-  failure occurs on `origin/main`; this branch does not touch `apps/events`.
-- UI component-tests: Console typecheck fails in unchanged
-  `issue-detail-data.tsx` (`events` prop mismatch) and `test-fixtures.ts`
-  (optional Wiki author ID mismatch). The same Console check failed at the
-  original PR head.
-- Billing API quality: `tsc` runs out of its 2 GB Node heap, as it did at the
-  original PR head.
-- Billing and Couriers API container images fail on unresolved `@876/*` package
-  exports in unchanged service code; these failures were also present at the
-  reviewed PR head. Earlier Cloudflare Worker failures are retired deployment
-  checks and are not treated as deployment signals.
+- App structure: shared UI transpile sync passes, then the Tailwind source check
+  reports missing `@source` for `@876/crm-ui` in `apps/events`. Re-ran
+  `pnpm check:transpile` on this branch and a clean worktree at current
+  `origin/main` (`a3c173d268015d8150bfcd59827662f8045b27c0`); both fail with the
+  same violation. `apps/events` has no branch diff.
+- UI component-tests: Console typecheck reports an `events` prop mismatch in
+  unchanged `issue-detail-data.tsx` and an optional Wiki author ID mismatch in
+  unchanged `test-fixtures.ts`.
+- Billing API quality: `tsc` exceeds the CI runner's 2 GB Node heap.
+- Billing and Couriers API container images fail to resolve `@876/*` package
+  exports from unchanged service code. This branch changes none of
+  `apps/billing-api`, `apps/couriers-api`, `packages/billing`, or `packages/core`.
 - Cross-browser nightly is skipped.
 
-The failed checks are confirmed base/environment problems rather than
-regressions from this follow-up. Projects app/API/MCP/shared package typechecks,
-focused suites, lint, formatting, and `git diff --check` passed locally. This
-does not satisfy the required green-CI completion criterion.
+These CI failures are on unchanged paths; the shared-transpile failure also
+reproduces on current `origin/main`. Projects app/API/MCP/shared package
+typechecks, focused suites, lint, formatting, and `git diff --check` pass
+locally. Required CI is still red, so this does not satisfy the green-CI
+completion criterion.
 
-The active Projects MCP tools mounted in this Codex session do not yet include
-`development_work_prepare`, so fresh Codex/Claude acceptance against that tool
+The active Projects MCP tools mounted in this Codex session do not include
+`development_work_prepare`, although the local server implements and tests its
+schema and registration. Fresh Codex/Claude acceptance against the mounted tool
 is pending a server refresh. Projects MCP and harness unavailability remain
 non-blocking for repository work.
 
