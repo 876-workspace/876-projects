@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
 vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
 vi.mock('../delivery/index.js', () => ({
-  listActiveWork: mocks.listActiveWork,
+  listActiveDeliveryScopes: mocks.listActiveWork,
   listExecutionReports: mocks.listExecutionReports,
 }))
 vi.mock('../work-structure/index.js', () => ({
@@ -122,6 +122,54 @@ function listResult(
   return { data: { items, hasMore: false, totalCount }, error: null }
 }
 
+function scope(
+  item: {
+    issue: { id: string; identifier: string; title: string }
+    project: typeof work.project
+  },
+  state = 'live'
+) {
+  return {
+    object: 'active-delivery-scope',
+    scope: {
+      kind: 'issue',
+      id: item.issue.id,
+      identifier: item.issue.identifier,
+      title: item.issue.title,
+    },
+    project: item.project,
+    deliveryState: 'active',
+    lifecycle: {
+      state,
+      reason: null,
+      startedAt: 100,
+      lastActivityAt: 200,
+      completedAt: null,
+      failedAt: null,
+      contested: false,
+    },
+    presence: {
+      state: state === 'live' ? 'live' : 'offline',
+      liveAgentCount: state === 'live' ? 1 : 0,
+      liveRunCount: state === 'live' ? 1 : 0,
+      lastActivityAt: 200,
+    },
+    progress: {
+      issueTotal: 1,
+      issueCompleted: 0,
+      issueActive: 1,
+      issueBlocked: 0,
+      percent: 0,
+    },
+    currentWork: [item],
+    currentWorkHasMore: false,
+    lastCompletedIssue: null,
+    nextIssue: null,
+    cycle: null,
+    latestActivityAt: 200,
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.listWorkflowStates.mockResolvedValue({
@@ -135,7 +183,7 @@ beforeEach(() => {
   })
   mocks.listIssues.mockResolvedValue(listResult([openIssue], 12))
   mocks.listProjects.mockResolvedValue(listResult([project], 1))
-  mocks.listActiveWork.mockResolvedValue(listResult([work]))
+  mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
   mocks.listExecutionReports.mockResolvedValue(listResult([]))
 })
 
@@ -163,7 +211,9 @@ describe('Home dashboard projection', () => {
         },
       })),
     }
-    mocks.listActiveWork.mockResolvedValue(listResult([work, staleWork]))
+    mocks.listActiveWork.mockResolvedValue(
+      listResult([scope(work), scope(staleWork, 'needs-attention')])
+    )
 
     const result = await retrieveHomeDashboard('org_1', {
       assigneeUserId: 'user_1',
@@ -179,17 +229,10 @@ describe('Home dashboard projection', () => {
       activeExecutions: 1,
       dueSoon: 1,
     })
-    expect(result.data?.liveNow).toEqual([
-      {
-        ...work,
-        orchestrator: null,
-        activeExecutions: work.activeExecutions.map((execution) => ({
-          ...execution,
-          modelProviderKey: null,
-        })),
-      },
-      staleWork,
-    ])
+    expect(result.data?.liveNow).toHaveLength(1)
+    expect(result.data?.liveNow[0]?.issue.id).toBe(work.issue.id)
+    expect(result.data?.liveScopes).toHaveLength(1)
+    expect(result.data?.summary.liveScopes).toBe(1)
     expect(result.data).not.toHaveProperty('attention')
     expect(JSON.stringify(result.data)).not.toContain('bodyMarkdown')
     expect(mocks.listIssues).toHaveBeenCalledTimes(2)
