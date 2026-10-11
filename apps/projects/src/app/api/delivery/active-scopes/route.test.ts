@@ -59,10 +59,16 @@ describe('GET /api/delivery/active-scopes', () => {
     })
     expect(mocks.scopes).toHaveBeenCalledWith(
       'org_session',
-      { limit: 25 },
+      { limit: 25, includeAttention: false, liveDelivery: true },
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(await response.json()).toMatchObject({ data })
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('cache-control')).toBe('private, no-cache')
+    const unchanged = await GET(
+      new Request('http://localhost/api/delivery/active-scopes?limit=25', {
+        headers: { 'if-none-match': response.headers.get('etag')! },
+      })
+    )
+    expect(unchanged.status).toBe(304)
   })
 })

@@ -96,6 +96,7 @@ describe('ActiveDeliveryScope diff', () => {
       currentStep: null,
       orchestrator: null,
       activeExecutions: [],
+      briefs: [],
       presence: {
         state: 'live' as const,
         lastActivityAt: 10,
