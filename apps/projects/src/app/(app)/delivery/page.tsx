@@ -23,9 +23,14 @@ export default async function DeliveryLandingPage() {
         title="Delivery"
         description="Active orchestration work and delivery reports."
         actions={
-          <ProjectsButton variant="secondary" href="/reports/delivery">
-            Delivery reports
-          </ProjectsButton>
+          <>
+            <ProjectsButton variant="secondary" href="/delivery/ai-catalog">
+              AI catalogue
+            </ProjectsButton>
+            <ProjectsButton variant="secondary" href="/reports/delivery">
+              Delivery reports
+            </ProjectsButton>
+          </>
         }
       />
 

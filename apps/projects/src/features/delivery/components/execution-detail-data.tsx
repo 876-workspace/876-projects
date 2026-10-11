@@ -6,6 +6,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { loadExecutionDetail } from '../lib/load-execution-detail'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import { ExecutionAttribution } from './execution-attribution'
+import { ExecutionRuntimeSnapshot } from './execution-runtime-snapshot'
 import { RunDevelopmentPanel } from './run-detail-panels'
 
 function timestamp(value: number | null) {
@@ -75,8 +76,11 @@ export async function ExecutionDetailData({
     'Gateway provider': attribution.route.gatewayProviderKey ?? 'Not recorded',
     Route: attribution.route.name ?? 'Not recorded',
     'Harness version': execution.harnessVersion ?? 'Not recorded',
+    'Controller harness': execution.controllerHarnessKey ?? 'None',
     'Raw model': execution.rawModelIdentifier ?? 'Not recorded',
+    'Canonical model': execution.canonicalModelKey ?? 'Not recorded',
     Reasoning:
+      execution.reasoningCanonical ??
       execution.reasoningEffort ??
       execution.rawReasoningEffort ??
       'Not recorded',
@@ -134,6 +138,12 @@ export async function ExecutionDetailData({
             </div>
           ))}
         </dl>
+      </section>
+      <section aria-label="Runtime configuration" className="min-w-0">
+        <SectionTitle>Runtime configuration</SectionTitle>
+        <ExecutionRuntimeSnapshot
+          configuration={execution.runtimeConfiguration}
+        />
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>Orchestration</SectionTitle>
