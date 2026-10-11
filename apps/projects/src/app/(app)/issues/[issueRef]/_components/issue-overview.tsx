@@ -131,6 +131,11 @@ export function IssueOverview({
           ) : null}
         </section>
       ) : null}
+      {issue.summary ? (
+        <p className="text-fg max-w-[78ch] text-[13px] leading-6">
+          {issue.summary}
+        </p>
+      ) : null}
       <details open className="group border-line min-w-0 border-b pb-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
           <h2 className="text-fg text-[13.5px] font-medium">Description</h2>

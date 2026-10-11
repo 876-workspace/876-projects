@@ -21,6 +21,14 @@ const fields = {
     .nullable()
     .optional()
     .describe('Outcome, scope and exit criteria in Markdown.'),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(280)
+    .nullable()
+    .optional()
+    .describe('Plain-language outcome summary, up to 280 characters.'),
   ownerUserId: z
     .string()
     .min(1)

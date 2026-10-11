@@ -1,6 +1,7 @@
 import {
   agentExecutionReportSchema,
   agentExecutionReportSummarySchema,
+  implementationRunPlanAdoptionSchema,
   agentExecutionSchema,
   type AgentExecution,
   type AgentExecutionReport,
@@ -135,6 +136,14 @@ export type ImplementationBriefRow = {
   title: string
   bodyMarkdown: string
   goal: string | null
+  predecessorBriefId: string | null
+  lineageKind: string | null
+  continuationReason: string | null
+  issuedAt: DbTime | null
+  closedAt: DbTime | null
+  authorExecutionId: string | null
+  authorUserId: string | null
+  _count?: { successors: number; executions: number }
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -178,6 +187,7 @@ export type AgentExecutionRow = {
   runId: string
   stepId: string | null
   briefId: string | null
+  briefContentHash?: string | null
   parentExecutionId: string | null
   harnessSessionId: string | null
   sourceRef: string | null
@@ -340,6 +350,15 @@ export type SerializedImplementationBrief = {
   title: string
   bodyMarkdown: string
   goal: string | null
+  predecessorBriefId: string | null
+  lineageKind: 'continuation' | 'follow-up' | 'replacement' | null
+  continuationReason: string | null
+  issuedAt: number | null
+  closedAt: number | null
+  authorExecutionId: string | null
+  authorUserId: string | null
+  successorCount: number
+  executionCount: number
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -347,6 +366,30 @@ export type SerializedImplementationBrief = {
   position: number
   createdAt: number
   updatedAt: number
+}
+
+export type RunPlanAdoptionRow = {
+  id: string
+  tenantId: string
+  runId: string
+  sequence: number
+  planPageId: string
+  planRevisionId: string
+  relation: string
+  reason: string | null
+  stepId: string | null
+  executionId: string | null
+  adoptedByUserId: string | null
+  adoptedByExecutionId: string | null
+  adoptedAt: DbTime
+}
+
+export function serializeRunPlanAdoption(row: RunPlanAdoptionRow) {
+  return implementationRunPlanAdoptionSchema.parse({
+    object: 'projects.implementation-run-plan-adoption',
+    ...row,
+    adoptedAt: fromDbUnixSeconds(row.adoptedAt),
+  })
 }
 
 export type SerializedImplementationDependency = {
@@ -523,6 +566,16 @@ export function serializeImplementationBrief(
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
     goal: row.goal ?? null,
+    predecessorBriefId: row.predecessorBriefId ?? null,
+    lineageKind:
+      (row.lineageKind as SerializedImplementationBrief['lineageKind']) ?? null,
+    continuationReason: row.continuationReason ?? null,
+    issuedAt: nullableFromDbUnixSeconds(row.issuedAt),
+    closedAt: nullableFromDbUnixSeconds(row.closedAt),
+    authorExecutionId: row.authorExecutionId ?? null,
+    authorUserId: row.authorUserId ?? null,
+    successorCount: row._count?.successors ?? 0,
+    executionCount: row._count?.executions ?? 0,
     status: row.status,
     scopePaths: [...row.scopePaths],
     forbiddenPaths: [...row.forbiddenPaths],

@@ -122,6 +122,35 @@ export const milestoneSummarySchema = z.object({
 })
 export type MilestoneSummary = z.infer<typeof milestoneSummarySchema>
 
+export const phaseIssueSummarySchema = z.object({
+  id: z.string(),
+  identifier: z.string(),
+  title: z.string(),
+  summary: z.string().max(280).nullable(),
+  status: z.string(),
+  stateName: z.string().nullable(),
+  stateCategory: z.string().nullable(),
+  typeName: z.string().nullable(),
+  assigneeUserId: z.string().nullable(),
+  priority: z.string(),
+  parentIssueId: z.string().nullable(),
+  subIssueCount: z.number().int().nonnegative(),
+})
+export type PhaseIssueSummary = z.infer<typeof phaseIssueSummarySchema>
+export const phaseWorkspaceSchema = z.strictObject({
+  object: z.literal('projects.phase-workspace'),
+  phase: milestoneDetailSchema,
+  summary: milestoneSummarySchema,
+  planning: milestonePlanningSchema,
+  issues: z.strictObject({
+    items: z.array(phaseIssueSummarySchema),
+    nextCursor: z.string().nullable(),
+    hasMore: z.boolean(),
+  }),
+  updatedAt: z.number(),
+})
+export type PhaseWorkspace = z.infer<typeof phaseWorkspaceSchema>
+
 export const milestoneCommentSchema = z.object({
   object: z.literal('projects.milestone-comment'),
   id: z.string(),

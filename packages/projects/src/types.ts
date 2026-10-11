@@ -220,6 +220,7 @@ export const milestoneSchema = z.object({
   projectId: z.string(),
   key: z.string(),
   name: z.string(),
+  summary: z.string().max(280).nullable().optional(),
   description: z.string().nullable(),
   status: z.string(),
   startDate: z.number().nullable(),
@@ -509,6 +510,7 @@ export const issueSchema = z.object({
   number: z.number(),
   identifier: z.string(),
   title: z.string(),
+  summary: z.string().max(280).nullable().optional(),
   description: z.string().nullable(),
   status: workflowStateKeySchema,
   typeKey: z.string(),
@@ -1108,6 +1110,7 @@ export interface AddProjectMemberInput {
 export interface ListIssuesQuery {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
+  milestoneId?: string
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
   assignee?: string
@@ -1125,6 +1128,7 @@ export interface ListIssuesQuery {
 export interface CreateIssueInput {
   projectId?: string
   title: string
+  summary?: string | null
   description?: string | null
   status?: WorkflowStateKey
   typeKey?: string
@@ -1148,6 +1152,7 @@ export interface CreateIssueInput {
 export interface UpdateIssueInput {
   projectId?: string
   title?: string
+  summary?: string | null
   description?: string | null
   status?: WorkflowStateKey
   typeKey?: string
@@ -1282,6 +1287,7 @@ export interface CreateMilestoneInput {
   projectId: string
   key: string
   name: string
+  summary?: string | null
   description?: string | null
   status?: 'open' | 'completed' | 'canceled'
   startDate?: number | null
@@ -1291,6 +1297,7 @@ export interface CreateMilestoneInput {
 
 export interface UpdateMilestoneInput {
   name?: string
+  summary?: string | null
   description?: string | null
   status?: 'open' | 'completed' | 'canceled'
   startDate?: number | null
@@ -3591,6 +3598,29 @@ export const implementationRunListSchema = createListSchema(
   implementationRunSchema
 )
 export type ImplementationRunList = z.infer<typeof implementationRunListSchema>
+
+export const implementationRunPlanAdoptionSchema = z.object({
+  object: z.literal('projects.implementation-run-plan-adoption'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  sequence: z.number().int(),
+  planPageId: z.string(),
+  planRevisionId: z.string(),
+  relation: z.enum(['initial', 'adopted']),
+  reason: z.string().nullable(),
+  stepId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  adoptedByUserId: z.string().nullable(),
+  adoptedByExecutionId: z.string().nullable(),
+  adoptedAt: z.number(),
+})
+export type ImplementationRunPlanAdoption = z.infer<
+  typeof implementationRunPlanAdoptionSchema
+>
+export const implementationRunPlanAdoptionListSchema = createListSchema(
+  implementationRunPlanAdoptionSchema
+)
 export type CreateImplementationRunInput = {
   title: string
   strategy?: z.infer<typeof runStrategySchema>
@@ -3618,6 +3648,9 @@ export type UpdateImplementationRunInput = {
   completedAt?: number | null
   planPageId?: string | null
   planRevisionId?: string | null
+  expectedCurrentRevisionId?: string | null
+  planAdoptionReason?: string | null
+  stepId?: string | null
   harnessSessionId?: string | null
   executionPattern?: z.infer<typeof executionPatternSchema> | null
   baseRevision?: string | null
@@ -3921,6 +3954,18 @@ export const implementationBriefSchema = z.object({
   title: z.string(),
   bodyMarkdown: z.string(),
   goal: z.string().nullable(),
+  predecessorBriefId: z.string().nullable().optional(),
+  lineageKind: z
+    .enum(['continuation', 'follow-up', 'replacement'])
+    .nullable()
+    .optional(),
+  continuationReason: z.string().nullable().optional(),
+  issuedAt: z.number().nullable().optional(),
+  closedAt: z.number().nullable().optional(),
+  authorExecutionId: z.string().nullable().optional(),
+  authorUserId: z.string().nullable().optional(),
+  successorCount: z.number().int().nonnegative().optional(),
+  executionCount: z.number().int().nonnegative().optional(),
   status: briefStatusSchema,
   scopePaths: z.array(z.string()),
   forbiddenPaths: z.array(z.string()),
@@ -3941,6 +3986,9 @@ export type CreateImplementationBriefInput = {
   title: string
   bodyMarkdown: string
   goal?: string | null
+  predecessorBriefId?: string | null
+  lineageKind?: 'continuation' | 'follow-up' | 'replacement' | null
+  continuationReason?: string | null
   stepId?: string | null
   status?: z.infer<typeof briefStatusSchema>
   scopePaths?: string[]
@@ -4043,6 +4091,7 @@ export const agentExecutionSchema = z.object({
   runId: z.string(),
   stepId: z.string().nullable(),
   briefId: z.string().nullable(),
+  briefContentHash: z.string().nullable().optional(),
   parentExecutionId: z.string().nullable(),
   harnessSessionId: z.string().nullable().default(null),
   sourceRef: z.string().nullable().default(null),

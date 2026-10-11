@@ -56,6 +56,7 @@ export const listIssuesQuerySchema = z
 export const createIssueBodySchema = z.strictObject({
   projectId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),
+  summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: issueStatusSchema.optional(),
   typeKey: z.string().trim().min(1).optional(),
@@ -86,6 +87,7 @@ export const updateIssueBodySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(300).optional(),
+    summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),
     status: issueStatusSchema.optional(),
     typeKey: z.string().trim().min(1).optional(),

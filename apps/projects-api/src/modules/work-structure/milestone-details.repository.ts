@@ -18,6 +18,55 @@ export async function milestoneProgress(tenantId: string, milestoneId: string) {
   return { total, completed }
 }
 
+export async function listMilestoneWorkspaceIssues(
+  tenantId: string,
+  milestoneId: string,
+  options: { limit: number; startingAfter?: string }
+) {
+  const where = { tenantId, milestoneId, deletedAt: null }
+  const rows = await prisma.issue.findMany({
+    where,
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    take: options.limit + 1,
+    ...(options.startingAfter
+      ? { cursor: { id: options.startingAfter }, skip: 1 }
+      : {}),
+    select: {
+      id: true,
+      identifier: true,
+      title: true,
+      summary: true,
+      status: true,
+      priority: true,
+      assigneeUserId: true,
+      parentIssueId: true,
+      workflowState: { select: { name: true, category: true } },
+      workItemType: { select: { name: true } },
+      _count: { select: { children: true } },
+    },
+  })
+  const hasMore = rows.length > options.limit
+  const items = (hasMore ? rows.slice(0, options.limit) : rows).map((row) => ({
+    id: row.id,
+    identifier: row.identifier,
+    title: row.title,
+    summary: row.summary,
+    status: row.status,
+    stateName: row.workflowState?.name ?? null,
+    stateCategory: row.workflowState?.category ?? null,
+    typeName: row.workItemType?.name ?? null,
+    assigneeUserId: row.assigneeUserId,
+    priority: row.priority,
+    parentIssueId: row.parentIssueId,
+    subIssueCount: row._count.children,
+  }))
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+  }
+}
+
 export async function listMilestoneComments(
   tenantId: string,
   milestoneId: string

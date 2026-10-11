@@ -23,6 +23,7 @@ const phaseSpecSchema = z.discriminatedUnion('mode', [
     key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().max(10000).optional(),
+    summary: z.string().trim().min(1).max(280).nullable().optional(),
     startDate: z.number().int().nonnegative().optional(),
     targetDate: z.number().int().nonnegative().optional(),
     ownerUserId: z.string().trim().min(1).optional(),
@@ -511,6 +512,9 @@ export function registerDevelopmentWorkTools(
               name: requestedPhase.name,
               ...(requestedPhase.description !== undefined
                 ? { description: requestedPhase.description }
+                : {}),
+              ...(requestedPhase.summary !== undefined
+                ? { summary: requestedPhase.summary }
                 : {}),
               ...(requestedPhase.startDate !== undefined
                 ? { startDate: requestedPhase.startDate }

@@ -29,23 +29,26 @@ export async function PhaseDetailData({
   canEdit: boolean
   canCreate: boolean
 }) {
-  const phaseResult = await projects.milestones.retrieve(orgId, phaseId)
+  const workspaceResult = await projects.milestones.workspace.retrieve(
+    orgId,
+    phaseId,
+    { limit: 100 }
+  )
 
-  if (phaseResult.error?.code === 'projects/milestone-not-found') notFound()
-  if (phaseResult.error || !phaseResult.data)
+  if (workspaceResult.error?.code === 'projects/milestone-not-found') notFound()
+  if (workspaceResult.error || !workspaceResult.data)
     return (
       <ProjectsNotice
         title="The phase could not be loaded"
         description={
-          phaseResult.error?.message ?? 'The phase could not be loaded.'
+          workspaceResult.error?.message ?? 'The phase could not be loaded.'
         }
       />
     )
 
-  const phase = phaseResult.data
+  const { phase, summary, planning } = workspaceResult.data
   const [
     projectResult,
-    summary,
     comments,
     events,
     fields,
@@ -55,7 +58,6 @@ export async function PhaseDetailData({
     commentVisibility,
   ] = await Promise.all([
     projects.projects.retrieve(orgId, phase.projectId),
-    projects.milestones.summary.retrieve(orgId, phase.id),
     projects.milestones.comments.list(orgId, phase.id),
     projects.milestones.events.list(orgId, phase.id),
     projects.milestones.customFields.list(orgId),
@@ -69,7 +71,6 @@ export async function PhaseDetailData({
 
   const enrichmentError =
     projectResult.error ??
-    summary.error ??
     comments.error ??
     events.error ??
     fields.error ??
@@ -91,7 +92,9 @@ export async function PhaseDetailData({
         phase={phase}
         projectName={project?.name ?? phase.projectId}
         projectKey={project?.key ?? 'PROJECT'}
-        summary={summary.data ?? null}
+        summary={summary}
+        issues={workspaceResult.data.issues.items}
+        planning={planning}
         events={events.data?.data ?? []}
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}

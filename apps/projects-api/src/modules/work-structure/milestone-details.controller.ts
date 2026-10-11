@@ -17,7 +17,9 @@ import {
   updateMilestoneWithActorBodySchema,
 } from './milestone-details.schemas.js'
 import * as service from './milestone-details.service.js'
+import * as workspaceService from './milestone-workspace.service.js'
 import { organizationParamsSchema } from './work-structure.schemas.js'
+import { milestoneWorkspaceQuerySchema } from './work-structure.schemas.js'
 
 export async function createMilestone(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
@@ -45,7 +47,22 @@ export async function updateMilestone(req: Request, res: Response) {
 
 export async function retrieveSummary(req: Request, res: Response) {
   const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
-  return sendProjectsResult(res, await service.milestoneSummary(organizationId, id))
+  return sendProjectsResult(
+    res,
+    await service.milestoneSummary(organizationId, id)
+  )
+}
+
+export async function retrieveWorkspace(req: Request, res: Response) {
+  const { organizationId, id } = milestoneDetailParamsSchema.parse(req.params)
+  const query = milestoneWorkspaceQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await workspaceService.retrieve(organizationId, id, {
+      limit: query.limit,
+      startingAfter: query.starting_after,
+    })
+  )
 }
 
 export async function listComments(req: Request, res: Response) {
@@ -127,7 +144,9 @@ export async function createCustomField(req: Request, res: Response) {
 }
 
 export async function updateCustomField(req: Request, res: Response) {
-  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(req.params)
+  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(
+    req.params
+  )
   return sendProjectsResult(
     res,
     await service.updateCustomField(
@@ -139,7 +158,9 @@ export async function updateCustomField(req: Request, res: Response) {
 }
 
 export async function removeCustomField(req: Request, res: Response) {
-  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(req.params)
+  const { organizationId, fieldId } = milestoneFieldParamsSchema.parse(
+    req.params
+  )
   return sendProjectsResult(
     res,
     await service.deleteCustomField(organizationId, fieldId)
@@ -182,11 +203,10 @@ export async function cloneMilestone(req: Request, res: Response) {
 }
 
 export async function setCommentVisibility(req: Request, res: Response) {
-  const { organizationId, id, commentId } =
-    milestoneCommentParamsSchema.parse(req.params)
-  const { clientVisible } = milestoneCommentVisibilityBodySchema.parse(
-    req.body
+  const { organizationId, id, commentId } = milestoneCommentParamsSchema.parse(
+    req.params
   )
+  const { clientVisible } = milestoneCommentVisibilityBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
     await service.setMilestoneCommentVisibility(

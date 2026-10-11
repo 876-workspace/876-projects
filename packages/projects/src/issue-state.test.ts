@@ -7,7 +7,11 @@ import {
   isIssueTerminal,
 } from './issue-state'
 
-function issue(overrides: Partial<Issue>): Issue {
+function issue(
+  overrides: Omit<Partial<Issue>, 'state'> & {
+    state?: Pick<NonNullable<Issue['state']>, 'category'> | null
+  }
+): Issue {
   return {
     status: 'todo',
     ...overrides,

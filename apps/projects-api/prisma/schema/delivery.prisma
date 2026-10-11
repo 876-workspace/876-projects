@@ -78,6 +78,7 @@ model ImplementationRun {
   project      Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   harnessSession HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   steps        ImplementationStep[]
+  planAdoptions ImplementationRunPlanAdoption[]
   briefs       ImplementationBrief[]
   dependencies ImplementationDependency[]
   decisions    ImplementationDecision[]
@@ -262,6 +263,11 @@ model ImplementationBrief {
   position              Int      @default(0)
   authorExecutionId     String?  @map("author_execution_id")  // orchestrator execution that wrote this brief
   authorUserId          String?  @map("author_user_id")       // human author when origin is manual
+  predecessorBriefId    String?  @map("predecessor_brief_id")
+  lineageKind           String?  @map("lineage_kind")
+  continuationReason    String?  @map("continuation_reason")
+  issuedAt              BigInt?  @map("issued_at")
+  closedAt              BigInt?  @map("closed_at")
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
@@ -269,12 +275,15 @@ model ImplementationBrief {
   run             ImplementationRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
   step            ImplementationStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
   authorExecution AgentExecution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+  predecessor     ImplementationBrief? @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
+  successors      ImplementationBrief[] @relation("BriefLineage")
   executions      AgentExecution[]
   checks          VerificationCheck[]
 
   @@unique([runId, key])
   @@index([tenantId, runId])
   @@index([tenantId, authorExecutionId])
+  @@index([tenantId, predecessorBriefId])
   @@map("projects_implementation_briefs")
 }
 
@@ -328,6 +337,7 @@ model AgentExecution {
   runId                 String  @map("run_id")
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
+  briefContentHash      String? @map("brief_content_hash")
   parentExecutionId     String? @map("parent_execution_id")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
@@ -396,6 +406,52 @@ model AgentExecution {
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
   @@map("projects_agent_executions")
+}
+
+model ImplementationRunPlanAdoption {
+  id                   String @id
+  tenantId             String @map("tenant_id")
+  runId                String @map("run_id")
+  sequence              Int
+  planPageId            String @map("plan_page_id")
+  planRevisionId        String @map("plan_revision_id")
+  relation              String
+  reason                String?
+  stepId                String? @map("step_id")
+  executionId           String? @map("execution_id")
+  adoptedByUserId       String? @map("adopted_by_user_id")
+  adoptedByExecutionId  String? @map("adopted_by_execution_id")
+  adoptedAt             BigInt @map("adopted_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run    ImplementationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")
+  @@index([tenantId, runId, sequence], map: "projects_run_plan_adoptions_tenant_run_sequence_idx")
+  @@map("projects_implementation_run_plan_adoptions")
+}
+
+model PhaseReconciliationMapping {
+  id                String   @id
+  tenantId          String   @map("tenant_id")
+  legacyMilestoneId String   @map("legacy_milestone_id")
+  batchId           String   @map("batch_id")
+  classification    String
+  destinationKind   String?  @map("destination_kind")
+  destinationIds    Json?    @map("destination_ids")
+  movedIssueIds     Json?    @map("moved_issue_ids")
+  status            String   @default("proposed")
+  reviewedByUserId  String?  @map("reviewed_by_user_id")
+  appliedAt         BigInt?  @map("applied_at")
+  auditNote         String?  @map("audit_note")
+  createdAt         BigInt   @map("created_at")
+  updatedAt         BigInt   @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, legacyMilestoneId], map: "projects_phase_reconciliation_tenant_legacy_key")
+  @@index([tenantId, batchId, status], map: "projects_phase_reconciliation_tenant_batch_status_idx")
+  @@map("projects_phase_reconciliation_mappings")
 }
 
 // Token/latency/cost usage reported for one execution. All fields nullable:

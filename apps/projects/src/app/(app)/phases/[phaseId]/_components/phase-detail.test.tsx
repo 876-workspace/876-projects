@@ -1,6 +1,8 @@
 import type {
   MilestoneDetail,
   MilestoneEvent,
+  MilestonePlanning,
+  PhaseIssueSummary,
   MilestoneSummary,
 } from '@876/projects/contracts'
 import { render, screen } from '@testing-library/react'
@@ -46,6 +48,15 @@ const events: MilestoneEvent[] = [
     createdAt: 1728604800,
   },
 ]
+const issues: PhaseIssueSummary[] = []
+const planning: MilestonePlanning = {
+  object: 'projects.milestone-planning',
+  milestoneId: 'phase-1',
+  sections: [],
+  exitCriteria: [],
+  dependencies: [],
+  hasMore: { sections: false, exitCriteria: false, dependencies: false },
+}
 
 describe('PhaseDetailView', () => {
   it('renders the title, key breadcrumb and description', () => {
@@ -55,6 +66,8 @@ describe('PhaseDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
+        issues={issues}
+        planning={planning}
         events={events}
         fields={[]}
         fieldValues={[]}
@@ -76,6 +89,8 @@ describe('PhaseDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
+        issues={issues}
+        planning={planning}
         events={events}
         fields={[]}
         fieldValues={[]}
@@ -83,7 +98,7 @@ describe('PhaseDetailView', () => {
       />
     )
 
-    expect(screen.getByText('1 of 4 work items completed')).toBeInTheDocument()
+    expect(screen.getByText('1 of 4 issues complete')).toBeInTheDocument()
     const bar = screen.getByRole('progressbar', { name: 'Phase progress' })
     expect(bar).toHaveAttribute('aria-valuenow', '25')
   })
@@ -95,6 +110,8 @@ describe('PhaseDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
+        issues={issues}
+        planning={planning}
         events={events}
         fields={[]}
         fieldValues={[]}
@@ -114,6 +131,8 @@ describe('PhaseDetailView', () => {
         projectName="Acme"
         projectKey="ACME"
         summary={null}
+        issues={issues}
+        planning={planning}
         events={[]}
         fields={[]}
         fieldValues={[]}

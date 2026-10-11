@@ -384,6 +384,9 @@ export const updateRunBodySchema = z
     completedAt: z.number().int().nullable().optional(),
     planPageId: z.string().trim().min(1).max(200).nullable().optional(),
     planRevisionId: z.string().trim().min(1).max(200).nullable().optional(),
+    expectedCurrentRevisionId: z.string().trim().min(1).nullable().optional(),
+    planAdoptionReason: z.string().trim().max(1000).nullable().optional(),
+    stepId: z.string().trim().min(1).nullable().optional(),
     harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
     executionPattern: executionPatternSchema.nullable().optional(),
     baseRevision: z.string().trim().min(1).max(300).nullable().optional(),
@@ -391,6 +394,15 @@ export const updateRunBodySchema = z
     completionSummary: z.string().max(5000).nullable().optional(),
     ...agentExecutionIdField,
   })
+  .refine(
+    (body) =>
+      body.planRevisionId === undefined ||
+      body.expectedCurrentRevisionId !== undefined,
+    {
+      message:
+        'expectedCurrentRevisionId is required when adopting a plan revision.',
+    }
+  )
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one run field must be provided.',
   })
@@ -525,6 +537,12 @@ export const createBriefBodySchema = z.strictObject({
   title: requiredText(300),
   bodyMarkdown: z.string().trim().min(1).max(100000),
   goal: z.string().trim().min(1).max(500).nullable().optional(),
+  predecessorBriefId: z.string().trim().min(1).nullable().optional(),
+  lineageKind: z
+    .enum(['continuation', 'follow-up', 'replacement'])
+    .nullable()
+    .optional(),
+  continuationReason: z.string().trim().max(1000).nullable().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   status: briefStatusSchema.optional(),
   scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),

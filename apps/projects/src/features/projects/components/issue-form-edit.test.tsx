@@ -290,6 +290,7 @@ describe('EditIssueForm', () => {
     await waitFor(() =>
       expect(mocks.updateIssue).toHaveBeenCalledWith('CONSOLE-2', {
         title: 'Verify the release candidate',
+        summary: null,
         projectId: project.id,
         description: 'Check the production build.',
         typeKey: workItemType.key,

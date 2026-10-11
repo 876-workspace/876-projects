@@ -31,6 +31,10 @@ export const organizationParamsSchema = z.strictObject({
 export const resourceParamsSchema = organizationParamsSchema.extend({
   id: z.string().trim().min(1),
 })
+export const milestoneWorkspaceQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  starting_after: z.string().trim().min(1).optional(),
+})
 export const issueParamsSchema = organizationParamsSchema.extend({
   issueRef: z.string().trim().min(1),
 })
@@ -91,6 +95,7 @@ export const createMilestoneBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
+  summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: milestoneStatusSchema.optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),

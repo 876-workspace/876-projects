@@ -43,6 +43,7 @@ export type CreateIssueParams = {
   number: number
   identifier: string
   title: string
+  summary?: string | null
   description?: string | null
   status: string
   workflowStateId?: string | null
@@ -82,6 +83,7 @@ export type CreateEventParams = {
 export type UpdateIssueParams = {
   projectId?: string
   title?: string
+  summary?: string | null
   description?: string | null
   status?: string
   workflowStateId?: string | null

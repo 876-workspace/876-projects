@@ -98,6 +98,11 @@ export function createWorkStructureRouter(): Router {
     milestoneDetails.retrieveSummary
   )
   router.get(
+    '/milestones/:id/workspace',
+    requireInternalKey,
+    milestoneDetails.retrieveWorkspace
+  )
+  router.get(
     '/milestones/:id/planning',
     requireInternalKey,
     milestonePlanning.retrievePlanning

@@ -57,6 +57,7 @@ import {
   serializeAcceptanceCriterion,
   serializeDeliveryModuleState,
   serializeImplementationRun,
+  serializeRunPlanAdoption,
   serializeProjectRepository,
   serializeRepository,
   type ImplementationRunRow,
@@ -468,6 +469,21 @@ export async function retrieveRun(
   return { data: serializeImplementationRun(run.data), error: null }
 }
 
+export async function listRunPlanAdoptions(
+  organizationId: string,
+  runId: string
+) {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  const rows = await repository.listRunPlanAdoptions(
+    resolved.data.id,
+    run.data.id
+  )
+  return { data: rows.map(serializeRunPlanAdoption), error: null }
+}
+
 export async function updateRun(
   organizationId: string,
   runId: string,
@@ -514,6 +530,14 @@ export async function updateRun(
     )
     if (pinError !== null) return { data: null, error: pinError }
   }
+  if (body.stepId) {
+    const step = await repository.retrieveStep(resolved.data.id, body.stepId)
+    if (!step || step.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/implementation-step-not-found'),
+      }
+  }
   const row = await repository.updateRun(
     resolved.data.id,
     run.data.id,
@@ -537,6 +561,14 @@ export async function updateRun(
       ...(body.planRevisionId !== undefined
         ? { planRevisionId: body.planRevisionId }
         : {}),
+      ...(body.planRevisionId !== undefined
+        ? {
+            expectedCurrentRevisionId: body.expectedCurrentRevisionId,
+            planAdoptionReason: body.planAdoptionReason ?? null,
+            stepId: body.stepId ?? null,
+            executionId: body.agentExecutionId ?? null,
+          }
+        : {}),
       ...(body.harnessSessionId !== undefined
         ? { harnessSessionId: body.harnessSessionId }
         : {}),
@@ -553,8 +585,20 @@ export async function updateRun(
       updatedAt: now(),
     }
   )
-  if (!row)
+  if (!row) {
+    if (body.planRevisionId !== undefined) {
+      const current = await repository.retrieveRun(
+        resolved.data.id,
+        run.data.id
+      )
+      if (current?.planRevisionId !== body.expectedCurrentRevisionId)
+        return {
+          data: null,
+          error: getError('projects/implementation-run-plan-revision-conflict'),
+        }
+    }
     return { data: null, error: getError('projects/invalid-run-transition') }
+  }
   if (body.status !== undefined && body.status !== run.data.status)
     await emitDeliveryEvent(resolved.data.id, {
       projectId: run.data.projectId,

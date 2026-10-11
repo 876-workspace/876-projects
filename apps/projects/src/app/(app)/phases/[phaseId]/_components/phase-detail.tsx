@@ -5,6 +5,8 @@ import type {
   MilestoneDetail,
   MilestoneEvent,
   MilestoneSummary,
+  MilestonePlanning,
+  PhaseIssueSummary,
 } from '@876/projects/contracts'
 import { formatDate } from '@876/projects-ui/format-date'
 import type { ReactNode } from 'react'
@@ -32,6 +34,8 @@ export function PhaseDetailView({
   projectName,
   projectKey,
   summary,
+  issues,
+  planning,
   events,
   fields,
   fieldValues,
@@ -45,6 +49,8 @@ export function PhaseDetailView({
   projectName: string
   projectKey: string
   summary: MilestoneSummary | null
+  issues: readonly PhaseIssueSummary[]
+  planning: MilestonePlanning | null
   events: readonly MilestoneEvent[]
   fields: readonly MilestoneCustomField[]
   fieldValues: readonly MilestoneCustomFieldValue[]
@@ -74,6 +80,11 @@ export function PhaseDetailView({
         <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 flex-[1_1_24rem]">
             <h1 className="projects-page-title">{phase.name}</h1>
+            {phase.summary ? (
+              <p className="text-fg mt-1.5 max-w-3xl text-[13px] leading-6">
+                {phase.summary}
+              </p>
+            ) : null}
             {phase.description ? (
               <p className="projects-page-description mt-1.5 max-w-3xl">
                 {phase.description}
@@ -114,7 +125,7 @@ export function PhaseDetailView({
             <div className="flex items-center justify-between gap-4 text-[12.5px]">
               <span className="text-fg-muted">
                 {summary
-                  ? `${summary.completedIssueCount} of ${summary.issueCount} work items completed`
+                  ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete`
                   : 'Progress unavailable'}
               </span>
               <span className="text-fg font-medium tabular-nums">
@@ -135,6 +146,94 @@ export function PhaseDetailView({
               />
             </div>
           </section>
+
+          <section
+            aria-labelledby="phase-issues"
+            className="border-line border-b pb-5"
+          >
+            <h2
+              id="phase-issues"
+              className="text-fg mb-2 text-[13.5px] font-medium"
+            >
+              Issues ({summary?.issueCount ?? issues.length})
+            </h2>
+            {issues.length === 0 ? (
+              <p className="text-fg-muted text-[12.5px]">
+                No issues are assigned to this phase yet.
+              </p>
+            ) : (
+              <ul className="divide-line border-line divide-y border-y">
+                {issues.map((issue) => (
+                  <li key={issue.id} className="py-2.5">
+                    <Link
+                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                      className="text-fg text-[12.5px] font-medium hover:underline"
+                    >
+                      <span className="text-fg-muted mr-2 font-mono text-[11px]">
+                        {issue.identifier}
+                      </span>
+                      {issue.title}
+                    </Link>
+                    {issue.summary ? (
+                      <p className="text-fg-muted mt-1 text-[12px]">
+                        {issue.summary}
+                      </p>
+                    ) : null}
+                    <p className="text-fg-muted mt-1 text-[11.5px]">
+                      {issue.typeName ? `${issue.typeName} · ` : ''}
+                      {issue.stateName ?? issue.status}
+                      {issue.assigneeUserId
+                        ? ` · ${ownerLabels[issue.assigneeUserId] ?? issue.assigneeUserId}`
+                        : ''}
+                      {issue.subIssueCount > 0
+                        ? ` · ${issue.subIssueCount} child issues`
+                        : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {planning &&
+          (planning.sections.length > 0 || planning.exitCriteria.length > 0) ? (
+            <section
+              aria-label="Outcome and exit criteria"
+              className="border-line border-b pb-5"
+            >
+              <h2 className="text-fg mb-2 text-[13.5px] font-medium">
+                Outcome and exit criteria
+              </h2>
+              {planning.sections.map((section) => (
+                <details
+                  key={section.id}
+                  className="border-line border-t py-2.5"
+                >
+                  <summary className="text-fg cursor-pointer text-[12.5px] font-medium">
+                    {section.title}
+                  </summary>
+                  <p className="text-fg-muted mt-2 text-[12px] whitespace-pre-wrap">
+                    {section.bodyMarkdown}
+                  </p>
+                </details>
+              ))}
+              {planning.exitCriteria.length > 0 ? (
+                <ul className="mt-2 space-y-2">
+                  {planning.exitCriteria.map((criterion) => (
+                    <li key={criterion.id} className="text-fg text-[12px]">
+                      <span className="text-fg-muted mr-2">
+                        {criterion.status === 'passed' ? '✓' : '○'}
+                      </span>
+                      {criterion.description}
+                      <span className="text-fg-muted ml-2">
+                        {criterion.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
 
           {fieldValues.length > 0 ? (
             <section
