@@ -6,10 +6,16 @@ import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+import { StatusChip } from '@/design-system/data/status-dot'
 import { PlanForm } from './plan-form'
 import { PlanActions } from './plan-actions'
 import { RichDocView } from './richdoc-view'
-import { mapMentionMembers } from '../mappers'
+import { mapMentionMembers, planKindLabel } from '../mappers'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -22,12 +28,6 @@ function targetHref(link: DocumentLink) {
   if (link.targetType === 'run') return `/delivery/runs/${id}`
   if (link.targetType === 'capture') return '/inbox?status=promoted'
   return null
-}
-
-/** Human-readable Plan kind. The `phase-plan` value is one kind. */
-export function planKindLabel(kind: string): string {
-  if (kind === 'phase-plan') return 'Phase Plan'
-  return kind
 }
 
 /**
@@ -88,51 +88,78 @@ export async function PlansData({
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
   return (
     <div>
-      {result.data.data.length === 0 ? (
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
-          No plans
-        </p>
-      ) : (
-        <ul className="divide-line divide-y">
-          {result.data.data.map((plan) => (
-            <li
+      <ProjectsTable
+        caption="Plans"
+        columns={[
+          { key: 'title', header: 'Plan' },
+          { key: 'status', header: 'Status' },
+          { key: 'kind', header: 'Kind' },
+          { key: 'revision', header: 'Revision', className: 'text-right' },
+          { key: 'updated', header: 'Updated' },
+        ]}
+      >
+        {result.data.data.length === 0 ? (
+          <ProjectsTableEmpty
+            colSpan={5}
+            title="No plans match this view"
+            description="Adjust the filters or create a plan for this project."
+          />
+        ) : (
+          result.data.data.map((plan) => (
+            <ProjectsTableRow
               key={plan.id}
-              className="flex flex-wrap items-start justify-between gap-3 py-4"
+              href={`${base}/${encodeURIComponent(plan.id)}`}
             >
-              <div className="min-w-0">
+              <td>
                 <Link
                   href={`${base}/${encodeURIComponent(plan.id)}`}
-                  className={`${linkClass} text-fg font-medium no-underline hover:underline`}
+                  className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
                 >
                   {plan.title}
                 </Link>
                 {plan.summary ? (
-                  <p className="text-fg-muted mt-1 max-w-2xl text-[12.5px]">
+                  <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
                     {plan.summary}
                   </p>
                 ) : null}
-                <p className="text-fg-muted mt-1 text-[11.5px]">
-                  {planKindLabel(plan.kind)} ·{' '}
-                  {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
-                    timeZone: 'UTC',
-                  })}
-                </p>
-              </div>
-              <span className="text-fg-muted text-[12.5px] capitalize">
-                {plan.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {result.data.has_more ? (
-        <Link
-          className={`${linkClass} inline-block py-4 text-[12.5px]`}
-          href={plansListHref(base, query, result.data.data.at(-1)!.id)}
-        >
-          Next plans
-        </Link>
-      ) : null}
+              </td>
+              <td>
+                <StatusChip
+                  tone={
+                    plan.status === 'completed'
+                      ? 'positive'
+                      : plan.status === 'active'
+                        ? 'info'
+                        : 'neutral'
+                  }
+                >
+                  {plan.status}
+                </StatusChip>
+              </td>
+              <td>{planKindLabel(plan.kind)}</td>
+              <td className="projects-numeric text-right">
+                {plan.currentRevision}
+              </td>
+              <td className="projects-numeric">
+                {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
+                  timeZone: 'UTC',
+                })}
+              </td>
+            </ProjectsTableRow>
+          ))
+        )}
+      </ProjectsTable>
+      <div className="projects-table-card-footer">
+        <span>{result.data.data.length} plans on this page</span>
+        {result.data.has_more ? (
+          <Link
+            className={`${linkClass} inline-block py-4 text-[12.5px]`}
+            href={plansListHref(base, query, result.data.data.at(-1)!.id)}
+          >
+            Next plans
+          </Link>
+        ) : null}
+      </div>
     </div>
   )
 }
