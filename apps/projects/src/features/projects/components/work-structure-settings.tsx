@@ -214,7 +214,7 @@ export function WorkStructureSettings(props: Props) {
       <SettingsError error={error} />
       <form
         onSubmit={onSubmit}
-        className="border-line flex max-w-2xl flex-col gap-3 rounded-[14px] border p-4"
+        className="flex max-w-2xl min-w-0 flex-col gap-3"
       >
         <h2 className="text-fg text-[13px] font-medium">
           Add {title.toLowerCase().replace(/s$/, '')}

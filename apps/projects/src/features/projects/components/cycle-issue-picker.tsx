@@ -6,7 +6,6 @@ import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 export function CycleIssuePicker({
@@ -36,8 +35,10 @@ export function CycleIssuePicker({
   }
 
   return (
-    <ProjectsCard>
-      <div className="flex flex-col gap-3">
+    <section
+      aria-label="Add work items"
+      className="border-line flex flex-col gap-3 border-t pt-6"
+    >
       <h2 className="text-fg text-[13.5px] font-medium">Add work items</h2>
       <div className="flex flex-wrap gap-2">
         <ProjectsNativeSelect
@@ -53,14 +54,10 @@ export function CycleIssuePicker({
             </option>
           ))}
         </ProjectsNativeSelect>
-        <ProjectsButton
-          onClick={addSelected}
-          disabled={!selected || pending}
-        >
+        <ProjectsButton onClick={addSelected} disabled={!selected || pending}>
           Add
         </ProjectsButton>
       </div>
-      </div>
-    </ProjectsCard>
+    </section>
   )
 }

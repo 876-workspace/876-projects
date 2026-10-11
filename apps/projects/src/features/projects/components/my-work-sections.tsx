@@ -36,7 +36,7 @@ export function MyWorkSectionSkeleton() {
 
 /** A short statement of what is missing — no paragraph to read. */
 function EmptySection({ title }: { title: string }) {
-  return <p className="text-fg-muted text-[12.5px]">{title}</p>
+  return <p className="text-fg-muted text-small py-6">{title}</p>
 }
 
 function SectionError({ error }: { error: { message: string } }) {

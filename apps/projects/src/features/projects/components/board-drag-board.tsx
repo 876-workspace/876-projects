@@ -171,7 +171,7 @@ export function BoardDragBoard({
           assigneeLabels={userLabels}
         />
       </div>
-      <div className="projects-no-scrollbar -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
+      <div className="projects-no-scrollbar relative -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
         {columns.map(({ state, issues: columnIssues }) => (
           <div
             key={state.key}
@@ -206,21 +206,21 @@ export function BoardDragBoard({
                       event.dataTransfer.setData('text/plain', issue.id)
                       event.dataTransfer.effectAllowed = 'move'
                     }}
-                    className="border-line bg-surface flex flex-col gap-1.5 rounded-[14px] border p-2.5"
+                    className="border-line bg-surface rounded-tile hover:border-line-strong flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
                   >
                     <Link
                       href={`${issuesHref}/${issue.identifier}`}
-                      className="focus-visible:outline-info text-fg line-clamp-2 rounded-sm text-[12.5px] leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="focus-visible:outline-info text-fg text-body line-clamp-2 rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                       draggable={false}
                     >
                       {issue.title}
                     </Link>
-                    <div className="text-fg-muted flex items-center gap-2 text-[11.5px]">
+                    <div className="text-fg-muted text-caption flex items-center gap-2">
                       <span className="shrink-0 font-mono tabular-nums">
                         {issue.identifier}
                       </span>
                       {issue.assigneeUserId ? (
-                        <span className="ml-auto max-w-[12ch] truncate text-[11px]">
+                        <span className="text-caption ml-auto max-w-[12ch] truncate">
                           {userLabels[issue.assigneeUserId] ??
                             issue.assigneeUserId}
                         </span>
@@ -241,7 +241,7 @@ export function BoardDragBoard({
                         onChange={(event) =>
                           void requestMove(issue, event.target.value)
                         }
-                        className="w-full"
+                        className="max-w-full self-start"
                       >
                         {states.map((option) => (
                           <option key={option.key} value={option.key}>

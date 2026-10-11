@@ -9,7 +9,6 @@ import { formatDate } from '@876/projects-ui/format-date'
 import { baselinesClient } from '@/lib/client'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -92,7 +91,10 @@ export function GanttBaselines({
   }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label="Baselines"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-fg text-[13.5px] font-medium">Baselines</h2>
         {canEdit ? (
@@ -131,11 +133,11 @@ export function GanttBaselines({
           No baselines captured yet.
         </p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul className="divide-line mt-3 divide-y">
           {baselines.map((baseline) => (
             <li
               key={baseline.id}
-              className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
             >
               <div className="min-w-0">
                 <p className="text-fg truncate text-[12.5px] font-medium">
@@ -175,11 +177,11 @@ export function GanttBaselines({
       )}
 
       {comparison ? (
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="mt-4 flex min-w-0 flex-col gap-2">
           <h3 className="text-fg text-[13px] font-medium">
             Variance against baseline
           </h3>
-          <div className="overflow-x-auto">
+          <div className="border-line min-w-0 overflow-x-auto border-y">
             <ProjectsTable
               caption="Variance against baseline"
               columns={[
@@ -216,6 +218,6 @@ export function GanttBaselines({
           ) : null}
         </div>
       ) : null}
-    </ProjectsCard>
+    </section>
   )
 }

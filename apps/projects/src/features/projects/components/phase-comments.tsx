@@ -9,7 +9,6 @@ import { formatDateTime } from '@876/projects-ui/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { phasesClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export function PhaseComments({
@@ -36,7 +35,9 @@ export function PhaseComments({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<{ code: string; message: string } | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
 
   const [prevComments, setPrevComments] = useState(comments)
   if (prevComments !== comments) {
@@ -112,7 +113,7 @@ export function PhaseComments({
   }
 
   return (
-    <ProjectsCard>
+    <section aria-label="Phase comments" className="flex flex-col gap-4">
       <h2 className="text-fg mb-3 text-[13.5px] font-medium">
         Comments ({items.length})
       </h2>
@@ -126,7 +127,10 @@ export function PhaseComments({
             const own = comment.authorUserId === currentUserId
             const editing = editingId === comment.id
             return (
-              <article key={comment.id} className="border-line border-b py-4 first:pt-0 last:border-b-0">
+              <article
+                key={comment.id}
+                className="border-line border-b py-4 first:pt-0 last:border-b-0"
+              >
                 <div className="text-fg-muted flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                   <span className="text-fg text-[12.5px] font-medium">
                     {comment.authorUserId
@@ -180,7 +184,9 @@ export function PhaseComments({
                       <div className="mt-3">
                         <ClientVisibleToggle
                           endpoint={`${commentVisibilityBasePath.replace(/\/+$/, '')}/${encodeURIComponent(comment.id)}/visibility`}
-                          initialVisible={clientVisibilityById[comment.id] ?? false}
+                          initialVisible={
+                            clientVisibilityById[comment.id] ?? false
+                          }
                           label={`Comment ${comment.id}`}
                         />
                       </div>
@@ -228,7 +234,7 @@ export function PhaseComments({
       ) : null}
 
       {canEdit ? (
-        <div className="border-line bg-surface-2/50 mt-4 rounded-[14px] border p-3">
+        <div className="border-line border-t pt-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
             <span className="text-fg-muted text-[11.5px]">
@@ -255,6 +261,6 @@ export function PhaseComments({
           </div>
         </div>
       ) : null}
-    </ProjectsCard>
+    </section>
   )
 }

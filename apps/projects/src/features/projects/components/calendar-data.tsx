@@ -178,9 +178,17 @@ function CalendarListView({
     return <p className="text-fg-muted text-[12.5px]">Nothing scheduled.</p>
 
   return (
-    <div className="space-y-3">
-      {populated.map((day) => (
-        <ProjectsCard key={day}>
+    <div className="flex min-w-0 flex-col gap-5">
+      {populated.map((day, index) => (
+        <section
+          key={day}
+          aria-label={calendarDayLabel(day)}
+          className={
+            index === populated.length - 1
+              ? 'min-w-0'
+              : 'border-line min-w-0 border-b pb-5'
+          }
+        >
           <h3 className="text-fg mb-2 text-[13px] font-medium">
             {calendarDayLabel(day)}
           </h3>
@@ -195,7 +203,7 @@ function CalendarListView({
               </li>
             ))}
           </ul>
-        </ProjectsCard>
+        </section>
       ))}
     </div>
   )

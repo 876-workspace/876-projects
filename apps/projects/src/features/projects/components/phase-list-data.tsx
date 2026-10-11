@@ -11,7 +11,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { PhaseStatus } from '@/types/planning'
 
@@ -61,8 +60,8 @@ export async function PhaseListData({
           description={loadError.message}
         />
       ) : null}
-      <ProjectsCard padding={false}>
-        <div className="hidden sm:block">
+      <div className="min-w-0">
+        <div className="hidden overflow-x-auto sm:block">
           <ProjectsTable
             caption="Phases"
             columns={[
@@ -85,8 +84,7 @@ export async function PhaseListData({
                   }
                   owner={
                     phase.ownerUserId
-                      ? (members.labels[phase.ownerUserId] ??
-                        phase.ownerUserId)
+                      ? (members.labels[phase.ownerUserId] ?? phase.ownerUserId)
                       : 'Unassigned'
                   }
                 />
@@ -125,7 +123,7 @@ export async function PhaseListData({
             </ul>
           )}
         </div>
-      </ProjectsCard>
+      </div>
     </div>
   )
 }

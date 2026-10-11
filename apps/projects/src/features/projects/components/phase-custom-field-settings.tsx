@@ -123,10 +123,7 @@ export function PhaseCustomFieldSettings({
         />
       ) : null}
 
-      <form
-        onSubmit={submit}
-        className="border-line flex max-w-2xl flex-col gap-4 rounded-[14px] border p-5"
-      >
+      <form onSubmit={submit} className="flex max-w-2xl min-w-0 flex-col gap-4">
         <div>
           <h2 className="text-fg text-[13px] font-medium">Add Phase field</h2>
           <p className="text-fg-muted mt-1 text-xs">

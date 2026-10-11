@@ -22,39 +22,41 @@ export function PhaseFilterBar({
   const filtered = Boolean(project || (status && status !== 'all'))
 
   return (
-    <form action="/phases" className="flex flex-wrap items-end gap-3">
-      <label className="block space-y-1.5">
-        <span className="text-fg block text-xs font-medium">Project</span>
-        <ProjectsNativeSelect
-          name="project"
-          defaultValue={project}
-          onChange={submitOnChange}
-          className="min-w-44"
-          aria-label="Project"
-        >
-          <option value="">All projects</option>
-          {projects.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </ProjectsNativeSelect>
+    <form action="/phases" className="flex flex-wrap items-center gap-2">
+      <label className="sr-only" htmlFor="phase-project-filter">
+        Project
       </label>
-      <label className="block space-y-1.5">
-        <span className="text-fg block text-xs font-medium">Status</span>
-        <ProjectsNativeSelect
-          name="status"
-          defaultValue={status}
-          onChange={submitOnChange}
-          className="min-w-36"
-          aria-label="Status"
-        >
-          <option value="all">All statuses</option>
-          <option value="open">Open</option>
-          <option value="completed">Completed</option>
-          <option value="canceled">Canceled</option>
-        </ProjectsNativeSelect>
+      <ProjectsNativeSelect
+        id="phase-project-filter"
+        name="project"
+        defaultValue={project}
+        onChange={submitOnChange}
+        className="w-40"
+        aria-label="Project"
+      >
+        <option value="">All projects</option>
+        {projects.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </ProjectsNativeSelect>
+      <label className="sr-only" htmlFor="phase-status-filter">
+        Status
       </label>
+      <ProjectsNativeSelect
+        id="phase-status-filter"
+        name="status"
+        defaultValue={status}
+        onChange={submitOnChange}
+        className="w-36"
+        aria-label="Status"
+      >
+        <option value="all">All statuses</option>
+        <option value="open">Open</option>
+        <option value="completed">Completed</option>
+        <option value="canceled">Canceled</option>
+      </ProjectsNativeSelect>
       {filtered ? (
         <ProjectsButton variant="ghost" size="sm" href="/phases">
           Clear

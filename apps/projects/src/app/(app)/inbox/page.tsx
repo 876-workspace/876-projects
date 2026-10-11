@@ -5,7 +5,6 @@ import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
@@ -51,9 +50,9 @@ export default async function InboxPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <div className="border-line min-w-0 overflow-x-auto border-y">
               <ProjectsTableSkeleton rows={6} columns={3} />
-            </ProjectsCard>
+            </div>
           }
         >
           <CapturesData

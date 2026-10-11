@@ -7,7 +7,6 @@ import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export function CycleIssues({
   cycleId,
@@ -34,15 +33,14 @@ export function CycleIssues({
   }
 
   return (
-    <ProjectsCard>
-      <div className="flex flex-col gap-3">
+    <section aria-label="Work items" className="flex flex-col gap-3">
       <h2 className="text-fg text-[13.5px] font-medium">Work items</h2>
       {assignedIssues.length === 0 ? (
         <div className="text-fg-muted text-[12.5px]">
           No work items assigned.
         </div>
       ) : (
-        <ul className="divide-line divide-y">
+        <ul className="divide-line border-line divide-y border-y">
           {assignedIssues.map((issue) => (
             <li
               key={issue.id}
@@ -66,7 +64,6 @@ export function CycleIssues({
           ))}
         </ul>
       )}
-      </div>
-    </ProjectsCard>
+    </section>
   )
 }

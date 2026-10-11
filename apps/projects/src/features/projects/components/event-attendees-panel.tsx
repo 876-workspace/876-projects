@@ -6,7 +6,6 @@ import { useState } from 'react'
 
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
 
@@ -71,7 +70,7 @@ export function EventAttendeesPanel({
   }
 
   return (
-    <ProjectsCard>
+    <section aria-label="Attendees" className="min-w-0">
       <h2 className="text-fg mb-3 text-[13.5px] font-medium">Attendees</h2>
 
       {error ? (
@@ -120,6 +119,6 @@ export function EventAttendeesPanel({
           ))}
         </ul>
       )}
-    </ProjectsCard>
+    </section>
   )
 }

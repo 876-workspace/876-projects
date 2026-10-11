@@ -7,7 +7,6 @@ import { parsePhaseFilters } from '@/features/projects/phase-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { PhaseSearchParams } from '@/types/planning'
 
@@ -34,9 +33,9 @@ export default async function PhasesPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <div className="border-line border-y">
               <ProjectsTableSkeleton rows={8} columns={5} />
-            </ProjectsCard>
+            </div>
           }
         >
           <PhaseListData project={filters.project} status={filters.status} />

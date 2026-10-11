@@ -28,16 +28,16 @@ export default async function MyWorkPage() {
         title="My Work"
         description="Everything assigned to you, due soon, or waiting on a reminder."
       />
-      <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <ProjectsCard className="lg:col-span-7">
-          <h2 className="text-fg mb-2 text-[13.5px] font-medium">
+      <div className="mt-5 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="min-w-0">
+          <h2 className="text-fg border-line text-body mb-2 border-b pb-3 font-medium">
             Assigned to me
           </h2>
           <Suspense fallback={<MyWorkSectionSkeleton />}>
             <MyWorkIssues myWork={myWork} />
           </Suspense>
-        </ProjectsCard>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+        </section>
+        <div className="flex min-w-0 flex-col gap-5">
           <ProjectsCard>
             <h2 className="text-fg mb-2 text-[13.5px] font-medium">
               Upcoming events

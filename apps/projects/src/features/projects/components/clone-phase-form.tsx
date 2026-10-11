@@ -7,7 +7,6 @@ import { useState, type FormEvent } from 'react'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { phasesClient } from '@/lib/client'
 
@@ -60,14 +59,14 @@ export function ClonePhaseForm({ phase }: { phase: MilestoneDetail }) {
       {error ? (
         <ProjectsNotice title="Phase not cloned" description={error.message} />
       ) : null}
-      <ProjectsCard>
+      <div className="border-line border-y py-3">
         <p className="text-fg text-[13px] font-medium">Clone configuration</p>
         <p className="text-fg-muted mt-1 text-[12.5px]">
           Description, owner, dates, order and Phase custom-field values are
           copied. Work items, comments and activity are not copied. The new
           Phase starts open.
         </p>
-      </ProjectsCard>
+      </div>
       <ProjectsFormRow label="Name" htmlFor="phase-clone-name" required>
         <ProjectsInput
           id="phase-clone-name"

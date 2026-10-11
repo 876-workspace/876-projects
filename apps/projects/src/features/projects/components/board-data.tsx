@@ -19,7 +19,7 @@ export async function BoardData({
 }) {
   const { orgId } = await requireProjectsContext()
   const [result, statesResult, members] = await Promise.all([
-    projects.issues.list(orgId, { ...query, limit: 200 }),
+    projects.issues.list(orgId, { ...query, limit: 100 }),
     projects.workflowStates.list(orgId),
     loadMemberLabels(orgId),
   ])

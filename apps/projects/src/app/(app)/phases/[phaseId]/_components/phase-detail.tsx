@@ -12,7 +12,6 @@ import type { ReactNode } from 'react'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 function statusTone(status: string): 'positive' | 'neutral' | 'info' {
   if (status === 'completed') return 'positive'
@@ -106,8 +105,11 @@ export function PhaseDetailView({
       </header>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
-        <div className="flex min-w-0 flex-col gap-4">
-          <ProjectsCard>
+        <div className="flex min-w-0 flex-col gap-6">
+          <section
+            aria-label="Phase progress"
+            className="border-line border-b pb-5"
+          >
             <h2 className="text-fg mb-2 text-[13.5px] font-medium">Progress</h2>
             <div className="flex items-center justify-between gap-4 text-[12.5px]">
               <span className="text-fg-muted">
@@ -132,10 +134,13 @@ export function PhaseDetailView({
                 style={{ width: `${summary?.progressPercent ?? 0}%` }}
               />
             </div>
-          </ProjectsCard>
+          </section>
 
           {fieldValues.length > 0 ? (
-            <ProjectsCard>
+            <section
+              aria-label="Custom fields"
+              className="border-line border-b pb-5"
+            >
               <h2 className="text-fg mb-2 text-[13.5px] font-medium">
                 Custom fields
               </h2>
@@ -154,10 +159,10 @@ export function PhaseDetailView({
                   </div>
                 ))}
               </dl>
-            </ProjectsCard>
+            </section>
           ) : null}
 
-          <ProjectsCard>
+          <section aria-label="Activity">
             <h2 className="text-fg mb-3 text-[13.5px] font-medium">Activity</h2>
             {events.length === 0 ? (
               <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
@@ -195,7 +200,7 @@ export function PhaseDetailView({
                 ))}
               </ol>
             )}
-          </ProjectsCard>
+          </section>
         </div>
 
         <section aria-label="Phase details">
