@@ -15,6 +15,7 @@ import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
 import { resolveCompletionBlockers } from './delivery.completion.js'
+import { DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
 export type { CompletionBlocker } from '@876/projects/contracts'
 
 async function validateRunPlanPin(
@@ -489,6 +490,19 @@ export async function updateRun(
   runId: string,
   body: UpdateRunBody
 ): Promise<ServiceResult<SerializedImplementationRun>> {
+  if (
+    body.declaredWait &&
+    (body.declaredWait.expectedUntil <= nowUnixSeconds() ||
+      body.declaredWait.expectedUntil >
+        nowUnixSeconds() + DECLARED_WAIT_MAX_SECONDS)
+  ) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Declared waits must end within the next four hours.',
+      }),
+    }
+  }
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
@@ -581,6 +595,14 @@ export async function updateRun(
       ...(body.outcome !== undefined ? { outcome: body.outcome } : {}),
       ...(body.completionSummary !== undefined
         ? { completionSummary: body.completionSummary }
+        : {}),
+      ...(body.declaredWait !== undefined
+        ? {
+            waitReason: body.declaredWait?.reason ?? null,
+            waitExpectedUntil: body.declaredWait
+              ? BigInt(body.declaredWait.expectedUntil)
+              : null,
+          }
         : {}),
       updatedAt: now(),
     }

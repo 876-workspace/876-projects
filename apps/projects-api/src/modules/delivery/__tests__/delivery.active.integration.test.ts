@@ -51,6 +51,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     beforeEach(async () => {
       await prisma.deliveryEvent.deleteMany({ where: { tenantId } })
       await prisma.issue.deleteMany({ where: { tenantId } })
+      await prisma.harnessSession.deleteMany({ where: { tenantId } })
       await prisma.milestone.deleteMany({ where: { tenantId } })
       await prisma.cycle.deleteMany({ where: { tenantId } })
       nextIssue = 0
@@ -122,6 +123,29 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
     }
+    async function renewLease(executionId: string) {
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      const session = await prisma.harnessSession.create({
+        data: {
+          id: `lease_${executionId}`,
+          tenantId,
+          projectId,
+          status: 'active',
+          startedAt: current,
+          lastSeenAt: current,
+          createdAt: current,
+          updatedAt: current,
+          metadata: {
+            presenceMode: 'process-lease',
+            leaseObservedAt: Number(current),
+          },
+        },
+      })
+      await prisma.agentExecution.update({
+        where: { id: executionId },
+        data: { harnessSessionId: session.id, updatedAt: current },
+      })
+    }
     it('counts only the highest numbered attempt for the selected run', async () => {
       const owner = await issue()
       const currentRun = await run(owner.id)
@@ -189,6 +213,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const running = await run((await issue()).id, 'planning')
       await execution(queued.id, 'active_queued', 'queued')
       await execution(running.id, 'active_running')
+      await renewLease('active_running')
       const result = await listActiveWork(org, { limit: 25 })
       expect(result.data?.items.map((item) => item.run?.id)).toEqual([
         running.id,
@@ -205,6 +230,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const liveRun = await run(liveIssue.id)
       const current = BigInt(Math.floor(Date.now() / 1000))
       await execution(liveRun.id, 'active_fresh_running')
+      await renewLease('active_fresh_running')
       await prisma.agentExecution.update({
         where: { id: 'active_fresh_running' },
         data: { updatedAt: current },
@@ -311,7 +337,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       await prisma.issue.update({
         where: { id: completedIssue.id },
-        data: { completedAt: stamp, updatedAt: stamp },
+        data: {
+          completedAt: BigInt(Math.floor(Date.now() / 1000)),
+          updatedAt: BigInt(Math.floor(Date.now() / 1000)),
+        },
       })
 
       const betweenRuns = await listActiveDeliveryScopes(org)
@@ -334,6 +363,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         data: { updatedAt: now },
       })
       const worker = await execution(nextRun.id, 'active_continuity_worker')
+      await renewLease(worker.id)
       await prisma.agentExecution.update({
         where: { id: worker.id },
         data: { updatedAt: now },
@@ -509,8 +539,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         (await listActiveWork('active_db_other_org', {})).data?.items
       ).toEqual([])
     })
-    it('measures the selected-page query on 200 deterministic active issues', async () => {
-      const rows = Array.from({ length: 200 }, (_, index) => ({
+    it('measures the selected-page query on 5000 deterministic active issues', async () => {
+      const rows = Array.from({ length: 5000 }, (_, index) => ({
         id: `active_perf_issue_${index}`,
         tenantId,
         projectId,
@@ -552,12 +582,134 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       console.info(
         'Active Work EXPLAIN fixture',
         JSON.stringify({
-          activeIssues: 200,
+          activeIssues: 5000,
           returnedRows: plan.Plan['Actual Rows'],
           planningMs: plan['Planning Time'],
           executionMs: plan['Execution Time'],
         })
       )
+      const livePlans = await prisma.$queryRaw<
+        {
+          'QUERY PLAN': {
+            'Execution Time': number
+            Plan: { 'Actual Rows': number }
+          }[]
+        }[]
+      >(Prisma.sql`
+        EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${buildActiveWorkQuery(tenantId, { limit: 5, liveView: true })}
+      `)
+      expect(livePlans[0]['QUERY PLAN'][0].Plan['Actual Rows']).toBe(0)
+      console.info(
+        'Live View EXPLAIN fixture',
+        JSON.stringify(livePlans[0]['QUERY PLAN'][0]['Execution Time'])
+      )
+      const durations: number[] = []
+      await execution('active_perf_run_5000', 'active_perf_execution')
+      await renewLease('active_perf_execution')
+      for (let sample = 0; sample < 10; sample++) {
+        const start = performance.now()
+        const result = await listActiveDeliveryScopes(org, { limit: 5 })
+        expect(result.error).toBeNull()
+        expect(result.data?.items).toHaveLength(1)
+        expect(result.data?.items[0].lifecycle?.state).toBe('live')
+        expect(Buffer.byteLength(JSON.stringify(result.data))).toBeLessThanOrEqual(40 * 1024)
+        durations.push(performance.now() - start)
+      }
+      const p95 = durations.sort((a, b) => a - b)[9]
+      console.info(
+        'Live View p95 fixture',
+        JSON.stringify({ nonterminalRuns: 5000, p95Ms: p95 })
+      )
+      expect(p95).toBeLessThanOrEqual(150)
+    })
+    it('hides old nonterminal work from Home and retains it in attention', async () => {
+      const attempt = await run((await issue()).id)
+      await execution(attempt.id)
+      expect((await listActiveDeliveryScopes(org)).data?.items).toEqual([])
+      expect(
+        (await listActiveDeliveryScopes(org, { includeAttention: true })).data
+          ?.items
+      ).toMatchObject([
+        {
+          lifecycle: { state: 'needs-attention' },
+          currentWork: [{ run: { id: attempt.id } }],
+        },
+      ])
+    })
+    it.each([1, 2])('groups a Phase with %s Issues at the smallest meaningful scope', async (count) => {
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      await prisma.milestone.create({ data: { id: 'grouped_phase', tenantId, projectId, key: 'grouped', name: 'Grouped delivery', status: 'active', createdAt: current, updatedAt: current } })
+      for (let index = 0; index < count; index++) {
+        const owner = await issue(false, { milestoneId: 'grouped_phase' })
+        const attempt = await run(owner.id)
+        await prisma.implementationRun.update({ where: { id: attempt.id }, data: { updatedAt: current } })
+      }
+      const scopes = (await listActiveDeliveryScopes(org)).data!.items
+      expect(scopes).toHaveLength(1)
+      expect(scopes[0].scope.kind).toBe(count === 1 ? 'issue' : 'phase')
+      expect(scopes[0].currentWork).toHaveLength(count)
+      if (count === 1) expect(scopes[0].phaseBreadcrumb?.title).toBe('Grouped delivery')
+    })
+    it('surfaces recent development links without an execution only in attention', async () => {
+      const owner = await issue()
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      await prisma.workItemDevelopmentLink.create({
+        data: {
+          id: 'untracked_branch',
+          tenantId,
+          workItemId: owner.id,
+          kind: 'branch',
+          url: 'https://example.test/branch/live',
+          externalId: 'live',
+          createdAt: current,
+          updatedAt: current,
+        },
+      })
+      expect((await listActiveDeliveryScopes(org)).data?.items).toEqual([])
+      expect(
+        (await listActiveDeliveryScopes(org, { includeAttention: true })).data
+          ?.items
+      ).toMatchObject([
+        {
+          lifecycle: {
+            state: 'needs-attention',
+            reason: 'Delivery activity without an execution record',
+          },
+        },
+      ])
+    })
+    it('retains a recently completed Run only during completion grace', async () => {
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      const attempt = await run((await issue()).id, 'completed')
+      await prisma.implementationRun.update({
+        where: { id: attempt.id },
+        data: { completedAt: current, updatedAt: current },
+      })
+      expect((await listActiveDeliveryScopes(org)).data?.items).toMatchObject([
+        { lifecycle: { state: 'completed-recently' } },
+      ])
+      await prisma.implementationRun.update({
+        where: { id: attempt.id },
+        data: { completedAt: current - 601n, updatedAt: current - 601n },
+      })
+      expect((await listActiveDeliveryScopes(org)).data?.items).toEqual([])
+    })
+    it('keeps a bounded declared wait visible without manufacturing a live worker', async () => {
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      const attempt = await run((await issue()).id)
+      await prisma.implementationRun.update({
+        where: { id: attempt.id },
+        data: {
+          waitReason: 'Waiting on CI',
+          waitExpectedUntil: current + 2400n,
+        },
+      })
+      expect((await listActiveDeliveryScopes(org)).data?.items).toMatchObject([
+        {
+          lifecycle: { state: 'waiting', reason: 'Waiting on CI' },
+          presence: { liveAgentCount: 0 },
+        },
+      ])
     })
   }
 )

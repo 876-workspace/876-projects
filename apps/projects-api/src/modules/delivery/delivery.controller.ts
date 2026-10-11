@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as activeService from './delivery.active-service.js'
 import * as activeScopeService from './delivery.active-scope-service.js'
+import { legacyDeliveryScope } from './delivery.scope-compatibility.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as executionService from './delivery.execution-service.js'
@@ -806,12 +807,22 @@ export async function listActiveWork(req: Request, res: Response) {
 
 export async function listActiveDeliveryScopes(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const query = listActiveDeliveryScopesQuerySchema.parse(req.query)
+  const result = await activeScopeService.listActiveDeliveryScopes(
+    params.organizationId,
+    query
+  )
   return sendProjectsList(
     res,
-    await activeScopeService.listActiveDeliveryScopes(
-      params.organizationId,
-      listActiveDeliveryScopesQuerySchema.parse(req.query)
-    ),
+    query.liveDelivery || !result.data
+      ? result
+      : {
+          ...result,
+          data: {
+            ...result.data,
+            items: result.data.items.map(legacyDeliveryScope),
+          },
+        },
     `/v1/organizations/${params.organizationId}/delivery/active-scopes`
   )
 }
