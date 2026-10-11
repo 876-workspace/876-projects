@@ -6,6 +6,14 @@ import {
   executionPatternSchema,
   runOutcomeSchema,
   workItemRolesSchema,
+  canonicalReasoningEffortSchema,
+  runtimeOptionSelectionSchema,
+  runtimeSelectionInputSchema,
+  agentExecutionUsageInputSchema,
+  AI_MODEL_KEY_MAX,
+  AI_HARNESS_KEY_MAX,
+  AI_ROUTE_KEY_MAX,
+  AI_RAW_MODEL_IDENTIFIER_MAX,
 } from '@876/projects/contracts'
 import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
@@ -598,34 +606,9 @@ export const updateDecisionBodySchema = z
     message: 'At least one decision field must be provided.',
   })
 
-export const executionRuntimeOptionSchema = z.strictObject({
-  key: z.string().trim().min(1).max(100),
-  rawKey: z.string().trim().min(1).max(100).nullable().optional(),
-  value: z.string().trim().min(1).max(300),
-})
-
-export const executionRuntimeSchema = z.strictObject({
-  harnessKey: z.string().trim().min(1).max(100).nullable().optional(),
-  harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
-  controllerHarnessKey: z.string().trim().min(1).max(100).nullable().optional(),
-  modelKey: z.string().trim().min(1).max(100).nullable().optional(),
-  rawModelIdentifier: z.string().trim().min(1).max(300).nullable().optional(),
-  routeKey: z.string().trim().min(1).max(100).nullable().optional(),
-  rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
-  reasoningEffort: z.string().trim().min(1).max(100).nullable().optional(),
-  rawReasoningEffort: z.string().trim().min(1).max(100).nullable().optional(),
-  options: z.array(executionRuntimeOptionSchema).max(50).nullable().optional(),
-})
-
-export const executionUsageSchema = z.strictObject({
-  inputTokens: z.number().int().min(0).nullable().optional(),
-  cachedInputTokens: z.number().int().min(0).nullable().optional(),
-  outputTokens: z.number().int().min(0).nullable().optional(),
-  reasoningTokens: z.number().int().min(0).nullable().optional(),
-  durationMs: z.number().int().min(0).nullable().optional(),
-  reportedCost: z.number().min(0).nullable().optional(),
-  reportedCurrency: z.string().trim().min(1).max(10).nullable().optional(),
-})
+export const executionRuntimeOptionSchema = runtimeOptionSelectionSchema
+export const executionRuntimeSchema = runtimeSelectionInputSchema
+export const executionUsageSchema = agentExecutionUsageInputSchema
 
 export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
@@ -634,14 +617,37 @@ export const createExecutionBodySchema = z.strictObject({
   briefId: z.string().trim().min(1).nullable().optional(),
   parentExecutionId: z.string().trim().min(1).nullable().optional(),
   harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
-  harnessKey: z.string().trim().min(1).max(100).nullable().optional(),
+  harnessKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_HARNESS_KEY_MAX)
+    .nullable()
+    .optional(),
   harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
   controllerHarnessKey: z.string().trim().min(1).max(100).nullable().optional(),
-  routeKey: z.string().trim().min(1).max(100).nullable().optional(),
+  routeKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_ROUTE_KEY_MAX)
+    .nullable()
+    .optional(),
   rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
-  modelKey: z.string().trim().min(1).max(100).nullable().optional(),
-  rawModelIdentifier: z.string().trim().min(1).max(300).nullable().optional(),
-  reasoningEffort: reasoningEffortSchema.nullable().optional(),
+  modelKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_MODEL_KEY_MAX)
+    .nullable()
+    .optional(),
+  rawModelIdentifier: z
+    .string()
+    .min(1)
+    .max(AI_RAW_MODEL_IDENTIFIER_MAX)
+    .nullable()
+    .optional(),
+  reasoningEffort: canonicalReasoningEffortSchema.nullable().optional(),
   rawReasoningEffort: z.string().trim().min(1).max(100).nullable().optional(),
   runtime: executionRuntimeSchema.nullable().optional(),
   usage: executionUsageSchema.nullable().optional(),
@@ -660,9 +666,20 @@ export const updateExecutionBodySchema = z
       .max(100)
       .nullable()
       .optional(),
-    routeKey: z.string().trim().min(1).max(100).nullable().optional(),
+    routeKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(AI_ROUTE_KEY_MAX)
+      .nullable()
+      .optional(),
     rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
-    rawModelIdentifier: z.string().trim().min(1).max(300).nullable().optional(),
+    rawModelIdentifier: z
+      .string()
+      .min(1)
+      .max(AI_RAW_MODEL_IDENTIFIER_MAX)
+      .nullable()
+      .optional(),
     rawReasoningEffort: z.string().trim().min(1).max(100).nullable().optional(),
     runtime: executionRuntimeSchema.nullable().optional(),
     usage: executionUsageSchema.nullable().optional(),

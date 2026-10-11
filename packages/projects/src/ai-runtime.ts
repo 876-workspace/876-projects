@@ -3,6 +3,19 @@ import { z } from 'zod'
 import { canonicalReasoningEffortSchema } from './delivery-enums'
 import { createListSchema } from './list-schema'
 
+export const AI_MODEL_KEY_MAX = 200
+export const AI_HARNESS_KEY_MAX = 100
+export const AI_ROUTE_KEY_MAX = 100
+export const AI_RAW_MODEL_IDENTIFIER_MAX = 300
+export const aiRuntimeSelectionValueSchema = z.union([
+  z.string().max(300),
+  z.boolean(),
+  z.number().finite(),
+])
+export type AiRuntimeSelectionValue = z.infer<
+  typeof aiRuntimeSelectionValueSchema
+>
+
 // AI Runtime Catalogue shared contracts.
 //
 // The catalogue separates four layers that a single model slug must never
@@ -167,9 +180,9 @@ export function isEffortSupported(
 export const aiExecutionOptionSchema = z.strictObject({
   semanticKey: semanticOptionKeySchema,
   rawKey: z.string().trim().min(1).max(100).nullable().optional(),
-  requestedValue: z.string().max(300).nullable().optional(),
-  effectiveValue: z.string().max(300).nullable().optional(),
-  canonicalValue: z.string().max(300).nullable().optional(),
+  requestedValue: aiRuntimeSelectionValueSchema.nullable().optional(),
+  effectiveValue: aiRuntimeSelectionValueSchema.nullable().optional(),
+  canonicalValue: aiRuntimeSelectionValueSchema.nullable().optional(),
   source: optionSourceSchema,
   reportedBy: optionReporterSchema,
 })
@@ -177,22 +190,26 @@ export type AiExecutionOption = z.infer<typeof aiExecutionOptionSchema>
 
 export const executionConfigurationSchema = z.strictObject({
   model: z.strictObject({
-    modelKey: z.string().trim().min(1).max(200).nullable(),
-    rawIdentifier: z.string().trim().min(1).max(300).nullable(),
+    modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX).nullable(),
+    rawIdentifier: z
+      .string()
+      .min(1)
+      .max(AI_RAW_MODEL_IDENTIFIER_MAX)
+      .nullable(),
   }),
   harness: z.strictObject({
-    harnessKey: z.string().trim().min(1).max(100).nullable(),
+    harnessKey: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX).nullable(),
     version: z.string().trim().min(1).max(100).nullable(),
     controllerHarnessKey: z
       .string()
       .trim()
       .min(1)
-      .max(100)
+      .max(AI_HARNESS_KEY_MAX)
       .nullable()
       .optional(),
   }),
   route: z.strictObject({
-    routeKey: z.string().trim().min(1).max(100).nullable(),
+    routeKey: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX).nullable(),
     rawProfile: z.string().trim().min(1).max(100).nullable(),
   }),
   options: z.array(aiExecutionOptionSchema).max(50),
@@ -236,6 +253,7 @@ export const aiOrganizationSchema = z.strictObject({
   logoKey: z.string().nullable(),
   sourceKey: z.string().nullable(),
   verificationStatus: verificationStatusSchema,
+  lastVerifiedAt: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -308,6 +326,57 @@ export type AiHarnessModel = z.infer<typeof aiHarnessModelSchema>
 export const aiHarnessModelListSchema = createListSchema(aiHarnessModelSchema)
 export type AiHarnessModelList = z.infer<typeof aiHarnessModelListSchema>
 
+export const aiProviderModelSchema = aiHarnessModelSchema
+  .omit({ harnessKey: true, displayName: true })
+  .extend({
+    object: z.literal('projects.ai-provider-model'),
+    providerKey: z.string(),
+  })
+export type AiProviderModel = z.infer<typeof aiProviderModelSchema>
+export const aiProviderModelListSchema = createListSchema(aiProviderModelSchema)
+export const aiCatalogUsageKindSchema = z.enum([
+  'model',
+  'harness',
+  'organization',
+  'provider',
+  'route',
+])
+export type AiCatalogUsageKind = z.infer<typeof aiCatalogUsageKindSchema>
+export const aiCatalogUsageSummarySchema = z.strictObject({
+  object: z.literal('projects.ai-catalog-usage-summary'),
+  from: z.number(),
+  to: z.number(),
+  executions: z.number().int().nonnegative(),
+  harnessVersions: z.array(
+    z.strictObject({
+      version: z.string().nullable(),
+      executions: z.number().int().nonnegative(),
+    })
+  ),
+  routes: z.array(
+    z.strictObject({
+      routeKey: z.string().nullable(),
+      executions: z.number().int().nonnegative(),
+    })
+  ),
+  controllers: z.array(
+    z.strictObject({
+      harnessKey: z.string().nullable(),
+      executions: z.number().int().nonnegative(),
+    })
+  ),
+})
+export const aiRuntimeOptionsResolutionSchema = z.strictObject({
+  harness: z.string(),
+  model: z.string(),
+  route: z.string().nullable(),
+  source: z.enum(['harness', 'provider', 'unknown']),
+  descriptors: z.array(aiRuntimeOptionDescriptorSchema),
+})
+export type AiRuntimeOptionsResolution = z.infer<
+  typeof aiRuntimeOptionsResolutionSchema
+>
+
 export const MODEL_ALIAS_SCOPES = ['global', 'harness', 'tenant'] as const
 export const modelAliasScopeSchema = z.enum(MODEL_ALIAS_SCOPES)
 export type ModelAliasScope = z.infer<typeof modelAliasScopeSchema>
@@ -318,6 +387,7 @@ export const aiModelAliasSchema = z.strictObject({
   modelKey: z.string(),
   alias: z.string(),
   scope: modelAliasScopeSchema,
+  tenantId: z.string().nullable(),
   harnessKey: z.string().nullable(),
   routeKey: z.string().nullable(),
   sourceKey: z.string().nullable(),
@@ -348,6 +418,32 @@ export const OBSERVATION_STATUSES = [
 export const observationStatusSchema = z.enum(OBSERVATION_STATUSES)
 export type ObservationStatus = z.infer<typeof observationStatusSchema>
 
+export const aiObservationResolutionInputSchema = z.discriminatedUnion(
+  'action',
+  [
+    z.strictObject({
+      action: z.literal('resolve'),
+      modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
+      note: z.string().trim().max(2000).optional(),
+    }),
+    z.strictObject({
+      action: z.literal('reject'),
+      note: z.string().trim().max(2000).optional(),
+    }),
+    z.strictObject({
+      action: z.literal('reopen'),
+      note: z.string().trim().max(2000).optional(),
+    }),
+    z.strictObject({
+      action: z.literal('review'),
+      note: z.string().trim().max(2000).optional(),
+    }),
+  ]
+)
+export type AiObservationResolutionInput = z.infer<
+  typeof aiObservationResolutionInputSchema
+>
+
 export const aiModelObservationSchema = z.strictObject({
   object: z.literal('projects.ai-model-observation'),
   id: z.string(),
@@ -362,6 +458,8 @@ export const aiModelObservationSchema = z.strictObject({
   occurrenceCount: z.number().int().nonnegative(),
   resolvedModelKey: z.string().nullable(),
   resolutionStatus: observationStatusSchema,
+  resolvedAt: z.number().nullable().optional(),
+  resolutionNote: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -376,7 +474,7 @@ export type AiModelObservationList = z.infer<
 // Lookup normalization only; the raw identifier is always preserved on the
 // execution and the observation for retroactive reconciliation.
 export function normalizeRawModelIdentifier(raw: string): string {
-  return raw.trim().toLowerCase()
+  return raw.trim()
 }
 
 export type CanonicalReasoningResolution = {

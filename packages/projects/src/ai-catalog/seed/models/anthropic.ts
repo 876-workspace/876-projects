@@ -30,7 +30,7 @@ function claude(
         : lifecycle === 'restricted'
           ? 'restricted'
           : 'legacy',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,

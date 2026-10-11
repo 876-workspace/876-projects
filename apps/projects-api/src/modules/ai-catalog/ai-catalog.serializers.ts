@@ -23,6 +23,7 @@ import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 type DbTime = bigint | number
 
 export type AiProviderRow = {
+  sourceKey?: string | null
   id: string
   key: string
   name: string
@@ -43,7 +44,6 @@ export type AiModelRow = {
   aliases: string[]
   family?: string | null
   upstreamModelId?: string | null
-  canonicalModelId?: string | null
   developerOrgKey?: string | null
   lifecycle?: string | null
   recordClass?: string | null
@@ -88,6 +88,7 @@ export type AiHarnessRow = {
 }
 
 export type AiRouteRow = {
+  sourceKey?: string | null
   id: string
   key: string
   name: string
@@ -107,6 +108,7 @@ export type AiHarnessRouteRow = {
 }
 
 export type AiOrganizationRow = {
+  lastVerifiedAt?: DbTime | null
   id: string
   key: string
   name: string
@@ -154,6 +156,8 @@ export type AiModelObservationRow = {
   occurrenceCount: number
   resolvedModelKey: string | null
   resolutionStatus: string
+  resolvedAt?: DbTime | null
+  resolutionNote?: string | null
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -171,6 +175,16 @@ export function serializeAiModel(row: AiModelRow): AiModel {
   return aiModelSchema.parse({
     ...row,
     object: 'projects.ai-model',
+    firstSeenAt:
+      row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
+    lastSeenAt:
+      row.lastSeenAt == null ? null : fromDbUnixSeconds(row.lastSeenAt),
+    lastVerifiedAt:
+      row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
+    releasedAt:
+      row.releasedAt == null ? null : fromDbUnixSeconds(row.releasedAt),
+    deprecatedAt:
+      row.deprecatedAt == null ? null : fromDbUnixSeconds(row.deprecatedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -180,6 +194,12 @@ export function serializeAiHarness(row: AiHarnessRow): AiHarness {
   return aiHarnessSchema.parse({
     ...row,
     object: 'projects.ai-harness',
+    firstSeenAt:
+      row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
+    lastSeenAt:
+      row.lastSeenAt == null ? null : fromDbUnixSeconds(row.lastSeenAt),
+    lastVerifiedAt:
+      row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -210,6 +230,8 @@ export function serializeAiOrganization(
   return aiOrganizationSchema.parse({
     ...row,
     object: 'projects.ai-organization',
+    lastVerifiedAt:
+      row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -219,7 +241,15 @@ export function serializeAiHarnessModel(
   row: AiHarnessModelRow
 ): AiHarnessModel {
   return aiHarnessModelSchema.parse({
-    ...row,
+    id: row.id,
+    harnessKey: row.harnessKey,
+    modelKey: row.modelKey,
+    routeKey: row.routeKey,
+    rawModelIdentifier: row.rawModelIdentifier,
+    displayName: row.displayName,
+    status: row.status,
+    optionDescriptors: row.optionDescriptors,
+    sourceKey: row.sourceKey,
     object: 'projects.ai-harness-model',
     firstSeenAt:
       row.firstSeenAt === null || row.firstSeenAt === undefined
@@ -242,7 +272,19 @@ export function serializeAiModelObservation(
   row: AiModelObservationRow
 ): AiModelObservation {
   return aiModelObservationSchema.parse({
-    ...row,
+    id: row.id,
+    tenantId: row.tenantId,
+    rawModelIdentifier: row.rawModelIdentifier,
+    normalizedIdentifier: row.normalizedIdentifier,
+    harnessKey: row.harnessKey,
+    routeKey: row.routeKey,
+    reportedProviderKey: row.reportedProviderKey,
+    occurrenceCount: row.occurrenceCount,
+    resolvedModelKey: row.resolvedModelKey,
+    resolutionStatus: row.resolutionStatus,
+    resolvedAt:
+      row.resolvedAt == null ? null : fromDbUnixSeconds(row.resolvedAt),
+    resolutionNote: row.resolutionNote ?? null,
     object: 'projects.ai-model-observation',
     firstSeenAt: fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt: fromDbUnixSeconds(row.lastSeenAt),

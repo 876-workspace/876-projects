@@ -1,0 +1,184 @@
+import type { CatalogListFilters } from './ai-catalog.repository.js'
+import {
+  db,
+  withCatalogTransaction,
+} from './ai-catalog.transaction-repository.js'
+
+export async function findObservationForTenant(tenantId: string, id: string) {
+  return db().aiModelObservation.findFirst({ where: { tenantId, id } })
+}
+
+export async function listReconciliationCandidates(
+  limit: number,
+  startingAfter?: string
+) {
+  return db().aiModelObservation.findMany({
+    where: {
+      tenantId: { not: null },
+      resolutionStatus: { in: ['unresolved', 'pending'] },
+    },
+    orderBy: { id: 'asc' },
+    take: limit,
+    ...(startingAfter ? { cursor: { id: startingAfter }, skip: 1 } : {}),
+  })
+}
+
+export async function findResolvedObservation(input: {
+  tenantId: string
+  normalizedIdentifier: string
+  harnessKey: string | null
+  routeKey: string | null
+}) {
+  return db().aiModelObservation.findUnique({
+    where: {
+      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity: {
+        tenantIdentity: input.tenantId,
+        normalizedIdentifier: input.normalizedIdentifier,
+        harnessIdentity: input.harnessKey ?? '',
+        routeIdentity: input.routeKey ?? '',
+      },
+    },
+  })
+}
+
+export async function reconcileObservation(input: {
+  tenantId: string
+  id: string
+  action: 'resolve' | 'reject' | 'reopen' | 'review'
+  modelKey?: string
+  note?: string
+  now: bigint
+}) {
+  const work = async () => {
+    const observation = await findObservationForTenant(input.tenantId, input.id)
+    if (!observation) return null
+    const model =
+      input.action === 'resolve' && input.modelKey
+        ? await db().aiModel.findUnique({ where: { key: input.modelKey } })
+        : null
+    if (input.action === 'resolve' && !model) return null
+    const row = await db().aiModelObservation.update({
+      where: { id: observation.id },
+      data: {
+        resolutionStatus:
+          input.action === 'resolve'
+            ? 'resolved'
+            : input.action === 'reject'
+              ? 'rejected'
+              : input.action === 'review'
+                ? 'pending'
+                : 'unresolved',
+        resolvedModelId: model?.id ?? null,
+        resolvedModelKey: model?.key ?? null,
+        resolvedAt:
+          input.action === 'resolve' || input.action === 'reject'
+            ? input.now
+            : null,
+        resolutionNote: input.note ?? null,
+        updatedAt: input.now,
+      },
+    })
+    if (model) {
+      await db().agentExecution.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          harnessKey: observation.harnessKey,
+          routeKey: observation.routeKey,
+          OR: [
+            { rawModelIdentifier: observation.rawModelIdentifier },
+            {
+              rawModelIdentifier: null,
+              modelKey: observation.rawModelIdentifier,
+            },
+          ],
+        },
+        data: {
+          canonicalModelKey: model.key,
+          modelFamily: model.family,
+          modelDeveloperOrgKey: model.developerOrgKey,
+          modelProviderKey: model.providerKey,
+        },
+      })
+    }
+    return row
+  }
+  return withCatalogTransaction(work)
+}
+
+export async function listObservationsFiltered(
+  filters: CatalogListFilters & { tenantId: string }
+) {
+  return db().aiModelObservation.findMany({
+    where: {
+      tenantId: filters.tenantId,
+      ...(filters.status === 'needs-review'
+        ? { resolutionStatus: { in: ['unresolved', 'pending'] } }
+        : filters.status
+          ? { resolutionStatus: filters.status }
+          : {}),
+      ...(filters.harnessKey ? { harnessKey: filters.harnessKey } : {}),
+      ...(filters.routeKey ? { routeKey: filters.routeKey } : {}),
+      ...(filters.q
+        ? {
+            rawModelIdentifier: {
+              contains: filters.q,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+    },
+    orderBy: [{ id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function findObservationRecord(
+  tenantId: string | null,
+  normalizedIdentifier: string,
+  harnessKey: string | null,
+  routeKey: string | null
+) {
+  return db().aiModelObservation.findFirst({
+    where: { tenantId, normalizedIdentifier, harnessKey, routeKey },
+  })
+}
+
+export async function upsertObservationRecord(data: {
+  id: string
+  tenantId: string | null
+  rawModelIdentifier: string
+  normalizedIdentifier: string
+  harnessKey: string | null
+  routeKey: string | null
+  reportedProviderKey: string | null
+  firstSeenAt: bigint
+  lastSeenAt: bigint
+  metadata: unknown
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  const identity = {
+    tenantIdentity: data.tenantId ?? '',
+    normalizedIdentifier: data.normalizedIdentifier,
+    harnessIdentity: data.harnessKey ?? '',
+    routeIdentity: data.routeKey ?? '',
+  }
+  return db().aiModelObservation.upsert({
+    where: {
+      tenantIdentity_normalizedIdentifier_harnessIdentity_routeIdentity:
+        identity,
+    },
+    create: { ...data, ...identity, metadata: data.metadata ?? undefined },
+    update: {
+      lastSeenAt: data.lastSeenAt,
+      occurrenceCount: { increment: 1 },
+      ...(data.reportedProviderKey !== null
+        ? { reportedProviderKey: data.reportedProviderKey }
+        : {}),
+      updatedAt: data.updatedAt,
+    },
+  })
+}

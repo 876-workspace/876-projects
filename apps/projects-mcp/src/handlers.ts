@@ -2765,13 +2765,12 @@ export async function handleAgentExecutionUpdate(
 
 function formatCatalogEntries(
   title: string,
-  entries: Record<string, unknown>[],
+  entries: { key: string; name: string; id: string }[],
   totalCount: number | null,
   hasMore: boolean
 ): string {
   const lines = entries.map((entry) => {
-    const record = entry as { key?: unknown; name?: unknown; id?: unknown }
-    return `- ${String(record.key ?? record.id ?? '?')}${record.name ? ` — ${String(record.name)}` : ''}`
+    return `- ${entry.key} — ${entry.name}`
   })
   lines.unshift(
     `${title}: ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}${totalCount !== null ? ` (${totalCount} total)` : ''}${hasMore ? ' (more available)' : ''}`
@@ -2795,7 +2794,7 @@ export async function handleAiCatalogModelsList(
     ...(limit !== undefined ? { limit } : {}),
   })
   if (result.error !== null) return toolError(result.error)
-  const entries = result.data.data as unknown as Record<string, unknown>[]
+  const entries = result.data.data
   return toolSuccess(
     formatCatalogEntries(
       'Models',
@@ -2824,7 +2823,7 @@ export async function handleAiCatalogModelGet(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(JSON.stringify(result.data, null, 2), {
-    entry: result.data as unknown as Record<string, unknown>,
+    entry: result.data,
   })
 }
 
@@ -2840,7 +2839,7 @@ export async function handleAiCatalogHarnessesList(
     parsed.data
   )
   if (result.error !== null) return toolError(result.error)
-  const entries = result.data.data as unknown as Record<string, unknown>[]
+  const entries = result.data.data
   return toolSuccess(
     formatCatalogEntries(
       'Harnesses',
@@ -2869,7 +2868,7 @@ export async function handleAiCatalogHarnessGet(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(JSON.stringify(result.data, null, 2), {
-    entry: result.data as unknown as Record<string, unknown>,
+    entry: result.data,
   })
 }
 
@@ -2880,46 +2879,12 @@ export async function handleAiCatalogRuntimeOptionsGet(
 ): Promise<ToolResult> {
   const parsed = aiCatalogRuntimeOptionsGetSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.catalog.harnessModels(
+  const result = await client.delivery.catalog.runtimeOptions(
     config.organizationId,
-    {
-      harness: parsed.data.harness,
-      ...(parsed.data.model ? { model: parsed.data.model } : {}),
-      ...(parsed.data.route ? { route: parsed.data.route } : {}),
-    }
+    parsed.data
   )
   if (result.error !== null) return toolError(result.error)
-  const bindings = result.data.data as unknown as Record<string, unknown>[]
-  const lines = bindings.map((binding) => {
-    const record = binding as {
-      rawModelIdentifier?: unknown
-      routeKey?: unknown
-      optionDescriptors?: {
-        semanticKey?: unknown
-        rawKey?: unknown
-        options?: unknown
-      }[]
-    }
-    const controls = (record.optionDescriptors ?? [])
-      .map((descriptor) => {
-        const values = Array.isArray(descriptor.options)
-          ? descriptor.options
-              .map((option) =>
-                typeof option === 'string'
-                  ? option
-                  : (option as { value?: unknown }).value
-              )
-              .join('/')
-          : ''
-        return `${String(descriptor.semanticKey)}${descriptor.rawKey ? ` (raw: ${String(descriptor.rawKey)})` : ''}: ${values}`
-      })
-      .join('; ')
-    return `- ${String(record.rawModelIdentifier)}${record.routeKey ? ` via ${String(record.routeKey)}` : ''}${controls ? ` — ${controls}` : ''}`
-  })
-  lines.unshift(
-    `Runtime options for harness ${parsed.data.harness}${parsed.data.model ? `, model ${parsed.data.model}` : ''}: ${bindings.length} binding${bindings.length === 1 ? '' : 's'}`
-  )
-  return toolSuccess(lines.join('\n'), { bindings })
+  return toolSuccess(JSON.stringify(result.data, null, 2), result.data)
 }
 
 export async function handleAiCatalogAttributionResolve(

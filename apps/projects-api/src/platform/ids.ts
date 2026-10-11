@@ -100,6 +100,7 @@ export const ENTITY_PREFIXES = {
   aiHarnessRoute: 'aiharr_',
   aiOrganization: 'aiorg_',
   aiHarnessModel: 'aihm_',
+  aiProviderModel: 'aipm_',
   aiModelOrganization: 'aimo_',
   aiModelAlias: 'aimal_',
   aiCatalogExternalRef: 'aixer_',

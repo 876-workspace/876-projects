@@ -188,6 +188,14 @@ describe('execution option provenance', () => {
 })
 
 describe('observations', () => {
+  it('preserves case in identifiers from sources without an explicit normalization policy', () => {
+    expect(normalizeRawModelIdentifier('  private/CaseSensitive  ')).toBe(
+      'private/CaseSensitive'
+    )
+    expect(normalizeRawModelIdentifier('private/CaseSensitive')).not.toBe(
+      normalizeRawModelIdentifier('private/casesensitive')
+    )
+  })
   it('records unknown models without inventing canonical identity', () => {
     const observation = aiModelObservationSchema.parse({
       object: 'projects.ai-model-observation',

@@ -49,7 +49,7 @@ function cohere(
 
 export const COHERE_MODELS: SeedModel[] = [
   cohere('command-a-plus-05-2026', 'Command A+ (05-2026)', 'active', true, {
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
   }),
   cohere(
     'command-a-reasoning-08-2025',

@@ -1,4 +1,4 @@
-import type { SeedOrganization } from './types'
+import type { SeedOrganizationInput as SeedOrganization } from './types'
 
 // Canonical model developers, harness vendors/stewards, and inference
 // platforms. Website/documentation URLs are included only where

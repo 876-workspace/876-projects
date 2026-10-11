@@ -1,10 +1,16 @@
 import {
   buildExecutionConfiguration,
   resolveExecutionReasoningCanonical,
+  effectiveRuntimeSelection,
+  type RuntimeSelectionInput,
 } from '@876/projects/ai-execution-runtime'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
-import { reasoningEffortSchema } from '@876/projects/contracts'
 import { getLogger } from '../../platform/logger.js'
+import {
+  findDeliveryModel,
+  findDeliveryRoute,
+} from '@876/projects/delivery-catalog'
+import * as repository from './ai-catalog.repository.js'
 import {
   resolveCatalogModel,
   resolveHarnessOrg,
@@ -24,21 +30,13 @@ export type ExecutionRuntimeInput = {
   rawReasoningEffort?: string | null
   modelProviderKey?: string | null
   gatewayProviderKey?: string | null
-  runtime?: {
-    harnessKey?: string | null
-    harnessVersion?: string | null
-    controllerHarnessKey?: string | null
-    modelKey?: string | null
-    rawModelIdentifier?: string | null
-    routeKey?: string | null
-    rawProfile?: string | null
-    reasoningEffort?: string | null
-    rawReasoningEffort?: string | null
-    options?: { key: string; rawKey?: string | null; value: string }[] | null
-  } | null
+  options?: RuntimeSelectionInput['options']
+  runtime?: RuntimeSelectionInput | null
 }
 
 export type ExecutionRuntimeAttribution = {
+  modelProviderKey: string | null
+  gatewayProviderKey: string | null
   harnessKey: string | null
   harnessVersion: string | null
   controllerHarnessKey: string | null
@@ -56,56 +54,37 @@ export type ExecutionRuntimeAttribution = {
   runtimeConfiguration: ExecutionConfiguration
 }
 
-function firstPresent(...values: (string | null | undefined)[]): string | null {
-  for (const value of values)
-    if (value !== null && value !== undefined) return value
-  return null
-}
-
 // Merges top-level attribution fields with the generic runtime selection
-// (top-level wins when present), resolves the canonical catalogue identity,
-// and builds the immutable execution snapshot. Never throws: catalogue
+// (canonical runtime fields win), resolves the canonical catalogue identity,
+// and builds the effective runtime snapshot. Never throws: catalogue
 // gaps must not block execution tracking.
 export async function attributeExecutionRuntime(
   tenantId: string,
   input: ExecutionRuntimeInput
 ): Promise<ExecutionRuntimeAttribution> {
-  const runtime = input.runtime ?? null
-  const harnessKey = firstPresent(input.harnessKey, runtime?.harnessKey)
-  const harnessVersion = firstPresent(
-    input.harnessVersion,
-    runtime?.harnessVersion
-  )
-  const controllerHarnessKey = firstPresent(
-    input.controllerHarnessKey,
-    runtime?.controllerHarnessKey
-  )
-  const routeKey = firstPresent(input.routeKey, runtime?.routeKey)
-  const rawProfile = firstPresent(input.rawProfile, runtime?.rawProfile)
-  const modelKey = firstPresent(input.modelKey, runtime?.modelKey)
-  const rawModelIdentifier = firstPresent(
-    input.rawModelIdentifier,
-    runtime?.rawModelIdentifier
-  )
-
-  let reasoningEffort = firstPresent(input.reasoningEffort, null)
-  let rawReasoningEffort = firstPresent(
-    input.rawReasoningEffort,
-    runtime?.rawReasoningEffort
-  )
-  if (reasoningEffort === null && runtime?.reasoningEffort) {
-    const parsed = reasoningEffortSchema.safeParse(
-      runtime.reasoningEffort.trim().toLowerCase()
-    )
-    if (parsed.success) reasoningEffort = parsed.data
-    else if (rawReasoningEffort === null)
-      rawReasoningEffort = runtime.reasoningEffort
-  }
+  const {
+    harnessKey,
+    harnessVersion,
+    controllerHarnessKey,
+    routeKey,
+    rawProfile,
+    modelKey,
+    rawModelIdentifier,
+    reasoningEffort,
+    rawReasoningEffort,
+    options,
+  } = effectiveRuntimeSelection(input)
 
   let canonicalModelKey: string | null = null
   let modelFamily: string | null = null
   let modelDeveloperOrgKey: string | null = null
   let harnessOrgKey: string | null = null
+  let modelProviderKey = modelKey
+    ? (findDeliveryModel(modelKey)?.providerKey ?? null)
+    : null
+  let gatewayProviderKey = routeKey
+    ? (findDeliveryRoute(routeKey)?.gatewayProviderKey ?? null)
+    : null
   try {
     const resolved = await resolveCatalogModel({
       tenantId,
@@ -119,7 +98,12 @@ export async function attributeExecutionRuntime(
     canonicalModelKey = resolved.canonicalModelKey
     modelFamily = resolved.modelFamily
     modelDeveloperOrgKey = resolved.modelDeveloperOrgKey
+    modelProviderKey = resolved.nativeModelProviderKey ?? modelProviderKey
     harnessOrgKey = await resolveHarnessOrg(harnessKey)
+    if (routeKey) {
+      const route = await repository.findRoute(routeKey)
+      if (route) gatewayProviderKey = route.gatewayProviderKey
+    }
   } catch (error) {
     log.warn({ err: error }, 'ai_catalog_attribution_failed')
   }
@@ -129,26 +113,22 @@ export async function attributeExecutionRuntime(
     rawReasoningEffort,
   })
 
-  let runtimeConfiguration: ExecutionConfiguration
-  try {
-    runtimeConfiguration = buildExecutionConfiguration({
-      harnessKey,
-      harnessVersion,
-      controllerHarnessKey,
-      routeKey,
-      rawProfile,
-      modelKey: canonicalModelKey ?? modelKey,
-      rawModelIdentifier,
-      reasoningEffort,
-      rawReasoningEffort,
-      options: runtime?.options ?? null,
-    })
-  } catch (error) {
-    log.warn({ err: error }, 'ai_catalog_snapshot_failed')
-    runtimeConfiguration = buildExecutionConfiguration({})
-  }
+  const runtimeConfiguration = buildExecutionConfiguration({
+    harnessKey,
+    harnessVersion,
+    controllerHarnessKey,
+    routeKey,
+    rawProfile,
+    modelKey,
+    rawModelIdentifier,
+    reasoningEffort,
+    rawReasoningEffort,
+    options,
+  })
 
   return {
+    modelProviderKey,
+    gatewayProviderKey,
     harnessKey,
     harnessVersion,
     controllerHarnessKey,

@@ -5,6 +5,26 @@ import * as controller from './ai-catalog.controller.js'
 
 export function createAiCatalogRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.get(
+    '/delivery/ai-catalog/usage/:kind/:key',
+    requireInternalKey,
+    controller.getCatalogUsage
+  )
+  router.get(
+    '/delivery/ai-catalog/provider-models',
+    requireInternalKey,
+    controller.listProviderModels
+  )
+  router.post(
+    '/delivery/ai-catalog/observations/:id/reconcile',
+    requireInternalKey,
+    controller.reconcileObservation
+  )
+  router.get(
+    '/delivery/ai-catalog/runtime-options',
+    requireInternalKey,
+    controller.getRuntimeOptions
+  )
 
   router.get(
     '/delivery/ai-catalog/providers',

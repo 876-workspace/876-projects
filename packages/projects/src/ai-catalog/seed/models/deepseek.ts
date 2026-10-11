@@ -15,7 +15,7 @@ export const DEEPSEEK_MODELS: SeedModel[] = [
     developerOrganizationKey: 'deepseek',
     lifecycle: 'active',
     recordClass: 'canonical',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,
@@ -38,7 +38,7 @@ export const DEEPSEEK_MODELS: SeedModel[] = [
     developerOrganizationKey: 'deepseek',
     lifecycle: 'active',
     recordClass: 'canonical',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,

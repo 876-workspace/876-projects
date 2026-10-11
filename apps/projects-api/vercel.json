@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm --filter @876/projects-api build:deployment",
   "crons": [
     {
       "path": "/internal/automation/drain",

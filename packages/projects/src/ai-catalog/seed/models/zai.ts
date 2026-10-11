@@ -21,7 +21,7 @@ function glm(
     developerOrganizationKey: 'zai',
     lifecycle,
     recordClass: lifecycle === 'active' ? 'canonical' : 'legacy',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,

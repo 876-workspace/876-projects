@@ -1,12 +1,16 @@
 import { z } from 'zod'
 
 import {
+  AI_MODEL_KEY_MAX,
+  AI_HARNESS_KEY_MAX,
+  AI_ROUTE_KEY_MAX,
+  AI_RAW_MODEL_IDENTIFIER_MAX,
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
   aiLifecycleSchema,
   catalogRecordClassSchema,
   modelAliasScopeSchema,
-  semanticOptionKeySchema,
+  aiRuntimeOptionDescriptorSchema,
   verificationStatusSchema,
 } from '../../ai-runtime'
 
@@ -43,6 +47,10 @@ export const seedOrganizationSchema = z.strictObject({
   documentationUrl: z.string().trim().min(1).max(500).nullable().optional(),
   description: z.string().trim().min(1).max(2000).nullable().optional(),
   countryCode: z.string().trim().min(1).max(10).nullable().optional(),
+  sourceKey: z.string().default('seed'),
+  verificationStatus: verificationStatusSchema.default('unverified'),
+  logoKey: z.string().nullable().optional(),
+  lastVerifiedAt: dateSchema.nullable().optional(),
 })
 export type SeedOrganization = z.infer<typeof seedOrganizationSchema>
 
@@ -56,24 +64,29 @@ export const seedProviderSchema = z.strictObject({
 })
 export type SeedProvider = z.infer<typeof seedProviderSchema>
 
-export const seedRuntimeOptionSchema = z.strictObject({
-  semanticKey: semanticOptionKeySchema,
-  rawKey: z.string().trim().min(1).max(100),
-  label: z.string().trim().min(1).max(200).nullable().optional(),
-  type: z.enum(['select', 'boolean', 'integer']).default('select'),
-  options: z.array(z.string().trim().min(1).max(100)).min(1).optional(),
-  defaultValue: z.string().trim().min(1).max(100).nullable().optional(),
-})
+export const seedRuntimeOptionSchema = aiRuntimeOptionDescriptorSchema
 export type SeedRuntimeOption = z.infer<typeof seedRuntimeOptionSchema>
 
 export const seedModelAliasSchema = z.strictObject({
   // Optional when nested inside a SeedModel (the parent key applies);
   // required for standalone harness-derived aliases.
-  modelKey: z.string().trim().min(1).max(200).optional(),
-  alias: z.string().trim().min(1).max(300),
+  modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX).optional(),
+  alias: z.string().trim().min(1).max(AI_RAW_MODEL_IDENTIFIER_MAX),
   scope: modelAliasScopeSchema.default('global'),
-  harnessKey: z.string().trim().min(1).max(100).nullable().optional(),
-  routeKey: z.string().trim().min(1).max(100).nullable().optional(),
+  harnessKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_HARNESS_KEY_MAX)
+    .nullable()
+    .optional(),
+  routeKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_ROUTE_KEY_MAX)
+    .nullable()
+    .optional(),
 })
 export type SeedModelAlias = z.infer<typeof seedModelAliasSchema>
 
@@ -85,7 +98,7 @@ export const seedExternalRefSchema = z.strictObject({
 export type SeedExternalRef = z.infer<typeof seedExternalRefSchema>
 
 export const seedModelSchema = z.strictObject({
-  key: z.string().trim().min(1).max(200),
+  key: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
   name: z.string().trim().min(1).max(200),
   family: z.string().trim().min(1).max(200).nullable().optional(),
   providerKey: z.string().trim().min(1).max(100),
@@ -107,7 +120,7 @@ export const seedModelSchema = z.strictObject({
 export type SeedModel = z.infer<typeof seedModelSchema>
 
 export const seedHarnessSchema = z.strictObject({
-  key: z.string().trim().min(1).max(100),
+  key: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX),
   name: z.string().trim().min(1).max(200),
   organizationKey: z.string().trim().min(1).max(100).nullable().optional(),
   kind: aiHarnessKindSchema,
@@ -128,7 +141,7 @@ export const seedHarnessSchema = z.strictObject({
 export type SeedHarness = z.infer<typeof seedHarnessSchema>
 
 export const seedRouteSchema = z.strictObject({
-  key: z.string().trim().min(1).max(100),
+  key: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX),
   name: z.string().trim().min(1).max(200),
   gatewayProviderKey: z.string().trim().min(1).max(100).nullable().optional(),
   kind: z
@@ -142,17 +155,23 @@ export const seedRouteSchema = z.strictObject({
 export type SeedRoute = z.infer<typeof seedRouteSchema>
 
 export const seedHarnessRouteSchema = z.strictObject({
-  harnessKey: z.string().trim().min(1).max(100),
-  routeKey: z.string().trim().min(1).max(100),
+  harnessKey: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX),
+  routeKey: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX),
   providerKey: z.string().trim().min(1).max(100).nullable().optional(),
 })
 export type SeedHarnessRoute = z.infer<typeof seedHarnessRouteSchema>
 
 export const seedHarnessModelSchema = z.strictObject({
-  harnessKey: z.string().trim().min(1).max(100),
-  modelKey: z.string().trim().min(1).max(200),
-  routeKey: z.string().trim().min(1).max(100).nullable().optional(),
-  rawModelIdentifier: z.string().trim().min(1).max(300),
+  harnessKey: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX),
+  modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
+  routeKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_ROUTE_KEY_MAX)
+    .nullable()
+    .optional(),
+  rawModelIdentifier: z.string().min(1).max(AI_RAW_MODEL_IDENTIFIER_MAX),
   displayName: z.string().trim().min(1).max(200).nullable().optional(),
   status: aiHarnessStatusSchema.default('active'),
   optionDescriptors: z.array(seedRuntimeOptionSchema).default([]),

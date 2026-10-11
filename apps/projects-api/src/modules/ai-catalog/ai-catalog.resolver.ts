@@ -12,6 +12,7 @@ export type ResolvedCatalogModel = {
   canonicalModelKey: string | null
   modelFamily: string | null
   modelDeveloperOrgKey: string | null
+  nativeModelProviderKey: string | null
   observationId: string | null
 }
 
@@ -26,12 +27,14 @@ export async function resolveCatalogModel(input: {
   harnessKey?: string | null
   routeKey?: string | null
   reportedProviderKey?: string | null
+  catalogSourceKey?: string | null
   recordObservation?: boolean
 }): Promise<ResolvedCatalogModel> {
   const unresolved: ResolvedCatalogModel = {
     canonicalModelKey: null,
     modelFamily: null,
     modelDeveloperOrgKey: null,
+    nativeModelProviderKey: null,
     observationId: null,
   }
   try {
@@ -46,6 +49,7 @@ export async function resolveCatalogModel(input: {
 
     for (const candidate of candidates) {
       const alias = await repository.findAliasRecord(candidate.trim(), {
+        tenantId: input.tenantId ?? null,
         harnessKey: input.harnessKey ?? null,
         routeKey: input.routeKey ?? null,
       })
@@ -57,7 +61,7 @@ export async function resolveCatalogModel(input: {
 
     for (const candidate of candidates) {
       const ref = await repository.findExternalRefRecord(
-        input.reportedProviderKey ?? input.routeKey ?? null,
+        input.catalogSourceKey ?? null,
         candidate.trim()
       )
       if (ref?.entityType === 'model' && ref.entityKey) {
@@ -66,9 +70,26 @@ export async function resolveCatalogModel(input: {
       }
     }
 
-    const raw =
-      input.rawModelIdentifier?.trim() || input.modelKey?.trim() || null
-    if (raw && input.recordObservation !== false) {
+    const raw = input.rawModelIdentifier || input.modelKey || null
+    if (raw?.trim() && input.tenantId) {
+      const observation = await repository.findResolvedObservation({
+        tenantId: input.tenantId,
+        normalizedIdentifier: normalizeRawModelIdentifier(raw),
+        harnessKey: input.harnessKey ?? null,
+        routeKey: input.routeKey ?? null,
+      })
+      if (
+        observation?.resolutionStatus === 'resolved' &&
+        observation.resolvedModelKey
+      ) {
+        const model = await repository.findModelRow(
+          observation.resolvedModelKey
+        )
+        if (model)
+          return { ...toResolved(model), observationId: observation.id }
+      }
+    }
+    if (raw?.trim() && input.recordObservation !== false) {
       const now = toDbUnixSeconds(nowUnixSeconds()) as bigint
       const normalized = normalizeRawModelIdentifier(raw)
       const observation = await repository.upsertObservationRecord({
@@ -98,11 +119,13 @@ function toResolved(row: {
   key: string
   family?: string | null
   developerOrgKey?: string | null
+  providerKey?: string | null
 }): ResolvedCatalogModel {
   return {
     canonicalModelKey: row.key,
     modelFamily: row.family ?? null,
     modelDeveloperOrgKey: row.developerOrgKey ?? null,
+    nativeModelProviderKey: row.providerKey ?? null,
     observationId: null,
   }
 }

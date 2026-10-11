@@ -1,4 +1,5 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
+import type { AgentExecutionUsageInput } from '@876/projects/ai-execution-runtime'
 import { prisma } from '../../db/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
@@ -771,6 +772,11 @@ export async function createExecution(params: {
 }
 
 export type ExecutionUpdate = {
+  modelProviderKey?: string | null
+  gatewayProviderKey?: string | null
+  harnessKey?: string | null
+  modelKey?: string | null
+  reasoningEffort?: string | null
   status?: string
   harnessSessionId?: string | null
   harnessVersion?: string | null
@@ -795,20 +801,15 @@ export type ExecutionUpdate = {
   updatedAt: bigint
 }
 
-export async function upsertExecutionUsage(params: {
-  id: string
-  tenantId: string
-  executionId: string
-  inputTokens?: number | null
-  cachedInputTokens?: number | null
-  outputTokens?: number | null
-  reasoningTokens?: number | null
-  durationMs?: number | null
-  reportedCost?: number | null
-  reportedCurrency?: string | null
-  createdAt: bigint
-  updatedAt: bigint
-}): Promise<void> {
+export async function upsertExecutionUsage(
+  params: AgentExecutionUsageInput & {
+    id: string
+    tenantId: string
+    executionId: string
+    createdAt: bigint
+    updatedAt: bigint
+  }
+): Promise<void> {
   const { id, createdAt, ...update } = params
   await prisma.agentExecutionUsage.upsert({
     where: { executionId: params.executionId },
@@ -820,6 +821,10 @@ export async function upsertExecutionUsage(params: {
       cachedInputTokens: params.cachedInputTokens ?? null,
       outputTokens: params.outputTokens ?? null,
       reasoningTokens: params.reasoningTokens ?? null,
+      cacheWrites: params.cacheWrites,
+      cacheReads: params.cacheReads,
+      requestCount: params.requestCount,
+      metadata: params.metadata,
       durationMs: params.durationMs ?? null,
       reportedCost: params.reportedCost ?? null,
       reportedCurrency: params.reportedCurrency ?? null,
@@ -834,20 +839,22 @@ export async function upsertExecutionUsage(params: {
   })
 }
 
+type ExecutionMutationEvent = {
+  id: string
+  eventType: string
+  actorType: string
+  actorUserId?: string | null
+  actorExecutionId?: string | null
+  metadata?: Prisma.InputJsonObject | null
+  occurredAt: bigint
+}
+
 export async function updateExecutionIfStatus(
   tenantId: string,
   id: string,
   expectedStatus: string,
   params: ExecutionUpdate,
-  event?: {
-    id: string
-    eventType: string
-    actorType: string
-    actorUserId?: string | null
-    actorExecutionId?: string | null
-    metadata?: Prisma.InputJsonObject | null
-    occurredAt: bigint
-  } | null
+  event?: ExecutionMutationEvent | ExecutionMutationEvent[] | null
 ): Promise<AgentExecutionRow | null> {
   const execution = await prisma.agentExecution.findFirst({
     where: { tenantId, id },
@@ -867,8 +874,10 @@ export async function updateExecutionIfStatus(
       data: params,
     })
     const row = rows[0] ?? null
-    if (row && event) {
-      const { id: eventId, ...draft } = event
+    if (!row) return null
+    const events = event ? (Array.isArray(event) ? event : [event]) : []
+    for (const change of events) {
+      const { id: eventId, ...draft } = change
       await tx.deliveryEvent.create({
         data: {
           ...deliveryEventData(

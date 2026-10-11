@@ -5,6 +5,8 @@ import type {
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
   ImplementationRun,
+  AiObservationResolutionInput,
+  AiModelObservation,
 } from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
@@ -12,6 +14,16 @@ import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
+  reconcileObservation(id: string, body: AiObservationResolutionInput) {
+    return request<AiModelObservation>(
+      `/api/ai-catalog/observations/${encodeURIComponent(id)}/reconcile`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    )
+  },
   retrieveRun(runId: string, signal?: AbortSignal) {
     return request<ImplementationRun>(
       `/api/delivery/runs/${encodeURIComponent(runId)}`,

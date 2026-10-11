@@ -1,4 +1,12 @@
 import { request } from '../request'
+import {
+  aiRuntimeOptionsResolutionSchema,
+  aiModelObservationSchema,
+  aiProviderModelListSchema,
+  type AiObservationResolutionInput,
+  aiCatalogUsageSummarySchema,
+  type AiCatalogUsageKind,
+} from '../ai-runtime'
 import type { Runtime } from '../runtime'
 import {
   activeDeliveryScopeListSchema,
@@ -158,6 +166,7 @@ function toReportHistoryQueryString(params?: {
 }
 
 export type AiCatalogQuery = {
+  startingAfter?: string
   q?: string
   provider?: string
   organization?: string
@@ -176,6 +185,7 @@ export type AiCatalogQuery = {
 function toAiCatalogQueryString(params?: AiCatalogQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
+  if (params.startingAfter) search.set('starting_after', params.startingAfter)
   if (params.q) search.set('q', params.q)
   if (params.provider) search.set('provider', params.provider)
   if (params.organization) search.set('organization', params.organization)
@@ -1446,6 +1456,70 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     catalog: {
+      usage(
+        organizationId: string,
+        kind: AiCatalogUsageKind,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/usage/${kind}/${encodeURIComponent(key)}`,
+            signal: options.signal,
+          },
+          aiCatalogUsageSummarySchema
+        )
+      },
+      providerModels(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/provider-models${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiProviderModelListSchema
+        )
+      },
+      reconcileObservation(
+        organizationId: string,
+        id: string,
+        body: AiObservationResolutionInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/ai-catalog/observations/${encodeURIComponent(id)}/reconcile`,
+            body,
+            signal: options.signal,
+          },
+          aiModelObservationSchema
+        )
+      },
+      runtimeOptions(
+        organizationId: string,
+        query: AiCatalogQuery & {
+          harness: string
+          model: string
+        } & RequestOptions
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/runtime-options${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiRuntimeOptionsResolutionSchema
+        )
+      },
       providers(
         organizationId: string,
         query: AiCatalogQuery & RequestOptions = {}

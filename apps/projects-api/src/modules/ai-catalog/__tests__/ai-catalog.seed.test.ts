@@ -2,19 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { repository } = vi.hoisted(() => ({
   repository: {
+    withCatalogTransaction: vi.fn(async (work: () => Promise<void>) => work()),
+    listReconciliationCandidates: vi.fn(async () => []),
     findOrganization: vi.fn(),
+    findCatalogSource: vi.fn(),
     upsertOrganizationByKey: vi.fn(),
     findProvider: vi.fn(),
     upsertProviderByKey: vi.fn(),
     findModelRow: vi.fn(),
     upsertModelByKey: vi.fn(),
-    updateModelFields: vi.fn(),
     findHarness: vi.fn(),
     upsertHarnessByKey: vi.fn(),
     findRoute: vi.fn(),
     upsertRouteByKey: vi.fn(),
     upsertHarnessRouteLink: vi.fn(),
     upsertHarnessModelBinding: vi.fn(),
+    upsertProviderModelBinding: vi.fn(),
     upsertModelAliasRecord: vi.fn(),
     upsertExternalRef: vi.fn(),
     upsertModelOrganizationLink: vi.fn(),
@@ -37,9 +40,25 @@ beforeEach(() => {
   repository.findModelRow.mockResolvedValue(null)
   repository.findHarness.mockResolvedValue(null)
   repository.findRoute.mockResolvedValue(null)
+  repository.findCatalogSource.mockResolvedValue(null)
+  repository.upsertModelAliasRecord.mockImplementation(
+    async (data: { id: string }) => data
+  )
 })
 
 describe('syncBootstrapAiCatalog', () => {
+  it('returns an application failure when a catalogue mutation fails', async () => {
+    repository.upsertOrganizationByKey.mockRejectedValueOnce(
+      new Error('write failed')
+    )
+    const result = await syncBootstrapAiCatalog({ apply: true })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/ai-catalog-seed-failed')
+    expect(repository.finishSyncRun).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ status: 'failed', failures: 1 })
+    )
+  })
   it('dry-runs counts without writing', async () => {
     const result = await syncBootstrapAiCatalog({ apply: false })
     expect(result.error).toBeNull()
@@ -112,10 +131,13 @@ describe('syncBootstrapAiCatalog', () => {
     const writtenKeys = repository.upsertModelByKey.mock.calls.map(
       (call) => (call[0] as { key: string }).key
     )
-    expect(writtenKeys).not.toContain('gpt-6-sol')
-    expect(repository.updateModelFields).toHaveBeenCalledWith(
-      'gpt-6-sol',
-      expect.objectContaining({ family: 'gpt-6' })
+    expect(writtenKeys).toContain('gpt-6-sol')
+    expect(repository.upsertModelByKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'gpt-6-sol',
+        family: 'gpt-6',
+        sourceKey: 'anthropic',
+      })
     )
   })
 })

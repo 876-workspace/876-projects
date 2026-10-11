@@ -14,6 +14,7 @@ import {
   decisionStatusSchema,
   executionRoleSchema,
   reasoningEffortSchema,
+  canonicalReasoningEffortSchema,
   executionStatusSchema,
   reportOutcomeSchema,
   checkKindSchema,
@@ -22,6 +23,10 @@ import {
   criterionStatusSchema,
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
+import type {
+  RuntimeSelectionInput,
+  AgentExecutionUsageInput,
+} from './ai-execution-runtime'
 import {
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
@@ -3456,7 +3461,11 @@ export const aiModelSchema = z.object({
   aliases: z.array(z.string()),
   family: z.string().nullable().optional(),
   upstreamModelId: z.string().nullable().optional(),
-  canonicalModelId: z.string().nullable().optional(),
+  developerOrgKey: z.string().nullable().optional(),
+  firstSeenAt: z.number().nullable().optional(),
+  lastSeenAt: z.number().nullable().optional(),
+  lastVerifiedAt: z.number().nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   lifecycle: aiLifecycleSchema.nullable().optional(),
   recordClass: catalogRecordClassSchema.nullable().optional(),
   verificationStatus: verificationStatusSchema.nullable().optional(),
@@ -3490,6 +3499,10 @@ export const aiHarnessSchema = z.object({
   openSource: z.boolean().nullable().optional(),
   repositoryUrl: z.string().nullable().optional(),
   discoveryAdapter: z.string().nullable().optional(),
+  sourceKey: z.string().nullable().optional(),
+  firstSeenAt: z.number().nullable().optional(),
+  lastSeenAt: z.number().nullable().optional(),
+  lastVerifiedAt: z.number().nullable().optional(),
   verificationStatus: verificationStatusSchema.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -4085,29 +4098,10 @@ export type CreateAgentExecutionInput = {
   rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
-  reasoningEffort?: z.infer<typeof reasoningEffortSchema> | null
+  reasoningEffort?: z.infer<typeof canonicalReasoningEffortSchema> | null
   rawReasoningEffort?: string | null
-  runtime?: {
-    harnessKey?: string | null
-    harnessVersion?: string | null
-    controllerHarnessKey?: string | null
-    modelKey?: string | null
-    rawModelIdentifier?: string | null
-    routeKey?: string | null
-    rawProfile?: string | null
-    reasoningEffort?: string | null
-    rawReasoningEffort?: string | null
-    options?: { key: string; rawKey?: string | null; value: string }[] | null
-  } | null
-  usage?: {
-    inputTokens?: number | null
-    cachedInputTokens?: number | null
-    outputTokens?: number | null
-    reasoningTokens?: number | null
-    durationMs?: number | null
-    reportedCost?: number | null
-    reportedCurrency?: string | null
-  } | null
+  runtime?: RuntimeSelectionInput | null
+  usage?: AgentExecutionUsageInput | null
   startedAt?: number | null
 }
 export type UpdateAgentExecutionInput = {
@@ -4120,6 +4114,7 @@ export type UpdateAgentExecutionInput = {
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   runtime?: CreateAgentExecutionInput['runtime']
+  usage?: AgentExecutionUsageInput | null
   startedAt?: number | null
   finishedAt?: number | null
   exitCode?: number | null

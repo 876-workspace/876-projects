@@ -1,4 +1,8 @@
 import type { Request, Response } from 'express'
+import {
+  aiObservationResolutionInputSchema,
+  aiCatalogUsageKindSchema,
+} from '@876/projects/ai-runtime'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as service from './ai-catalog.service.js'
@@ -17,15 +21,9 @@ function catalogUrl(organizationId: string, resource: string) {
 export async function listProviders(req: Request, res: Response) {
   const params = catalogParamsSchema.parse(req.params)
   const query = listQuery(req)
-  if (hasCatalogFilters(query))
-    return sendProjectsList(
-      res,
-      await service.queryProviders(params.organizationId, query),
-      catalogUrl(params.organizationId, 'providers')
-    )
   return sendProjectsList(
     res,
-    await service.listProviders(params.organizationId),
+    await service.queryProviders(params.organizationId, query),
     catalogUrl(params.organizationId, 'providers')
   )
 }
@@ -33,15 +31,9 @@ export async function listProviders(req: Request, res: Response) {
 export async function listHarnesses(req: Request, res: Response) {
   const params = catalogParamsSchema.parse(req.params)
   const query = listQuery(req)
-  if (hasCatalogFilters(query))
-    return sendProjectsList(
-      res,
-      await service.queryHarnesses(params.organizationId, query),
-      catalogUrl(params.organizationId, 'harnesses')
-    )
   return sendProjectsList(
     res,
-    await service.listHarnesses(params.organizationId),
+    await service.queryHarnesses(params.organizationId, query),
     catalogUrl(params.organizationId, 'harnesses')
   )
 }
@@ -49,15 +41,9 @@ export async function listHarnesses(req: Request, res: Response) {
 export async function listModels(req: Request, res: Response) {
   const params = catalogParamsSchema.parse(req.params)
   const query = listQuery(req)
-  if (hasCatalogFilters(query))
-    return sendProjectsList(
-      res,
-      await service.queryModels(params.organizationId, query),
-      catalogUrl(params.organizationId, 'models')
-    )
   return sendProjectsList(
     res,
-    await service.listModels(params.organizationId),
+    await service.queryModels(params.organizationId, query),
     catalogUrl(params.organizationId, 'models')
   )
 }
@@ -65,15 +51,9 @@ export async function listModels(req: Request, res: Response) {
 export async function listRoutes(req: Request, res: Response) {
   const params = catalogParamsSchema.parse(req.params)
   const query = listQuery(req)
-  if (hasCatalogFilters(query))
-    return sendProjectsList(
-      res,
-      await service.queryRoutes(params.organizationId, query),
-      catalogUrl(params.organizationId, 'routes')
-    )
   return sendProjectsList(
     res,
-    await service.listRoutes(params.organizationId),
+    await service.queryRoutes(params.organizationId, query),
     catalogUrl(params.organizationId, 'routes')
   )
 }
@@ -102,10 +82,6 @@ function listQuery(req: Request) {
   return catalogListQuerySchema.parse(req.query)
 }
 
-function hasCatalogFilters(query: ReturnType<typeof listQuery>): boolean {
-  return Object.values(query).some((value) => value !== undefined)
-}
-
 export async function listOrganizations(req: Request, res: Response) {
   const params = catalogParamsSchema.parse(req.params)
   return sendProjectsList(
@@ -121,6 +97,15 @@ export async function listHarnessModels(req: Request, res: Response) {
     res,
     await service.listHarnessModels(params.organizationId, listQuery(req)),
     catalogUrl(params.organizationId, 'harness-models')
+  )
+}
+
+export async function listProviderModels(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listProviderModels(params.organizationId, listQuery(req)),
+    catalogUrl(params.organizationId, 'provider-models')
   )
 }
 
@@ -178,5 +163,42 @@ export async function getHarnessModel(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.getHarnessModel(params.organizationId, params.id)
+  )
+}
+
+export async function getRuntimeOptions(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  const query = catalogListQuerySchema
+    .required({ harness: true, model: true })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await service.getRuntimeOptions(params.organizationId, query)
+  )
+}
+
+export async function getCatalogUsage(req: Request, res: Response) {
+  const params = catalogEntryParamsSchema
+    .extend({ kind: aiCatalogUsageKindSchema })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getCatalogUsage(
+      params.organizationId,
+      params.kind,
+      params.key
+    )
+  )
+}
+
+export async function reconcileObservation(req: Request, res: Response) {
+  const params = harnessModelEntryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.reconcileObservation(
+      params.organizationId,
+      params.id,
+      aiObservationResolutionInputSchema.parse(req.body)
+    )
   )
 }

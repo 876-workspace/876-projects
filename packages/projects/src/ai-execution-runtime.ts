@@ -1,4 +1,13 @@
+import { z } from 'zod'
+import { canonicalReasoningEffortSchema } from './delivery-enums'
 import {
+  AI_MODEL_KEY_MAX,
+  AI_HARNESS_KEY_MAX,
+  AI_ROUTE_KEY_MAX,
+  AI_RAW_MODEL_IDENTIFIER_MAX,
+  aiRuntimeSelectionValueSchema,
+  optionSourceSchema,
+  optionReporterSchema,
   executionConfigurationSchema,
   resolveCanonicalReasoningEffort,
   semanticOptionKeySchema,
@@ -14,24 +23,166 @@ import {
 // provenance (explicit / defaulted / unreported / unsupported) is recorded
 // per option so later readers never conflate "not supported" with "none".
 
-export type RuntimeOptionSelection = {
-  key: string
-  rawKey?: string | null
-  value: string
+export const runtimeOptionSelectionSchema = z.strictObject({
+  key: z.string().trim().min(1).max(100),
+  rawKey: z.string().trim().min(1).max(100).nullable().optional(),
+  value: aiRuntimeSelectionValueSchema,
+  requestedValue: aiRuntimeSelectionValueSchema.nullable().optional(),
+  effectiveValue: aiRuntimeSelectionValueSchema.nullable().optional(),
+  source: optionSourceSchema.optional(),
+  reportedBy: optionReporterSchema.optional(),
+})
+export type RuntimeOptionSelection = z.infer<
+  typeof runtimeOptionSelectionSchema
+>
+
+const optionalKey = (max: number) =>
+  z.string().trim().min(1).max(max).nullable().optional()
+export const runtimeSelectionInputSchema = z.strictObject({
+  harnessKey: optionalKey(AI_HARNESS_KEY_MAX),
+  harnessVersion: optionalKey(100),
+  controllerHarnessKey: optionalKey(AI_HARNESS_KEY_MAX),
+  routeKey: optionalKey(AI_ROUTE_KEY_MAX),
+  rawProfile: optionalKey(100),
+  modelKey: optionalKey(AI_MODEL_KEY_MAX),
+  rawModelIdentifier: z
+    .string()
+    .min(1)
+    .max(AI_RAW_MODEL_IDENTIFIER_MAX)
+    .nullable()
+    .optional(),
+  reasoningEffort: canonicalReasoningEffortSchema.nullable().optional(),
+  rawReasoningEffort: optionalKey(100),
+  options: z.array(runtimeOptionSelectionSchema).max(50).nullable().optional(),
+})
+// Historical snapshot construction also accepts legacy canonical strings.
+export type RuntimeSelectionInput = Omit<
+  z.infer<typeof runtimeSelectionInputSchema>,
+  'reasoningEffort'
+> & { reasoningEffort?: string | null }
+
+export const RUNTIME_ATTRIBUTION_FIELDS = [
+  'harnessKey',
+  'harnessVersion',
+  'controllerHarnessKey',
+  'modelKey',
+  'rawModelIdentifier',
+  'routeKey',
+  'rawProfile',
+  'reasoningEffort',
+  'rawReasoningEffort',
+] as const
+export type EffectiveRuntimeSelection = {
+  [Key in (typeof RUNTIME_ATTRIBUTION_FIELDS)[number]]: string | null
+} & { options: RuntimeOptionSelection[] }
+
+export function hasRuntimeAttributionChange(
+  input: RuntimeSelectionInput & { runtime?: RuntimeSelectionInput | null }
+): boolean {
+  return (
+    RUNTIME_ATTRIBUTION_FIELDS.some(
+      (key) => input[key] !== undefined || input.runtime?.[key] !== undefined
+    ) ||
+    input.options !== undefined ||
+    input.runtime?.options !== undefined
+  )
 }
 
-export type RuntimeSelectionInput = {
-  harnessKey?: string | null
-  harnessVersion?: string | null
-  controllerHarnessKey?: string | null
-  routeKey?: string | null
-  rawProfile?: string | null
-  modelKey?: string | null
-  rawModelIdentifier?: string | null
-  reasoningEffort?: string | null
-  rawReasoningEffort?: string | null
-  options?: RuntimeOptionSelection[] | null
+export function effectiveRuntimeSelection(
+  input: RuntimeSelectionInput & { runtime?: RuntimeSelectionInput | null },
+  previous?: RuntimeSelectionInput
+): EffectiveRuntimeSelection {
+  const pick = (key: (typeof RUNTIME_ATTRIBUTION_FIELDS)[number]) =>
+    input.runtime?.[key] !== undefined
+      ? input.runtime[key]
+      : input[key] !== undefined
+        ? input[key]
+        : (previous?.[key] ?? null)
+  const suppliedOptions =
+    input.runtime?.options !== undefined ? input.runtime.options : input.options
+  const reasoningChanged =
+    input.runtime?.reasoningEffort !== undefined ||
+    input.runtime?.rawReasoningEffort !== undefined ||
+    input.reasoningEffort !== undefined ||
+    input.rawReasoningEffort !== undefined
+  const options =
+    suppliedOptions !== undefined
+      ? (suppliedOptions ?? [])
+      : reasoningChanged
+        ? (previous?.options ?? []).filter(
+            (option) => option.key !== 'reasoning.effort'
+          )
+        : (previous?.options ?? [])
+  return {
+    harnessKey: pick('harnessKey'),
+    harnessVersion: pick('harnessVersion'),
+    controllerHarnessKey: pick('controllerHarnessKey'),
+    modelKey: pick('modelKey'),
+    rawModelIdentifier: pick('rawModelIdentifier'),
+    routeKey: pick('routeKey'),
+    rawProfile: pick('rawProfile'),
+    reasoningEffort: pick('reasoningEffort'),
+    rawReasoningEffort: pick('rawReasoningEffort'),
+    options,
+  }
 }
+
+export function runtimeSelectionsFromSnapshot(
+  snapshot: ExecutionConfiguration | null | undefined
+): RuntimeOptionSelection[] {
+  return (snapshot?.options ?? []).flatMap((option) => {
+    const value = option.effectiveValue ?? option.requestedValue
+    if (value === null || value === undefined) return []
+    return [
+      {
+        key:
+          option.semanticKey === 'custom'
+            ? (option.rawKey ?? 'custom')
+            : option.semanticKey,
+        rawKey: option.rawKey,
+        value,
+        requestedValue: option.requestedValue,
+        effectiveValue: option.effectiveValue,
+        source: option.source,
+        reportedBy: option.reportedBy,
+      },
+    ]
+  })
+}
+
+export function canonicalRuntimeIntent(
+  selection: RuntimeSelectionInput
+): string {
+  const snapshot = buildExecutionConfiguration(selection)
+  snapshot.options.sort((a, b) =>
+    `${a.semanticKey}:${a.rawKey ?? ''}`.localeCompare(
+      `${b.semanticKey}:${b.rawKey ?? ''}`
+    )
+  )
+  return JSON.stringify(snapshot)
+}
+
+export const agentExecutionUsageInputSchema = z.strictObject({
+  inputTokens: z.number().int().nonnegative().optional(),
+  cachedInputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  reasoningTokens: z.number().int().nonnegative().optional(),
+  cacheWrites: z.number().int().nonnegative().optional(),
+  cacheReads: z.number().int().nonnegative().optional(),
+  requestCount: z.number().int().nonnegative().optional(),
+  durationMs: z.number().int().nonnegative().optional(),
+  reportedCost: z.number().finite().nonnegative().optional(),
+  reportedCurrency: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z]{3}$/)
+    .transform((value) => value.toUpperCase())
+    .optional(),
+  metadata: z.record(z.string(), z.json()).optional(),
+})
+export type AgentExecutionUsageInput = z.infer<
+  typeof agentExecutionUsageInputSchema
+>
 
 function asSemanticKey(key: string): AiExecutionOption['semanticKey'] {
   const parsed = semanticOptionKeySchema.safeParse(key)
@@ -42,19 +193,26 @@ function mapSelectedOption(
   selection: RuntimeOptionSelection
 ): AiExecutionOption {
   const semanticKey = asSemanticKey(selection.key)
+  const effective =
+    selection.effectiveValue === undefined
+      ? selection.value
+      : selection.effectiveValue
   const canonical =
-    semanticKey === 'reasoning.effort'
-      ? resolveCanonicalReasoningEffort(selection.value).canonical
+    semanticKey === 'reasoning.effort' && typeof effective === 'string'
+      ? resolveCanonicalReasoningEffort(effective).canonical
       : null
   return {
     semanticKey,
     rawKey:
       selection.rawKey ?? (semanticKey === 'custom' ? selection.key : null),
-    requestedValue: selection.value,
-    effectiveValue: selection.value,
+    requestedValue:
+      selection.requestedValue === undefined
+        ? selection.value
+        : selection.requestedValue,
+    effectiveValue: effective,
     canonicalValue: canonical,
-    source: 'explicit',
-    reportedBy: 'harness',
+    source: selection.source ?? 'unreported',
+    reportedBy: selection.reportedBy ?? 'harness',
   }
 }
 
@@ -82,8 +240,7 @@ export function buildExecutionConfiguration(
         requestedValue: requested,
         effectiveValue: requested,
         canonicalValue: canonical,
-        source:
-          input.rawReasoningEffort != null ? 'explicit' : 'harness-default',
+        source: 'unreported',
         reportedBy: 'harness',
       })
     } else {

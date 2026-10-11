@@ -42,7 +42,7 @@ export const MOONSHOT_MODELS: SeedModel[] = [
   // Kimi K3 currently exposes only max through the compatibility interface.
   // Future levels arrive via discovery, not seed promises.
   kimi('kimi-k3', 'Kimi K3', ['max'], 'active', {
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
   }),
   kimi('kimi-k2.7-code', 'Kimi K2.7 Code', null, 'active', {
     verificationStatus: 'ecosystem-observed',

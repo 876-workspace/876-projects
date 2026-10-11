@@ -414,9 +414,9 @@ model AgentExecutionUsage {
   cacheReads          Int?    @map("cache_reads")
   requestCount        Int?    @map("request_count")
   durationMs          Int?    @map("duration_ms")
-  reportedCost        Float?  @map("reported_cost")
+  reportedCost        Decimal? @db.Decimal(18, 8) @map("reported_cost")
   reportedCurrency    String? @map("reported_currency")
-  calculatedCost      Float?  @map("calculated_cost")
+  calculatedCost      Decimal? @db.Decimal(18, 8) @map("calculated_cost")
   calculatedCurrency  String? @map("calculated_currency")
   metadata            Json?
   createdAt           BigInt  @map("created_at")

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { isCanonicalReasoningEffort } from '../../delivery-enums'
+import { normalizeSelectOptions } from '../../ai-runtime'
+import { seedRuntimeOptionSchema } from './types'
 import {
   SEED_HARNESSES,
   SEED_HARNESS_MODELS,
@@ -45,15 +47,23 @@ describe('ai catalog seed validity', () => {
   it('never uses ultra as canonical reasoning effort', () => {
     for (const model of SEED_MODELS) {
       for (const option of model.runtimeOptions ?? []) {
-        if (option.semanticKey !== 'reasoning.effort') continue
-        for (const value of option.options ?? [])
+        if (
+          option.semanticKey !== 'reasoning.effort' ||
+          option.type !== 'select'
+        )
+          continue
+        for (const { value } of normalizeSelectOptions(option.options))
           expect(isCanonicalReasoningEffort(value), `${model.key}`).toBe(true)
       }
     }
     for (const binding of SEED_HARNESS_MODELS) {
       for (const option of binding.optionDescriptors ?? []) {
-        if (option.semanticKey !== 'reasoning.effort') continue
-        for (const value of option.options ?? [])
+        if (
+          option.semanticKey !== 'reasoning.effort' ||
+          option.type !== 'select'
+        )
+          continue
+        for (const { value } of normalizeSelectOptions(option.options))
           expect(
             isCanonicalReasoningEffort(value),
             `${binding.harnessKey}/${binding.rawModelIdentifier}`
@@ -104,11 +114,40 @@ describe('ai catalog seed validity', () => {
     expect(t3?.kind).toBe('controller')
   })
 
-  it('stamps authoritative records with source and verification date', () => {
-    for (const model of SEED_MODELS) {
-      if (model.verificationStatus !== 'authoritative') continue
-      expect(model.sourceKey).toBeTruthy()
-      expect(model.lastVerifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  it('does not label unaudited bootstrap claims as authoritative', () => {
+    expect(
+      [...SEED_MODELS, ...SEED_HARNESSES].filter(
+        (record) => record.verificationStatus === 'authoritative'
+      )
+    ).toEqual([])
+    expect(
+      SEED_MODELS.find((model) => model.key === 'gpt-4.1')?.runtimeOptions
+    ).toEqual([])
+    expect(
+      validateSeedCatalog()
+        .models.filter((model) => model.providerKey === 'openai')
+        .flatMap((model) => model.runtimeOptions)
+        .some((option) => option.semanticKey === 'reasoning.mode')
+    ).toBe(false)
+  })
+
+  it('validates boolean and integer seed descriptors with their native defaults and limits', () => {
+    const boolean = {
+      semanticKey: 'reasoning.enabled',
+      rawKey: 'thinking',
+      type: 'boolean',
+      defaultValue: false,
     }
+    const integer = {
+      semanticKey: 'reasoning.token-budget',
+      rawKey: 'budget',
+      type: 'integer',
+      defaultValue: 16000,
+      min: 0,
+      max: 32000,
+      unit: 'tokens',
+    }
+    expect(seedRuntimeOptionSchema.parse(boolean)).toEqual(boolean)
+    expect(seedRuntimeOptionSchema.parse(integer)).toEqual(integer)
   })
 })

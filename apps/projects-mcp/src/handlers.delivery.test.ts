@@ -931,48 +931,56 @@ describe('ai catalogue tools', () => {
     })
   })
 
-  it('ai_catalog_runtime_options_get renders harness bindings', async () => {
-    vi.spyOn(client.delivery.catalog, 'harnessModels').mockResolvedValueOnce({
-      data: {
-        object: 'list',
-        data: [
-          {
-            object: 'projects.ai-harness-model',
-            id: 'aihm_1',
-            harnessKey: 'codex-cli',
-            modelKey: 'gpt-6-astra',
-            routeKey: 'native',
-            rawModelIdentifier: 'gpt-6-astra',
-            displayName: null,
-            status: 'active',
-            optionDescriptors: [
-              {
-                semanticKey: 'reasoning.effort',
-                rawKey: 'reasoning_effort',
-                type: 'select',
-                options: ['low', 'medium', 'high', 'xhigh', 'max'],
-              },
-            ],
-            sourceKey: 'openai',
-            firstSeenAt: null,
-            lastSeenAt: null,
-            lastVerifiedAt: null,
-            createdAt: 1788400000,
-            updatedAt: 1788400000,
-          },
-        ],
-        has_more: false,
-        total_count: 1,
-        url: '/ai-catalog/harness-models',
-      },
-      error: null,
-    })
+  it('ai_catalog_runtime_options_get exposes typed provider origin', async () => {
+    const runtimeOptions = vi
+      .spyOn(client.delivery.catalog, 'runtimeOptions')
+      .mockResolvedValueOnce({
+        data: {
+          harness: 'codex-cli',
+          model: 'gpt-6-astra',
+          route: null,
+          source: 'provider',
+          descriptors: [
+            {
+              semanticKey: 'reasoning.effort',
+              rawKey: 'reasoning_effort',
+              type: 'select',
+              options: ['low', 'medium', 'high', 'xhigh', 'max'],
+            },
+            {
+              semanticKey: 'reasoning.enabled',
+              rawKey: 'thinking',
+              type: 'boolean',
+              defaultValue: true,
+            },
+            {
+              semanticKey: 'reasoning.token-budget',
+              rawKey: 'budget',
+              type: 'integer',
+              min: 0,
+              max: 16000,
+              defaultValue: 8000,
+            },
+          ],
+        },
+        error: null,
+      })
     const result = await handleAiCatalogRuntimeOptionsGet(client, config, {
       harness: 'codex-cli',
       model: 'gpt-6-astra',
     })
-    expect(textOf(result)).toContain('reasoning.effort')
-    expect(textOf(result)).toContain('low/medium/high/xhigh/max')
+    expect(runtimeOptions).toHaveBeenCalledWith('org_test_123', {
+      harness: 'codex-cli',
+      model: 'gpt-6-astra',
+    })
+    expect(result.structuredContent).toMatchObject({
+      source: 'provider',
+      descriptors: [
+        { type: 'select' },
+        { type: 'boolean', defaultValue: true },
+        { type: 'integer', defaultValue: 8000 },
+      ],
+    })
   })
 
   it('ai_catalog_harness_get retrieves the harness', async () => {

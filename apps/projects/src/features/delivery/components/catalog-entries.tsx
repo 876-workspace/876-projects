@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type {
   AiHarness,
   AiHarnessModel,
@@ -5,6 +6,7 @@ import type {
   AiOrganization,
   AiProvider,
   AiRoute,
+  AiProviderModel,
 } from '@876/projects/contracts'
 
 export function LifecycleBadge({
@@ -49,7 +51,7 @@ export function CatalogFacts({
 export function OptionDescriptorsList({
   bindings,
 }: {
-  bindings: AiHarnessModel[]
+  bindings: (AiHarnessModel | AiProviderModel)[]
 }) {
   if (bindings.length === 0)
     return (
@@ -62,7 +64,19 @@ export function OptionDescriptorsList({
       {bindings.map((binding) => (
         <li key={binding.id} className="min-w-0">
           <p className="text-fg text-[12.5px] font-medium">
-            {binding.harnessKey}
+            {'harnessKey' in binding ? (
+              <Link
+                href={`/delivery/ai-catalog/harnesses/${encodeURIComponent(binding.harnessKey)}`}
+              >
+                {binding.harnessKey}
+              </Link>
+            ) : (
+              <Link
+                href={`/delivery/ai-catalog/providers/${encodeURIComponent(binding.providerKey)}`}
+              >
+                {binding.providerKey}
+              </Link>
+            )}
             {binding.routeKey ? ` via ${binding.routeKey}` : ''}
             <span className="text-fg-muted font-normal">
               {' '}
@@ -84,8 +98,12 @@ export function OptionDescriptorsList({
                         )
                         .join(' / ')
                     : descriptor.type}
-                  {descriptor.type === 'select' && descriptor.defaultValue
-                    ? ` (default ${descriptor.defaultValue})`
+                  {descriptor.defaultValue !== null &&
+                  descriptor.defaultValue !== undefined
+                    ? ` (default ${String(descriptor.defaultValue)})`
+                    : ''}
+                  {descriptor.type === 'integer'
+                    ? ` · range ${descriptor.min ?? 'unknown'}–${descriptor.max ?? 'unknown'}${descriptor.unit ? ` ${descriptor.unit}` : ''}`
                     : ''}
                 </li>
               ))}

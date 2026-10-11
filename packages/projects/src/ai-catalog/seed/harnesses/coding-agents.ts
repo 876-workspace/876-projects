@@ -52,7 +52,7 @@ export const CODING_AGENT_HARNESSES: SeedHarness[] = [
     iconKey: 'harnesses/opencode',
     openSource: true,
     discoveryAdapter: 'opencode',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     sourceKey: 'opencode',
     lastVerifiedAt: V,
   },

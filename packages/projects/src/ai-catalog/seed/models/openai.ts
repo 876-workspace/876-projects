@@ -4,12 +4,10 @@ import {
   TOOL_CAPABILITIES,
   VISION_CAPABILITIES,
   effortOption,
-  modeOption,
 } from './_shared'
 
 const FULL_EFFORT = ['low', 'medium', 'high', 'xhigh', 'max']
 const LUNA_EFFORT = ['none', 'low', 'medium', 'high', 'xhigh', 'max']
-const STANDARD_PRO = ['standard', 'pro']
 
 function gpt(
   key: string,
@@ -27,16 +25,13 @@ function gpt(
     developerOrganizationKey: 'openai',
     lifecycle,
     recordClass: lifecycle === 'active' ? 'canonical' : 'legacy',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,
       ...REASONING_CAPABILITIES,
     },
-    runtimeOptions: [
-      effortOption('reasoning_effort', effort),
-      modeOption('reasoning_mode', STANDARD_PRO, 'standard'),
-    ],
+    runtimeOptions: [effortOption('reasoning_effort', effort)],
     aliases: [],
     externalRefs: [],
     sourceKey: 'openai',

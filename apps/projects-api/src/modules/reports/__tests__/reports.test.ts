@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../../ai-catalog/index.js', () => ({
+  resolveCatalogLabels: vi.fn(
+    async () => new Map([['codex-cli', 'Codex CLI']])
+  ),
+}))
+
 const {
   layoutsRepo,
   projectCustomFieldsRepo,

@@ -79,7 +79,7 @@ describe('filtered catalogue reads', () => {
     expect(repository.listModelsFiltered).toHaveBeenCalledWith(
       expect.objectContaining({ providerKey: 'openai', lifecycle: 'legacy' })
     )
-    expect(result.data?.[0]).toMatchObject({
+    expect(result.data?.items[0]).toMatchObject({
       object: 'projects.ai-model',
       key: 'gpt-6-sol',
     })
@@ -107,7 +107,7 @@ describe('filtered catalogue reads', () => {
     ])
     const orgs = await listOrganizations('org_1', {})
     expect(orgs.error).toBeNull()
-    expect(orgs.data?.[0]).toMatchObject({
+    expect(orgs.data?.items[0]).toMatchObject({
       object: 'projects.ai-organization',
       key: 'openai',
     })
@@ -132,7 +132,7 @@ describe('filtered catalogue reads', () => {
     ])
     const bindings = await listHarnessModels('org_1', { harness: 'codex-cli' })
     expect(bindings.error).toBeNull()
-    expect(bindings.data?.[0]).toMatchObject({
+    expect(bindings.data?.items[0]).toMatchObject({
       object: 'projects.ai-harness-model',
       harnessKey: 'codex-cli',
     })
@@ -158,8 +158,11 @@ describe('filtered catalogue reads', () => {
       },
     ])
     const result = await listObservations('org_1', { status: 'unresolved' })
+    expect(repository.listObservationsFiltered).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 'tnt_1', status: 'unresolved' })
+    )
     expect(result.error).toBeNull()
-    expect(result.data?.[0]).toMatchObject({
+    expect(result.data?.items[0]).toMatchObject({
       object: 'projects.ai-model-observation',
       resolutionStatus: 'unresolved',
     })

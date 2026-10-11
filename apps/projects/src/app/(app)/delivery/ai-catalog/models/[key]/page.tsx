@@ -1,3 +1,4 @@
+import { CatalogUsageData } from '@/features/delivery/components/catalog-usage'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -27,9 +28,13 @@ async function ModelDetailData({
   orgId: string
   modelKey: string
 }) {
-  const [modelResult, bindingsResult] = await Promise.all([
+  const [modelResult, bindingsResult, providerBindings] = await Promise.all([
     projects.delivery.catalog.model(orgId, modelKey),
     projects.delivery.catalog.harnessModels(orgId, {
+      model: modelKey,
+      limit: 100,
+    }),
+    projects.delivery.catalog.providerModels(orgId, {
       model: modelKey,
       limit: 100,
     }),
@@ -56,6 +61,40 @@ async function ModelDetailData({
             { label: 'Provider', value: model.providerKey },
             { label: 'Family', value: model.family ?? null },
             {
+              label: 'Developer organization',
+              value: model.developerOrgKey ?? 'Unknown',
+            },
+            {
+              label: 'Verification',
+              value: model.verificationStatus ?? 'Unknown',
+            },
+            { label: 'Source', value: model.sourceKey ?? 'Unknown' },
+            {
+              label: 'Aliases',
+              value: model.aliases.join(', ') || 'None recorded',
+            },
+            {
+              label: 'First seen',
+              value:
+                model.firstSeenAt == null
+                  ? 'Unknown'
+                  : new Date(model.firstSeenAt * 1000).toISOString(),
+            },
+            {
+              label: 'Last seen',
+              value:
+                model.lastSeenAt == null
+                  ? 'Unknown'
+                  : new Date(model.lastSeenAt * 1000).toISOString(),
+            },
+            {
+              label: 'Last verified',
+              value:
+                model.lastVerifiedAt == null
+                  ? 'Unknown'
+                  : new Date(model.lastVerifiedAt * 1000).toISOString(),
+            },
+            {
               label: 'Capabilities',
               value: model.capabilities
                 ? Object.entries(model.capabilities)
@@ -78,6 +117,33 @@ async function ModelDetailData({
           ]}
         />
       </ProjectsCard>
+      <div className="flex gap-4 text-xs">
+        <Link
+          href={`/delivery/ai-catalog/providers/${encodeURIComponent(model.providerKey)}`}
+        >
+          Native provider
+        </Link>
+        {model.developerOrgKey ? (
+          <Link
+            href={`/delivery/ai-catalog/organizations/${encodeURIComponent(model.developerOrgKey)}`}
+          >
+            Developer organization
+          </Link>
+        ) : null}
+      </div>
+      <section aria-label="Provider-native runtime controls">
+        <h3 className="text-sm font-medium">
+          Provider-native runtime controls
+        </h3>
+        {providerBindings.error ? (
+          <ProjectsNotice
+            title="Provider controls unavailable"
+            description={providerBindings.error.message}
+          />
+        ) : (
+          <OptionDescriptorsList bindings={providerBindings.data.data} />
+        )}
+      </section>
       <section
         aria-label="Harness availability"
         className="flex flex-col gap-3"
@@ -86,7 +152,19 @@ async function ModelDetailData({
           Harness availability
         </h3>
         <ProjectsCard>
-          <OptionDescriptorsList bindings={bindings} />
+          {bindingsResult.error ? (
+            <ProjectsNotice
+              title="Harness exposures unavailable"
+              description={bindingsResult.error.message}
+            />
+          ) : (
+            <OptionDescriptorsList bindings={bindings} />
+          )}
+          {!bindingsResult.error && bindingsResult.data.has_more ? (
+            <p>
+              More harness exposures are available through catalogue discovery.
+            </p>
+          ) : null}
         </ProjectsCard>
       </section>
     </div>
@@ -117,6 +195,9 @@ export default async function AiCatalogModelPage({
       />
       <Suspense fallback={<ProjectsSkeleton className="h-52" />}>
         <ModelDetailData orgId={orgId} modelKey={key} />
+      </Suspense>
+      <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
+        <CatalogUsageData orgId={orgId} kind="model" entryKey={key} />
       </Suspense>
     </div>
   )

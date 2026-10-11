@@ -6,7 +6,9 @@ const { repository } = vi.hoisted(() => ({
     findAliasRecord: vi.fn(),
     findExternalRefRecord: vi.fn(),
     findHarness: vi.fn(),
+    findRoute: vi.fn(),
     findObservationRecord: vi.fn(),
+    findResolvedObservation: vi.fn(),
     upsertObservationRecord: vi.fn(),
   },
 }))
@@ -22,6 +24,8 @@ beforeEach(() => {
   repository.findAliasRecord.mockResolvedValue(null)
   repository.findExternalRefRecord.mockResolvedValue(null)
   repository.findHarness.mockResolvedValue(null)
+  repository.findRoute.mockResolvedValue(null)
+  repository.findResolvedObservation.mockResolvedValue(null)
   repository.upsertObservationRecord.mockImplementation(
     async (data: { id: string }) => ({
       ...data,
@@ -58,6 +62,7 @@ describe('resolveCatalogModel', () => {
       harnessKey: 'junie',
     })
     expect(repository.findAliasRecord).toHaveBeenCalledWith('gpt', {
+      tenantId: null,
       harnessKey: 'junie',
       routeKey: null,
     })
@@ -93,7 +98,7 @@ describe('resolveCatalogModel', () => {
 })
 
 describe('attributeExecutionRuntime', () => {
-  it('keeps top-level fields over runtime and snapshots both', async () => {
+  it('uses the canonical runtime patch over legacy top-level fields', async () => {
     repository.findModelRow.mockResolvedValue({
       id: 'a',
       key: 'claude-sonnet-5-5',
@@ -109,13 +114,13 @@ describe('attributeExecutionRuntime', () => {
         options: [{ key: 'runtime.variant', rawKey: 'variant', value: 'max' }],
       },
     })
-    expect(result.harnessKey).toBe('opencode')
+    expect(result.harnessKey).toBe('something-else')
     expect(result.canonicalModelKey).toBe('claude-sonnet-5-5')
     expect(result.modelDeveloperOrgKey).toBe('anthropic')
     expect(result.runtimeConfiguration.options).toContainEqual(
       expect.objectContaining({
         semanticKey: 'runtime.variant',
-        source: 'explicit',
+        source: 'unreported',
       })
     )
   })

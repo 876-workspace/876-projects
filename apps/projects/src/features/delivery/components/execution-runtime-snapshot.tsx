@@ -41,12 +41,12 @@ function provenanceLabel(option: AiExecutionOption): string {
 function optionValueText(option: AiExecutionOption): string {
   if (option.source === 'unsupported')
     return 'Not supported by this runtime/model'
-  if (option.source === 'unreported') return 'Not reported'
   const effective = option.effectiveValue ?? option.requestedValue
-  if (!effective) return 'Not recorded'
+  if (effective === null || effective === undefined) return 'Not reported'
   const raw =
     option.rawKey &&
-    option.requestedValue &&
+    option.requestedValue !== null &&
+    option.requestedValue !== undefined &&
     option.requestedValue !== effective
       ? ` (raw ${option.rawKey}: ${option.requestedValue})`
       : ''

@@ -25,7 +25,7 @@ function gemini(
       lifecycle === 'active' || lifecycle === 'preview'
         ? 'canonical'
         : 'legacy',
-    verificationStatus: 'authoritative',
+    verificationStatus: 'unverified',
     capabilities: {
       ...TOOL_CAPABILITIES,
       ...VISION_CAPABILITIES,
