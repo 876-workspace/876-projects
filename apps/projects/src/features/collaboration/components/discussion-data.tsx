@@ -49,7 +49,7 @@ export async function ProjectDiscussionsData({
   })
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-7">
       <NewDiscussionForm projectId={projectId} members={members} />
       <DiscussionList
         discussions={sorted.map(mapDiscussion)}
@@ -99,7 +99,7 @@ export async function DiscussionThreadData({
   )
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-7">
       <div>
         <h1 className="projects-page-title">{discussion.title}</h1>
         {discussionResult.data.body ? (

@@ -20,12 +20,12 @@ export function DiscussionList({
   }
 
   return (
-    <ul data-slot="discussion-list" className="flex flex-col gap-2">
+    <ul
+      data-slot="discussion-list"
+      className="divide-line border-line divide-y border-y"
+    >
       {discussions.map((discussion) => (
-        <li
-          key={discussion.id}
-          className="border-line rounded-[10px] border px-4 py-3"
-        >
+        <li key={discussion.id} className="py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`${hrefBase.replace(/\/+$/, '')}/${encodeURIComponent(discussion.id)}`}

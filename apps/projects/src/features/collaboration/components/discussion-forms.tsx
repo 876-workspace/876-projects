@@ -17,7 +17,6 @@ import { useMemo, useState } from 'react'
 import { discussionsClient } from '@/lib/client/collaboration'
 import { createReferenceResolver } from '@/lib/client/references'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -70,13 +69,21 @@ export function NewDiscussionForm({
   }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-labelledby="start-discussion-title"
+      className="border-line border-b pb-6"
+    >
       <form
         data-slot="new-discussion-form"
         onSubmit={submit}
         className="flex flex-col gap-3"
       >
-        <h2 className="text-fg text-[13px] font-medium">Start a discussion</h2>
+        <h2
+          id="start-discussion-title"
+          className="text-fg text-[14px] font-medium"
+        >
+          Start a discussion
+        </h2>
         {error ? (
           <ProjectsNotice
             title="The discussion was not started"
@@ -115,14 +122,17 @@ export function NewDiscussionForm({
             disabled={pending}
           />
         </div>
-        <ProjectsButton
-          type="submit"
-          disabled={pending || !title.trim() || !body.trim()}
-        >
-          {pending ? 'Starting…' : 'Start discussion'}
-        </ProjectsButton>
+        <div className="flex justify-end">
+          <ProjectsButton
+            type="submit"
+            size="md"
+            disabled={pending || !title.trim() || !body.trim()}
+          >
+            {pending ? 'Starting…' : 'Start discussion'}
+          </ProjectsButton>
+        </div>
       </form>
-    </ProjectsCard>
+    </section>
   )
 }
 
