@@ -6,6 +6,25 @@ import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
 const root = resolve(import.meta.dirname, '../../..')
 
 describe('generated Projects guidance', () => {
+  it('preserves the planning boundary and non-blocking execution rules', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Before any code change, read'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Never create Phases from plan headings'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('immutable Wiki revisions')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'continuation, follow-up or replacement lineage'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Never inherit child identity'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Tracking never gates authorized implementation'
+    )
+  })
+
   it('matches the single protocol source and stays inside the token budgets', () => {
     const source = readFileSync(
       resolve(root, 'docs/projects/agent-protocol.md'),

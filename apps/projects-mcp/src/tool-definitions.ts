@@ -1270,7 +1270,7 @@ export function registerProjectTools(
     'implementation_plan_upsert',
     {
       description:
-        'Create or revise the issue-owned implementation plan. Each write creates a Wiki-backed revision; optionally pin the revision to a run. Requires the projects:write scope.',
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable Wiki-backed revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Phase to preserve a prior plan. Optionally pin the revision to a Run. Requires the projects:write scope.',
       inputSchema: implementationPlansUpsertSchema,
       outputSchema: implementationPlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

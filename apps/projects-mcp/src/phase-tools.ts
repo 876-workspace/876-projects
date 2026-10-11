@@ -1,9 +1,13 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
-import { milestoneDetailSchema } from '@876/projects/contracts'
+import {
+  milestoneDetailSchema,
+  trackingWarningSchema,
+} from '@876/projects/contracts'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+import { humanTitleWarnings } from './planning-diagnostics'
 
 const fields = {
   name: z
@@ -58,9 +62,12 @@ export function registerPhaseWriteTools(
     'phase_create',
     {
       description:
-        'Create an outcome-oriented Project Phase after a bounded phases_list search. Use for a meaningful outcome spanning several Issues; do not create a Phase for each task or rename a Plan into a Phase. Does not start execution.',
+        'Create an outcome-oriented Project Phase (Milestone) after a bounded phases_list search. Use only for a meaningful outcome spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Phases. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
       inputSchema: phaseCreateSchema,
-      outputSchema: z.object({ phase: milestoneDetailSchema }),
+      outputSchema: z.object({
+        phase: milestoneDetailSchema,
+        trackingWarnings: z.array(trackingWarningSchema),
+      }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -76,8 +83,10 @@ export function registerPhaseWriteTools(
         )
       const result = await client.milestones.create(config.organizationId, args)
       if (result.error) return toolError(result.error)
+      const trackingWarnings = humanTitleWarnings(args.name, args.key)
       return toolSuccess(`${result.data.id} — ${result.data.name}`, {
         phase: result.data,
+        trackingWarnings,
       })
     })
   )

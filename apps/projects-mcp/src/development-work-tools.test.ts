@@ -163,6 +163,35 @@ const defaults = {
 }
 
 describe('development_work_prepare', () => {
+  it('warns about single-change Phase structure and preserves the submitted title', async () => {
+    const { client, invoke } = createHarness()
+    const result = (await invoke({
+      ...defaults,
+      intent: {
+        shape: 'single-change',
+        summary: 'Add Issue preview from Phase.',
+      },
+      phase: {
+        mode: 'create',
+        key: 'issue-preview',
+        name: 'M1: Issue preview',
+      },
+    })) as PreparedWorkResult
+
+    expect(result.isError).not.toBe(true)
+    expect(client.milestones.create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ name: 'M1: Issue preview' })
+    )
+    expect(result.structuredContent.trackingWarnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'projects/unnecessary-phase' }),
+        expect.objectContaining({ code: 'projects/human-title-sequence' }),
+      ])
+    )
+    expect(result.structuredContent.executionStarted).toBe(false)
+  })
+
   it('creates a configured Feature in the reused Phase and selects it without starting a Run', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
