@@ -4,92 +4,93 @@ The standalone Projects app is being migrated from shared 876 visuals to the
 Projects-owned design system in `src/design-system/`. This file tracks every
 route (§77) and every shared visual import (§78).
 
-Status marks: `[x]` redesigned · `[ ]` pending · `[-]` intentionally unchanged
-· `[i]` infrastructure/non-visual.
+Status marks: `[x]` visually accepted · `[~]` implementation present, visual
+review pending · `[ ]` pending · `[-]` intentionally unchanged · `[i]`
+infrastructure/non-visual.
 
 ## Route checklist
 
 ### Phase 2 — flagship core
 
-- [x] `(app)/page.tsx` — Home
-- [x] `(app)/projects/(list)/page.tsx` — Projects list
-- [x] `(app)/projects/[projectId]/page.tsx` — Project detail overview
-- [x] `(app)/issues/(list)/page.tsx` — Issues list
-- [x] `(app)/issues/[issueRef]/page.tsx` — Issue detail overview
-- [x] `(app)/issues/[issueRef]/activity/page.tsx`
-- [x] `(app)/issues/[issueRef]/delivery/page.tsx`
-- [x] `(app)/issues/[issueRef]/discussion/page.tsx`
-- [x] `(app)/issues/[issueRef]/files/page.tsx`
-- [x] `(app)/issues/[issueRef]/edit/page.tsx`
-- [x] `(app)/issues/new/page.tsx`
+- [~] `(app)/page.tsx` — Home
+- [~] `(app)/projects/(list)/page.tsx` — Projects list
+- [~] `(app)/projects/[projectId]/page.tsx` — Project detail overview
+- [~] `(app)/issues/(list)/page.tsx` — Issues list
+- [~] `(app)/issues/[issueRef]/page.tsx` — Issue detail overview
+- [~] `(app)/issues/[issueRef]/activity/page.tsx`
+- [~] `(app)/issues/[issueRef]/delivery/page.tsx`
+- [~] `(app)/issues/[issueRef]/discussion/page.tsx`
+- [~] `(app)/issues/[issueRef]/files/page.tsx`
+- [~] `(app)/issues/[issueRef]/edit/page.tsx`
+- [~] `(app)/issues/new/page.tsx`
 
 ### Phase 3 — planning/work
 
-- [x] `(app)/board/page.tsx`
-- [x] `(app)/my-work/page.tsx`
-- [x] `(app)/inbox/page.tsx`
-- [x] `(app)/activity/page.tsx`
-- [x] `(app)/notifications/page.tsx`
-- [x] `(app)/labels/page.tsx` + `(app)/labels/new/page.tsx`
-- [x] `(app)/phases/page.tsx` + `(app)/phases/[phaseId]/page.tsx`
-- [x] `(app)/phases/new/page.tsx` + `(app)/phases/[phaseId]/edit/page.tsx`
-- [x] `(app)/phases/[phaseId]/clone/page.tsx`
-- [x] `(app)/cycles/page.tsx` + `(app)/cycles/[cycleId]/page.tsx`
-- [x] `(app)/cycles/new/page.tsx` + `(app)/cycles/[cycleId]/edit/page.tsx`
-- [x] `(app)/calendar/page.tsx`
-- [x] `(app)/calendar/events/page.tsx` variants (`new`, `[eventId]`, `[eventId]/edit`)
+- [~] `(app)/board/page.tsx`
+- [~] `(app)/my-work/page.tsx`
+- [~] `(app)/inbox/page.tsx`
+- [~] `(app)/activity/page.tsx`
+- [~] `(app)/notifications/page.tsx`
+- [~] `(app)/labels/page.tsx` + `(app)/labels/new/page.tsx`
+- [~] `(app)/phases/page.tsx` + `(app)/phases/[phaseId]/page.tsx`
+- [~] `(app)/phases/new/page.tsx` + `(app)/phases/[phaseId]/edit/page.tsx`
+- [~] `(app)/phases/[phaseId]/clone/page.tsx`
+- [~] `(app)/cycles/page.tsx` + `(app)/cycles/[cycleId]/page.tsx`
+- [~] `(app)/cycles/new/page.tsx` + `(app)/cycles/[cycleId]/edit/page.tsx`
+- [~] `(app)/calendar/page.tsx`
+- [~] `(app)/calendar/events/page.tsx` variants (`new`, `[eventId]`, `[eventId]/edit`)
 
 ### Phase 4 — delivery
 
-- [x] `(app)/delivery/page.tsx`
-- [x] `(app)/delivery/runs/[runId]/page.tsx`
-- [x] `(app)/delivery/executions/[executionId]/page.tsx`
+- [~] `(app)/delivery/page.tsx`
+- [~] `(app)/delivery/runs/[runId]/page.tsx`
+- [~] `(app)/delivery/executions/[executionId]/page.tsx`
 
 ### Phase 5 — analytics/time
 
-- [x] `(app)/reports/page.tsx` + `(app)/reports/work/page.tsx`
-- [x] `(app)/reports/workload/page.tsx` + `(app)/reports/time/page.tsx`
-- [x] `(app)/reports/ai-delivery/page.tsx` + `(app)/reports/delivery/page.tsx`
-- [x] `(app)/reports/delivery/[reportId]/page.tsx`
-- [x] `(app)/reports/budget-variance/page.tsx`
-- [x] `(app)/time/page.tsx` + `(app)/time/approvals/page.tsx`
+- [~] `(app)/reports/page.tsx` + `(app)/reports/work/page.tsx`
+- [~] `(app)/reports/workload/page.tsx` + `(app)/reports/time/page.tsx`
+- [~] `(app)/reports/ai-delivery/page.tsx` + `(app)/reports/delivery/page.tsx`
+- [~] `(app)/reports/delivery/[reportId]/page.tsx`
+- [~] `(app)/reports/budget-variance/page.tsx`
+- [~] `(app)/time/page.tsx` + `(app)/time/approvals/page.tsx`
 
 ### Phase 6 — project subsystems
 
-- [x] `(app)/projects/[projectId]/activity/page.tsx`
-- [x] `(app)/projects/[projectId]/clients/page.tsx`
-- [x] `(app)/projects/[projectId]/discussions/page.tsx`
-- [x] `(app)/projects/[projectId]/discussions/[discussionId]/page.tsx`
-- [x] `(app)/projects/[projectId]/finance/page.tsx` + budgets/rates/billing editors
-- [x] `(app)/projects/[projectId]/gantt/page.tsx`
-- [x] `(app)/projects/[projectId]/plans/*` (list, new, `[planRef]`, edit, work)
-- [x] `(app)/projects/[projectId]/software/*` (hub, `[entityRef]`, change-tours)
-- [x] `(app)/projects/[projectId]/time/page.tsx`
-- [x] `(app)/projects/[projectId]/wiki/*` (hub, new, `[pageRef]`, edit)
-- [x] `(app)/projects/[projectId]/m/[moduleKey]/page.tsx`
-- [x] `(app)/projects/[projectId]/clone/page.tsx`
-- [x] `(app)/projects/[projectId]/save-as-template/page.tsx`
-- [x] `(app)/projects/new/page.tsx` + `(app)/projects/new/from-template/page.tsx`
+- [~] `(app)/projects/[projectId]/activity/page.tsx`
+- [~] `(app)/projects/[projectId]/clients/page.tsx`
+- [~] `(app)/projects/[projectId]/discussions/page.tsx`
+- [~] `(app)/projects/[projectId]/discussions/[discussionId]/page.tsx`
+- [~] `(app)/projects/[projectId]/finance/page.tsx` + budgets/rates/billing editors
+- [~] `(app)/projects/[projectId]/gantt/page.tsx`
+- [~] `(app)/projects/[projectId]/plans/*` (list, new, `[planRef]`, edit, work)
+- [~] `(app)/projects/[projectId]/software/*` (hub, `[entityRef]`, change-tours)
+- [~] `(app)/projects/[projectId]/time/page.tsx`
+- [~] `(app)/projects/[projectId]/wiki/*` (hub, new, `[pageRef]`, edit)
+- [~] `(app)/projects/[projectId]/m/[moduleKey]/page.tsx`
+- [~] `(app)/projects/[projectId]/clone/page.tsx`
+- [~] `(app)/projects/[projectId]/save-as-template/page.tsx`
+- [~] `(app)/projects/new/page.tsx` + `(app)/projects/new/from-template/page.tsx`
 
 ### Phase 7 — settings/admin
 
-- [x] `(app)/settings/page.tsx` (hub → settings workspace shell)
-- [x] `(app)/settings/automation/*`, `(app)/settings/workflows/*`
-- [x] `(app)/settings/workflow-states/page.tsx`
-- [x] `(app)/settings/work-item-types/page.tsx`
-- [x] `(app)/settings/capacity/*`, `(app)/settings/dashboard/page.tsx`
-- [x] `(app)/settings/custom-fields/page.tsx`
-- [x] `(app)/settings/custom-modules/*`
-- [x] `(app)/settings/delivery/page.tsx`, `(app)/settings/health/page.tsx`
-- [x] `(app)/settings/github/page.tsx`, `(app)/settings/integrations/*`
-- [x] `(app)/settings/imports/*`, `(app)/settings/webhooks/*`
-- [x] `(app)/settings/layouts/*`, `(app)/settings/milestones/page.tsx`
-- [x] `(app)/settings/phase-fields/page.tsx`
-- [x] `(app)/settings/project-fields/page.tsx`
-- [x] `(app)/settings/templates/*`
-- [x] `(app)/settings/users/*`
-- [x] `(app)/m/[moduleKey]/*` (custom module host routes)
-- [x] `(app)/task-lists/*`
+- [~] `(app)/settings/page.tsx` (hub → settings workspace shell)
+- [~] `(app)/settings/automation/*`, `(app)/settings/workflows/*`
+- [~] `(app)/settings/workflow-states/page.tsx`
+- [~] `(app)/settings/work-item-types/page.tsx`
+- [~] `(app)/settings/capacity/*`, `(app)/settings/dashboard/page.tsx`
+- [~] `(app)/settings/custom-fields/page.tsx`
+- [~] `(app)/settings/custom-modules/*`
+- [~] `(app)/settings/delivery/page.tsx`, `(app)/settings/health/page.tsx`
+- [~] `(app)/settings/github/page.tsx`, `(app)/settings/integrations/*`
+- [~] `(app)/settings/imports/*`, `(app)/settings/webhooks/*`
+- [~] `(app)/settings/layouts/*`, `(app)/settings/milestones/page.tsx`
+- [~] `(app)/settings/phase-fields/page.tsx`
+- [~] `(app)/settings/project-fields/page.tsx`
+- [~] `(app)/settings/templates/*`
+- [~] `(app)/settings/users/*`
+- [~] `(app)/m/[moduleKey]/*` (custom module host routes)
+- [~] `(app)/task-lists/*`
 
 ### Infrastructure / intentionally unchanged
 
@@ -103,7 +104,7 @@ Projects rendering on the owning route's migration.
 
 ### `@876/ui/*` (48 entrypoints)
 
-- Replace (shell/chrome, done for shell): `app-shell`, `sidebar`,
+- Replace (shell/chrome, implementation present; visual acceptance pending): `app-shell`, `sidebar`,
   `sidebar-user-menu`, `topbar-search`, `org-switcher`, `app-switcher`,
   `nav-progress` (keep behavior, unstyled)
 - Replace (content, per-route): `resource-toolbar`, `status-filter-heading`,
@@ -133,9 +134,9 @@ Projects rendering on the owning route's migration.
   `reports/*` (csv-export-link, report-period-nav, tables, panels),
   `issue-rail`, `issue-board`, `project-gantt`, `platform/*` pickers/lists,
   `templates/*`, `custom-modules/record-list`, `skeleton-columns`
-- Replace (done): `project-list` (Projects list), `project-detail`
+- Replace (implementation present; visual acceptance pending): `project-list` (Projects list), `project-detail`
   (Project detail), `issue-list` (via local IssuesTable)
-- Replace (done): `issue-detail` (local header/overview/rail/activity), `issue-agent-actions` + `issue-comments` + `issue-rail` moved into the app
+- Replace (implementation present; visual acceptance pending): `issue-detail` (local header/overview/rail/activity), `issue-agent-actions` + `issue-comments` + `issue-rail` moved into the app
 - Replace (pending, per-route): `discussion/*`,
   `activity/*`, `files/*`, `delivery/*`, `cycle-*`, `phase-*` renderers as
   their routes migrate
