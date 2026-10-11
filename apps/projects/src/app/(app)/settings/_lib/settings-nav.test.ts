@@ -121,8 +121,10 @@ describe('settings navigation registry', () => {
     )
 
     expect(icons.every((icon) => typeof icon === 'string')).toBe(true)
-    expect(icons.every((icon) => SETTINGS_HUB_ICON_KEYS.includes(icon))).toBe(
-      true
-    )
+    expect(
+      icons.every((icon) =>
+        (SETTINGS_HUB_ICON_KEYS as readonly string[]).includes(icon)
+      )
+    ).toBe(true)
   })
 })

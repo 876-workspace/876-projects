@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import type { Issue } from '@876/projects/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
@@ -7,8 +8,8 @@ vi.mock('next/navigation', () => ({
 
 import { IssuesTable } from './issues-table'
 
-const ISSUES = [
-  {
+function makeIssue(overrides: Partial<Issue> = {}): Issue {
+  return {
     id: 'i1',
     identifier: 'PROJ-1',
     title: 'Fix the login redirect',
@@ -18,18 +19,23 @@ const ISSUES = [
     assigneeUserId: null,
     labels: [],
     updatedAt: 1760000000,
-  },
-  {
+    ...overrides,
+  } as Issue
+}
+
+const ISSUES = [
+  makeIssue(),
+  makeIssue({
     id: 'i2',
     identifier: 'PROJ-2',
     title: 'Archive old workspaces',
     status: 'done',
     priority: 'low',
-    projectKey: 'PROJ',
     assigneeUserId: 'user_9',
-    labels: [{ id: 'l1', name: 'cleanup', color: '#1e9e4a' }],
-    updatedAt: 1760000000,
-  },
+    labels: [
+      { id: 'l1', name: 'cleanup', color: '#1e9e4a' } as Issue['labels'],
+    ],
+  }),
 ]
 
 describe('IssuesTable', () => {

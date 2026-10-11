@@ -7,7 +7,16 @@ import { IssueHeader } from './issue-header'
 import { IssueMetaRail } from './issue-meta-rail'
 import { IssueOverview } from './issue-overview'
 
-function makeIssue(overrides: Partial<Issue> = {}): Issue {
+type IssueFixtureOverrides = Omit<
+  Partial<Issue>,
+  'type' | 'state' | 'labels'
+> & {
+  type?: Partial<NonNullable<Issue['type']>> | null
+  state?: Partial<NonNullable<Issue['state']>> | null
+  labels?: Array<Partial<Issue['labels'][number]>>
+}
+
+function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
   return {
     object: 'projects.issue',
     id: 'iss_2',
@@ -152,7 +161,9 @@ describe('IssueActivityTimeline', () => {
       <IssueActivityTimeline
         events={[
           {
+            object: 'projects.issue-event',
             id: 'e1',
+            issueId: 'iss_2',
             type: 'status_changed',
             actorUserId: 'usr_1',
             fromValue: 'Todo',

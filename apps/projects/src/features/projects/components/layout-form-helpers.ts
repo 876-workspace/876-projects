@@ -1,4 +1,4 @@
-import type { ProjectsProjectsLayoutFieldDescriptor } from './layout-renderer'
+import type { ProjectsLayoutFieldDescriptor } from './layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import { evaluateLayoutRules } from '@876/projects/layout-rules'
 import type {
@@ -24,7 +24,9 @@ type TypedCustomField = Pick<
   'key' | 'label' | 'fieldType' | 'options'
 >
 
-function customFieldControl(field: TypedCustomField): ProjectsLayoutFieldDescriptor['control'] {
+function customFieldControl(
+  field: TypedCustomField
+): ProjectsLayoutFieldDescriptor['control'] {
   const options = Array.isArray(field.options)
     ? field.options.filter(
         (option): option is { key: string; label: string } =>
@@ -93,7 +95,11 @@ export function projectLayoutDescriptors(
 ): ProjectsLayoutFieldDescriptor[] {
   return [
     { fieldKey: 'title', label: 'Name', control: { kind: 'text' } },
-    { fieldKey: 'description', label: 'Description', control: { kind: 'textarea' } },
+    {
+      fieldKey: 'description',
+      label: 'Description',
+      control: { kind: 'textarea' },
+    },
     ...fields.map(customFieldDescriptor),
   ]
 }
@@ -104,7 +110,11 @@ export function phaseLayoutDescriptors(
 ): ProjectsLayoutFieldDescriptor[] {
   return [
     { fieldKey: 'title', label: 'Name', control: { kind: 'text' } },
-    { fieldKey: 'description', label: 'Description', control: { kind: 'textarea' } },
+    {
+      fieldKey: 'description',
+      label: 'Description',
+      control: { kind: 'textarea' },
+    },
     selectDescriptor('state', 'Status', [
       { value: 'open', label: 'Open' },
       { value: 'completed', label: 'Completed' },
@@ -160,7 +170,11 @@ export function issueLayoutDescriptors(args: {
       }))
     ),
     { fieldKey: 'dueDate', label: 'Due date', control: { kind: 'date' } },
-    { fieldKey: 'startDate', label: 'Planned start', control: { kind: 'date' } },
+    {
+      fieldKey: 'startDate',
+      label: 'Planned start',
+      control: { kind: 'date' },
+    },
     { fieldKey: 'estimate', label: 'Estimate', control: { kind: 'number' } },
     {
       fieldKey: 'labels',
@@ -197,7 +211,9 @@ export function descriptorLabel(
   descriptors: readonly ProjectsLayoutFieldDescriptor[],
   fieldKey: string
 ): string {
-  return descriptors.find((entry) => entry.fieldKey === fieldKey)?.label ?? fieldKey
+  return (
+    descriptors.find((entry) => entry.fieldKey === fieldKey)?.label ?? fieldKey
+  )
 }
 
 /**
@@ -286,13 +302,17 @@ export function layoutDateInput(timestamp: number | null | undefined): string {
   return new Date(timestamp * 1000).toISOString().slice(0, 10)
 }
 
-export function layoutDateTimestamp(value: string | null | undefined): number | null {
+export function layoutDateTimestamp(
+  value: string | null | undefined
+): number | null {
   if (!value) return null
   const timestamp = Date.parse(`${value}T00:00:00Z`)
   return Number.isNaN(timestamp) ? null : Math.floor(timestamp / 1000)
 }
 
-function singleText(value: string | string[] | null | undefined): string | null {
+function singleText(
+  value: string | string[] | null | undefined
+): string | null {
   if (value === null || value === undefined) return null
   return Array.isArray(value) ? (value[0] ?? null) : value === '' ? null : value
 }
@@ -447,7 +467,9 @@ export function splitLayoutCustomValues(
   return writes
 }
 
-export function layoutText(value: string | string[] | null | undefined): string {
+export function layoutText(
+  value: string | string[] | null | undefined
+): string {
   const single = singleText(value)
   return single ?? ''
 }
