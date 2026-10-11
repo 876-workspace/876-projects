@@ -33,7 +33,7 @@ const ISSUES = [
     priority: 'low',
     assigneeUserId: 'user_9',
     labels: [
-      { id: 'l1', name: 'cleanup', color: '#1e9e4a' } as Issue['labels'],
+      { id: 'l1', name: 'cleanup', color: '#1e9e4a' } as Issue['labels'][number],
     ],
   }),
 ]
