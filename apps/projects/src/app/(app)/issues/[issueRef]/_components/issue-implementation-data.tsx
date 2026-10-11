@@ -2,7 +2,6 @@ import Link from 'next/link'
 import type { ImplementationRun } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -44,7 +43,7 @@ export async function IssueImplementationData({
   )
   if (runs.length === 0)
     return (
-      <ProjectsCard>
+      <section aria-label="Implementation runs" className="min-w-0">
         <h2 className="text-fg mb-2 text-[13.5px] font-medium">
           Implementation runs
         </h2>
@@ -52,11 +51,11 @@ export async function IssueImplementationData({
           No implementation runs yet. Runs appear here when an agent starts work
           on this issue.
         </p>
-      </ProjectsCard>
+      </section>
     )
 
   return (
-    <ProjectsCard>
+    <section aria-label="Implementation runs" className="min-w-0">
       <h2 className="text-fg text-[13.5px] font-medium">Implementation runs</h2>
       <ol className="divide-line mt-1 divide-y">
         {runs.map((run) => (
@@ -97,6 +96,6 @@ export async function IssueImplementationData({
           </li>
         ))}
       </ol>
-    </ProjectsCard>
+    </section>
   )
 }

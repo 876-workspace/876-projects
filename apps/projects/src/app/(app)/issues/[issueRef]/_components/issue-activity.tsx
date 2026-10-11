@@ -1,8 +1,6 @@
 import type { IssueEvent } from '@876/projects/contracts'
 import { formatDateTime } from '@876/projects-ui/format-date'
 
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-
 function formatEventType(type: string): string {
   return type
     .replaceAll('_', ' ')
@@ -22,7 +20,7 @@ export function IssueActivityTimeline({
   userLabels?: Readonly<Record<string, string>>
 }) {
   return (
-    <ProjectsCard>
+    <section aria-label="Activity" className="min-w-0">
       <h2 className="text-fg mb-3 text-[13.5px] font-medium">Activity</h2>
       {events.length ? (
         <ol aria-label="Activity timeline" className="border-line border-l">
@@ -64,6 +62,6 @@ export function IssueActivityTimeline({
       ) : (
         <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
       )}
-    </ProjectsCard>
+    </section>
   )
 }

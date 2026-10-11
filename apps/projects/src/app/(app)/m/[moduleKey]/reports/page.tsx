@@ -55,7 +55,7 @@ export default async function ModuleReportPage({ params }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title={`${bundle.module.pluralName} report`} />
-      <div className="flex max-w-3xl flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-8">
         <section aria-label="By status" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-fg text-[13px] font-medium">By status</h2>

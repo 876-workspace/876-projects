@@ -17,7 +17,6 @@ import { ProjectCustomFieldsPanel } from '@/features/projects/components/project
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { projectsButtonClass } from '@/design-system/primitives/projects-button'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
@@ -94,6 +93,9 @@ export async function ProjectDetailData({
   const issues = issuesResult.data?.data ?? []
   const encodedId = encodeURIComponent(project.id)
 
+  // Server Components evaluate once per request, so capturing request time
+  // here is stable; the render-purity rule targets client re-renders.
+  // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
   const now = Math.floor(Date.now() / 1000)
   const completeSet = !(issuesResult.data?.has_more ?? false)
   const total = issuesResult.data?.total_count ?? issues.length
@@ -175,9 +177,12 @@ export async function ProjectDetailData({
         roleKeys={roleKeys}
       />
 
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <ProjectsCard>
+      <div className="flex min-w-0 flex-col gap-6 lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <section
+            aria-label="Project health"
+            className="border-line border-b pb-6"
+          >
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
                 Project health
@@ -223,10 +228,10 @@ export async function ProjectDetailData({
                 work items than the current workspace page loaded.
               </p>
             ) : null}
-          </ProjectsCard>
+          </section>
 
-          <ProjectsCard padding={false}>
-            <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-3">
+          <section aria-label="Work" className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 pb-3">
               <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
                 Work
               </h2>
@@ -237,8 +242,10 @@ export async function ProjectDetailData({
                 See all
               </Link>
             </div>
-            <IssuesTable issues={issues} issuesHref="/issues" />
-          </ProjectsCard>
+            <div className="min-w-0 overflow-x-auto">
+              <IssuesTable issues={issues} issuesHref="/issues" />
+            </div>
+          </section>
         </div>
 
         <FactRail>
@@ -280,24 +287,24 @@ export async function ProjectDetailData({
       />
       <Suspense
         fallback={
-          <ProjectsCard>
+          <div className="border-line border-t pt-4">
             <div
               aria-hidden="true"
               className="bg-fg/[0.06] h-48 animate-pulse rounded-lg"
             />
-          </ProjectsCard>
+          </div>
         }
       >
         <WorkBreakdownData orgId={orgId} projectId={projectId} />
       </Suspense>
       <Suspense
         fallback={
-          <ProjectsCard>
+          <div className="border-line border-t pt-4">
             <div
               aria-hidden="true"
               className="bg-fg/[0.06] h-48 animate-pulse rounded-lg"
             />
-          </ProjectsCard>
+          </div>
         }
       >
         <AttachmentsData

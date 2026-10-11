@@ -52,13 +52,13 @@ export async function FromTemplateData({
       />
 
       {query === null ? (
-        <div className="border-line max-w-3xl rounded-[18px] border px-4 py-3.5 text-[12.5px]">
-          <p className="text-fg font-medium">Preview</p>
+        <section aria-label="Preview" className="max-w-3xl text-[12.5px]">
+          <h2 className="text-fg font-medium">Preview</h2>
           <p className="text-fg-muted mt-1">
             Choose a template and a start date to preview the project it
             creates.
           </p>
-        </div>
+        </section>
       ) : (
         <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
           <TemplatePreviewData

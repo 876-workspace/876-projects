@@ -3,7 +3,6 @@ import type { AcceptanceCriterion } from '@876/projects/contracts'
 import { formatDateTime } from '@876/projects-ui/format-date'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { StatusDot } from '@/design-system/data/status-dot'
 
@@ -38,7 +37,10 @@ export async function IssueAcceptanceCriteriaData({
   const verifiedCount = criteria.filter(isVerified).length
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label="Acceptance criteria"
+      className="border-line border-b pb-5"
+    >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-fg text-[13.5px] font-medium">
           Acceptance criteria
@@ -106,6 +108,6 @@ export async function IssueAcceptanceCriteriaData({
           )
         })}
       </ul>
-    </ProjectsCard>
+    </section>
   )
 }

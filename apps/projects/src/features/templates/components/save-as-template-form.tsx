@@ -73,7 +73,7 @@ export function SaveAsTemplateForm({
         />
       ) : null}
 
-      <div className="border-line bg-surface-2 flex flex-col gap-1 rounded-[14px] border px-4 py-3 text-[12.5px]">
+      <div className="flex flex-col gap-1 text-[12.5px]">
         <p className="text-fg font-medium">Template contents</p>
         <p className="text-fg-muted">
           Phases, task lists, work items, dependencies, and budget defaults are

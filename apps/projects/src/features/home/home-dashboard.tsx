@@ -17,13 +17,13 @@ import {
   Users,
   XCircle,
 } from '@876/ui/icons'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 import { AiMark } from '@/features/delivery/components/ai-mark'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 import { deliveryClient } from '@/lib/client/delivery'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   activeAgentCount,
   executionTopologyLabel,
@@ -578,18 +578,23 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
   return (
     <section className="min-w-0 lg:col-span-12">
       <ProjectsCard padding={false}>
-        <div className="divide-line grid grid-cols-2 divide-x sm:grid-cols-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4">
           {cells.map(({ label, value, href }) => (
             <Link
               key={label}
               href={href}
-              className="focus-visible:outline-info flex min-w-0 flex-col items-center gap-1 px-2 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="focus-visible:outline-info border-line flex min-w-0 flex-col items-start gap-2 px-5 py-4 even:border-l focus-visible:outline-2 focus-visible:-outline-offset-2 sm:border-l sm:first:border-l-0"
             >
-              <span className="text-fg block text-[22px] leading-none font-medium tabular-nums">
-                {value}
-              </span>
-              <span className="text-fg-muted block truncate text-[11px]">
+              <span className="text-fg-muted text-small block truncate">
                 {label}
+              </span>
+              <span
+                className={cn(
+                  'text-stat block leading-none font-medium tracking-tight tabular-nums',
+                  value === 0 ? 'text-fg-subtle' : 'text-fg'
+                )}
+              >
+                {value}
               </span>
             </Link>
           ))}

@@ -37,7 +37,6 @@ import {
   ProjectsMenuContent,
   ProjectsMenuItem,
 } from '@/design-system/primitives/projects-menu'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type CommentResult = {
@@ -198,72 +197,70 @@ export function IssueComments({
           ))}
         </div>
       )}
-      <section aria-label="Add a comment">
-        <ProjectsCard>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
-            <div className="flex items-center gap-2">
-              <span className="text-fg-muted text-[11.5px]">
-                {richMode ? 'Rich text' : 'Markdown supported'}
-              </span>
-              <ProjectsButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() => {
-                  if (richMode && fieldValue.contentFormat === 'markdown')
-                    setBody(fieldValue.body)
-                  setRichMode((mode) => !mode)
-                }}
-              >
-                {richMode ? 'Use Markdown' : 'Use rich editor'}
-              </ProjectsButton>
-            </div>
-          </div>
-          {richMode ? (
-            <RichDocField
-              key={formKey}
-              id="comment-body-rich"
-              label="Comment"
-              profile="comment"
-              initialFormat="markdown"
-              markdown={body}
-              members={members}
-              disabled={pending}
-              rows={6}
-              onPickReference={onPickReference}
-              onChange={setFieldValue}
-            />
-          ) : (
-            <MarkdownEditor
-              value={body}
-              onValueChange={setBody}
-              placeholder="Add a comment in Markdown…"
-              disabled={pending}
-              minRows={4}
-              id="comment-body"
-              name="body"
-            />
-          )}
-          {error ? (
-            <div className="mt-3">
-              <ProjectsNotice
-                title="Comment not added"
-                description={error.message}
-              />
-            </div>
-          ) : null}
-          <div className="mt-3 flex justify-end">
+      <section aria-label="Add a comment" className="border-line border-t pt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
+          <div className="flex items-center gap-2">
+            <span className="text-fg-muted text-[11.5px]">
+              {richMode ? 'Rich text' : 'Markdown supported'}
+            </span>
             <ProjectsButton
               type="button"
-              onClick={() => void submit()}
-              disabled={!canSubmit || pending}
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                if (richMode && fieldValue.contentFormat === 'markdown')
+                  setBody(fieldValue.body)
+                setRichMode((mode) => !mode)
+              }}
             >
-              {pending ? 'Adding comment…' : 'Add comment'}
+              {richMode ? 'Use Markdown' : 'Use rich editor'}
             </ProjectsButton>
           </div>
-        </ProjectsCard>
+        </div>
+        {richMode ? (
+          <RichDocField
+            key={formKey}
+            id="comment-body-rich"
+            label="Comment"
+            profile="comment"
+            initialFormat="markdown"
+            markdown={body}
+            members={members}
+            disabled={pending}
+            rows={6}
+            onPickReference={onPickReference}
+            onChange={setFieldValue}
+          />
+        ) : (
+          <MarkdownEditor
+            value={body}
+            onValueChange={setBody}
+            placeholder="Add a comment in Markdown…"
+            disabled={pending}
+            minRows={4}
+            id="comment-body"
+            name="body"
+          />
+        )}
+        {error ? (
+          <div className="mt-3">
+            <ProjectsNotice
+              title="Comment not added"
+              description={error.message}
+            />
+          </div>
+        ) : null}
+        <div className="mt-3 flex justify-end">
+          <ProjectsButton
+            type="button"
+            onClick={() => void submit()}
+            disabled={!canSubmit || pending}
+          >
+            {pending ? 'Adding comment…' : 'Add comment'}
+          </ProjectsButton>
+        </div>
       </section>
     </section>
   )

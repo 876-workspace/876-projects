@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
   const result = await projects.notifications.list(orgId, userId)
 
   return (
-    <div className="projects-page mx-auto w-full max-w-3xl">
+    <div className="projects-page min-w-0">
       <ProjectsPageHeader title="Notifications" />
       {result.error ? (
         <ProjectsNotice
