@@ -207,6 +207,12 @@ The update tools are intentionally not annotated as idempotent: the Projects API
 
 ### Claude Code / Generic MCP (`.mcp.json`)
 
+The `dev` command loads `apps/projects-mcp/.env` when present, so an `env`
+block is only needed to override those values. Never map
+`API_876_SECRET_KEY` from an `x-internal-key` value: service-token exchange
+requires an `876_sk_...` platform key, and a host-provided variable shadows
+the package `.env`.
+
 ```json
 {
   "mcpServers": {
@@ -215,7 +221,7 @@ The update tools are intentionally not annotated as idempotent: the Projects API
       "command": "pnpm",
       "args": ["--filter", "@876/projects-mcp", "--silent", "dev"],
       "env": {
-        "PROJECTS_INTERNAL_KEY": "your-internal-key",
+        "API_876_SECRET_KEY": "876_sk_live_your_platform_key",
         "PROJECTS_ORGANIZATION_ID": "org_your_org_id",
         "PROJECTS_DEFAULT_USER_ID": "usr_your_user_id"
       }
@@ -232,7 +238,8 @@ command = "pnpm"
 args = ["--filter", "@876/projects-mcp", "--silent", "dev"]
 env_vars = [
   "PROJECTS_API_URL",
-  "PROJECTS_INTERNAL_KEY",
+  "API_URL",
+  "API_876_SECRET_KEY",
   "PROJECTS_ORGANIZATION_ID",
   "PROJECTS_DEFAULT_USER_ID",
 ]

@@ -423,14 +423,15 @@ replacement delivery records. Tracking failure remains non-blocking.
 
 ## Connecting the server
 
-| Variable                   | Required | Purpose                                                                             |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `PROJECTS_API_URL`         | Yes      | HTTP origin of the `@876/projects-api` data service (e.g. `http://localhost:4030`). |
-| `PROJECTS_INTERNAL_KEY`    | Yes      | Operator authentication key sent in the `x-internal-key` header.                    |
-| `PROJECTS_ORGANIZATION_ID` | Yes      | Scoped organization ID (`org_...`) for all operations.                              |
-| `PROJECTS_DEFAULT_USER_ID` | No       | Author user ID (`usr_...`) attached when creating issues or comments if omitted.    |
+| Variable                   | Required | Purpose                                                                                                              |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` data service. Defaults to production (`https://876-projects-api.vercel.app`). |
+| `API_876_SECRET_KEY`       | Yes      | Platform secret key (`876_sk_...`, from Console > Apps > API Keys) exchanged for audience-bound service tokens.      |
+| `PROJECTS_INTERNAL_KEY`    | No       | Legacy alias for the service key; only `876_sk_...`-shaped values can authenticate.                                  |
+| `PROJECTS_ORGANIZATION_ID` | Yes      | Scoped organization ID (`org_...`) for all operations.                                                               |
+| `PROJECTS_DEFAULT_USER_ID` | No       | Author user ID (`usr_...`) attached when creating issues or comments if omitted.                                     |
 
-All required variables are validated on startup; missing variables cause the process to log to `stderr` and exit with code 1. The organization must already have a tenant provisioned (`POST /v1/tenants/ensure`).
+All required variables are validated on startup; missing variables cause the process to log to `stderr` and exit with code 1. A secret without the `876_sk_...` platform-key shape is rejected at startup: an `x-internal-key` value cannot mint service tokens. The organization must already have a tenant provisioned (`POST /v1/tenants/ensure`).
 
 | Mode        | Command                                                          | Notes                                                                          |
 | ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -447,8 +448,7 @@ MCP client configuration (`.mcp.json` / Claude Code):
       "command": "pnpm",
       "args": ["--filter", "@876/projects-mcp", "--silent", "dev"],
       "env": {
-        "PROJECTS_API_URL": "http://localhost:4030",
-        "PROJECTS_INTERNAL_KEY": "your-internal-key",
+        "API_876_SECRET_KEY": "876_sk_live_your_platform_key",
         "PROJECTS_ORGANIZATION_ID": "org_your_org_id",
         "PROJECTS_DEFAULT_USER_ID": "usr_your_user_id"
       }
@@ -456,6 +456,12 @@ MCP client configuration (`.mcp.json` / Claude Code):
   }
 }
 ```
+
+The `dev` command loads `apps/projects-mcp/.env` when present, so the `env`
+block can be omitted entirely when that file holds the values. Never map
+`API_876_SECRET_KEY` from an `x-internal-key` value: a host-provided variable
+shadows the package `.env`, and only `876_sk_...` platform keys can mint
+service tokens.
 
 Codex configuration (`.codex/config.toml`):
 
@@ -465,7 +471,8 @@ command = "pnpm"
 args = ["--filter", "@876/projects-mcp", "--silent", "dev"]
 env_vars = [
   "PROJECTS_API_URL",
-  "PROJECTS_INTERNAL_KEY",
+  "API_URL",
+  "API_876_SECRET_KEY",
   "PROJECTS_ORGANIZATION_ID",
   "PROJECTS_DEFAULT_USER_ID",
 ]
