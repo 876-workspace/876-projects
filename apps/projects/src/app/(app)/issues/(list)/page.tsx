@@ -1,8 +1,4 @@
-import { ISSUES_SKELETON_COLUMNS } from '@876/projects-ui/skeleton-columns'
-import { AppError } from '@876/ui/app-error'
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { StatusFilterHeading } from '@876/ui/status-filter-heading'
+import { Plus } from '@876/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -22,6 +18,12 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueSearchParams } from '@/types/issues'
 
 export const metadata: Metadata = { title: 'Issues' }
@@ -58,49 +60,78 @@ export default async function IssuesPage({ searchParams }: Props) {
       label,
     })
   )
+  const activeState = statusOptions.find(
+    (option) => option.value === resolved.headingValue
+  )
+  const description =
+    resolved.headingValue === 'all'
+      ? 'Every issue in this organization, whatever its state.'
+      : `Issues in ${activeState?.label ?? resolved.headingValue}.`
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div>
+      <ProjectsPageHeader
         title="Issues"
-        titleFilter={
-          <StatusFilterHeading
-            label="Issues"
-            value={resolved.headingValue}
-            options={statusOptions}
-          />
+        description={description}
+        actions={
+          <>
+            <ProjectsFilterSelect
+              options={statusOptions.map((option) => ({
+                value: option.value,
+                label:
+                  option.value === 'all'
+                    ? 'State: All'
+                    : `State: ${option.label}`,
+                href:
+                  option.value === 'all'
+                    ? '/issues'
+                    : `/issues?status=${option.value}`,
+              }))}
+              value={resolved.headingValue}
+              ariaLabel="Filter by workflow state"
+              paramKey="status"
+              defaultValue="all"
+            />
+            <ProjectsButton href="/issues/new">
+              <Plus aria-hidden="true" />
+              New issue
+            </ProjectsButton>
+          </>
         }
-        primaryLabel="Add"
-        primaryHref="/issues/new"
-        primaryVariant="info"
-        refresh
       />
-      <IssueFilterBar
-        action="/issues"
-        values={values}
-        groupBy={filters.groupBy}
-        projects={projectList.data?.data ?? []}
-        labels={labelList.data?.data ?? []}
-        members={memberOptions}
-      />
-      {chromeError ? (
-        <AppError
-          title="Some issue data could not be loaded"
-          error={chromeError}
-          variant="banner"
+      <div className="mt-4">
+        <IssueFilterBar
+          action="/issues"
+          values={values}
+          groupBy={filters.groupBy}
+          projects={projectList.data?.data ?? []}
+          labels={labelList.data?.data ?? []}
+          members={memberOptions}
         />
+      </div>
+      {chromeError ? (
+        <div className="mb-3">
+          <ProjectsNotice
+            title="Some issue data could not be loaded"
+            description={chromeError.message}
+          />
+        </div>
       ) : null}
       <Suspense
         fallback={
-          <DataTableSkeleton columns={ISSUES_SKELETON_COLUMNS} rows={8} />
+          <ProjectsCard padding={false}>
+            <ProjectsTableSkeleton rows={8} columns={7} />
+          </ProjectsCard>
         }
       >
         <IssuesData query={query} groupBy={filters.groupBy} />
       </Suspense>
       {canAccessModule(access, 'delivery') &&
       canAccess(access, 'delivery.view') ? (
-        <section aria-label="Active now" className="mt-8 space-y-2">
-          <h2 className="text-base font-semibold">Active now</h2>
+        <section aria-label="Active now" className="mt-8">
+          <h2 className="text-fg mb-2 px-1 text-[13.5px] font-medium">
+            Active now
+          </h2>
           <Suspense fallback={null}>
             <ActiveNowData orgId={orgId} limit={5} />
           </Suspense>
