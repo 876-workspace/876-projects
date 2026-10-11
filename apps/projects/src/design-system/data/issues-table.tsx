@@ -1,0 +1,176 @@
+import Link from 'next/link'
+import type { Issue } from '@876/projects/contracts'
+import { formatIssuePriority } from '@876/projects/issue-state'
+import { formatDate } from '@876/projects-ui/format-date'
+import { formatIssueStatus } from '@876/projects-ui/status-badges'
+
+import {
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
+import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+
+function statusTone(status: string): StatusTone {
+  switch (status) {
+    case 'done':
+      return 'positive'
+    case 'in-progress':
+    case 'in-review':
+      return 'info'
+    default:
+      return 'neutral'
+  }
+}
+
+function priorityTone(priority: string): StatusTone {
+  switch (priority) {
+    case 'urgent':
+      return 'negative'
+    case 'high':
+      return 'warning'
+    default:
+      return 'neutral'
+  }
+}
+
+/**
+ * Projects-native issues table: identifier, quiet title, dot statuses.
+ * Used by record work regions and (with project column) list routes.
+ */
+export function IssuesTable({
+  issues,
+  issuesHref,
+  showProject = false,
+  emptyTitle = 'No issues yet',
+  emptyDescription,
+  emptyAction,
+}: {
+  issues: readonly Issue[]
+  issuesHref: string
+  showProject?: boolean
+  emptyTitle?: string
+  emptyDescription?: string
+  emptyAction?: React.ReactNode
+}) {
+  const columns = [
+    { key: 'identifier', header: 'ID' },
+    { key: 'title', header: 'Title' },
+    { key: 'status', header: 'Status' },
+    { key: 'priority', header: 'Priority' },
+    ...(showProject ? [{ key: 'project', header: 'Project' }] : []),
+    { key: 'assignee', header: 'Assignee' },
+    { key: 'updated', header: 'Updated' },
+  ]
+  const colSpan = columns.length
+
+  return (
+    <>
+      <div className="hidden sm:block">
+        <ProjectsTable caption="Issues" columns={columns}>
+          {issues.length === 0 ? (
+            <ProjectsTableEmpty
+              colSpan={colSpan}
+              title={emptyTitle}
+              description={emptyDescription}
+              action={emptyAction}
+            />
+          ) : (
+            issues.map((issue) => (
+              <tr key={issue.id}>
+                <td className="font-mono text-[11.5px] font-semibold">
+                  <Link
+                    href={`${issuesHref}/${issue.identifier}`}
+                    className="focus-visible:outline-info text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {issue.identifier}
+                  </Link>
+                </td>
+                <td>
+                  <Link
+                    href={`${issuesHref}/${issue.identifier}`}
+                    className="focus-visible:outline-info text-fg block min-w-0 truncate rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {issue.title}
+                  </Link>
+                  {issue.labels && issue.labels.length > 0 ? (
+                    <span className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                      {issue.labels.map((label) => (
+                        <span
+                          key={label.id}
+                          className="text-fg-muted inline-flex items-center gap-1 text-[10.5px]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1 shrink-0 rounded-full"
+                            style={
+                              label.color
+                                ? { backgroundColor: label.color }
+                                : undefined
+                            }
+                          />
+                          {label.name}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                </td>
+                <td>
+                  <StatusDot tone={statusTone(issue.status)}>
+                    {formatIssueStatus(issue.status)}
+                  </StatusDot>
+                </td>
+                <td>
+                  <StatusDot tone={priorityTone(issue.priority)}>
+                    {formatIssuePriority(issue.priority)}
+                  </StatusDot>
+                </td>
+                {showProject ? (
+                  <td className="text-fg-muted font-mono text-[11.5px]">
+                    {issue.projectKey}
+                  </td>
+                ) : null}
+                <td className="text-fg-muted text-xs">
+                  {issue.assigneeUserId ? (
+                    <span className="font-mono">{issue.assigneeUserId}</span>
+                  ) : (
+                    <span className="text-fg-subtle">—</span>
+                  )}
+                </td>
+                <td className="projects-numeric text-fg-muted text-xs">
+                  {formatDate(issue.updatedAt)}
+                </td>
+              </tr>
+            ))
+          )}
+        </ProjectsTable>
+      </div>
+      <div className="sm:hidden">
+        {issues.length === 0 ? (
+          <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
+            <p className="text-fg text-[13px] font-medium">{emptyTitle}</p>
+            {emptyDescription ? (
+              <p className="text-fg-muted text-xs">{emptyDescription}</p>
+            ) : null}
+            {emptyAction ? <div className="mt-2.5">{emptyAction}</div> : null}
+          </div>
+        ) : (
+          issues.map((issue) => (
+            <Link
+              key={issue.id}
+              href={`${issuesHref}/${issue.identifier}`}
+              className="border-line focus-visible:outline-info block border-b px-4 py-3 last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+            >
+              <span className="text-fg block truncate text-[13px] font-medium">
+                {issue.title}
+              </span>
+              <span className="text-fg-muted mt-0.5 block truncate text-[11.5px]">
+                {issue.identifier} · {formatIssueStatus(issue.status)} ·{' '}
+                {formatIssuePriority(issue.priority)}
+              </span>
+            </Link>
+          ))
+        )}
+      </div>
+    </>
+  )
+}
