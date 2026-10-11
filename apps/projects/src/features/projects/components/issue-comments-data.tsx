@@ -1,7 +1,7 @@
 'use client'
 
 import type { Comment } from '@876/projects/contracts'
-import { IssueComments } from '@876/projects-ui/issue-comments'
+import { IssueComments } from './issue-comments'
 import type { RichDocEditorMember } from '@876/projects-ui/richdoc/editor'
 import { useMemo } from 'react'
 
@@ -60,14 +60,14 @@ export function IssueCommentsData({
           aria-label="Comment client visibility"
           className="space-y-2"
         >
-          <h3 className="text-sm font-semibold">Client visibility</h3>
+          <h3 className="text-fg text-[13px] font-medium">Client visibility</h3>
           <ul className="flex flex-col gap-2">
             {toggleable.map((comment) => (
               <li
                 key={comment.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+                className="border-line bg-surface flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
               >
-                <span className="text-muted-foreground max-w-md truncate text-xs">
+                <span className="text-fg-muted max-w-md truncate text-xs">
                   {comment.body.slice(0, 80)}
                 </span>
                 <ClientVisibleToggle

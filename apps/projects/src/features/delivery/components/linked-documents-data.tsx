@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { AppError } from '@876/ui/app-error'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryArtifactStrip } from './delivery-artifact-strip'
 
 export async function LinkedDocumentsData({
@@ -22,10 +22,9 @@ export async function LinkedDocumentsData({
   })
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Documents could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   return (

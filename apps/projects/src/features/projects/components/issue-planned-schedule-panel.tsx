@@ -1,16 +1,15 @@
 'use client'
 
 import { formatDate } from '@876/projects-ui/format-date'
-import { type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
-import { RailSection } from '@876/projects-ui/issue-rail'
+import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 function dateInputValue(timestamp: number | null): string {
   if (timestamp === null) return ''
@@ -68,7 +67,9 @@ export function IssuePlannedSchedulePanel({
     constrainedBy: readonly { identifier: string }[]
   } | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
   const [editing, setEditing] = useState(false)
   const dirty =
     plannedStart !== savedValues.plannedStart ||
@@ -140,55 +141,59 @@ export function IssuePlannedSchedulePanel({
         : `${plannedDurationMinutes} min`
 
   return (
-    <RailSection title="Schedule" summary={scheduleSummary}>
+    <ProjectsRailSection title="Schedule" summary={scheduleSummary}>
       <div className="space-y-3">
-        <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">
-          <dt className="text-muted-foreground text-xs">Start</dt>
-          <dd>{formatDate(plannedStartDate)}</dd>
-          <dt className="text-muted-foreground text-xs">Finish</dt>
-          <dd>{formatDate(plannedFinishDate)}</dd>
-          <dt className="text-muted-foreground text-xs">Duration</dt>
-          <dd>{durationLabel}</dd>
+        <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+          <dt className="text-fg-muted">Start</dt>
+          <dd className="text-fg">{formatDate(plannedStartDate)}</dd>
+          <dt className="text-fg-muted">Finish</dt>
+          <dd className="text-fg">{formatDate(plannedFinishDate)}</dd>
+          <dt className="text-fg-muted">Duration</dt>
+          <dd className="text-fg">{durationLabel}</dd>
         </dl>
         {canEdit && !editing ? (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={() => setEditing(true)}
-            className="text-info h-8 px-1"
+            className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Edit schedule
-          </Button>
+          </button>
         ) : null}
         {editing ? (
           <div className="space-y-3">
             {error ? (
-              <p role="alert" className="text-destructive text-xs">
+              <p role="alert" className="text-bad text-xs">
                 {error.message}
               </p>
             ) : null}
-            <FormRow label="Start" htmlFor={`planned-start-${id}`}>
-              <Input
+            <div className="space-y-1.5">
+              <ProjectsFieldLabel htmlFor={`planned-start-${id}`}>
+                Start
+              </ProjectsFieldLabel>
+              <ProjectsInput
                 id={`planned-start-${id}`}
                 type="date"
                 value={plannedStart}
                 onChange={(event) => setPlannedStart(event.target.value)}
               />
-            </FormRow>
-            <FormRow label="Finish" htmlFor={`planned-finish-${id}`}>
-              <Input
+            </div>
+            <div className="space-y-1.5">
+              <ProjectsFieldLabel htmlFor={`planned-finish-${id}`}>
+                Finish
+              </ProjectsFieldLabel>
+              <ProjectsInput
                 id={`planned-finish-${id}`}
                 type="date"
                 value={plannedFinish}
                 onChange={(event) => setPlannedFinish(event.target.value)}
               />
-            </FormRow>
-            <FormRow
-              label="Duration (minutes)"
-              htmlFor={`planned-duration-${id}`}
-            >
-              <Input
+            </div>
+            <div className="space-y-1.5">
+              <ProjectsFieldLabel htmlFor={`planned-duration-${id}`}>
+                Duration (minutes)
+              </ProjectsFieldLabel>
+              <ProjectsInput
                 id={`planned-duration-${id}`}
                 type="number"
                 min={0}
@@ -196,26 +201,24 @@ export function IssuePlannedSchedulePanel({
                 value={plannedDuration}
                 onChange={(event) => setPlannedDuration(event.target.value)}
               />
-            </FormRow>
+            </div>
             {suggestion ? (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-fg-muted text-xs">
                 Suggested: {dateInputValue(suggestion.earliestStart) || '—'} to{' '}
                 {dateInputValue(suggestion.earliestFinish) || '—'}
               </p>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                onClick={suggestFromDependencies}
+                onClick={() => void suggestFromDependencies()}
                 disabled={pending}
-                className="text-info h-8 px-1"
+                className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
               >
                 Suggest from dependencies
-              </Button>
+              </button>
               <span className="flex items-center gap-2">
-                <Button
+                <ProjectsButton
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -227,23 +230,22 @@ export function IssuePlannedSchedulePanel({
                   }}
                 >
                   Cancel
-                </Button>
+                </ProjectsButton>
                 {dirty ? (
-                  <Button
+                  <ProjectsButton
                     type="button"
-                    variant="info"
                     size="sm"
-                    onClick={savePlannedSchedule}
+                    onClick={() => void savePlannedSchedule()}
                     disabled={pending}
                   >
                     {pending ? 'Saving…' : 'Save schedule'}
-                  </Button>
+                  </ProjectsButton>
                 ) : null}
               </span>
             </div>
           </div>
         ) : null}
       </div>
-    </RailSection>
+    </ProjectsRailSection>
   )
 }

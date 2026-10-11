@@ -1,10 +1,11 @@
 import type { AcceptanceCriterion } from '@876/projects/contracts'
-import { AppError } from '@876/ui/app-error'
-import { Badge } from '@876/ui/badge'
 
 import { formatDateTime } from '@876/projects-ui/format-date'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { StatusDot } from '@/design-system/data/status-dot'
 
 function isVerified(criterion: AcceptanceCriterion) {
   return criterion.status === 'passed' || criterion.status === 'waived'
@@ -23,10 +24,9 @@ export async function IssueAcceptanceCriteriaData({
   if (result.error?.code === 'projects/delivery-disabled') return null
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Acceptance criteria could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
 
@@ -38,12 +38,12 @@ export async function IssueAcceptanceCriteriaData({
   const verifiedCount = criteria.filter(isVerified).length
 
   return (
-    <section className="876-card min-w-0 space-y-3 p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-foreground text-sm font-semibold">
+    <ProjectsCard>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-fg text-[13.5px] font-medium">
           Acceptance criteria
         </h2>
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-fg-muted text-[11.5px] tabular-nums">
           {verifiedCount} of {criteria.length} verified
         </span>
       </div>
@@ -53,14 +53,14 @@ export async function IssueAcceptanceCriteriaData({
         aria-valuemin={0}
         aria-valuemax={criteria.length}
         aria-valuenow={verifiedCount}
-        className="bg-muted h-1.5 overflow-hidden rounded-full"
+        className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
       >
         <div
-          className="bg-success h-full rounded-full"
+          className="bg-good h-full rounded-full"
           style={{ width: `${(verifiedCount / criteria.length) * 100}%` }}
         />
       </div>
-      <ul className="divide-border/70 divide-y">
+      <ul className="divide-line mt-3 divide-y">
         {criteria.map((criterion) => {
           const verified = isVerified(criterion)
           const verifier = criterion.verifiedByUserId
@@ -79,31 +79,33 @@ export async function IssueAcceptanceCriteriaData({
                 className={[
                   'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border text-[0.625rem] font-bold',
                   verified
-                    ? 'border-success bg-success text-background'
-                    : 'border-border bg-background text-transparent',
+                    ? 'border-good bg-good text-primary-fg'
+                    : 'border-line bg-surface text-transparent',
                 ].join(' ')}
               >
                 ✓
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-5">{criterion.description}</p>
+                <p className="text-fg text-[12.5px] leading-5">
+                  {criterion.description}
+                </p>
                 {verified && verifier && criterion.verifiedAt !== null ? (
-                  <p className="text-muted-foreground mt-1 text-xs">
+                  <p className="text-fg-muted mt-1 text-[11.5px]">
                     Verified by {verifier} on{' '}
                     {formatDateTime(criterion.verifiedAt)}
                   </p>
                 ) : null}
               </div>
-              <Badge
-                variant={verified ? 'success' : 'outline'}
+              <StatusDot
+                tone={verified ? 'positive' : 'neutral'}
                 className="shrink-0 capitalize"
               >
                 {criterion.status}
-              </Badge>
+              </StatusDot>
             </li>
           )
         })}
       </ul>
-    </section>
+    </ProjectsCard>
   )
 }

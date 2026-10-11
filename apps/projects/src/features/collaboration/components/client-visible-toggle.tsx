@@ -1,9 +1,10 @@
 'use client'
 
-import { Badge } from '@876/ui/badge'
-import { Button } from '@876/ui/button'
-import { DropdownMenuCheckboxItem } from '@876/ui/dropdown-menu'
 import { useState } from 'react'
+
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsMenuCheckboxItem } from '@/design-system/primitives/projects-menu'
+import { StatusDot } from '@/design-system/data/status-dot'
 
 type ClientVisibleToggleProps = {
   endpoint: string
@@ -62,19 +63,16 @@ export function ClientVisibleToggle({
   if (menuItem) {
     return (
       <>
-        <DropdownMenuCheckboxItem
+        <ProjectsMenuCheckboxItem
           checked={visible}
           disabled={pending}
           aria-label={`Client visible: ${label}`}
           onCheckedChange={() => void toggle()}
         >
           Client visible
-        </DropdownMenuCheckboxItem>
+        </ProjectsMenuCheckboxItem>
         {error ? (
-          <span
-            role="alert"
-            className="text-destructive block px-2 py-1 text-xs"
-          >
+          <span role="alert" className="text-bad block px-2 py-1 text-xs">
             {error}
           </span>
         ) : null}
@@ -87,11 +85,10 @@ export function ClientVisibleToggle({
       data-slot="client-visible-toggle"
       className="inline-flex flex-wrap items-center gap-2"
     >
-      {visible ? <Badge variant="info">Client visible</Badge> : null}
-      <Button
+      {visible ? <StatusDot tone="info">Client visible</StatusDot> : null}
+      <ProjectsButton
         type="button"
-        variant="outline"
-        size="sm"
+        variant="secondary"
         disabled={pending}
         onClick={toggle}
         aria-pressed={visible}
@@ -102,9 +99,9 @@ export function ClientVisibleToggle({
           : visible
             ? 'Hide from client'
             : 'Share with client'}
-      </Button>
+      </ProjectsButton>
       {error ? (
-        <span role="alert" className="text-destructive text-xs">
+        <span role="alert" className="text-bad text-xs">
           {error}
         </span>
       ) : null}

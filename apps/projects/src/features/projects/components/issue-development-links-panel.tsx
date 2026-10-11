@@ -1,12 +1,10 @@
 'use client'
 
 import type { DevelopmentLink } from '@876/projects/contracts'
-import { Badge } from '@876/ui/badge'
-import { Button } from '@876/ui/button'
 import { ExternalLink, GitCommitVertical } from '@876/ui/icons'
 import { useState } from 'react'
 
-import { RailSection } from '@876/projects-ui/issue-rail'
+import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
 
 export function IssueDevelopmentLinksPanel({
   links,
@@ -24,7 +22,7 @@ export function IssueDevelopmentLinksPanel({
 
   if (!links.length) return null
   return (
-    <RailSection title="Development" summary={summary} defaultOpen>
+    <ProjectsRailSection title="Development" summary={summary} defaultOpen>
       <div className="space-y-1">
         {visible.map((link) => (
           <div
@@ -33,13 +31,13 @@ export function IssueDevelopmentLinksPanel({
           >
             <GitCommitVertical
               aria-hidden="true"
-              className="text-muted-foreground size-4 shrink-0"
+              className="text-fg-muted size-4 shrink-0"
             />
             <a
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-info min-w-0 flex-1 truncate hover:underline"
+              className="focus-visible:outline-info text-fg min-w-0 flex-1 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {link.label ??
                 (link.kind === 'pull-request' && link.externalId
@@ -47,31 +45,26 @@ export function IssueDevelopmentLinksPanel({
                   : link.url)}
             </a>
             {link.state ? (
-              <Badge
-                variant="outline"
-                className="shrink-0 px-1.5 py-0 text-[0.6875rem] capitalize"
-              >
+              <span className="text-fg-muted shrink-0 text-[11px] capitalize">
                 {link.state}
-              </Badge>
+              </span>
             ) : null}
             <ExternalLink
               aria-hidden="true"
-              className="text-muted-foreground size-3.5 shrink-0"
+              className="text-fg-muted size-3.5 shrink-0"
             />
           </div>
         ))}
         {links.length > 3 ? (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="text-info h-8 px-1"
+            className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
             onClick={() => setShowAll((value) => !value)}
           >
             {showAll ? 'Show fewer' : `Show ${links.length - 3} more`}
-          </Button>
+          </button>
         ) : null}
       </div>
-    </RailSection>
+    </ProjectsRailSection>
   )
 }
