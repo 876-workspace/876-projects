@@ -71,3 +71,30 @@ export function StatusDot({
     </span>
   )
 }
+
+const TONE_SURFACE: Record<StatusTone, string> = {
+  positive: 'bg-good-soft',
+  negative: 'bg-bad-soft',
+  info: 'bg-info-soft',
+  warning: 'bg-warn-soft',
+  neutral: 'bg-sunken',
+}
+
+export function StatusChip({
+  tone,
+  children,
+}: {
+  tone: StatusTone
+  children: ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        'rounded-pill inline-flex min-h-6 items-center px-2.5 py-0.5',
+        TONE_SURFACE[tone]
+      )}
+    >
+      <StatusDot tone={tone}>{children}</StatusDot>
+    </span>
+  )
+}

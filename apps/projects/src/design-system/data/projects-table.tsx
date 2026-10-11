@@ -12,7 +12,12 @@ export function ProjectsTable({
   caption,
   footer,
 }: {
-  columns: ReadonlyArray<{ key: string; header: string; className?: string }>
+  columns: ReadonlyArray<{
+    key: string
+    header: string
+    className?: string
+    ariaLabel?: string
+  }>
   children: ReactNode
   caption?: string
   footer?: ReactNode
@@ -23,7 +28,12 @@ export function ProjectsTable({
       <thead>
         <tr>
           {columns.map((column) => (
-            <th key={column.key} scope="col" className={column.className}>
+            <th
+              key={column.key}
+              scope="col"
+              className={column.className}
+              aria-label={column.ariaLabel}
+            >
               {column.header}
             </th>
           ))}
