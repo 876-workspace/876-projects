@@ -8,6 +8,7 @@ import type {
   Result,
 } from '@876/projects'
 import type { Config } from '../config'
+import { registerProcessExecution, finishProcessExecution, type ProcessRegistrationClient } from './process-registration'
 import {
   runChildCommand,
   startProcessPresence,
@@ -177,12 +178,20 @@ function createClient(
   } = {}
 ) {
   const sessions = {
+    createOrResume: vi.fn(async () => success(session)),
     retrieve: vi.fn(async () => overrides.sessionResult ?? success(session)),
-    createOrResume: vi.fn(async () =>
-      overrides.refresh ? overrides.refresh() : success(session)
-    ),
+    beginPresence: vi.fn(async () => success({ token: 'session-bound-token' })),
+    renewPresence: vi.fn(async () => {
+      if (overrides.refresh) {
+        const result = await overrides.refresh()
+        if (result.error) return result
+      }
+      return success({ observedAt: 100 })
+    }),
   }
   const executions = {
+    create: vi.fn(async () => success(execution)),
+    update: vi.fn(async () => success(execution)),
     retrieve: vi.fn(
       async () => overrides.executionResult ?? success(execution)
     ),
@@ -193,7 +202,7 @@ function createClient(
   const issues = {
     retrieve: vi.fn(async () => overrides.issueResult ?? success(issue)),
   }
-  const client: ProcessPresenceClient = {
+  const client: ProcessPresenceClient & ProcessRegistrationClient = {
     delivery: { sessions, executions, runs },
     issues,
   }
@@ -213,6 +222,17 @@ afterEach(() => {
 })
 
 describe('process-owned Projects session presence', () => {
+  it('auto-registers a real execution when the host supplies its Run and runtime identity', async () => {
+    const { client, sessions, executions } = createClient()
+    const registered = await registerProcessExecution(client, config, {
+      PROJECTS_RUN_ID: run.id, PROJECTS_HARNESS_KEY: 'cline', PROJECTS_MODEL_IDENTIFIER: 'reported-model',
+    })
+    expect(sessions.createOrResume).toHaveBeenCalledWith(config.organizationId, expect.objectContaining({ projectId: run.projectId, harnessKey: 'cline' }), expect.anything())
+    expect(executions.create).toHaveBeenCalledWith(config.organizationId, run.id, expect.objectContaining({ harnessSessionId: session.id, rawModelIdentifier: 'reported-model' }), expect.anything())
+    expect(registered.PROJECTS_EXECUTION_ID).toBe(execution.id)
+    await finishProcessExecution(client, config, registered, 7)
+    expect(executions.update).toHaveBeenCalledWith(config.organizationId, execution.id, expect.objectContaining({ status: 'failed', exitCode: 7 }), expect.anything())
+  })
   it('refreshes the existing active session while the command runs and stops on exit', async () => {
     vi.useFakeTimers()
     const { client, sessions } = createClient()
@@ -226,23 +246,20 @@ describe('process-owned Projects session presence', () => {
     )
 
     await vi.waitFor(() =>
-      expect(sessions.createOrResume).toHaveBeenCalledTimes(1)
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(1)
     )
-    expect(sessions.createOrResume).toHaveBeenCalledWith(
+    expect(sessions.renewPresence).toHaveBeenCalledWith(
       config.organizationId,
-      expect.objectContaining({
-        sourceRef: session.sourceRef,
-        externalSessionId: session.externalSessionId,
-        projectId: session.projectId,
-      }),
+      session.id,
+      'session-bound-token',
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
 
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(sessions.createOrResume).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(sessions.renewPresence).toHaveBeenCalledTimes(2)
     stop()
     await vi.advanceTimersByTimeAsync(40_000)
-    expect(sessions.createOrResume).toHaveBeenCalledTimes(2)
+    expect(sessions.renewPresence).toHaveBeenCalledTimes(2)
   })
 
   it('refuses mismatched session and execution ownership', async () => {
@@ -261,7 +278,7 @@ describe('process-owned Projects session presence', () => {
     )
 
     await flushPromises()
-    expect(sessions.createOrResume).not.toHaveBeenCalled()
+    expect(sessions.renewPresence).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('identity'))
     stop()
   })
@@ -278,7 +295,7 @@ describe('process-owned Projects session presence', () => {
       vi.fn()
     )
     await flushPromises()
-    expect(terminalClient.sessions.createOrResume).not.toHaveBeenCalled()
+    expect(terminalClient.sessions.renewPresence).not.toHaveBeenCalled()
     stopTerminal()
 
     const crossProject = { ...run, projectId: 'project_other' }
@@ -291,7 +308,7 @@ describe('process-owned Projects session presence', () => {
       vi.fn()
     )
     await flushPromises()
-    expect(projectClient.sessions.createOrResume).not.toHaveBeenCalled()
+    expect(projectClient.sessions.renewPresence).not.toHaveBeenCalled()
     stopProject()
   })
 
@@ -314,14 +331,14 @@ describe('process-owned Projects session presence', () => {
     )
 
     await vi.waitFor(() =>
-      expect(sessions.createOrResume).toHaveBeenCalledTimes(1)
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(1)
     )
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(sessions.createOrResume).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(sessions.renewPresence).toHaveBeenCalledTimes(1)
     finishRefresh(success(session))
     await flushPromises()
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(sessions.createOrResume).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(25_000)
+    expect(sessions.renewPresence).toHaveBeenCalledTimes(2)
     stop()
   })
 

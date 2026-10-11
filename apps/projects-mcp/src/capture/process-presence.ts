@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process'
 import type {
   AgentExecution,
-  CreateHarnessSessionInput,
   HarnessSession,
   ImplementationRun,
   Issue,
@@ -9,8 +8,13 @@ import type {
 } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from '../config'
+import {
+  registerProcessExecution,
+  finishProcessExecution,
+  type ProcessRegistrationClient,
+} from './process-registration'
 
-const PRESENCE_INTERVAL_MS = 20_000
+const PRESENCE_INTERVAL_MS = 25_000
 const REQUEST_TIMEOUT_MS = 5_000
 const PRIVATE_PROJECTS_ENV_KEYS = [
   'API_876_SECRET_KEY',
@@ -22,7 +26,7 @@ const PRIVATE_PROJECTS_ENV_KEYS = [
 
 type SessionResource = Pick<
   ProjectsOperatorClient['delivery']['sessions'],
-  'retrieve' | 'createOrResume'
+  'retrieve' | 'beginPresence' | 'renewPresence'
 >
 type ExecutionResource = Pick<
   ProjectsOperatorClient['delivery']['executions'],
@@ -159,24 +163,6 @@ async function readOwnedActiveSession(
   return session
 }
 
-function existingSessionInput(
-  session: HarnessSession
-): CreateHarnessSessionInput {
-  return {
-    projectId: session.projectId,
-    repositoryId: session.repositoryId,
-    userId: session.userId,
-    harnessKey: session.harnessKey,
-    harnessVersion: session.harnessVersion,
-    clientName: session.clientName,
-    clientVersion: session.clientVersion,
-    externalSessionId: session.externalSessionId,
-    sourceRef: session.sourceRef,
-    parentSessionId: session.parentSessionId,
-    startedAt: session.startedAt,
-  }
-}
-
 /**
  * Keep only a validated, pre-existing harness session fresh while this process
  * owns a child command. Validation and refresh calls are bounded, serialized,
@@ -217,18 +203,30 @@ export function startProcessPresence(
     )
     if (!session || stopped || lifetime.aborted) return
 
+    const lease = await client.delivery.sessions.beginPresence(
+      config.organizationId,
+      session.id,
+      readId(env, 'PROJECTS_EXECUTION_ID')!,
+      { signal: requestSignal(lifetime) }
+    )
+    if (lease.error) {
+      warnRefreshOnce()
+      return
+    }
+
     const refresh = async () => {
       if (stopped || lifetime.aborted || refreshing) return
       refreshing = true
       try {
-        const result = await client.delivery.sessions.createOrResume(
+        const result = await client.delivery.sessions.renewPresence(
           config.organizationId,
-          existingSessionInput(session),
+          session.id,
+          lease.data.token,
           { signal: requestSignal(lifetime) }
         )
-        if (result.error || result.data.id !== session.id) {
+        if (result.error) {
           warnRefreshOnce()
-          if (result.data && result.data.id !== session.id) stop()
+          stop()
         }
       } catch {
         if (!lifetime.aborted) warnRefreshOnce()
@@ -290,7 +288,7 @@ export async function runChildCommand(
   command: string,
   args: string[],
   dependencies: {
-    client?: ProcessPresenceClient
+    client?: ProcessPresenceClient & ProcessRegistrationClient
     config?: Config
     env?: NodeJS.ProcessEnv
     warn?: (message: string) => void
@@ -299,10 +297,28 @@ export async function runChildCommand(
     presenceStarter?: typeof startProcessPresence
   } = {}
 ): Promise<number> {
-  const env = dependencies.env ?? process.env
+  let env = dependencies.env ?? process.env
   const warn =
     dependencies.warn ?? ((message) => process.stderr.write(`${message}\n`))
   const spawnChild = dependencies.spawnChild ?? spawn
+  if (
+    dependencies.client &&
+    dependencies.config &&
+    !env.PROJECTS_EXECUTION_ID &&
+    !env.PROJECTS_HARNESS_SESSION_ID &&
+    env.PROJECTS_RUN_ID &&
+    env.PROJECTS_HARNESS_KEY
+  ) {
+    try {
+      env = await registerProcessExecution(
+        dependencies.client,
+        dependencies.config,
+        env
+      )
+    } catch {
+      safeWarning(warn, 'identity')
+    }
+  }
   let child: ChildLike
   try {
     child = spawnChild(command, args, {
@@ -312,6 +328,18 @@ export async function runChildCommand(
     })
   } catch {
     safeWarning(warn, 'command')
+    if (dependencies.client && dependencies.config) {
+      try {
+        await finishProcessExecution(
+          dependencies.client,
+          dependencies.config,
+          env,
+          127
+        )
+      } catch {
+        safeWarning(warn, 'identity')
+      }
+    }
     return 127
   }
 
@@ -367,5 +395,17 @@ export async function runChildCommand(
   for (const [signal, forward] of forwarders) signalSource.off(signal, forward)
   lifetime.abort()
   stopPresence()
+  if (dependencies.client && dependencies.config) {
+    try {
+      await finishProcessExecution(
+        dependencies.client,
+        dependencies.config,
+        env,
+        exitCode
+      )
+    } catch {
+      safeWarning(warn, 'refresh')
+    }
+  }
   return exitCode
 }

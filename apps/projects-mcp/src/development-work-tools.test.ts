@@ -63,6 +63,7 @@ function createHarness() {
       retrieve: vi.fn(async () => ({ data: project, error: null })),
     },
     delivery: {
+      active: { list: vi.fn(async () => ({ data: { data: [] }, error: null })) },
       policy: {
         retrieve: vi.fn(async () => ({
           data: {

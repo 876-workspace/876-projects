@@ -1956,6 +1956,16 @@ export const implementationRunsGetSchema = z
   .strict()
 export const implementationRunsUpdateSchema = z
   .object({
+    declaredWait: z
+      .object({
+        reason: z.string().trim().min(1).max(300),
+        expectedUntil: z.number().int().positive(),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        'Bounded silent wait such as CI or human review; ends within four hours. Null clears it.'
+      ),
     run: deliveryRunRef('The implementation run ID.'),
     title: deliveryTitleField('New run title.'),
     status: deliveryStatusField(
@@ -1987,15 +1997,18 @@ export const implementationRunsUpdateSchema = z
     completedAt: timestampSchema.describe('Run completion time.'),
     planPageId: deliveryRunRef('Pinned Issue implementation plan page ID.')
       .nullable()
-      .optional(),
+      .optional()
+      .describe('Pinned Issue implementation plan page ID.'),
     planRevisionId: deliveryRunRef('Plan revision to adopt for this Run.')
       .nullable()
-      .optional(),
+      .optional()
+      .describe('Plan revision to adopt for this Run.'),
     expectedCurrentRevisionId: deliveryRunRef(
       'Current revision required for optimistic adoption.'
     )
       .nullable()
-      .optional(),
+      .optional()
+      .describe('Current revision required for optimistic adoption.'),
     planAdoptionReason: z
       .string()
       .trim()
@@ -2657,7 +2670,7 @@ export const implementationBriefsCreateSchema = z
       .describe('Outcome and verifiable stop condition.'),
     predecessorBriefId: deliveryRunRef(
       'Predecessor Brief ID for continuation, follow-up or replacement work.'
-    ),
+    ).optional().describe('Predecessor Brief ID for continuation, follow-up or replacement work; omit for initial delegation.'),
     lineageKind: z
       .enum(['continuation', 'follow-up', 'replacement'])
       .optional()

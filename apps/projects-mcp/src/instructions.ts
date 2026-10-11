@@ -1,5 +1,5 @@
 /** Generated from docs/projects/agent-protocol.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */
-export const PROJECTS_SERVER_INSTRUCTIONS = `876 Projects makes work and software knowledge visible. Its use is encouraged when its tools are available, never required to complete the user's request. Follow the user's message and repository, harness, or organization rules for planning, delegation, branching, tests, and code design. Projects guidance decides where facts are recorded and linked.
+export const PROJECTS_SERVER_INSTRUCTIONS = `876 Projects records work and software knowledge. User, repository, harness and organization rules govern implementation. Tracking never gates authorized work.
 
 Before any code change, read the installed implementation-tracker rule and this canonical protocol. Reading is mandatory; remote writes are best-effort. Search the owning Project and matching Issues before creating records. One coherent change is one Issue. Split only independently verifiable outcomes. A Project Phase (Milestone in code/API) groups multiple Issues toward a recognizable outcome with exit criteria. An Epic is Issue hierarchy; a Cycle is a real scheduling time box. Never create Phases from plan headings, M1, Wave 2, A —, implementation layers, or worker assignments. Exploration uses Capture/Plan, never a Run.
 
@@ -14,4 +14,12 @@ Use development_work_prepare when available, select one concrete Issue, then reg
 Tracking never gates authorized implementation. If the Project is unclear, file a Capture when possible. If tools fail, continue and save intent, plan, touched files, checks, actual runtime identity and original timestamps under gitignored .876/pending-tracking/. Backfill retroactively with stable references when available; never invent IDs, executions or live history. Retry at most once; report one warning.
 
 The detailed model and examples are in docs/projects/mcp-agent-guide.md.
+
+## Live delivery presence
+
+Derive Live View; never write live rows. Register root and delegate executions.
+Adapters renew leases outside model context. Finish exits truthfully; silence
+never implies completion or failure. Never take over a live lease. Reconcile
+only metadata from ten related Issue/Phase/branch/PR/entity candidates, two reads,
+with verified exit or merged-PR/report/verification evidence. Never bulk-scan.
 `

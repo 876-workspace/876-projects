@@ -60,6 +60,8 @@ const ORCHESTRATOR_EXTRAS = new Set([
   'plan_update',
   'plan_links_update',
   'development_work_prepare',
+  'delivery_live_scopes_list',
+  'development_reconciliation_candidates',
   'implementation_runs_list',
   'implementation_runs_get',
   'implementation_runs_create',

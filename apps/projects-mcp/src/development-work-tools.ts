@@ -139,6 +139,7 @@ export const developmentWorkPrepareOutputSchema = z.strictObject({
   parent: preparedParentSchema.nullable(),
   issues: z.array(preparedIssueSchema),
   executionStarted: z.literal(false),
+  contested: z.boolean().default(false),
   trackingWarnings: z.array(trackingWarningSchema),
 })
 
@@ -811,6 +812,17 @@ export function registerDevelopmentWorkTools(
           )
         )
       const selected = preparedIssues.find((item) => item.implementNow)
+      let contested = false
+      if (selected) {
+        const observed = await client.delivery.active.list(config.organizationId, {
+          projectId: project.id, issue: selected.issue.id, liveOnly: true, limit: 1,
+        })
+        if (observed.error) trackingWarnings.push(warning('projects/presence-unconfirmed', 'Could not inspect related execution presence; verify ownership before taking over work.'))
+        else {
+          contested = observed.data.data.some((work) => work.presence?.state === 'live')
+          if (contested) trackingWarnings.push(warning('projects/contested-work', 'Another execution holds a live lease on the selected Issue. Do not take over; coordinate or choose unrelated work.'))
+        }
+      }
       if (input.intent.shape !== 'exploration' && !selected)
         trackingWarnings.push(
           warning(
@@ -834,6 +846,7 @@ export function registerDevelopmentWorkTools(
         parent: parent ? { issue: parent, created: parentCreated } : null,
         issues: preparedIssues,
         executionStarted: false,
+        contested,
         trackingWarnings,
       })
       return toolSuccess(
