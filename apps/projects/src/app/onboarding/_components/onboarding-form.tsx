@@ -84,7 +84,7 @@ export function OnboardingForm({
 
         <ProjectsButton
           type="submit"
-          variant="info"
+          variant="primary"
           className="w-full"
           disabled={submitting || (!existingOrgName && !name.trim())}
         >

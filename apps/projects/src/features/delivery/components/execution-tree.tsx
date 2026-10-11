@@ -38,8 +38,7 @@ function ExecutionNode({
               execution.status === 'quota-exhausted' ||
               execution.status === 'killed'
                 ? 'negative'
-                : execution.status === 'completed' ||
-                    execution.status === 'succeeded'
+                : execution.status === 'completed'
                   ? 'positive'
                   : 'neutral'
             }

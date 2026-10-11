@@ -52,12 +52,18 @@ export function ProjectsButton({
   const classes = projectsButtonClass(variant, size)
   if (href) {
     const { disabled, ...linkProps } = props
+    // Button-typed handlers are attachable to the anchor at runtime; React's
+    // per-element handler generics cannot express the shared prop type.
+    const anchorProps = linkProps as Omit<
+      React.ComponentProps<typeof Link>,
+      'href' | 'className' | 'children'
+    >
     return (
       <Link
         href={href}
         className={cn(classes, className)}
         aria-disabled={disabled || undefined}
-        {...linkProps}
+        {...anchorProps}
       >
         {children}
       </Link>
