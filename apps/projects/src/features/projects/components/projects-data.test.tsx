@@ -18,6 +18,10 @@ vi.mock('@876/ui/app-error', () => ({
   AppError: ({ title }: { title: string }) => <div>{title}</div>,
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+}))
+
 import { ProjectsData } from './projects-data'
 
 const ALPHA = {

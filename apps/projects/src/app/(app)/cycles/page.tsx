@@ -10,7 +10,6 @@ import {
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { CycleSearchParams } from '@/types/planning'
@@ -52,9 +51,9 @@ export default async function CyclesPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <div className="border-line border-y">
               <ProjectsTableSkeleton rows={8} columns={5} />
-            </ProjectsCard>
+            </div>
           }
         >
           <CycleListData project={filters.project} status={filters.status} />

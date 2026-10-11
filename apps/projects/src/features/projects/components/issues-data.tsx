@@ -5,7 +5,6 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssuesTable } from '@/design-system/data/issues-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
 
@@ -35,7 +34,7 @@ export async function IssuesData({
         />
       ) : null}
       {groupBy === 'none' ? (
-        <ProjectsCard padding={false}>
+        <div className="min-w-0 overflow-x-auto">
           <IssuesTable
             issues={rows}
             issuesHref="/issues"
@@ -43,9 +42,9 @@ export async function IssuesData({
             emptyTitle="No issues found"
             emptyDescription="Try adjusting the filters, or create a new issue."
           />
-        </ProjectsCard>
+        </div>
       ) : groups.length === 0 ? (
-        <ProjectsCard padding={false}>
+        <div className="min-w-0 overflow-x-auto">
           <IssuesTable
             issues={[]}
             issuesHref="/issues"
@@ -53,26 +52,26 @@ export async function IssuesData({
             emptyTitle="No issues found"
             emptyDescription="Try adjusting the filters, or create a new issue."
           />
-        </ProjectsCard>
+        </div>
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
             <section key={group.key}>
               <div className="mb-2 flex items-center gap-2 px-1">
-                <h2 className="text-fg text-[12.5px] font-medium">
+                <h3 className="text-fg text-[12.5px] font-medium">
                   {group.label}
-                </h2>
+                </h3>
                 <span className="text-fg-muted text-[11.5px] tabular-nums">
                   {group.issues.length}
                 </span>
               </div>
-              <ProjectsCard padding={false}>
+              <div className="min-w-0 overflow-x-auto">
                 <IssuesTable
                   issues={group.issues}
                   issuesHref="/issues"
                   showProject
                 />
-              </ProjectsCard>
+              </div>
             </section>
           ))}
         </div>

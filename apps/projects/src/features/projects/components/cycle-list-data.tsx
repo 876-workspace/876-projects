@@ -3,12 +3,13 @@ import { formatDate } from '@876/projects-ui/format-date'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { CycleStatus } from '@/types/planning'
 
@@ -54,8 +55,12 @@ export async function CycleListData({
           description={loadError.message}
         />
       ) : null}
-      <ProjectsCard padding={false}>
-        <div className="hidden sm:block">
+      <ProjectsTableCard
+        title="Cycles"
+        description="Iteration scope, dates, and completion."
+        footer={`${rows.length} cycles in this view`}
+      >
+        <div className="hidden overflow-x-auto sm:block">
           <ProjectsTable
             caption="Cycles"
             columns={[
@@ -70,7 +75,10 @@ export async function CycleListData({
               <ProjectsTableEmpty colSpan={5} title="No cycles found." />
             ) : (
               rows.map((cycle) => (
-                <tr key={cycle.id}>
+                <ProjectsTableRow
+                  key={cycle.id}
+                  href={`/cycles/${encodeURIComponent(cycle.id)}`}
+                >
                   <td>
                     <Link
                       href={`/cycles/${encodeURIComponent(cycle.id)}`}
@@ -85,9 +93,9 @@ export async function CycleListData({
                       : '—'}
                   </td>
                   <td>
-                    <StatusDot tone={STATUS_TONE[cycle.status]}>
+                    <StatusChip tone={STATUS_TONE[cycle.status]}>
                       {STATUS_LABEL[cycle.status]}
-                    </StatusDot>
+                    </StatusChip>
                   </td>
                   <td className="text-[12.5px] tabular-nums">
                     {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
@@ -95,12 +103,12 @@ export async function CycleListData({
                   <td className="text-[12.5px] tabular-nums">
                     {cycle.progress.completed}/{cycle.progress.total}
                   </td>
-                </tr>
+                </ProjectsTableRow>
               ))
             )}
           </ProjectsTable>
         </div>
-        <div className="sm:hidden">
+        <div className="divide-line border-line divide-y border-y sm:hidden">
           {rows.length === 0 ? (
             <p className="text-fg-muted px-4 py-8 text-center text-[12.5px]">
               No cycles found.
@@ -108,7 +116,7 @@ export async function CycleListData({
           ) : (
             <ul className="divide-line divide-y">
               {rows.map((cycle) => (
-                <li key={cycle.id} className="px-4 py-3">
+                <li key={cycle.id} className="py-3">
                   <Link
                     href={`/cycles/${encodeURIComponent(cycle.id)}`}
                     className="focus-visible:outline-info text-fg rounded-sm text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -116,9 +124,9 @@ export async function CycleListData({
                     {cycle.name}
                   </Link>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <StatusDot tone={STATUS_TONE[cycle.status]}>
+                    <StatusChip tone={STATUS_TONE[cycle.status]}>
                       {STATUS_LABEL[cycle.status]}
-                    </StatusDot>
+                    </StatusChip>
                     <span className="text-fg-muted text-[11.5px] tabular-nums">
                       {cycle.progress.completed}/{cycle.progress.total}
                     </span>
@@ -128,7 +136,7 @@ export async function CycleListData({
             </ul>
           )}
         </div>
-      </ProjectsCard>
+      </ProjectsTableCard>
     </div>
   )
 }

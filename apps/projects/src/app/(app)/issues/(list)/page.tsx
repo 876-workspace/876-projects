@@ -20,9 +20,9 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueSearchParams } from '@/types/issues'
 
@@ -99,33 +99,40 @@ export default async function IssuesPage({ searchParams }: Props) {
           </>
         }
       />
-      <div className="mt-4">
-        <IssueFilterBar
-          action="/issues"
-          values={values}
-          groupBy={filters.groupBy}
-          projects={projectList.data?.data ?? []}
-          labels={labelList.data?.data ?? []}
-          members={memberOptions}
-        />
+      <div className="mt-5">
+        <ProjectsTableCard
+          title="Issues"
+          description="Filter and group the work in this workspace."
+          toolbar={
+            <IssueFilterBar
+              action="/issues"
+              values={values}
+              groupBy={filters.groupBy}
+              projects={projectList.data?.data ?? []}
+              labels={labelList.data?.data ?? []}
+              members={memberOptions}
+            />
+          }
+        >
+          {chromeError ? (
+            <div className="mb-3">
+              <ProjectsNotice
+                title="Some issue data could not be loaded"
+                description={chromeError.message}
+              />
+            </div>
+          ) : null}
+          <Suspense
+            fallback={
+              <div className="border-line border-y">
+                <ProjectsTableSkeleton rows={8} columns={7} />
+              </div>
+            }
+          >
+            <IssuesData query={query} groupBy={filters.groupBy} />
+          </Suspense>
+        </ProjectsTableCard>
       </div>
-      {chromeError ? (
-        <div className="mb-3">
-          <ProjectsNotice
-            title="Some issue data could not be loaded"
-            description={chromeError.message}
-          />
-        </div>
-      ) : null}
-      <Suspense
-        fallback={
-          <ProjectsCard padding={false}>
-            <ProjectsTableSkeleton rows={8} columns={7} />
-          </ProjectsCard>
-        }
-      >
-        <IssuesData query={query} groupBy={filters.groupBy} />
-      </Suspense>
       {canAccessModule(access, 'delivery') &&
       canAccess(access, 'delivery.view') ? (
         <section aria-label="Active now" className="mt-8">

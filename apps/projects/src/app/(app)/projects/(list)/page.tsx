@@ -13,7 +13,6 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'Projects' }
@@ -90,9 +89,9 @@ export default async function ProjectsPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <div className="border-line border-y">
               <ProjectsTableSkeleton rows={5} columns={5} />
-            </ProjectsCard>
+            </div>
           }
         >
           <ProjectsData status={selectedStatus} />

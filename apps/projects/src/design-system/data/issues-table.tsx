@@ -8,7 +8,12 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import {
+  StatusChip,
+  StatusDot,
+  type StatusTone,
+} from '@/design-system/data/status-dot'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 
 function statusTone(status: string): StatusTone {
   switch (status) {
@@ -65,7 +70,7 @@ export function IssuesTable({
 
   return (
     <>
-      <div className="hidden sm:block">
+      <div className="hidden min-w-0 overflow-x-auto sm:block">
         <ProjectsTable caption="Issues" columns={columns}>
           {issues.length === 0 ? (
             <ProjectsTableEmpty
@@ -76,11 +81,14 @@ export function IssuesTable({
             />
           ) : (
             issues.map((issue) => (
-              <tr key={issue.id}>
-                <td className="font-mono text-[11.5px] font-semibold">
+              <ProjectsTableRow
+                key={issue.id}
+                href={`${issuesHref}/${issue.identifier}`}
+              >
+                <td className="text-caption font-mono whitespace-nowrap tabular-nums">
                   <Link
                     href={`${issuesHref}/${issue.identifier}`}
-                    className="focus-visible:outline-info text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {issue.identifier}
                   </Link>
@@ -88,7 +96,7 @@ export function IssuesTable({
                 <td>
                   <Link
                     href={`${issuesHref}/${issue.identifier}`}
-                    className="focus-visible:outline-info text-fg block min-w-0 truncate rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {issue.title}
                   </Link>
@@ -97,7 +105,7 @@ export function IssuesTable({
                       {issue.labels.map((label) => (
                         <span
                           key={label.id}
-                          className="text-fg-muted inline-flex items-center gap-1 text-[10.5px]"
+                          className="text-fg-muted text-caption inline-flex items-center gap-1"
                         >
                           <span
                             aria-hidden="true"
@@ -115,9 +123,9 @@ export function IssuesTable({
                   ) : null}
                 </td>
                 <td>
-                  <StatusDot tone={statusTone(issue.status)}>
+                  <StatusChip tone={statusTone(issue.status)}>
                     {formatIssueStatus(issue.status)}
-                  </StatusDot>
+                  </StatusChip>
                 </td>
                 <td>
                   <StatusDot tone={priorityTone(issue.priority)}>
@@ -139,7 +147,7 @@ export function IssuesTable({
                 <td className="projects-numeric text-fg-muted text-xs">
                   {formatDate(issue.updatedAt)}
                 </td>
-              </tr>
+              </ProjectsTableRow>
             ))
           )}
         </ProjectsTable>

@@ -10,13 +10,14 @@ import { Plus } from '@876/ui/icons'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 function statusTone(status: Project['status']): StatusTone {
@@ -48,11 +49,11 @@ function healthTone(health: Project['health']): StatusTone {
 function ProjectRow({ project }: { project: Project }) {
   const href = `/projects/${project.id}`
   return (
-    <tr>
+    <ProjectsTableRow href={href}>
       <td>
         <Link
           href={href}
-          className="focus-visible:outline-info block min-w-0 rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info text-fg text-body block min-w-0 rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {project.name}
         </Link>
@@ -65,19 +66,19 @@ function ProjectRow({ project }: { project: Project }) {
         {project.leadUserId ?? <span className="text-fg-subtle">—</span>}
       </td>
       <td>
-        <StatusDot tone={statusTone(project.status)}>
+        <StatusChip tone={statusTone(project.status)}>
           {formatProjectStatus(project.status)}
-        </StatusDot>
+        </StatusChip>
       </td>
       <td>
-        <StatusDot tone={healthTone(project.health)}>
+        <StatusChip tone={healthTone(project.health)}>
           {formatProjectHealth(project.health)}
-        </StatusDot>
+        </StatusChip>
       </td>
       <td className="projects-numeric text-fg-muted text-xs">
         {formatDate(project.targetDate)}
       </td>
-    </tr>
+    </ProjectsTableRow>
   )
 }
 
@@ -120,8 +121,16 @@ export async function ProjectsData({
           description={result.error.message}
         />
       ) : null}
-      <ProjectsCard padding={false}>
-        <div className="hidden sm:block">
+      <ProjectsTableCard
+        title="Projects"
+        description={`${rows.length} projects in this view`}
+        footer={
+          result.data?.has_more
+            ? 'More projects are available. Narrow the view to find a project.'
+            : `${rows.length} projects`
+        }
+      >
+        <div className="hidden overflow-x-auto sm:block">
           <ProjectsTable
             caption="Projects"
             columns={[
@@ -151,7 +160,7 @@ export async function ProjectsData({
             )}
           </ProjectsTable>
         </div>
-        <div className="sm:hidden">
+        <div className="divide-line border-line divide-y border-y sm:hidden">
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
               <p className="text-fg text-[13px] font-medium">No projects yet</p>
@@ -171,7 +180,7 @@ export async function ProjectsData({
             ))
           )}
         </div>
-      </ProjectsCard>
+      </ProjectsTableCard>
     </div>
   )
 }
