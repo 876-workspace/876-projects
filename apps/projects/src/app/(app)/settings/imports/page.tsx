@@ -26,8 +26,11 @@ export default async function ImportsPage() {
         title="Imports"
         description="Files must be 5 MB or smaller."
       />
-      <div className="flex max-w-3xl flex-col gap-8">
-        <section aria-label="New import" className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-8">
+        <section
+          aria-label="New import"
+          className="flex max-w-3xl flex-col gap-3"
+        >
           <h2 className="text-fg text-[15px] font-medium">New import</h2>
           <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
         </section>

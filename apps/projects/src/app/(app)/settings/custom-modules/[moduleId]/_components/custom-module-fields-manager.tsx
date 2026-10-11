@@ -196,9 +196,11 @@ export function CustomModuleFieldsManager({
             />
           </ProjectsFormRow>
         ) : null}
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Adding…' : 'Add field'}
-        </ProjectsButton>
+        <div>
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Adding…' : 'Add field'}
+          </ProjectsButton>
+        </div>
       </form>
     </div>
   )

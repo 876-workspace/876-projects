@@ -111,9 +111,11 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
           placeholder={'admin\nmanager'}
         />
       </ProjectsFormRow>
-      <ProjectsButton type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save module'}
-      </ProjectsButton>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save module'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

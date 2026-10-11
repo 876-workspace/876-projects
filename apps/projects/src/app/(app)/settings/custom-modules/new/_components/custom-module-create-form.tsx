@@ -162,9 +162,11 @@ export function CustomModuleCreateForm() {
           />
         </ProjectsFormRow>
       </div>
-      <ProjectsButton type="submit" disabled={pending}>
-        {pending ? 'Creating…' : 'Create module'}
-      </ProjectsButton>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Creating…' : 'Create module'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

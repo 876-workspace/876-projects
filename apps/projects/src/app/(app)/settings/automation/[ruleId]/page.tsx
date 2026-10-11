@@ -53,7 +53,7 @@ export default async function EditAutomationRulePage({ params }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title="Edit rule" description={rule.data.name} />
-      <div className="flex max-w-3xl flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-8">
         <AutomationRuleForm
           mode="edit"
           ruleId={rule.data.id}

@@ -125,9 +125,11 @@ export function CustomModuleLayoutSection({
         initial={initial}
         availableFields={availableFields}
       />
-      <ProjectsButton type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save layout'}
-      </ProjectsButton>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save layout'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

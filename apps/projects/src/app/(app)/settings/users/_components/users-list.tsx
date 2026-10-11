@@ -38,63 +38,65 @@ export function UsersList({ members }: { members: OrgMember[] }) {
 
   if (!selectedId) {
     return (
-      <ProjectsTable
-        caption="Users"
-        columns={[
-          { key: 'member', header: 'Member' },
-          { key: 'email', header: 'Email' },
-          { key: 'position', header: 'Position' },
-          { key: 'role', header: 'Organization role' },
-          { key: 'status', header: 'Status' },
-        ]}
-      >
-        {rows.length === 0 ? (
-          <ProjectsTableEmpty colSpan={5} title="No users" />
-        ) : (
-          rows.map((member) => {
-            const name = memberName(member)
-            return (
-              <tr key={member.id}>
-                <td>
-                  <div className="flex items-center gap-3">
-                    <MemberAvatar member={member} />
-                    <div className="min-w-0">
-                      <Link
-                        href={memberHref(member.id)}
-                        aria-label={`View user ${name}`}
-                        className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                      >
-                        {name}
-                      </Link>
-                      <p className="text-fg-muted text-[11.5px]">
-                        {member.email ?? `@${member.user_id}`}
-                      </p>
+      <div className="border-line min-w-0 overflow-x-auto border-y">
+        <ProjectsTable
+          caption="Users"
+          columns={[
+            { key: 'member', header: 'Member' },
+            { key: 'email', header: 'Email' },
+            { key: 'position', header: 'Position' },
+            { key: 'role', header: 'Organization role' },
+            { key: 'status', header: 'Status' },
+          ]}
+        >
+          {rows.length === 0 ? (
+            <ProjectsTableEmpty colSpan={5} title="No users" />
+          ) : (
+            rows.map((member) => {
+              const name = memberName(member)
+              return (
+                <tr key={member.id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <MemberAvatar member={member} />
+                      <div className="min-w-0">
+                        <Link
+                          href={memberHref(member.id)}
+                          aria-label={`View user ${name}`}
+                          className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          {name}
+                        </Link>
+                        <p className="text-fg-muted text-[11.5px]">
+                          {member.email ?? `@${member.user_id}`}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td className="text-fg-muted text-[12.5px]">
-                  {member.email ?? '—'}
-                </td>
-                <td className="text-fg-muted text-[12.5px]">
-                  {member.position ?? '—'}
-                </td>
-                <td>
-                  <StatusDot tone="neutral">
-                    {memberRoleLabel(member.role)}
-                  </StatusDot>
-                </td>
-                <td>
-                  <StatusDot
-                    tone={member.status === 'active' ? 'positive' : 'warning'}
-                  >
-                    <span className="capitalize">{member.status}</span>
-                  </StatusDot>
-                </td>
-              </tr>
-            )
-          })
-        )}
-      </ProjectsTable>
+                  </td>
+                  <td className="text-fg-muted text-[12.5px]">
+                    {member.email ?? '—'}
+                  </td>
+                  <td className="text-fg-muted text-[12.5px]">
+                    {member.position ?? '—'}
+                  </td>
+                  <td>
+                    <StatusDot tone="neutral">
+                      {memberRoleLabel(member.role)}
+                    </StatusDot>
+                  </td>
+                  <td>
+                    <StatusDot
+                      tone={member.status === 'active' ? 'positive' : 'warning'}
+                    >
+                      <span className="capitalize">{member.status}</span>
+                    </StatusDot>
+                  </td>
+                </tr>
+              )
+            })
+          )}
+        </ProjectsTable>
+      </div>
     )
   }
 

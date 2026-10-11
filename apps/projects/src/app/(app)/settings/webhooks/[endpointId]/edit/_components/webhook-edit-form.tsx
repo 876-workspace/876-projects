@@ -10,8 +10,8 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsOneTimeSecret } from '../../../_components/one-time-secret'
-import { ProjectsWebhookEventPicker } from '../../_components/webhook-event-picker'
+import { ProjectsOneTimeSecret } from '../../../../_components/one-time-secret'
+import { ProjectsWebhookEventPicker } from '../../../_components/webhook-event-picker'
 
 type Props = {
   endpointId: string

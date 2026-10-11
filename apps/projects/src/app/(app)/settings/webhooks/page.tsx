@@ -38,7 +38,7 @@ export default async function WebhooksPage() {
           description={result.error.message}
         />
       ) : null}
-      <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <ProjectsWebhookEndpointList endpoints={endpoints} />
         {endpoints.length > 0 ? (
           <ul className="flex flex-col gap-2">
@@ -46,7 +46,7 @@ export default async function WebhooksPage() {
               <li key={endpoint.id}>
                 <Link
                   href={`/settings/webhooks/${encodeURIComponent(endpoint.id)}`}
-                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium break-all underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {endpoint.url}
                 </Link>

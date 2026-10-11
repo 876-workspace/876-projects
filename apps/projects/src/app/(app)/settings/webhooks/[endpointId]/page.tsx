@@ -73,7 +73,7 @@ export default async function WebhookEndpointPage({ params }: Props) {
           </ProjectsButton>
         }
       />
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6">
         <section aria-label="Deliveries" className="flex flex-col gap-3">
           <h2 className="text-fg text-[15px] font-medium">Deliveries</h2>
           {deliveries.error ? (
