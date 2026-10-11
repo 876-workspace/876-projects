@@ -22,10 +22,19 @@ import {
   agentExecutionListSchema,
   agentExecutionSchema,
   aiHarnessListSchema,
+  aiHarnessModelListSchema,
+  aiHarnessModelSchema,
   aiHarnessRouteListSchema,
+  aiHarnessSchema,
   aiModelListSchema,
+  aiModelObservationListSchema,
+  aiModelSchema,
+  aiOrganizationListSchema,
+  aiOrganizationSchema,
   aiProviderListSchema,
+  aiProviderSchema,
   aiRouteListSchema,
+  aiRouteSchema,
   deletedSchema,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
@@ -144,6 +153,44 @@ function toReportHistoryQueryString(params?: {
     search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
 
+  const qs = search.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export type AiCatalogQuery = {
+  q?: string
+  provider?: string
+  organization?: string
+  family?: string
+  lifecycle?: string
+  status?: string
+  kind?: string
+  capability?: string
+  harness?: string
+  route?: string
+  model?: string
+  supportsReasoning?: boolean
+  limit?: number
+}
+
+function toAiCatalogQueryString(params?: AiCatalogQuery): string {
+  if (!params) return ''
+  const search = new URLSearchParams()
+  if (params.q) search.set('q', params.q)
+  if (params.provider) search.set('provider', params.provider)
+  if (params.organization) search.set('organization', params.organization)
+  if (params.family) search.set('family', params.family)
+  if (params.lifecycle) search.set('lifecycle', params.lifecycle)
+  if (params.status) search.set('status', params.status)
+  if (params.kind) search.set('kind', params.kind)
+  if (params.capability) search.set('capability', params.capability)
+  if (params.harness) search.set('harness', params.harness)
+  if (params.route) search.set('route', params.route)
+  if (params.model) search.set('model', params.model)
+  if (params.supportsReasoning !== undefined)
+    search.set('supportsReasoning', params.supportsReasoning ? 'true' : 'false')
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   const qs = search.toString()
   return qs ? `?${qs}` : ''
 }
@@ -1399,48 +1446,184 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     catalog: {
-      providers(organizationId: string, options: RequestOptions = {}) {
+      providers(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${base(organizationId)}/ai-catalog/providers`,
-            signal: options.signal,
+            path: `${base(organizationId)}/ai-catalog/providers${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
           },
           aiProviderListSchema
         )
       },
-      harnesses(organizationId: string, options: RequestOptions = {}) {
+      provider(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${base(organizationId)}/ai-catalog/harnesses`,
+            path: `${base(organizationId)}/ai-catalog/providers/${encodeURIComponent(key)}`,
             signal: options.signal,
+          },
+          aiProviderSchema
+        )
+      },
+      harnesses(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/harnesses${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
           },
           aiHarnessListSchema
         )
       },
-      models(organizationId: string, options: RequestOptions = {}) {
+      harness(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${base(organizationId)}/ai-catalog/models`,
+            path: `${base(organizationId)}/ai-catalog/harnesses/${encodeURIComponent(key)}`,
             signal: options.signal,
+          },
+          aiHarnessSchema
+        )
+      },
+      models(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/models${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
           },
           aiModelListSchema
         )
       },
-      routes(organizationId: string, options: RequestOptions = {}) {
+      model(organizationId: string, key: string, options: RequestOptions = {}) {
         return request(
           runtime,
           {
             method: 'GET',
-            path: `${base(organizationId)}/ai-catalog/routes`,
+            path: `${base(organizationId)}/ai-catalog/models/${encodeURIComponent(key)}`,
             signal: options.signal,
           },
+          aiModelSchema
+        )
+      },
+      routes(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/routes${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
           aiRouteListSchema
+        )
+      },
+      route(organizationId: string, key: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/routes/${encodeURIComponent(key)}`,
+            signal: options.signal,
+          },
+          aiRouteSchema
+        )
+      },
+      organizations(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/organizations${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiOrganizationListSchema
+        )
+      },
+      organization(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/organizations/${encodeURIComponent(key)}`,
+            signal: options.signal,
+          },
+          aiOrganizationSchema
+        )
+      },
+      harnessModels(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/harness-models${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiHarnessModelListSchema
+        )
+      },
+      harnessModel(
+        organizationId: string,
+        id: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/harness-models/${encodeURIComponent(id)}`,
+            signal: options.signal,
+          },
+          aiHarnessModelSchema
+        )
+      },
+      observations(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/observations${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiModelObservationListSchema
         )
       },
       harnessRoutes(organizationId: string, options: RequestOptions = {}) {
