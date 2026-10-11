@@ -341,6 +341,18 @@ model AgentExecution {
   rawModelIdentifier    String? @map("raw_model_identifier")
   reasoningEffort       String? @map("reasoning_effort")
   rawReasoningEffort    String? @map("raw_reasoning_effort")
+  // AI Runtime Catalogue execution configuration snapshot. The catalogue
+  // describes what is true now; this JSON describes what was true when the
+  // execution ran. Raw identifiers/values are always preserved here even
+  // when no catalogue record matches. Legacy projected columns above stay
+  // for filtering and backward compatibility.
+  runtimeConfiguration  Json?   @map("runtime_configuration")
+  reasoningCanonical    String? @map("reasoning_canonical")
+  canonicalModelKey     String? @map("canonical_model_key")
+  modelFamily           String? @map("model_family")
+  modelDeveloperOrgKey  String? @map("model_developer_org_key")
+  harnessOrgKey         String? @map("harness_org_key")
+  controllerHarnessKey  String? @map("controller_harness_key")
   status                String  @default("queued")
   startedAt             BigInt? @map("started_at")
   finishedAt            BigInt? @map("finished_at")
@@ -375,13 +387,45 @@ model AgentExecution {
   transcripts      AgentTranscript[]
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts   AgentTraceArtifact[]
+  usage            AgentExecutionUsage?
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
   @@index([tenantId, harnessSessionId])
+  @@index([tenantId, canonicalModelKey])
   @@map("projects_agent_executions")
+}
+
+// Token/latency/cost usage reported for one execution. All fields nullable:
+// unavailable metrics are never mandatory. reportedCost is the trusted
+// provider/harness figure; calculatedCost is derived from usage + catalogue
+// pricing and must never overwrite it.
+model AgentExecutionUsage {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  executionId         String  @unique @map("execution_id")
+  inputTokens         Int?    @map("input_tokens")
+  cachedInputTokens   Int?    @map("cached_input_tokens")
+  outputTokens        Int?    @map("output_tokens")
+  reasoningTokens     Int?    @map("reasoning_tokens")
+  cacheWrites         Int?    @map("cache_writes")
+  cacheReads          Int?    @map("cache_reads")
+  requestCount        Int?    @map("request_count")
+  durationMs          Int?    @map("duration_ms")
+  reportedCost        Float?  @map("reported_cost")
+  reportedCurrency    String? @map("reported_currency")
+  calculatedCost      Float?  @map("calculated_cost")
+  calculatedCurrency  String? @map("calculated_currency")
+  metadata            Json?
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@map("projects_agent_execution_usage")
 }
 
 model AgentExecutionReport {
