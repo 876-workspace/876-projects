@@ -74,7 +74,7 @@ describe('active delivery resource', () => {
       { signal }
     )
     expect(result.error).toBeNull()
-    expect(result.data?.data).toEqual([item])
+    expect(result.data?.data).toEqual([{ ...item, briefs: [] }])
     const url = new URL(String(fetch.mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/delivery/active')
     expect(Object.fromEntries(url.searchParams)).toEqual({

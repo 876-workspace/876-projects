@@ -82,6 +82,8 @@ export type ProjectRepositoryRow = {
 }
 
 export type ImplementationRunRow = {
+  waitReason?: string | null
+  waitExpectedUntil?: NullableDbTime
   id: string
   tenantId: string
   issueId: string
@@ -293,6 +295,7 @@ export type SerializedProjectRepository = {
 }
 
 export type SerializedImplementationRun = {
+  declaredWait?: { reason: string; expectedUntil: number } | null
   object: 'projects.implementation-run'
   id: string
   tenantId: string
@@ -502,6 +505,13 @@ export function serializeImplementationRun(
 ): SerializedImplementationRun {
   return {
     object: 'projects.implementation-run',
+    declaredWait:
+      row.waitReason && row.waitExpectedUntil != null
+        ? {
+            reason: row.waitReason,
+            expectedUntil: fromDbUnixSeconds(row.waitExpectedUntil),
+          }
+        : null,
     id: row.id,
     tenantId: row.tenantId,
     issueId: row.issueId,

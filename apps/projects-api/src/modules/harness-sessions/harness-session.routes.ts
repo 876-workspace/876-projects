@@ -6,6 +6,16 @@ import * as controller from './harness-session.controller.js'
 
 export function createHarnessSessionRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/delivery/harness-sessions/:sessionId/presence/start',
+    requireInternalKey,
+    controller.beginPresence
+  )
+  router.post(
+    '/delivery/harness-sessions/:sessionId/presence',
+    requireInternalKey,
+    controller.renewPresence
+  )
 
   router.post(
     '/delivery/harness-sessions',

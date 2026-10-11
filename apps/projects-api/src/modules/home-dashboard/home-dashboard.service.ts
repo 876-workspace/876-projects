@@ -7,7 +7,10 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
-import { listActiveWork, listExecutionReports } from '../delivery/index.js'
+import {
+  listActiveDeliveryScopes,
+  listExecutionReports,
+} from '../delivery/index.js'
 import { listWorkflowStates } from '../work-structure/index.js'
 
 const ISSUE_LIMIT = 100
@@ -51,7 +54,7 @@ export async function retrieveHomeDashboard(
     }),
     listProjects(organizationId, { limit: PROJECT_LIMIT }),
     query.includeDelivery
-      ? listActiveWork(organizationId, { limit: ACTIVE_LIMIT })
+      ? listActiveDeliveryScopes(organizationId, { limit: ACTIVE_LIMIT })
       : Promise.resolve({
           data: { items: [], hasMore: false, totalCount: 0 },
           error: null,
@@ -74,7 +77,18 @@ export async function retrieveHomeDashboard(
   if (outcomesResult.error) return { data: null, error: outcomesResult.error }
 
   const now = Math.floor(Date.now() / 1000)
-  const activeWork = activeResult.data.items
+  const scopes = activeResult.data.items
+  const visibleScopes = scopes.filter(
+    (scope) => scope.lifecycle?.state !== 'needs-attention'
+  )
+  const homeScopes = visibleScopes
+    .filter((scope) => scope.lifecycle?.state !== 'completed-recently')
+    .slice(0, 4)
+  const completed = visibleScopes.find(
+    (scope) => scope.lifecycle?.state === 'completed-recently'
+  )
+  if (completed) homeScopes.push(completed)
+  const activeWork = homeScopes.flatMap((scope) => scope.currentWork)
   const liveNow = activeWork.filter((work) => work.presence?.state === 'live')
   const activeRuns = new Set(
     liveNow.flatMap((work) => (work.run ? [work.run.id] : []))
@@ -145,11 +159,20 @@ export async function retrieveHomeDashboard(
         activeRuns: activeRuns.size,
         activeExecutions: activeExecutions.size,
         dueSoon,
+        liveScopes: homeScopes.filter(
+          (scope) => scope.lifecycle?.state === 'live'
+        ).length,
+        liveAgents: homeScopes.reduce(
+          (total, scope) => total + scope.presence.liveAgentCount,
+          0
+        ),
       },
-      // Keep stale nonterminal Runs visible so the workspace can show their
-      // last known agent and explicitly label their presence as stale.
-      liveNow: activeWork,
+      // Additive compatibility for cached PWA clients; stale work is never admitted.
+      liveNow,
       liveNowHasMore: activeResult.data.hasMore,
+      liveScopes: homeScopes,
+      liveScopesHasMore:
+        activeResult.data.hasMore || visibleScopes.length > homeScopes.length,
       myIssues: mineResult.data.items.map((issue) => ({
         id: issue.id,
         identifier: issue.identifier,

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import type { Result } from '@876/projects'
 import type {
   ActiveDeliveryWork,
+  ActiveDeliveryScope,
   ActiveDeliveryWorkList,
   AgentExecutionReportSummary,
   HomeDashboardIssueSummary,
@@ -24,6 +25,9 @@ import { AiMark } from '@/features/delivery/components/ai-mark'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 import { deliveryClient } from '@/lib/client/delivery'
+import { LiveDeliverySection } from '@/features/live/components/live-delivery-section'
+import { useLiveDelivery } from '@/features/live/hooks/use-live-delivery'
+import { homeLiveScopes } from '@/features/live/visible-scopes'
 import {
   activeAgentCount,
   executionTopologyLabel,
@@ -69,6 +73,7 @@ export type HomeDashboardProps = {
   canViewDelivery: boolean
   initialActive: Result<ActiveDeliveryWorkList>
   initialNow: number
+  initialScopes?: ActiveDeliveryScope[]
   summary: HomeSummary
   issues: HomeDashboardIssueSummary[]
   projects: HomeDashboardProjectSummary[]
@@ -804,11 +809,17 @@ export function HomeDashboard({
   canViewDelivery,
   initialActive,
   initialNow,
+  initialScopes,
   summary,
   issues,
   projects,
   outcomes,
 }: HomeDashboardProps) {
+  const liveDelivery = useLiveDelivery(
+    initialScopes ?? [],
+    initialNow,
+    canViewDelivery && initialScopes !== undefined
+  )
   const [activeResult, setActiveResult] = useState(initialActive)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [now, setNow] = useState(initialNow)
@@ -822,7 +833,13 @@ export function HomeDashboard({
     let controller: AbortController | undefined
 
     async function refresh() {
-      if (document.hidden || pending || !canViewDelivery) return
+      if (
+        document.hidden ||
+        pending ||
+        !canViewDelivery ||
+        initialScopes !== undefined
+      )
+        return
       pending = true
       controller = new AbortController()
       try {
@@ -859,15 +876,15 @@ export function HomeDashboard({
       window.removeEventListener('online', onOnline)
       window.removeEventListener('focus', onFocus)
     }
-  }, [canViewDelivery, interval])
+  }, [canViewDelivery, interval, initialScopes])
 
   useEffect(() => {
     const timer = window.setInterval(
       () => setNow(Math.floor(Date.now() / 1000)),
-      1_000
+      initialScopes === undefined ? 1_000 : 30_000
     )
     return () => window.clearInterval(timer)
-  }, [])
+  }, [initialScopes])
 
   const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
   const live = active.filter(
@@ -892,21 +909,38 @@ export function HomeDashboard({
         .map((execution) => execution.id),
     ])
   ).size
+  const visibleScopes = homeLiveScopes(liveDelivery.scopes)
   const effectiveSummary = {
     ...summary,
-    activeRuns: workingRuns,
-    activeExecutions: runningAgents,
+    activeRuns:
+      initialScopes === undefined
+        ? workingRuns
+        : visibleScopes.filter((scope) => scope.lifecycle?.state === 'live')
+            .length,
+    activeExecutions:
+      initialScopes === undefined
+        ? runningAgents
+        : visibleScopes.reduce(
+            (count, scope) => count + scope.presence.liveAgentCount,
+            0
+          ),
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
+    <div className="grid min-w-0 grid-cols-1 gap-4 pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:grid-cols-12">
       <SummaryStrip summary={effectiveSummary} />
-      <LiveNow
-        result={activeResult}
-        canViewDelivery={canViewDelivery}
-        now={now}
-        refreshFailed={refreshFailed}
-      />
+      {initialScopes !== undefined ? (
+        canViewDelivery ? (
+          <LiveDeliverySection {...liveDelivery} />
+        ) : null
+      ) : (
+        <LiveNow
+          result={activeResult}
+          canViewDelivery={canViewDelivery}
+          now={now}
+          refreshFailed={refreshFailed}
+        />
+      )}
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={live} />
       <RecentOutcomes outcomes={outcomes} />

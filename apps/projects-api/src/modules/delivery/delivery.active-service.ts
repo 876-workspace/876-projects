@@ -20,13 +20,14 @@ export async function listActiveWork(
   if (tenant.error !== null) return tenant
   const rows = await repository.listActiveWork(tenant.data.id, query)
   const now = Math.floor(Date.now() / 1000)
+  const items = rows
+    .map((row) =>
+      addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
+    )
+    .filter((item) => !query.liveOnly || item.presence?.state === 'live')
   return {
     data: {
-      items: rows
-        .slice(0, query.limit)
-        .map((row) =>
-          addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
-        ),
+      items: items.slice(0, query.limit),
       hasMore: rows.length > query.limit,
       totalCount: null,
     },

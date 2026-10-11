@@ -3,11 +3,40 @@ import type { Request, Response } from 'express'
 import { getError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import * as service from './harness-session.service.js'
+import * as presence from './harness-session.presence.js'
 import {
+  beginPresenceBodySchema,
+  renewPresenceBodySchema,
   createSessionBodySchema,
   organizationSessionParamsSchema,
   sessionParamsSchema,
 } from './harness-session.schemas.js'
+
+export async function beginPresence(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  const body = beginPresenceBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await presence.beginPresence(
+      params.organizationId,
+      params.sessionId,
+      body.executionId
+    )
+  )
+}
+
+export async function renewPresence(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  const body = renewPresenceBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await presence.renewPresence(
+      params.organizationId,
+      params.sessionId,
+      body.token
+    )
+  )
+}
 
 export async function createOrResumeSession(req: Request, res: Response) {
   const params = organizationSessionParamsSchema.parse(req.params)

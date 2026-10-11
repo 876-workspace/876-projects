@@ -69,6 +69,8 @@ model ImplementationRun {
   publicContractChanged Boolean @default(false) @map("public_contract_changed")
   outcome         String?
   completionSummary String? @map("completion_summary")
+  waitReason        String? @map("wait_reason")
+  waitExpectedUntil BigInt? @map("wait_expected_until")
   summary           String? // one-line outcome for the run picker and run card
   createdAt       BigInt   @map("created_at")
   updatedAt       BigInt   @map("updated_at")
@@ -91,6 +93,8 @@ model ImplementationRun {
   traceArtifacts AgentTraceArtifact[]
 
   @@unique([issueId, number])
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, waitExpectedUntil])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, issueId])
   @@index([tenantId, projectId])

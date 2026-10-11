@@ -256,6 +256,8 @@ export async function updateRun(
     baseRevision?: string | null
     outcome?: string | null
     completionSummary?: string | null
+    waitReason?: string | null
+    waitExpectedUntil?: bigint | null
     updatedAt: bigint
   }
 ): Promise<ImplementationRunRow | null> {

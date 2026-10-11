@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { activeDeliveryWorkSchema, agentExecutionReportSummarySchema } from './delivery-provenance-types'
+import {
+  activeDeliveryWorkSchema,
+  agentExecutionReportSummarySchema,
+} from './delivery-provenance-types'
+import { activeDeliveryScopeSchema } from './active-delivery-scope'
 
 const count = z.number().int().nonnegative()
 
@@ -42,9 +46,13 @@ export const homeDashboardSchema = z.object({
     activeRuns: count,
     activeExecutions: count,
     dueSoon: count,
+    liveScopes: count.optional(),
+    liveAgents: count.optional(),
   }),
   liveNow: z.array(activeDeliveryWorkSchema),
   liveNowHasMore: z.boolean(),
+  liveScopes: z.array(activeDeliveryScopeSchema).default([]),
+  liveScopesHasMore: z.boolean().default(false),
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
   recentOutcomes: z.array(agentExecutionReportSummarySchema),

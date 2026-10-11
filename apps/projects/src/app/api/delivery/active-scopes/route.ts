@@ -1,11 +1,16 @@
 import { apiJson } from '@876/core/api'
 import { z } from 'zod'
+import { createHash } from 'node:crypto'
 import { serviceFailure, searchParamsOf } from '@/app/api/_lib/reporting-api'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 
 const querySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
+  includeAttention: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
 })
 
 export async function GET(request: Request) {
@@ -24,7 +29,7 @@ export async function GET(request: Request) {
 
   const result = await projects.delivery.active.scopes(
     auth.orgId,
-    parsed.data,
+    { ...parsed.data, liveDelivery: true },
     {
       signal: request.signal,
     }
@@ -32,8 +37,16 @@ export async function GET(request: Request) {
   if (result.error)
     return serviceFailure(result.error, 'Active delivery could not be loaded.')
 
-  return apiJson(
-    { data: result.data },
-    { headers: { 'cache-control': 'private, no-store' } }
+  const stablePayload = JSON.stringify(result.data, (key, value: unknown) =>
+    key === 'ageSeconds' ? undefined : value
   )
+  const etag = `"${createHash('sha256').update(stablePayload).digest('hex')}"`
+  const headers = {
+    'cache-control': 'private, no-cache',
+    etag,
+    'x-server-time': String(Math.floor(Date.now() / 1000)),
+  }
+  if (request.headers.get('if-none-match') === etag)
+    return new Response(null, { status: 304, headers })
+  return apiJson({ data: result.data }, { headers })
 }

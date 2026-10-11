@@ -4,12 +4,17 @@ import type {
   ExecutionPresence,
 } from '@876/projects/contracts'
 
-export const LIVE_EXECUTION_TTL_SECONDS = 60
-const RECENT_EXECUTION_TTL_SECONDS = 2 * 60
-const IDLE_EXECUTION_TTL_SECONDS = 15 * 60
+export const PRESENCE_HEARTBEAT_TARGET_SECONDS = 25
+export const LIVE_EXECUTION_TTL_SECONDS = 90
+export const RECENT_EXECUTION_TTL_SECONDS = 5 * 60
+export const IDLE_EXECUTION_TTL_SECONDS = 30 * 60
 
 export function resolveExecutionPresence(
-  execution: Pick<ActiveExecutionSummary, 'status' | 'lastActivityAt' | 'sessionLastSeenAt'>,
+  execution: Pick<
+    ActiveExecutionSummary,
+    'status' | 'lastActivityAt' | 'sessionLastSeenAt'
+  > &
+    Partial<Pick<ActiveExecutionSummary, 'leaseObservedAt'>>,
   nowSeconds: number
 ): ExecutionPresence {
   const lastActivityAt = Math.max(
@@ -17,25 +22,47 @@ export function resolveExecutionPresence(
     execution.sessionLastSeenAt ?? 0
   )
   const ageSeconds = Math.max(0, nowSeconds - lastActivityAt)
+  const basis =
+    execution.leaseObservedAt != null
+      ? 'lease'
+      : lastActivityAt > 0
+        ? 'activity'
+        : 'none'
 
   if (execution.status !== 'running') {
-    return { state: 'offline', lastActivityAt, ageSeconds, expiresAt: null }
-  }
-  if (ageSeconds <= LIVE_EXECUTION_TTL_SECONDS) {
     return {
-      state: 'live',
+      state: 'offline',
+      basis,
       lastActivityAt,
       ageSeconds,
-      expiresAt: lastActivityAt + LIVE_EXECUTION_TTL_SECONDS,
+      expiresAt: null,
+    }
+  }
+  if (
+    basis === 'lease' &&
+    nowSeconds - execution.leaseObservedAt! <= LIVE_EXECUTION_TTL_SECONDS
+  ) {
+    return {
+      state: 'live',
+      basis,
+      lastActivityAt,
+      ageSeconds,
+      expiresAt: execution.leaseObservedAt! + LIVE_EXECUTION_TTL_SECONDS,
     }
   }
   if (ageSeconds <= RECENT_EXECUTION_TTL_SECONDS) {
-    return { state: 'recent', lastActivityAt, ageSeconds, expiresAt: null }
+    return {
+      state: 'recent',
+      basis,
+      lastActivityAt,
+      ageSeconds,
+      expiresAt: null,
+    }
   }
   if (ageSeconds <= IDLE_EXECUTION_TTL_SECONDS) {
-    return { state: 'idle', lastActivityAt, ageSeconds, expiresAt: null }
+    return { state: 'idle', basis, lastActivityAt, ageSeconds, expiresAt: null }
   }
-  return { state: 'stale', lastActivityAt, ageSeconds, expiresAt: null }
+  return { state: 'stale', basis, lastActivityAt, ageSeconds, expiresAt: null }
 }
 
 const PRESENCE_ORDER: Record<ExecutionPresence['state'], number> = {
@@ -46,12 +73,18 @@ const PRESENCE_ORDER: Record<ExecutionPresence['state'], number> = {
   offline: 4,
 }
 
-function decorateExecution(execution: ActiveExecutionSummary, nowSeconds: number) {
+function decorateExecution(
+  execution: ActiveExecutionSummary,
+  nowSeconds: number
+) {
   const sessionLastSeenAt = execution.sessionLastSeenAt ?? null
   return {
     ...execution,
     sessionLastSeenAt,
-    presence: resolveExecutionPresence({ ...execution, sessionLastSeenAt }, nowSeconds),
+    presence: resolveExecutionPresence(
+      { ...execution, sessionLastSeenAt },
+      nowSeconds
+    ),
   }
 }
 
@@ -67,9 +100,13 @@ export function addExecutionPresence(
   )
   const executions = [
     ...(orchestrator ? [orchestrator] : []),
-    ...activeExecutions.filter((execution) => execution.id !== orchestrator?.id),
+    ...activeExecutions.filter(
+      (execution) => execution.id !== orchestrator?.id
+    ),
   ]
-  const running = executions.filter((execution) => execution.status === 'running')
+  const running = executions.filter(
+    (execution) => execution.status === 'running'
+  )
   const presence = [...running]
     .map((execution) => execution.presence!)
     .sort((a, b) => PRESENCE_ORDER[a.state] - PRESENCE_ORDER[b.state])[0]

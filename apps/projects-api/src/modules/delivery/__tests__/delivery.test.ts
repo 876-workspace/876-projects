@@ -263,6 +263,16 @@ beforeEach(() => {
 })
 
 describe('implementation runs', () => {
+  it('rejects declared waits outside the four-hour bound before writing', async () => {
+    const result = await service.updateRun('org_1', 'imprun_1', {
+      declaredWait: {
+        reason: 'Waiting on CI',
+        expectedUntil: Math.floor(Date.now() / 1000) + 14401,
+      },
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(repository.updateRun).not.toHaveBeenCalled()
+  })
   it('refuses a jump from ready to verifying', async () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     const result = await service.updateRun('org_1', 'imprun_1', {

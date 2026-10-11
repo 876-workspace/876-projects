@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { cache } from 'react'
+import * as Sentry from '@sentry/nextjs'
 import {
   createAppExperimentResolver,
   createExperimentDecisionsFetcher,
@@ -10,13 +11,8 @@ import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
 import type { ProjectsFeatures, ProjectsUiFeatures } from '@/types/features'
 
 /**
- * 876 Projects ships no rollout flags in v1.
- *
- * Every shell affordance is on for everyone, so there is nothing to evaluate
- * and no provider round trip on the render path. Evaluating a flag key that was
- * never seeded would be inventing one at runtime, which
- * `.claude/rules/feature-flags.md` forbids: add the seed entry first, then read
- * it here.
+ * Shell affordances are always available. Delivery rollout is evaluated
+ * separately through the platform's seeded feature catalogue.
  */
 const UI_FEATURES: ProjectsUiFeatures = {
   searchBar: true,
@@ -25,6 +21,25 @@ const UI_FEATURES: ProjectsUiFeatures = {
   appSwitcher: true,
   orgSwitcher: true,
 }
+
+export const LIVE_DELIVERY_FLAG = 'projects-live-delivery'
+export const isLiveDeliveryEnabled = cache(
+  async (userId: string, organizationId: string) => {
+    const result = await (
+      await getPlatformClient()
+    ).features.evaluate({ appSlug: PROJECTS_APP_SLUG, userId, organizationId })
+    if (result.error) {
+      Sentry.captureMessage(
+        'Projects Live delivery flag evaluation unavailable',
+        { level: 'error', extra: { errorCode: result.error.code } }
+      )
+      return false
+    }
+    return result.data.data.some(
+      (feature) => feature.slug === LIVE_DELIVERY_FLAG
+    )
+  }
+)
 
 export async function getFeatures(): Promise<ProjectsFeatures> {
   return { uiFeatures: UI_FEATURES }
@@ -40,5 +55,6 @@ const getExperimentDecisions = cache(
 /**
  * Resolves a PostHog experiment for the Projects app.
  */
-export const getProjectsExperiment =
-  createAppExperimentResolver(getExperimentDecisions)
+export const getProjectsExperiment = createAppExperimentResolver(
+  getExperimentDecisions
+)

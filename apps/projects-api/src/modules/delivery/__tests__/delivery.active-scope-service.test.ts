@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { activeDeliveryScopeSchema } from '@876/projects/contracts'
+import { legacyDeliveryScope } from '../delivery.scope-compatibility.js'
+import { listActiveDeliveryScopesQuerySchema as httpQuerySchema } from '../delivery.schemas.js'
 
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
@@ -26,7 +29,12 @@ beforeEach(() => {
 })
 
 describe('active delivery scope service', () => {
-  it('keeps an active Phase visible between Issue Runs', async () => {
+  it('accepts explicit live projection and attention opt-ins without truthy false coercion', () => {
+    expect(httpQuerySchema.parse({ liveDelivery: 'true', includeAttention: 'false' })).toMatchObject({ liveDelivery: true, includeAttention: false })
+    expect(httpQuerySchema.safeParse({ includeAttention: 'anything' }).success).toBe(false)
+  })
+  it('keeps a Phase visible briefly between Issue Runs, then hides old status-only work', async () => {
+    const now = Math.floor(Date.now() / 1000)
     mocks.listActivePhaseRollups.mockResolvedValue([
       {
         id: 'phase_1',
@@ -44,7 +52,7 @@ describe('active delivery scope service', () => {
           id: 'issue_499',
           identifier: 'PROJ-499',
           title: 'Phase contracts',
-          completedAt: 1,
+          completedAt: now - 15,
         },
         nextIssue: {
           id: 'issue_500',
@@ -54,13 +62,18 @@ describe('active delivery scope service', () => {
           priority: 'high',
         },
         cycle: null,
-        latestActivityAt: 1,
+        latestActivityAt: now - 15,
       },
     ])
 
     const result = await service.listActiveDeliveryScopes('org_1')
 
     expect(result.error).toBeNull()
+    const legacySchema = activeDeliveryScopeSchema.omit({ lifecycle: true, phaseBreadcrumb: true, executions: true, briefs: true, recentEvents: true }).extend({
+      presence: activeDeliveryScopeSchema.shape.presence.pick({ state: true, liveAgentCount: true, liveRunCount: true, lastActivityAt: true }),
+      progress: activeDeliveryScopeSchema.shape.progress.pick({ issueTotal: true, issueCompleted: true, issueActive: true, issueBlocked: true, percent: true }),
+    })
+    expect(legacySchema.safeParse(legacyDeliveryScope(result.data!.items[0]!)).success).toBe(true)
     expect(result.data?.items).toMatchObject([
       {
         scope: { kind: 'phase', id: 'phase_1' },
@@ -78,12 +91,60 @@ describe('active delivery scope service', () => {
       perMilestoneLimit: 6,
       limit: 6,
       liveOnly: false,
+      liveView: true,
+      includeAttention: undefined,
     })
     expect(mocks.listActiveWork).toHaveBeenNthCalledWith(2, 'tenant_1', {
       projectId: undefined,
       excludeMilestoneIds: ['phase_1'],
       limit: 100,
       liveOnly: false,
+      liveView: true,
+      includeAttention: undefined,
+    })
+    const phase = mocks.listActivePhaseRollups.mock.results[0]!
+    const rows = await phase.value
+    rows[0].latestActivityAt = 1
+    rows[0].lastCompletedIssue.completedAt = 1
+    // Editing planning metadata must not revive old delivery evidence.
+    rows[0].latestActivityAt = now
+    mocks.listActivePhaseRollups.mockResolvedValue(rows)
+    expect(
+      (await service.listActiveDeliveryScopes('org_1')).data?.items
+    ).toEqual([])
+  })
+
+  it('uses the Phase completion timestamp even when its final Issue finished earlier', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    mocks.listActivePhaseRollups.mockResolvedValue([
+      {
+        id: 'phase_done',
+        key: 'done',
+        name: 'Delivered outcome',
+        status: 'completed',
+        completedAt: now - 30,
+        projectId: 'project_1',
+        projectKey: 'PROJ',
+        projectName: '876 Projects',
+        issueTotal: 2,
+        issueCompleted: 2,
+        issueActive: 0,
+        issueBlocked: 0,
+        lastCompletedIssue: {
+          id: 'issue_1',
+          identifier: 'PROJ-1',
+          title: 'Earlier work',
+          completedAt: now - 3600,
+        },
+        nextIssue: null,
+        cycle: null,
+        latestActivityAt: now,
+      },
+    ])
+    const result = await service.listActiveDeliveryScopes('org_1')
+    expect(result.data?.items[0]?.lifecycle).toMatchObject({
+      state: 'completed-recently',
+      completedAt: now - 30,
     })
   })
 })

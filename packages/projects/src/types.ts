@@ -3581,6 +3581,10 @@ export const implementationRunSchema = z.object({
   targets: z.array(z.string()),
   startedAt: z.number().nullable(),
   completedAt: z.number().nullable(),
+  declaredWait: z
+    .object({ reason: z.string(), expectedUntil: z.number().int() })
+    .nullable()
+    .optional(),
   createdByUserId: z.string().nullable(),
   sourceRef: z.string().nullable(),
   planPageId: z.string().nullable().default(null),
@@ -3638,6 +3642,7 @@ export type CreateImplementationRunInput = {
   completionSummary?: string | null
 }
 export type UpdateImplementationRunInput = {
+  declaredWait?: { reason: string; expectedUntil: number } | null
   title?: string
   status?: z.infer<typeof runStatusSchema>
   strategy?: z.infer<typeof runStrategySchema>

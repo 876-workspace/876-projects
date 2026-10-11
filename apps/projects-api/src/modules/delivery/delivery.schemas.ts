@@ -374,6 +374,13 @@ export const createRunBodySchema = z.strictObject({
 
 export const updateRunBodySchema = z
   .strictObject({
+    declaredWait: z
+      .object({
+        reason: z.string().trim().min(1).max(300),
+        expectedUntil: z.number().int().positive(),
+      })
+      .nullable()
+      .optional(),
     title: z.string().trim().min(1).max(300).optional(),
     status: runStatusSchema.optional(),
     strategy: runStrategySchema.optional(),
@@ -798,6 +805,7 @@ export type UpdateCriterionBody = z.infer<typeof updateCriterionBodySchema>
 export const listActiveWorkQuerySchema = z
   .strictObject({
     projectId: z.string().trim().min(1).optional(),
+    issue: z.string().trim().min(1).optional(),
     assigneeUserId: z.string().trim().min(1).optional(),
     milestoneId: z.string().trim().min(1).optional(),
     cycleId: z.string().trim().min(1).optional(),
@@ -818,5 +826,7 @@ export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>
 export const listActiveDeliveryScopesQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
+  includeAttention: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  liveDelivery: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
 })
 export type { ListActiveDeliveryScopesQuery }

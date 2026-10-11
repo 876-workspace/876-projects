@@ -5,13 +5,27 @@ describe('execution presence', () => {
   it('requires a running execution and fresh execution or session evidence', () => {
     expect(
       resolveExecutionPresence(
-        { status: 'running', lastActivityAt: 10_000, sessionLastSeenAt: null },
+        {
+          status: 'running',
+          lastActivityAt: 10_000,
+          sessionLastSeenAt: null,
+          leaseObservedAt: 10_000,
+        },
         10_008
       )
-    ).toMatchObject({ state: 'live', ageSeconds: 8, expiresAt: 10_060 })
+    ).toMatchObject({
+      state: 'live',
+      basis: 'lease',
+      ageSeconds: 8,
+      expiresAt: 10_090,
+    })
     expect(
       resolveExecutionPresence(
-        { status: 'running', lastActivityAt: 10_000, sessionLastSeenAt: 10_055 },
+        {
+          status: 'running',
+          lastActivityAt: 10_000,
+          sessionLastSeenAt: 10_055,
+        },
         10_058
       ).lastActivityAt
     ).toBe(10_055)
@@ -24,15 +38,45 @@ describe('execution presence', () => {
   })
 
   it.each([
-    ['recent', 61],
-    ['idle', 121],
-    ['stale', 16 * 60],
-  ] as const)('classifies a running execution as %s after %i seconds', (expected, age) => {
+    ['recent', 91],
+    ['idle', 301],
+    ['stale', 30 * 60 + 1],
+  ] as const)(
+    'classifies a running execution as %s after %i seconds',
+    (expected, age) => {
+      expect(
+        resolveExecutionPresence(
+          {
+            status: 'running',
+            lastActivityAt: 10_000,
+            sessionLastSeenAt: null,
+          },
+          10_000 + age
+        ).state
+      ).toBe(expected)
+    }
+  )
+  it('never declares activity-only evidence Live', () => {
     expect(
       resolveExecutionPresence(
-        { status: 'running', lastActivityAt: 10_000, sessionLastSeenAt: null },
-        10_000 + age
-      ).state
-    ).toBe(expected)
+        {
+          status: 'running',
+          lastActivityAt: 10_000,
+          sessionLastSeenAt: 10_000,
+        },
+        10_000
+      )
+    ).toMatchObject({ state: 'recent', basis: 'activity', expiresAt: null })
+  })
+  it('keeps a four-hour worker live with a fresh lease and expires a crashed worker', () => {
+    const execution = {
+      status: 'running' as const,
+      lastActivityAt: 1,
+      sessionLastSeenAt: 14_400,
+      leaseObservedAt: 14_400,
+    }
+    expect(resolveExecutionPresence(execution, 14_490).state).toBe('live')
+    expect(resolveExecutionPresence(execution, 14_491).state).toBe('recent')
+    expect(resolveExecutionPresence(execution, 16_201).state).toBe('stale')
   })
 })

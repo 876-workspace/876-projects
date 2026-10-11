@@ -2,6 +2,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ListActiveDeliveryWorkQuery } from '@876/projects/contracts'
 import { LIVE_EXECUTION_TTL_SECONDS } from './delivery.presence.js'
+import { HOME_VISIBILITY_HORIZON_SECONDS, COMPLETED_GRACE_SECONDS, HANDOFF_GRACE_SECONDS, DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
 
 // Select the page before loading its executions. Ranking stays in Postgres;
 // completed history and report bodies never cross this boundary.
@@ -12,9 +13,15 @@ export function buildActiveWorkQuery(
     milestoneIds?: string[]
     excludeMilestoneIds?: string[]
     perMilestoneLimit?: number
+    liveView?: boolean
+    includeAttention?: boolean
   }
 ): Prisma.Sql {
   const filters = [Prisma.sql`i.tenant_id = ${tenantId}`]
+  if (query.issue)
+    filters.push(
+      Prisma.sql`(i.id = ${query.issue} OR i.identifier = ${query.issue})`
+    )
   if (query.projectId)
     filters.push(Prisma.sql`i.project_id = ${query.projectId}`)
   if (query.assigneeUserId)
@@ -32,46 +39,94 @@ export function buildActiveWorkQuery(
   if (query.cycleId) filters.push(Prisma.sql`i.cycle_id = ${query.cycleId}`)
 
   return Prisma.sql`
-    WITH live_issues AS (
+    WITH fresh_runs AS (
+      SELECT id AS run_id FROM projects_implementation_runs
+        WHERE tenant_id = ${tenantId} AND updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+      UNION
+      SELECT id FROM projects_implementation_runs
+        WHERE tenant_id = ${tenantId} AND wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS}
+      UNION
+      SELECT run_id FROM projects_agent_executions
+        WHERE tenant_id = ${tenantId} AND updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+      UNION
+      SELECT execution.run_id FROM projects_harness_sessions session
+        JOIN projects_agent_executions execution ON execution.harness_session_id = session.id AND execution.tenant_id = ${tenantId}
+        WHERE session.tenant_id = ${tenantId} AND session.status = 'active'
+          AND session.last_seen_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+      UNION
+      SELECT run_id FROM projects_delivery_events
+        WHERE tenant_id = ${tenantId} AND occurred_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS} AND run_id IS NOT NULL
+    ), selected_runs AS MATERIALIZED (
+      SELECT * FROM projects_implementation_runs
+      WHERE tenant_id = ${tenantId}
+        AND ${query.liveView && !query.includeAttention ? Prisma.sql`id IN (SELECT run_id FROM fresh_runs)` : Prisma.sql`TRUE`}
+    ), live_issues AS (
       SELECT i.*, w.category AS workflow_category
       FROM projects_issues i
       JOIN projects_projects p ON p.id = i.project_id AND p.tenant_id = i.tenant_id
       LEFT JOIN projects_workflow_states w ON w.id = i.workflow_state_id AND w.tenant_id = i.tenant_id
       WHERE ${Prisma.join(filters, ' AND ')}
-        AND i.deleted_at IS NULL AND i.completed_at IS NULL AND i.canceled_at IS NULL
+        AND i.deleted_at IS NULL AND i.canceled_at IS NULL
+        AND ${query.liveView ? Prisma.sql`TRUE` : Prisma.sql`i.completed_at IS NULL`}
         AND p.archived_at IS NULL
-        AND COALESCE(w.category, '') NOT IN ('completed', 'canceled')
+        AND ${query.liveView ? Prisma.sql`COALESCE(w.category, '') <> 'canceled'` : Prisma.sql`COALESCE(w.category, '') NOT IN ('completed', 'canceled')`}
     ), run_candidates AS (
       SELECT i.id AS issue_id, i.milestone_id AS milestone_id, r.id AS run_id,
-        CASE WHEN e.running THEN 0 WHEN e.queued THEN 1
+        CASE WHEN e.running AND e.observed_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${LIVE_EXECUTION_TTL_SECONDS} THEN 0 WHEN e.queued THEN 1
           WHEN r.status = 'implementing' THEN 2 WHEN r.status = 'verifying' THEN 3
           WHEN r.status = 'blocked' THEN 4 ELSE 5 END AS priority,
-        GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(a.occurred_at, 0)) AS activity_at,
+        GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(a.occurred_at, 0), COALESCE(e.observed_at, 0)) AS activity_at,
         a.event_type
       FROM live_issues i
-      JOIN projects_implementation_runs r ON r.issue_id = i.id AND r.tenant_id = ${tenantId}
+      JOIN selected_runs r ON r.issue_id = i.id AND r.tenant_id = ${tenantId}
       LEFT JOIN LATERAL (
         SELECT bool_or(e.status = 'running') AS running,
-          bool_or(e.status = 'queued') AS queued, MAX(e.updated_at) AS activity_at
+          bool_or(e.status = 'queued') AS queued, MAX(e.updated_at) AS activity_at,
+          MAX(s.last_seen_at) FILTER (WHERE e.status = 'running' AND s.status = 'active') AS observed_at
         FROM projects_agent_executions e
-        WHERE e.tenant_id = ${tenantId} AND e.run_id = r.id AND e.status IN ('running', 'queued')
+        LEFT JOIN projects_harness_sessions s ON s.id = e.harness_session_id AND s.tenant_id = e.tenant_id
+        WHERE e.tenant_id = ${tenantId} AND e.run_id = r.id
       ) e ON TRUE
       LEFT JOIN LATERAL (
         SELECT a.occurred_at, a.event_type FROM projects_delivery_events a
         WHERE a.tenant_id = ${tenantId} AND a.run_id = r.id
         ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1
       ) a ON TRUE
-      WHERE r.status NOT IN ('completed', 'failed', 'canceled')
-        AND (r.status IN ('planning', 'ready', 'implementing', 'verifying', 'blocked') OR e.running OR e.queued)
+      WHERE ${
+        query.liveView
+          ? Prisma.sql`(r.status NOT IN ('completed', 'failed', 'canceled') OR
+        (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}))`
+          : Prisma.sql`r.status NOT IN ('completed', 'failed', 'canceled')`
+      }
+        AND ${
+          query.liveView && !query.includeAttention
+            ? Prisma.sql`(GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(e.observed_at, 0), COALESCE(a.occurred_at, 0)) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+          OR r.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS})`
+            : Prisma.sql`TRUE`
+        }
+        AND ${query.liveView && !query.includeAttention ? Prisma.sql`r.id IN (SELECT run_id FROM fresh_runs)` : Prisma.sql`TRUE`}
+        AND (r.status IN ('planning', 'ready', 'implementing', 'verifying', 'blocked') OR e.running OR e.queued OR ${query.liveView ?? false})
     ), candidates AS (
       SELECT * FROM run_candidates
       UNION ALL
       SELECT i.id, i.milestone_id, NULL::text, 6, i.updated_at, NULL::text FROM live_issues i
-      WHERE i.workflow_category = 'started'
+      WHERE ${
+        query.liveView
+          ? Prisma.sql`${query.includeAttention ?? false} AND EXISTS (
+        SELECT 1 FROM work_item_development_links untracked_link
+        WHERE untracked_link.tenant_id = ${tenantId} AND untracked_link.work_item_id = i.id
+          AND untracked_link.kind IN ('branch', 'commit', 'pull-request')
+          AND untracked_link.updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - 3600
+      )`
+          : Prisma.sql`i.workflow_category = 'started'`
+      }
         AND NOT EXISTS (SELECT 1 FROM run_candidates r WHERE r.issue_id = i.id)
     ), per_issue AS (
       SELECT *, row_number() OVER (
-        PARTITION BY issue_id ORDER BY priority, activity_at DESC, run_id DESC NULLS LAST
+        PARTITION BY issue_id ORDER BY
+          (SELECT candidate.status IN ('completed', 'failed', 'canceled') FROM projects_implementation_runs candidate WHERE candidate.id = run_id),
+          (SELECT candidate.number FROM projects_implementation_runs candidate WHERE candidate.id = run_id) DESC,
+          activity_at DESC, run_id DESC NULLS LAST
       ) AS attempt_rank FROM candidates
     ), ordered AS (
       SELECT *, row_number() OVER (ORDER BY priority, activity_at DESC, issue_id) AS position,
@@ -107,8 +162,13 @@ export function buildActiveWorkQuery(
     ), execution_summaries AS (
       SELECT e.run_id, e.role, e.status, e.parent_execution_id, e.created_at, e.id,
         jsonb_build_object('id', e.id, 'role', e.role, 'status', e.status,
+          'parentExecutionId', e.parent_execution_id, 'briefId', e.brief_id,
+          'finishedAt', e.finished_at, 'harnessVersion', e.harness_version,
+          'controllerHarnessKey', e.controller_harness_key,
+          'runtimeConfiguration', e.runtime_configuration,
+          'leaseObservedAt', CASE WHEN session.status = 'active' AND jsonb_typeof(session.metadata->'leaseObservedAt') = 'number' THEN (session.metadata->>'leaseObservedAt')::bigint ELSE NULL END,
           'modelProviderKey', e.model_provider_key,
-          'modelKey', e.model_key, 'rawModelIdentifier', e.raw_model_identifier,
+          'modelKey', COALESCE(e.canonical_model_key, e.model_key), 'rawModelIdentifier', e.raw_model_identifier,
           'reasoningEffort', e.reasoning_effort,
           'rawReasoningEffort', e.raw_reasoning_effort,
           'harnessKey', e.harness_key, 'routeKey', e.route_key, 'startedAt', e.started_at,
@@ -130,7 +190,7 @@ export function buildActiveWorkQuery(
       ) report ON TRUE
       LEFT JOIN projects_harness_sessions session
         ON session.tenant_id = e.tenant_id AND session.id = e.harness_session_id
-      WHERE e.tenant_id = ${tenantId} AND (e.status IN ('running', 'queued') OR e.role = 'orchestrator')
+      WHERE e.tenant_id = ${tenantId} AND (${query.liveView ?? false} OR e.status IN ('running', 'queued') OR e.role = 'orchestrator')
     )
     SELECT jsonb_build_object(
       'object', 'projects.active-delivery-work',
@@ -148,14 +208,31 @@ export function buildActiveWorkQuery(
         'strategy', r.strategy, 'startedAt', r.started_at,
         'harnessSessionId', r.harness_session_id,
         'executionPattern', r.execution_pattern, 'baseRevision', r.base_revision,
-        'outcome', r.outcome, 'completionSummary', r.completion_summary) END,
+        'outcome', r.outcome, 'completionSummary', r.completion_summary,
+        'completedAt', r.completed_at,
+        'declaredWait', CASE WHEN r.wait_reason IS NOT NULL AND r.wait_expected_until IS NOT NULL
+          THEN jsonb_build_object('reason', r.wait_reason, 'expectedUntil', r.wait_expected_until) ELSE NULL END) END,
       'currentStep', step.item, 'stepProgress', step.progress, 'orchestrator', orchestrator.item,
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
+      'briefs', COALESCE(briefs.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
+      'meaningfulActivityAt', GREATEST(r.updated_at,
+        COALESCE((SELECT MAX(e.updated_at) FROM projects_agent_executions e WHERE e.tenant_id = ${tenantId} AND e.run_id = r.id), 0),
+        COALESCE((SELECT MAX(a.occurred_at) FROM projects_delivery_events a WHERE a.tenant_id = ${tenantId} AND a.run_id = r.id), 0)),
       'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
       'verification', COALESCE(verification.item, '{"passed":0,"failed":0,"pending":0,"skipped":0}'::jsonb),
       'harnessSession', session.item,
       'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
+      'untrackedActivityAt', CASE WHEN NOT EXISTS (
+        SELECT 1 FROM projects_implementation_runs tracked_run
+        JOIN projects_agent_executions tracked_execution ON tracked_execution.run_id = tracked_run.id AND tracked_execution.tenant_id = ${tenantId}
+        WHERE tracked_run.issue_id = i.id AND tracked_run.tenant_id = ${tenantId}
+          AND GREATEST(tracked_execution.created_at, tracked_execution.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - 3600
+      ) THEN (SELECT MAX(untracked_link.updated_at) FROM work_item_development_links untracked_link
+        WHERE untracked_link.tenant_id = ${tenantId} AND untracked_link.work_item_id = i.id
+          AND untracked_link.kind IN ('branch', 'commit', 'pull-request')
+          AND untracked_link.updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - 3600) ELSE NULL END,
+      'recentEvents', COALESCE(recent_events.items, '[]'::jsonb),
       'latestActivity', jsonb_build_object('type', page.event_type, 'at', page.activity_at)
     ) AS item
     FROM page
@@ -169,6 +246,15 @@ export function buildActiveWorkQuery(
       AND (cycle.project_id IS NULL OR cycle.project_id = i.project_id)
       AND cycle.deleted_at IS NULL
     LEFT JOIN projects_implementation_runs r ON r.id = page.run_id AND r.tenant_id = ${tenantId}
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('id', event.id, 'type', event.event_type,
+        'at', event.occurred_at, 'summary', LEFT(REPLACE(event.event_type, '-', ' '), 90),
+        'issueIdentifier', i.identifier) ORDER BY event.occurred_at DESC, event.id DESC) AS items
+      FROM (SELECT id, event_type, occurred_at FROM projects_delivery_events
+        WHERE tenant_id = ${tenantId} AND run_id = r.id
+          AND event_type NOT IN ('heartbeat', 'presence-renewed', 'session-heartbeat')
+        ORDER BY occurred_at DESC, id DESC LIMIT 5) event
+    ) recent_events ON TRUE
     LEFT JOIN LATERAL (
       SELECT jsonb_agg(jsonb_build_object('id', selected.id, 'key', selected.key, 'name', selected.name)
         ORDER BY selected.name, selected.id) AS items
@@ -206,8 +292,17 @@ export function buildActiveWorkQuery(
     LEFT JOIN LATERAL (
       SELECT jsonb_agg(e.item ORDER BY e.created_at, e.id) AS items
       FROM execution_summaries e
-      WHERE e.run_id = r.id AND e.status IN ('running', 'queued')
+      WHERE e.run_id = r.id AND (${query.liveView ?? false} OR e.status IN ('running', 'queued'))
     ) executions ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object('id', b.id, 'title', b.title,
+        'position', b.position, 'status', b.status,
+        'assignedExecutionId', (SELECT e.id FROM projects_agent_executions e
+          WHERE e.tenant_id = ${tenantId} AND e.brief_id = b.id AND e.run_id = r.id
+          ORDER BY (e.status = 'running') DESC, e.created_at DESC, e.id LIMIT 1))
+        ORDER BY b.position, b.id) AS items
+      FROM projects_implementation_briefs b WHERE b.tenant_id = ${tenantId} AND b.run_id = r.id
+    ) briefs ON TRUE
     LEFT JOIN LATERAL (
       SELECT jsonb_build_object(
         'total', COUNT(*),
@@ -236,7 +331,8 @@ export function buildActiveWorkQuery(
         'passed', COUNT(*) FILTER (WHERE status = 'passed'),
         'failed', COUNT(*) FILTER (WHERE status = 'failed'),
         'pending', COUNT(*) FILTER (WHERE status = 'pending'),
-        'skipped', COUNT(*) FILTER (WHERE status = 'skipped')
+        'skipped', COUNT(*) FILTER (WHERE status = 'skipped'),
+        'activityAt', MAX(updated_at)
       ) AS item
       FROM projects_verification_checks
       WHERE tenant_id = ${tenantId} AND run_id = r.id
@@ -271,6 +367,8 @@ export async function listActiveWork(
     milestoneIds?: string[]
     excludeMilestoneIds?: string[]
     perMilestoneLimit?: number
+    liveView?: boolean
+    includeAttention?: boolean
   }
 ): Promise<{ item: unknown }[]> {
   return prisma.$queryRaw<{ item: unknown }[]>(
@@ -281,7 +379,8 @@ export async function listActiveWork(
 export async function listActivePhaseRollups(
   tenantId: string,
   projectId?: string,
-  limit = 25
+  limit = 25,
+  includeAttention = false
 ) {
   return prisma.$queryRaw<
     {
@@ -292,6 +391,7 @@ export async function listActivePhaseRollups(
       projectId: string
       projectKey: string
       projectName: string
+      completedAt: number | null
       issueTotal: number
       issueCompleted: number
       issueActive: number
@@ -327,6 +427,19 @@ export async function listActivePhaseRollups(
             AND run.status NOT IN ('completed', 'failed', 'canceled')
         ) AS has_nonterminal_run,
         EXISTS (
+          SELECT 1 FROM projects_implementation_runs run
+          WHERE run.tenant_id = ${tenantId} AND run.issue_id = i.id
+            AND run.status NOT IN ('completed', 'failed', 'canceled')
+            AND (run.updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+              OR run.wait_expected_until > FLOOR(EXTRACT(EPOCH FROM NOW()))
+              OR EXISTS (
+                SELECT 1 FROM projects_agent_executions execution
+                LEFT JOIN projects_harness_sessions session ON session.id = execution.harness_session_id AND session.tenant_id = ${tenantId}
+                WHERE execution.run_id = run.id AND execution.tenant_id = ${tenantId}
+                  AND GREATEST(execution.updated_at, COALESCE(session.last_seen_at, 0)) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+              ))
+        ) AS has_current_run,
+        EXISTS (
           SELECT 1 FROM projects_issue_dependencies dependency
           JOIN projects_issues predecessor ON predecessor.id = dependency.predecessor_issue_id
             AND predecessor.tenant_id = dependency.tenant_id
@@ -343,7 +456,7 @@ export async function listActivePhaseRollups(
       FROM projects_issues i
       JOIN projects_projects p ON p.id = i.project_id AND p.tenant_id = i.tenant_id
       LEFT JOIN projects_workflow_states w ON w.id = i.workflow_state_id AND w.tenant_id = i.tenant_id
-      WHERE i.tenant_id = ${tenantId} AND i.deleted_at IS NULL
+      WHERE i.tenant_id = ${tenantId} AND i.deleted_at IS NULL AND i.milestone_id IS NOT NULL
         AND p.archived_at IS NULL
         AND (${projectId ?? null}::text IS NULL OR i.project_id = ${projectId ?? null})
     ), rollup AS (
@@ -351,19 +464,19 @@ export async function listActivePhaseRollups(
         COUNT(*)::int AS issue_total,
         COUNT(*) FILTER (WHERE is_completed)::int AS issue_completed,
         COUNT(*) FILTER (WHERE NOT is_completed AND NOT is_canceled)::int AS issue_incomplete,
-        COUNT(*) FILTER (WHERE (started_at IS NOT NULL OR has_nonterminal_run)
+        COUNT(*) FILTER (WHERE has_current_run
           AND NOT is_completed AND NOT is_canceled)::int AS issue_active,
         COUNT(*) FILTER (WHERE (is_blocked OR is_dependency_blocked)
           AND NOT is_completed AND NOT is_canceled)::int AS issue_blocked,
         BOOL_OR(started_at IS NOT NULL OR has_nonterminal_run) AS has_started_work,
         BOOL_OR(is_completed AND GREATEST(updated_at, COALESCE(completed_at, 0))
-          >= FLOOR(EXTRACT(EPOCH FROM NOW())) - 120) AS has_recent_completion,
+          >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HANDOFF_GRACE_SECONDS}) AS has_recent_completion,
         MAX(GREATEST(updated_at, COALESCE(completed_at, 0), COALESCE(canceled_at, 0))) AS latest_activity_at
       FROM issue_state
       WHERE milestone_id IS NOT NULL
       GROUP BY milestone_id
     )
-    SELECT m.id, m.key, m.name, m.status, p.id AS "projectId",
+    SELECT m.id, m.key, m.name, m.status, m.completed_at AS "completedAt", p.id AS "projectId",
       p.key AS "projectKey", p.name AS "projectName",
       rollup.issue_total AS "issueTotal", rollup.issue_completed AS "issueCompleted",
       rollup.issue_active AS "issueActive", rollup.issue_blocked AS "issueBlocked",
@@ -395,9 +508,31 @@ export async function listActivePhaseRollups(
     FROM rollup
     JOIN projects_milestones m ON m.id = rollup.milestone_id AND m.tenant_id = ${tenantId}
     JOIN projects_projects p ON p.id = m.project_id AND p.tenant_id = m.tenant_id
-    WHERE m.deleted_at IS NULL AND m.status NOT IN ('completed', 'canceled')
-      AND rollup.issue_incomplete > 0
-      AND (m.status IN ('active', 'paused') OR
+    WHERE m.deleted_at IS NULL AND m.status <> 'canceled'
+      AND rollup.issue_total >= 2
+      AND (${includeAttention} OR EXISTS (
+        SELECT 1 FROM projects_issues candidate_issue
+        JOIN projects_implementation_runs candidate_run
+          ON candidate_run.issue_id = candidate_issue.id AND candidate_run.tenant_id = ${tenantId}
+        WHERE candidate_issue.milestone_id = m.id AND candidate_issue.tenant_id = ${tenantId}
+          AND candidate_run.status <> 'canceled'
+          AND (candidate_run.updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+            OR candidate_run.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS} OR EXISTS (
+            SELECT 1 FROM projects_agent_executions candidate_execution
+            LEFT JOIN projects_harness_sessions candidate_session
+              ON candidate_session.id = candidate_execution.harness_session_id
+              AND candidate_session.tenant_id = ${tenantId}
+            WHERE candidate_execution.run_id = candidate_run.id AND candidate_execution.tenant_id = ${tenantId}
+              AND GREATEST(candidate_execution.updated_at, COALESCE(candidate_session.last_seen_at, 0))
+                >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+          ) OR EXISTS (
+            SELECT 1 FROM projects_delivery_events candidate_event
+            WHERE candidate_event.run_id = candidate_run.id AND candidate_event.tenant_id = ${tenantId}
+              AND candidate_event.occurred_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+          ))
+      ) OR rollup.has_recent_completion)
+      AND (m.status <> 'completed' OR m.completed_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${COMPLETED_GRACE_SECONDS})
+      AND (m.status = 'completed' OR m.status IN ('active', 'paused') OR
         (m.status = 'open' AND (rollup.has_started_work OR rollup.has_recent_completion)))
     ORDER BY CASE m.status WHEN 'active' THEN 0 WHEN 'open' THEN 1 ELSE 2 END,
       rollup.latest_activity_at DESC NULLS LAST, m.position, m.id

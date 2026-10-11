@@ -2,6 +2,7 @@ import type {
   ActiveDeliveryWork,
   ExecutionPresenceState,
 } from '@876/projects/contracts'
+import { formatRelativeTime } from '../live/relative-time'
 
 export type HomePresence = ExecutionPresenceState
 
@@ -104,8 +105,5 @@ export function subAgents(item: ActiveDeliveryWork) {
 }
 
 export function relativeActivity(at: number, nowSeconds: number): string {
-  const seconds = Math.max(0, nowSeconds - at)
-  if (seconds < 60) return `${seconds}s ago`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  return `${Math.floor(seconds / 3600)}h ago`
+  return formatRelativeTime(at, nowSeconds)
 }

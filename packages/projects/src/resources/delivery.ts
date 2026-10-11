@@ -1,4 +1,5 @@
 import { request } from '../request'
+import { z } from 'zod'
 import {
   aiRuntimeOptionsResolutionSchema,
   aiModelObservationSchema,
@@ -1036,6 +1037,7 @@ export function createDeliveryResource(runtime: Runtime) {
         options: RequestOptions = {}
       ) {
         const params = new URLSearchParams()
+        if (query.issue) params.set('issue', query.issue)
         if (query.projectId) params.set('projectId', query.projectId)
         if (query.assigneeUserId)
           params.set('assigneeUserId', query.assigneeUserId)
@@ -1064,6 +1066,8 @@ export function createDeliveryResource(runtime: Runtime) {
         const params = new URLSearchParams()
         if (query.projectId) params.set('projectId', query.projectId)
         if (query.limit !== undefined) params.set('limit', String(query.limit))
+        if (query.includeAttention) params.set('includeAttention', 'true')
+        if (query.liveDelivery) params.set('liveDelivery', 'true')
         const suffix = params.size ? `?${params}` : ''
         return request(
           runtime,
@@ -1376,6 +1380,40 @@ export function createDeliveryResource(runtime: Runtime) {
     verificationChecks,
     acceptanceCriteria,
     sessions: {
+      beginPresence(
+        organizationId: string,
+        sessionId: string,
+        executionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/start`,
+            body: { executionId },
+            signal: options.signal,
+          },
+          z.object({ token: z.string() })
+        )
+      },
+      renewPresence(
+        organizationId: string,
+        sessionId: string,
+        token: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence`,
+            body: { token },
+            signal: options.signal,
+          },
+          z.object({ observedAt: z.number() })
+        )
+      },
       createOrResume(
         organizationId: string,
         input: CreateHarnessSessionInput,
