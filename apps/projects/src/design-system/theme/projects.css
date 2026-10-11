@@ -7,7 +7,13 @@
 /* ── Application workspace ───────────────────────────────────────────
    The app fills the viewport; pages add structure inside the workspace. */
 .projects-root {
+  width: 100%;
+  min-width: 0;
   min-height: 100dvh;
+  background-color: var(--projects-frame);
+  color: var(--projects-fg-body);
+  font-size: var(--projects-text-body);
+  line-height: 1.5;
 }
 
 .projects-sidebar {
@@ -26,14 +32,15 @@
 /* Migrated page roots: own their gutters on phones (the unframed main
    panel provides none), none on desktop where the frame insets them. */
 .projects-page {
+  min-width: 0;
   padding: 16px 16px 0;
 }
 
-@media (min-width: 40rem) {
-  body {
-    background-color: var(--projects-frame);
-  }
+body {
+  background-color: var(--projects-frame);
+}
 
+@media (min-width: 40rem) {
   .projects-root {
     display: flex;
     align-items: stretch;
@@ -47,7 +54,6 @@
     height: 100dvh;
     flex-shrink: 0;
     width: 176px;
-    border-right: 1px solid var(--projects-border);
   }
 
   .projects-sidebar[data-collapsed='true'] {
@@ -68,12 +74,12 @@
 }
 
 /* ── Page titles ─────────────────────────────────────────────────────
-   Large but medium-weight, tight tracking. Never bold. */
+   A single strong title anchors the otherwise quiet workspace. */
 .projects-page-title {
   color: var(--projects-fg);
-  font-size: 30px;
+  font-size: var(--projects-text-title);
   line-height: 1.08;
-  font-weight: 450;
+  font-weight: 600;
   letter-spacing: -0.035em;
 }
 
@@ -86,7 +92,7 @@
 
 .projects-page-description {
   color: var(--projects-fg-muted);
-  font-size: 12.5px;
+  font-size: var(--projects-text-small);
   line-height: 1.4;
 }
 
@@ -95,13 +101,13 @@
 .projects-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--projects-text-small);
   line-height: 1.4;
 }
 
 .projects-table thead th {
   color: var(--projects-fg-muted);
-  font-size: 11px;
+  font-size: var(--projects-text-micro);
   line-height: 1.35;
   font-weight: 500;
   text-align: left;
@@ -119,7 +125,7 @@
 }
 
 .projects-table tbody td {
-  color: var(--projects-fg);
+  color: var(--projects-fg-body);
   vertical-align: middle;
   padding: 9px 12px;
   border-bottom: 1px solid var(--projects-border);
@@ -142,11 +148,13 @@
 }
 
 .projects-table tbody tr:hover {
-  background-color: color-mix(in oklab, var(--projects-fg) 3%, transparent);
+  background-color: var(--projects-hover);
 }
 
-.projects-table tbody tr[data-selected='true'] {
-  background-color: color-mix(in oklab, var(--projects-fg) 5%, transparent);
+.projects-table tbody tr[data-selected='true'],
+.projects-table tbody tr[aria-selected='true'] {
+  background-color: var(--projects-surface);
+  outline: 1px solid var(--projects-border-strong);
 }
 
 /* Numeric columns align tightly without stretching the table. */

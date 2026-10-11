@@ -4,6 +4,7 @@
 @import '../design-system/theme/tokens.css';
 @import '../design-system/theme/theme.css';
 @import '../design-system/theme/projects.css';
+@import '../design-system/theme/lists.css';
 
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';

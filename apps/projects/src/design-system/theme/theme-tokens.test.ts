@@ -84,15 +84,16 @@ describe('Projects design tokens', () => {
     expect(undefinedRefs).toEqual([])
   })
 
-  it('keeps the pasted token values intact', () => {
+  it('uses the workspace canvas and preserves semantic accents', () => {
     const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
 
-    expect(tokens).toContain('--projects-canvas: #dcdcde;')
-    expect(tokens).toContain('--projects-primary: #141414;')
+    expect(tokens).toContain('--projects-canvas: var(--projects-frame);')
+    expect(tokens).toContain('--projects-primary: #151514;')
     expect(tokens).toContain('--projects-radius-card: 22px;')
     expect(tokens).toContain('--projects-negative: #e5338a;')
-    expect(tokens).toContain('--projects-outer-canvas: #dededc;')
-    expect(tokens).toContain('--projects-frame: #f7f7f5;')
+    expect(tokens).not.toContain('--projects-outer-canvas')
+    expect(tokens).not.toContain('--projects-radius-shell')
+    expect(tokens).toContain('--projects-frame: #f5f5f3;')
   })
 
   it('maps the short utilities to the namespaced vars', () => {
