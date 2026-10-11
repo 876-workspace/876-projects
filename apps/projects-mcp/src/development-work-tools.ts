@@ -12,6 +12,7 @@ import {
 } from '@876/projects/contracts'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+import { humanTitleWarnings } from './planning-diagnostics'
 
 const roleSchema = z.enum(['bug', 'task', 'feature', 'epic', 'subtask'])
 const phaseSpecSchema = z.discriminatedUnion('mode', [
@@ -22,6 +23,7 @@ const phaseSpecSchema = z.discriminatedUnion('mode', [
     key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().max(10000).optional(),
+    summary: z.string().trim().min(1).max(280).nullable().optional(),
     startDate: z.number().int().nonnegative().optional(),
     targetDate: z.number().int().nonnegative().optional(),
     ownerUserId: z.string().trim().min(1).optional(),
@@ -310,6 +312,26 @@ export function registerDevelopmentWorkTools(
       if (!project) return toolError('projects/project-not-found')
 
       const trackingWarnings: z.infer<typeof trackingWarningSchema>[] = []
+      if (input.phase.mode === 'create') {
+        trackingWarnings.push(
+          ...humanTitleWarnings(input.phase.name, input.phase.key)
+        )
+        if (
+          input.intent.shape === 'single-change' ||
+          input.intent.shape === 'bug'
+        )
+          trackingWarnings.push(
+            warning(
+              'projects/unnecessary-phase',
+              'A single coherent change usually needs only an Issue. Reuse an existing outcome Phase when applicable; a new Phase is usually unnecessary. The explicit creation request is still honored.'
+            )
+          )
+      }
+      if (input.parent.mode === 'create')
+        trackingWarnings.push(...humanTitleWarnings(input.parent.title))
+      for (const item of input.items)
+        if (item.mode === 'create')
+          trackingWarnings.push(...humanTitleWarnings(item.title))
       if (input.intent.shape === 'exploration')
         trackingWarnings.push(
           warning(
@@ -490,6 +512,9 @@ export function registerDevelopmentWorkTools(
               name: requestedPhase.name,
               ...(requestedPhase.description !== undefined
                 ? { description: requestedPhase.description }
+                : {}),
+              ...(requestedPhase.summary !== undefined
+                ? { summary: requestedPhase.summary }
                 : {}),
               ...(requestedPhase.startDate !== undefined
                 ? { startDate: requestedPhase.startDate }

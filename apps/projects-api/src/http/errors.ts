@@ -71,6 +71,10 @@ export const PROJECTS_ERRORS = {
     message: 'The implementation run could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/implementation-run-plan-revision-conflict': {
+    message: 'The implementation Run is pinned to a different plan revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/implementation-step-not-found': {
     message: 'The implementation step could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -78,6 +82,14 @@ export const PROJECTS_ERRORS = {
   'projects/implementation-brief-not-found': {
     message: 'The implementation brief could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/implementation-brief-lineage-invalid': {
+    message: 'The implementation brief lineage is invalid for this Run.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/implementation-brief-immutable': {
+    message: 'An executed brief cannot change its assigned instructions.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/implementation-dependency-not-found': {
     message: 'The implementation dependency could not be found.',

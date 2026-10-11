@@ -82,6 +82,7 @@ export function PhaseForm(props: Props) {
     phase?.projectId ?? props.projects[0]?.id ?? ''
   )
   const [name, setName] = useState(phase?.name ?? '')
+  const [summary, setSummary] = useState(phase?.summary ?? '')
   const [key, setKey] = useState(phase?.key ?? '')
   const [description, setDescription] = useState(phase?.description ?? '')
   const [status, setStatus] = useState(phase?.status ?? 'open')
@@ -187,6 +188,7 @@ export function PhaseForm(props: Props) {
     const statusValue = layoutText(formValues.state) || 'open'
     const common = {
       name: formName,
+      summary: summary.trim() || null,
       description: layoutTextOrNull(formValues.description),
       status: statusValue as 'open' | 'completed' | 'canceled',
       ownerUserId: layoutTextOrNull(formValues.assignee),
@@ -255,6 +257,7 @@ export function PhaseForm(props: Props) {
 
     const common = {
       name: name.trim(),
+      summary: summary.trim() || null,
       description: description.trim() || null,
       status: status as 'open' | 'completed' | 'canceled',
       ownerUserId: ownerUserId || null,
@@ -346,6 +349,16 @@ export function PhaseForm(props: Props) {
           values={layoutSeed}
         />
 
+        <ProjectsFormRow label="Summary" htmlFor="phase-summary">
+          <ProjectsInput
+            id="phase-summary"
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            maxLength={280}
+            placeholder="A short, plain-language outcome summary."
+          />
+        </ProjectsFormRow>
+
         <ProjectsFormRow label="Order" htmlFor="phase-position">
           <ProjectsInput
             id="phase-position"
@@ -405,6 +418,16 @@ export function PhaseForm(props: Props) {
           onChange={(event) => setName(event.target.value)}
           placeholder="Launch readiness"
           autoFocus
+        />
+      </ProjectsFormRow>
+
+      <ProjectsFormRow label="Summary" htmlFor="phase-summary">
+        <ProjectsInput
+          id="phase-summary"
+          value={summary}
+          onChange={(event) => setSummary(event.target.value)}
+          maxLength={280}
+          placeholder="A short, plain-language outcome summary."
         />
       </ProjectsFormRow>
 

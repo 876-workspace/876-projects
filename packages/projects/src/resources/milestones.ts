@@ -11,6 +11,7 @@ import {
   milestoneEventListSchema,
   milestoneSummarySchema,
   milestonePlanningSchema,
+  phaseWorkspaceSchema,
   milestoneSectionSchema,
   milestoneAcceptanceCriterionSchema,
   milestoneDependencySchema,
@@ -159,6 +160,28 @@ export function createMilestonesResource(runtime: Runtime) {
             signal: options.signal,
           },
           milestoneSummarySchema
+        )
+      },
+    },
+    workspace: {
+      retrieve(
+        organizationId: string,
+        id: string,
+        query: { limit?: number; startingAfter?: string } & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.limit !== undefined) search.set('limit', String(query.limit))
+        if (query.startingAfter)
+          search.set('starting_after', query.startingAfter)
+        const suffix = search.size ? `?${search.toString()}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${root(organizationId)}/${encodeURIComponent(id)}/workspace${suffix}`,
+            signal: query.signal,
+          },
+          phaseWorkspaceSchema
         )
       },
     },

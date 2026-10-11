@@ -82,6 +82,8 @@ model Tenant {
   repositoryChangedPaths       RepositoryChangedPath[]
   projectRepositories           ProjectRepository[]
   implementationRuns            ImplementationRun[]
+  implementationRunPlanAdoptions ImplementationRunPlanAdoption[]
+  phaseReconciliationMappings   PhaseReconciliationMapping[]
   implementationSteps           ImplementationStep[]
   implementationBriefs          ImplementationBrief[]
   implementationDependencies    ImplementationDependency[]

@@ -121,6 +121,11 @@ export function createDeliveryRouter(): Router {
     requireInternalKey,
     controller.retrieveRun
   )
+  router.get(
+    '/delivery/runs/:runId/plan-adoptions',
+    requireInternalKey,
+    controller.listRunPlanAdoptions
+  )
   router.patch(
     '/delivery/runs/:runId',
     requireInternalKey,

@@ -415,6 +415,7 @@ export async function createMilestone(
     projectId: project.project.id,
     key: body.key,
     name: body.name,
+    summary: body.summary?.trim() || null,
     description: body.description ?? null,
     status: body.status ?? 'open',
     startDate: nullableToDbUnixSeconds(body.startDate),

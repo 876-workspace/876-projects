@@ -447,13 +447,13 @@ describe('server', () => {
     expect(workPrepare?.description).toContain('never creates a Run')
 
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Tracking is a side effect, never a precondition'
+      'Tracking never gates authorized implementation'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'If the Project is unclear, file a Capture when possible'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never invent IDs or retry indefinitely'
+      'never invent IDs, executions or live history'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')

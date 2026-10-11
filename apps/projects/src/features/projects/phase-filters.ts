@@ -12,7 +12,7 @@ export function parsePhaseFilters(params: PhaseSearchParams) {
   const status =
     statusValue && PHASE_STATUSES.has(statusValue as PhaseStatus)
       ? (statusValue as PhaseStatus)
-      : undefined
+      : 'open'
 
   return {
     project,

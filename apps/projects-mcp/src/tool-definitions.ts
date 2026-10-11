@@ -1128,7 +1128,7 @@ export function registerProjectTools(
     'implementation_runs_update',
     {
       description:
-        'Update an implementation run. Completed and canceled runs are immutable; finish a run with implementation_runs_complete instead. Requires the projects:write scope.',
+        'Update an implementation run. Adopt a new plan revision by supplying planPageId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with implementation_runs_complete instead. Requires the projects:write scope.',
       inputSchema: implementationRunsUpdateSchema,
       outputSchema: implementationRunOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1270,7 +1270,7 @@ export function registerProjectTools(
     'implementation_plan_upsert',
     {
       description:
-        'Create or revise the issue-owned implementation plan. Each write creates a Wiki-backed revision; optionally pin the revision to a run. Requires the projects:write scope.',
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable Wiki-backed revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Phase to preserve a prior plan. Optionally pin the revision to a Run. Requires the projects:write scope.',
       inputSchema: implementationPlansUpsertSchema,
       outputSchema: implementationPlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1403,7 +1403,7 @@ export function registerProjectTools(
     'implementation_briefs_create',
     {
       description:
-        'Create a dispatchable brief with scope, forbidden paths, and a recommended capability. Requires the projects:write scope.',
+        'Create a bounded worker instruction with scope, forbidden paths, and optional continuation, follow-up, or replacement lineage. Executed Brief instructions are immutable; create a successor when instructions change. Requires the projects:write scope.',
       inputSchema: implementationBriefsCreateSchema,
       outputSchema: implementationBriefOutputSchema,
       annotations: CREATE_ANNOTATIONS,

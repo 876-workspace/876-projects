@@ -222,6 +222,19 @@ export async function retrieveRun(req: Request, res: Response) {
   )
 }
 
+export async function listRunPlanAdoptions(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const result = await service.listRunPlanAdoptions(
+    params.organizationId,
+    params.runId
+  )
+  return sendProjectsList(
+    res,
+    result,
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/plan-adoptions`
+  )
+}
+
 export async function updateRun(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
   return sendProjectsResult(

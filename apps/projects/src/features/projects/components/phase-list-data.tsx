@@ -107,9 +107,11 @@ export async function PhaseListData({
                   >
                     {phase.name}
                   </Link>
-                  <p className="text-fg-muted mt-0.5 font-mono text-[11px]">
-                    {phase.key}
-                  </p>
+                  {phase.summary ? (
+                    <p className="text-fg-muted mt-1 line-clamp-2 text-[11.5px]">
+                      {phase.summary}
+                    </p>
+                  ) : null}
                   <div className="mt-1.5 flex items-center gap-2">
                     <StatusDot tone={phaseTone(phase.status)}>
                       {phaseLabel(phase.status)}
@@ -146,9 +148,15 @@ function PhaseRow({
         >
           {phase.name}
         </Link>
-        <div className="text-fg-muted mt-0.5 font-mono text-[11px]">
-          {phase.key}
-        </div>
+        {phase.summary ? (
+          <div className="text-fg-muted mt-1 line-clamp-1 text-[11.5px]">
+            {phase.summary}
+          </div>
+        ) : (
+          <div className="text-fg-subtle mt-1 font-mono text-[10px]">
+            {phase.key}
+          </div>
+        )}
       </td>
       <td className="text-[12.5px]">{projectName}</td>
       <td>

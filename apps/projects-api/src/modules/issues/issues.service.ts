@@ -405,6 +405,7 @@ export async function create(
         number: allocation.number,
         identifier,
         title: body.title,
+        summary: body.summary?.trim() || null,
         description: body.description ?? null,
         status,
         workflowStateId: state.id,
@@ -886,6 +887,8 @@ export async function update(
   const updateParams: repository.UpdateIssueParams = { updatedAt: timestamp }
   if (newProjectId !== undefined) updateParams.projectId = newProjectId
   if (body.title !== undefined) updateParams.title = body.title
+  if (body.summary !== undefined)
+    updateParams.summary = body.summary?.trim() || null
   if (body.description !== undefined)
     updateParams.description = body.description
   if (body.status !== undefined) updateParams.status = body.status

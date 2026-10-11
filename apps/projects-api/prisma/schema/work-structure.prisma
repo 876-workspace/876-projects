@@ -50,6 +50,7 @@ model Milestone {
   projectId   String  @map("project_id")
   key         String
   name        String
+  summary     String? @db.VarChar(280)
   description String?
   status      String  @default("open")
   ownerUserId String? @map("owner_user_id")

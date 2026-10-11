@@ -43,6 +43,7 @@ export type MilestoneRow = {
   projectId: string
   key: string
   name: string
+  summary?: string | null
   description: string | null
   status: string
   ownerUserId: string | null
@@ -126,6 +127,7 @@ export type SerializedMilestone = {
   projectId: string
   key: string
   name: string
+  summary: string | null
   description: string | null
   status: string
   ownerUserId: string | null
@@ -215,6 +217,7 @@ export function serializeMilestone(row: MilestoneRow): SerializedMilestone {
     projectId: row.projectId,
     key: row.key,
     name: row.name,
+    summary: row.summary ?? null,
     description: row.description,
     status: row.status,
     ownerUserId: row.ownerUserId,

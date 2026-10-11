@@ -166,6 +166,13 @@ export async function retrieveRun(
   return row as ImplementationRunRow | null
 }
 
+export async function listRunPlanAdoptions(tenantId: string, runId: string) {
+  return prisma.implementationRunPlanAdoption.findMany({
+    where: { tenantId, runId },
+    orderBy: { sequence: 'asc' },
+  })
+}
+
 export async function retrieveRunBySourceRef(
   tenantId: string,
   sourceRef: string
@@ -203,9 +210,24 @@ export async function createNumberedRun(params: {
       where: { issueId: params.issueId },
       _max: { number: true },
     })
-    return tx.implementationRun.create({
+    const run = await tx.implementationRun.create({
       data: { ...params, number: (max._max.number ?? 0) + 1 },
     })
+    if (run.planPageId && run.planRevisionId) {
+      await tx.implementationRunPlanAdoption.create({
+        data: {
+          id: `rpa_${run.id}`,
+          tenantId: run.tenantId,
+          runId: run.id,
+          sequence: 1,
+          planPageId: run.planPageId,
+          planRevisionId: run.planRevisionId,
+          relation: 'initial',
+          adoptedAt: run.startedAt ?? run.createdAt,
+        },
+      })
+    }
+    return run
   })
   return row as ImplementationRunRow
 }
@@ -225,6 +247,10 @@ export async function updateRun(
     completedAt?: bigint | null
     planPageId?: string | null
     planRevisionId?: string | null
+    expectedCurrentRevisionId?: string | null
+    planAdoptionReason?: string | null
+    stepId?: string | null
+    executionId?: string | null
     harnessSessionId?: string | null
     executionPattern?: string | null
     baseRevision?: string | null
@@ -236,6 +262,34 @@ export async function updateRun(
   return withRunTransaction(tenantId, id, async (tx, run) => {
     if (run.status !== expectedStatus || isTerminalRunStatus(run.status))
       return null
+    const adopting =
+      params.planRevisionId !== undefined &&
+      params.planRevisionId !== run.planRevisionId
+    if (adopting && params.expectedCurrentRevisionId !== run.planRevisionId)
+      return null
+    const adoptedPageId = params.planPageId ?? run.planPageId
+    if (adopting && params.planRevisionId && adoptedPageId) {
+      const aggregate = await tx.implementationRunPlanAdoption.aggregate({
+        where: { runId: id },
+        _max: { sequence: true },
+      })
+      await tx.implementationRunPlanAdoption.create({
+        data: {
+          id: `rpa_${id}_${(aggregate._max.sequence ?? 0) + 1}`,
+          tenantId,
+          runId: id,
+          sequence: (aggregate._max.sequence ?? 0) + 1,
+          planPageId: adoptedPageId,
+          planRevisionId: params.planRevisionId,
+          relation: run.planRevisionId ? 'adopted' : 'initial',
+          reason: params.planAdoptionReason ?? null,
+          stepId: params.stepId ?? null,
+          executionId: params.executionId ?? null,
+          adoptedByExecutionId: params.executionId ?? null,
+          adoptedAt: params.updatedAt,
+        },
+      })
+    }
     return tx.implementationRun.update({
       where: { tenantId, id },
       data: params,
@@ -502,6 +556,7 @@ export async function listBriefsByRun(
 ): Promise<ImplementationBriefRow[]> {
   const rows = await prisma.implementationBrief.findMany({
     where: { tenantId, runId },
+    include: { _count: { select: { successors: true, executions: true } } },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as ImplementationBriefRow[]
@@ -513,6 +568,7 @@ export async function retrieveBrief(
 ): Promise<ImplementationBriefRow | null> {
   const row = await prisma.implementationBrief.findFirst({
     where: { id, tenantId },
+    include: { _count: { select: { successors: true, executions: true } } },
   })
   return row as ImplementationBriefRow | null
 }
@@ -526,6 +582,12 @@ export async function createBrief(params: {
   title: string
   bodyMarkdown: string
   goal: string | null
+  predecessorBriefId?: string | null
+  lineageKind?: string | null
+  continuationReason?: string | null
+  issuedAt?: bigint | null
+  closedAt?: bigint | null
+  authorExecutionId?: string | null
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -534,8 +596,32 @@ export async function createBrief(params: {
   createdAt: bigint
   updatedAt: bigint
 }): Promise<ImplementationBriefRow> {
-  const row = await prisma.implementationBrief.create({ data: params })
+  const row = await prisma.implementationBrief.create({
+    data: params,
+    include: { _count: { select: { successors: true, executions: true } } },
+  })
   return row as ImplementationBriefRow
+}
+
+export async function briefHasRunningExecution(
+  tenantId: string,
+  briefId: string
+) {
+  return (
+    (await prisma.agentExecution.count({
+      where: { tenantId, briefId, startedAt: { not: null } },
+    })) > 0
+  )
+}
+
+export async function countBriefSuccessors(tenantId: string, briefId: string) {
+  return prisma.implementationBrief.count({
+    where: { tenantId, predecessorBriefId: briefId },
+  })
+}
+
+export async function countBriefExecutions(tenantId: string, briefId: string) {
+  return prisma.agentExecution.count({ where: { tenantId, briefId } })
 }
 
 export async function updateBrief(
@@ -550,12 +636,15 @@ export async function updateBrief(
     forbiddenPaths?: string[]
     recommendedCapability?: string | null
     position?: number
+    issuedAt?: bigint | null
+    closedAt?: bigint | null
     updatedAt: bigint
   }
 ): Promise<ImplementationBriefRow> {
   const row = await prisma.implementationBrief.update({
     where: { id },
     data: params,
+    include: { _count: { select: { successors: true, executions: true } } },
   })
   return row as ImplementationBriefRow
 }
@@ -778,6 +867,7 @@ export type ExecutionUpdate = {
   modelKey?: string | null
   reasoningEffort?: string | null
   status?: string
+  briefContentHash?: string | null
   harnessSessionId?: string | null
   harnessVersion?: string | null
   controllerHarnessKey?: string | null

@@ -67,6 +67,7 @@ import {
   implementationPlanRevisionListSchema,
   implementationPlanSchema,
   implementationRunListSchema,
+  implementationRunPlanAdoptionListSchema,
   implementationRunSchema,
   implementationStepListSchema,
   implementationStepSchema,
@@ -362,6 +363,21 @@ export function createDeliveryResource(runtime: Runtime) {
           signal: options.signal,
         },
         implementationRunSchema
+      )
+    },
+    planAdoptions(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan-adoptions`,
+          signal: options.signal,
+        },
+        implementationRunPlanAdoptionListSchema
       )
     },
     update(

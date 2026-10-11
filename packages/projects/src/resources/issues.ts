@@ -20,6 +20,7 @@ function toQueryString(params?: ListIssuesQuery): string {
   const search = new URLSearchParams()
   if (params.github) search.set('github', params.github)
   if (params.project) search.set('project', params.project)
+  if (params.milestoneId) search.set('milestoneId', params.milestoneId)
   if (params.status) {
     const val = Array.isArray(params.status)
       ? params.status.join(',')

@@ -466,6 +466,14 @@ export const issueCreateSchema = z
       .trim()
       .min(1)
       .describe('Title of the issue describing the task or bug.'),
+    summary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(280)
+      .nullable()
+      .optional()
+      .describe('Short plain-language summary, up to 280 characters.'),
     project: z
       .string()
       .trim()
@@ -555,6 +563,14 @@ export const issueUpdateSchema = z
       .min(1)
       .optional()
       .describe('Updated title of the issue.'),
+    summary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(280)
+      .nullable()
+      .optional()
+      .describe('Short plain-language summary, up to 280 characters.'),
     project: z
       .string()
       .trim()
@@ -1969,6 +1985,27 @@ export const implementationRunsUpdateSchema = z
     targets: deliveryTargetsField,
     startedAt: timestampSchema.describe('Run start time.'),
     completedAt: timestampSchema.describe('Run completion time.'),
+    planPageId: deliveryRunRef('Pinned Issue implementation plan page ID.')
+      .nullable()
+      .optional(),
+    planRevisionId: deliveryRunRef('Plan revision to adopt for this Run.')
+      .nullable()
+      .optional(),
+    expectedCurrentRevisionId: deliveryRunRef(
+      'Current revision required for optimistic adoption.'
+    )
+      .nullable()
+      .optional(),
+    planAdoptionReason: z
+      .string()
+      .trim()
+      .max(1000)
+      .nullable()
+      .optional()
+      .describe('Why this Run is adopting the new plan revision.'),
+    stepId: deliveryStepIdField(
+      'Step that will follow the newly adopted revision.'
+    ),
     harnessSessionId: z
       .string()
       .trim()
@@ -2002,6 +2039,15 @@ export const implementationRunsUpdateSchema = z
     agentExecutionId: deliveryAgentExecutionField,
   })
   .strict()
+  .refine(
+    (body) =>
+      body.planRevisionId === undefined ||
+      body.expectedCurrentRevisionId !== undefined,
+    {
+      message:
+        'expectedCurrentRevisionId is required when adopting a plan revision.',
+    }
+  )
 export const implementationRunsCompleteSchema = z
   .object({
     run: deliveryRunRef(
@@ -2609,6 +2655,20 @@ export const implementationBriefsCreateSchema = z
       .nullable()
       .optional()
       .describe('Outcome and verifiable stop condition.'),
+    predecessorBriefId: deliveryRunRef(
+      'Predecessor Brief ID for continuation, follow-up or replacement work.'
+    ),
+    lineageKind: z
+      .enum(['continuation', 'follow-up', 'replacement'])
+      .optional()
+      .describe('Why this new bounded Brief follows an earlier Brief.'),
+    continuationReason: z
+      .string()
+      .trim()
+      .max(1000)
+      .nullable()
+      .optional()
+      .describe('Why the prior Brief was continued, followed up or replaced.'),
     bodyMarkdown: z
       .string()
       .trim()

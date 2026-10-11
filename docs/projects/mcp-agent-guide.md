@@ -117,14 +117,27 @@ Run.
 
 ### Classification fixtures
 
-| Request as heard                                                              | Work shape    | Projects structure                                                          |
-| ----------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------- |
-| "Fix Plan context rail overflow on mobile."                                   | Bug           | One Bug Issue and Run; no new Phase.                                        |
-| "Add Shopify-style customer segments."                                        | Feature       | Configured Feature Issue; reuse a Phase only when its outcome fits.         |
-| "Build Human-in-the-Loop work across the three major plans."                  | Initiative    | One outcome Phase, optional Epic, and three Feature areas.                  |
-| "Investigate Editor.js versus Tiptap; do not implement."                      | Exploration   | Capture/Plan or investigation; no implementation Run.                       |
-| "Upgrade Zod in one package."                                                 | Single-change | One Task Issue and Run; no new Project Phase.                               |
-| "Add rich editor, persistence, HTML artifacts, mobile editing, and comments." | Feature       | Feature parent with bounded child work and a suitable Phase when warranted. |
+| Request as heard                                                                                      | Work shape    | Projects structure                                                                                                           |
+| ----------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| "Fix Plan context rail overflow on mobile."                                                           | Bug           | One Bug Issue and Run; no new Phase.                                                                                         |
+| "Add Shopify-style customer segments."                                                                | Feature       | Configured Feature Issue; reuse a Phase only when its outcome fits.                                                          |
+| "Build Human-in-the-Loop work across the three major plans."                                          | Initiative    | One outcome Phase, optional Epic, and three Feature areas.                                                                   |
+| "Investigate Editor.js versus Tiptap; do not implement."                                              | Exploration   | Capture/Plan or investigation; no implementation Run.                                                                        |
+| "Upgrade Zod in one package."                                                                         | Single-change | One Task Issue and Run; no new Project Phase.                                                                                |
+| "Add rich editor, persistence, HTML artifacts, mobile editing, and comments."                         | Feature       | Feature parent with bounded child work and a suitable Phase when warranted.                                                  |
+| "Fix the Phase title clipping on iPhone PWA."                                                         | Bug           | Bug Issue + Plan + Run; no new Phase.                                                                                        |
+| "Add Issue preview from Phase."                                                                       | Feature       | One Feature/Task Issue + Plan + Run; reuse an outcome Phase if applicable.                                                   |
+| "Turn Phase into a planning workspace with issue progress, plan sections, preview and runtime state." | Initiative    | One outcome Phase with independently verifiable Issues; each implementation Issue has a current Plan.                        |
+| "Continue the previous worker's unfinished API brief."                                                | Continuation  | Same Issue and normally same Run/Step; continuation Brief + new real execution with independently resolved runtime identity. |
+| "Change the approach from client joins to a server read model."                                       | Replan        | New revision of the same Issue plan; append Run adoption history when supported, preserving the original pin. No new Phase.  |
+| "Research rich-text editors; do not implement."                                                       | Exploration   | Capture/Plan; no Run or planned execution.                                                                                   |
+
+Continuation and replan describe changes to existing work, rather than new
+intake enum values. The canonical semantics live in
+`docs/projects/agent-protocol.md`; this table supplies concrete examples.
+Harness evaluations should assert records actually created, including a case
+with Projects tools absent where coding proceeds and a truthful local note is
+saved. Phrase checks alone do not establish correct classification.
 
 ## Project boundary discovery
 

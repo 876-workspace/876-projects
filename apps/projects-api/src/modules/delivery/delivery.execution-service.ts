@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   findDeliveryHarness,
   findDeliveryModel,
@@ -443,6 +444,26 @@ export async function updateExecution(
     if (sessionError) return { data: null, error: sessionError }
   }
   const timestamp = now()
+  let briefContentHash: string | null = null
+  if (
+    status === 'running' &&
+    existing.status !== 'running' &&
+    existing.briefId &&
+    !existing.briefContentHash
+  ) {
+    const brief = await repository.retrieveBrief(tenantId, existing.briefId)
+    if (brief) {
+      briefContentHash = createHash('sha256')
+        .update(
+          JSON.stringify({
+            goal: brief.goal,
+            bodyMarkdown: brief.bodyMarkdown,
+            scopePaths: brief.scopePaths,
+          })
+        )
+        .digest('hex')
+    }
+  }
   // Re-attribute when the harness refines identity mid-run. Catalogue gaps
   // resolve to null + observations, never errors.
   let reattribution: Awaited<
@@ -461,6 +482,7 @@ export async function updateExecution(
     existing.status,
     {
       ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(briefContentHash ? { briefContentHash } : {}),
       ...(body.harnessSessionId !== undefined
         ? { harnessSessionId: body.harnessSessionId }
         : {}),

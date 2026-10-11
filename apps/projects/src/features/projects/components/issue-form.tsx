@@ -147,6 +147,7 @@ function IssueForm({
   const router = useRouter()
   const editing = Boolean(issue)
   const [title, setTitle] = useState(issue?.title ?? '')
+  const [summary, setSummary] = useState(issue?.summary ?? '')
   const [description, setDescription] = useState(issue?.description ?? '')
   const [projectId, setProjectId] = useState(issue?.projectId ?? '')
   const [typeKey, setTypeKey] = useState(
@@ -338,6 +339,7 @@ function IssueForm({
 
     const system = {
       title: formTitle,
+      summary: summary.trim() || null,
       description: layoutTextOrNull(formValues.description),
       status: layoutText(formValues.state) || undefined,
       priority: (layoutText(formValues.priority) || 'none') as
@@ -447,6 +449,7 @@ function IssueForm({
     const result = issue
       ? await issuesClient.update(issue.identifier, {
           title: title.trim(),
+          summary: summary.trim() || null,
           projectId: projectId || issue.projectId,
           description: description.trim() || null,
           typeKey: typeKey || issue.typeKey,
@@ -472,6 +475,7 @@ function IssueForm({
         })
       : await issuesClient.create({
           title: title.trim(),
+          summary: summary.trim() || null,
           projectId: projectId || undefined,
           description: description.trim() || null,
           typeKey: typeKey || undefined,
@@ -601,6 +605,15 @@ function IssueForm({
           fields={layoutDescriptors}
           values={layoutSeed}
         />
+        <ProjectsFormRow label="Summary" htmlFor="issue-summary">
+          <ProjectsInput
+            id="issue-summary"
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            maxLength={280}
+            placeholder="A short, plain-language summary."
+          />
+        </ProjectsFormRow>
         <div className="flex justify-end gap-2">
           <ProjectsButton
             type="button"
@@ -638,6 +651,15 @@ function IssueForm({
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Fix the login redirect"
           autoFocus
+        />
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Summary" htmlFor="issue-summary">
+        <ProjectsInput
+          id="issue-summary"
+          value={summary}
+          onChange={(event) => setSummary(event.target.value)}
+          maxLength={280}
+          placeholder="A short, plain-language summary."
         />
       </ProjectsFormRow>
       <ProjectsFormRow label="Description" htmlFor="description">

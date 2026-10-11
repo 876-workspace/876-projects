@@ -749,6 +749,9 @@ export async function handleIssueCreate(
 
   const input: CreateIssueInput = {
     title: parsed.data.title,
+    ...(parsed.data.summary !== undefined
+      ? { summary: parsed.data.summary }
+      : {}),
     ...(parsed.data.project !== undefined
       ? { projectId: parsed.data.project }
       : {}),
@@ -819,6 +822,7 @@ export async function handleIssueUpdate(
 
   const input: UpdateIssueInput = {}
   if (parsed.data.title !== undefined) input.title = parsed.data.title
+  if (parsed.data.summary !== undefined) input.summary = parsed.data.summary
   if (parsed.data.project !== undefined) input.projectId = parsed.data.project
   if (parsed.data.description !== undefined)
     input.description = parsed.data.description

@@ -357,6 +357,43 @@ export async function createBrief(
   if (step.error !== null) return step
   const timestamp = now()
   const existing = await repository.listBriefsByRun(tenantId, run.data.id)
+  let predecessor: Awaited<ReturnType<typeof repository.retrieveBrief>> = null
+  if (body.predecessorBriefId) {
+    predecessor = await repository.retrieveBrief(
+      tenantId,
+      body.predecessorBriefId
+    )
+    if (!predecessor || predecessor.runId !== run.data.id)
+      return {
+        data: null,
+        error: getError('projects/implementation-brief-not-found'),
+      }
+    if (!body.lineageKind)
+      return {
+        data: null,
+        error: getError('projects/implementation-brief-lineage-invalid'),
+      }
+    if (body.lineageKind === 'replacement') {
+      const siblings = await repository.listBriefsByRun(tenantId, run.data.id)
+      if (
+        siblings.some(
+          (brief) =>
+            brief.predecessorBriefId === predecessor?.id &&
+            brief.lineageKind === 'replacement' &&
+            brief.status !== 'superseded'
+        )
+      )
+        return {
+          data: null,
+          error: getError('projects/implementation-brief-lineage-invalid'),
+        }
+    }
+  } else if (body.lineageKind || body.continuationReason) {
+    return {
+      data: null,
+      error: getError('projects/implementation-brief-lineage-invalid'),
+    }
+  }
   const row = await repository.createBrief({
     id: generateId('implementationBrief'),
     tenantId,
@@ -366,6 +403,11 @@ export async function createBrief(
     title: body.title,
     bodyMarkdown: body.bodyMarkdown,
     goal: body.goal ?? null,
+    predecessorBriefId: predecessor?.id ?? null,
+    lineageKind: body.lineageKind ?? null,
+    continuationReason: body.continuationReason ?? null,
+    issuedAt: body.status && body.status !== 'draft' ? timestamp : null,
+    authorExecutionId: body.agentExecutionId ?? null,
     status: body.status ?? 'draft',
     scopePaths: body.scopePaths ?? [],
     forbiddenPaths: body.forbiddenPaths ?? [],
@@ -374,6 +416,12 @@ export async function createBrief(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  if (predecessor && body.lineageKind === 'replacement')
+    await repository.updateBrief(predecessor.id, {
+      status: 'superseded',
+      closedAt: timestamp,
+      updatedAt: timestamp,
+    })
   await emitDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
     issueId: run.data.issueId,
@@ -430,6 +478,21 @@ export async function updateBrief(
     body.agentExecutionId
   )
   if (attribution !== null) return { data: null, error: attribution }
+  const started = await repository.briefHasRunningExecution(
+    tenantId,
+    existing.id
+  )
+  const contentChanged =
+    (body.bodyMarkdown !== undefined &&
+      body.bodyMarkdown !== existing.bodyMarkdown) ||
+    (body.goal !== undefined && body.goal !== existing.goal) ||
+    (body.scopePaths !== undefined &&
+      JSON.stringify(body.scopePaths) !== JSON.stringify(existing.scopePaths))
+  if (started && contentChanged)
+    return {
+      data: null,
+      error: getError('projects/implementation-brief-immutable'),
+    }
   if (body.stepId !== undefined) {
     const step = await resolveBriefStep(tenantId, run.data.id, body.stepId)
     if (step.error !== null) return step
@@ -450,6 +513,13 @@ export async function updateBrief(
       ? { recommendedCapability: body.recommendedCapability }
       : {}),
     ...(body.position !== undefined ? { position: body.position } : {}),
+    ...(body.status === 'dispatched' && existing.status !== 'dispatched'
+      ? { issuedAt: now() }
+      : {}),
+    ...(['completed', 'superseded', 'canceled'].includes(body.status ?? '') &&
+    !existing.closedAt
+      ? { closedAt: now() }
+      : {}),
     updatedAt: now(),
   })
   if (body.status === 'dispatched' && existing.status !== 'dispatched')

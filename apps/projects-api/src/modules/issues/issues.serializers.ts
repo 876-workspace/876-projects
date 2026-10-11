@@ -27,6 +27,7 @@ export type IssueRow = {
   number: number
   identifier: string
   title: string
+  summary?: string | null
   description: string | null
   status: string
   workflowStateId: string | null
@@ -85,6 +86,7 @@ export type SerializedIssue = {
   number: number
   identifier: string
   title: string
+  summary: string | null
   description: string | null
   status: string
   typeKey: string
@@ -184,6 +186,7 @@ export function serializeIssue(
     number: row.number,
     identifier: row.identifier,
     title: row.title,
+    summary: row.summary ?? null,
     description: row.description,
     status: row.status,
     typeKey: row.typeKey,
