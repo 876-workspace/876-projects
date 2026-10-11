@@ -1,8 +1,8 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapDiscussion, mapDiscussionPost } from '../mappers'
 import {
@@ -35,15 +35,11 @@ export async function ProjectDiscussionsData({
   ])
   if (discussionsResult.error || !discussionsResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Discussions could not be loaded"
-        error={
-          discussionsResult.error ?? {
-            code: 'projects/discussions-unavailable',
-            message: 'Discussions could not be loaded.',
-          }
+        description={
+          discussionsResult.error?.message ?? 'Discussions could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -53,7 +49,7 @@ export async function ProjectDiscussionsData({
   })
 
   return (
-    <div className="space-y-6">
+    <div className="flex max-w-3xl flex-col gap-6">
       <NewDiscussionForm projectId={projectId} members={members} />
       <DiscussionList
         discussions={sorted.map(mapDiscussion)}
@@ -85,15 +81,12 @@ export async function DiscussionThreadData({
     notFound()
   if (discussionResult.error || !discussionResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The discussion could not be loaded"
-        error={
-          discussionResult.error ?? {
-            code: 'projects/discussion-unavailable',
-            message: 'The discussion could not be loaded.',
-          }
+        description={
+          discussionResult.error?.message ??
+          'The discussion could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -106,11 +99,11 @@ export async function DiscussionThreadData({
   )
 
   return (
-    <div className="space-y-6">
+    <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="876-page-title">{discussion.title}</h1>
+        <h1 className="projects-page-title">{discussion.title}</h1>
         {discussionResult.data.body ? (
-          <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">
+          <p className="text-fg-muted mt-2 text-[13px] whitespace-pre-wrap">
             {discussionResult.data.body}
           </p>
         ) : null}

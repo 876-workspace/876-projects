@@ -1,12 +1,13 @@
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { TemplateDetailData } from '@/features/templates/components/template-detail-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Template' }
 
@@ -25,15 +26,13 @@ export default async function TemplateDetailPage({
   const { start } = await searchParams
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/templates"
-        label="Templates"
-        className="mb-4"
-      />
-      <Suspense
-        fallback={<div className="876-card h-96 animate-pulse" aria-hidden />}
-      >
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/templates" className="hover:text-fg">
+          Templates
+        </Link>
+      </p>
+      <Suspense fallback={<ProjectsSkeleton className="h-96" />}>
         <TemplateDetailData
           orgId={orgId}
           templateId={decodeURIComponent(templateId)}

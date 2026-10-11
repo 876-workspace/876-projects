@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+
 import { ReportDetailData } from '@/features/delivery/components/report-detail-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Delivery report' }
 
@@ -20,14 +21,21 @@ export default async function DeliveryReportPage({
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
   const { orgId } = await requireProjectsContext()
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/reports" label="Reports" className="mb-4" />
-      <ResourceToolbar title="Delivery report" refresh />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/reports/delivery" className="hover:text-fg">
+          Delivery reports
+        </Link>
+      </p>
       <Suspense
         fallback={
-          <div className="mt-4 grid gap-4" aria-label="Loading delivery run">
-            <div className="bg-muted h-10 animate-pulse rounded" />
-            <div className="bg-muted h-52 animate-pulse rounded" />
+          <div
+            className="grid gap-4"
+            aria-label="Loading delivery report"
+            aria-hidden="true"
+          >
+            <ProjectsSkeleton className="h-10" />
+            <ProjectsSkeleton className="h-52" />
           </div>
         }
       >

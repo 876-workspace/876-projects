@@ -1,6 +1,18 @@
-import type { SettingsHubGroup } from '@876/ui/settings-hub'
+export type SettingsNavIconKey = string
 
-export const SETTINGS_GROUPS: SettingsHubGroup[] = [
+export type SettingsNavItem = {
+  label: string
+  /** Icon keys remain serializable across the RSC boundary. */
+  icon: SettingsNavIconKey
+  availability: 'available' | 'planned'
+  href?: string
+  /** Search aliases. Plain strings so the item stays serializable. */
+  keywords?: string[]
+}
+
+export type SettingsNavGroup = { label: string; items: SettingsNavItem[] }
+
+export const SETTINGS_GROUPS: SettingsNavGroup[] = [
   {
     label: 'Workspace',
     items: [

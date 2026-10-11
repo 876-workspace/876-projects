@@ -8,6 +8,9 @@ function subjectHref(
   return `${hrefBases[item.subjectType].replace(/\/+$/, '')}/${encodeURIComponent(item.subjectId)}`
 }
 
+const linkClass =
+  'focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
+
 export function ActivityFeed({
   items,
   hrefBases,
@@ -33,31 +36,35 @@ export function ActivityFeed({
     <section
       data-slot="activity-feed"
       aria-label="Activity"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
       {items.length === 0 ? (
-        <p className="text-muted-foreground py-12 text-center text-sm">
+        <p className="text-fg-muted py-12 text-center text-[12.5px]">
           No activity yet
         </p>
       ) : (
         Array.from(days, ([day, entries]) => (
-          <section key={day} aria-label={day} className="space-y-2">
-            <h2 className="text-sm font-semibold">{day}</h2>
-            <ul className="flex flex-col gap-2">
+          <section key={day} aria-label={day} className="flex flex-col gap-2">
+            <h2 className="text-fg text-[12.5px] font-medium">{day}</h2>
+            <ul className="border-line border-l">
               {entries.map((item) => (
-                <li key={item.id} className="rounded-md border px-4 py-3">
-                  <div className="text-muted-foreground text-xs">
+                <li
+                  key={item.id}
+                  className="relative pb-4 pl-5 text-[12.5px] last:pb-0"
+                >
+                  <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                  <div className="text-fg-muted text-[11.5px]">
                     {item.kind}
                   </div>
                   <Link
                     href={subjectHref(hrefBases, item)}
-                    className="text-sm font-medium hover:underline"
+                    className={`${linkClass} text-fg font-medium`}
                   >
                     {item.subjectLabel}
                   </Link>
-                  <p className="mt-1 text-sm">{item.summary}</p>
+                  <p className="text-fg mt-0.5">{item.summary}</p>
                   {item.actorLabel !== null ? (
-                    <p className="text-muted-foreground mt-1 text-xs">
+                    <p className="text-fg-muted mt-0.5 text-[11.5px]">
                       {item.actorLabel}
                     </p>
                   ) : null}
@@ -68,7 +75,10 @@ export function ActivityFeed({
         ))
       )}
       {nextHref !== null ? (
-        <Link href={nextHref} className="text-sm hover:underline">
+        <Link
+          href={nextHref}
+          className={`${linkClass} text-[12.5px] font-medium`}
+        >
           Load more
         </Link>
       ) : null}

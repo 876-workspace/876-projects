@@ -1,8 +1,7 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient, timePeriodToDateRange } from '@/lib/clients/time'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { TimePeriod } from '@/types/time'
 
 import { TimeEntriesPanel } from './time-entries-panel'
@@ -29,32 +28,49 @@ function baseHref(period: TimePeriod): string {
   return `/time?from=${period.from}&to=${period.to}`
 }
 
-export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }: Props) {
+export async function MyTimeData({
+  orgId,
+  userId,
+  period,
+  entryParam,
+  canEdit,
+}: Props) {
   const time = await getTimeClient()
   const range = timePeriodToDateRange(period)
-  const [entriesResult, timesheetsResult, projectResult, issuesResult, members] =
-    await Promise.all([
-      time.entries.list(orgId, {
-        workerId: userId,
-        from: range.from,
-        to: range.to,
-        contextService: 'projects',
-      }),
-      time.timesheets.list(orgId, { workerId: userId }),
-      projects.projects.list(orgId, { limit: 100 }),
-      projects.issues.list(orgId, { limit: 100 }),
-      loadMemberLabels(orgId),
-    ])
+  const [
+    entriesResult,
+    timesheetsResult,
+    projectResult,
+    issuesResult,
+    members,
+  ] = await Promise.all([
+    time.entries.list(orgId, {
+      workerId: userId,
+      from: range.from,
+      to: range.to,
+      contextService: 'projects',
+    }),
+    time.timesheets.list(orgId, { workerId: userId }),
+    projects.projects.list(orgId, { limit: 100 }),
+    projects.issues.list(orgId, { limit: 100 }),
+    loadMemberLabels(orgId),
+  ])
 
   const loadError =
-    entriesResult.error ?? timesheetsResult.error ?? projectResult.error ?? issuesResult.error ?? members.error
+    entriesResult.error ??
+    timesheetsResult.error ??
+    projectResult.error ??
+    issuesResult.error ??
+    members.error
   const entries = entriesResult.data?.data ?? []
   const timesheets = newestTimesheetFirst(timesheetsResult.data?.data ?? [])
   const projectOptions = (projectResult.data?.data ?? []).map((project) => ({
     id: project.id,
     name: project.name,
   }))
-  const projectNames = new Map(projectOptions.map((project) => [project.id, project.name]))
+  const projectNames = new Map(
+    projectOptions.map((project) => [project.id, project.name])
+  )
   const issueTitles = new Map(
     (issuesResult.data?.data ?? []).map((issue) => [issue.id, issue.title])
   )
@@ -66,20 +82,31 @@ export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }:
       ? (periodEntries.find((entry) => entry.id === entryParam) ?? null)
       : null
   const workerLabels: Record<string, string> = {}
-  for (const [id, label] of Object.entries(members.labels ?? {})) workerLabels[id] = label
+  for (const [id, label] of Object.entries(members.labels ?? {}))
+    workerLabels[id] = label
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {loadError ? (
-        <AppError title="Some time data could not be loaded" error={loadError} variant="banner" />
+        <ProjectsNotice
+          title="Some time data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        The timer lives in the sidebar footer. Time here reads from the shared Time service.
+      <p className="text-fg-muted text-[12.5px]">
+        The timer lives in the sidebar footer. Time here reads from the shared
+        Time service.
       </p>
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">Entries in this period</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-fg text-[13.5px] font-medium">
+          Entries in this period
+        </h2>
         <TimeEntriesPanel
-          rows={toTimeEntryRows(periodEntries, { projectNames, issueTitles }, workerLabels)}
+          rows={toTimeEntryRows(
+            periodEntries,
+            { projectNames, issueTitles },
+            workerLabels
+          )}
           projects={projectOptions}
           baseHref={baseHref(period)}
           defaultDate={todayEntryDate()}
@@ -89,13 +116,15 @@ export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }:
           emptyTitle="No time logged in this period."
         />
       </section>
-      <section className="space-y-4">
+      <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Timesheets</h2>
-          {canEdit && !periodSheet ? <TimesheetCreateButton period={period} /> : null}
+          <h2 className="text-fg text-[13.5px] font-medium">Timesheets</h2>
+          {canEdit && !periodSheet ? (
+            <TimesheetCreateButton period={period} />
+          ) : null}
         </div>
         {timesheets.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No timesheets yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No timesheets yet.</p>
         ) : (
           timesheets.map((timesheet) => (
             <TimesheetCard
@@ -105,7 +134,11 @@ export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }:
               isOwner={canEdit && timesheet.workerId === userId}
               canApprove={false}
               submittedBy={members.labels[timesheet.workerId] ?? null}
-              decidedBy={timesheet.decidedBy ? (members.labels[timesheet.decidedBy] ?? null) : null}
+              decidedBy={
+                timesheet.decidedBy
+                  ? (members.labels[timesheet.decidedBy] ?? null)
+                  : null
+              }
             />
           ))
         )}

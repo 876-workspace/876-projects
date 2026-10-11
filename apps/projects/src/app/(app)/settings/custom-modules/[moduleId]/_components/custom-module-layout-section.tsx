@@ -1,11 +1,12 @@
 'use client'
 
 import type { Layout, LayoutEntity } from '@876/projects/contracts'
-import { LayoutEditor } from '@876/projects-ui/layouts/layout-editor'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
+import { ProjectsLayoutEditor } from '@/features/projects/components/layout-editor'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -26,7 +27,7 @@ export function CustomModuleLayoutSection({
   const router = useRouter()
   const [name, setName] = useState(layout?.name ?? `${pluralName} layout`)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   const entity = `custom-module:${moduleKey}` as LayoutEntity
@@ -102,24 +103,31 @@ export function CustomModuleLayoutSection({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-4xl space-y-5">
+    <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
       {error ? (
-        <AppError title="Layout not saved" error={error} variant="banner" />
+        <ProjectsNotice title="Layout not saved" description={error.message} />
       ) : null}
-      {saved ? <p className="text-sm text-emerald-600">Layout saved.</p> : null}
+      {saved ? (
+        <p role="status" className="text-good text-[12.5px] font-medium">
+          Layout saved.
+        </p>
+      ) : null}
       <div className="max-w-2xl">
-        <FormRow label="Name" htmlFor="module-layout-name" required>
-          <Input
+        <ProjectsFormRow label="Name" htmlFor="module-layout-name" required>
+          <ProjectsInput
             id="module-layout-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
-      <LayoutEditor initial={initial} availableFields={availableFields} />
-      <Button type="submit" disabled={pending}>
+      <ProjectsLayoutEditor
+        initial={initial}
+        availableFields={availableFields}
+      />
+      <ProjectsButton type="submit" disabled={pending}>
         {pending ? 'Saving…' : 'Save layout'}
-      </Button>
+      </ProjectsButton>
     </form>
   )
 }

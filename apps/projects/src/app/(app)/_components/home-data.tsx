@@ -3,7 +3,7 @@ import type {
   HomeDashboard as HomeDashboardSnapshot,
 } from '@876/projects/contracts'
 import type { Result } from '@876/projects'
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -48,10 +48,9 @@ export async function HomeData({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Home dashboard could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : null}
       <HomeDashboard

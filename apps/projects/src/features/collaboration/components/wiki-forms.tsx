@@ -4,13 +4,15 @@ import { exportMarkdown } from '@876/projects/richdoc'
 import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
 import { richDocFieldIsEmpty } from '@876/projects-ui/richdoc/field'
 import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { wikiClient } from '@/lib/client/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { UiWikiPage, UiWikiRevision } from '@/types/collaboration'
 import type { MentionMember } from '@/types/collaboration'
@@ -76,7 +78,9 @@ export function WikiPageForm({
     parentPageId ?? page?.parentId ?? ''
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [notice, setNotice] = useState<string | null>(null)
   const [token, setToken] = useState<string | null>(
     page?.currentRevisionId ?? null
@@ -267,23 +271,20 @@ export function WikiPageForm({
         }
 
   return (
-    <form
-      data-slot="wiki-page-form"
-      onSubmit={submit}
-      className="space-y-3 rounded-md border p-4"
-    >
-      <h2 className="text-sm font-semibold">
+    <ProjectsCard>
+      <form
+        data-slot="wiki-page-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
+      <h2 className="text-fg text-[13px] font-medium">
         {editing ? 'Edit wiki page' : 'New wiki page'}
       </h2>
-      {error ? <AppError error={error} variant="banner" /> : null}
+      {error ? (
+        <ProjectsNotice title="The page was not saved" description={error.message} />
+      ) : null}
       {notice ? (
-        <p
-          role="status"
-          className="rounded-md border p-3 text-sm"
-          data-slot="wiki-form-notice"
-        >
-          {notice}
-        </p>
+        <ProjectsNotice title="Page updated" description={notice} tone="info" />
       ) : null}
       <DraftBanner
         draft={drafts.pendingDraft}
@@ -306,11 +307,14 @@ export function WikiPageForm({
           onMerge={mergeWithServer}
         />
       ) : null}
-      <div className="space-y-1">
-        <label htmlFor="wiki-title" className="text-sm font-medium">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="wiki-title"
+          className="text-fg text-[12.5px] font-medium"
+        >
           Title
         </label>
-        <Input
+        <ProjectsInput
           id="wiki-title"
           value={title}
           disabled={pending}
@@ -319,16 +323,19 @@ export function WikiPageForm({
           placeholder="Page title"
         />
       </div>
-      <div className="space-y-1">
-        <label htmlFor="wiki-parent" className="text-sm font-medium">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="wiki-parent"
+          className="text-fg text-[12.5px] font-medium"
+        >
           Parent page
         </label>
-        <select
+        <ProjectsNativeSelect
           id="wiki-parent"
           value={parent}
           disabled={pending}
           onChange={(event) => setParent(event.target.value)}
-          className="border-input w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+          className="w-full"
         >
           <option value="">Top level</option>
           {pages
@@ -338,7 +345,7 @@ export function WikiPageForm({
                 {option.title}
               </option>
             ))}
-        </select>
+        </ProjectsNativeSelect>
       </div>
       <RichDocFieldHost
         key={fieldEpoch}
@@ -355,7 +362,7 @@ export function WikiPageForm({
         members={members}
         onChange={setFieldValue}
       />
-      <Button
+      <ProjectsButton
         type="submit"
         disabled={
           pending ||
@@ -364,8 +371,9 @@ export function WikiPageForm({
         }
       >
         {pending ? 'Saving…' : editing ? 'Save new revision' : 'Create page'}
-      </Button>
-    </form>
+      </ProjectsButton>
+      </form>
+    </ProjectsCard>
   )
 }
 

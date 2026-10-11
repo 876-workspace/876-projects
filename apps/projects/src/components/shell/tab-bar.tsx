@@ -46,7 +46,7 @@ export function TabBar({
                 'flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.625rem] font-medium transition-colors focus-visible:outline-hidden',
                 active
                   ? 'bg-foreground/[0.06] text-foreground dark:bg-white/10'
-                  : 'text-muted-foreground active:text-foreground'
+                  : 'text-fg-muted active:text-fg'
               )}
             >
               <NavIcon icon={tab.icon} className="size-6" />

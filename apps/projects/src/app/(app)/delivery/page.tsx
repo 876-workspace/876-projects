@@ -1,13 +1,15 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 
 import { ActiveNowData } from '@/features/delivery/components/active-now-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Delivery' }
 
@@ -16,37 +18,35 @@ export default async function DeliveryLandingPage() {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar title="Delivery" refresh />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="Delivery"
+        description="Active orchestration work and delivery reports."
+        actions={
+          <ProjectsButton variant="secondary" href="/reports/delivery">
+            Delivery reports
+          </ProjectsButton>
+        }
+      />
 
-      <div className="space-y-6">
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">Active now</h2>
-          <p className="text-muted-foreground text-sm">
-            Shows all open Delivery work, including nonterminal Runs. Agent
-            presence is labeled Live, queued, or by its last known activity so
-            stale sessions remain visible.
-          </p>
-          <Suspense
-            fallback={<div className="bg-muted h-24 animate-pulse rounded" />}
-          >
+      <section aria-labelledby="delivery-active">
+        <h2
+          id="delivery-active"
+          className="text-fg mb-1 text-[13.5px] font-medium"
+        >
+          Active now
+        </h2>
+        <p className="text-fg-muted mb-3 text-[12.5px]">
+          All open delivery work, including nonterminal runs. Agent presence is
+          labeled live, queued, or by its last known activity so stale sessions
+          remain visible.
+        </p>
+        <ProjectsCard>
+          <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
             <ActiveNowData orgId={orgId} limit={100} />
           </Suspense>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">Reports</h2>
-          <p className="text-muted-foreground text-sm">
-            Execution history and the report library.
-          </p>
-          <Link
-            href="/reports/delivery"
-            className="text-sm font-medium underline underline-offset-4"
-          >
-            Open delivery reports
-          </Link>
-        </section>
-      </div>
+        </ProjectsCard>
+      </section>
     </div>
   )
 }

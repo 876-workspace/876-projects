@@ -57,7 +57,7 @@ export default async function ProjectsPage({ searchParams }: Props) {
         ]
 
   return (
-    <div>
+    <div className="projects-page">
       <ProjectsPageHeader
         title="Projects"
         description={description}

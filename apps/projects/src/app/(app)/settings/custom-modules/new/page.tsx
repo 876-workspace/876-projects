@@ -1,5 +1,7 @@
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import Link from 'next/link'
+
 import { requireAppPermission } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 import { CustomModuleCreateForm } from './_components/custom-module-create-form'
 
@@ -9,13 +11,13 @@ export default async function NewCustomModulePage() {
   await requireAppPermission('settings.edit')
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/custom-modules"
-        label="Custom modules"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">New custom module</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/custom-modules" className="hover:text-fg">
+          Custom modules
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New custom module" />
       <CustomModuleCreateForm />
     </div>
   )

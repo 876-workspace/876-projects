@@ -1,15 +1,14 @@
-import { CustomModuleList } from '@876/projects-ui/custom-modules/custom-module-list'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
-import Link from 'next/link'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { toUiModule } from '@/lib/custom-modules/record-form-helpers'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsCustomModuleList } from './_components/custom-module-list'
 
 export const metadata = { title: 'Custom modules' }
 
@@ -34,31 +33,23 @@ export default async function CustomModulesPage() {
   )
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">Custom modules</h1>
-        <Link
-          href="/settings/custom-modules/new"
-          className={buttonVariants({ variant: 'default', size: 'sm' })}
-        >
-          New module
-        </Link>
-      </div>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Define your own record types — risks, decisions, vendors — with fields,
-        statuses, and layouts.
-      </p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Custom modules"
+        description="Define your own record types — risks, decisions, vendors — with fields, statuses, and layouts."
+        actions={
+          <ProjectsButton href="/settings/custom-modules/new">
+            New module
+          </ProjectsButton>
+        }
+      />
       {result.error ? (
-        <div className="mb-4">
-          <AppError
-            title="Custom modules could not be loaded"
-            error={result.error}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Custom modules could not be loaded"
+          description={result.error.message}
+        />
       ) : null}
-      <CustomModuleList
+      <ProjectsCustomModuleList
         modules={modules.map((module, index) =>
           toUiModule(module, counts[index] ?? { fieldCount: 0, recordCount: 0 })
         )}

@@ -1,15 +1,15 @@
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { TimesheetApprovalsData } from '@/features/time/components/approvals-data'
-import { TIMESHEET_SKELETON_COLUMNS } from '@/features/time/components/time-summary-rows'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'Time approvals' }
 
@@ -18,12 +18,21 @@ export default async function TimeApprovalsPage() {
   const { orgId, userId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/time" label="Time" className="mb-4" />
-      <ResourceToolbar title="Approvals" refresh />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link href="/time" className="hover:text-fg">
+            Time
+          </Link>
+        }
+        title="Approvals"
+        description="Submitted timesheets waiting for review."
+      />
       <Suspense
         fallback={
-          <DataTableSkeleton columns={TIMESHEET_SKELETON_COLUMNS} rows={4} />
+          <ProjectsCard padding={false}>
+            <ProjectsTableSkeleton rows={4} columns={2} />
+          </ProjectsCard>
         }
       >
         <TimesheetApprovalsData orgId={orgId} userId={userId} />

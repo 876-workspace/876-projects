@@ -2,15 +2,14 @@
 
 import Link from 'next/link'
 
-import { buttonVariants } from '@876/ui/button'
 import { ExclamationCircleIcon, Folder, PlusIcon } from '@876/ui/icons'
+import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
+import { cn } from '@876/core/utils'
+
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@876/ui/dropdown-menu'
-import { cn } from '@876/ui/lib/utils'
+  ProjectsMenuContent,
+  ProjectsMenuItem,
+} from '@/design-system/primitives/projects-menu'
 
 const CREATE_ACTIONS = [
   { label: 'Issue', href: '/issues/new', icon: ExclamationCircleIcon },
@@ -36,16 +35,16 @@ function CreateMenuTrigger({
       <DropdownMenuTrigger aria-label="Create new" className={className}>
         {children}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
+      <ProjectsMenuContent
         align="end"
         side={touch ? 'top' : 'bottom'}
         sideOffset={touch ? 12 : 6}
-        className={touch ? 'min-w-56 rounded-2xl p-2' : 'min-w-44'}
+        className={touch ? 'min-w-56 p-2' : 'min-w-44'}
       >
         {CREATE_ACTIONS.map((action) => {
           const Icon = action.icon
           return (
-            <DropdownMenuItem
+            <ProjectsMenuItem
               key={action.href}
               className={
                 touch
@@ -56,17 +55,13 @@ function CreateMenuTrigger({
             >
               <Icon
                 aria-hidden="true"
-                className={
-                  touch
-                    ? 'text-muted-foreground !size-5'
-                    : 'text-muted-foreground'
-                }
+                className={touch ? 'text-fg-muted !size-5' : 'text-fg-muted'}
               />
               {action.label}
-            </DropdownMenuItem>
+            </ProjectsMenuItem>
           )
         })}
-      </DropdownMenuContent>
+      </ProjectsMenuContent>
     </DropdownMenu>
   )
 }
@@ -75,7 +70,7 @@ export function GlobalAdd() {
   return (
     <CreateMenuTrigger
       className={cn(
-        buttonVariants({ variant: 'info', size: 'icon' }),
+        'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         // A filled button reads heavier than the ghost icons beside it, so it
         // is set a step smaller to sit level with them optically.
         'h-7 w-7 rounded-lg shadow-sm'
@@ -91,7 +86,7 @@ export function FloatingGlobalAdd() {
     <CreateMenuTrigger
       touch
       className={cn(
-        buttonVariants({ variant: 'info', size: 'icon' }),
+        'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         'fixed right-4 bottom-[calc(var(--projects-mobile-tabbar-height)+var(--projects-mobile-safe-bottom)+0.75rem)] z-40',
         'flex size-14 items-center justify-center rounded-full',
         'shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] transition-transform duration-100 active:scale-95 sm:hidden'

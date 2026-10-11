@@ -1,18 +1,17 @@
 'use client'
 
-import { OneTimeSecret } from '@876/projects-ui/platform/one-time-secret'
-import { WebhookEventPicker } from '@876/projects-ui/platform/webhook-event-picker'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import { Checkbox } from '@876/ui/checkbox'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
-import Link from 'next/link'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
 import { generateWebhookSecret } from '@/lib/integration-mappers'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsOneTimeSecret } from '../../../_components/one-time-secret'
+import { ProjectsWebhookEventPicker } from '../../_components/webhook-event-picker'
 
 type Props = {
   endpointId: string
@@ -31,7 +30,7 @@ export function WebhookEditForm({
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
   const [rotatedSecret, setRotatedSecret] = useState<string | null>(null)
 
@@ -93,23 +92,21 @@ export function WebhookEditForm({
     <div className="flex flex-col gap-8">
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {error ? (
-          <AppError
+          <ProjectsNotice
             title="Endpoint not updated"
-            error={error}
-            variant="banner"
+            description={error.message}
           />
         ) : null}
         {saved ? (
-          <p
-            role="status"
-            className="text-sm text-emerald-600 dark:text-emerald-400"
-          >
+          <p role="status" className="text-good text-[12.5px] font-medium">
             Endpoint saved.
           </p>
         ) : null}
         <div>
-          <Label htmlFor="webhook-edit-url">URL</Label>
-          <Input
+          <ProjectsFieldLabel htmlFor="webhook-edit-url">
+            URL
+          </ProjectsFieldLabel>
+          <ProjectsInput
             id="webhook-edit-url"
             name="url"
             inputMode="url"
@@ -117,48 +114,53 @@ export function WebhookEditForm({
             autoComplete="off"
           />
         </div>
-        <WebhookEventPicker
+        <ProjectsWebhookEventPicker
           options={eventOptions}
           defaultSelected={initialEventTypes}
         />
-        <div className="flex items-center gap-2">
-          <Checkbox
+        <label
+          htmlFor="webhook-edit-enabled"
+          className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+        >
+          <input
             id="webhook-edit-enabled"
             name="enabled"
+            type="checkbox"
             defaultChecked={initialEnabled}
+            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
           />
-          <Label htmlFor="webhook-edit-enabled">Enabled</Label>
-        </div>
+          Enabled
+        </label>
         <div className="flex items-center gap-2">
-          <Button type="submit" disabled={pending}>
+          <ProjectsButton type="submit" disabled={pending}>
             {pending ? 'Saving…' : 'Save endpoint'}
-          </Button>
-          <Link
+          </ProjectsButton>
+          <ProjectsButton
+            variant="secondary"
             href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
-            className={buttonVariants({ variant: 'outline' })}
           >
             Cancel
-          </Link>
+          </ProjectsButton>
         </div>
       </form>
       <section aria-label="Rotate secret" className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Signing secret</h2>
-        <p className="text-muted-foreground text-sm">
+        <h2 className="text-fg text-[15px] font-medium">Signing secret</h2>
+        <p className="text-fg-muted text-[12.5px]">
           Rotation replaces the signing secret immediately. The new value is
           shown once — update the receiver before rotating.
         </p>
         <div>
-          <Button
+          <ProjectsButton
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={pending}
             onClick={() => void onRotate()}
           >
             {pending ? 'Rotating…' : 'Rotate secret'}
-          </Button>
+          </ProjectsButton>
         </div>
         {rotatedSecret !== null ? (
-          <OneTimeSecret secret={rotatedSecret} />
+          <ProjectsOneTimeSecret secret={rotatedSecret} />
         ) : null}
       </section>
     </div>

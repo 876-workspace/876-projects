@@ -9,10 +9,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.access,
   requireProjectsContext: mocks.context,
 }))
-vi.mock('@876/ui/resource-toolbar', () => ({
-  ResourceToolbar: ({ title }: { title: string }) => <h1>{title}</h1>,
-}))
-vi.mock('@876/projects-ui/reports/report-period-nav', () => ({
+vi.mock('@/features/reports/components/report-period-nav', () => ({
   ReportPeriodNav: () => <div>Period filters</div>,
 }))
 vi.mock('@/features/reports/components/ai-delivery-filters', () => ({

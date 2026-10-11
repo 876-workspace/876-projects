@@ -1,9 +1,12 @@
-import type { StatusFilterOption } from '@876/ui/status-filter-heading'
+export type UserStatusOption = {
+  value: string
+  label: string
+}
 
 /** Lifecycle values a member row carries and the filter can narrow to. */
 const MEMBER_STATUSES = new Set(['active', 'suspended'])
 
-export const USER_STATUS_OPTIONS: StatusFilterOption[] = [
+export const USER_STATUS_OPTIONS: UserStatusOption[] = [
   { value: 'all', label: 'All Users' },
   { value: 'active', label: 'Active' },
   { value: 'suspended', label: 'Suspended' },

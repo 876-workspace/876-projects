@@ -1,10 +1,11 @@
 'use client'
 
-import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
+import { ProjectsLayoutRenderer } from './layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import type { ProjectCustomField } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
@@ -46,9 +47,7 @@ export function NewProjectForm({
     )
   }
 
-  return (
-    <NewProjectLayoutForm layout={layout} customFields={customFields} />
-  )
+  return <NewProjectLayoutForm layout={layout} customFields={customFields} />
 }
 
 function NewProjectLayoutForm({
@@ -60,7 +59,7 @@ function NewProjectLayoutForm({
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [ruleFields, setRuleFields] = useState<string[]>([])
 
   const descriptors = useMemo(
@@ -109,7 +108,8 @@ function NewProjectLayoutForm({
         setRuleFields(serverMissing)
         setError({
           code: result.error?.code ?? 'projects/layout-required-fields',
-          message: `${layoutRuleErrorTitle(result.error?.code)}${serverMissing.length > 0 ? ` Missing: ${serverMissing.map((field) => descriptorLabel(descriptors, field)).join(', ')}` : ''} ${result.error?.message ?? ''}`.trim(),
+          message:
+            `${layoutRuleErrorTitle(result.error?.code)}${serverMissing.length > 0 ? ` Missing: ${serverMissing.map((field) => descriptorLabel(descriptors, field)).join(', ')}` : ''} ${result.error?.message ?? ''}`.trim(),
         })
       } else {
         setError({
@@ -158,28 +158,43 @@ function NewProjectLayoutForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
       {error ? (
-        <AppError title="Project not created" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Project not created"
+          description={error.message}
+        />
       ) : null}
       {ruleFields.length > 0 ? (
-        <ul aria-label="Fields to complete" className="text-sm">
+        <ul
+          aria-label="Fields to complete"
+          className="text-fg flex flex-col gap-1 text-[12.5px]"
+        >
           {ruleFields.map((fieldKey) => (
             <li key={fieldKey}>{descriptorLabel(descriptors, fieldKey)}</li>
           ))}
         </ul>
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        The issue key is derived from the name — CONSOL-1, CONSOL-2 — and cannot be changed once issues exist.
+      <p className="text-fg-muted text-[12.5px]">
+        The issue key is derived from the name — CONSOL-1, CONSOL-2 — and cannot
+        be changed once issues exist.
       </p>
-      <LayoutRenderer layout={layout} fields={descriptors} values={seed} />
+      <ProjectsLayoutRenderer
+        layout={layout}
+        fields={descriptors}
+        values={seed}
+      />
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.back()}
+        >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

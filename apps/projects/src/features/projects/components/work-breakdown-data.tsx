@@ -1,4 +1,4 @@
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { WorkBreakdown } from '@/features/projects/components/work-breakdown'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -22,25 +22,20 @@ export async function WorkBreakdownData({
 
   if (breakdown.error || !breakdown.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The work breakdown could not be loaded"
-        error={
-          breakdown.error ?? {
-            code: 'projects/work-breakdown-unavailable',
-            message: 'The work breakdown could not be loaded.',
-          }
+        description={
+          breakdown.error?.message ?? 'The work breakdown could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   return (
     <div className="space-y-4">
       {members.error ? (
-        <AppError
+        <ProjectsNotice
           title="Some work breakdown data could not be loaded"
-          error={members.error}
-          variant="banner"
+          description={members.error.message}
         />
       ) : null}
       <WorkBreakdown

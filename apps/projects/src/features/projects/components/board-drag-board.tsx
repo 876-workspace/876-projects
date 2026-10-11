@@ -1,16 +1,20 @@
 'use client'
 
-import type { Issue } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Label } from '@876/ui/label'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import Link from 'next/link'
+import type { Issue } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import {
+  ProjectsBoardColumn,
+  ProjectsBoardStacked,
+} from '@/design-system/data/projects-board'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export type BoardStatusOption = { key: string; label: string }
 
@@ -43,7 +47,10 @@ export function BoardDragBoard({
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [comment, setComment] = useState('')
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{
+    code: string
+    message: string
+  } | null>(null)
   const [needsComment, setNeedsComment] = useState(false)
   const [failedMove, setFailedMove] = useState<FailedMove | null>(null)
 
@@ -105,21 +112,20 @@ export function BoardDragBoard({
     <div data-slot="board-drag-board" className="flex flex-col gap-3">
       {error && failedMove ? (
         <div className="flex flex-col gap-3">
-          <AppError
+          <ProjectsNotice
             title={
               error.code === 'projects/transition-not-allowed'
                 ? `Move to ${failedMove.toStatus} not allowed`
                 : `“${failedMove.title}” not moved`
             }
-            error={error}
-            variant="form"
+            description={error.message}
           />
           {needsComment ? (
-            <div className="876-card flex flex-col gap-2 p-4">
-              <Label htmlFor="board-move-comment">
+            <div className="border-line bg-surface flex flex-col gap-2 rounded-[14px] border p-3.5">
+              <ProjectsFieldLabel htmlFor="board-move-comment">
                 Comment (required by this transition)
-              </Label>
-              <Textarea
+              </ProjectsFieldLabel>
+              <ProjectsTextarea
                 id="board-move-comment"
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
@@ -127,7 +133,7 @@ export function BoardDragBoard({
                 placeholder="Explain why this state is changing"
               />
               <div className="flex items-center gap-2">
-                <Button
+                <ProjectsButton
                   type="button"
                   size="sm"
                   disabled={pendingId !== null || comment.trim() === ''}
@@ -135,25 +141,37 @@ export function BoardDragBoard({
                     const issue = issues.find(
                       (entry) => entry.id === failedMove.issueId
                     )
-                    if (issue) void requestMove(issue, failedMove.toStatus, comment)
+                    if (issue)
+                      void requestMove(issue, failedMove.toStatus, comment)
                   }}
                 >
                   Retry with comment
-                </Button>
-                <Button
+                </ProjectsButton>
+                <ProjectsButton
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={cancelMove}
                 >
                   Cancel
-                </Button>
+                </ProjectsButton>
               </div>
             </div>
           ) : null}
         </div>
       ) : null}
-      <div className="hidden gap-4 pb-4 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+      <div className="sm:hidden">
+        <ProjectsBoardStacked
+          groups={columns.map(({ state, issues: columnIssues }) => ({
+            key: state.key,
+            label: state.label,
+            issues: columnIssues,
+          }))}
+          issuesHref={issuesHref}
+          assigneeLabels={userLabels}
+        />
+      </div>
+      <div className="projects-no-scrollbar -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
         {columns.map(({ state, issues: columnIssues }) => (
           <div
             key={state.key}
@@ -169,21 +187,15 @@ export function BoardDragBoard({
               const issue = issues.find((entry) => entry.id === issueId)
               if (issue) void requestMove(issue, state.key)
             }}
-            className="bg-muted/40 flex min-w-0 flex-1 flex-col rounded-[1.375rem] p-2.5"
           >
-            <div className="mb-2 flex items-center justify-between px-2 pt-1">
-              <h2 className="text-[0.9375rem] font-semibold tracking-tight">
-                {state.label}
-              </h2>
-              <span className="text-muted-foreground text-[0.8125rem] tabular-nums">
-                {columnIssues.length}
-              </span>
-            </div>
-            <div className="flex flex-1 flex-col gap-2.5">
+            <ProjectsBoardColumn
+              label={state.label}
+              count={columnIssues.length}
+            >
               {columnIssues.length === 0 ? (
-                <div className="text-muted-foreground/60 flex flex-1 items-center justify-center py-8 text-[0.8125rem]">
+                <p className="text-fg-subtle flex items-center justify-center py-8 text-xs">
                   Drop issues here
-                </div>
+                </p>
               ) : (
                 columnIssues.map((issue) => (
                   <div
@@ -194,34 +206,34 @@ export function BoardDragBoard({
                       event.dataTransfer.setData('text/plain', issue.id)
                       event.dataTransfer.effectAllowed = 'move'
                     }}
-                    className="bg-card flex flex-col gap-1.5 rounded-2xl px-3.5 py-3"
+                    className="border-line bg-surface flex flex-col gap-1.5 rounded-[14px] border p-2.5"
                   >
                     <Link
                       href={`${issuesHref}/${issue.identifier}`}
-                      className="text-[0.9375rem] leading-snug"
+                      className="focus-visible:outline-info text-fg line-clamp-2 rounded-sm text-[12.5px] leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                       draggable={false}
                     >
                       {issue.title}
                     </Link>
-                    <div className="text-muted-foreground flex items-center gap-2 text-[0.8125rem]">
-                      <span className="shrink-0 tabular-nums">
+                    <div className="text-fg-muted flex items-center gap-2 text-[11.5px]">
+                      <span className="shrink-0 font-mono tabular-nums">
                         {issue.identifier}
                       </span>
                       {issue.assigneeUserId ? (
-                        <span className="ml-auto truncate text-xs">
+                        <span className="ml-auto max-w-[12ch] truncate text-[11px]">
                           {userLabels[issue.assigneeUserId] ??
                             issue.assigneeUserId}
                         </span>
                       ) : null}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Label
+                      <ProjectsFieldLabel
                         htmlFor={`board-move-${issue.id}`}
                         className="sr-only"
                       >
                         Move {issue.identifier} to state
-                      </Label>
-                      <NativeSelect
+                      </ProjectsFieldLabel>
+                      <ProjectsNativeSelect
                         id={`board-move-${issue.id}`}
                         aria-label={`Move ${issue.identifier} to state`}
                         value={issue.status}
@@ -229,27 +241,24 @@ export function BoardDragBoard({
                         onChange={(event) =>
                           void requestMove(issue, event.target.value)
                         }
-                        className="h-7 text-xs"
+                        className="w-full"
                       >
                         {states.map((option) => (
-                          <NativeSelectOption
-                            key={option.key}
-                            value={option.key}
-                          >
+                          <option key={option.key} value={option.key}>
                             {option.label}
-                          </NativeSelectOption>
+                          </option>
                         ))}
-                      </NativeSelect>
+                      </ProjectsNativeSelect>
                     </div>
                   </div>
                 ))
               )}
-            </div>
+            </ProjectsBoardColumn>
           </div>
         ))}
       </div>
       {orphaned.length > 0 ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-fg-muted text-xs">
           {orphaned.length} issue{orphaned.length === 1 ? '' : 's'} in an
           unknown state are not shown on the board.
         </p>

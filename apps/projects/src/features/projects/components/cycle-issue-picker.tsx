@@ -1,11 +1,13 @@
 'use client'
 
 import type { Issue } from '@876/projects/contracts'
-import { Button } from '@876/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 export function CycleIssuePicker({
   cycleId,
@@ -34,14 +36,15 @@ export function CycleIssuePicker({
   }
 
   return (
-    <div className="876-card space-y-3 p-6">
-      <h2 className="text-base font-semibold">Add work items</h2>
+    <ProjectsCard>
+      <div className="flex flex-col gap-3">
+      <h2 className="text-fg text-[13.5px] font-medium">Add work items</h2>
       <div className="flex flex-wrap gap-2">
-        <select
+        <ProjectsNativeSelect
           aria-label="Unassigned work items"
           value={selected}
           onChange={(event) => setSelected(event.target.value)}
-          className="876-input max-w-md flex-1"
+          className="max-w-md flex-1"
         >
           <option value="">Select a work item</option>
           {unassignedIssues.map((issue) => (
@@ -49,15 +52,15 @@ export function CycleIssuePicker({
               {issue.identifier} · {issue.title}
             </option>
           ))}
-        </select>
-        <Button
-          variant="info"
+        </ProjectsNativeSelect>
+        <ProjectsButton
           onClick={addSelected}
           disabled={!selected || pending}
         >
           Add
-        </Button>
+        </ProjectsButton>
       </div>
-    </div>
+      </div>
+    </ProjectsCard>
   )
 }

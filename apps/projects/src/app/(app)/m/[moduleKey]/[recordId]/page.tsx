@@ -1,26 +1,32 @@
-import { RecordSummary } from '@876/projects-ui/custom-modules/record-summary'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
-import { CsvExportLink } from '@876/projects-ui/reports/csv-export-link'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { callerRoleKeys } from '@/lib/custom-modules/module-access'
 import { loadModuleBundle } from '@/lib/custom-modules/record-pages'
-import { moduleReportCsvHref, toUiRecord } from '@/lib/custom-modules/record-form-helpers'
+import {
+  moduleReportCsvHref,
+  toUiRecord,
+} from '@/lib/custom-modules/record-form-helpers'
 import { serviceWithRoleKeys } from '@/lib/custom-modules/service-with-roles'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Record' }
 
 type Props = { params: Promise<{ moduleKey: string; recordId: string }> }
 
 export default async function RecordDetailPage({ params }: Props) {
-  const access = await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { moduleKey, recordId } = await params
 
@@ -29,8 +35,11 @@ export default async function RecordDetailPage({ params }: Props) {
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <AppError title="The record could not be loaded" error={loaded.error} variant="banner" />
+      <div className="projects-page">
+        <ProjectsNotice
+          title="The record could not be loaded"
+          description={loaded.error.message}
+        />
       </div>
     )
   }
@@ -38,23 +47,23 @@ export default async function RecordDetailPage({ params }: Props) {
   const { bundle } = loaded
   const service = serviceWithRoleKeys(roleKeys).customModules
   const [record, links] = await Promise.all([
-    service.retrieveRecord(orgId, bundle.module.id, decodeURIComponent(recordId)),
+    service.retrieveRecord(
+      orgId,
+      bundle.module.id,
+      decodeURIComponent(recordId)
+    ),
     service.listLinks(orgId, bundle.module.id, decodeURIComponent(recordId)),
   ])
 
   if (record.error?.code === 'projects/custom-record-not-found') notFound()
   if (record.error || !record.data) {
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <AppError
+      <div className="projects-page">
+        <ProjectsNotice
           title="The record could not be loaded"
-          error={
-            record.error ?? {
-              code: 'projects/custom-record-unavailable',
-              message: 'The record could not be loaded.',
-            }
+          description={
+            record.error?.message ?? 'The record could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
@@ -64,19 +73,25 @@ export default async function RecordDetailPage({ params }: Props) {
   const uiRecord = toUiRecord(record.data)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href={base} label={bundle.module.pluralName} className="mb-4" />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">{record.data.title}</h1>
-        <Link
-          href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
-          className={buttonVariants({ variant: 'default', size: 'sm' })}
-        >
-          Edit
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href={base} className="hover:text-fg">
+          {bundle.module.pluralName}
         </Link>
-      </div>
-      <div className="space-y-6">
-        <RecordSummary
+      </p>
+      <ProjectsPageHeader
+        title={record.data.title}
+        actions={
+          <ProjectsButton
+            size="sm"
+            href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
+          >
+            Edit
+          </ProjectsButton>
+        }
+      />
+      <div className="flex max-w-3xl flex-col gap-8">
+        <ProjectsRecordSummary
           record={uiRecord}
           statuses={bundle.statuses}
           fields={bundle.fields.map((field) => ({
@@ -84,20 +99,27 @@ export default async function RecordDetailPage({ params }: Props) {
             label: field.label,
           }))}
         />
-        <section className="876-card space-y-3 p-5">
-          <h2 className="text-sm font-semibold">Links</h2>
+        <section aria-label="Links" className="flex flex-col gap-3">
+          <h2 className="text-fg text-[13px] font-medium">Links</h2>
           {links.error ? (
-            <AppError title="Links could not be loaded" error={links.error} variant="banner" />
+            <ProjectsNotice
+              title="Links could not be loaded"
+              description={links.error.message}
+            />
           ) : (links.data?.data ?? []).length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              No links yet. Link this record to work items, projects, or other records.
+            <p className="text-fg-muted text-[12.5px]">
+              No links yet. Link this record to work items, projects, or other
+              records.
             </p>
           ) : (
-            <ul className="divide-y">
+            <ul className="border-line divide-line divide-y border-y">
               {(links.data?.data ?? []).map((link) => (
-                <li key={link.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                  <span className="font-medium">{link.relation}</span>
-                  <span className="text-muted-foreground text-xs">
+                <li
+                  key={link.id}
+                  className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                >
+                  <span className="text-fg font-medium">{link.relation}</span>
+                  <span className="text-fg-muted text-[11.5px]">
                     {link.targetType} · {link.targetId}
                   </span>
                 </li>
@@ -105,7 +127,10 @@ export default async function RecordDetailPage({ params }: Props) {
             </ul>
           )}
         </section>
-        <CsvExportLink href={moduleReportCsvHref(bundle.module.id, 'by-status')} download={`${bundle.module.key}-by-status.csv`} />
+        <CsvExportLink
+          href={moduleReportCsvHref(bundle.module.id, 'by-status')}
+          download={`${bundle.module.key}-by-status.csv`}
+        />
       </div>
     </div>
   )

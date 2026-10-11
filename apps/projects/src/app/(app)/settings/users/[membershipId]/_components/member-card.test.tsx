@@ -79,7 +79,7 @@ describe('MemberCard', () => {
       '/settings/users/mem_1/permissions'
     )
   })
-  it('renders the detail card as the column root', () => {
+  it('renders the member section as the column root', () => {
     const { container } = render(
       <MemberCard membershipId={member.id} header={null}>
         <p>Body</p>
@@ -87,9 +87,10 @@ describe('MemberCard', () => {
     )
 
     expect(container.children).toHaveLength(1)
+    expect(container.firstElementChild?.tagName).toBe('SECTION')
     expect(container.firstElementChild).toHaveAttribute(
-      'data-slot',
-      'detail-card'
+      'aria-label',
+      'User details'
     )
   })
 })

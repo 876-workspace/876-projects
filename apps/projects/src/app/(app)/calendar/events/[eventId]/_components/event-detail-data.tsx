@@ -1,6 +1,4 @@
 import { formatDate, formatDateTime } from '@876/core/timestamps'
-import { AppError } from '@876/ui/app-error'
-import { Skeleton } from '@876/ui/skeleton'
 import type { ProjectEvent } from '@876/projects/contracts'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -12,6 +10,10 @@ import { RemindersData } from '@/features/projects/components/reminders-data'
 import { describeRecurrence } from '@/features/projects/event-input'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 function eventWindow(event: ProjectEvent) {
   const start = event.allDay
@@ -24,6 +26,9 @@ function eventWindow(event: ProjectEvent) {
 
   return `${start} → ${formatDateTime(event.endsAt)}`
 }
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export async function EventDetailData({
   orgId,
@@ -42,15 +47,11 @@ export async function EventDetailData({
   if (eventResult.error?.code === 'projects/event-not-found') notFound()
   if (eventResult.error || !eventResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The event could not be loaded"
-        error={
-          eventResult.error ?? {
-            code: 'projects/event-unavailable',
-            message: 'The event could not be loaded.',
-          }
+        description={
+          eventResult.error?.message ?? 'The event could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -68,127 +69,122 @@ export async function EventDetailData({
   const linkError =
     phaseResult?.error ?? issueResult?.error ?? projectResult.error ?? null
   const loadError = membersResult.error ?? linkError
+  const recurrence = describeRecurrence(event.recurrence)
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some event details could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
 
-      <section className="876-card space-y-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <span className="876-badge">
-              {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-            </span>
-            <h1 className="text-xl font-semibold">{event.title}</h1>
-            <p className="text-muted-foreground text-sm">
+      <header>
+        <p className="projects-eyebrow">
+          <Link href="/calendar" className="hover:text-fg">
+            Calendar
+          </Link>
+          {' / '}
+          {event.kind === 'meeting' ? 'Meeting' : 'Event'}
+        </p>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 flex-[1_1_24rem]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="projects-page-title">{event.title}</h1>
+              <StatusDot tone="info">
+                {event.kind === 'meeting' ? 'Meeting' : 'Event'}
+              </StatusDot>
+            </div>
+            <p className="projects-page-description mt-1.5">
               {eventWindow(event)}
             </p>
           </div>
-          <EventActions eventId={event.id} />
+          <div className="shrink-0">
+            <EventActions eventId={event.id} />
+          </div>
+        </div>
+      </header>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          {event.description ? (
+            <p className="text-fg max-w-3xl text-[13px] leading-relaxed whitespace-pre-wrap">
+              {event.description}
+            </p>
+          ) : null}
+
+          <EventAttendeesPanel
+            eventId={event.id}
+            attendees={event.attendees}
+            currentUserId={userId}
+            memberNames={membersResult.labels}
+          />
+
+          <Suspense fallback={<ProjectsSkeleton className="h-40 w-full" />}>
+            <RemindersData
+              orgId={orgId}
+              userId={userId}
+              target={{ eventId: event.id }}
+              base="the start"
+            />
+          </Suspense>
         </div>
 
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted-foreground text-xs font-medium">Project</dt>
-            <dd>
-              <Link
-                href={`/projects/${encodeURIComponent(event.projectId)}`}
-                className="text-info hover:underline"
-              >
-                {projectResult.data?.name ?? event.projectId}
-              </Link>
-            </dd>
-          </div>
-          {phaseResult?.data ? (
-            <div>
-              <dt className="text-muted-foreground text-xs font-medium">Phase</dt>
-              <dd>
+        <section aria-label="Event details">
+          <h2 className="text-fg-muted mb-2 px-1 text-[11px] font-medium">
+            Details
+          </h2>
+          <FactRail>
+            <dl>
+              <FactRow label="Project">
                 <Link
-                  href={`/phases/${encodeURIComponent(phaseResult.data.id)}`}
-                  className="text-info hover:underline"
+                  href={`/projects/${encodeURIComponent(event.projectId)}`}
+                  className={linkClass}
                 >
-                  {phaseResult.data.name}
+                  {projectResult.data?.name ?? event.projectId}
                 </Link>
-              </dd>
-            </div>
-          ) : null}
-          {issueResult?.data ? (
-            <div>
-              <dt className="text-muted-foreground text-xs font-medium">
-                Work item
-              </dt>
-              <dd>
-                <Link
-                  href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
-                  className="text-info hover:underline"
-                >
-                  {issueResult.data.identifier}
-                </Link>
-                <span className="text-muted-foreground ml-2">
-                  {issueResult.data.title}
-                </span>
-              </dd>
-            </div>
-          ) : null}
-          {event.location ? (
-            <div>
-              <dt className="text-muted-foreground text-xs font-medium">
-                Location
-              </dt>
-              <dd>{event.location}</dd>
-            </div>
-          ) : null}
-          {event.meetingUrl ? (
-            <div>
-              <dt className="text-muted-foreground text-xs font-medium">
-                Meeting URL
-              </dt>
-              <dd>
-                <a
-                  href={event.meetingUrl}
-                  className="text-info break-all hover:underline"
-                >
-                  {event.meetingUrl}
-                </a>
-              </dd>
-            </div>
-          ) : null}
-          {describeRecurrence(event.recurrence) ? (
-            <div>
-              <dt className="text-muted-foreground text-xs font-medium">
-                Repeats
-              </dt>
-              <dd>{describeRecurrence(event.recurrence)}</dd>
-            </div>
-          ) : null}
-        </dl>
-
-        {event.description ? (
-          <p className="text-sm whitespace-pre-wrap">{event.description}</p>
-        ) : null}
-      </section>
-
-      <EventAttendeesPanel
-        eventId={event.id}
-        attendees={event.attendees}
-        currentUserId={userId}
-        memberNames={membersResult.labels}
-      />
-
-      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
-        <RemindersData
-          orgId={orgId}
-          userId={userId}
-          target={{ eventId: event.id }}
-          base="the start"
-        />
-      </Suspense>
+              </FactRow>
+              {phaseResult?.data ? (
+                <FactRow label="Phase">
+                  <Link
+                    href={`/phases/${encodeURIComponent(phaseResult.data.id)}`}
+                    className={linkClass}
+                  >
+                    {phaseResult.data.name}
+                  </Link>
+                </FactRow>
+              ) : null}
+              {issueResult?.data ? (
+                <FactRow label="Work item">
+                  <Link
+                    href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
+                    className={linkClass}
+                  >
+                    {issueResult.data.identifier}
+                  </Link>
+                </FactRow>
+              ) : null}
+              {event.location ? (
+                <FactRow label="Location">{event.location}</FactRow>
+              ) : null}
+              {event.meetingUrl ? (
+                <FactRow label="Meeting link">
+                  <a
+                    href={event.meetingUrl}
+                    className={`${linkClass} break-all`}
+                  >
+                    Join meeting
+                  </a>
+                </FactRow>
+              ) : null}
+              {recurrence ? (
+                <FactRow label="Repeats">{recurrence}</FactRow>
+              ) : null}
+            </dl>
+          </FactRail>
+        </section>
+      </div>
     </div>
   )
 }

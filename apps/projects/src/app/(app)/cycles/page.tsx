@@ -1,6 +1,4 @@
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { StatusFilterHeading } from '@876/ui/status-filter-heading'
+import { Plus } from '@876/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -9,8 +7,12 @@ import {
   CYCLE_STATUS_OPTIONS,
   parseCycleFilters,
 } from '@/features/projects/cycle-filters'
-import { CYCLES_SKELETON_COLUMNS } from '@/features/projects/components/cycle-skeleton-columns'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { CycleSearchParams } from '@/types/planning'
 
 export const metadata: Metadata = { title: 'Cycles' }
@@ -22,29 +24,42 @@ export default async function CyclesPage({ searchParams }: Props) {
   const filters = parseCycleFilters(await searchParams)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div className="projects-page">
+      <ProjectsPageHeader
         title="Cycles"
-        titleFilter={
-          <StatusFilterHeading
-            label="Cycles"
-            value={filters.values.status}
-            options={CYCLE_STATUS_OPTIONS}
-            defaultValue="active"
-          />
+        description="Time-boxed iterations and their progress."
+        actions={
+          <>
+            <ProjectsSegmentedControl
+              ariaLabel="Filter by cycle status"
+              value={filters.values.status}
+              options={CYCLE_STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+                href:
+                  option.value === 'all'
+                    ? '/cycles?status=all'
+                    : `/cycles?status=${option.value}`,
+              }))}
+            />
+            <ProjectsButton href="/cycles/new">
+              <Plus aria-hidden="true" />
+              New cycle
+            </ProjectsButton>
+          </>
         }
-        primaryLabel="Add"
-        primaryHref="/cycles/new"
-        primaryVariant="info"
-        refresh
       />
-      <Suspense
-        fallback={
-          <DataTableSkeleton columns={CYCLES_SKELETON_COLUMNS} rows={8} />
-        }
-      >
-        <CycleListData project={filters.project} status={filters.status} />
-      </Suspense>
+      <div className="mt-4">
+        <Suspense
+          fallback={
+            <ProjectsCard padding={false}>
+              <ProjectsTableSkeleton rows={8} columns={5} />
+            </ProjectsCard>
+          }
+        >
+          <CycleListData project={filters.project} status={filters.status} />
+        </Suspense>
+      </div>
     </div>
   )
 }

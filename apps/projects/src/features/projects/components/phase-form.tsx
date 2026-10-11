@@ -1,6 +1,6 @@
 'use client'
 
-import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
+import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import type {
   MilestoneCustomField,
@@ -8,14 +8,15 @@ import type {
   MilestoneDetail,
   Project,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
+
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { phasesClient } from '@/lib/client'
 import {
@@ -89,7 +90,9 @@ export function PhaseForm(props: Props) {
   const [targetDate, setTargetDate] = useState(dateInput(phase?.targetDate))
   const [position, setPosition] = useState(String(phase?.position ?? 0))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [ruleFields, setRuleFields] = useState<string[]>([])
 
   const layout = props.layout ?? null
@@ -120,7 +123,9 @@ export function PhaseForm(props: Props) {
       const raw = formValues[fieldKey]
       if (
         !editing &&
-        (raw === undefined || raw === null || raw === '' ||
+        (raw === undefined ||
+          raw === null ||
+          raw === '' ||
           (Array.isArray(raw) && raw.length === 0))
       )
         return []
@@ -142,7 +147,8 @@ export function PhaseForm(props: Props) {
     setRuleFields(missing)
     setError({
       code: code ?? 'projects/layout-required-fields',
-      message: `${layoutRuleErrorTitle(code)}${missing.length > 0 ? ` Missing: ${missing.map((field) => descriptorLabel(layoutDescriptors, field)).join(', ')}` : ''} ${message}`.trim(),
+      message:
+        `${layoutRuleErrorTitle(code)}${missing.length > 0 ? ` Missing: ${missing.map((field) => descriptorLabel(layoutDescriptors, field)).join(', ')}` : ''} ${message}`.trim(),
     })
   }
 
@@ -285,19 +291,24 @@ export function PhaseForm(props: Props) {
     return (
       <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
         {error ? (
-          <AppError title="Phase not saved" error={error} variant="banner" />
+          <ProjectsNotice title="Phase not saved" description={error.message} />
         ) : null}
         {ruleFields.length > 0 ? (
-          <ul aria-label="Fields to complete" className="text-sm">
+          <ul
+            aria-label="Fields to complete"
+            className="text-fg-muted text-[12.5px]"
+          >
             {ruleFields.map((fieldKey) => (
-              <li key={fieldKey}>{descriptorLabel(layoutDescriptors, fieldKey)}</li>
+              <li key={fieldKey}>
+                {descriptorLabel(layoutDescriptors, fieldKey)}
+              </li>
             ))}
           </ul>
         ) : null}
 
         {!editing ? (
-          <FormRow label="Project" htmlFor="phase-project" required>
-            <NativeSelect
+          <ProjectsFormRow label="Project" htmlFor="phase-project" required>
+            <ProjectsNativeSelect
               id="phase-project"
               value={projectId}
               onChange={(event) => setProjectId(event.target.value)}
@@ -311,48 +322,51 @@ export function PhaseForm(props: Props) {
                   {project.name}
                 </option>
               ))}
-            </NativeSelect>
-          </FormRow>
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
         ) : null}
 
         {!editing ? (
-          <FormRow label="Key" htmlFor="phase-key" required>
-            <Input
+          <ProjectsFormRow label="Key" htmlFor="phase-key" required>
+            <ProjectsInput
               id="phase-key"
               value={key}
               onChange={(event) => setKey(event.target.value)}
-              placeholder={keyFromName(layoutText(layoutSeed.title) || '') || 'launch-readiness'}
+              placeholder={
+                keyFromName(layoutText(layoutSeed.title) || '') ||
+                'launch-readiness'
+              }
             />
-          </FormRow>
+          </ProjectsFormRow>
         ) : null}
 
-        <LayoutRenderer
+        <ProjectsLayoutRenderer
           layout={layout}
           fields={layoutDescriptors}
           values={layoutSeed}
         />
 
-        <FormRow label="Order" htmlFor="phase-position">
-          <Input
+        <ProjectsFormRow label="Order" htmlFor="phase-position">
+          <ProjectsInput
             id="phase-position"
             type="number"
             value={position}
             onChange={(event) => setPosition(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button
+          <ProjectsButton
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => router.back()}
             disabled={pending}
           >
             Cancel
-          </Button>
-          <Button type="submit" variant="info" disabled={pending}>
+          </ProjectsButton>
+          <ProjectsButton type="submit" disabled={pending}>
             {pending ? 'Saving…' : editing ? 'Save changes' : 'Create phase'}
-          </Button>
+          </ProjectsButton>
         </div>
       </form>
     )
@@ -361,12 +375,12 @@ export function PhaseForm(props: Props) {
   return (
     <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
       {error ? (
-        <AppError title="Phase not saved" error={error} variant="banner" />
+        <ProjectsNotice title="Phase not saved" description={error.message} />
       ) : null}
 
       {!editing ? (
-        <FormRow label="Project" htmlFor="phase-project" required>
-          <NativeSelect
+        <ProjectsFormRow label="Project" htmlFor="phase-project" required>
+          <ProjectsNativeSelect
             id="phase-project"
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
@@ -380,43 +394,43 @@ export function PhaseForm(props: Props) {
                 {project.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       ) : null}
 
-      <FormRow label="Name" htmlFor="phase-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="phase-name" required>
+        <ProjectsInput
           id="phase-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Launch readiness"
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Key" htmlFor="phase-key" required>
-        <Input
+      <ProjectsFormRow label="Key" htmlFor="phase-key" required>
+        <ProjectsInput
           id="phase-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           placeholder={keyFromName(name) || 'launch-readiness'}
           disabled={editing}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="phase-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="phase-description">
+        <ProjectsTextarea
           id="phase-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={5}
           placeholder="What this phase is intended to accomplish."
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Status" htmlFor="phase-status">
-          <NativeSelect
+        <ProjectsFormRow label="Status" htmlFor="phase-status">
+          <ProjectsNativeSelect
             id="phase-status"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
@@ -425,11 +439,11 @@ export function PhaseForm(props: Props) {
             <option value="open">Open</option>
             <option value="completed">Completed</option>
             <option value="canceled">Canceled</option>
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
 
-        <FormRow label="Owner" htmlFor="phase-owner">
-          <NativeSelect
+        <ProjectsFormRow label="Owner" htmlFor="phase-owner">
+          <ProjectsNativeSelect
             id="phase-owner"
             value={ownerUserId}
             onChange={(event) => setOwnerUserId(event.target.value)}
@@ -441,56 +455,55 @@ export function PhaseForm(props: Props) {
                 {member.label}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Start date" htmlFor="phase-start-date">
-          <Input
+        <ProjectsFormRow label="Start date" htmlFor="phase-start-date">
+          <ProjectsInput
             id="phase-start-date"
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Target date" htmlFor="phase-target-date">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Target date" htmlFor="phase-target-date">
+          <ProjectsInput
             id="phase-target-date"
             type="date"
             value={targetDate}
             onChange={(event) => setTargetDate(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
-      <FormRow label="Order" htmlFor="phase-position">
-        <Input
+      <ProjectsFormRow label="Order" htmlFor="phase-position">
+        <ProjectsInput
           id="phase-position"
           type="number"
           value={position}
           onChange={(event) => setPosition(event.target.value)}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={
             !name.trim() || !resolvedKey || (!editing && !projectId) || pending
           }
         >
           {pending ? 'Saving…' : editing ? 'Save changes' : 'Create phase'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

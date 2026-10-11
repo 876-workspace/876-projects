@@ -10,9 +10,6 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.access,
   requireProjectsContext: mocks.context,
 }))
-vi.mock('@876/ui/resource-toolbar', () => ({
-  ResourceToolbar: ({ title }: { title: string }) => <h1>{title}</h1>,
-}))
 vi.mock('@/features/delivery/components/report-detail-data', () => ({
   ReportDetailData: (props: { orgId: string }) => {
     mocks.data(props)
@@ -42,12 +39,8 @@ describe('Delivery Report route', () => {
       expect.objectContaining({ orgId: 'org', params: props.params })
     )
     expect(
-      screen.getByRole('heading', { name: 'Delivery report' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
-      'href',
-      '/reports'
-    )
+      screen.getByRole('link', { name: 'Delivery reports' })
+    ).toHaveAttribute('href', '/reports/delivery')
   })
   it('does not resolve data after access is denied', async () => {
     const redirect = new Error('Test redirect sentinel')

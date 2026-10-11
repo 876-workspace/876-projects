@@ -10,9 +10,6 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.access,
   requireProjectsContext: mocks.context,
 }))
-vi.mock('@876/ui/resource-toolbar', () => ({
-  ResourceToolbar: ({ title }: { title: string }) => <h1>{title}</h1>,
-}))
 vi.mock('@/features/delivery/components/report-library-data', () => ({
   ReportLibraryData: (props: { orgId: string }) => {
     mocks.data(props)

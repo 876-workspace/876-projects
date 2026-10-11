@@ -1,13 +1,14 @@
-import { AppError } from '@876/ui/app-error'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { serviceBlueprintToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { BlueprintForm } from './_components/blueprint-form'
 
@@ -61,21 +62,17 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
 
   if (blueprint.error || !blueprint.data)
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href="/settings/workflows"
-          label="Workflows"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/workflows" className="hover:text-fg">
+            Workflows
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The blueprint could not be loaded"
-          error={
-            blueprint.error ?? {
-              code: 'projects/blueprint-unavailable',
-              message: 'The blueprint could not be loaded.',
-            }
+          description={
+            blueprint.error?.message ?? 'The blueprint could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
@@ -83,27 +80,21 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
   const loadError = types.error ?? states.error ?? fields.error
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/workflows"
-        label="Workflows"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">
-        {type?.name ?? 'Work item type'} blueprint
-      </h1>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Transitions say which state changes are allowed and what each one
-        requires. An empty blueprint keeps every state change allowed.
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/workflows" className="hover:text-fg">
+          Workflows
+        </Link>
       </p>
+      <ProjectsPageHeader
+        title={`${type?.name ?? 'Work item type'} blueprint`}
+        description="Transitions say which state changes are allowed and what each one requires. An empty blueprint keeps every state change allowed."
+      />
       {loadError ? (
-        <div className="mb-4">
-          <AppError
-            title="Some blueprint options could not be loaded"
-            error={loadError}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Some blueprint options could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <BlueprintForm
         workItemTypeId={decodedId}

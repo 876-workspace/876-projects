@@ -2,44 +2,28 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
-import { Avatar, AvatarFallback, AvatarImage } from '@876/ui/avatar'
-import { Badge } from '@876/ui/badge'
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@876/ui/empty'
-import { Users } from '@876/ui/icons'
-import { useDetailSegments } from '@876/ui/list-detail-shell'
-import {
-  ListPane,
-  ListPaneBody,
-  ListPaneEmpty,
-  ListPaneHeader,
-  ListPaneItem,
-} from '@876/ui/list-pane'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@876/ui/table'
+import { useParams, useSearchParams } from 'next/navigation'
 
 import {
-  memberInitials,
-  memberName,
-  memberRoleLabel,
-} from '../_lib/member-utils'
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { memberName, memberRoleLabel } from '../_lib/member-utils'
 import { resolveUserStatus } from '../_lib/user-status'
 import type { OrgMember } from '@/types/users'
+
+import { MemberAvatar } from './member-avatar'
 
 function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
 }
 
 export function UsersList({ members }: { members: OrgMember[] }) {
-  const segments = useDetailSegments()
+  const params = useParams()
   const searchParams = useSearchParams()
-  const selectedId = segments[0] ?? null
+  const selectedId =
+    typeof params?.membershipId === 'string' ? params.membershipId : null
   const status = resolveUserStatus(searchParams.get('status'))
   // A layout receives no `searchParams`, so the filter is read here on the
   // client, where it stays current across navigations. Active is the default;
@@ -54,127 +38,105 @@ export function UsersList({ members }: { members: OrgMember[] }) {
 
   if (!selectedId) {
     return (
-      <div className="876-card overflow-hidden">
-        <Table>
-          <TableHeader className="876-header-row">
-            <TableRow>
-              <TableHead className="px-5 py-3.5">Member</TableHead>
-              <TableHead className="px-5 py-3.5">Email</TableHead>
-              <TableHead className="px-5 py-3.5">Position</TableHead>
-              <TableHead className="px-5 py-3.5">Organization role</TableHead>
-              <TableHead className="px-5 py-3.5">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="p-0">
-                  <UsersEmpty />
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((member) => (
-                <MemberTableRow key={member.id} member={member} />
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <ProjectsTable
+        caption="Users"
+        columns={[
+          { key: 'member', header: 'Member' },
+          { key: 'email', header: 'Email' },
+          { key: 'position', header: 'Position' },
+          { key: 'role', header: 'Organization role' },
+          { key: 'status', header: 'Status' },
+        ]}
+      >
+        {rows.length === 0 ? (
+          <ProjectsTableEmpty colSpan={5} title="No users" />
+        ) : (
+          rows.map((member) => {
+            const name = memberName(member)
+            return (
+              <tr key={member.id}>
+                <td>
+                  <div className="flex items-center gap-3">
+                    <MemberAvatar member={member} />
+                    <div className="min-w-0">
+                      <Link
+                        href={memberHref(member.id)}
+                        aria-label={`View user ${name}`}
+                        className="text-fg focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {name}
+                      </Link>
+                      <p className="text-fg-muted text-[11.5px]">
+                        {member.email ?? `@${member.user_id}`}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="text-fg-muted text-[12.5px]">
+                  {member.email ?? '—'}
+                </td>
+                <td className="text-fg-muted text-[12.5px]">
+                  {member.position ?? '—'}
+                </td>
+                <td>
+                  <StatusDot tone="neutral">
+                    {memberRoleLabel(member.role)}
+                  </StatusDot>
+                </td>
+                <td>
+                  <StatusDot
+                    tone={member.status === 'active' ? 'positive' : 'warning'}
+                  >
+                    <span className="capitalize">{member.status}</span>
+                  </StatusDot>
+                </td>
+              </tr>
+            )
+          })
+        )}
+      </ProjectsTable>
     )
   }
 
   return (
-    <ListPane>
-      <ListPaneHeader>Users</ListPaneHeader>
-      <ListPaneBody>
-        {rows.length === 0 ? (
-          <ListPaneEmpty>No users match this view</ListPaneEmpty>
-        ) : (
-          rows.map((member) => (
-            <ListPaneItem
+    <nav aria-label="Users" className="flex min-w-0 flex-col gap-0.5">
+      {rows.length === 0 ? (
+        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+          No users match this view
+        </p>
+      ) : (
+        rows.map((member) => {
+          const selected = member.id === selectedId
+          return (
+            <Link
               key={member.id}
               href={memberHref(member.id)}
-              label={`View user ${memberName(member)}`}
-              selected={member.id === selectedId}
-              leading={<MemberAvatar member={member} />}
-              title={memberName(member)}
-              subtitle={member.position ?? memberRoleLabel(member.role)}
-              trailing={
-                member.status === 'active' ? null : (
-                  <Badge variant="secondary" className="capitalize">
-                    {member.status}
-                  </Badge>
-                )
+              aria-label={`View user ${memberName(member)}`}
+              aria-current={selected ? 'true' : undefined}
+              className={
+                selected
+                  ? 'bg-surface-2 flex items-center gap-3 rounded-[9px] px-2 py-2'
+                  : 'hover:bg-surface-2 focus-visible:outline-info flex items-center gap-3 rounded-[9px] px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2'
               }
-            />
-          ))
-        )}
-      </ListPaneBody>
-    </ListPane>
-  )
-}
-
-function MemberTableRow({ member }: { member: OrgMember }) {
-  const name = memberName(member)
-  return (
-    <TableRow className="transition-colors">
-      <TableCell className="relative px-5 py-4">
-        <Link
-          href={memberHref(member.id)}
-          aria-label={`View user ${name}`}
-          className="focus-visible:ring-ring absolute inset-0 z-10 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-        />
-        <div className="flex items-center gap-3">
-          <MemberAvatar member={member} />
-          <div className="min-w-0">
-            <span className="text-[0.8125rem] font-medium">{name}</span>
-            <p className="text-muted-foreground text-xs">
-              {member.email ?? `@${member.user_id}`}
-            </p>
-          </div>
-        </div>
-      </TableCell>
-      <TableCell className="text-muted-foreground px-5 py-4 text-[0.8125rem]">
-        {member.email ?? '—'}
-      </TableCell>
-      <TableCell className="text-muted-foreground px-5 py-4 text-[0.8125rem]">
-        {member.position ?? '—'}
-      </TableCell>
-      <TableCell className="px-5 py-4">
-        <Badge variant="outline">{memberRoleLabel(member.role)}</Badge>
-      </TableCell>
-      <TableCell className="px-5 py-4">
-        <Badge
-          variant={member.status === 'active' ? 'secondary' : 'warning'}
-          className="capitalize"
-        >
-          {member.status}
-        </Badge>
-      </TableCell>
-    </TableRow>
-  )
-}
-
-function MemberAvatar({ member }: { member: OrgMember }) {
-  return (
-    <Avatar className="size-8 shrink-0">
-      <AvatarImage src={member.avatar ?? undefined} alt="" />
-      <AvatarFallback className="text-xs">
-        {memberInitials(member)}
-      </AvatarFallback>
-    </Avatar>
-  )
-}
-
-function UsersEmpty() {
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Users />
-        </EmptyMedia>
-        <EmptyTitle>No users</EmptyTitle>
-      </EmptyHeader>
-    </Empty>
+            >
+              <MemberAvatar member={member} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="text-fg block truncate text-[12.5px] font-medium">
+                  {memberName(member)}
+                </span>
+                <span className="text-fg-muted block truncate text-[11.5px]">
+                  {member.position ?? memberRoleLabel(member.role)}
+                </span>
+              </span>
+              {member.status === 'active' ? null : (
+                <StatusDot tone="warning">
+                  <span className="capitalize">{member.status}</span>
+                </StatusDot>
+              )}
+            </Link>
+          )
+        })
+      )}
+    </nav>
   )
 }

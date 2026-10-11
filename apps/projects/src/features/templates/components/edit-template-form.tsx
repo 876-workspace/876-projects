@@ -1,14 +1,15 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { templatesClient } from '@/lib/client/templates'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export type EditTemplateTarget = {
   id: string
@@ -16,12 +17,16 @@ export type EditTemplateTarget = {
   description: string | null
 }
 
-export function EditTemplateForm({ template }: { template: EditTemplateTarget }) {
+export function EditTemplateForm({
+  template,
+}: {
+  template: EditTemplateTarget
+}) {
   const router = useRouter()
   const [name, setName] = useState(template.name)
   const [description, setDescription] = useState(template.description ?? '')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,43 +57,46 @@ export function EditTemplateForm({ template }: { template: EditTemplateTarget })
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label="Edit template"
     >
       {error ? (
-        <AppError title="The template could not be saved" error={error} />
+        <ProjectsNotice
+          title="The template could not be saved"
+          description={error.message}
+        />
       ) : null}
 
-      <FormRow label="Name" htmlFor="template-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="template-name" required>
+        <ProjectsInput
           id="template-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="template-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="template-description">
+        <ProjectsTextarea
           id="template-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end gap-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={!name.trim() || pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={!name.trim() || pending}>
           {pending ? 'Saving…' : 'Save'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

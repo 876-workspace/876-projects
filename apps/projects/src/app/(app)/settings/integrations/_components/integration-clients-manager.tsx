@@ -1,12 +1,13 @@
 'use client'
 
 import type { IntegrationClient } from '@876/projects-ui/platform/types'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { integrationClientsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   clients: readonly IntegrationClient[]
@@ -15,7 +16,7 @@ type Props = {
 export function IntegrationClientsManager({ clients }: Props) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const active = clients.filter((client) => client.revokedAt === null)
   if (active.length === 0) return null
@@ -42,26 +43,29 @@ export function IntegrationClientsManager({ clients }: Props) {
       className="flex flex-col gap-2"
     >
       {error ? (
-        <AppError title="Client not revoked" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Client not revoked"
+          description={error.message}
+        />
       ) : null}
       {active.map((client) => (
         <div
           key={client.id}
           data-slot="integration-client-manage-row"
-          className="flex flex-wrap items-center gap-2 rounded-md border px-4 py-2.5"
+          className="border-line flex flex-wrap items-center gap-2 rounded-[14px] border px-4 py-2.5"
         >
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          <span className="text-fg min-w-0 flex-1 truncate text-[12.5px] font-medium">
             {client.name}
           </span>
-          <Button
+          <ProjectsButton
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={pendingId === client.id}
             onClick={() => void revoke(client.id)}
           >
             Revoke
-          </Button>
+          </ProjectsButton>
         </div>
       ))}
     </section>

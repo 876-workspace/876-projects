@@ -1,15 +1,24 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { AppError } from '@876/ui/app-error'
-import { TemplateSummary } from '@876/projects-ui/templates/template-summary'
+import Link from 'next/link'
+import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
+import { MoreHorizontalIcon } from '@876/ui/icons'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { FROM_TEMPLATE_PATH } from '../template-preview-query'
 import { TemplatePreviewData } from './template-preview-data'
+import { ProjectsTemplateSummary } from './template-summary'
 import { TemplateStartForm } from './template-start-form'
 import { TemplateVersionTable } from './template-version-table'
 import { formatDateInput, parseDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import {
+  ProjectsMenuContent,
+  ProjectsMenuItem,
+} from '@/design-system/primitives/projects-menu'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export async function TemplateDetailData({
   orgId,
@@ -28,15 +37,11 @@ export async function TemplateDetailData({
   if (templateResult.error?.code === 'projects/template-not-found') notFound()
   if (templateResult.error || !templateResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The template could not be loaded"
-        error={
-          templateResult.error ?? {
-            code: 'projects/template-unavailable',
-            message: 'The template could not be loaded.',
-          }
+        description={
+          templateResult.error?.message ?? 'The template could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -45,32 +50,50 @@ export async function TemplateDetailData({
   const startDate = parseDateInput(start ?? '') ?? todaySeconds()
 
   return (
-    <div className="space-y-5">
-      <ResourceToolbar
-        title={template.name}
-        primaryLabel="Use"
-        primaryVariant="info"
-        primaryHref={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
-        dropdownActions={[{ label: 'Edit', href: `${basePath}/edit` }]}
-        refresh
-      />
+    <div className="flex flex-col gap-5">
+      <DropdownMenu>
+        <ProjectsPageHeader
+          title={template.name}
+          actions={
+            <>
+              <ProjectsButton
+                href={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
+              >
+                Use
+              </ProjectsButton>
+              <DropdownMenuTrigger
+                aria-label="More actions"
+                title="More actions"
+                className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+              </DropdownMenuTrigger>
+            </>
+          }
+        />
+        <ProjectsMenuContent align="end">
+          <ProjectsMenuItem render={<Link href={`${basePath}/edit`} />}>
+            Edit
+          </ProjectsMenuItem>
+        </ProjectsMenuContent>
+      </DropdownMenu>
 
       {versionsResult.error ? (
-        <AppError
+        <ProjectsNotice
           title="The versions could not be loaded"
-          error={versionsResult.error}
-          variant="banner"
+          description={versionsResult.error.message}
         />
       ) : null}
 
-      <TemplateSummary template={template} />
+      <ProjectsTemplateSummary template={template} />
       <TemplateVersionTable versions={versionsResult.data?.data ?? []} />
 
-      <TemplateStartForm basePath={basePath} startDate={formatDateInput(startDate)} />
+      <TemplateStartForm
+        basePath={basePath}
+        startDate={formatDateInput(startDate)}
+      />
 
-      <Suspense
-        fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}
-      >
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <TemplatePreviewData
           orgId={orgId}
           templateId={template.id}

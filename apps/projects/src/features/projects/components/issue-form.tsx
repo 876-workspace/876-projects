@@ -11,7 +11,7 @@ import type {
   WorkItemType,
   WorkflowState,
 } from '@876/projects/contracts'
-import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
+import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
 import { useRouter } from 'next/navigation'
@@ -596,7 +596,7 @@ function IssueForm({
             ))}
           </ProjectsNativeSelect>
         </ProjectsFormRow>
-        <LayoutRenderer
+        <ProjectsLayoutRenderer
           layout={layout}
           fields={layoutDescriptors}
           values={layoutSeed}

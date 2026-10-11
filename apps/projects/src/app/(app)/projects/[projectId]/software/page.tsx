@@ -1,13 +1,16 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { AppError } from '@876/ui/app-error'
-import { Badge } from '@876/ui/badge'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../_components/project-tabs'
 
 export const metadata = { title: 'Software' }
@@ -17,58 +20,48 @@ type Props = {
   searchParams: Promise<{ q?: string; kind?: string; starting_after?: string }>
 }
 
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
 export default async function SoftwarePage({ params, searchParams }: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/projects" label="Projects" className="mb-4" />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <header className="mb-6">
-        <h1 className="876-page-title">Software</h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Explore the durable features, services, workflows and models behind
-          this project. Pages grow as work touches each area.
-        </p>
-      </header>
-      <Suspense
-        fallback={
-          <div
-            className="bg-muted mb-6 h-28 animate-pulse rounded-md"
-            aria-label="Loading software overview"
-          />
-        }
-      >
+      <ProjectsPageHeader
+        title="Software"
+        description="Durable features, services, workflows and models behind this project. Pages grow as work touches each area."
+      />
+      <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
       </Suspense>
       <form
         action={`/projects/${encodeURIComponent(projectId)}/software`}
-        className="mb-5 flex max-w-xl gap-2"
+        className="flex max-w-xl gap-2"
         role="search"
       >
         <label className="sr-only" htmlFor="software-search">
           Search software
         </label>
-        <input
+        <ProjectsInput
           id="software-search"
           name="q"
           type="search"
           placeholder="Search features and systems"
-          className="bg-background flex-1 rounded-md border px-3 py-2 text-sm"
+          className="flex-1"
         />
-        <button type="submit" className="rounded-md border px-3 py-2 text-sm">
+        <ProjectsButton type="submit" variant="secondary">
           Search
-        </button>
+        </ProjectsButton>
       </form>
-      <Suspense
-        fallback={
-          <div
-            className="bg-muted h-64 animate-pulse rounded-md"
-            aria-label="Loading software map"
-          />
-        }
-      >
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <SoftwareList
           orgId={orgId}
           projectId={projectId}
@@ -89,26 +82,27 @@ async function SoftwareOverview({
   const result = await projects.software.overview(orgId, projectId)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Software overview could not be loaded"
-        error={result.error}
-        variant="banner"
-        showCode
+        description={result.error.message}
       />
     )
   const overview = result.data
   const base = `/projects/${encodeURIComponent(projectId)}/software`
   return (
-    <div className="mb-7 grid gap-6 border-y py-5 md:grid-cols-[2fr_1fr]">
+    <div className="border-line grid gap-6 border-y py-5 md:grid-cols-[2fr_1fr]">
       <section aria-labelledby="software-about">
-        <h2 id="software-about" className="mb-2 font-semibold">
+        <h2
+          id="software-about"
+          className="text-fg mb-2 text-[13.5px] font-medium"
+        >
           {overview.project.name}
         </h2>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           {overview.project.description ||
             'An application overview has not been written yet.'}
         </p>
-        <p className="mt-3 text-sm">
+        <p className="text-fg mt-3 text-[12.5px]">
           {overview.totalEntities} documented concepts
         </p>
         {overview.areas.length ? (
@@ -117,7 +111,7 @@ async function SoftwareOverview({
               <Link
                 key={area.id}
                 href={`${base}/${encodeURIComponent(area.key)}`}
-                className="rounded-md border px-2 py-1 text-sm hover:underline"
+                className="border-line focus-visible:outline-info rounded-md border px-2 py-1 text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {area.name}
               </Link>
@@ -126,10 +120,13 @@ async function SoftwareOverview({
         ) : null}
       </section>
       <section aria-labelledby="software-attention">
-        <h2 id="software-attention" className="mb-2 font-semibold">
+        <h2
+          id="software-attention"
+          className="text-fg mb-2 text-[13.5px] font-medium"
+        >
           Needs attention
         </h2>
-        <ul className="space-y-1 text-sm">
+        <ul className="text-fg flex flex-col gap-1 text-[12.5px]">
           <li>
             {overview.needsAttention.staleBindings} source references may be
             stale
@@ -145,13 +142,15 @@ async function SoftwareOverview({
         </ul>
         {overview.recent.length ? (
           <>
-            <h3 className="mt-4 text-sm font-medium">Recently changed</h3>
-            <ul className="mt-1 space-y-1 text-sm">
+            <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+              Recently changed
+            </h3>
+            <ul className="mt-1 flex flex-col gap-1 text-[12.5px]">
               {overview.recent.slice(0, 3).map((entity) => (
                 <li key={entity.id}>
                   <Link
                     href={`${base}/${encodeURIComponent(entity.key)}`}
-                    className="underline"
+                    className={linkClass}
                   >
                     {entity.name}
                   </Link>
@@ -183,28 +182,26 @@ async function SoftwareList({
   })
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Software map could not be loaded"
-        error={result.error}
-        variant="banner"
-        showCode
+        description={result.error.message}
       />
     )
   const entities = result.data.data
   const base = `/projects/${encodeURIComponent(projectId)}/software`
   return (
     <section aria-label="Software map">
-      <p className="text-muted-foreground mb-3 text-sm">
+      <p className="text-fg-muted mb-3 text-[12.5px]">
         {entities.length} {entities.length === 1 ? 'concept' : 'concepts'} on
         this page
       </p>
       {entities.length === 0 ? (
-        <p className="text-muted-foreground py-12 text-sm">
+        <p className="text-fg-muted py-12 text-[12.5px]">
           No software concepts found. Agents add them gradually as work touches
           each area.
         </p>
       ) : null}
-      <ul className="divide-y border-y">
+      <ul className="border-line divide-line divide-y border-y">
         {entities.map((entity) => (
           <li
             key={entity.id}
@@ -213,18 +210,18 @@ async function SoftwareList({
             <div>
               <Link
                 href={`${base}/${encodeURIComponent(entity.key)}`}
-                className="font-medium hover:underline"
+                className={`${linkClass} text-fg font-medium no-underline hover:underline`}
               >
                 {entity.name}
               </Link>
-              <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
+              <p className="text-fg-muted mt-1 max-w-2xl text-[12.5px]">
                 {entity.summary ?? 'An explanation has not been added yet.'}
               </p>
             </div>
             <div className="flex gap-2">
-              <Badge variant="outline">{entity.kind}</Badge>
+              <StatusDot tone="neutral">{entity.kind}</StatusDot>
               {entity.reviewState === 'proposed' ? (
-                <Badge variant="outline">Proposed</Badge>
+                <StatusDot tone="warning">Proposed</StatusDot>
               ) : null}
             </div>
           </li>
@@ -232,7 +229,7 @@ async function SoftwareList({
       </ul>
       {result.data.has_more && entities.length ? (
         <Link
-          className="mt-4 inline-block text-sm underline"
+          className={`${linkClass} mt-4 inline-block text-[12.5px]`}
           href={`${base}?${new URLSearchParams({ ...(query.q ? { q: query.q } : {}), ...(query.kind ? { kind: query.kind } : {}), starting_after: entities.at(-1)!.id })}`}
         >
           Next page

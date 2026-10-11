@@ -32,12 +32,12 @@ export function ActivityTimeline({
   )
   if (!events.length)
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-fg-muted text-[12.5px]">
         No delivery activity recorded.
       </p>
     )
   return (
-    <ol className="space-y-4">
+    <ol className="flex flex-col gap-4">
       {events.map((event) => {
         const worker = event.actorExecutionId
           ? workers.get(event.actorExecutionId)
@@ -62,17 +62,22 @@ export function ActivityTimeline({
           typeof event.metadata?.toStatus === 'string'
             ? event.metadata.toStatus
             : null
+        const linkClass =
+          'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
         return (
-          <li key={event.id} className="border-border border-l-2 pl-3 text-sm">
+          <li
+            key={event.id}
+            className="border-line border-l-2 pl-3 text-[12.5px]"
+          >
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               <Link
                 href={subjectHref(event)}
-                className="capitalize underline underline-offset-4"
+                className={`${linkClass} capitalize`}
               >
                 {description}
               </Link>
               <time
-                className="text-muted-foreground"
+                className="text-fg-muted"
                 dateTime={new Date(event.occurredAt * 1000).toISOString()}
               >
                 {new Date(event.occurredAt * 1000).toLocaleString('en-US', {
@@ -81,11 +86,11 @@ export function ActivityTimeline({
                 UTC
               </time>
             </div>
-            <p className="text-muted-foreground mt-1">
+            <p className="text-fg-muted mt-1">
               {event.actorExecutionId ? (
                 <Link
                   href={`/delivery/executions/${event.actorExecutionId}`}
-                  className="underline underline-offset-4"
+                  className={linkClass}
                 >
                   {actor}
                 </Link>

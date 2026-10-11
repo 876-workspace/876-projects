@@ -1,8 +1,7 @@
-import { WorkloadTable } from '@876/projects-ui/reports/workload-table'
-import { AppError } from '@876/ui/app-error'
-
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { WorkloadTable } from './workload-table'
 
 export async function WorkloadReportData({
   orgId,
@@ -18,15 +17,11 @@ export async function WorkloadReportData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The workload report could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/report-unavailable',
-            message: 'The workload report could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The workload report could not be loaded.'
         }
-        variant="banner"
       />
     )
 

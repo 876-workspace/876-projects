@@ -6,11 +6,12 @@ import type {
   CustomRecord,
   Layout,
 } from '@876/projects/contracts'
-import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
+import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -42,12 +43,16 @@ export function RecordEditForm({
   const router = useRouter()
   const [statusKey, setStatusKey] = useState(record.statusKey)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   const descriptors = toLayoutFieldDescriptors(fields)
   const effectiveLayout =
-    layout ?? fallbackRecordLayout(moduleKey, descriptors.map((field) => field.fieldKey))
+    layout ??
+    fallbackRecordLayout(
+      moduleKey,
+      descriptors.map((field) => field.fieldKey)
+    )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -57,7 +62,11 @@ export function RecordEditForm({
     for (const field of descriptors) {
       const all = data.getAll(field.fieldKey).map(String)
       values[field.fieldKey] =
-        all.length === 0 ? null : field.control.kind === 'multi-select' ? all : (all[0] ?? null)
+        all.length === 0
+          ? null
+          : field.control.kind === 'multi-select'
+            ? all
+            : (all[0] ?? null)
     }
     const { title, fields: fieldInputs } = toRecordFieldInputs(values)
     if (title.trim() === '') {
@@ -105,35 +114,57 @@ export function RecordEditForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-6">
-      {error ? <AppError title="Record not updated" error={error} variant="banner" /> : null}
-      {saved ? <p className="text-sm text-emerald-600">Record saved.</p> : null}
+    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
+      {error ? (
+        <ProjectsNotice
+          title="Record not updated"
+          description={error.message}
+        />
+      ) : null}
+      {saved ? (
+        <p role="status" className="text-good text-[12.5px] font-medium">
+          Record saved.
+        </p>
+      ) : null}
       <div className="max-w-2xl">
-        <FormRow label="Status" htmlFor="record-status">
-          <NativeSelect
+        <ProjectsFormRow label="Status" htmlFor="record-status">
+          <ProjectsNativeSelect
             id="record-status"
             value={statusKey}
             onChange={(event) => setStatusKey(event.target.value)}
           >
             {statuses.map((status) => (
-              <NativeSelectOption key={status.key} value={status.key}>
+              <option key={status.key} value={status.key}>
                 {status.label}
-              </NativeSelectOption>
+              </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       </div>
-      <LayoutRenderer layout={effectiveLayout} fields={descriptors} values={recordInitialValues(record)} />
+      <ProjectsLayoutRenderer
+        layout={effectiveLayout}
+        fields={descriptors}
+        values={recordInitialValues(record)}
+      />
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save record'}
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => router.push(cancelHref)}>
+        </ProjectsButton>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.push(cancelHref)}
+        >
           Cancel
-        </Button>
-        <Button type="button" variant="ghost" onClick={onDelete} disabled={pending}>
+        </ProjectsButton>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={onDelete}
+          disabled={pending}
+        >
           Delete
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

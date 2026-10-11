@@ -1,7 +1,4 @@
 import Link from 'next/link'
-import { Input } from '@876/ui/input'
-import { Button } from '@876/ui/button'
-import { AppError } from '@876/ui/app-error'
 import { projects } from '@/lib/clients/projects'
 import {
   EXECUTION_REPORT_KINDS,
@@ -13,6 +10,10 @@ import {
   DELIVERY_MODELS,
   DELIVERY_HARNESSES,
 } from '@876/projects/delivery-catalog'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function ReportLibraryFilters({
   orgId,
@@ -43,9 +44,11 @@ export async function ReportLibraryFilters({
         { key: 'from', label: 'Submitted from (UTC)', type: 'date' },
         { key: 'to', label: 'Submitted through (UTC)', type: 'date' },
       ].map((field) => (
-        <label key={field.key} className="space-y-1 text-sm">
-          {field.label}
-          <Input
+        <label key={field.key} className="flex flex-col gap-1">
+          <span className="text-fg-muted text-[11.5px] font-medium">
+            {field.label}
+          </span>
+          <ProjectsInput
             name={field.key}
             type={field.type}
             maxLength={field.max}
@@ -58,12 +61,12 @@ export async function ReportLibraryFilters({
           />
         </label>
       ))}
-      <label className="space-y-1 text-sm">
-        Project
-        <select
+      <label className="flex flex-col gap-1">
+        <span className="text-fg-muted text-[11.5px] font-medium">Project</span>
+        <ProjectsNativeSelect
           name="projectId"
           defaultValue={value('projectId')}
-          className="border-input bg-background block h-9 w-full rounded-md border px-3 text-sm"
+          className="w-full"
         >
           <option value="">All projects</option>
           {value('projectId') &&
@@ -77,13 +80,12 @@ export async function ReportLibraryFilters({
               {project.name}
             </option>
           ))}
-        </select>
+        </ProjectsNativeSelect>
       </label>
       {projectOptions.error ? (
-        <AppError
+        <ProjectsNotice
           title="Project choices unavailable"
-          error={projectOptions.error}
-          variant="banner"
+          description={projectOptions.error.message}
         />
       ) : null}
       <datalist id="modelKey">
@@ -110,12 +112,14 @@ export async function ReportLibraryFilters({
         },
         { key: 'outcome', label: 'Outcome', options: REPORT_OUTCOMES },
       ].map((field) => (
-        <label key={field.key} className="space-y-1 text-sm">
-          {field.label}
-          <select
+        <label key={field.key} className="flex flex-col gap-1">
+          <span className="text-fg-muted text-[11.5px] font-medium">
+            {field.label}
+          </span>
+          <ProjectsNativeSelect
             name={field.key}
             defaultValue={value(field.key)}
-            className="border-input bg-background block h-9 w-full rounded-md border px-3 text-sm"
+            className="w-full"
           >
             <option value="">All</option>
             {field.options.map((option) => (
@@ -123,12 +127,15 @@ export async function ReportLibraryFilters({
                 {option}
               </option>
             ))}
-          </select>
+          </ProjectsNativeSelect>
         </label>
       ))}
       <div className="flex items-end gap-4">
-        <Button type="submit">Apply filters</Button>
-        <Link className="text-sm underline" href="/reports/delivery">
+        <ProjectsButton type="submit">Apply filters</ProjectsButton>
+        <Link
+          className="focus-visible:outline-info rounded-sm pb-2 text-[12.5px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          href="/reports/delivery"
+        >
           Clear
         </Link>
       </div>

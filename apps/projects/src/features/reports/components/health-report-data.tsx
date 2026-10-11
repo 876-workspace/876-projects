@@ -1,7 +1,6 @@
-import { ProjectHealthTable } from '@876/projects-ui/reports/project-health-table'
-import { AppError } from '@876/ui/app-error'
-
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectHealthTable } from './project-health-table'
 
 export async function HealthReportData({
   orgId,
@@ -14,15 +13,11 @@ export async function HealthReportData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The health report could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/report-unavailable',
-            message: 'The health report could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The health report could not be loaded.'
         }
-        variant="banner"
       />
     )
 

@@ -167,11 +167,32 @@ describe('MobileNav footer', () => {
     render(
       <MobileNav
         {...baseProps}
+        orgs={[
+          { id: 'org_1', name: 'Acme', slug: 'acme' },
+          { id: 'org_2', name: 'Globex', slug: 'globex' },
+        ]}
         uiFeatures={{ ...allFeatures, orgSwitcher: true }}
       />
     )
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
 
     expect(await screen.findByText('Acme')).toBeInTheDocument()
+  })
+
+  it('hides the organization switcher with a single organization', async () => {
+    const user = userEvent.setup()
+    render(
+      <MobileNav
+        {...baseProps}
+        orgs={[{ id: 'org_1', name: 'Acme', slug: 'acme' }]}
+        uiFeatures={{ ...allFeatures, orgSwitcher: true }}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }))
+    await screen.findByRole('navigation', { name: 'Projects navigation' })
+
+    expect(
+      screen.queryByRole('button', { name: /organization:/i })
+    ).not.toBeInTheDocument()
   })
 })

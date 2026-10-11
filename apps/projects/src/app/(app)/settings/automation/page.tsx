@@ -1,13 +1,11 @@
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
-import Link from 'next/link'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { AutomationRulesManager } from './_components/automation-rules-manager'
 
@@ -19,29 +17,21 @@ export default async function AutomationPage() {
   const result = await projects.automationRules.list(orgId)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">Automation rules</h1>
-        <Link
-          href="/settings/automation/new"
-          className={buttonVariants({ variant: 'default', size: 'sm' })}
-        >
-          New rule
-        </Link>
-      </div>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Rules react to work events — created, updated, state changed — and run
-        actions such as assigning, labeling, reminding, or notifying.
-      </p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Automation rules"
+        description="Rules react to work events — created, updated, state changed — and run actions such as assigning, labeling, reminding, or notifying."
+        actions={
+          <ProjectsButton href="/settings/automation/new">
+            New rule
+          </ProjectsButton>
+        }
+      />
       {result.error ? (
-        <div className="mb-4">
-          <AppError
-            title="Automation rules could not be loaded"
-            error={result.error}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Automation rules could not be loaded"
+          description={result.error.message}
+        />
       ) : null}
       <AutomationRulesManager
         initial={result.data?.data ?? []}

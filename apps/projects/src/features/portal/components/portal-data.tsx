@@ -1,5 +1,6 @@
-import { AppError } from '@876/ui/app-error'
 import Link from 'next/link'
+
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { getPortalClient } from '@/lib/clients/portal'
 
@@ -11,13 +12,7 @@ function portalBase(projectId: string): string {
 }
 
 function fail(title: string, message: string) {
-  return (
-    <AppError
-      title={title}
-      error={{ code: 'portal/unavailable', message }}
-      variant="banner"
-    />
-  )
+  return <ProjectsNotice title={title} description={message} />
 }
 
 export async function PortalOverviewData({

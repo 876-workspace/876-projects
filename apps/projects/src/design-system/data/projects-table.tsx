@@ -10,10 +10,12 @@ export function ProjectsTable({
   columns,
   children,
   caption,
+  footer,
 }: {
   columns: ReadonlyArray<{ key: string; header: string; className?: string }>
   children: ReactNode
   caption?: string
+  footer?: ReactNode
 }) {
   return (
     <table className="projects-table">
@@ -28,6 +30,7 @@ export function ProjectsTable({
         </tr>
       </thead>
       <tbody>{children}</tbody>
+      {footer ? <tfoot>{footer}</tfoot> : null}
     </table>
   )
 }

@@ -20,8 +20,8 @@ function CatalogSection({
   children: ReactNode
 }) {
   return (
-    <section className="space-y-2">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <section className="flex flex-col gap-2">
+      <h2 className="text-fg text-[15px] font-medium">{title}</h2>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>
     </section>
   )
@@ -37,12 +37,12 @@ function CatalogItem({
   detail: string | null
 }) {
   return (
-    <li className="876-card flex items-center gap-3 px-3 py-2">
+    <li className="border-line bg-surface flex items-center gap-3 rounded-[14px] border px-3 py-2">
       <AiMark iconKey={iconKey} name={name} className="size-5" />
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="text-fg truncate text-[12.5px] font-medium">{name}</p>
         {detail ? (
-          <p className="text-muted-foreground truncate text-xs">{detail}</p>
+          <p className="text-fg-muted truncate text-[11.5px]">{detail}</p>
         ) : null}
       </div>
     </li>
@@ -52,7 +52,7 @@ function CatalogItem({
 /** The built-in provider, harness, and model catalog agents report against. */
 export function DeliveryCatalog() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <CatalogSection title="Providers">
         {DELIVERY_PROVIDERS.map((provider) => (
           <CatalogItem

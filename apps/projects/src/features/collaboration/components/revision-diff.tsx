@@ -32,49 +32,39 @@ function BlockDiffView({ before, after }: { before: RichDoc; after: RichDoc }) {
     diff.moved.length +
     diff.changed.length
   if (total === 0)
-    return <p className="text-muted-foreground text-sm">No block changes.</p>
+    return <p className="text-fg-muted text-[12.5px]">No block changes.</p>
   return (
-    <div className="space-y-2 text-sm">
-      <p className="text-muted-foreground text-xs">
+    <div className="flex flex-col gap-2 text-[12.5px]">
+      <p className="text-fg-muted text-[11.5px]">
         {diff.added.length} added · {diff.removed.length} removed ·{' '}
         {diff.moved.length} moved · {diff.changed.length} changed
       </p>
-      <ul className="space-y-1">
+      <ul className="flex flex-col gap-1">
         {diff.added.map((entry) => (
           <li
             key={`added-${entry.id}`}
-            className="rounded bg-green-500/10 px-2 py-1"
+            className="bg-good-soft rounded px-2 py-1"
           >
-            <span className="font-medium text-green-700 dark:text-green-400">
-              + {entry.block.type}
-            </span>{' '}
-            <span className="text-muted-foreground">
-              {blockPreview(entry.block)}
-            </span>
+            <span className="text-good font-medium">+ {entry.block.type}</span>{' '}
+            <span className="text-fg-muted">{blockPreview(entry.block)}</span>
           </li>
         ))}
         {diff.removed.map((entry) => (
           <li
             key={`removed-${entry.id}`}
-            className="rounded bg-red-500/10 px-2 py-1"
+            className="bg-bad-soft rounded px-2 py-1"
           >
-            <span className="font-medium text-red-700 dark:text-red-400">
-              − {entry.block.type}
-            </span>{' '}
-            <span className="text-muted-foreground">
-              {blockPreview(entry.block)}
-            </span>
+            <span className="text-bad font-medium">− {entry.block.type}</span>{' '}
+            <span className="text-fg-muted">{blockPreview(entry.block)}</span>
           </li>
         ))}
         {diff.moved.map((entry) => (
           <li
             key={`moved-${entry.id}`}
-            className="rounded bg-blue-500/10 px-2 py-1"
+            className="bg-info-soft rounded px-2 py-1"
           >
-            <span className="font-medium text-blue-700 dark:text-blue-400">
-              → moved
-            </span>{' '}
-            <span className="text-muted-foreground">
+            <span className="text-info font-medium">→ moved</span>{' '}
+            <span className="text-fg-muted">
               {entry.id} · position {entry.from + 1} → {entry.to + 1}
             </span>
           </li>
@@ -82,14 +72,10 @@ function BlockDiffView({ before, after }: { before: RichDoc; after: RichDoc }) {
         {diff.changed.map((entry) => (
           <li
             key={`changed-${entry.id}`}
-            className="rounded bg-amber-500/10 px-2 py-1"
+            className="bg-warn-soft rounded px-2 py-1"
           >
-            <span className="font-medium text-amber-700 dark:text-amber-400">
-              ~ {entry.after.type}
-            </span>{' '}
-            <span className="text-muted-foreground">
-              {blockPreview(entry.after)}
-            </span>
+            <span className="text-warn font-medium">~ {entry.after.type}</span>{' '}
+            <span className="text-fg-muted">{blockPreview(entry.after)}</span>
           </li>
         ))}
       </ul>
@@ -108,27 +94,25 @@ function LineDiffView({
 }) {
   const diff = diffMarkdownLines(beforeBody, afterBody)
   if (diff.added === 0 && diff.removed === 0)
-    return <p className="text-muted-foreground text-sm">No text changes.</p>
+    return <p className="text-fg-muted text-[12.5px]">No text changes.</p>
   return (
-    <div className="space-y-1 text-sm">
-      {notice ? (
-        <p className="text-muted-foreground text-xs">{notice}</p>
-      ) : null}
+    <div className="flex flex-col gap-1 text-[12.5px]">
+      {notice ? <p className="text-fg-muted text-[11.5px]">{notice}</p> : null}
       {diff.truncated ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-fg-muted text-[11.5px]">
           Bodies are too large for a line diff; showing a whole-body comparison.
         </p>
       ) : null}
-      <div className="max-h-96 overflow-y-auto rounded border font-mono text-xs">
+      <div className="border-line max-h-96 overflow-y-auto rounded border font-mono text-[11.5px]">
         {diff.ops.map((op, index) => (
           <p
             key={`${op.op}-${index}`}
             className={
               op.op === 'added'
-                ? 'bg-green-500/10 px-2 py-0.5 whitespace-pre-wrap text-green-800 dark:text-green-300'
+                ? 'bg-good-soft text-good px-2 py-0.5 whitespace-pre-wrap'
                 : op.op === 'removed'
-                  ? 'bg-red-500/10 px-2 py-0.5 whitespace-pre-wrap text-red-800 dark:text-red-300'
-                  : 'text-muted-foreground px-2 py-0.5 whitespace-pre-wrap'
+                  ? 'bg-bad-soft text-bad px-2 py-0.5 whitespace-pre-wrap'
+                  : 'text-fg-muted px-2 py-0.5 whitespace-pre-wrap'
             }
           >
             {op.op === 'added' ? '+ ' : op.op === 'removed' ? '− ' : '  '}

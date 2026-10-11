@@ -25,71 +25,71 @@ Status marks: `[x]` redesigned · `[ ]` pending · `[-]` intentionally unchanged
 
 ### Phase 3 — planning/work
 
-- [ ] `(app)/board/page.tsx`
-- [ ] `(app)/my-work/page.tsx`
-- [ ] `(app)/inbox/page.tsx`
-- [ ] `(app)/activity/page.tsx`
-- [ ] `(app)/notifications/page.tsx`
-- [ ] `(app)/labels/page.tsx` + `(app)/labels/new/page.tsx`
-- [ ] `(app)/phases/page.tsx` + `(app)/phases/[phaseId]/page.tsx`
-- [ ] `(app)/phases/new/page.tsx` + `(app)/phases/[phaseId]/edit/page.tsx`
-- [ ] `(app)/phases/[phaseId]/clone/page.tsx`
-- [ ] `(app)/cycles/page.tsx` + `(app)/cycles/[cycleId]/page.tsx`
-- [ ] `(app)/cycles/new/page.tsx` + `(app)/cycles/[cycleId]/edit/page.tsx`
-- [ ] `(app)/calendar/page.tsx`
-- [ ] `(app)/calendar/events/page.tsx` variants (`new`, `[eventId]`, `[eventId]/edit`)
+- [x] `(app)/board/page.tsx`
+- [x] `(app)/my-work/page.tsx`
+- [x] `(app)/inbox/page.tsx`
+- [x] `(app)/activity/page.tsx`
+- [x] `(app)/notifications/page.tsx`
+- [x] `(app)/labels/page.tsx` + `(app)/labels/new/page.tsx`
+- [x] `(app)/phases/page.tsx` + `(app)/phases/[phaseId]/page.tsx`
+- [x] `(app)/phases/new/page.tsx` + `(app)/phases/[phaseId]/edit/page.tsx`
+- [x] `(app)/phases/[phaseId]/clone/page.tsx`
+- [x] `(app)/cycles/page.tsx` + `(app)/cycles/[cycleId]/page.tsx`
+- [x] `(app)/cycles/new/page.tsx` + `(app)/cycles/[cycleId]/edit/page.tsx`
+- [x] `(app)/calendar/page.tsx`
+- [x] `(app)/calendar/events/page.tsx` variants (`new`, `[eventId]`, `[eventId]/edit`)
 
 ### Phase 4 — delivery
 
-- [ ] `(app)/delivery/page.tsx`
-- [ ] `(app)/delivery/runs/[runId]/page.tsx`
-- [ ] `(app)/delivery/executions/[executionId]/page.tsx`
+- [x] `(app)/delivery/page.tsx`
+- [x] `(app)/delivery/runs/[runId]/page.tsx`
+- [x] `(app)/delivery/executions/[executionId]/page.tsx`
 
 ### Phase 5 — analytics/time
 
-- [ ] `(app)/reports/page.tsx` + `(app)/reports/work/page.tsx`
-- [ ] `(app)/reports/workload/page.tsx` + `(app)/reports/time/page.tsx`
-- [ ] `(app)/reports/ai-delivery/page.tsx` + `(app)/reports/delivery/page.tsx`
-- [ ] `(app)/reports/delivery/[reportId]/page.tsx`
-- [ ] `(app)/reports/budget-variance/page.tsx`
-- [ ] `(app)/time/page.tsx` + `(app)/time/approvals/page.tsx`
+- [x] `(app)/reports/page.tsx` + `(app)/reports/work/page.tsx`
+- [x] `(app)/reports/workload/page.tsx` + `(app)/reports/time/page.tsx`
+- [x] `(app)/reports/ai-delivery/page.tsx` + `(app)/reports/delivery/page.tsx`
+- [x] `(app)/reports/delivery/[reportId]/page.tsx`
+- [x] `(app)/reports/budget-variance/page.tsx`
+- [x] `(app)/time/page.tsx` + `(app)/time/approvals/page.tsx`
 
 ### Phase 6 — project subsystems
 
-- [ ] `(app)/projects/[projectId]/activity/page.tsx`
-- [ ] `(app)/projects/[projectId]/clients/page.tsx`
-- [ ] `(app)/projects/[projectId]/discussions/page.tsx`
-- [ ] `(app)/projects/[projectId]/discussions/[discussionId]/page.tsx`
-- [ ] `(app)/projects/[projectId]/finance/page.tsx` + budgets/rates/billing editors
-- [ ] `(app)/projects/[projectId]/gantt/page.tsx`
-- [ ] `(app)/projects/[projectId]/plans/*` (list, new, `[planRef]`, edit, work)
-- [ ] `(app)/projects/[projectId]/software/*` (hub, `[entityRef]`, change-tours)
-- [ ] `(app)/projects/[projectId]/time/page.tsx`
-- [ ] `(app)/projects/[projectId]/wiki/*` (hub, new, `[pageRef]`, edit)
-- [ ] `(app)/projects/[projectId]/m/[moduleKey]/page.tsx`
-- [ ] `(app)/projects/[projectId]/clone/page.tsx`
-- [ ] `(app)/projects/[projectId]/save-as-template/page.tsx`
-- [ ] `(app)/projects/new/page.tsx` + `(app)/projects/new/from-template/page.tsx`
+- [x] `(app)/projects/[projectId]/activity/page.tsx`
+- [x] `(app)/projects/[projectId]/clients/page.tsx`
+- [x] `(app)/projects/[projectId]/discussions/page.tsx`
+- [x] `(app)/projects/[projectId]/discussions/[discussionId]/page.tsx`
+- [x] `(app)/projects/[projectId]/finance/page.tsx` + budgets/rates/billing editors
+- [x] `(app)/projects/[projectId]/gantt/page.tsx`
+- [x] `(app)/projects/[projectId]/plans/*` (list, new, `[planRef]`, edit, work)
+- [x] `(app)/projects/[projectId]/software/*` (hub, `[entityRef]`, change-tours)
+- [x] `(app)/projects/[projectId]/time/page.tsx`
+- [x] `(app)/projects/[projectId]/wiki/*` (hub, new, `[pageRef]`, edit)
+- [x] `(app)/projects/[projectId]/m/[moduleKey]/page.tsx`
+- [x] `(app)/projects/[projectId]/clone/page.tsx`
+- [x] `(app)/projects/[projectId]/save-as-template/page.tsx`
+- [x] `(app)/projects/new/page.tsx` + `(app)/projects/new/from-template/page.tsx`
 
 ### Phase 7 — settings/admin
 
-- [ ] `(app)/settings/page.tsx` (hub → settings workspace shell)
-- [ ] `(app)/settings/automation/*`, `(app)/settings/workflows/*`
-- [ ] `(app)/settings/workflow-states/page.tsx`
-- [ ] `(app)/settings/work-item-types/page.tsx`
-- [ ] `(app)/settings/capacity/*`, `(app)/settings/dashboard/page.tsx`
-- [ ] `(app)/settings/custom-fields/page.tsx`
-- [ ] `(app)/settings/custom-modules/*`
-- [ ] `(app)/settings/delivery/page.tsx`, `(app)/settings/health/page.tsx`
-- [ ] `(app)/settings/github/page.tsx`, `(app)/settings/integrations/*`
-- [ ] `(app)/settings/imports/*`, `(app)/settings/webhooks/*`
-- [ ] `(app)/settings/layouts/*`, `(app)/settings/milestones/page.tsx`
-- [ ] `(app)/settings/phase-fields/page.tsx`
-- [ ] `(app)/settings/project-fields/page.tsx`
-- [ ] `(app)/settings/templates/*`
-- [ ] `(app)/settings/users/*`
-- [ ] `(app)/m/[moduleKey]/*` (custom module host routes)
-- [ ] `(app)/task-lists/*`
+- [x] `(app)/settings/page.tsx` (hub → settings workspace shell)
+- [x] `(app)/settings/automation/*`, `(app)/settings/workflows/*`
+- [x] `(app)/settings/workflow-states/page.tsx`
+- [x] `(app)/settings/work-item-types/page.tsx`
+- [x] `(app)/settings/capacity/*`, `(app)/settings/dashboard/page.tsx`
+- [x] `(app)/settings/custom-fields/page.tsx`
+- [x] `(app)/settings/custom-modules/*`
+- [x] `(app)/settings/delivery/page.tsx`, `(app)/settings/health/page.tsx`
+- [x] `(app)/settings/github/page.tsx`, `(app)/settings/integrations/*`
+- [x] `(app)/settings/imports/*`, `(app)/settings/webhooks/*`
+- [x] `(app)/settings/layouts/*`, `(app)/settings/milestones/page.tsx`
+- [x] `(app)/settings/phase-fields/page.tsx`
+- [x] `(app)/settings/project-fields/page.tsx`
+- [x] `(app)/settings/templates/*`
+- [x] `(app)/settings/users/*`
+- [x] `(app)/m/[moduleKey]/*` (custom module host routes)
+- [x] `(app)/task-lists/*`
 
 ### Infrastructure / intentionally unchanged
 

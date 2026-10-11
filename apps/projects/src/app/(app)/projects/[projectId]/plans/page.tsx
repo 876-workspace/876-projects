@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { plansQuerySchema } from '@876/projects/contracts'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   PlansData,
   planKindLabel,
@@ -12,6 +11,8 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../_components/project-tabs'
 
 const STATUS_FILTERS = [
@@ -28,6 +29,9 @@ const KIND_FILTERS = [
   'implementation',
   'all',
 ] as const
+
+const FILTER_LINK =
+  'focus-visible:outline-info rounded-sm text-[12.5px] capitalize focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:underline'
 
 export const metadata = { title: 'Plans' }
 export default async function PlansPage({
@@ -78,21 +82,27 @@ export default async function PlansPage({
       ...(value === 'all' ? {} : { kind: value }),
     })
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/projects" label="Projects" className="mb-4" />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <div className="mb-5 flex items-center justify-between">
-        <h1 className="876-page-title">Plans</h1>
-        {canAccess(access, 'projects.edit') ? (
-          <Link className="text-sm underline" href={`${base}/new`}>
-            New plan
-          </Link>
-        ) : null}
-      </div>
-      <nav
-        aria-label="Plan status filters"
-        className="mb-3 flex flex-wrap gap-4 text-sm"
-      >
+      <ProjectsPageHeader
+        title="Plans"
+        actions={
+          canAccess(access, 'projects.edit') ? (
+            <Link
+              className="focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+              href={`${base}/new`}
+            >
+              New plan
+            </Link>
+          ) : undefined
+        }
+      />
+      <nav aria-label="Plan status filters" className="flex flex-wrap gap-4">
         {STATUS_FILTERS.map((value) => (
           <Link
             key={value}
@@ -100,35 +110,25 @@ export default async function PlansPage({
             aria-current={
               (query.status ?? 'all') === value ? 'page' : undefined
             }
-            className="capitalize aria-[current=page]:font-semibold aria-[current=page]:underline"
+            className={FILTER_LINK}
           >
             {value === 'draft' ? 'Drafts' : value}
           </Link>
         ))}
       </nav>
-      <nav
-        aria-label="Plan kind filters"
-        className="mb-5 flex flex-wrap gap-4 text-sm"
-      >
+      <nav aria-label="Plan kind filters" className="flex flex-wrap gap-4">
         {KIND_FILTERS.map((value) => (
           <Link
             key={value}
             href={kindHref(value)}
             aria-current={(query.kind ?? 'all') === value ? 'page' : undefined}
-            className="aria-[current=page]:font-semibold aria-[current=page]:underline"
+            className={`${FILTER_LINK} normal-case`}
           >
             {value === 'all' ? 'All kinds' : planKindLabel(value)}
           </Link>
         ))}
       </nav>
-      <Suspense
-        fallback={
-          <div
-            className="bg-muted h-40 animate-pulse"
-            aria-label="Loading plans"
-          />
-        }
-      >
+      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <PlansData orgId={orgId} projectId={projectId} query={query} />
       </Suspense>
     </div>

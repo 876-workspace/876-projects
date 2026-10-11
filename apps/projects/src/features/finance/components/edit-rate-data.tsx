@@ -1,7 +1,7 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { RateForm } from './rate-form'
 
 export async function EditRateData({
@@ -23,15 +23,11 @@ export async function EditRateData({
   if (rateResult.error?.code === 'projects/rate-not-found') notFound()
   if (rateResult.error || !rateResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The rate could not be loaded"
-        error={
-          rateResult.error ?? {
-            code: 'projects/rate-unavailable',
-            message: 'The rate could not be loaded.',
-          }
+        description={
+          rateResult.error?.message ?? 'The rate could not be loaded.'
         }
-        variant="banner"
       />
     )
 

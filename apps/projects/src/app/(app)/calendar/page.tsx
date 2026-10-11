@@ -1,5 +1,3 @@
-import { buttonVariants } from '@876/ui/button'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -24,6 +22,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { CALENDAR_VIEWS } from '@/types/calendar'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 
 export const metadata: Metadata = { title: 'Calendar' }
 
@@ -32,8 +33,6 @@ const VIEW_LABELS: Record<CalendarView, string> = {
   week: 'Week',
   list: 'List',
 }
-
-type Props = { searchParams: Promise<CalendarSearchParams> }
 
 /**
  * The window is resolved here, from the search params, so the period label and
@@ -54,18 +53,19 @@ export default async function CalendarPage({ searchParams }: Props) {
   })
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div className="projects-page">
+      <ProjectsPageHeader
         title="Calendar"
-        primaryLabel="Add event"
-        primaryHref="/calendar/events/new"
-        primaryVariant="info"
-        refresh
+        actions={
+          <ProjectsButton href="/calendar/events/new">Add event</ProjectsButton>
+        }
       />
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <Link
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          <ProjectsButton
+            variant="secondary"
+            size="icon"
             href={calendarNavHref({
               view,
               anchor: window.anchor,
@@ -73,11 +73,12 @@ export default async function CalendarPage({ searchParams }: Props) {
               direction: 'previous',
             })}
             aria-label="Previous period"
-            className={buttonVariants({ variant: 'outline', size: 'icon-sm' })}
           >
             <span aria-hidden="true">‹</span>
-          </Link>
-          <Link
+          </ProjectsButton>
+          <ProjectsButton
+            variant="secondary"
+            size="icon"
             href={calendarNavHref({
               view,
               anchor: window.anchor,
@@ -85,50 +86,41 @@ export default async function CalendarPage({ searchParams }: Props) {
               direction: 'next',
             })}
             aria-label="Next period"
-            className={buttonVariants({ variant: 'outline', size: 'icon-sm' })}
           >
             <span aria-hidden="true">›</span>
-          </Link>
-          <Link
+          </ProjectsButton>
+          <ProjectsButton
+            variant="secondary"
             href={calendarNavHref({
               view,
               anchor: window.anchor,
               project,
               direction: 'today',
             })}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
             Today
-          </Link>
-          <h2 className="ml-1 text-lg font-semibold">
+          </ProjectsButton>
+          <h2 className="text-fg ml-2 text-[15px] font-medium tracking-tight">
             {calendarWindowLabel(view, window)}
           </h2>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="View">
-          {CALENDAR_VIEWS.map((option) => (
-            <Link
-              key={option}
-              href={calendarHref({
-                view: option,
-                from: window.anchor,
-                project,
-              })}
-              aria-current={option === view ? 'page' : undefined}
-              className={buttonVariants({
-                variant: option === view ? 'default' : 'outline',
-                size: 'sm',
-              })}
-            >
-              {VIEW_LABELS[option]}
-            </Link>
-          ))}
-        </div>
+        <ProjectsSegmentedControl
+          ariaLabel="View"
+          value={view}
+          options={CALENDAR_VIEWS.map((option) => ({
+            value: option,
+            label: VIEW_LABELS[option],
+            href: calendarHref({
+              view: option,
+              from: window.anchor,
+              project,
+            }),
+          }))}
+        />
       </div>
 
-      <div className="mb-5">
-        <CalendarLegend />
-      </div>
+      <CalendarLegend />
 
       <Suspense fallback={<CalendarGridSkeleton />}>
         <CalendarData
@@ -142,3 +134,5 @@ export default async function CalendarPage({ searchParams }: Props) {
     </div>
   )
 }
+
+type Props = { searchParams: Promise<CalendarSearchParams> }

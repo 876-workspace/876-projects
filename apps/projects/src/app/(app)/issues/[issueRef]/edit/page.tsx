@@ -19,7 +19,7 @@ export default async function EditIssuePage({ params }: Props) {
   const decodedIssueRef = decodeURIComponent(issueRef)
 
   return (
-    <div>
+    <div className="projects-page">
       <ProjectsPageHeader
         eyebrow={`Issues / ${decodedIssueRef.toUpperCase()}`}
         title={`Edit ${decodedIssueRef.toUpperCase()}`}

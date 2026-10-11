@@ -1,7 +1,5 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { AppError } from '@876/ui/app-error'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -9,8 +7,15 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { GitHubConfiguration } from '@/features/projects/components/github-configuration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata = { title: 'GitHub issue tracking' }
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
 export default async function GitHubSettingsPage({
   searchParams,
 }: {
@@ -23,14 +28,12 @@ export default async function GitHubSettingsPage({
   const { orgId } = await requireProjectsContext()
   const { project } = await searchParams
   return (
-    <div className="space-y-5 px-4 py-5 sm:px-6">
-      <PageBreadcrumb href="/settings" label="Settings" />
-      <h1 className="876-page-title">GitHub issue tracking</h1>
-      <p>
-        Publish selected formal work to GitHub. Projects continues to own
-        implementation and verification.
-      </p>
-      <Suspense fallback={<p>Loading configuration…</p>}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="GitHub issue tracking"
+        description="Publish selected formal work to GitHub. Projects continues to own implementation and verification."
+      />
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <ConfigurationData
           orgId={orgId}
           selected={project}
@@ -56,20 +59,19 @@ async function ConfigurationData({
   const error = projectList.error ?? types.error
   if (error)
     return (
-      <AppError
+      <ProjectsNotice
         title="GitHub configuration could not be loaded"
-        error={error}
-        variant="banner"
+        description={error.message}
       />
     )
   const project = projectList.data?.data.find((item) => item.id === selected)
   if (!project)
     return (
-      <div className="space-y-2">
-        <p>Select a project:</p>
+      <div className="flex flex-col gap-2">
+        <p className="text-fg text-[12.5px]">Select a project:</p>
         {projectList.data?.data.map((item) => (
           <Link
-            className="block underline"
+            className={`${linkClass} block w-fit text-[12.5px]`}
             key={item.id}
             href={`/settings/github?project=${item.id}`}
           >
@@ -86,24 +88,21 @@ async function ConfigurationData({
   const loadError = config.error ?? associations.error ?? repositories.error
   if (loadError || !config.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Repository settings could not be loaded"
-        error={
-          loadError ?? {
-            code: 'projects/invalid-response',
-            message: 'Configuration unavailable.',
-          }
-        }
-        variant="banner"
+        description={loadError?.message ?? 'Configuration unavailable.'}
       />
     )
   const associated = new Set(
     associations.data?.data.map((item) => item.repositoryId)
   )
   return (
-    <div className="space-y-4">
-      <h2 className="font-semibold">{project.name}</h2>
-      <Link className="underline" href="/settings/github">
+    <div className="flex flex-col gap-4">
+      <h2 className="text-fg text-[13.5px] font-medium">{project.name}</h2>
+      <Link
+        className={`${linkClass} w-fit text-[12.5px]`}
+        href="/settings/github"
+      >
         Choose another project
       </Link>
       <GitHubConfiguration

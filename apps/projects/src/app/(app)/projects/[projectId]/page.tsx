@@ -25,7 +25,7 @@ export default async function ProjectDetailPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div>
+    <div className="projects-page">
       <Suspense fallback={<ProjectDetailSkeleton />}>
         <ProjectDetailData
           orgId={orgId}

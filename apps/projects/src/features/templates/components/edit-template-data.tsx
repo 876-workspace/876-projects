@@ -1,7 +1,7 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { EditTemplateForm } from './edit-template-form'
 
@@ -20,15 +20,11 @@ export async function EditTemplateData({
   if (result.error?.code === 'projects/template-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The template could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/template-unavailable',
-            message: 'The template could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The template could not be loaded.'
         }
-        variant="banner"
       />
     )
 

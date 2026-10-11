@@ -1,9 +1,9 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@876/ui/button'
-import type { AppErrorValue } from '@876/ui/app-error'
 import { plansClient } from '@/lib/client/plans'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 export function DevelopCapture({
   captureId,
@@ -17,7 +17,9 @@ export function DevelopCapture({
   const router = useRouter()
   const [selected, setSelected] = useState(projectId ?? '')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
   async function develop() {
     setPending(true)
     const result = await plansClient.developCapture(captureId, selected)
@@ -37,18 +39,17 @@ export function DevelopCapture({
     router.refresh()
   }
   return (
-    <span className="block space-y-2">
+    <span className="mt-1.5 flex flex-wrap items-center gap-2">
       {error ? (
-        <span role="alert" className="text-destructive block text-sm">
+        <span role="alert" className="text-bad block w-full text-xs">
           {error.message}
         </span>
       ) : null}
       {!projectId ? (
-        <select
+        <ProjectsNativeSelect
           aria-label="Project for this Plan"
           value={selected}
           onChange={(event) => setSelected(event.target.value)}
-          className="bg-background max-w-full rounded border p-2 text-sm"
         >
           <option value="">Choose Project…</option>
           {projects.map((project) => (
@@ -56,16 +57,16 @@ export function DevelopCapture({
               {project.name}
             </option>
           ))}
-        </select>
+        </ProjectsNativeSelect>
       ) : null}
-      <Button
+      <ProjectsButton
         size="sm"
-        variant="outline"
+        variant="secondary"
         disabled={pending || !selected}
         onClick={() => void develop()}
       >
         {pending ? 'Creating…' : 'Develop into plan'}
-      </Button>
+      </ProjectsButton>
     </span>
   )
 }

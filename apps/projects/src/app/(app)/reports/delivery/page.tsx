@@ -1,13 +1,15 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+
 import { ReportLibraryFilters } from '@/features/delivery/components/report-library-filters'
 import { ReportLibraryData } from '@/features/delivery/components/report-library-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Delivery reports' }
 
@@ -19,20 +21,28 @@ export default async function DeliveryReportLibraryPage({
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
   const { orgId } = await requireProjectsContext()
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/reports" label="Reports" className="mb-4" />
-      <ResourceToolbar title="Delivery reports" refresh />
-      <Suspense fallback={<div className="bg-muted h-32 animate-pulse" />}>
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link href="/reports" className="hover:text-fg">
+            Reports
+          </Link>
+        }
+        title="Delivery reports"
+        description="Submission history across all dates, newest first."
+      />
+      <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
         <ReportLibraryFilters orgId={orgId} searchParams={searchParams} />
       </Suspense>
       <Suspense
         fallback={
           <div
-            className="mt-4 grid gap-4"
+            className="grid gap-4"
             aria-label="Loading delivery reports"
+            aria-hidden="true"
           >
-            <div className="bg-muted h-10 animate-pulse rounded" />
-            <div className="bg-muted h-52 animate-pulse rounded" />
+            <ProjectsSkeleton className="h-10" />
+            <ProjectsSkeleton className="h-52" />
           </div>
         }
       >

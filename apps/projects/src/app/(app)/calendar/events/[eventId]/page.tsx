@@ -1,12 +1,11 @@
-import { Skeleton } from '@876/ui/skeleton'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { EventDetailData } from './_components/event-detail-data'
 
 export const metadata: Metadata = { title: 'Event' }
@@ -18,9 +17,8 @@ export default async function EventDetailPage({ params }: Props) {
   const { orgId, userId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/calendar" label="Calendar" className="mb-4" />
-      <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+    <div className="projects-page">
+      <Suspense fallback={<ProjectsSkeleton className="h-64 w-full" />}>
         <EventDetailDataFromParams
           orgId={orgId}
           userId={userId}

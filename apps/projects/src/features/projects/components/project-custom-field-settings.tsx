@@ -1,12 +1,13 @@
 'use client'
 
 import type { ProjectCustomField } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -69,7 +70,7 @@ export function ProjectCustomFieldSettings({
   const [editLabel, setEditLabel] = useState('')
   const [editRequired, setEditRequired] = useState(false)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const optionField = fieldType === 'select' || fieldType === 'multi-select'
 
@@ -78,7 +79,8 @@ export function ProjectCustomFieldSettings({
     if (!label.trim() || pending) return
     const resolvedKey = keyFromName(key || label)
     const options = optionField ? parseOptions(optionsText) : undefined
-    if (!resolvedKey || (optionField && (!options || options.length === 0))) return
+    if (!resolvedKey || (optionField && (!options || options.length === 0)))
+      return
 
     setPending(true)
     setError(null)
@@ -140,33 +142,45 @@ export function ProjectCustomFieldSettings({
   }
 
   return (
-    <div className="space-y-6">
-      {error ? <AppError title="Project fields not saved" error={error} variant="banner" /> : null}
+    <div className="flex flex-col gap-6">
+      {error ? (
+        <ProjectsNotice
+          title="Project fields not saved"
+          description={error.message}
+        />
+      ) : null}
 
-      <form onSubmit={submit} className="876-card max-w-2xl space-y-4 p-5">
+      <form
+        onSubmit={submit}
+        className="border-line flex max-w-2xl flex-col gap-4 rounded-[14px] border p-5"
+      >
         <div>
-          <h2 className="text-sm font-semibold">Add Project field</h2>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <h2 className="text-fg text-[13px] font-medium">Add Project field</h2>
+          <p className="text-fg-muted mt-1 text-xs">
             These fields apply to Projects only and do not appear on work items.
           </p>
         </div>
-        <FormRow label="Label" htmlFor="project-field-label" required>
-          <Input
+        <ProjectsFormRow label="Label" htmlFor="project-field-label" required>
+          <ProjectsInput
             id="project-field-label"
             value={label}
             onChange={(event) => setLabel(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Key" htmlFor="project-field-key">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Key" htmlFor="project-field-key">
+          <ProjectsInput
             id="project-field-key"
             value={key}
             onChange={(event) => setKey(event.target.value)}
             placeholder={keyFromName(label) || 'auto-generated'}
           />
-        </FormRow>
-        <FormRow label="Field type" htmlFor="project-field-type" required>
-          <NativeSelect
+        </ProjectsFormRow>
+        <ProjectsFormRow
+          label="Field type"
+          htmlFor="project-field-type"
+          required
+        >
+          <ProjectsNativeSelect
             id="project-field-type"
             value={fieldType}
             onChange={(event) => setFieldType(event.target.value as FieldType)}
@@ -177,100 +191,124 @@ export function ProjectCustomFieldSettings({
                 {type}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
         {optionField ? (
-          <FormRow label="Options" htmlFor="project-field-options" required>
-            <Textarea
+          <ProjectsFormRow
+            label="Options"
+            htmlFor="project-field-options"
+            required
+          >
+            <ProjectsTextarea
               id="project-field-options"
               value={optionsText}
               onChange={(event) => setOptionsText(event.target.value)}
               rows={4}
               placeholder="One option per line"
             />
-          </FormRow>
+          </ProjectsFormRow>
         ) : null}
-        <FormRow label="Description" htmlFor="project-field-description">
-          <Textarea
+        <ProjectsFormRow
+          label="Description"
+          htmlFor="project-field-description"
+        >
+          <ProjectsTextarea
             id="project-field-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={2}
           />
-        </FormRow>
-        <FormRow label="Required" htmlFor="project-field-required">
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Required" htmlFor="project-field-required">
           <input
             id="project-field-required"
             type="checkbox"
+            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
             checked={required}
             onChange={(event) => setRequired(event.target.checked)}
           />
-        </FormRow>
+        </ProjectsFormRow>
         <div className="flex justify-end">
-          <Button
+          <ProjectsButton
             type="submit"
-            variant="info"
-            disabled={!label.trim() || pending || (optionField && !optionsText.trim())}
+            disabled={
+              !label.trim() || pending || (optionField && !optionsText.trim())
+            }
           >
             {pending ? 'Saving…' : 'Add'}
-          </Button>
+          </ProjectsButton>
         </div>
       </form>
 
-      <div className="876-card divide-y overflow-hidden">
+      <div className="border-line divide-line divide-y border-y">
         {fields.length === 0 ? (
-          <p className="text-muted-foreground p-5 text-sm">No Project custom fields yet.</p>
+          <p className="text-fg-muted p-5 text-sm">
+            No Project custom fields yet.
+          </p>
         ) : (
           fields.map((field) => (
-            <div key={field.id} className="flex items-start justify-between gap-4 p-4">
+            <div
+              key={field.id}
+              className="flex items-start justify-between gap-4 py-3"
+            >
               <div className="min-w-0 flex-1">
                 {editingId === field.id ? (
                   <div className="space-y-3">
-                    <FormRow label="Label" htmlFor={`project-field-edit-${field.id}`} required>
-                      <Input
+                    <ProjectsFormRow
+                      label="Label"
+                      htmlFor={`project-field-edit-${field.id}`}
+                      required
+                    >
+                      <ProjectsInput
                         id={`project-field-edit-${field.id}`}
                         value={editLabel}
                         onChange={(event) => setEditLabel(event.target.value)}
                       />
-                    </FormRow>
-                    <FormRow label="Required" htmlFor={`project-field-required-${field.id}`}>
+                    </ProjectsFormRow>
+                    <ProjectsFormRow
+                      label="Required"
+                      htmlFor={`project-field-required-${field.id}`}
+                    >
                       <input
                         id={`project-field-required-${field.id}`}
                         type="checkbox"
                         checked={editRequired}
-                        onChange={(event) => setEditRequired(event.target.checked)}
+                        onChange={(event) =>
+                          setEditRequired(event.target.checked)
+                        }
                       />
-                    </FormRow>
+                    </ProjectsFormRow>
                     <div className="flex gap-2">
-                      <Button
+                      <ProjectsButton
                         type="button"
-                        variant="info"
                         size="sm"
                         disabled={!editLabel.trim() || pending}
                         onClick={() => saveEdit(field)}
                       >
                         Save
-                      </Button>
-                      <Button
+                      </ProjectsButton>
+                      <ProjectsButton
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         disabled={pending}
                         onClick={() => setEditingId(null)}
                       >
                         Cancel
-                      </Button>
+                      </ProjectsButton>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <p className="font-medium">{field.label}</p>
-                    <p className="text-muted-foreground mt-0.5 font-mono text-xs">
+                    <p className="text-fg text-[12.5px] font-medium">
+                      {field.label}
+                    </p>
+                    <p className="text-fg-muted mt-0.5 font-mono text-xs">
                       {field.key} · {field.fieldType}
                       {field.required ? ' · required' : ''}
                     </p>
                     {field.description ? (
-                      <p className="text-muted-foreground mt-1 text-xs">
+                      <p className="text-fg-muted mt-1 text-xs">
                         {field.description}
                       </p>
                     ) : null}
@@ -279,24 +317,24 @@ export function ProjectCustomFieldSettings({
               </div>
               {editingId === field.id ? null : (
                 <div className="flex shrink-0 gap-2">
-                  <Button
+                  <ProjectsButton
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={pending}
                     onClick={() => startEdit(field)}
                   >
                     Edit
-                  </Button>
-                  <Button
+                  </ProjectsButton>
+                  <ProjectsButton
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={pending}
                     onClick={() => remove(field.id)}
                   >
                     Remove
-                  </Button>
+                  </ProjectsButton>
                 </div>
               )}
             </div>

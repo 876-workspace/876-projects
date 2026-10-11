@@ -1,12 +1,9 @@
-import { CsvExportLink } from '@876/projects-ui/reports/csv-export-link'
-import { ReportPeriodNav } from '@876/projects-ui/reports/report-period-nav'
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { ReportLinks } from '@/features/reports/components/report-links'
-import { WORKLOAD_SKELETON_COLUMNS } from '@/features/reports/components/report-skeleton-columns'
+import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { WorkloadReportData } from '@/features/reports/components/workload-data'
 import { csvExportHref } from '@/features/reports/report-query'
 import {
@@ -14,6 +11,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata: Metadata = { title: 'Workload' }
 
@@ -27,26 +27,31 @@ export default async function WorkloadReportPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar title="Workload" refresh />
-
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ReportPeriodNav
-            basePath="/reports/workload"
-            from={period.from}
-            to={period.to}
-          />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="Workload"
+        description="Assigned work and capacity utilisation in the selected period."
+        actions={
           <CsvExportLink
             href={csvExportHref('workload', { period })}
             download="workload-report.csv"
           />
-        </div>
+        }
+      />
+
+      <div className="flex flex-col gap-5">
+        <ReportPeriodNav
+          basePath="/reports/workload"
+          from={period.from}
+          to={period.to}
+        />
         <ReportLinks current="workload" period={period} />
 
         <Suspense
           fallback={
-            <DataTableSkeleton columns={WORKLOAD_SKELETON_COLUMNS} rows={5} />
+            <ProjectsCard padding={false}>
+              <ProjectsTableSkeleton rows={5} columns={6} />
+            </ProjectsCard>
           }
         >
           <WorkloadReportData orgId={orgId} period={period} />

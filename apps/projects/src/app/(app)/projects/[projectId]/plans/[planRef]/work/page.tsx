@@ -1,6 +1,5 @@
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { AppError } from '@876/ui/app-error'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { PlanWorkForm } from '@/features/collaboration/components/plan-work-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -8,6 +7,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata = { title: 'Plan work' }
 async function WorkData({
@@ -26,9 +29,21 @@ async function WorkData({
     projects.milestones.list(orgId, projectId),
     projects.workItemTypes.list(orgId),
   ])
-  if (plan.error) return <AppError error={plan.error} variant="banner" />
-  if (phases.error) return <AppError error={phases.error} variant="banner" />
-  if (types.error) return <AppError error={types.error} variant="banner" />
+  if (plan.error)
+    return (
+      <ProjectsNotice title="The plan could not be loaded" description={plan.error.message} />
+    )
+  if (phases.error)
+    return (
+      <ProjectsNotice title="Phases could not be loaded" description={phases.error.message} />
+    )
+  if (types.error)
+    return (
+      <ProjectsNotice
+        title="Work item types could not be loaded"
+        description={types.error.message}
+      />
+    )
   return (
     <PlanWorkForm
       projectId={projectId}
@@ -41,7 +56,7 @@ async function WorkData({
         .filter((type) => type.archivedAt === null)
         .map((type) => ({ key: type.key, label: type.name }))}
       phaseOwnerField={
-        <Suspense fallback={<div className="bg-muted h-10 animate-pulse" />}>
+        <Suspense fallback={<ProjectsSkeleton className="h-10" />}>
           <PlanPhaseOwnerField members={memberLabels} />
         </Suspense>
       }
@@ -58,14 +73,19 @@ export default async function PlanWorkPage({
   const { projectId, planRef } = await params
   const memberLabels = loadMemberLabels(orgId)
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
-        label="Plan"
-        className="mb-6"
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
+            className="hover:text-fg"
+          >
+            Plan
+          </Link>
+        }
+        title="Create or link work"
       />
-      <h1 className="876-page-title mb-6">Create or link work</h1>
-      <Suspense fallback={<div className="bg-muted h-40 animate-pulse" />}>
+      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <WorkData
           orgId={orgId}
           projectId={projectId}
@@ -84,12 +104,17 @@ async function PlanPhaseOwnerField({
 }) {
   const result = await members
   return (
-    <div>
-      <label htmlFor="phase-owner">Owner (optional)</label>
-      <select
+    <div className="flex flex-col gap-1">
+      <label
+        htmlFor="phase-owner"
+        className="text-fg text-[12.5px] font-medium"
+      >
+        Owner (optional)
+      </label>
+      <ProjectsNativeSelect
         id="phase-owner"
         name="ownerUserId"
-        className="bg-background block w-full rounded border p-2"
+        className="w-full"
       >
         <option value="">Unassigned</option>
         {Object.entries(result.labels).map(([userId, label]) => (
@@ -97,12 +122,11 @@ async function PlanPhaseOwnerField({
             {label}
           </option>
         ))}
-      </select>
+      </ProjectsNativeSelect>
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Phase owner options could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : null}
     </div>

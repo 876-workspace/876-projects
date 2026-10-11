@@ -1,7 +1,9 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
-import { AppError } from '@876/ui/app-error'
 import { Markdown } from '@876/ui/markdown'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { loadExecutionDetail } from '../lib/load-execution-detail'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import { ExecutionAttribution } from './execution-attribution'
@@ -9,6 +11,13 @@ import { RunDevelopmentPanel } from './run-detail-panels'
 
 function timestamp(value: number | null) {
   return value === null ? 'Not recorded' : new Date(value * 1000).toISOString()
+}
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="text-fg text-[13.5px] font-medium">{children}</h2>
 }
 
 export async function ExecutionDetailData({
@@ -28,10 +37,9 @@ export async function ExecutionDetailData({
   )
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Execution could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   const {
@@ -86,64 +94,64 @@ export async function ExecutionDetailData({
       'Not recorded',
   }
   return (
-    <div className="mt-5 space-y-8">
+    <div className="flex flex-col gap-6">
       <ExecutionAttribution execution={execution} />
       <nav
-        className="flex flex-wrap gap-4 text-sm"
+        className="text-fg flex flex-wrap gap-4 text-[12.5px]"
         aria-label="Execution context"
       >
-        <Link className="underline" href={`/delivery/runs/${execution.runId}`}>
+        <Link className={linkClass} href={`/delivery/runs/${execution.runId}`}>
           Open Delivery run
         </Link>
         {issue.data && 'identifier' in issue.data ? (
-          <Link className="underline" href={`/issues/${issue.data.identifier}`}>
+          <Link className={linkClass} href={`/issues/${issue.data.identifier}`}>
             {issue.data.identifier}
           </Link>
         ) : null}
       </nav>
       {run.error ? (
-        <AppError
+        <ProjectsNotice
           title="Run context unavailable"
-          error={run.error}
-          variant="banner"
+          description={run.error.message}
         />
       ) : null}
       {issue.error ? (
-        <AppError
+        <ProjectsNotice
           title="Issue context unavailable"
-          error={issue.error}
-          variant="banner"
+          description={issue.error.message}
         />
       ) : null}
-      <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        {Object.entries(facts).map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Orchestration</h2>
+      <section aria-label="Execution facts">
+        <FactRail>
+          <dl className="grid gap-x-8 sm:grid-cols-2">
+            {Object.entries(facts).map(([label, value]) => (
+              <FactRow key={label} label={label}>
+                <span className="break-words">{value}</span>
+              </FactRow>
+            ))}
+          </dl>
+        </FactRail>
+      </section>
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Orchestration</SectionTitle>
         {executions.error ? (
-          <AppError
+          <ProjectsNotice
             title="Related executions unavailable"
-            error={executions.error}
-            variant="banner"
+            description={executions.error.message}
           />
         ) : (
           <>
             {execution.parentExecutionId ? (
               <Link
-                className="text-sm underline"
+                className={`${linkClass} text-[12.5px]`}
                 href={`/delivery/executions/${execution.parentExecutionId}`}
               >
                 Parent execution
               </Link>
             ) : (
-              <p className="text-sm">Root execution</p>
+              <p className="text-fg text-[12.5px]">Root execution</p>
             )}
-            <ul className="space-y-3">
+            <ul className="flex flex-col gap-3">
               {executions.data.data
                 .filter(
                   (candidate) => candidate.parentExecutionId === execution.id
@@ -151,86 +159,87 @@ export async function ExecutionDetailData({
                 .map((child) => (
                   <li key={child.id}>
                     <Link
-                      className="block underline"
+                      className={`${linkClass} block`}
                       href={`/delivery/executions/${child.id}`}
                     >
                       <ExecutionAttribution execution={child} />
                     </Link>
-                    <p className="text-sm">{child.status}</p>
+                    <p className="text-fg-muted text-[12.5px]">
+                      {child.status}
+                    </p>
                   </li>
                 ))}
             </ul>
           </>
         )}
       </section>
-      <section id="assignment" className="space-y-3">
-        <h2 className="text-lg font-semibold">Assignment</h2>
+      <section id="assignment" className="flex flex-col gap-3">
+        <SectionTitle>Assignment</SectionTitle>
         {step?.error ? (
-          <AppError
+          <ProjectsNotice
             title="Step unavailable"
-            error={step.error}
-            variant="banner"
+            description={step.error.message}
           />
         ) : step?.data ? (
           <div>
-            <h3 className="font-medium">{step.data.title}</h3>
+            <h3 className="text-fg font-medium">{step.data.title}</h3>
             <Markdown content={step.data.descriptionMarkdown} />
           </div>
         ) : (
-          <p className="text-sm">No step assigned.</p>
+          <p className="text-fg text-[12.5px]">No step assigned.</p>
         )}
         {brief?.error ? (
-          <AppError
+          <ProjectsNotice
             title="Brief unavailable"
-            error={brief.error}
-            variant="banner"
+            description={brief.error.message}
           />
         ) : brief?.data ? (
           <details>
-            <summary>{brief.data.title}</summary>
+            <summary className="text-fg cursor-pointer text-[12.5px]">
+              {brief.data.title}
+            </summary>
             <Markdown content={brief.data.bodyMarkdown} />
           </details>
         ) : (
-          <p className="text-sm">No brief assigned.</p>
+          <p className="text-fg text-[12.5px]">No brief assigned.</p>
         )}
       </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Report history</h2>
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Report history</SectionTitle>
         {reports.error ? (
-          <AppError
+          <ProjectsNotice
             title="Reports unavailable"
-            error={reports.error}
-            variant="banner"
+            description={reports.error.message}
           />
         ) : (
           <>
-            <ul className="space-y-3">
+            <ul className="flex flex-col gap-3">
               {reports.data.data.map((report) => (
                 <li key={report.id}>
                   <Link
-                    className="font-medium underline"
+                    className={`${linkClass} text-fg font-medium`}
                     href={`/reports/delivery/${report.id}`}
                   >
                     {report.title}
                   </Link>
-                  <p className="text-sm">
+                  <p className="text-fg-muted text-[12.5px]">
                     #{report.sequence} · {report.kind} · {report.status} ·{' '}
                     {report.outcome ?? 'Outcome unknown'}
                   </p>
-                  <p className="text-sm">{report.summary}</p>
+                  <p className="text-fg text-[12.5px]">{report.summary}</p>
                 </li>
               ))}
             </ul>
             {!reports.data.data.length ? (
-              <p className="text-sm">No reports on this page.</p>
+              <p className="text-fg text-[12.5px]">No reports on this page.</p>
             ) : null}
             <nav
-              className="flex gap-4 text-sm"
+              className="flex gap-4 text-[12.5px]"
               aria-label="Execution report pagination"
             >
               {query.reportCursor ? (
                 <Link
-                  className="underline"
+                  className={linkClass}
                   href={`/delivery/executions/${execution.id}`}
                 >
                   Newest reports
@@ -238,7 +247,7 @@ export async function ExecutionDetailData({
               ) : null}
               {reports.data.has_more && reports.data.data.at(-1) ? (
                 <Link
-                  className="underline"
+                  className={linkClass}
                   href={`/delivery/executions/${execution.id}?reportCursor=${encodeURIComponent(reports.data.data.at(-1)!.id)}`}
                 >
                   Older reports
@@ -248,34 +257,33 @@ export async function ExecutionDetailData({
           </>
         )}
       </section>
-      <section id="verification" className="space-y-3">
-        <h2 className="text-lg font-semibold">Independent verification</h2>
+      <section id="verification" className="flex flex-col gap-3">
+        <SectionTitle>Independent verification</SectionTitle>
         {checks.error ? (
-          <AppError
+          <ProjectsNotice
             title="Verification unavailable"
-            error={checks.error}
-            variant="banner"
+            description={checks.error.message}
           />
         ) : (
-          <ul className="space-y-3">
+          <ul className="flex flex-col gap-3">
             {checks.data.data
               .filter((check) => check.executionId === execution.id)
               .map((check) => (
                 <li key={check.id}>
-                  <p className="text-sm font-medium">
+                  <p className="text-fg text-[12.5px] font-medium">
                     {check.name} · {check.status}
                   </p>
-                  <code className="block overflow-x-auto text-xs">
+                  <code className="text-fg block overflow-x-auto text-[11.5px]">
                     {check.command}
                   </code>
-                  <p className="text-sm">{check.summary}</p>
+                  <p className="text-fg text-[12.5px]">{check.summary}</p>
                 </li>
               ))}
           </ul>
         )}
       </section>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Development evidence</h2>
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Development evidence</SectionTitle>
         {run.data ? (
           <RunDevelopmentPanel
             detail={{
@@ -295,7 +303,7 @@ export async function ExecutionDetailData({
             }}
           />
         ) : (
-          <p className="text-sm">Run context unavailable.</p>
+          <p className="text-fg text-[12.5px]">Run context unavailable.</p>
         )}
       </section>
     </div>

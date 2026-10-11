@@ -1,12 +1,13 @@
 'use client'
 
 import type { Issue } from '@876/projects/contracts'
-import { Button } from '@876/ui/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export function CycleIssues({
   cycleId,
@@ -33,36 +34,39 @@ export function CycleIssues({
   }
 
   return (
-    <div className="876-card space-y-3 p-6">
-      <h2 className="text-base font-semibold">Work items</h2>
+    <ProjectsCard>
+      <div className="flex flex-col gap-3">
+      <h2 className="text-fg text-[13.5px] font-medium">Work items</h2>
       {assignedIssues.length === 0 ? (
-        <div className="text-muted-foreground text-sm">
+        <div className="text-fg-muted text-[12.5px]">
           No work items assigned.
         </div>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-line divide-y">
           {assignedIssues.map((issue) => (
             <li
               key={issue.id}
-              className="flex items-center justify-between gap-3 py-2 text-sm"
+              className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-[12.5px]"
             >
               <Link
                 href={`/issues/${encodeURIComponent(issue.id)}`}
-                className="font-medium underline-offset-4 hover:underline"
+                className="focus-visible:outline-info text-fg min-w-0 truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {issue.identifier} · {issue.title}
               </Link>
-              <Button
-                variant="outline"
+              <ProjectsButton
+                variant="secondary"
+                size="sm"
                 onClick={() => removeIssue(issue.id)}
                 disabled={pending}
               >
                 Remove
-              </Button>
+              </ProjectsButton>
             </li>
           ))}
         </ul>
       )}
-    </div>
+      </div>
+    </ProjectsCard>
   )
 }

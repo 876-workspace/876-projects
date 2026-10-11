@@ -1,6 +1,6 @@
-import { buttonVariants } from '@876/ui/button'
 import Link from 'next/link'
 
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { timePeriodHref } from './time-links'
 import { formatTimePeriod, shiftTimePeriod } from './time-period'
 import type { TimePeriod } from '@/types/time'
@@ -17,29 +17,29 @@ export function TimePeriodNav({
     period.from === current.from && period.to === current.to
 
   return (
-    <nav
-      aria-label="Time period"
-      className="mb-5 flex flex-wrap items-center gap-3"
-    >
-      <Link
+    <nav aria-label="Time period" className="flex flex-wrap items-center gap-3">
+      <ProjectsButton
+        variant="secondary"
         href={timePeriodHref(shiftTimePeriod(period, -1))}
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
         Previous
-      </Link>
-      <span className="text-sm font-medium" data-period-range>
+      </ProjectsButton>
+      <span
+        className="text-fg text-[12.5px] font-medium tabular-nums"
+        data-period-range
+      >
         {formatTimePeriod(period)}
       </span>
-      <Link
+      <ProjectsButton
+        variant="secondary"
         href={timePeriodHref(shiftTimePeriod(period, 1))}
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
         Next
-      </Link>
+      </ProjectsButton>
       {onCurrentPeriod ? null : (
         <Link
           href={timePeriodHref(current)}
-          className="text-sm hover:underline"
+          className="focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           This week
         </Link>

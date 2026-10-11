@@ -1,5 +1,4 @@
 import type { TimeEntry } from '@876/time'
-import type { DataTableSkeletonColumn } from '@876/ui/data-table-skeleton'
 
 import type { TimeEntryLookups } from '@/types/time'
 
@@ -55,12 +54,3 @@ export function toTimeEntryRows(
     }
   })
 }
-
-export const TIME_ENTRY_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Date', width: '120px' },
-  { label: 'Context', width: '200px' },
-  { label: 'Duration', width: '90px' },
-  { label: 'Worker', width: '140px' },
-  { label: 'Status', cell: 'badge', width: '110px' },
-  { label: 'Actions', srOnly: true, width: '60px' },
-]

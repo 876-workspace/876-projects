@@ -5,8 +5,8 @@
    ───────────────────────────────────────────────────────────────────────── */
 
 /* ── Application frame ───────────────────────────────────────────────
-   Phone: edge-to-edge content, no frame. sm+: gray outer canvas with the
-   Projects workspace as one centered rounded object. */
+   No outer canvas or card: the app is full-bleed at every width. Phones
+   render content edge-to-edge; sm+ adds the sticky sidebar beside it. */
 .projects-root {
   min-height: 100dvh;
 }
@@ -24,30 +24,31 @@
   );
 }
 
+/* Migrated page roots: own their gutters on phones (the unframed main
+   panel provides none), none on desktop where the frame insets them. */
+.projects-page {
+  padding: 16px 16px 0;
+}
+
 @media (min-width: 40rem) {
   body {
-    background-color: var(--projects-outer-canvas);
+    background-color: var(--projects-frame);
   }
 
   .projects-root {
     display: flex;
-    width: calc(100vw - 96px);
-    max-width: 1500px;
-    height: calc(100dvh - 80px);
-    /* Without this, the mobile min-height above overrides the fixed
-       frame height — min-height always wins over height. */
-    min-height: 0;
-    margin: 40px auto;
-    border-radius: var(--projects-radius-shell);
-    overflow: hidden;
-    background-color: var(--projects-frame);
-    border: 1px solid var(--projects-border-strong);
+    align-items: stretch;
+    min-height: 100dvh;
   }
 
   .projects-sidebar {
     display: flex;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
     flex-shrink: 0;
     width: 176px;
+    border-right: 1px solid var(--projects-border);
   }
 
   .projects-sidebar[data-collapsed='true'] {
@@ -55,10 +56,15 @@
   }
 
   .projects-main {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    min-width: 0;
+    flex: 1;
+    /* The shell owns the page inset — page roots must not add their own
+       outer gutters on desktop or the padding doubles up. */
     padding: 20px 24px 32px;
+  }
+
+  .projects-page {
+    padding: 0;
   }
 }
 

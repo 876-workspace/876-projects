@@ -1,4 +1,4 @@
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -28,15 +28,11 @@ export async function EditTaskListData({
   if (taskListResult.error?.code === 'projects/task-list-not-found') notFound()
   if (taskListResult.error || !taskListResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The task list could not be loaded"
-        error={
-          taskListResult.error ?? {
-            code: 'projects/task-list-unavailable',
-            message: 'The task list could not be loaded.',
-          }
+        description={
+          taskListResult.error?.message ?? 'The task list could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -51,10 +47,9 @@ export async function EditTaskListData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some task list form data could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
       <TaskListForm
@@ -71,7 +66,7 @@ export async function EditTaskListData({
       />
       <Suspense
         fallback={
-          <div className="text-muted-foreground text-sm">
+          <div className="text-fg-muted text-[12.5px]">
             Loading attachments…
           </div>
         }

@@ -19,8 +19,8 @@ import {
   Sun,
 } from '@876/ui/icons'
 import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
-import { TopbarSearch } from '@876/ui/topbar-search'
 import { useTheme } from '@876/ui/theme'
+import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
 import type { OrgSwitcherOrg } from '@876/ui/org-switcher'
 
 import type { ProjectsUiFeatures } from '@/types/features'
@@ -185,11 +185,10 @@ export function ProjectsSidebar({
 
       {!collapsed && uiFeatures.searchBar ? (
         <div className="mt-2.5 px-0.5">
-          <TopbarSearch
+          <ProjectsCommandMenu
             items={searchItems}
             onNavigate={(href) => router.push(href)}
             placeholder="Search"
-            className="border-line bg-surface-2 text-fg-muted flex h-[30px] w-full rounded-[9px] border text-xs shadow-none"
           />
         </div>
       ) : null}
@@ -302,10 +301,7 @@ export function ProjectsSidebar({
                 >
                   <LayoutGrid aria-hidden="true" className="size-4" />
                 </DropdownMenuTrigger>
-                <ProjectsMenuContent
-                  align="start"
-                  side="top"
-                >
+                <ProjectsMenuContent align="start" side="top">
                   {apps.map((app) => (
                     <ProjectsMenuItem
                       key={app.url}
@@ -361,10 +357,7 @@ export function ProjectsSidebar({
                 >
                   <Plus aria-hidden="true" className="size-4" />
                 </DropdownMenuTrigger>
-                <ProjectsMenuContent
-                  align="start"
-                  side="top"
-                >
+                <ProjectsMenuContent align="start" side="top">
                   {CREATE_ACTIONS.map((action) => (
                     <ProjectsMenuItem
                       key={action.href}
@@ -465,18 +458,14 @@ export function ProjectsSidebar({
                 />
               </>
             ) : null}
-            <ProjectsMenuItem
-              render={<Link href="/install" />}
-            >
+            <ProjectsMenuItem render={<Link href="/install" />}>
               <ArrowDownFromLine
                 aria-hidden="true"
                 className="text-fg-muted size-4"
               />
               Install app
             </ProjectsMenuItem>
-            <ProjectsMenuItem
-              onSelect={handleSignOut}
-            >
+            <ProjectsMenuItem onSelect={handleSignOut}>
               <LogOut aria-hidden="true" className="text-fg-muted size-4" />
               Sign out
             </ProjectsMenuItem>

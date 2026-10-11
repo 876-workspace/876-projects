@@ -1,13 +1,12 @@
-import { BillingProjectionPanel } from '@876/projects-ui/finance/billing-projection-panel'
-import { BudgetList } from '@876/projects-ui/finance/budget-list'
-import { AppError } from '@876/ui/app-error'
-
 import { getAuthSession } from '@/lib/auth/session'
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { createBillingSessionClient } from '@/lib/clients/billing'
 import { projects } from '@/lib/clients/projects'
 import type { ReportPeriod } from '@/types/reporting'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { BillingProjection } from './billing-projection'
+import { BudgetList } from './budget-list'
 import { InvoiceDraftAction } from './invoice-draft-action'
 
 export async function FinanceData({
@@ -46,11 +45,11 @@ export async function FinanceData({
   const booksHref = `${process.env.NEXT_PUBLIC_BILLING_URL ?? '/billing'}/projects/${encodeURIComponent(linked?.id ?? decoded)}`
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {loadError ? (
-        <AppError title="Some finance data could not be loaded" error={loadError} variant="banner" />
+        <ProjectsNotice title="Some finance data could not be loaded" description={loadError.message} />
       ) : null}
-      <BillingProjectionPanel
+      <BillingProjection
         project={linked}
         profitability={profitability}
         invoiceHref={invoiceHref}
@@ -72,7 +71,7 @@ export async function FinanceData({
         editBaseHref={`${base}/budgets`}
         canEdit={canEdit}
       />
-      <p className="text-muted-foreground text-xs">
+      <p className="text-fg-muted text-[11.5px]">
         Hour budgets stay in Projects. Money, rates, and invoices live in Billing.
       </p>
     </div>

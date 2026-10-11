@@ -1,13 +1,13 @@
-import { AppError } from '@876/ui/app-error'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { DeliveryCatalog } from './_components/delivery-catalog'
 import { DeliveryModuleToggle } from './_components/delivery-module-toggle'
@@ -22,17 +22,19 @@ export default async function DeliverySettingsPage() {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">Delivery</h1>
-        <Suspense fallback={null}>
-          <ModuleState
-            orgId={orgId}
-            canManage={canAccess(access, 'delivery.manage')}
-          />
-        </Suspense>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Delivery"
+        description="Orchestration providers and module state."
+        actions={
+          <Suspense fallback={null}>
+            <ModuleState
+              orgId={orgId}
+              canManage={canAccess(access, 'delivery.manage')}
+            />
+          </Suspense>
+        }
+      />
       <DeliveryCatalog />
     </div>
   )
@@ -48,10 +50,9 @@ async function ModuleState({
   const result = await projects.delivery.moduleState.retrieve(orgId)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Delivery status could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
 

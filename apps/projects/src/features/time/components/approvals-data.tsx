@@ -1,8 +1,8 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient } from '@/lib/clients/time'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toEntriesByTimesheet } from './time-summary-rows'
 import { TimesheetCard } from './timesheet-card'
@@ -15,30 +15,46 @@ export async function TimesheetApprovalsData({
   userId: string
 }) {
   const time = await getTimeClient()
-  const [timesheetsResult, entriesResult, projectResult, members] = await Promise.all([
-    time.timesheets.list(orgId, { status: 'submitted' }),
-    time.entries.list(orgId, { approvalStatus: 'submitted', contextService: 'projects' }),
-    projects.projects.list(orgId, { limit: 100 }),
-    loadMemberLabels(orgId),
-  ])
+  const [timesheetsResult, entriesResult, projectResult, members] =
+    await Promise.all([
+      time.timesheets.list(orgId, { status: 'submitted' }),
+      time.entries.list(orgId, {
+        approvalStatus: 'submitted',
+        contextService: 'projects',
+      }),
+      projects.projects.list(orgId, { limit: 100 }),
+      loadMemberLabels(orgId),
+    ])
 
   const loadError =
-    timesheetsResult.error ?? entriesResult.error ?? projectResult.error ?? members.error
+    timesheetsResult.error ??
+    entriesResult.error ??
+    projectResult.error ??
+    members.error
   const timesheets = timesheetsResult.data?.data ?? []
   const projectNames = new Map(
-    (projectResult.data?.data ?? []).map((project) => [project.id, project.name])
+    (projectResult.data?.data ?? []).map((project) => [
+      project.id,
+      project.name,
+    ])
   )
-  const entriesByTimesheet = toEntriesByTimesheet(entriesResult.data?.data ?? [], projectNames)
+  const entriesByTimesheet = toEntriesByTimesheet(
+    entriesResult.data?.data ?? [],
+    projectNames
+  )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {loadError ? (
-        <AppError title="Some timesheet data could not be loaded" error={loadError} variant="banner" />
+        <ProjectsNotice
+          title="Some timesheet data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       {timesheets.length === 0 ? (
-        <div className="876-card text-muted-foreground px-5 py-10 text-center text-sm">
+        <ProjectsCard className="text-fg-muted px-5 py-10 text-center text-[12.5px]">
           No timesheets are waiting for approval.
-        </div>
+        </ProjectsCard>
       ) : (
         timesheets.map((timesheet) => (
           <TimesheetCard
@@ -48,7 +64,11 @@ export async function TimesheetApprovalsData({
             isOwner={timesheet.workerId === userId}
             canApprove
             submittedBy={members.labels[timesheet.workerId] ?? null}
-            decidedBy={timesheet.decidedBy ? (members.labels[timesheet.decidedBy] ?? null) : null}
+            decidedBy={
+              timesheet.decidedBy
+                ? (members.labels[timesheet.decidedBy] ?? null)
+                : null
+            }
           />
         ))
       )}

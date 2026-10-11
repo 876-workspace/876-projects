@@ -1,11 +1,12 @@
 'use client'
 
 import type { CustomModule } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -20,7 +21,7 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
     module.restrictedToRoleKeys.join('\n')
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,53 +62,58 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
+    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <AppError title="Module not updated" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Module not updated"
+          description={error.message}
+        />
       ) : null}
       {saved ? (
-        <p className="text-sm text-emerald-600">Module updated.</p>
+        <p role="status" className="text-good text-[12.5px] font-medium">
+          Module updated.
+        </p>
       ) : null}
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Singular name" htmlFor="module-access-singular">
-          <Input
+        <ProjectsFormRow label="Singular name" htmlFor="module-access-singular">
+          <ProjectsInput
             id="module-access-singular"
             value={singularName}
             onChange={(event) => setSingularName(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Plural name" htmlFor="module-access-plural">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Plural name" htmlFor="module-access-plural">
+          <ProjectsInput
             id="module-access-plural"
             value={pluralName}
             onChange={(event) => setPluralName(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
-      <FormRow label="Icon key" htmlFor="module-access-icon">
-        <Input
+      <ProjectsFormRow label="Icon key" htmlFor="module-access-icon">
+        <ProjectsInput
           id="module-access-icon"
           value={icon}
           onChange={(event) => setIcon(event.target.value)}
           placeholder="forms"
         />
-      </FormRow>
-      <FormRow
+      </ProjectsFormRow>
+      <ProjectsFormRow
         label="Restricted role keys"
         htmlFor="module-access-roles"
         hint="One per line. Empty means every viewer may use the module."
       >
-        <Textarea
+        <ProjectsTextarea
           id="module-access-roles"
           value={roleKeys}
           onChange={(event) => setRoleKeys(event.target.value)}
           rows={4}
           placeholder={'admin\nmanager'}
         />
-      </FormRow>
-      <Button type="submit" disabled={pending}>
+      </ProjectsFormRow>
+      <ProjectsButton type="submit" disabled={pending}>
         {pending ? 'Saving…' : 'Save module'}
-      </Button>
+      </ProjectsButton>
     </form>
   )
 }

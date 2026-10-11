@@ -1,12 +1,12 @@
 'use client'
 
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { formatDateInput, parseDateInput } from '@/lib/date-input'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 /**
  * The start date the preview is rendered for.
@@ -35,28 +35,26 @@ export function TemplateStartForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label="Preview"
     >
-      <FormRow
+      <ProjectsFormRow
         label="Start date"
         htmlFor="template-start"
         required
         hint="The template stores offsets in days, so every date it produces is measured from here."
       >
-        <Input
+        <ProjectsInput
           id="template-start"
           type="date"
           value={value}
           onChange={(event) => setValue(event.target.value)}
           className="w-full sm:w-56"
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end">
-        <Button type="submit" variant="info">
-          Preview
-        </Button>
+        <ProjectsButton type="submit">Preview</ProjectsButton>
       </div>
     </form>
   )

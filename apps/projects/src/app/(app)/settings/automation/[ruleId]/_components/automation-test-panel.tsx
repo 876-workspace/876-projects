@@ -1,15 +1,16 @@
 'use client'
 
 import { ACTION_LABELS } from '@876/projects-ui/automation/labels'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Badge } from '@876/ui/badge'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
+import type { ClientAppError } from '@876/core/client'
 import { useState, type FormEvent } from 'react'
 
 import { automationRulesClient } from '@/lib/client'
 import type { ServiceAutomationTest } from '@/types/automations'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = { ruleId: string }
 
@@ -22,7 +23,7 @@ function actionLabel(type: string): string {
 export function AutomationTestPanel({ ruleId }: Props) {
   const [subjectId, setSubjectId] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [result, setResult] = useState<ServiceAutomationTest | null>(null)
 
   async function onTest(event: FormEvent<HTMLFormElement>) {
@@ -48,45 +49,49 @@ export function AutomationTestPanel({ ruleId }: Props) {
 
   return (
     <section aria-label="Test rule" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">Test</h2>
-      <p className="text-muted-foreground text-sm">
+      <h2 className="text-fg text-[15px] font-medium">Test</h2>
+      <p className="text-fg-muted text-[12.5px]">
         Dry-run this rule against a work item identifier. Nothing is changed —
         the panel shows which conditions matched and which actions would run.
       </p>
       <form onSubmit={onTest} className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1">
-          <Label htmlFor="automation-test-subject">Work item identifier</Label>
-          <Input
+          <ProjectsFieldLabel htmlFor="automation-test-subject">
+            Work item identifier
+          </ProjectsFieldLabel>
+          <ProjectsInput
             id="automation-test-subject"
             value={subjectId}
             onChange={(event) => setSubjectId(event.target.value)}
             placeholder="e.g. PROJ-123"
           />
         </div>
-        <Button type="submit" variant="outline" disabled={pending}>
+        <ProjectsButton type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Testing…' : 'Test'}
-        </Button>
+        </ProjectsButton>
       </form>
       {error ? (
-        <AppError title="Dry run failed" error={error} variant="banner" />
+        <ProjectsNotice title="Dry run failed" description={error.message} />
       ) : null}
       {result ? (
         <div
           data-slot="automation-test-result"
-          className="flex flex-col gap-3 rounded-md border p-4"
+          className="border-line flex flex-col gap-3 rounded-[14px] border p-4"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={result.matched ? 'success' : 'secondary'}>
+            <StatusDot tone={result.matched ? 'positive' : 'neutral'}>
               {result.matched ? 'Would run' : 'Would not run'}
-            </Badge>
-            <span className="text-muted-foreground text-xs">
+            </StatusDot>
+            <span className="text-fg-muted text-[11.5px]">
               {result.subjectType} · {result.subjectId}
             </span>
           </div>
           <div>
-            <h3 className="mb-1 text-sm font-medium">Matched conditions</h3>
+            <h3 className="text-fg mb-1 text-[12.5px] font-medium">
+              Matched conditions
+            </h3>
             {result.conditions.length === 0 ? (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-fg-muted text-[11.5px]">
                 No conditions — the rule matches every trigger event.
               </p>
             ) : (
@@ -96,33 +101,35 @@ export function AutomationTestPanel({ ruleId }: Props) {
                     key={`${condition.fieldKey}-${index}`}
                     data-slot="automation-test-condition"
                     data-matched={condition.matched ? 'true' : 'false'}
-                    className="flex flex-wrap items-center gap-2 text-xs"
+                    className="flex flex-wrap items-center gap-2 text-[11.5px]"
                   >
-                    <Badge
-                      variant={condition.matched ? 'success' : 'secondary'}
+                    <StatusDot
+                      tone={condition.matched ? 'positive' : 'neutral'}
                     >
                       {condition.matched ? 'Matched' : 'Not matched'}
-                    </Badge>
-                    <span className="font-mono">{condition.fieldKey}</span>
-                    <span className="text-muted-foreground">
-                      {condition.op}
+                    </StatusDot>
+                    <span className="text-fg font-mono">
+                      {condition.fieldKey}
                     </span>
+                    <span className="text-fg-muted">{condition.op}</span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
           <div>
-            <h3 className="mb-1 text-sm font-medium">Planned actions</h3>
+            <h3 className="text-fg mb-1 text-[12.5px] font-medium">
+              Planned actions
+            </h3>
             {result.plannedActions.length === 0 ? (
-              <p className="text-muted-foreground text-xs">
-                No actions planned.
-              </p>
+              <p className="text-fg-muted text-[11.5px]">No actions planned.</p>
             ) : (
-              <ul className="flex flex-wrap gap-1.5">
+              <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
                 {result.plannedActions.map((action, index) => (
                   <li key={`${action.type}-${index}`}>
-                    <Badge variant="info">{actionLabel(action.type)}</Badge>
+                    <StatusDot tone="info">
+                      {actionLabel(action.type)}
+                    </StatusDot>
                   </li>
                 ))}
               </ul>

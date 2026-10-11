@@ -1,12 +1,12 @@
 import { Suspense, type ReactNode } from 'react'
 import { redirect } from 'next/navigation'
-import { AppError } from '@876/ui/app-error'
 
 import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { UsersListData } from './_components/users-list-data'
 import { UsersListSkeleton } from './_components/users-list-skeleton'
@@ -26,15 +26,9 @@ export default async function UsersLayout({
   if (outcome.status === 'unavailable')
     return (
       <UsersShell list={null}>
-        <AppError
+        <ProjectsNotice
           title="Access could not be verified"
-          error={{
-            code: outcome.code,
-            message:
-              'Member access is temporarily unavailable. Try again shortly.',
-          }}
-          variant="banner"
-          showCode
+          description={`Member access is temporarily unavailable (${outcome.code}). Try again shortly.`}
         />
       </UsersShell>
     )

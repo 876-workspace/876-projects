@@ -1,13 +1,14 @@
-import { AppError } from '@876/ui/app-error'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { WEBHOOK_EVENT_OPTIONS } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { WebhookEditForm } from './_components/webhook-edit-form'
 
@@ -25,36 +26,35 @@ export default async function EditWebhookEndpointPage({ params }: Props) {
   if (result.error?.code === 'projects/webhook-endpoint-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href={`/settings/webhooks/${encodeURIComponent(decodedId)}`}
-          label="Endpoint"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link
+            href={`/settings/webhooks/${encodeURIComponent(decodedId)}`}
+            className="hover:text-fg"
+          >
+            Endpoint
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The endpoint could not be loaded"
-          error={
-            result.error ?? {
-              code: 'projects/webhook-unavailable',
-              message: 'The endpoint could not be loaded.',
-            }
+          description={
+            result.error?.message ?? 'The endpoint could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/settings/webhooks/${encodeURIComponent(result.data.id)}`}
-        label="Endpoint"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">Edit endpoint</h1>
-      <p className="text-muted-foreground mb-6 font-mono text-sm break-all">
-        {result.data.url}
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link
+          href={`/settings/webhooks/${encodeURIComponent(result.data.id)}`}
+          className="hover:text-fg"
+        >
+          Endpoint
+        </Link>
       </p>
+      <ProjectsPageHeader title="Edit endpoint" description={result.data.url} />
       <div className="max-w-3xl">
         <WebhookEditForm
           endpointId={result.data.id}

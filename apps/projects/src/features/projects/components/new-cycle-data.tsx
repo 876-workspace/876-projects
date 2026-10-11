@@ -1,8 +1,7 @@
-import { AppError } from '@876/ui/app-error'
-
 import { CycleForm } from '@/features/projects/components/cycle-form'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function NewCycleData() {
   const { orgId } = await requireProjectsContext()
@@ -11,10 +10,9 @@ export async function NewCycleData() {
   return (
     <div className="space-y-4">
       {projectList.error ? (
-        <AppError
+        <ProjectsNotice
           title="Some cycle form data could not be loaded"
-          error={projectList.error}
-          variant="banner"
+          description={projectList.error.message}
         />
       ) : null}
       <CycleForm mode="create" projects={projectList.data?.data ?? []} />

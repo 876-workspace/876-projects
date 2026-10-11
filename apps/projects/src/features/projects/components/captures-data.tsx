@@ -1,18 +1,19 @@
-import { AppError } from '@876/ui/app-error'
-import { Empty, EmptyHeader, EmptyTitle } from '@876/ui/empty'
-import { MobileList, MobileListCell } from '@876/projects-ui/mobile-list'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@876/ui/table'
-
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { DevelopCapture } from './develop-capture'
+import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import {
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+function captureTone(status: string): StatusTone {
+  if (status === 'promoted') return 'positive'
+  if (status === 'discarded') return 'neutral'
+  return 'info'
+}
 
 export async function CapturesData({
   status,
@@ -28,7 +29,12 @@ export async function CapturesData({
     ? await projects.projects.list(orgId, { limit: 100 })
     : null
   if (projectOptions?.error)
-    return <AppError error={projectOptions.error} variant="banner" />
+    return (
+      <ProjectsNotice
+        title="Projects could not be loaded"
+        description={projectOptions.error.message}
+      />
+    )
   const options =
     projectOptions?.data?.data.map((project) => ({
       id: project.id,
@@ -36,64 +42,32 @@ export async function CapturesData({
     })) ?? []
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Some inbox data could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : null}
-      <MobileList>
-        {captures.length === 0 ? (
-          <EmptyTitle>No captures</EmptyTitle>
-        ) : (
-          captures.map((capture) => (
-            <MobileListCell
-              key={capture.id}
-              avatar={capture.title.slice(0, 1).toUpperCase()}
-              title={
-                <span>
-                  {capture.title}
-                  {canEdit && capture.status === 'inbox' ? (
-                    <DevelopCapture
-                      captureId={capture.id}
-                      projectId={capture.projectId}
-                      projects={options}
-                    />
-                  ) : null}
-                </span>
-              }
-              subtitle={capture.body ?? capture.status}
-            />
-          ))
-        )}
-      </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
-        <Table>
-          <TableHeader className="876-header-row">
-            <TableRow>
-              <TableHead>Idea</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Project hint</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <ProjectsCard padding={false}>
+        <div className="hidden sm:block">
+          <ProjectsTable
+            caption="Inbox captures"
+            columns={[
+              { key: 'idea', header: 'Idea' },
+              { key: 'status', header: 'Status' },
+              { key: 'hint', header: 'Project hint' },
+            ]}
+          >
             {captures.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={3}>
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>No captures</EmptyTitle>
-                    </EmptyHeader>
-                  </Empty>
-                </TableCell>
-              </TableRow>
+              <ProjectsTableEmpty colSpan={3} title="No captures" />
             ) : (
               captures.map((capture) => (
-                <TableRow key={capture.id}>
-                  <TableCell>
-                    {capture.title}
+                <tr key={capture.id}>
+                  <td>
+                    <span className="text-fg block text-[12.5px] font-medium">
+                      {capture.title}
+                    </span>
                     {canEdit && capture.status === 'inbox' ? (
                       <DevelopCapture
                         captureId={capture.id}
@@ -101,15 +75,53 @@ export async function CapturesData({
                         projects={options}
                       />
                     ) : null}
-                  </TableCell>
-                  <TableCell>{capture.status}</TableCell>
-                  <TableCell>{capture.projectId ?? '—'}</TableCell>
-                </TableRow>
+                  </td>
+                  <td>
+                    <StatusDot tone={captureTone(capture.status)}>
+                      {capture.status}
+                    </StatusDot>
+                  </td>
+                  <td className="font-mono text-[11.5px]">
+                    {capture.projectId ?? '—'}
+                  </td>
+                </tr>
               ))
             )}
-          </TableBody>
-        </Table>
-      </div>
+          </ProjectsTable>
+        </div>
+        <div className="sm:hidden">
+          {captures.length === 0 ? (
+            <p className="text-fg-muted px-4 py-8 text-center text-[12.5px]">
+              No captures
+            </p>
+          ) : (
+            <ul className="divide-line divide-y">
+              {captures.map((capture) => (
+                <li key={capture.id} className="px-4 py-3">
+                  <p className="text-fg text-[13px] font-medium">
+                    {capture.title}
+                  </p>
+                  <p className="text-fg-muted mt-0.5 line-clamp-2 text-xs">
+                    {capture.body ?? capture.status}
+                  </p>
+                  <div className="mt-1.5">
+                    <StatusDot tone={captureTone(capture.status)}>
+                      {capture.status}
+                    </StatusDot>
+                  </div>
+                  {canEdit && capture.status === 'inbox' ? (
+                    <DevelopCapture
+                      captureId={capture.id}
+                      projectId={capture.projectId}
+                      projects={options}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </ProjectsCard>
     </div>
   )
 }

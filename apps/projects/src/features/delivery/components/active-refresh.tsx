@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { AppError } from '@876/ui/app-error'
 import type { ClientAppError } from '@876/core/client'
 import type { ActiveDeliveryWorkList, Result } from '@876/projects'
 import type { ActiveDeliveryWork } from '@876/projects/contracts'
 import { deliveryClient } from '@/lib/client/delivery'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export function ActiveRefresh({
   initialResult,
@@ -126,77 +127,93 @@ export function ActiveRefresh({
   }
 
   const items = result.data?.data ?? []
+  const linkClass =
+    'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Active work could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {items.length === 0 && !error ? (
-        <p className="text-muted-foreground text-sm">
-          Nothing active right now
-        </p>
+        <p className="text-fg-muted text-[12.5px]">Nothing active right now</p>
       ) : null}
       {items.length > 0 ? (
-        <ul className="divide-border/60 divide-y">
+        <ul className="divide-line divide-y">
           {items.map((item) => (
             <li
               key={item.issue.id}
               className="min-w-0 space-y-1 py-3 first:pt-0"
             >
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
+              <div className="text-fg flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+                <span className="text-info text-[11.5px] font-semibold">
                   {item.project.key}
                 </span>
-                <span className="text-muted-foreground text-xs">·</span>
+                <span
+                  aria-hidden="true"
+                  className="text-fg-subtle text-[11.5px]"
+                >
+                  ·
+                </span>
                 {item.phase ? (
                   <Link
                     href={`/phases/${item.phase.id}`}
-                    className="text-xs underline underline-offset-4"
+                    className={`${linkClass} text-[11.5px]`}
                   >
                     {item.phase.name}
                   </Link>
                 ) : (
-                  <span className="text-xs">No Phase</span>
+                  <span className="text-fg-muted text-[11.5px]">No Phase</span>
                 )}
-                <span className="text-muted-foreground text-xs">·</span>
+                <span
+                  aria-hidden="true"
+                  className="text-fg-subtle text-[11.5px]"
+                >
+                  ·
+                </span>
                 {item.cycle ? (
                   <Link
                     href={`/cycles/${item.cycle.id}`}
-                    className="text-xs underline underline-offset-4"
+                    className={`${linkClass} text-[11.5px]`}
                   >
                     {item.cycle.name}
                   </Link>
                 ) : (
-                  <span className="text-xs">No cycle assigned</span>
+                  <span className="text-fg-muted text-[11.5px]">
+                    No cycle assigned
+                  </span>
                 )}
-                <span className="text-muted-foreground text-xs">·</span>
+                <span
+                  aria-hidden="true"
+                  className="text-fg-subtle text-[11.5px]"
+                >
+                  ·
+                </span>
                 <Link
                   href={`/issues/${item.issue.identifier}`}
-                  className="font-medium underline underline-offset-4"
+                  className={`${linkClass} font-medium`}
                 >
                   {item.issue.identifier}
                 </Link>
                 <span className="min-w-0 break-words">{item.issue.title}</span>
                 {item.blocked ? (
-                  <span className="text-destructive text-xs font-medium">
+                  <span className="text-bad text-[11.5px] font-medium">
                     Blocked
                   </span>
                 ) : null}
                 {item.run ? (
                   <Link
                     href={`/delivery/runs/${item.run.id}`}
-                    className="text-muted-foreground text-xs underline underline-offset-4"
+                    className={`${linkClass} text-fg-muted text-[11.5px]`}
                   >
                     Run #{item.run.number} · {item.run.status}
                   </Link>
                 ) : null}
               </div>
               {item.run?.title ? (
-                <p className="text-muted-foreground min-w-0 text-xs break-words">
+                <p className="text-fg-muted min-w-0 text-[11.5px] break-words">
                   {item.run.title}
                 </p>
               ) : null}
@@ -209,7 +226,7 @@ export function ActiveRefresh({
                     <Link
                       key={entity.id}
                       href={`/projects/${encodeURIComponent(item.project.id)}/software/${encodeURIComponent(entity.key)}`}
-                      className="rounded-md border px-2 py-0.5 text-xs hover:underline"
+                      className={`${linkClass} border-line rounded-md border px-2 py-0.5 text-[11.5px] no-underline hover:underline`}
                     >
                       {entity.name}
                     </Link>
@@ -217,7 +234,7 @@ export function ActiveRefresh({
                 </div>
               ) : null}
               {item.currentStep || item.taskCounts.total > 0 || item.branch ? (
-                <div className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs">
+                <div className="text-fg-muted flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
                   {item.currentStep ? (
                     <span className="min-w-0 break-words">
                       Implementation step
@@ -251,7 +268,7 @@ export function ActiveRefresh({
                 item.verification.pending +
                 item.verification.skipped >
               0 ? (
-                <p className="text-muted-foreground text-xs">
+                <p className="text-fg-muted text-[11.5px]">
                   Verification: {item.verification.passed} passed ·{' '}
                   {item.verification.failed} failed ·{' '}
                   {item.verification.pending} pending ·{' '}
@@ -261,16 +278,16 @@ export function ActiveRefresh({
               {item.activeExecutions?.length ? (
                 <ul
                   aria-label={`Agents on ${item.issue.identifier}`}
-                  className="ml-2 space-y-1 border-l pl-3"
+                  className="border-line ml-2 space-y-1 border-l pl-3"
                 >
                   {item.activeExecutions.map((execution) => (
                     <li
                       key={execution.id}
-                      className="text-muted-foreground min-w-0 text-xs"
+                      className="text-fg-muted min-w-0 text-[11.5px]"
                     >
                       <Link
                         href={`/delivery/executions/${execution.id}`}
-                        className="font-medium underline underline-offset-4"
+                        className={`${linkClass} font-medium`}
                       >
                         {execution.harnessKey ?? 'Agent'}
                       </Link>
@@ -297,14 +314,14 @@ export function ActiveRefresh({
         </ul>
       ) : null}
       {result.data?.has_more ? (
-        <button
+        <ProjectsButton
           type="button"
-          className="min-h-11 text-sm font-medium underline underline-offset-4 disabled:opacity-60"
+          variant="secondary"
           disabled={loadingMore}
           onClick={() => void loadMore()}
         >
           {loadingMore ? 'Loading more active work…' : 'Load more active work'}
-        </button>
+        </ProjectsButton>
       ) : null}
     </div>
   )

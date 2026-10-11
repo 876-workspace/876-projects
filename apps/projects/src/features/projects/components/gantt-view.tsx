@@ -5,11 +5,11 @@ import {
   ProjectGantt,
   type GanttReschedule,
 } from '@876/projects-ui/project-gantt'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   gantt: Gantt
@@ -25,7 +25,9 @@ type Props = {
 export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
   const router = useRouter()
   const [zoom, setZoom] = useState<GanttZoom>('day')
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function reschedule(change: GanttReschedule) {
     setError(null)
@@ -48,12 +50,11 @@ export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The new dates could not be saved"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       <ProjectGantt

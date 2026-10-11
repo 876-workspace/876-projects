@@ -1,11 +1,14 @@
-import { AppError } from '@876/ui/app-error'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { NewProjectForm } from '@/features/projects/components/new-project-form'
-import { requireAppAccess, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata: Metadata = { title: 'New project' }
 
@@ -19,17 +22,18 @@ export default async function NewProjectPage() {
   const loadError = layoutResult.error ?? fieldResult.error
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/projects" label="Projects" className="mb-4" />
-      <ResourceToolbar title="New project" />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New project" />
       {loadError ? (
-        <div className="mb-4">
-          <AppError
-            title="Some project form data could not be loaded"
-            error={loadError}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Some project form data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <NewProjectForm
         layout={layoutResult.data ?? null}

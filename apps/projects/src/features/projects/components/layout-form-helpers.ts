@@ -1,4 +1,4 @@
-import type { LayoutFieldDescriptor } from '@876/projects-ui/layouts/layout-renderer'
+import type { ProjectsProjectsLayoutFieldDescriptor } from './layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import { evaluateLayoutRules } from '@876/projects/layout-rules'
 import type {
@@ -24,7 +24,7 @@ type TypedCustomField = Pick<
   'key' | 'label' | 'fieldType' | 'options'
 >
 
-function customFieldControl(field: TypedCustomField): LayoutFieldDescriptor['control'] {
+function customFieldControl(field: TypedCustomField): ProjectsLayoutFieldDescriptor['control'] {
   const options = Array.isArray(field.options)
     ? field.options.filter(
         (option): option is { key: string; label: string } =>
@@ -63,7 +63,7 @@ function customFieldControl(field: TypedCustomField): LayoutFieldDescriptor['con
 
 export function customFieldDescriptor(
   field: TypedCustomField
-): LayoutFieldDescriptor {
+): ProjectsLayoutFieldDescriptor {
   return {
     fieldKey: `cf:${field.key}`,
     label: field.label,
@@ -77,7 +77,7 @@ function selectDescriptor(
   fieldKey: string,
   label: string,
   options: readonly SelectOption[]
-): LayoutFieldDescriptor {
+): ProjectsLayoutFieldDescriptor {
   return {
     fieldKey,
     label,
@@ -90,7 +90,7 @@ function selectDescriptor(
 
 export function projectLayoutDescriptors(
   fields: readonly ProjectCustomField[]
-): LayoutFieldDescriptor[] {
+): ProjectsLayoutFieldDescriptor[] {
   return [
     { fieldKey: 'title', label: 'Name', control: { kind: 'text' } },
     { fieldKey: 'description', label: 'Description', control: { kind: 'textarea' } },
@@ -101,7 +101,7 @@ export function projectLayoutDescriptors(
 export function phaseLayoutDescriptors(
   fields: readonly MilestoneCustomField[],
   members: readonly { userId: string; label: string }[]
-): LayoutFieldDescriptor[] {
+): ProjectsLayoutFieldDescriptor[] {
   return [
     { fieldKey: 'title', label: 'Name', control: { kind: 'text' } },
     { fieldKey: 'description', label: 'Description', control: { kind: 'textarea' } },
@@ -128,7 +128,7 @@ export function issueLayoutDescriptors(args: {
   taskLists: readonly { id: string; name: string }[]
   labels: readonly { id: string; name: string }[]
   members: readonly { userId: string; label: string }[]
-}): LayoutFieldDescriptor[] {
+}): ProjectsLayoutFieldDescriptor[] {
   return [
     { fieldKey: 'title', label: 'Title', control: { kind: 'text' } },
     {
@@ -194,14 +194,14 @@ export function issueLayoutDescriptors(args: {
 }
 
 export function descriptorLabel(
-  descriptors: readonly LayoutFieldDescriptor[],
+  descriptors: readonly ProjectsLayoutFieldDescriptor[],
   fieldKey: string
 ): string {
   return descriptors.find((entry) => entry.fieldKey === fieldKey)?.label ?? fieldKey
 }
 
 /**
- * Reads the named inputs a `LayoutRenderer` rendered inside `form`.
+ * Reads the named inputs a `ProjectsLayoutRenderer` rendered inside `form`.
  * Multi-select groups share one name, so their values are collected with
  * `getAll`; a lone `true`-valued checkbox is a boolean switch.
  */

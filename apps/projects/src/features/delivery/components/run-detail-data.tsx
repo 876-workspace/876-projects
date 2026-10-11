@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
-import { AppError } from '@876/ui/app-error'
-import { TabsContent } from '@876/ui/tabs'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
@@ -13,6 +13,7 @@ import { LinkedDocumentsData } from './linked-documents-data'
 import {
   DELIVERY_RUN_SECTIONS,
   RunTabs,
+  resolveRunSection,
   RunOverviewPanel,
   RunPlanPanel,
   RunStepsPanel,
@@ -77,10 +78,16 @@ async function RunPanelData({
     case 'plan': {
       const [plan] = await Promise.all([sources.plan])
       return (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <RunPlanPanel detail={{ run, plan }} query={query} />
           {canViewDocs ? (
-            <Suspense fallback={<p role="status">Loading linked documents…</p>}>
+            <Suspense
+              fallback={
+                <p role="status" className="text-fg-muted text-[12.5px]">
+                  Loading linked documents…
+                </p>
+              }
+            >
               <LinkedDocumentsData
                 orgId={orgId}
                 projectId={run.projectId}
@@ -154,7 +161,7 @@ async function RunPanelData({
     case 'transcripts': {
       if (!canViewTranscripts)
         return (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             Your role does not allow transcript archive access.
           </p>
         )
@@ -205,18 +212,22 @@ export async function RunDetailData({
   const result = await sources.run
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Delivery run could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   const now = nowUnixSeconds()
+  const activeSection = resolveRunSection(query, canViewTranscripts)
+  const activeLabel =
+    DELIVERY_RUN_SECTIONS.find(
+      (label) => label.toLowerCase() === activeSection
+    ) ?? 'Overview'
   return (
     <>
       {canViewDocs ? (
         <Link
-          className="mb-4 inline-block text-sm underline"
+          className="focus-visible:outline-info mb-4 inline-block rounded-sm text-[12.5px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           href={`/projects/${encodeURIComponent(result.data.projectId)}/software/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
         >
           View Change Tour
@@ -227,33 +238,27 @@ export async function RunDetailData({
         query={query}
         canViewTranscripts={canViewTranscripts}
       >
-        {DELIVERY_RUN_SECTIONS.map((label) => {
-          const section = label.toLowerCase()
-          return (
-            <TabsContent key={section} value={section} id={section}>
-              <Suspense
-                fallback={
-                  <div
-                    className="bg-muted h-52 animate-pulse rounded"
-                    aria-label={`Loading ${label}`}
-                  />
-                }
-              >
-                <RunPanelData
-                  orgId={orgId}
-                  section={section}
-                  sources={sources}
-                  run={result.data}
-                  query={query}
-                  now={now}
-                  canViewDocs={canViewDocs}
-                  canViewTranscripts={canViewTranscripts}
-                  canDownloadArchives={canDownloadArchives}
-                />
-              </Suspense>
-            </TabsContent>
-          )
-        })}
+        <section aria-label={activeLabel}>
+          <Suspense
+            fallback={
+              <div role="status" aria-label={`Loading ${activeLabel}`}>
+                <ProjectsSkeleton className="h-52" />
+              </div>
+            }
+          >
+            <RunPanelData
+              orgId={orgId}
+              section={activeSection}
+              sources={sources}
+              run={result.data}
+              query={query}
+              now={now}
+              canViewDocs={canViewDocs}
+              canViewTranscripts={canViewTranscripts}
+              canDownloadArchives={canDownloadArchives}
+            />
+          </Suspense>
+        </section>
       </RunTabs>
     </>
   )

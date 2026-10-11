@@ -1,5 +1,4 @@
 import type { TimeEntry, Timesheet } from '@876/time'
-import type { DataTableSkeletonColumn } from '@876/ui/data-table-skeleton'
 
 import { unixSecondsToDateOnly } from '@/lib/clients/time'
 import type { TimePeriod } from '@/types/time'
@@ -60,7 +59,10 @@ export function entriesInPeriod(
   return entries.filter((entry) => {
     if (entry.startedAt !== null)
       return entry.startedAt >= period.from && entry.startedAt <= period.to
-    return entry.workDate >= unixSecondsToDateOnly(period.from) && entry.workDate <= unixSecondsToDateOnly(period.to)
+    return (
+      entry.workDate >= unixSecondsToDateOnly(period.from) &&
+      entry.workDate <= unixSecondsToDateOnly(period.to)
+    )
   })
 }
 
@@ -70,16 +72,17 @@ export function timesheetForPeriod(
 ): Timesheet | null {
   const from = unixSecondsToDateOnly(period.from)
   const to = unixSecondsToDateOnly(period.to)
-  return timesheets.find((sheet) => sheet.periodStart === from && sheet.periodEnd === to) ?? null
+  return (
+    timesheets.find(
+      (sheet) => sheet.periodStart === from && sheet.periodEnd === to
+    ) ?? null
+  )
 }
 
-export function newestTimesheetFirst(timesheets: readonly Timesheet[]): Timesheet[] {
+export function newestTimesheetFirst(
+  timesheets: readonly Timesheet[]
+): Timesheet[] {
   return [...timesheets].sort((left, right) =>
     right.periodStart.localeCompare(left.periodStart)
   )
 }
-
-export const TIMESHEET_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Project' },
-  { label: 'Total', width: '100px' },
-]

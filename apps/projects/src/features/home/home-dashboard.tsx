@@ -17,7 +17,7 @@ import {
   Users,
   XCircle,
 } from '@876/ui/icons'
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 import { AiMark } from '@/features/delivery/components/ai-mark'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
@@ -525,10 +525,9 @@ function LiveNow({
           }
         />
         {result.error ? (
-          <AppError
+          <ProjectsNotice
             title="Live work could not be loaded"
-            error={result.error}
-            variant="banner"
+            description={result.error.message}
           />
         ) : null}
         {refreshFailed && items.length ? (

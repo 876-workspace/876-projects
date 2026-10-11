@@ -1,15 +1,13 @@
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { TemplatesData } from '@/features/templates/components/templates-data'
-import { TEMPLATE_SKELETON_COLUMNS } from '@/features/templates/components/template-skeleton-columns'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Templates' }
 
@@ -18,14 +16,12 @@ export default async function TemplatesSettingsPage() {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <ResourceToolbar title="Templates" refresh />
-      <Suspense
-        fallback={
-          <DataTableSkeleton columns={TEMPLATE_SKELETON_COLUMNS} rows={5} />
-        }
-      >
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Templates"
+        description="Reusable project blueprints."
+      />
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <TemplatesData orgId={orgId} />
       </Suspense>
     </div>

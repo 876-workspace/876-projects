@@ -6,9 +6,7 @@ import type {
   WorkBreakdownIssue,
   WorkBreakdownTaskList,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Badge } from '@876/ui/badge'
-import { Button, buttonVariants } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { ChevronDown, ChevronUp, Pencil } from '@876/ui/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -16,6 +14,9 @@ import { useMemo, useState } from 'react'
 
 import { formatDate } from '@876/projects-ui/format-date'
 import { taskListsClient } from '@/lib/client'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   breakdown: WorkBreakdown
@@ -68,7 +69,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
   const router = useRouter()
   const [groups, setGroups] = useState(() => groupGroups(breakdown))
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const hasContent = useMemo(
     () =>
@@ -145,9 +146,9 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
       {hasTaskListStructure ? (
         <section
           data-testid="mobile-work-breakdown"
-          className="space-y-5 sm:hidden"
+          className="flex flex-col gap-5 sm:hidden"
         >
-          <h2 className="876-section-title">Work breakdown</h2>
+          <h2 className="text-fg text-[15px] font-medium">Work breakdown</h2>
           {groups.map((group) => {
             if (
               group.taskLists.length === 0 &&
@@ -156,30 +157,32 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
               return null
 
             return (
-              <div key={group.key} className="space-y-3">
-                <h3 className="text-sm font-medium">{group.label}</h3>
+              <div key={group.key} className="flex flex-col gap-3">
+                <h3 className="text-fg text-[13px] font-medium">
+                  {group.label}
+                </h3>
                 {group.taskLists.map((item) => (
-                  <div key={item.taskList.id} className="space-y-2">
-                    <div className="flex items-center gap-2 px-0">
-                      <span className="text-[0.9375rem] font-medium">
+                  <div key={item.taskList.id} className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-fg text-[14px] font-medium">
                         {item.taskList.name}
                       </span>
                       {item.taskList.archivedAt ? (
-                        <Badge variant="secondary">Archived</Badge>
+                        <StatusDot tone="neutral">Archived</StatusDot>
                       ) : null}
                     </div>
                     {item.issues.length > 0 ? (
-                      <ul className="-mx-4">
+                      <ul className="border-line divide-line divide-y border-y">
                         {item.issues.map((issue) => (
                           <li key={issue.id}>
                             <Link
                               href={issueHref(issue)}
-                              className="border-border/60 active:bg-muted/70 flex gap-2 border-t px-4 py-3"
+                              className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                              <span className="shrink-0 font-mono text-xs font-semibold">
+                              <span className="text-fg-muted shrink-0 font-mono text-[11.5px]">
                                 {issue.identifier}
                               </span>{' '}
-                              <span className="line-clamp-2 text-[0.9375rem] leading-5">
+                              <span className="text-fg line-clamp-2 text-[13px] leading-5">
                                 {issue.title}
                               </span>
                             </Link>
@@ -190,17 +193,17 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                   </div>
                 ))}
                 {group.unlistedIssues.length > 0 ? (
-                  <ul className="-mx-4">
+                  <ul className="border-line divide-line divide-y border-y">
                     {group.unlistedIssues.map((issue) => (
                       <li key={issue.id}>
                         <Link
                           href={issueHref(issue)}
-                          className="border-border/60 active:bg-muted/70 flex gap-2 border-t px-4 py-3"
+                          className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
-                          <span className="shrink-0 font-mono text-xs font-semibold">
+                          <span className="text-fg-muted shrink-0 font-mono text-[11.5px]">
                             {issue.identifier}
                           </span>{' '}
-                          <span className="line-clamp-2 text-[0.9375rem] leading-5">
+                          <span className="text-fg line-clamp-2 text-[13px] leading-5">
                             {issue.title}
                           </span>
                         </Link>
@@ -216,20 +219,19 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
 
       <section
         data-testid="desktop-work-breakdown"
-        className="876-card hidden space-y-4 p-4 sm:block"
+        className="hidden flex-col gap-4 sm:flex"
       >
-        <h2 className="876-section-title">Work breakdown</h2>
+        <h2 className="text-fg text-[15px] font-medium">Work breakdown</h2>
 
         {error ? (
-          <AppError
+          <ProjectsNotice
             title="The work breakdown could not be updated"
-            error={error}
-            variant="banner"
+            description={error.message}
           />
         ) : null}
 
         {!hasContent ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             No task lists or work items yet.
           </p>
         ) : null}
@@ -239,27 +241,27 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
             return null
 
           return (
-            <div key={group.key} className="space-y-2">
-              <h3 className="text-sm font-medium">{group.label}</h3>
+            <div key={group.key} className="flex flex-col gap-2">
+              <h3 className="text-fg text-[13px] font-medium">{group.label}</h3>
 
               {group.taskLists.length > 0 ? (
-                <ul className="space-y-2">
+                <ul className="flex flex-col gap-2">
                   {group.taskLists.map((item, index) => (
                     <li
                       key={item.taskList.id}
-                      className="border-border rounded-md border px-3 py-2"
+                      className="border-line rounded-[14px] border px-4 py-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium">
+                            <span className="text-fg text-[12.5px] font-medium">
                               {item.taskList.name}
                             </span>
                             {item.taskList.archivedAt ? (
-                              <Badge variant="secondary">Archived</Badge>
+                              <StatusDot tone="neutral">Archived</StatusDot>
                             ) : null}
                           </div>
-                          <div className="text-muted-foreground text-xs">
+                          <div className="text-fg-muted mt-0.5 text-[11.5px]">
                             {[
                               item.taskList.ownerUserId
                                 ? (ownerLabels[item.taskList.ownerUserId] ??
@@ -274,57 +276,55 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                         </div>
 
                         {canEdit ? (
-                          <div className="flex items-center gap-1">
-                            <Button
+                          <div className="flex items-center gap-1.5">
+                            <ProjectsButton
                               type="button"
-                              variant="outline"
-                              size="icon-sm"
+                              variant="secondary"
+                              size="sm"
                               aria-label={`Move ${item.taskList.name} up`}
                               disabled={index === 0}
                               onClick={() => move(group.key, index, -1)}
                             >
                               <ChevronUp className="size-4" />
-                            </Button>
-                            <Button
+                            </ProjectsButton>
+                            <ProjectsButton
                               type="button"
-                              variant="outline"
-                              size="icon-sm"
+                              variant="secondary"
+                              size="sm"
                               aria-label={`Move ${item.taskList.name} down`}
                               disabled={index === group.taskLists.length - 1}
                               onClick={() => move(group.key, index, 1)}
                             >
                               <ChevronDown className="size-4" />
-                            </Button>
-                            <Link
+                            </ProjectsButton>
+                            <ProjectsButton
+                              variant="secondary"
+                              size="sm"
                               href={`/task-lists/${encodeURIComponent(item.taskList.id)}/edit`}
-                              className={buttonVariants({
-                                variant: 'outline',
-                                size: 'sm',
-                              })}
                             >
                               <Pencil className="size-3.5" />
                               Edit
-                            </Link>
-                            <Button
+                            </ProjectsButton>
+                            <ProjectsButton
                               type="button"
-                              variant="outline"
+                              variant="secondary"
                               size="sm"
                               onClick={() => toggleArchived(item.taskList)}
                               disabled={pendingId === item.taskList.id}
                             >
                               {item.taskList.archivedAt ? 'Restore' : 'Archive'}
-                            </Button>
+                            </ProjectsButton>
                           </div>
                         ) : null}
                       </div>
 
                       {item.issues.length > 0 ? (
-                        <ul className="mt-2 space-y-1">
+                        <ul className="mt-2 flex flex-col gap-1">
                           {item.issues.map((issue) => (
                             <li key={issue.id}>
                               <Link
                                 href={issueHref(issue)}
-                                className="text-sm hover:underline"
+                                className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                               >
                                 {issue.identifier} — {issue.title}
                               </Link>
@@ -338,12 +338,12 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
               ) : null}
 
               {group.unlistedIssues.length > 0 ? (
-                <ul className="space-y-1">
+                <ul className="flex flex-col gap-1">
                   {group.unlistedIssues.map((issue) => (
                     <li key={issue.id}>
                       <Link
                         href={issueHref(issue)}
-                        className="text-sm hover:underline"
+                        className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {issue.identifier} — {issue.title}
                       </Link>

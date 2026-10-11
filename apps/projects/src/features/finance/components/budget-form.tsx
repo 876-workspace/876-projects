@@ -1,15 +1,15 @@
 'use client'
 
 import type { Budget, BudgetScope } from '@876/projects'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { financeClient } from '@/lib/client/finance'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatMinorForInput,
   parseDecimalToMinor,
@@ -57,7 +57,9 @@ export function BudgetForm(props: Props) {
   const [periodStart, setPeriodStart] = useState(dateInput(budget?.periodStart))
   const [periodEnd, setPeriodEnd] = useState(dateInput(budget?.periodEnd))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -157,15 +159,18 @@ export function BudgetForm(props: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit budget' : 'New budget'}
     >
       {error ? (
-        <AppError title="The budget could not be saved" error={error} />
+        <ProjectsNotice
+          title="The budget could not be saved"
+          description={error.message}
+        />
       ) : null}
 
-      <FormRow label="Scope" htmlFor="budget-scope" required>
-        <NativeSelect
+      <ProjectsFormRow label="Scope" htmlFor="budget-scope" required>
+        <ProjectsNativeSelect
           id="budget-scope"
           value={scope}
           onChange={(event) => setScope(event.target.value as BudgetScope)}
@@ -177,119 +182,125 @@ export function BudgetForm(props: Props) {
               {value}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
       {scope === 'milestone' ? (
-        <FormRow label="Milestone" htmlFor="budget-milestone" required>
-          <Input
+        <ProjectsFormRow label="Milestone" htmlFor="budget-milestone" required>
+          <ProjectsInput
             id="budget-milestone"
             value={milestoneId}
             onChange={(event) => setMilestoneId(event.target.value)}
             placeholder="Milestone id"
           />
-        </FormRow>
+        </ProjectsFormRow>
       ) : null}
 
       {scope === 'user' ? (
-        <FormRow label="Member" htmlFor="budget-user" required>
-          <Input
+        <ProjectsFormRow label="Member" htmlFor="budget-user" required>
+          <ProjectsInput
             id="budget-user"
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             placeholder="User id"
           />
-        </FormRow>
+        </ProjectsFormRow>
       ) : null}
 
-      <FormRow label="Type" htmlFor="budget-kind-amount" required>
+      <ProjectsFormRow label="Type" htmlFor="budget-kind-amount" required>
         <div className="flex gap-4">
-          <label className="flex items-center gap-2 text-sm">
+          <label className="text-fg flex items-center gap-2 text-[12.5px]">
             <input
               id="budget-kind-amount"
               type="radio"
               name="budget-kind"
+              className="accent-primary size-4"
               checked={kind === 'amount'}
               onChange={() => setKind('amount')}
             />
             Amount
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="text-fg flex items-center gap-2 text-[12.5px]">
             <input
               id="budget-kind-hours"
               type="radio"
               name="budget-kind"
+              className="accent-primary size-4"
               checked={kind === 'hours'}
               onChange={() => setKind('hours')}
             />
             Hours
           </label>
         </div>
-      </FormRow>
+      </ProjectsFormRow>
 
       {kind === 'amount' ? (
-        <FormRow label={`Amount (${props.currency})`} htmlFor="budget-amount" required>
-          <Input
+        <ProjectsFormRow
+          label={`Amount (${props.currency})`}
+          htmlFor="budget-amount"
+          required
+        >
+          <ProjectsInput
             id="budget-amount"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </FormRow>
+        </ProjectsFormRow>
       ) : (
-        <FormRow label="Hours" htmlFor="budget-hours" required>
-          <Input
+        <ProjectsFormRow label="Hours" htmlFor="budget-hours" required>
+          <ProjectsInput
             id="budget-hours"
             value={hours}
             onChange={(event) => setHours(event.target.value)}
             placeholder="120"
             inputMode="numeric"
           />
-        </FormRow>
+        </ProjectsFormRow>
       )}
 
-      <FormRow label="Alert at %" htmlFor="budget-threshold" required>
-        <Input
+      <ProjectsFormRow label="Alert at %" htmlFor="budget-threshold" required>
+        <ProjectsInput
           id="budget-threshold"
           value={threshold}
           onChange={(event) => setThreshold(event.target.value)}
           placeholder="80"
           inputMode="numeric"
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Starts" htmlFor="budget-starts">
-          <Input
+        <ProjectsFormRow label="Starts" htmlFor="budget-starts">
+          <ProjectsInput
             id="budget-starts"
             type="date"
             value={periodStart}
             onChange={(event) => setPeriodStart(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Ends" htmlFor="budget-ends">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Ends" htmlFor="budget-ends">
+          <ProjectsInput
             id="budget-ends"
             type="date"
             value={periodEnd}
             onChange={(event) => setPeriodEnd(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

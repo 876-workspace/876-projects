@@ -1,9 +1,11 @@
+import Link from 'next/link'
+
 import { PlanForm } from '@/features/collaboration/components/plan-form'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata = { title: 'New plan' }
 export default async function NewPlanPage({
@@ -15,13 +17,18 @@ export default async function NewPlanPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/plans`}
-        label="Plans"
-        className="mb-6"
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/plans`}
+            className="hover:text-fg"
+          >
+            Plans
+          </Link>
+        }
+        title="New plan"
       />
-      <h1 className="876-page-title mb-6">New plan</h1>
       <PlanForm
         projectId={projectId}
         draftScope={{

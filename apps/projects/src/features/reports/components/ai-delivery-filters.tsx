@@ -1,7 +1,8 @@
-import { AppError } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { projects } from '@/lib/clients/projects'
 import type { AiDeliveryReportQuery } from '@/types/reporting'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function AiDeliveryFilters({
   orgId,
@@ -13,10 +14,9 @@ export async function AiDeliveryFilters({
   const result = await projects.projects.list(orgId)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Project choices unavailable"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
 
@@ -29,12 +29,12 @@ export async function AiDeliveryFilters({
     >
       <input type="hidden" name="from" value={period.from} />
       <input type="hidden" name="to" value={period.to} />
-      <label className="space-y-1 text-sm">
-        Project
-        <select
+      <label className="flex flex-col gap-1">
+        <span className="text-fg-muted text-[11.5px] font-medium">Project</span>
+        <ProjectsNativeSelect
           name="projectId"
           defaultValue={period.projectId ?? ''}
-          className="border-input bg-background block h-9 rounded-md border px-3 text-sm"
+          className="min-w-48"
         >
           <option value="">All projects</option>
           {period.projectId &&
@@ -48,9 +48,9 @@ export async function AiDeliveryFilters({
               {project.name}
             </option>
           ))}
-        </select>
+        </ProjectsNativeSelect>
       </label>
-      <Button type="submit">Apply filters</Button>
+      <ProjectsButton type="submit">Apply filters</ProjectsButton>
     </form>
   )
 }

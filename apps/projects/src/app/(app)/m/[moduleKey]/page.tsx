@@ -1,10 +1,6 @@
-import { RecordList } from '@876/projects-ui/custom-modules/record-list'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { callerRoleKeys } from '@/lib/custom-modules/module-access'
 import { loadModuleBundle } from '@/lib/custom-modules/record-pages'
 import { toUiRecord } from '@/lib/custom-modules/record-form-helpers'
@@ -13,6 +9,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsRecordList } from '@/features/projects/components/record-list'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Records' }
 
@@ -21,8 +23,14 @@ type Props = {
   searchParams: Promise<{ status?: string; q?: string }>
 }
 
-export default async function ModuleRecordsPage({ params, searchParams }: Props) {
-  const access = await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+export default async function ModuleRecordsPage({
+  params,
+  searchParams,
+}: Props) {
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { moduleKey } = await params
   const filters = await searchParams
@@ -32,8 +40,11 @@ export default async function ModuleRecordsPage({ params, searchParams }: Props)
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <AppError title="Records could not be loaded" error={loaded.error} variant="banner" />
+      <div className="projects-page">
+        <ProjectsNotice
+          title="Records could not be loaded"
+          description={loaded.error.message}
+        />
       </div>
     )
   }
@@ -51,31 +62,45 @@ export default async function ModuleRecordsPage({ params, searchParams }: Props)
   const base = `/m/${encodeURIComponent(bundle.module.key)}`
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/" label="Home" className="mb-4" />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">{bundle.module.pluralName}</h1>
-        <div className="flex gap-2">
-          <Link href={`${base}/reports`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            Reports
-          </Link>
-          <Link href={`${base}/new`} className={buttonVariants({ variant: 'default', size: 'sm' })}>
-            New {bundle.module.singularName}
-          </Link>
-        </div>
-      </div>
-      <form method="get" className="mb-6 flex flex-wrap gap-2">
-        <input
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/" className="hover:text-fg">
+          Home
+        </Link>
+      </p>
+      <ProjectsPageHeader
+        title={bundle.module.pluralName}
+        actions={
+          <>
+            <ProjectsButton
+              variant="secondary"
+              size="sm"
+              href={`${base}/reports`}
+            >
+              Reports
+            </ProjectsButton>
+            <ProjectsButton size="sm" href={`${base}/new`}>
+              New {bundle.module.singularName}
+            </ProjectsButton>
+          </>
+        }
+      />
+      <form
+        method="get"
+        className="flex max-w-xl flex-wrap gap-2"
+        role="search"
+      >
+        <ProjectsInput
           type="search"
           name="q"
           defaultValue={filters.q ?? ''}
           placeholder="Search records"
-          className="rounded-lg border px-3 py-1.5 text-sm"
+          aria-label="Search records"
+          className="min-w-0 flex-1"
         />
-        <select
+        <ProjectsNativeSelect
           name="status"
           defaultValue={filters.status ?? ''}
-          className="rounded-lg border px-3 py-1.5 text-sm"
           aria-label="Filter by status"
         >
           <option value="">All statuses</option>
@@ -84,20 +109,24 @@ export default async function ModuleRecordsPage({ params, searchParams }: Props)
               {status.label}
             </option>
           ))}
-        </select>
-        <button type="submit" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+        </ProjectsNativeSelect>
+        <ProjectsButton type="submit" variant="secondary">
           Filter
-        </button>
+        </ProjectsButton>
       </form>
       {records.error ? (
-        <div className="mb-4">
-          <AppError title="Records could not be loaded" error={records.error} variant="banner" />
-        </div>
+        <ProjectsNotice
+          title="Records could not be loaded"
+          description={records.error.message}
+        />
       ) : null}
-      <RecordList
+      <ProjectsRecordList
         records={(records.data?.data ?? []).map(toUiRecord)}
         statuses={bundle.statuses}
-        columns={bundle.fields.map((field) => ({ fieldKey: field.key, label: field.label }))}
+        columns={bundle.fields.map((field) => ({
+          fieldKey: field.key,
+          label: field.label,
+        }))}
         hrefBase={base}
       />
     </div>

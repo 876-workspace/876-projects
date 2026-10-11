@@ -1,8 +1,6 @@
 'use client'
 
 import type { MilestoneComment } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { Markdown } from '@876/ui/markdown'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
 import { useState } from 'react'
@@ -10,6 +8,9 @@ import { useState } from 'react'
 import { formatDateTime } from '@876/projects-ui/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { phasesClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export function PhaseComments({
   phaseId,
@@ -35,7 +36,7 @@ export function PhaseComments({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(null)
 
   const [prevComments, setPrevComments] = useState(comments)
   if (prevComments !== comments) {
@@ -111,13 +112,12 @@ export function PhaseComments({
   }
 
   return (
-    <section
-      className="876-card space-y-5 p-5 sm:p-6"
-      aria-label="Phase comments"
-    >
-      <h2 className="text-sm font-semibold">Comments ({items.length})</h2>
+    <ProjectsCard>
+      <h2 className="text-fg mb-3 text-[13.5px] font-medium">
+        Comments ({items.length})
+      </h2>
       {items.length === 0 ? (
-        <div className="border-border/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+        <div className="border-line text-fg-muted rounded-[14px] border border-dashed p-6 text-center text-xs">
           No comments yet.
         </div>
       ) : (
@@ -126,15 +126,15 @@ export function PhaseComments({
             const own = comment.authorUserId === currentUserId
             const editing = editingId === comment.id
             return (
-              <article key={comment.id} className="rounded-lg border p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium">
+              <article key={comment.id} className="border-line border-b py-4 first:pt-0 last:border-b-0">
+                <div className="text-fg-muted flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                  <span className="text-fg text-[12.5px] font-medium">
                     {comment.authorUserId
                       ? (userLabels[comment.authorUserId] ??
                         comment.authorUserId)
                       : 'Unknown'}
                   </span>
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     {formatDateTime(comment.createdAt)}
                   </span>
                 </div>
@@ -149,9 +149,9 @@ export function PhaseComments({
                       name="body"
                     />
                     <div className="flex justify-end gap-2">
-                      <Button
+                      <ProjectsButton
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         disabled={pending}
                         onClick={() => {
@@ -160,16 +160,15 @@ export function PhaseComments({
                         }}
                       >
                         Cancel
-                      </Button>
-                      <Button
+                      </ProjectsButton>
+                      <ProjectsButton
                         type="button"
-                        variant="info"
                         size="sm"
                         disabled={pending || !draft.trim()}
                         onClick={() => save(comment.id)}
                       >
                         Save
-                      </Button>
+                      </ProjectsButton>
                     </div>
                   </div>
                 ) : (
@@ -188,9 +187,9 @@ export function PhaseComments({
                     ) : null}
                     {own && canEdit ? (
                       <div className="mt-3 flex justify-end gap-2">
-                        <Button
+                        <ProjectsButton
                           type="button"
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={pending}
                           onClick={() => {
@@ -199,16 +198,16 @@ export function PhaseComments({
                           }}
                         >
                           Edit
-                        </Button>
-                        <Button
+                        </ProjectsButton>
+                        <ProjectsButton
                           type="button"
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           disabled={pending}
                           onClick={() => remove(comment.id)}
                         >
                           Delete
-                        </Button>
+                        </ProjectsButton>
                       </div>
                     ) : null}
                   </>
@@ -220,18 +219,19 @@ export function PhaseComments({
       )}
 
       {error ? (
-        <AppError
-          title="Comment action failed"
-          error={error}
-          variant="banner"
-        />
+        <div className="mt-3">
+          <ProjectsNotice
+            title="Comment action failed"
+            description={error.message}
+          />
+        </div>
       ) : null}
 
       {canEdit ? (
-        <div className="border-border/60 bg-muted/20 rounded-xl border p-3 sm:p-4">
+        <div className="border-line bg-surface-2/50 mt-4 rounded-[14px] border p-3">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">Add a comment</h3>
-            <span className="text-muted-foreground text-xs">
+            <h3 className="text-fg text-[13px] font-medium">Add a comment</h3>
+            <span className="text-fg-muted text-[11.5px]">
               Markdown supported
             </span>
           </div>
@@ -245,17 +245,16 @@ export function PhaseComments({
             name="body"
           />
           <div className="mt-3 flex justify-end">
-            <Button
+            <ProjectsButton
               type="button"
-              variant="info"
               disabled={pending || !body.trim()}
               onClick={create}
             >
               {pending ? 'Commenting…' : 'Comment'}
-            </Button>
+            </ProjectsButton>
           </div>
         </div>
       ) : null}
-    </section>
+    </ProjectsCard>
   )
 }

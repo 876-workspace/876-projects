@@ -11,14 +11,15 @@ import {
   ReferenceEnhancer,
   type ReferenceResolver,
 } from '@876/projects-ui/richdoc/references'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
 import { discussionsClient } from '@/lib/client/collaboration'
 import { createReferenceResolver } from '@/lib/client/references'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ClientVisibleToggle } from './client-visible-toggle'
 import { MentionInput } from './mention-input'
@@ -39,7 +40,9 @@ export function NewDiscussionForm({
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -67,43 +70,59 @@ export function NewDiscussionForm({
   }
 
   return (
-    <form
-      data-slot="new-discussion-form"
-      onSubmit={submit}
-      className="space-y-3 rounded-md border p-4"
-    >
-      <h2 className="text-sm font-semibold">Start a discussion</h2>
-      {error ? <AppError error={error} variant="banner" /> : null}
-      <div className="space-y-1">
-        <label htmlFor="discussion-title" className="text-sm font-medium">
-          Title
-        </label>
-        <Input
-          id="discussion-title"
-          value={title}
-          disabled={pending}
-          maxLength={300}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="What should the team discuss?"
-        />
-      </div>
-      <div className="space-y-1">
-        <span id="discussion-body-label" className="text-sm font-medium">
-          Opening post
-        </span>
-        <MentionInput
-          id="discussion-body"
-          name="body"
-          value={body}
-          onValueChange={setBody}
-          members={members}
-          disabled={pending}
-        />
-      </div>
-      <Button type="submit" disabled={pending || !title.trim() || !body.trim()}>
-        {pending ? 'Starting…' : 'Start discussion'}
-      </Button>
-    </form>
+    <ProjectsCard>
+      <form
+        data-slot="new-discussion-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
+        <h2 className="text-fg text-[13px] font-medium">Start a discussion</h2>
+        {error ? (
+          <ProjectsNotice
+            title="The discussion was not started"
+            description={error.message}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="discussion-title"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Title
+          </label>
+          <ProjectsInput
+            id="discussion-title"
+            value={title}
+            disabled={pending}
+            maxLength={300}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="What should the team discuss?"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span
+            id="discussion-body-label"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Opening post
+          </span>
+          <MentionInput
+            id="discussion-body"
+            name="body"
+            value={body}
+            onValueChange={setBody}
+            members={members}
+            disabled={pending}
+          />
+        </div>
+        <ProjectsButton
+          type="submit"
+          disabled={pending || !title.trim() || !body.trim()}
+        >
+          {pending ? 'Starting…' : 'Start discussion'}
+        </ProjectsButton>
+      </form>
+    </ProjectsCard>
   )
 }
 
@@ -131,28 +150,28 @@ export function DiscussionControls({
   return (
     <div
       data-slot="discussion-controls"
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-center gap-1.5"
     >
-      <Button
+      <ProjectsButton
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={pending}
         aria-pressed={discussion.pinned}
         onClick={() => setFlag('pinned', !discussion.pinned)}
       >
         {discussion.pinned ? 'Unpin' : 'Pin'}
-      </Button>
-      <Button
+      </ProjectsButton>
+      <ProjectsButton
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={pending}
         aria-pressed={discussion.locked}
         onClick={() => setFlag('locked', !discussion.locked)}
       >
         {discussion.locked ? 'Unlock' : 'Lock'}
-      </Button>
+      </ProjectsButton>
       <ClientVisibleToggle
         endpoint={`/api/projects/${encodeURIComponent(projectId)}/discussions/${encodeURIComponent(discussion.id)}/visibility`}
         initialVisible={discussion.clientVisible}
@@ -182,7 +201,9 @@ export function DiscussionReplyForm({
   })
   const [formKey, setFormKey] = useState(0)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   const canSubmit = richMode
     ? !richDocFieldIsEmpty(fieldValue)
@@ -223,15 +244,23 @@ export function DiscussionReplyForm({
     <form
       data-slot="discussion-reply-form"
       onSubmit={submit}
-      className="space-y-3"
+      className="flex flex-col gap-3"
     >
-      {error ? <AppError error={error} variant="banner" /> : null}
-      <div className="space-y-1">
+      {error ? (
+        <ProjectsNotice
+          title="The reply was not posted"
+          description={error.message}
+        />
+      ) : null}
+      <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <span id="reply-body-label" className="text-sm font-medium">
+          <span
+            id="reply-body-label"
+            className="text-fg text-[12.5px] font-medium"
+          >
             Reply
           </span>
-          <Button
+          <ProjectsButton
             type="button"
             variant="ghost"
             size="sm"
@@ -243,7 +272,7 @@ export function DiscussionReplyForm({
             }}
           >
             {richMode ? 'Use Markdown' : 'Use rich editor'}
-          </Button>
+          </ProjectsButton>
         </div>
         {richMode ? (
           <RichDocField
@@ -270,13 +299,13 @@ export function DiscussionReplyForm({
         )}
       </div>
       {locked ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           This discussion is locked.
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || locked || !canSubmit}>
+      <ProjectsButton type="submit" disabled={pending || locked || !canSubmit}>
         {pending ? 'Posting…' : 'Reply'}
-      </Button>
+      </ProjectsButton>
     </form>
   )
 }
@@ -294,10 +323,12 @@ function DiscussionPostBody({
       : null
   if (!rich || !rich.success)
     return (
-      <p className="mt-2 text-sm whitespace-pre-wrap">{post.bodyMarkdown}</p>
+      <p className="text-fg mt-2 text-[13px] whitespace-pre-wrap">
+        {post.bodyMarkdown}
+      </p>
     )
   return (
-    <div className="mt-2 text-sm">
+    <div className="text-fg mt-2 text-[13px]">
       <ReferenceEnhancer value={rich.doc} resolve={resolve}>
         <RichDocReader value={rich.doc} />
       </ReferenceEnhancer>
@@ -317,17 +348,22 @@ export function DiscussionThreadView({
     <section
       data-slot="discussion-thread"
       aria-label={discussion.title}
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
       {posts.length === 0 ? (
-        <p className="text-muted-foreground py-6 text-center text-sm">
+        <p className="text-fg-muted py-6 text-center text-[12.5px]">
           No posts yet
         </p>
       ) : (
         posts.map((post) => (
-          <article key={post.id} className="rounded-md border px-4 py-3">
-            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-medium">{post.authorLabel}</span>
+          <article
+            key={post.id}
+            className="border-line rounded-[10px] border px-4 py-3"
+          >
+            <div className="text-fg-muted flex flex-wrap items-center gap-2 text-[11.5px]">
+              <span className="text-fg text-[12.5px] font-medium">
+                {post.authorLabel}
+              </span>
               {post.editedAt !== null ? <span>Edited</span> : null}
             </div>
             <DiscussionPostBody post={post} resolve={resolve} />

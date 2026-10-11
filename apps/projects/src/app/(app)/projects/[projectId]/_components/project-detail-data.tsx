@@ -8,7 +8,6 @@ import {
   formatProjectHealth,
   formatProjectStatus,
 } from '@876/projects-ui/status-badges'
-import { AppError } from '@876/ui/app-error'
 import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
 import { MoreHorizontalIcon } from '@876/ui/icons'
 
@@ -24,6 +23,7 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { IssuesTable } from '@/design-system/data/issues-table'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   ProjectsMenuContent,
   ProjectsMenuItem,
@@ -81,15 +81,11 @@ export async function ProjectDetailData({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The project could not be loaded"
-        error={
-          projectResult.error ?? {
-            code: 'projects/project-unavailable',
-            message: 'The project could not be loaded.',
-          }
+        description={
+          projectResult.error?.message ?? 'The project could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -118,10 +114,9 @@ export async function ProjectDetailData({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {enrichmentError ? (
-        <AppError
+        <ProjectsNotice
           title="Some project details could not be loaded"
-          error={enrichmentError}
-          variant="banner"
+          description={enrichmentError.message}
         />
       ) : null}
 

@@ -1,12 +1,14 @@
-import { PHASES_SKELETON_COLUMNS } from '@876/projects-ui/skeleton-columns'
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import { Plus } from '@876/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { PhaseListData } from '@/features/projects/components/phase-list-data'
 import { parsePhaseFilters } from '@/features/projects/phase-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { PhaseSearchParams } from '@/types/planning'
 
 export const metadata: Metadata = { title: 'Phases' }
@@ -18,21 +20,28 @@ export default async function PhasesPage({ searchParams }: Props) {
   const filters = parsePhaseFilters(await searchParams)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div className="projects-page">
+      <ProjectsPageHeader
         title="Phases"
-        primaryLabel="Add"
-        primaryHref="/phases/new"
-        primaryVariant="info"
-        refresh
-      />
-      <Suspense
-        fallback={
-          <DataTableSkeleton columns={PHASES_SKELETON_COLUMNS} rows={8} />
+        description="Milestones and the work grouped under them."
+        actions={
+          <ProjectsButton href="/phases/new">
+            <Plus aria-hidden="true" />
+            New phase
+          </ProjectsButton>
         }
-      >
-        <PhaseListData project={filters.project} status={filters.status} />
-      </Suspense>
+      />
+      <div className="mt-4">
+        <Suspense
+          fallback={
+            <ProjectsCard padding={false}>
+              <ProjectsTableSkeleton rows={8} columns={5} />
+            </ProjectsCard>
+          }
+        >
+          <PhaseListData project={filters.project} status={filters.status} />
+        </Suspense>
+      </div>
     </div>
   )
 }

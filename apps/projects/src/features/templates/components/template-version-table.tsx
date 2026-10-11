@@ -1,14 +1,10 @@
 import type { ProjectTemplateVersion } from '@876/projects/contracts'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@876/ui/table'
-
 import { formatDay } from '@876/projects-ui/finance/format-money'
+
+import {
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
 
 export function TemplateVersionTable({
   versions,
@@ -16,45 +12,35 @@ export function TemplateVersionTable({
   versions: readonly ProjectTemplateVersion[]
 }) {
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">Versions</h3>
-      <div className="876-card w-full overflow-hidden">
-        <Table>
-          <TableHeader className="876-header-row">
-            <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Version
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Created
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {versions.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={2}
-                  className="text-muted-foreground px-5 py-8 text-center"
-                >
-                  No versions
-                </TableCell>
-              </TableRow>
-            ) : (
-              versions.map((version) => (
-                <TableRow key={version.id} className="transition-colors">
-                  <TableCell className="px-5 py-4 tabular-nums">
-                    {`v${version.version}`}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
-                    {formatDay(version.createdAt)}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+    <section aria-labelledby="template-versions">
+      <h3
+        id="template-versions"
+        className="text-fg mb-2 text-[13px] font-medium"
+      >
+        Versions
+      </h3>
+      <ProjectsTable
+        caption="Template versions"
+        columns={[
+          { key: 'version', header: 'Version' },
+          { key: 'created', header: 'Created' },
+        ]}
+      >
+        {versions.length === 0 ? (
+          <ProjectsTableEmpty colSpan={2} title="No versions" />
+        ) : (
+          versions.map((version) => (
+            <tr key={version.id}>
+              <td className="text-fg text-[12.5px] tabular-nums">
+                {`v${version.version}`}
+              </td>
+              <td className="text-fg-muted text-[11.5px] whitespace-nowrap">
+                {formatDay(version.createdAt)}
+              </td>
+            </tr>
+          ))
+        )}
+      </ProjectsTable>
     </section>
   )
 }

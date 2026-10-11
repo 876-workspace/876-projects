@@ -6,11 +6,12 @@ import type { OrgMember } from '@/types/users'
 import { UsersList } from './users-list'
 
 const route = vi.hoisted(() => ({
-  segments: [] as string[],
+  membershipId: null as string | null,
   status: null as string | null,
 }))
 vi.mock('next/navigation', () => ({
-  useSelectedLayoutSegments: () => route.segments,
+  useParams: () =>
+    route.membershipId ? { membershipId: route.membershipId } : {},
   useSearchParams: () =>
     new URLSearchParams(route.status ? `status=${route.status}` : ''),
 }))
@@ -35,7 +36,7 @@ function member(overrides: Partial<OrgMember> = {}): OrgMember {
 
 describe('UsersList', () => {
   beforeEach(() => {
-    route.segments = []
+    route.membershipId = null
     route.status = null
   })
 
@@ -46,27 +47,29 @@ describe('UsersList', () => {
     ).toBeInTheDocument()
   })
   it('renders the condensed pane when a member is selected', () => {
-    route.segments = ['mem_1']
+    route.membershipId = 'mem_1'
     render(<UsersList members={[member()]} />)
-    expect(screen.getByText('Users')).toBeInTheDocument()
+    expect(
+      screen.getByRole('navigation', { name: 'Users' })
+    ).toBeInTheDocument()
   })
   it('keeps position in the condensed row', () => {
-    route.segments = ['mem_1']
+    route.membershipId = 'mem_1'
     render(<UsersList members={[member()]} />)
     expect(screen.getByText('Support lead')).toBeInTheDocument()
   })
   it('keeps a non-active status badge in the condensed row', () => {
-    route.segments = ['mem_1']
+    route.membershipId = 'mem_1'
     route.status = 'suspended'
     render(<UsersList members={[member({ status: 'suspended' })]} />)
     expect(screen.getByText('suspended')).toBeInTheDocument()
   })
   it('marks the selected condensed row', () => {
-    route.segments = ['mem_1']
+    route.membershipId = 'mem_1'
     render(<UsersList members={[member()]} />)
     expect(
       screen.getByRole('link', { name: /view user ada/i })
-    ).toHaveAttribute('data-state', 'selected')
+    ).toHaveAttribute('aria-current', 'true')
   })
   it('renders an empty roster state', () => {
     render(<UsersList members={[]} />)

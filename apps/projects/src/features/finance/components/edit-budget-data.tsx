@@ -1,7 +1,7 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BudgetForm } from './budget-form'
 
 export async function EditBudgetData({
@@ -26,25 +26,20 @@ export async function EditBudgetData({
   if (budgetResult.error?.code === 'projects/budget-not-found') notFound()
   if (budgetResult.error || !budgetResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The budget could not be loaded"
-        error={
-          budgetResult.error ?? {
-            code: 'projects/budget-unavailable',
-            message: 'The budget could not be loaded.',
-          }
+        description={
+          budgetResult.error?.message ?? 'The budget could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {billingResult.error ? (
-        <AppError
+        <ProjectsNotice
           title="Some budget form data could not be loaded"
-          error={billingResult.error}
-          variant="banner"
+          description={billingResult.error.message}
         />
       ) : null}
       <BudgetForm

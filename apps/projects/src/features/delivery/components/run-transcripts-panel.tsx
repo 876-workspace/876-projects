@@ -1,6 +1,7 @@
-import { AppError } from '@876/ui/app-error'
 import type { AgentExecution } from '@876/projects/contracts'
 import type { DeliveryRunSources } from '@/types/delivery-run-detail'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TranscriptSearch } from './transcript-search'
 import { TraceTimeline } from './trace-timeline'
 
@@ -9,6 +10,9 @@ function formatArtifactSize(byteSize: number) {
   if (byteSize < 1024 * 1024) return `${(byteSize / 1024).toFixed(1)} KB`
   return `${(byteSize / (1024 * 1024)).toFixed(1)} MB`
 }
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 function ArchiveLinks({
   href,
@@ -20,20 +24,17 @@ function ArchiveLinks({
   canDownload: boolean
 }) {
   return (
-    <div className="flex gap-3 text-sm">
+    <div className="flex gap-3 text-[12.5px]">
       <a
         href={`${href}?preview=1`}
         target="_blank"
         rel="noreferrer"
-        className="underline underline-offset-4"
+        className={linkClass}
       >
         {previewLabel}
       </a>
       {canDownload ? (
-        <a
-          href={`${href}?download=1`}
-          className="underline underline-offset-4"
-        >
+        <a href={`${href}?download=1`} className={linkClass}>
           Download
         </a>
       ) : null}
@@ -58,18 +59,16 @@ export function RunTranscriptsPanel({
 }) {
   if (transcripts.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Transcript archive could not be loaded"
-        error={transcripts.error}
-        variant="banner"
+        description={transcripts.error.message}
       />
     )
   if (traces.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Trace archive could not be loaded"
-        error={traces.error}
-        variant="banner"
+        description={traces.error.message}
       />
     )
 
@@ -121,17 +120,17 @@ export function RunTranscriptsPanel({
     return (
       <li key={execution.id} className="py-2">
         <div style={{ paddingInlineStart: `${depth * 20}px` }}>
-          <p className="text-sm font-medium">
+          <p className="text-fg text-[12.5px] font-medium">
             {execution.role} · {execution.harnessKey ?? 'Unknown harness'}
             {execution.modelKey ? ` · ${execution.modelKey}` : ''}
           </p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-fg-muted text-[11.5px]">
             {transcriptCount} transcript chunks · {traceCount} trace bundles ·{' '}
             {execution.status}
           </p>
         </div>
         {children.length ? (
-          <ul className="divide-y">
+          <ul className="divide-line divide-y">
             {children.map((child) =>
               renderParticipant(child, depth + 1, nextVisited)
             )}
@@ -142,36 +141,38 @@ export function RunTranscriptsPanel({
   }
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg border p-4">
-        <h2 className="font-semibold">Transcripts &amp; traces</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
+    <div className="flex flex-col gap-5">
+      <ProjectsCard>
+        <h2 className="text-fg text-[13.5px] font-medium">
+          Transcripts &amp; traces
+        </h2>
+        <p className="text-fg-muted mt-1 text-[12.5px]">
           Human archive · {capturedTranscripts}/{transcriptRows.length}{' '}
           transcript chunks · {capturedTraces}/{traceRows.length} trace bundles
         </p>
-      </section>
+      </ProjectsCard>
 
       {executions.length ? (
-        <section className="rounded-lg border p-4">
-          <h3 className="font-medium">Participants</h3>
-          <ul className="mt-2 divide-y">
+        <ProjectsCard>
+          <h3 className="text-fg font-medium">Participants</h3>
+          <ul className="divide-line mt-2 divide-y">
             {roots.map((execution) =>
               renderParticipant(execution, 0, new Set())
             )}
           </ul>
-        </section>
+        </ProjectsCard>
       ) : null}
 
-      <section className="rounded-lg border p-4">
-        <h3 className="font-medium">Transcripts</h3>
+      <ProjectsCard>
+        <h3 className="text-fg font-medium">Transcripts</h3>
         {transcriptRows.length === 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm">
+          <p className="text-fg-muted mt-2 text-[12.5px]">
             {transcriptCaptureDisabled
               ? 'Disabled by Project policy.'
               : 'No transcript capture is available for this Run.'}
           </p>
         ) : (
-          <ul className="mt-3 divide-y">
+          <ul className="divide-line mt-3 divide-y">
             {transcriptRows.map((row) => {
               const ready =
                 (row.captureStatus === 'captured' ||
@@ -193,10 +194,10 @@ export function RunTranscriptsPanel({
                   className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">
+                    <p className="text-fg text-[12.5px] font-medium">
                       {participant} · chunk {row.chunkIndex + 1}
                     </p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-fg-muted text-[11.5px]">
                       {row.harnessKey ?? 'Unknown harness'}
                       {row.modelKey ? ` · ${row.modelKey}` : ''}
                       {' · '}
@@ -216,7 +217,7 @@ export function RunTranscriptsPanel({
                       <TranscriptSearch runId={runId} transcriptId={row.id} />
                     </div>
                   ) : (
-                    <span className="text-muted-foreground text-sm">
+                    <span className="text-fg-muted text-[12.5px]">
                       {statusLabel}
                     </span>
                   )}
@@ -225,18 +226,18 @@ export function RunTranscriptsPanel({
             })}
           </ul>
         )}
-      </section>
+      </ProjectsCard>
 
-      <section className="rounded-lg border p-4">
-        <h3 className="font-medium">Trace bundles</h3>
+      <ProjectsCard>
+        <h3 className="text-fg font-medium">Trace bundles</h3>
         {traceRows.length === 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm">
+          <p className="text-fg-muted mt-2 text-[12.5px]">
             {traceCaptureDisabled
               ? 'Disabled by Project policy.'
               : 'No trace capture is available for this Run.'}
           </p>
         ) : (
-          <ul className="mt-3 divide-y">
+          <ul className="divide-line mt-3 divide-y">
             {traceRows.map((row) => {
               const ready =
                 (row.captureStatus === 'captured' ||
@@ -250,11 +251,11 @@ export function RunTranscriptsPanel({
                   className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">
+                    <p className="text-fg text-[12.5px] font-medium">
                       {row.modelKey ?? row.harnessKey ?? 'Session'} · bundle{' '}
                       {row.chunkIndex + 1}
                     </p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-fg-muted text-[11.5px]">
                       {row.eventCount} events · {row.captureStatus}
                       {ready ? ' · redacted' : ''}
                       {' · '}
@@ -271,7 +272,7 @@ export function RunTranscriptsPanel({
                       <TraceTimeline runId={runId} traceId={row.id} />
                     </div>
                   ) : (
-                    <span className="text-muted-foreground text-sm">
+                    <span className="text-fg-muted text-[12.5px]">
                       {row.captureStatus}
                     </span>
                   )}
@@ -280,7 +281,7 @@ export function RunTranscriptsPanel({
             })}
           </ul>
         )}
-      </section>
+      </ProjectsCard>
     </div>
   )
 }

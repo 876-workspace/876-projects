@@ -1,15 +1,15 @@
 'use client'
 
 import type { Cycle, Project } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cyclesClient } from '@/lib/client/cycles'
 
 type Props =
@@ -45,7 +45,9 @@ export function CycleForm(props: Props) {
   const [startsAt, setStartsAt] = useState(dateInput(cycle?.startsAt))
   const [endsAt, setEndsAt] = useState(dateInput(cycle?.endsAt))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,15 +102,18 @@ export function CycleForm(props: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit cycle' : 'New cycle'}
     >
       {error ? (
-        <AppError title="The cycle could not be saved" error={error} />
+        <ProjectsNotice
+          title="The cycle could not be saved"
+          description={error.message}
+        />
       ) : null}
 
-      <FormRow label="Project" htmlFor="cycle-project">
-        <NativeSelect
+      <ProjectsFormRow label="Project" htmlFor="cycle-project">
+        <ProjectsNativeSelect
           id="cycle-project"
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
@@ -120,72 +125,71 @@ export function CycleForm(props: Props) {
               {project.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
-      <FormRow label="Name" htmlFor="cycle-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="cycle-name" required>
+        <ProjectsInput
           id="cycle-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Sprint 12"
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="cycle-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="cycle-description">
+        <ProjectsTextarea
           id="cycle-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Goal" htmlFor="cycle-goal">
-        <Textarea
+      <ProjectsFormRow label="Goal" htmlFor="cycle-goal">
+        <ProjectsTextarea
           id="cycle-goal"
           value={goal}
           onChange={(event) => setGoal(event.target.value)}
           rows={3}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Starts" htmlFor="cycle-starts-at" required>
-          <Input
+        <ProjectsFormRow label="Starts" htmlFor="cycle-starts-at" required>
+          <ProjectsInput
             id="cycle-starts-at"
             type="date"
             value={startsAt}
             onChange={(event) => setStartsAt(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Ends" htmlFor="cycle-ends-at" required>
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Ends" htmlFor="cycle-ends-at" required>
+          <ProjectsInput
             id="cycle-ends-at"
             type="date"
             value={endsAt}
             onChange={(event) => setEndsAt(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={!name.trim() || !startsAt || !endsAt || pending}
         >
           {pending ? 'Saving…' : editing ? 'Edit' : 'Add'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

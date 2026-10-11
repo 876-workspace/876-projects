@@ -1,8 +1,7 @@
 import { notFound } from 'next/navigation'
-import { AppError } from '@876/ui/app-error'
-import { DetailCardHeader } from '@876/ui/detail-card'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadMember } from '../../_data'
 import { MemberCardHeader } from './member-card'
@@ -16,17 +15,13 @@ export async function MemberHeaderData({
   const { member, error } = await loadMember(context.orgId, membershipId)
   if (error)
     return (
-      <DetailCardHeader
-        closeHref="/settings/users"
-        closeLabel="Close user details"
-        title="User unavailable"
-      >
-        <AppError
+      <div className="flex flex-col gap-2">
+        <h2 className="text-fg text-[16px] font-medium">User unavailable</h2>
+        <ProjectsNotice
           title="User could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
-      </DetailCardHeader>
+      </div>
     )
   if (!member) notFound()
 

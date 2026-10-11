@@ -5,12 +5,13 @@ import type {
   CustomModuleStatus,
   Layout,
 } from '@876/projects/contracts'
-import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
-import { RecordStatusBadge } from '@876/projects-ui/custom-modules/record-status-badge'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
+import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
+import { ProjectsRecordStatusBadge } from '@/features/projects/components/record-status-badge'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -46,11 +47,15 @@ export function RecordCreateForm({
   const router = useRouter()
   const [statusKey, setStatusKey] = useState(defaultStatusKey(statuses))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const descriptors = toLayoutFieldDescriptors(fields)
   const effectiveLayout =
-    layout ?? fallbackRecordLayout(moduleKey, descriptors.map((field) => field.fieldKey))
+    layout ??
+    fallbackRecordLayout(
+      moduleKey,
+      descriptors.map((field) => field.fieldKey)
+    )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,7 +65,11 @@ export function RecordCreateForm({
     for (const field of descriptors) {
       const all = data.getAll(field.fieldKey).map(String)
       values[field.fieldKey] =
-        all.length === 0 ? null : field.control.kind === 'multi-select' ? all : (all[0] ?? null)
+        all.length === 0
+          ? null
+          : field.control.kind === 'multi-select'
+            ? all
+            : (all[0] ?? null)
     }
     const { title, fields: fieldInputs } = toRecordFieldInputs(values)
     if (title.trim() === '') {
@@ -95,36 +104,46 @@ export function RecordCreateForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-6">
+    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
       {error ? (
-        <AppError title={`${pluralName} record not created`} error={error} variant="banner" />
+        <ProjectsNotice
+          title={`${pluralName} record not created`}
+          description={error.message}
+        />
       ) : null}
       <div className="max-w-2xl">
-        <FormRow label="Status" htmlFor="record-status">
+        <ProjectsFormRow label="Status" htmlFor="record-status">
           <div className="flex items-center gap-3">
-            <NativeSelect
+            <ProjectsNativeSelect
               id="record-status"
               value={statusKey}
               onChange={(event) => setStatusKey(event.target.value)}
             >
               {statuses.map((status) => (
-                <NativeSelectOption key={status.key} value={status.key}>
+                <option key={status.key} value={status.key}>
                   {status.label}
-                </NativeSelectOption>
+                </option>
               ))}
-            </NativeSelect>
-            <RecordStatusBadge statusKey={statusKey} statuses={statuses} />
+            </ProjectsNativeSelect>
+            <ProjectsRecordStatusBadge
+              statusKey={statusKey}
+              statuses={statuses}
+            />
           </div>
-        </FormRow>
+        </ProjectsFormRow>
       </div>
-      <LayoutRenderer layout={effectiveLayout} fields={descriptors} />
+      <ProjectsLayoutRenderer layout={effectiveLayout} fields={descriptors} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create record'}
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => router.push(cancelHref)}>
+        </ProjectsButton>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.push(cancelHref)}
+        >
           Cancel
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

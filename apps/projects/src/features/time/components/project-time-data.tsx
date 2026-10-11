@@ -1,9 +1,9 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient } from '@/lib/clients/time'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { projectTimeHref } from './time-links'
 import { TimeEntriesPanel } from './time-entries-panel'
@@ -18,18 +18,32 @@ type Props = {
   canEdit: boolean
 }
 
-export async function ProjectTimeData({ orgId, userId, projectId, entryParam, canEdit }: Props) {
+export async function ProjectTimeData({
+  orgId,
+  userId,
+  projectId,
+  entryParam,
+  canEdit,
+}: Props) {
   const time = await getTimeClient()
-  const [entriesResult, issuesResult, projectResult, members] = await Promise.all([
-    time.entries.list(orgId, { contextService: 'projects', parentContextId: projectId }),
-    projects.issues.list(orgId, { project: projectId, limit: 100 }),
-    projects.projects.retrieve(orgId, projectId),
-    loadMemberLabels(orgId),
-  ])
+  const [entriesResult, issuesResult, projectResult, members] =
+    await Promise.all([
+      time.entries.list(orgId, {
+        contextService: 'projects',
+        parentContextId: projectId,
+      }),
+      projects.issues.list(orgId, { project: projectId, limit: 100 }),
+      projects.projects.retrieve(orgId, projectId),
+      loadMemberLabels(orgId),
+    ])
 
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
 
-  const loadError = entriesResult.error ?? issuesResult.error ?? projectResult.error ?? members.error
+  const loadError =
+    entriesResult.error ??
+    issuesResult.error ??
+    projectResult.error ??
+    members.error
   const entries = entriesResult.data?.data ?? []
   const projectName = projectResult.data?.name ?? projectId
   const projectNames = new Map([[projectId, projectName]])
@@ -42,18 +56,27 @@ export async function ProjectTimeData({ orgId, userId, projectId, entryParam, ca
       : null
   const projectOptions = [{ id: projectId, name: projectName }]
   const workerLabels: Record<string, string> = {}
-  for (const [id, label] of Object.entries(members.labels ?? {})) workerLabels[id] = label
+  for (const [id, label] of Object.entries(members.labels ?? {}))
+    workerLabels[id] = label
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {loadError ? (
-        <AppError title="Some time data could not be loaded" error={loadError} variant="banner" />
+        <ProjectsNotice
+          title="Some time data could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        Project time reads from the shared Time service with parent project {projectName}.
+      <p className="text-fg-muted text-[12.5px]">
+        Project time reads from the shared Time service with parent project{' '}
+        {projectName}.
       </p>
       <TimeEntriesPanel
-        rows={toTimeEntryRows(entries, { projectNames, issueTitles }, workerLabels)}
+        rows={toTimeEntryRows(
+          entries,
+          { projectNames, issueTitles },
+          workerLabels
+        )}
         projects={projectOptions}
         baseHref={projectTimeHref(projectId)}
         defaultDate={todayEntryDate()}

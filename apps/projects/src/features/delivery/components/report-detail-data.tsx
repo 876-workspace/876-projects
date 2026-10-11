@@ -1,8 +1,12 @@
 import Link from 'next/link'
-import { AppError } from '@876/ui/app-error'
 import { Markdown } from '@876/ui/markdown'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { StatusDot } from '@/design-system/data/status-dot'
 import { loadReportDetail } from '../lib/load-report-detail'
 import { ExecutionAttribution } from './execution-attribution'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export async function ReportDetailData({
   orgId,
@@ -17,10 +21,9 @@ export async function ReportDetailData({
   const result = await loadReportDetail(orgId, reportId, query.reportCursor)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Delivery report could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   const { report, context, project } = result.data
@@ -35,54 +38,60 @@ export async function ReportDetailData({
     null
   )
   return (
-    <article className="mt-5 min-w-0 space-y-6">
+    <article className="flex min-w-0 flex-col gap-6">
       <nav
         aria-label="Report provenance"
-        className="flex flex-wrap gap-3 text-sm"
+        className="text-fg flex flex-wrap gap-3 text-[12.5px]"
       >
         {project?.data ? (
-          <Link className="underline" href={`/projects/${project.data.slug}`}>
+          <Link className={linkClass} href={`/projects/${project.data.slug}`}>
             {project.data.name}
           </Link>
         ) : null}
         {issue?.data && 'identifier' in issue.data ? (
-          <Link className="underline" href={`/issues/${issue.data.identifier}`}>
+          <Link className={linkClass} href={`/issues/${issue.data.identifier}`}>
             {issue.data.identifier}
           </Link>
         ) : null}
         {execution ? (
           <>
             <Link
-              className="underline"
+              className={linkClass}
               href={`/delivery/runs/${execution.runId}`}
             >
               Delivery run
             </Link>
             <Link
-              className="underline"
+              className={linkClass}
               href={`/delivery/executions/${execution.id}`}
             >
               Execution and evidence
             </Link>
           </>
         ) : null}
-        <span aria-current="page">Report #{report.sequence}</span>
+        <span aria-current="page" className="text-fg-muted">
+          Report #{report.sequence}
+        </span>
       </nav>
-      <header className="space-y-3">
-        <h1 className="text-2xl font-semibold break-words">{report.title}</h1>
-        <p className="text-sm capitalize">
-          {report.kind} · {report.status} ·{' '}
-          {report.outcome ?? 'Outcome unknown'}
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="projects-page-title">{report.title}</h1>
+          <StatusDot tone={report.status === 'final' ? 'positive' : 'info'}>
+            <span className="capitalize">{report.status}</span>
+          </StatusDot>
+        </div>
+        <p className="text-fg-muted text-[12.5px] capitalize">
+          {report.kind} · {report.outcome ?? 'Outcome unknown'}
         </p>
         {execution ? <ExecutionAttribution execution={execution} /> : null}
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           Submitted {new Date(report.submittedAt * 1000).toISOString()}
           {report.finalizedAt === null
             ? ''
             : ` · Finalized ${new Date(report.finalizedAt * 1000).toISOString()}`}
         </p>
         {execution ? (
-          <p className="text-sm">
+          <p className="text-fg text-[12.5px]">
             {execution.accepted
               ? 'Execution accepted'
               : 'Execution not accepted'}{' '}
@@ -92,16 +101,18 @@ export async function ReportDetailData({
               : 'Final duration unavailable'}
           </p>
         ) : null}
-        {report.summary ? <p>{report.summary}</p> : null}
+        {report.summary ? (
+          <p className="projects-page-description">{report.summary}</p>
+        ) : null}
       </header>
       {execution ? (
         <nav
           aria-label="Related delivery evidence"
-          className="flex flex-wrap gap-4 text-sm"
+          className="text-fg flex flex-wrap gap-4 text-[12.5px]"
         >
           {execution.parentExecutionId ? (
             <Link
-              className="underline"
+              className={linkClass}
               href={`/delivery/executions/${execution.parentExecutionId}`}
             >
               Parent orchestrator
@@ -109,20 +120,20 @@ export async function ReportDetailData({
           ) : null}
           {execution.stepId || execution.briefId ? (
             <Link
-              className="underline"
+              className={linkClass}
               href={`/delivery/executions/${execution.id}#assignment`}
             >
               Assigned step and brief
             </Link>
           ) : null}
           <Link
-            className="underline"
+            className={linkClass}
             href={`/delivery/executions/${execution.id}#verification`}
           >
             Independent verification
           </Link>
           <Link
-            className="underline"
+            className={linkClass}
             href={`/delivery/runs/${execution.runId}?section=development#development`}
           >
             Branch, commits and pull requests
@@ -130,25 +141,25 @@ export async function ReportDetailData({
         </nav>
       ) : null}
       {context.error ? (
-        <AppError
+        <ProjectsNotice
           title="Execution context unavailable"
-          error={context.error}
-          variant="banner"
+          description={context.error.message}
         />
       ) : null}
       {project?.error ? (
-        <AppError
+        <ProjectsNotice
           title="Project context unavailable"
-          error={project.error}
-          variant="banner"
+          description={project.error.message}
         />
       ) : null}
-      <Markdown content={report.bodyMarkdown} />
+      <div className="max-w-3xl">
+        <Markdown content={report.bodyMarkdown} />
+      </div>
       {report.supersedesReportId ? (
-        <p className="text-sm">
+        <p className="text-fg text-[12.5px]">
           Supersedes{' '}
           <Link
-            className="underline"
+            className={linkClass}
             href={`/reports/delivery/${report.supersedesReportId}`}
           >
             previous report
@@ -156,25 +167,24 @@ export async function ReportDetailData({
           .
         </p>
       ) : null}
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Report history</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-fg text-[13.5px] font-medium">Report history</h2>
         {history?.error ? (
-          <AppError
+          <ProjectsNotice
             title="Report history unavailable"
-            error={history.error}
-            variant="banner"
+            description={history.error.message}
           />
         ) : history?.data ? (
           <>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-fg-muted text-[12.5px]">
               Earlier partial reports remain part of the delivery record. Final
               and superseded states describe each version.
             </p>
-            <ol className="space-y-2">
+            <ol className="flex flex-col gap-2">
               {history.data.data.map((version) => (
-                <li key={version.id} className="text-sm">
+                <li key={version.id} className="text-fg text-[12.5px]">
                   <Link
-                    className="underline"
+                    className={linkClass}
                     aria-current={version.id === report.id ? 'page' : undefined}
                     href={`/reports/delivery/${version.id}`}
                   >
@@ -192,11 +202,11 @@ export async function ReportDetailData({
             </ol>
             <nav
               aria-label="Report history pagination"
-              className="flex gap-4 text-sm"
+              className="flex gap-4 text-[12.5px]"
             >
               {query.reportCursor ? (
                 <Link
-                  className="underline"
+                  className={linkClass}
                   href={`/reports/delivery/${report.id}`}
                 >
                   Newest reports
@@ -204,7 +214,7 @@ export async function ReportDetailData({
               ) : null}
               {history.data.has_more && history.data.data.at(-1) ? (
                 <Link
-                  className="underline"
+                  className={linkClass}
                   href={`/reports/delivery/${report.id}?reportCursor=${encodeURIComponent(history.data.data.at(-1)!.id)}`}
                 >
                   Older reports
@@ -213,7 +223,7 @@ export async function ReportDetailData({
             </nav>
           </>
         ) : (
-          <p className="text-sm">History context unavailable.</p>
+          <p className="text-fg text-[12.5px]">History context unavailable.</p>
         )}
       </section>
     </article>

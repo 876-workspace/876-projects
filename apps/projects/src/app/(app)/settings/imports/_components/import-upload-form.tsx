@@ -1,15 +1,16 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { importJobsClient } from '@/lib/client'
 import { MAX_IMPORT_BYTES } from '@/types/integrations'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   sources: readonly string[]
@@ -27,7 +28,7 @@ function readFileAsText(file: File): Promise<string> {
 export function ImportUploadForm({ sources }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -101,25 +102,30 @@ export function ImportUploadForm({ sources }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <AppError title="Import not started" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Import not started"
+          description={error.message}
+        />
       ) : null}
       <div>
-        <Label htmlFor="import-source">Source</Label>
-        <NativeSelect
+        <ProjectsFieldLabel htmlFor="import-source">Source</ProjectsFieldLabel>
+        <ProjectsNativeSelect
           id="import-source"
           name="source"
           defaultValue={sources[0] ?? 'csv'}
         >
           {sources.map((source) => (
-            <NativeSelectOption key={source} value={source}>
+            <option key={source} value={source}>
               {source}
-            </NativeSelectOption>
+            </option>
           ))}
-        </NativeSelect>
+        </ProjectsNativeSelect>
       </div>
       <div>
-        <Label htmlFor="import-project">Project ID (optional)</Label>
-        <Input
+        <ProjectsFieldLabel htmlFor="import-project">
+          Project ID (optional)
+        </ProjectsFieldLabel>
+        <ProjectsInput
           id="import-project"
           name="projectId"
           placeholder="Leave empty to decide per row"
@@ -127,8 +133,10 @@ export function ImportUploadForm({ sources }: Props) {
         />
       </div>
       <div>
-        <Label htmlFor="import-file">File (5 MB or smaller)</Label>
-        <Input
+        <ProjectsFieldLabel htmlFor="import-file">
+          File (5 MB or smaller)
+        </ProjectsFieldLabel>
+        <ProjectsInput
           id="import-file"
           name="file"
           type="file"
@@ -136,9 +144,9 @@ export function ImportUploadForm({ sources }: Props) {
         />
       </div>
       <div>
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Uploading…' : 'Upload and preview'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

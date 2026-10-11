@@ -69,7 +69,7 @@ export default async function IssuesPage({ searchParams }: Props) {
       : `Issues in ${activeState?.label ?? resolved.headingValue}.`
 
   return (
-    <div>
+    <div className="projects-page">
       <ProjectsPageHeader
         title="Issues"
         description={description}

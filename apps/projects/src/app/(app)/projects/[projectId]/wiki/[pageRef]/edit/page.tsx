@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { WikiEditPageData } from '@/features/collaboration/components/wiki-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../../_components/project-tabs'
 
 export const metadata: Metadata = { title: 'Edit wiki page' }
@@ -22,17 +23,18 @@ export default async function WikiEditPage({ params }: Props) {
   const { projectId, pageRef } = await params
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`}
-        label="Wiki page"
-        className="mb-4"
-      />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link
+          href={`/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(pageRef)}`}
+          className="hover:text-fg"
+        >
+          Wiki page
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <h1 className="876-page-title mb-4">Edit wiki page</h1>
-      <Suspense
-        fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}
-      >
+      <h1 className="projects-page-title">Edit wiki page</h1>
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <WikiEditPageData
           orgId={orgId}
           userId={userId}

@@ -1,15 +1,12 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Avatar, AvatarFallback, AvatarImage } from '@876/ui/avatar'
-import { Badge } from '@876/ui/badge'
-import {
-  DetailCard,
-  DetailCardBody,
-  DetailCardHeader,
-  DetailCardRouteTabs,
-} from '@876/ui/detail-card'
 
-import { memberInitials, memberName } from '../../_lib/member-utils'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
+import { memberName } from '../../_lib/member-utils'
 import type { OrgMember } from '@/types/users'
+
+import { MemberAvatar } from '../../_components/member-avatar'
 
 export function MemberCard({
   membershipId,
@@ -21,41 +18,44 @@ export function MemberCard({
   children: ReactNode
 }) {
   const base = `/settings/users/${encodeURIComponent(membershipId)}`
-  const tabs = [
-    { label: 'Overview', href: base },
-    { label: 'App access', href: `${base}/access` },
-    { label: 'Permissions', href: `${base}/permissions` },
-  ]
   return (
-    <DetailCard aria-label="User details">
+    <section aria-label="User details" className="flex min-w-0 flex-col gap-4">
+      <Link
+        href="/settings/users"
+        className="focus-visible:outline-info w-fit rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+      >
+        ← Users
+      </Link>
       {header}
-      <DetailCardRouteTabs tabs={tabs} />
-      <DetailCardBody>{children}</DetailCardBody>
-    </DetailCard>
+      <ProjectsTabStrip
+        tabs={[
+          { label: 'Overview', href: base },
+          { label: 'App access', href: `${base}/access` },
+          { label: 'Permissions', href: `${base}/permissions` },
+        ]}
+      />
+      {children}
+    </section>
   )
 }
 
 export function MemberCardHeader({ member }: { member: OrgMember }) {
   return (
-    <DetailCardHeader
-      closeHref="/settings/users"
-      closeLabel="Close user details"
-      icon={
-        <Avatar className="size-11">
-          <AvatarImage src={member.avatar ?? undefined} alt="" />
-          <AvatarFallback>{memberInitials(member)}</AvatarFallback>
-        </Avatar>
-      }
-      title={memberName(member)}
-      meta={
-        <Badge
-          variant={member.status === 'active' ? 'secondary' : 'warning'}
-          className="capitalize"
-        >
-          {member.status}
-        </Badge>
-      }
-      subtitle={member.email ?? `@${member.user_id}`}
-    />
+    <header className="flex items-start gap-3">
+      <MemberAvatar member={member} size="lg" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-fg text-[16px] font-medium">
+            {memberName(member)}
+          </h2>
+          <StatusDot tone={member.status === 'active' ? 'positive' : 'warning'}>
+            <span className="capitalize">{member.status}</span>
+          </StatusDot>
+        </div>
+        <p className="text-fg-muted mt-0.5 truncate text-[12.5px]">
+          {member.email ?? `@${member.user_id}`}
+        </p>
+      </div>
+    </header>
   )
 }

@@ -16,7 +16,7 @@ export default async function NewIssuePage({
   const parentRef = Array.isArray(query.parent) ? query.parent[0] : query.parent
 
   return (
-    <div>
+    <div className="projects-page">
       <ProjectsPageHeader
         eyebrow="Issues"
         title="New issue"

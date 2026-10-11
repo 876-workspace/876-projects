@@ -7,9 +7,10 @@ import type {
   WikiPage,
   WikiPageSummary,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { Markdown } from '@876/ui/markdown'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryAuthor } from './delivery-author'
 import { wikiClient } from '@/lib/client/collaboration'
 
@@ -21,7 +22,9 @@ function ArtifactReader({
   executions: readonly AgentExecution[]
 }) {
   const [detail, setDetail] = useState<WikiPage | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
     'idle'
   )
@@ -48,32 +51,37 @@ function ArtifactReader({
     }
   }
   return (
-    <article className="min-w-0 rounded-md border p-4 sm:p-5">
+    <ProjectsCard>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{page.title}</h3>
+        <h3 className="text-fg font-medium">{page.title}</h3>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={!detail} onClick={copy}>
+          <ProjectsButton
+            size="sm"
+            variant="secondary"
+            disabled={!detail}
+            onClick={copy}
+          >
             {copyState === 'copied'
               ? 'Copied'
               : copyState === 'failed'
                 ? 'Copy failed'
                 : 'Copy'}
-          </Button>
+          </ProjectsButton>
           <Link
             href={`/projects/${encodeURIComponent(page.projectId)}/wiki/${encodeURIComponent(page.slug)}`}
-            className="text-primary text-xs hover:underline"
+            className="focus-visible:outline-info text-info rounded-sm text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Open full page / history
           </Link>
         </div>
       </div>
-      <p className="text-muted-foreground mb-4 text-xs">
+      <p className="text-fg-muted mb-4 text-[11.5px]">
         {page.kind ?? 'document'} · Updated{' '}
         {new Date(page.updatedAt * 1000).toLocaleString()} ·{' '}
         {detail ? `${detail.revisionCount} revisions` : 'Loading revision'}
       </p>
       {detail ? (
-        <div className="text-muted-foreground mb-4 text-xs">
+        <div className="text-fg-muted mb-4 text-[11.5px]">
           Written by{' '}
           <DeliveryAuthor
             execution={
@@ -86,16 +94,19 @@ function ArtifactReader({
         </div>
       ) : null}
       {error ? (
-        <AppError title="Document unavailable" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Document unavailable"
+          description={error.message}
+        />
       ) : null}
       {detail ? (
         <Markdown content={detail.body} />
       ) : !error ? (
-        <p role="status" className="text-muted-foreground text-sm">
+        <p role="status" className="text-fg-muted text-[12.5px]">
           Loading document…
         </p>
       ) : null}
-    </article>
+    </ProjectsCard>
   )
 }
 export function DeliveryArtifactStrip({
@@ -117,7 +128,9 @@ export function DeliveryArtifactStrip({
   const [documents, setDocuments] = useState([...pages])
   const [more, setMore] = useState(hasMore)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const readerId = useId()
   const paginationRequest = useRef<AbortController | null>(null)
   useEffect(() => () => paginationRequest.current?.abort(), [])
@@ -150,10 +163,10 @@ export function DeliveryArtifactStrip({
     }
   }
   return (
-    <div className="space-y-3">
-      <h3 className="text-sm font-semibold">Linked documents</h3>
+    <div className="flex flex-col gap-3">
+      <h3 className="text-fg text-[12.5px] font-medium">Linked documents</h3>
       {!documents.length ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           No linked documents yet. Specifications, architecture notes and other
           Wiki documents linked to this work appear here.
         </p>
@@ -167,15 +180,15 @@ export function DeliveryArtifactStrip({
               aria-expanded={selected === item.id}
               aria-controls={readerId}
               onClick={() => setSelected(selected === item.id ? null : item.id)}
-              className={`focus-visible:outline-primary w-48 shrink-0 rounded-md border p-3 text-left focus-visible:outline focus-visible:outline-2 ${selected === item.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/40'}`}
+              className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
             >
-              <span className="text-muted-foreground block text-xs tracking-wide uppercase">
+              <span className="text-fg-muted block text-[11px] tracking-wide uppercase">
                 {item.kind ?? 'document'}
               </span>
-              <span className="mt-1 block text-sm font-medium">
+              <span className="text-fg mt-1 block text-[12.5px] font-medium">
                 {item.title}
               </span>
-              <span className="text-muted-foreground mt-2 block text-xs">
+              <span className="text-fg-muted mt-2 block text-[11.5px]">
                 Updated {new Date(item.updatedAt * 1000).toLocaleDateString()}
               </span>
             </button>
@@ -186,29 +199,33 @@ export function DeliveryArtifactStrip({
         {page ? (
           <>
             <div className="mb-2 flex justify-end">
-              <Button
+              <ProjectsButton
                 size="sm"
                 variant="ghost"
                 onClick={() => setSelected(null)}
               >
                 Collapse document
-              </Button>
+              </ProjectsButton>
             </div>
             <ArtifactReader key={page.id} page={page} executions={executions} />
           </>
         ) : null}
       </div>
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Documents could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {more ? (
-        <Button variant="ghost" size="sm" disabled={loading} onClick={loadMore}>
+        <ProjectsButton
+          variant="ghost"
+          size="sm"
+          disabled={loading}
+          onClick={loadMore}
+        >
           {loading ? 'Loading documents…' : 'Load more documents'}
-        </Button>
+        </ProjectsButton>
       ) : null}
     </div>
   )

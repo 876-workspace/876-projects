@@ -1,19 +1,20 @@
 'use client'
 
-import { IntegrationScopePicker } from '@876/projects-ui/platform/integration-scope-picker'
-import { OneTimeSecret } from '@876/projects-ui/platform/one-time-secret'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
-import Link from 'next/link'
+import type { ClientAppError } from '@876/core/client'
 import { useState, type FormEvent } from 'react'
 
 import { integrationClientsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsOneTimeSecret } from '../../../_components/one-time-secret'
+
+import { ProjectsIntegrationScopePicker } from './integration-scope-picker'
 
 export function IntegrationCreateForm() {
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
   const [clientName, setClientName] = useState<string | null>(null)
 
@@ -48,18 +49,15 @@ export function IntegrationCreateForm() {
   if (secret !== null) {
     return (
       <div className="flex flex-col gap-4">
-        <p role="status" className="text-sm">
+        <p role="status" className="text-fg text-[12.5px]">
           {clientName === null ? 'Client created.' : `“${clientName}” created.`}{' '}
           Copy the secret now — it will not be shown again.
         </p>
-        <OneTimeSecret secret={secret} />
+        <ProjectsOneTimeSecret secret={secret} />
         <div>
-          <Link
-            href="/settings/integrations"
-            className={buttonVariants({ variant: 'outline' })}
-          >
+          <ProjectsButton variant="secondary" href="/settings/integrations">
             Back to integrations
-          </Link>
+          </ProjectsButton>
         </div>
       </div>
     )
@@ -68,11 +66,16 @@ export function IntegrationCreateForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <AppError title="Client not created" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Client not created"
+          description={error.message}
+        />
       ) : null}
       <div>
-        <Label htmlFor="integration-client-name">Name</Label>
-        <Input
+        <ProjectsFieldLabel htmlFor="integration-client-name">
+          Name
+        </ProjectsFieldLabel>
+        <ProjectsInput
           id="integration-client-name"
           name="name"
           maxLength={120}
@@ -80,17 +83,14 @@ export function IntegrationCreateForm() {
           autoComplete="off"
         />
       </div>
-      <IntegrationScopePicker />
+      <ProjectsIntegrationScopePicker />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create client'}
-        </Button>
-        <Link
-          href="/settings/integrations"
-          className={buttonVariants({ variant: 'outline' })}
-        >
+        </ProjectsButton>
+        <ProjectsButton variant="secondary" href="/settings/integrations">
           Cancel
-        </Link>
+        </ProjectsButton>
       </div>
     </form>
   )

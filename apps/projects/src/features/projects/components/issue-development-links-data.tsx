@@ -11,7 +11,7 @@ export async function IssueDevelopmentLinksData({
   const result = await projects.developmentLinks.list(orgId, issueRef)
   if (result.error) {
     return (
-      <p role="alert" className="text-muted-foreground px-4 py-2 text-xs">
+      <p role="alert" className="text-fg-muted px-4 py-2 text-[11.5px]">
         Couldn&apos;t load development links.{' '}
         <a href="" className="text-info hover:underline">
           Retry

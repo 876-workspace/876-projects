@@ -34,8 +34,8 @@ describe('TemplatesData', () => {
   it('lists the templates with their keys and versions', async () => {
     render(await TemplatesData({ orgId: 'org_1' }))
 
-    // The name renders twice: once per layout (mobile list, desktop table).
-    expect(screen.getAllByText('Agile sprint')).toHaveLength(2)
+    // One responsive table: the name renders once.
+    expect(screen.getAllByText('Agile sprint')).toHaveLength(1)
     expect(screen.getByText('agile-sprint')).toBeInTheDocument()
     expect(screen.getByText('v2')).toBeInTheDocument()
   })
@@ -48,7 +48,7 @@ describe('TemplatesData', () => {
 
     render(await TemplatesData({ orgId: 'org_1' }))
 
-    expect(screen.getAllByText('No templates yet')).toHaveLength(2)
+    expect(screen.getAllByText('No templates yet')).toHaveLength(1)
   })
 
   it('banners a list that could not be read', async () => {

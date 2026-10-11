@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@876/ui/button'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 type Platform = 'ios' | 'android' | 'desktop'
 
@@ -75,27 +75,27 @@ export function InstallGuide() {
 
   if (installed) {
     return (
-      <div className="text-muted-foreground">876 Projects is installed.</div>
+      <p role="status" className="text-fg text-[12.5px]">
+        876 Projects is installed.
+      </p>
     )
   }
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-8">
       {canPrompt ? (
-        <Button
-          variant="info"
-          disabled={prompting}
-          onClick={() => void install()}
-        >
-          Install
-        </Button>
+        <div>
+          <ProjectsButton disabled={prompting} onClick={() => void install()}>
+            Install
+          </ProjectsButton>
+        </div>
       ) : null}
       {platformOrder.map((platform) => (
         <PlatformInstructions key={platform} platform={platform} />
       ))}
       <section>
-        <h2 className="text-lg font-semibold">After you install</h2>
-        <ul className="text-muted-foreground mt-3 list-disc space-y-2 pl-5 text-[0.9375rem]">
+        <h2 className="text-fg text-[15px] font-medium">After you install</h2>
+        <ul className="text-fg-muted mt-3 flex list-disc flex-col gap-2 pl-5 text-[13px]">
           <li>Opens without browser chrome.</li>
           <li>Keeps you signed in.</li>
           <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
@@ -109,8 +109,10 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'ios') {
     return (
       <section>
-        <h2 className="text-lg font-semibold">iPhone / iPad (Safari)</h2>
-        <ol className="text-muted-foreground mt-3 list-decimal space-y-2 pl-5 text-[0.9375rem]">
+        <h2 className="text-fg text-[15px] font-medium">
+          iPhone / iPad (Safari)
+        </h2>
+        <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
           <li>
             Open 876 Projects in Safari; Chrome on iOS cannot install a web app.
           </li>
@@ -126,8 +128,8 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'android') {
     return (
       <section>
-        <h2 className="text-lg font-semibold">Android (Chrome)</h2>
-        <ol className="text-muted-foreground mt-3 list-decimal space-y-2 pl-5 text-[0.9375rem]">
+        <h2 className="text-fg text-[15px] font-medium">Android (Chrome)</h2>
+        <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
           <li>Open the ⋮ menu.</li>
           <li>
             Tap <em>Add to Home screen</em> or <em>Install app</em>.
@@ -140,8 +142,10 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
 
   return (
     <section>
-      <h2 className="text-lg font-semibold">Desktop (Chrome / Edge)</h2>
-      <ol className="text-muted-foreground mt-3 list-decimal space-y-2 pl-5 text-[0.9375rem]">
+      <h2 className="text-fg text-[15px] font-medium">
+        Desktop (Chrome / Edge)
+      </h2>
+      <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
         <li>Click the install icon in the address bar, or open the ⋮ menu.</li>
         <li>
           Click <em>Install 876 Projects</em>.

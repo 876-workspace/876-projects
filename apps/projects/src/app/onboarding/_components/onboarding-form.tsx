@@ -1,8 +1,8 @@
 'use client'
 
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -44,13 +44,13 @@ export function OnboardingForm({
     <main className="mx-auto flex min-h-screen w-full max-w-lg items-center px-4 py-10">
       <form
         onSubmit={handleSubmit}
-        className="w-full space-y-5 rounded-xl border p-6"
+        className="border-line bg-surface flex w-full flex-col gap-5 rounded-[18px] border p-6"
       >
         <div>
-          <h1 className="876-page-title">
+          <h1 className="projects-page-title">
             {existingOrgName ? 'Add 876 Projects' : 'Set up your organization'}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-fg-muted mt-1 text-[12.5px]">
             {existingOrgName
               ? `Turn on 876 Projects for ${existingOrgName}.`
               : 'Name the organization that will own this Projects workspace.'}
@@ -59,8 +59,10 @@ export function OnboardingForm({
 
         {existingOrgName ? null : (
           <div>
-            <Label htmlFor="organization-name">Organization name</Label>
-            <Input
+            <ProjectsFieldLabel htmlFor="organization-name">
+              Organization name
+            </ProjectsFieldLabel>
+            <ProjectsInput
               id="organization-name"
               name="name"
               value={name}
@@ -75,12 +77,12 @@ export function OnboardingForm({
         )}
 
         {error ? (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-bad text-[12.5px]">
             {error}
           </p>
         ) : null}
 
-        <Button
+        <ProjectsButton
           type="submit"
           variant="info"
           className="w-full"
@@ -91,7 +93,7 @@ export function OnboardingForm({
             : existingOrgName
               ? 'Add 876 Projects'
               : 'Continue'}
-        </Button>
+        </ProjectsButton>
       </form>
     </main>
   )

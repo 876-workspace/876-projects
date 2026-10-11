@@ -64,7 +64,7 @@ export function WikiTree({
     return (
       <p
         data-slot="wiki-tree-empty"
-        className="text-muted-foreground py-12 text-center text-sm"
+        className="text-fg-muted py-12 text-center text-[12.5px]"
       >
         No wiki pages yet
       </p>
@@ -102,7 +102,7 @@ function WikiTreeNode({
       <Link
         href={`${hrefBase.replace(/\/+$/, '')}/${encodeURIComponent(node.page.slug)}`}
         aria-current={current ? 'page' : undefined}
-        className={`text-sm hover:underline ${current ? 'font-semibold' : ''}`}
+        className={`focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 ${current ? 'text-fg font-semibold' : 'text-fg-muted'}`}
       >
         {node.page.title}
       </Link>

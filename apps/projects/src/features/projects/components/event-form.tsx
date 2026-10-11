@@ -1,12 +1,6 @@
 'use client'
 
 import type { EventKind, ProjectEvent } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
@@ -22,6 +16,12 @@ import {
 } from '@/features/projects/event-input'
 import type { RecurrenceDraft, RecurrenceEnds } from '@/types/events'
 import { eventsClient } from '@/lib/client/events'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { EventFormOptions } from '@/types/events'
 
@@ -72,7 +72,9 @@ export function EventForm(props: Props) {
     event ? recurrenceDraftFromRule(event.recurrence) : EMPTY_RECURRENCE_DRAFT
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   const phases = useMemo(
     () => options.phases.filter((phase) => phase.projectId === projectId),
@@ -202,16 +204,19 @@ export function EventForm(props: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="max-w-3xl space-y-5"
       aria-label={editing ? 'Edit event' : 'New event'}
     >
       {error ? (
-        <AppError title="The event could not be saved" error={error} />
+        <ProjectsNotice
+          title="The event could not be saved"
+          description={error.message}
+        />
       ) : null}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Kind" htmlFor="event-kind">
-          <NativeSelect
+        <ProjectsFormRow label="Kind" htmlFor="event-kind">
+          <ProjectsNativeSelect
             id="event-kind"
             value={kind}
             onChange={(selectEvent) =>
@@ -223,10 +228,10 @@ export function EventForm(props: Props) {
           >
             <option value="event">Event</option>
             <option value="meeting">Meeting</option>
-          </NativeSelect>
-        </FormRow>
-        <FormRow label="Project" htmlFor="event-project" required>
-          <NativeSelect
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Project" htmlFor="event-project" required>
+          <ProjectsNativeSelect
             id="event-project"
             value={projectId}
             onChange={(selectEvent) => {
@@ -243,32 +248,32 @@ export function EventForm(props: Props) {
                 {project.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       </div>
 
-      <FormRow label="Title" htmlFor="event-title" required>
-        <Input
+      <ProjectsFormRow label="Title" htmlFor="event-title" required>
+        <ProjectsInput
           id="event-title"
           value={title}
           onChange={(inputEvent) => setTitle(inputEvent.target.value)}
           placeholder="Design review"
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="event-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="event-description">
+        <ProjectsTextarea
           id="event-description"
           value={description}
           onChange={(inputEvent) => setDescription(inputEvent.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Phase" htmlFor="event-phase">
-          <NativeSelect
+        <ProjectsFormRow label="Phase" htmlFor="event-phase">
+          <ProjectsNativeSelect
             id="event-phase"
             value={phaseId}
             onChange={(selectEvent) => setPhaseId(selectEvent.target.value)}
@@ -280,10 +285,10 @@ export function EventForm(props: Props) {
                 {phase.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
-        <FormRow label="Work item" htmlFor="event-work-item">
-          <NativeSelect
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Work item" htmlFor="event-work-item">
+          <ProjectsNativeSelect
             id="event-work-item"
             value={workItemId}
             onChange={(selectEvent) => setWorkItemId(selectEvent.target.value)}
@@ -295,14 +300,14 @@ export function EventForm(props: Props) {
                 {item.identifier} · {item.title}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="text-fg flex items-center gap-2 text-[12.5px]">
         <input
           type="checkbox"
-          className="size-4"
+          className="accent-primary size-4"
           checked={allDay}
           onChange={(inputEvent) => setAllDay(inputEvent.target.checked)}
         />
@@ -310,62 +315,62 @@ export function EventForm(props: Props) {
       </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Starts" htmlFor="event-starts-at" required>
-          <Input
+        <ProjectsFormRow label="Starts" htmlFor="event-starts-at" required>
+          <ProjectsInput
             id="event-starts-at"
             type={allDay ? 'date' : 'datetime-local'}
             value={startsAt}
             onChange={(inputEvent) => setStartsAt(inputEvent.target.value)}
           />
-        </FormRow>
-        <FormRow label="Ends" htmlFor="event-ends-at">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Ends" htmlFor="event-ends-at">
+          <ProjectsInput
             id="event-ends-at"
             type={allDay ? 'date' : 'datetime-local'}
             value={endsAt}
             onChange={(inputEvent) => setEndsAt(inputEvent.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Location" htmlFor="event-location">
-          <Input
+        <ProjectsFormRow label="Location" htmlFor="event-location">
+          <ProjectsInput
             id="event-location"
             value={location}
             onChange={(inputEvent) => setLocation(inputEvent.target.value)}
             placeholder="Room 2"
           />
-        </FormRow>
-        <FormRow label="Meeting URL" htmlFor="event-meeting-url">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Meeting URL" htmlFor="event-meeting-url">
+          <ProjectsInput
             id="event-meeting-url"
             type="url"
             value={meetingUrl}
             onChange={(inputEvent) => setMeetingUrl(inputEvent.target.value)}
             placeholder="https://meet.example.com/design"
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
-      <section className="border-border/60 space-y-3 border-t pt-4">
-        <h3 className="text-sm font-medium">Attendees</h3>
+      <section className="border-line space-y-3 border-t pt-4">
+        <h3 className="text-fg text-[13px] font-medium">Attendees</h3>
         {attendeeIds.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nobody invited yet.</p>
+          <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
         ) : (
           <ul aria-label="Attendees" className="space-y-2">
             {attendeeIds.map((userId) => (
               <li
                 key={userId}
-                className="flex items-center justify-between gap-3 text-sm"
+                className="text-fg flex items-center justify-between gap-3 text-[12.5px]"
               >
                 <span>
                   {options.members.find((member) => member.userId === userId)
                     ?.name ?? userId}
                 </span>
-                <Button
+                <ProjectsButton
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   aria-label={`Remove attendee ${
                     options.members.find((member) => member.userId === userId)
@@ -378,15 +383,15 @@ export function EventForm(props: Props) {
                   }
                 >
                   Remove
-                </Button>
+                </ProjectsButton>
               </li>
             ))}
           </ul>
         )}
 
         <div className="flex flex-wrap items-end gap-3">
-          <FormRow label="Member" htmlFor="event-attendee">
-            <NativeSelect
+          <ProjectsFormRow label="Member" htmlFor="event-attendee">
+            <ProjectsNativeSelect
               id="event-attendee"
               value={attendeeToAdd}
               onChange={(selectEvent) =>
@@ -400,12 +405,11 @@ export function EventForm(props: Props) {
                   {member.name}
                 </option>
               ))}
-            </NativeSelect>
-          </FormRow>
-          <Button
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
+          <ProjectsButton
             type="button"
-            variant="outline"
-            size="sm"
+            variant="secondary"
             disabled={!attendeeToAdd}
             onClick={() => {
               setAttendeeIds((current) => [...current, attendeeToAdd])
@@ -413,16 +417,16 @@ export function EventForm(props: Props) {
             }}
           >
             Add attendee
-          </Button>
+          </ProjectsButton>
         </div>
       </section>
 
-      <section className="border-border/60 space-y-3 border-t pt-4">
-        <h3 className="text-sm font-medium">Repeats</h3>
-        <label className="flex items-center gap-2 text-sm">
+      <section className="border-line space-y-3 border-t pt-4">
+        <h3 className="text-fg text-[13px] font-medium">Repeats</h3>
+        <label className="text-fg flex items-center gap-2 text-[12.5px]">
           <input
             type="checkbox"
-            className="size-4"
+            className="accent-primary size-4"
             checked={recurrence.enabled}
             onChange={(inputEvent) =>
               setRecurrence((current) => ({
@@ -437,8 +441,11 @@ export function EventForm(props: Props) {
         {recurrence.enabled ? (
           <div className="space-y-4">
             <div className="grid gap-5 sm:grid-cols-2">
-              <FormRow label="Frequency" htmlFor="event-recurrence-freq">
-                <NativeSelect
+              <ProjectsFormRow
+                label="Frequency"
+                htmlFor="event-recurrence-freq"
+              >
+                <ProjectsNativeSelect
                   id="event-recurrence-freq"
                   value={recurrence.freq}
                   onChange={(selectEvent) =>
@@ -453,10 +460,13 @@ export function EventForm(props: Props) {
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
-                </NativeSelect>
-              </FormRow>
-              <FormRow label="Repeat every" htmlFor="event-recurrence-interval">
-                <Input
+                </ProjectsNativeSelect>
+              </ProjectsFormRow>
+              <ProjectsFormRow
+                label="Repeat every"
+                htmlFor="event-recurrence-interval"
+              >
+                <ProjectsInput
                   id="event-recurrence-interval"
                   type="number"
                   min={1}
@@ -469,21 +479,23 @@ export function EventForm(props: Props) {
                     }))
                   }
                 />
-              </FormRow>
+              </ProjectsFormRow>
             </div>
 
             {recurrence.freq === 'weekly' ? (
               <fieldset>
-                <legend className="text-sm font-medium">On weekdays</legend>
+                <legend className="text-fg text-[12.5px] font-medium">
+                  On weekdays
+                </legend>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {WEEKDAY_OPTIONS.map((option) => (
                     <label
                       key={option.value}
-                      className="flex items-center gap-1.5 text-sm"
+                      className="text-fg flex items-center gap-1.5 text-[12.5px]"
                     >
                       <input
                         type="checkbox"
-                        className="size-4"
+                        className="accent-primary size-4"
                         checked={recurrence.byWeekday.includes(option.value)}
                         onChange={() => toggleWeekday(option.value)}
                       />
@@ -495,8 +507,11 @@ export function EventForm(props: Props) {
             ) : null}
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <FormRow label="Series ends" htmlFor="event-recurrence-ends">
-                <NativeSelect
+              <ProjectsFormRow
+                label="Series ends"
+                htmlFor="event-recurrence-ends"
+              >
+                <ProjectsNativeSelect
                   id="event-recurrence-ends"
                   value={recurrence.ends}
                   onChange={(selectEvent) =>
@@ -510,12 +525,15 @@ export function EventForm(props: Props) {
                   <option value="never">Never</option>
                   <option value="on">On a date</option>
                   <option value="after">After a number of occurrences</option>
-                </NativeSelect>
-              </FormRow>
+                </ProjectsNativeSelect>
+              </ProjectsFormRow>
 
               {recurrence.ends === 'on' ? (
-                <FormRow label="Ends on" htmlFor="event-recurrence-until">
-                  <Input
+                <ProjectsFormRow
+                  label="Ends on"
+                  htmlFor="event-recurrence-until"
+                >
+                  <ProjectsInput
                     id="event-recurrence-until"
                     type="date"
                     value={recurrence.until}
@@ -526,12 +544,15 @@ export function EventForm(props: Props) {
                       }))
                     }
                   />
-                </FormRow>
+                </ProjectsFormRow>
               ) : null}
 
               {recurrence.ends === 'after' ? (
-                <FormRow label="Occurrences" htmlFor="event-recurrence-count">
-                  <Input
+                <ProjectsFormRow
+                  label="Occurrences"
+                  htmlFor="event-recurrence-count"
+                >
+                  <ProjectsInput
                     id="event-recurrence-count"
                     type="number"
                     min={1}
@@ -544,7 +565,7 @@ export function EventForm(props: Props) {
                       }))
                     }
                   />
-                </FormRow>
+                </ProjectsFormRow>
               ) : null}
             </div>
           </div>
@@ -552,21 +573,20 @@ export function EventForm(props: Props) {
       </section>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={!title.trim() || !startsAt || pending}
         >
           {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

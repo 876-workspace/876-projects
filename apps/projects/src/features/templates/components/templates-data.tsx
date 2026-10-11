@@ -1,21 +1,20 @@
-import { TemplateList } from '@876/projects-ui/templates/template-list'
-import { AppError } from '@876/ui/app-error'
-
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsTemplateList } from './template-list'
 
 export async function TemplatesData({ orgId }: { orgId: string }) {
   const result = await projects.projectTemplates.list(orgId)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Templates could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : null}
-      <TemplateList
+      <ProjectsTemplateList
         templates={result.data?.data ?? []}
         hrefBase="/settings/templates"
       />

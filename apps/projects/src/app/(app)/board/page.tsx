@@ -1,8 +1,4 @@
-import type { IssueBoardGroupBy } from '@876/projects-ui/issue-board'
-import { AppError } from '@876/ui/app-error'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { Skeleton } from '@876/ui/skeleton'
-import { StatusFilterHeading } from '@876/ui/status-filter-heading'
+import { Plus } from '@876/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -15,9 +11,17 @@ import {
   loadWorkflowStateOptions,
   resolveIssueStatus,
 } from '@/features/projects/workflow-state-options'
-import { requireAppAccess, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import type { IssueSearchParams } from '@/types/issues'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
 export const metadata: Metadata = { title: 'Board' }
 
@@ -26,18 +30,23 @@ type Props = { searchParams: Promise<IssueSearchParams> }
 export default async function BoardPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'issues', permission: 'issues.view' })
   const { orgId } = await requireProjectsContext()
-  const filters = parseIssueFilters(await searchParams, 'status')
-  const groupBy: IssueBoardGroupBy =
+  const filters = parseIssueFilters(await searchParams)
+  // The board always groups: an ungrouped URL renders the status columns,
+  // so the filter reflects that instead of a blank selection.
+  const groupBy: IssueGroupBy =
     filters.groupBy === 'none' ? 'status' : filters.groupBy
-  const [stateOptions, projectList, labelList, memberResult] = await Promise.all([
-    loadWorkflowStateOptions(orgId),
-    projects.projects.list(orgId, { limit: 100 }),
-    projects.labels.list(orgId),
-    loadMemberLabels(orgId),
-  ])
-  const states = stateOptions.states
-  const resolved = resolveIssueStatus(filters.values.status, states)
-  const statusOptions = buildIssueStatusOptions(states)
+  const [stateOptions, projectList, labelList, memberResult] =
+    await Promise.all([
+      loadWorkflowStateOptions(orgId),
+      projects.projects.list(orgId, { limit: 100 }),
+      projects.labels.list(orgId),
+      loadMemberLabels(orgId),
+    ])
+  const resolved = resolveIssueStatus(
+    filters.values.status,
+    stateOptions.states
+  )
+  const statusOptions = buildIssueStatusOptions(stateOptions.states)
   const query = { ...filters.query, status: resolved.queryStatus }
   const values = { ...filters.values, status: resolved.queryStatus }
   const chromeError =
@@ -53,47 +62,69 @@ export default async function BoardPage({ searchParams }: Props) {
   )
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div className="projects-page">
+      <ProjectsPageHeader
         title="Board"
-        titleFilter={
-          <StatusFilterHeading
-            label="Board"
-            value={resolved.headingValue}
-            options={statusOptions}
-          />
+        description="Drag work between states, or group it another way."
+        actions={
+          <>
+            <ProjectsFilterSelect
+              options={statusOptions.map((option) => ({
+                value: option.value,
+                label:
+                  option.value === 'all'
+                    ? 'State: All'
+                    : `State: ${option.label}`,
+                href:
+                  option.value === 'all'
+                    ? '/board'
+                    : `/board?status=${option.value}`,
+              }))}
+              value={resolved.headingValue}
+              ariaLabel="Filter by workflow state"
+              paramKey="status"
+              defaultValue="all"
+            />
+            <ProjectsButton href="/issues/new">
+              <Plus aria-hidden="true" />
+              New issue
+            </ProjectsButton>
+          </>
         }
-        primaryLabel="Add"
-        primaryHref="/issues/new"
-        primaryVariant="info"
-        refresh
       />
-      <IssueFilterBar
-        action="/board"
-        values={values}
-        groupBy={groupBy}
-        projects={projectList.data?.data ?? []}
-        labels={labelList.data?.data ?? []}
-        members={memberOptions}
-        allowUngrouped={false}
-      />
-      {chromeError ? (
-        <AppError
-          title="Some board data could not be loaded"
-          error={chromeError}
-          variant="banner"
+      <div className="mt-4">
+        <IssueFilterBar
+          action="/board"
+          values={values}
+          groupBy={groupBy}
+          projects={projectList.data?.data ?? []}
+          labels={labelList.data?.data ?? []}
+          members={memberOptions}
+          allowUngrouped={false}
         />
+      </div>
+      {chromeError ? (
+        <div className="mb-3">
+          <ProjectsNotice
+            title="Some board data could not be loaded"
+            description={chromeError.message}
+          />
+        </div>
       ) : null}
       <Suspense
         fallback={
-          <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }, (_, column) => (
-              <Skeleton key={column} className="h-64 w-full" />
+          <div className="flex gap-3" aria-label="Loading board">
+            {[0, 1, 2, 3].map((column) => (
+              <div key={column} className="flex w-72 flex-col gap-1.5">
+                <ProjectsSkeleton className="h-8 w-full rounded-[16px]" />
+                <ProjectsSkeleton className="h-24 w-full rounded-[14px]" />
+                <ProjectsSkeleton className="h-24 w-full rounded-[14px]" />
+              </div>
             ))}
           </div>
         }
       >
-        <BoardData query={query} groupBy={groupBy} />
+        <BoardData query={query} groupBy={filters.groupBy} />
       </Suspense>
     </div>
   )

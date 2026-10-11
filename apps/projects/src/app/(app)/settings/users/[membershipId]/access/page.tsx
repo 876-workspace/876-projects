@@ -1,8 +1,7 @@
-import { AppError } from '@876/ui/app-error'
-
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import { getWorkspace } from '@/lib/clients/workspace'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { buildAccessEntries } from '@876/access-ui/entries'
 import type { AppMembership, AppRole } from '@/types/users'
@@ -40,21 +39,19 @@ export default async function MemberAccessPage({
     accessOutcome.status === 'ok' && accessOutcome.viewer.canManageAppAccess
   if (membershipsResult.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="App access could not be loaded"
-        error={membershipsResult.error}
-        variant="section"
+        description={membershipsResult.error.message}
       />
     )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {rolesResult.errors.map(({ appId, appName, error }) => (
-        <AppError
+        <ProjectsNotice
           key={appId}
           title={`${appName} roles could not be loaded`}
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ))}
       <MemberAccessPanel

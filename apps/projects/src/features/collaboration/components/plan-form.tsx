@@ -5,14 +5,15 @@ import { exportMarkdown } from '@876/projects/richdoc'
 import type { RichDocFieldValue } from '@876/projects-ui/richdoc/field'
 import { richDocFieldIsEmpty } from '@876/projects-ui/richdoc/field'
 import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { plansClient } from '@/lib/client/plans'
 import type { MentionMember } from '@/types/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { DraftScope } from '../drafts'
 import {
@@ -67,7 +68,9 @@ export function PlanForm({
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [notice, setNotice] = useState<string | null>(null)
   const [title, setTitle] = useState(plan?.title ?? '')
   const [summary, setSummary] = useState<string>(plan?.summary ?? '')
@@ -251,16 +254,12 @@ export function PlanForm({
       : fieldValue.body
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
-      {error ? <AppError error={error} variant="banner" /> : null}
+    <form onSubmit={submit} className="mx-auto max-w-3xl flex flex-col gap-5">
+      {error ? (
+        <ProjectsNotice title="The plan was not saved" description={error.message} />
+      ) : null}
       {notice ? (
-        <p
-          role="status"
-          className="rounded-md border p-3 text-sm"
-          data-slot="plan-form-notice"
-        >
-          {notice}
-        </p>
+        <ProjectsNotice title="Plan updated" description={notice} tone="info" />
       ) : null}
       <DraftBanner
         draft={drafts.pendingDraft}
@@ -283,11 +282,14 @@ export function PlanForm({
           onMerge={mergeWithServer}
         />
       ) : null}
-      <div>
-        <label htmlFor="plan-title" className="text-sm font-medium">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="plan-title"
+          className="text-fg text-[12.5px] font-medium"
+        >
           Title
         </label>
-        <Input
+        <ProjectsInput
           id="plan-title"
           name="title"
           value={title}
@@ -296,26 +298,32 @@ export function PlanForm({
           maxLength={300}
         />
       </div>
-      <div>
-        <label htmlFor="plan-kind" className="mr-3 text-sm font-medium">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="plan-kind"
+          className="text-fg text-[12.5px] font-medium"
+        >
           Plan type
         </label>
-        <select
+        <ProjectsNativeSelect
           id="plan-kind"
           name="kind"
           defaultValue={plan?.kind ?? 'exploration'}
-          className="bg-background rounded border p-2"
+          className="w-56"
         >
           <option value="exploration">Exploration</option>
           <option value="project">Project</option>
           <option value="phase-plan">Phase Plan</option>
-        </select>
+        </ProjectsNativeSelect>
       </div>
-      <div>
-        <label htmlFor="plan-summary" className="text-sm font-medium">
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="plan-summary"
+          className="text-fg text-[12.5px] font-medium"
+        >
           Summary
         </label>
-        <Textarea
+        <ProjectsTextarea
           id="plan-summary"
           name="summary"
           value={summary}
@@ -339,9 +347,9 @@ export function PlanForm({
         members={members ?? []}
         onChange={setFieldValue}
       />
-      <Button type="submit" disabled={pending}>
+      <ProjectsButton type="submit" disabled={pending}>
         {pending ? 'Saving…' : 'Save plan'}
-      </Button>
+      </ProjectsButton>
     </form>
   )
 }

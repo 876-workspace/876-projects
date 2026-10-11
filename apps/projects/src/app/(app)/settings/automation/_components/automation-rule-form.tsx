@@ -1,17 +1,18 @@
 'use client'
 
-import { AutomationRuleEditor } from '@876/projects-ui/automation/automation-rule-editor'
 import type { AutomationRule } from '@876/projects-ui/automation/types'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
-import Link from 'next/link'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { automationRulesClient } from '@/lib/client'
 import { uiRuleToServiceInput } from '@/lib/automation-mappers'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsAutomationRuleEditor } from './automation-rule-editor'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -36,7 +37,7 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
   const [projectId, setProjectId] = useState(initial.projectId ?? '')
   const [webhookSecret, setWebhookSecret] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -83,24 +84,22 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title={mode === 'create' ? 'Rule not created' : 'Rule not updated'}
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {saved ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-600 dark:text-emerald-400"
-        >
+        <p role="status" className="text-good text-[12.5px] font-medium">
           Rule saved.
         </p>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <Label htmlFor="automation-rule-project">Project ID (optional)</Label>
-          <Input
+          <ProjectsFieldLabel htmlFor="automation-rule-project">
+            Project ID (optional)
+          </ProjectsFieldLabel>
+          <ProjectsInput
             id="automation-rule-project"
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
@@ -108,8 +107,10 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
           />
         </div>
         <div>
-          <Label htmlFor="automation-rule-secret">Webhook secret</Label>
-          <Input
+          <ProjectsFieldLabel htmlFor="automation-rule-secret">
+            Webhook secret
+          </ProjectsFieldLabel>
+          <ProjectsInput
             id="automation-rule-secret"
             name="webhookSecret"
             type="password"
@@ -124,21 +125,18 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
           />
         </div>
       </div>
-      <AutomationRuleEditor initial={initial} />
+      <ProjectsAutomationRuleEditor initial={initial} />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending
             ? 'Saving…'
             : mode === 'create'
               ? 'Create rule'
               : 'Save rule'}
-        </Button>
-        <Link
-          href="/settings/automation"
-          className={buttonVariants({ variant: 'outline' })}
-        >
+        </ProjectsButton>
+        <ProjectsButton variant="secondary" href="/settings/automation">
           Cancel
-        </Link>
+        </ProjectsButton>
       </div>
     </form>
   )

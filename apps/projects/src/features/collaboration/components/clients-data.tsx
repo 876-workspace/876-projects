@@ -1,8 +1,7 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { listAttachmentLinks } from '@/lib/attachment-links'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapClientGrant } from '../mappers'
 import { ClientGrantList } from './client-grant-list'
@@ -28,26 +27,22 @@ export async function ProjectClientsData({
   ])
   if (grantsResult.error || !grantsResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Client grants could not be loaded"
-        error={
-          grantsResult.error ?? {
-            code: 'projects/grants-unavailable',
-            message: 'Client grants could not be loaded.',
-          }
+        description={
+          grantsResult.error?.message ?? 'Client grants could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   const files = filesResult.data ?? []
 
   return (
-    <div className="space-y-8">
-      <section aria-label="Client grants" className="space-y-4">
+    <div className="flex max-w-3xl flex-col gap-8">
+      <section aria-label="Client grants" className="flex flex-col gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Clients</h2>
-          <p className="text-muted-foreground text-xs">
+          <h2 className="text-fg text-[13px] font-medium">Clients</h2>
+          <p className="text-fg-muted text-[12px]">
             Invited members open the client portal. Revoked grants lose access
             immediately.
           </p>
@@ -61,23 +56,22 @@ export async function ProjectClientsData({
           canRevoke={canEdit}
         />
       </section>
-      <section aria-label="Shared files" className="space-y-4">
+      <section aria-label="Shared files" className="flex flex-col gap-4">
         <div>
-          <h2 className="text-sm font-semibold">Shared files</h2>
-          <p className="text-muted-foreground text-xs">
+          <h2 className="text-fg text-[13px] font-medium">Shared files</h2>
+          <p className="text-fg-muted text-[12px]">
             Links shared here can be made client visible. Only visible links
             appear in the portal.
           </p>
         </div>
         {canEdit ? <SharedFilesForm projectId={projectId} /> : null}
         {filesResult.error ? (
-          <AppError
+          <ProjectsNotice
             title="Shared files could not be loaded"
-            error={filesResult.error}
-            variant="banner"
+            description={filesResult.error.message}
           />
         ) : files.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center text-sm">
+          <p className="text-fg-muted py-6 text-center text-[12.5px]">
             No shared files yet
           </p>
         ) : (
@@ -85,9 +79,9 @@ export async function ProjectClientsData({
             {files.map((file) => (
               <li
                 key={file.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+                className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-4 py-3"
               >
-                <span className="text-sm font-medium">
+                <span className="text-fg text-[12.5px] font-medium">
                   {file.name ?? file.url}
                 </span>
                 {canEdit ? (

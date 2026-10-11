@@ -1,11 +1,13 @@
 'use client'
 
 import type { AttendeeResponse, EventAttendee } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
 
 const RESPONSE_LABELS: Record<string, string> = {
@@ -13,6 +15,13 @@ const RESPONSE_LABELS: Record<string, string> = {
   accepted: 'Accepted',
   declined: 'Declined',
   tentative: 'Tentative',
+}
+
+const RESPONSE_TONES: Record<string, StatusTone> = {
+  invited: 'neutral',
+  accepted: 'positive',
+  declined: 'negative',
+  tentative: 'warning',
 }
 
 const RESPONSE_ACTIONS: readonly {
@@ -40,7 +49,9 @@ export function EventAttendeesPanel({
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   function nameOf(userId: string) {
     return memberNames[userId] ?? userId
@@ -60,39 +71,40 @@ export function EventAttendeesPanel({
   }
 
   return (
-    <section className="876-card space-y-4 p-5 sm:p-6">
-      <h2 className="text-base font-semibold">Attendees</h2>
+    <ProjectsCard>
+      <h2 className="text-fg mb-3 text-[13.5px] font-medium">Attendees</h2>
 
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The response was not saved"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
 
       {attendees.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Nobody invited yet.</p>
+        <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
       ) : (
-        <ul aria-label="Attendees" className="space-y-3">
+        <ul aria-label="Attendees" className="divide-line divide-y">
           {attendees.map((attendee) => (
             <li
               key={attendee.id}
-              className="flex flex-wrap items-center justify-between gap-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 py-2 text-[12.5px] first:pt-0 last:pb-0"
             >
-              <span className="flex items-center gap-2">
+              <span className="text-fg flex items-center gap-2">
                 {nameOf(attendee.userId)}
-                <span className="876-badge">
+                <StatusDot
+                  tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
+                >
                   {RESPONSE_LABELS[attendee.response] ?? attendee.response}
-                </span>
+                </StatusDot>
               </span>
               {attendee.userId === currentUserId ? (
-                <span className="flex gap-2">
+                <span className="flex gap-1.5">
                   {RESPONSE_ACTIONS.map((action) => (
-                    <Button
+                    <ProjectsButton
                       key={action.response}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={() => respond(attendee.userId, action.response)}
                       disabled={
@@ -100,7 +112,7 @@ export function EventAttendeesPanel({
                       }
                     >
                       {action.label}
-                    </Button>
+                    </ProjectsButton>
                   ))}
                 </span>
               ) : null}
@@ -108,6 +120,6 @@ export function EventAttendeesPanel({
           ))}
         </ul>
       )}
-    </section>
+    </ProjectsCard>
   )
 }

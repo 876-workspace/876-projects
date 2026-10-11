@@ -1,15 +1,14 @@
-import { ImportJobList } from '@876/projects-ui/platform/import-job-list'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { IMPORT_SOURCE_VALUES, toUiImportJob } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectsImportJobList } from './_components/import-job-list'
 import { ImportUploadForm } from './_components/import-upload-form'
 
 export const metadata = { title: 'Imports' }
@@ -22,51 +21,51 @@ export default async function ImportsPage() {
   const jobs = (result.data?.data ?? []).map(toUiImportJob)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <h1 className="876-page-title mb-2">Imports</h1>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Files must be 5 MB or smaller.
-      </p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Imports"
+        description="Files must be 5 MB or smaller."
+      />
       <div className="flex max-w-3xl flex-col gap-8">
         <section aria-label="New import" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">New import</h2>
+          <h2 className="text-fg text-[15px] font-medium">New import</h2>
           <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
         </section>
         <section aria-label="Exports" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Exports</h2>
+          <h2 className="text-fg text-[15px] font-medium">Exports</h2>
           <div className="flex flex-wrap gap-2">
-            <a
+            <ProjectsButton
+              variant="secondary"
+              size="sm"
               href="/api/exports/work-items"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Export work items (CSV)
-            </a>
-            <a
+            </ProjectsButton>
+            <ProjectsButton
+              variant="secondary"
+              size="sm"
               href="/api/exports/time-entries"
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Export time entries (CSV)
-            </a>
+            </ProjectsButton>
           </div>
         </section>
         <section aria-label="Import jobs" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Jobs</h2>
+          <h2 className="text-fg text-[15px] font-medium">Jobs</h2>
           {result.error ? (
-            <AppError
+            <ProjectsNotice
               title="Import jobs could not be loaded"
-              error={result.error}
-              variant="banner"
+              description={result.error.message}
             />
           ) : null}
-          <ImportJobList jobs={jobs} />
+          <ProjectsImportJobList jobs={jobs} />
           {jobs.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {jobs.map((job) => (
                 <li key={job.id}>
                   <a
                     href={`/settings/imports/${encodeURIComponent(job.id)}`}
-                    className="text-sm font-medium underline underline-offset-4"
+                    className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {job.id}
                   </a>

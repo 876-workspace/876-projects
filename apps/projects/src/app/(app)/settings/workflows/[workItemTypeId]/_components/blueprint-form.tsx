@@ -1,14 +1,16 @@
 'use client'
 
-import { BlueprintEditor } from '@876/projects-ui/automation/blueprint-editor'
 import type { Blueprint } from '@876/projects-ui/automation/types'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { workflowsClient } from '@/lib/client'
 import { uiTransitionsToServiceInput } from '@/lib/automation-mappers'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsBlueprintEditor } from './blueprint-editor'
 
 export type BlueprintStateOption = { key: string; label: string }
 
@@ -31,7 +33,7 @@ export function BlueprintForm({
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -74,30 +76,26 @@ export function BlueprintForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title={`${typeName} blueprint not saved`}
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {saved ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-600 dark:text-emerald-400"
-        >
+        <p role="status" className="text-good text-[12.5px] font-medium">
           Blueprint saved.
         </p>
       ) : null}
-      <BlueprintEditor
+      <ProjectsBlueprintEditor
         initial={initial}
         availableStates={availableStates}
         availableFieldKeys={availableFieldKeys}
         permissionOptions={permissionOptions}
       />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save blueprint'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

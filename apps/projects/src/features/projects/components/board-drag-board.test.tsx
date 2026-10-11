@@ -81,22 +81,34 @@ describe('BoardDragBoard', () => {
   it('groups issues into one column per workflow state', () => {
     render(
       <BoardDragBoard
-        issues={[makeBoardIssue(), makeBoardIssue({ id: 'iss_2', identifier: 'PROJ-2', title: 'Review the release', status: 'done' })]}
+        issues={[
+          makeBoardIssue(),
+          makeBoardIssue({
+            id: 'iss_2',
+            identifier: 'PROJ-2',
+            title: 'Review the release',
+            status: 'done',
+          }),
+        ]}
         states={STATES}
         issuesHref="/issues"
       />
     )
 
-    expect(
-      screen.getByRole('heading', { name: 'To do' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Done' })).toBeInTheDocument()
-    expect(screen.getByText('Ship the release')).toBeInTheDocument()
+    // Desktop columns and the stacked mobile groups both render; CSS
+    // shows one tree per viewport.
+    expect(screen.getAllByRole('heading', { name: 'To do' })).toHaveLength(2)
+    expect(screen.getAllByRole('heading', { name: 'Done' })).toHaveLength(2)
+    expect(screen.getAllByText('Ship the release')).toHaveLength(2)
   })
 
   it('moves an issue through its state control', async () => {
     render(
-      <BoardDragBoard issues={[makeBoardIssue()]} states={STATES} issuesHref="/issues" />
+      <BoardDragBoard
+        issues={[makeBoardIssue()]}
+        states={STATES}
+        issuesHref="/issues"
+      />
     )
 
     fireEvent.change(screen.getByLabelText('Move PROJ-1 to state'), {
@@ -104,12 +116,16 @@ describe('BoardDragBoard', () => {
     })
 
     expect(mocks.update).toHaveBeenCalledWith('PROJ-1', { status: 'done' })
-    expect(await screen.findByText('Ship the release')).toBeInTheDocument()
+    expect(await screen.findAllByText('Ship the release')).toHaveLength(2)
   })
 
   it('shows a local error with a comment retry when the move needs one', async () => {
     render(
-      <BoardDragBoard issues={[makeBoardIssue()]} states={STATES} issuesHref="/issues" />
+      <BoardDragBoard
+        issues={[makeBoardIssue()]}
+        states={STATES}
+        issuesHref="/issues"
+      />
     )
     mocks.update.mockResolvedValue({
       data: null,
@@ -123,9 +139,7 @@ describe('BoardDragBoard', () => {
       target: { value: 'done' },
     })
 
-    expect(
-      await screen.findByText(/not moved/)
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/not moved/)).toBeInTheDocument()
     const comment = screen.getByLabelText(
       'Comment (required by this transition)'
     )

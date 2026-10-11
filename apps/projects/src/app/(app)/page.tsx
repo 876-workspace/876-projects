@@ -34,7 +34,7 @@ export default async function HomePage() {
     canAccessModule(access, 'delivery') && canAccess(access, 'delivery.view')
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] min-w-0">
+    <div className="projects-page mx-auto w-full max-w-[1200px] min-w-0">
       <HomeHeader userName={displayName} today={today} orgName={orgName} />
       <Suspense fallback={<HomeSkeleton />}>
         <HomeData canViewDelivery={canViewDelivery} />

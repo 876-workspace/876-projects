@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import type { AgentExecution, VerificationCheck } from '@876/projects/contracts'
-import { Badge } from '@876/ui/badge'
 import type {
   ExecutionTreeNode,
   ExecutionReportPreview,
 } from '@/types/delivery-display'
+import { StatusDot } from '@/design-system/data/status-dot'
 import { buildExecutionTree } from '../lib/execution-tree'
 import { ExecutionAttribution } from './execution-attribution'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 function ExecutionNode({
   node,
@@ -26,27 +29,31 @@ function ExecutionNode({
       : Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
   return (
     <li className="min-w-0">
-      <div className="space-y-2 rounded-md border p-3">
+      <div className="border-line flex flex-col gap-2 rounded-[10px] border p-3">
         <ExecutionAttribution execution={execution} />
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Badge
-            variant={
+        <div className="text-fg-muted flex flex-wrap items-center gap-2 text-[11.5px]">
+          <StatusDot
+            tone={
               execution.status === 'failed' ||
               execution.status === 'quota-exhausted' ||
               execution.status === 'killed'
-                ? 'destructive'
-                : 'outline'
+                ? 'negative'
+                : execution.status === 'completed' ||
+                    execution.status === 'succeeded'
+                  ? 'positive'
+                  : 'neutral'
             }
-            className="capitalize"
           >
-            {execution.status.replaceAll('-', ' ')}
-          </Badge>
+            <span className="capitalize">
+              {execution.status.replaceAll('-', ' ')}
+            </span>
+          </StatusDot>
           {execution.briefId ? <span>Attempt {node.attempt}</span> : null}
           {execution.accepted ? (
-            <Badge variant="secondary">Accepted</Badge>
+            <StatusDot tone="positive">Accepted</StatusDot>
           ) : null}
           {seconds !== null ? (
-            <span>
+            <span className="tabular-nums">
               {Math.floor(seconds / 60)}m {Math.floor(seconds % 60)}s
             </span>
           ) : null}
@@ -66,27 +73,27 @@ function ExecutionNode({
             </time>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        <div className="text-fg flex flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
           <Link
-            className="underline underline-offset-4"
+            className={linkClass}
             href={`/delivery/executions/${execution.id}`}
           >
             Open execution
           </Link>
           {latestReport ? (
             <Link
-              className="underline underline-offset-4"
+              className={linkClass}
               href={`/reports/delivery/${latestReport.id}`}
             >
               {reportsComplete ? '' : 'Visible '}
               {latestReport.status} report #{latestReport.sequence}
             </Link>
           ) : (
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               {reportsComplete ? 'No report' : 'Report status not loaded'}
             </span>
           )}
-          <span aria-label="Verification summary">
+          <span aria-label="Verification summary" className="text-fg-muted">
             {checksComplete
               ? `${verification.passed} passed · ${verification.failed} failed · ${verification.pending} pending`
               : 'Verification unavailable'}
@@ -95,11 +102,11 @@ function ExecutionNode({
       </div>
       {node.children.length ? (
         <details open className="mt-2">
-          <summary className="cursor-pointer text-sm">
+          <summary className="text-fg cursor-pointer text-[12.5px]">
             {node.children.length} delegated execution
             {node.children.length === 1 ? '' : 's'}
           </summary>
-          <ul className="mt-2 space-y-3 border-l pl-3 sm:pl-5">
+          <ul className="border-line mt-2 flex flex-col gap-3 border-l pl-3 sm:pl-5">
             {node.children.map((child) => (
               <ExecutionNode
                 key={child.execution.id}
@@ -134,12 +141,12 @@ export function ExecutionTree({
   const roots = buildExecutionTree(executions, reports, checks)
   if (!roots.length)
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="text-fg-muted text-[12.5px]">
         No agent executions recorded.
       </p>
     )
   return (
-    <ul aria-label="Agent executions" className="space-y-4">
+    <ul aria-label="Agent executions" className="flex flex-col gap-4">
       {roots.map((node) => (
         <ExecutionNode
           key={node.execution.id}

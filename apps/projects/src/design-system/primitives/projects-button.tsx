@@ -52,8 +52,14 @@ export function ProjectsButton({
 }: ProjectsButtonProps) {
   const classes = projectsButtonClass(variant, size)
   if (href) {
+    const { disabled, ...linkProps } = props
     return (
-      <Link href={href} className={cn(classes, className)}>
+      <Link
+        href={href}
+        className={cn(classes, className)}
+        aria-disabled={disabled || undefined}
+        {...linkProps}
+      >
         {children}
       </Link>
     )

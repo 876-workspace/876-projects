@@ -1,12 +1,13 @@
 'use client'
 
 import type { Milestone, Project, TaskList } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
@@ -56,7 +57,7 @@ export function TaskListForm(props: Props) {
   const [startDate, setStartDate] = useState(dateInput(taskList?.startDate))
   const [targetDate, setTargetDate] = useState(dateInput(taskList?.targetDate))
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const availableMilestones = useMemo(
     () =>
@@ -100,14 +101,17 @@ export function TaskListForm(props: Props) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
+    <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-5">
       {error ? (
-        <AppError title="Task list not saved" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Task list not saved"
+          description={error.message}
+        />
       ) : null}
 
       {!editing ? (
-        <FormRow label="Project" htmlFor="task-list-project" required>
-          <NativeSelect
+        <ProjectsFormRow label="Project" htmlFor="task-list-project" required>
+          <ProjectsNativeSelect
             id="task-list-project"
             value={projectId}
             onChange={(event) => {
@@ -124,12 +128,12 @@ export function TaskListForm(props: Props) {
                 {project.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       ) : null}
 
-      <FormRow label="Phase" htmlFor="task-list-phase">
-        <NativeSelect
+      <ProjectsFormRow label="Phase" htmlFor="task-list-phase">
+        <ProjectsNativeSelect
           id="task-list-phase"
           value={milestoneId}
           onChange={(event) => setMilestoneId(event.target.value)}
@@ -142,31 +146,31 @@ export function TaskListForm(props: Props) {
               {milestone.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
-      <FormRow label="Name" htmlFor="task-list-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="task-list-name" required>
+        <ProjectsInput
           id="task-list-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Backend groundwork"
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="task-list-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="task-list-description">
+        <ProjectsTextarea
           id="task-list-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={5}
           placeholder="What this task list covers."
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Owner" htmlFor="task-list-owner">
-        <NativeSelect
+      <ProjectsFormRow label="Owner" htmlFor="task-list-owner">
+        <ProjectsNativeSelect
           id="task-list-owner"
           value={ownerUserId}
           onChange={(event) => setOwnerUserId(event.target.value)}
@@ -178,44 +182,44 @@ export function TaskListForm(props: Props) {
               {member.label}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Start date" htmlFor="task-list-start-date">
-          <Input
+        <ProjectsFormRow label="Start date" htmlFor="task-list-start-date">
+          <ProjectsInput
             id="task-list-start-date"
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Target date" htmlFor="task-list-target-date">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Target date" htmlFor="task-list-target-date">
+          <ProjectsInput
             id="task-list-target-date"
             type="date"
             value={targetDate}
             onChange={(event) => setTargetDate(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
+
           disabled={!name.trim() || (!editing && !projectId) || pending}
         >
           {pending ? 'Saving…' : editing ? 'Save changes' : 'Add'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )
