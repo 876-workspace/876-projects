@@ -24,7 +24,7 @@ import type { ProjectsUiFeatures } from '@/types/features'
 
 import { GlobalAdd } from './global-add'
 import { OrgSwitcher } from './org-switcher'
-import { isActiveProjectsPath } from './nav-link'
+import { isActiveProjectsPath } from '@/design-system/layout/nav-path'
 import { NavIcon } from './nav-icons'
 
 const mobileNavItemBase =
