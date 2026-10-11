@@ -1,13 +1,13 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
 import { clientGrantsClient } from '@/lib/client/collaboration'
 import type { MentionMember } from '@/types/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const GRANT_FLAGS = [
   { key: 'allowComments', label: 'Comments' },
@@ -41,7 +41,9 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
     allowWiki: true,
   })
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -109,84 +111,105 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
   }
 
   return (
-    <form
-      data-slot="grant-invite-form"
-      onSubmit={submit}
-      className="space-y-3 rounded-md border p-4"
+    <section
+      aria-label="Invite a client"
+      className="border-line min-w-0 border-b pb-5"
     >
-      <h2 className="text-sm font-semibold">Invite a client</h2>
-      {error ? <AppError error={error} variant="banner" /> : null}
-      <div className="space-y-1">
-        <label htmlFor="grant-member-search" className="text-sm font-medium">
-          Organization member
-        </label>
-        {selected ? (
-          <p className="text-sm">
-            {selected.label}{' '}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelected(null)}
-            >
-              Change
-            </Button>
-          </p>
-        ) : (
-          <>
-            <Input
-              id="grant-member-search"
-              value={query}
-              disabled={pending}
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Search by name or email (min 2 characters)"
-              role="combobox"
-              aria-expanded={options.length > 0}
-              aria-controls="grant-member-options"
-            />
-            {options.length > 0 ? (
-              <ul
-                id="grant-member-options"
-                role="listbox"
-                className="rounded-md border p-1"
-              >
-                {options.map((option) => (
-                  <li key={option.userId} role="option" aria-selected={false}>
-                    <button
-                      type="button"
-                      className="hover:bg-accent w-full rounded px-2 py-1 text-left text-sm"
-                      onClick={() => {
-                        setSelected(option)
-                        setOptions([])
-                      }}
-                    >
-                      {option.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </>
-        )}
-      </div>
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-medium">Portal access</legend>
-        {GRANT_FLAGS.map((flag) => (
-          <label key={flag.key} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={flags[flag.key]}
-              disabled={pending}
-              onChange={() => toggleFlag(flag.key)}
-            />
-            {flag.label}
+      <form
+        data-slot="grant-invite-form"
+        onSubmit={submit}
+        className="flex max-w-[72ch] flex-col gap-3"
+      >
+        <h2 className="text-fg text-[13px] font-medium">Invite a client</h2>
+        {error ? (
+          <ProjectsNotice
+            title="The client was not invited"
+            description={error.message}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="grant-member-search"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Organization member
           </label>
-        ))}
-      </fieldset>
-      <Button type="submit" disabled={pending || !selected}>
-        {pending ? 'Inviting…' : 'Invite client'}
-      </Button>
-    </form>
+          {selected ? (
+            <p className="text-fg flex items-center gap-2 text-[12.5px]">
+              {selected.label}{' '}
+              <ProjectsButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelected(null)}
+              >
+                Change
+              </ProjectsButton>
+            </p>
+          ) : (
+            <>
+              <ProjectsInput
+                id="grant-member-search"
+                value={query}
+                disabled={pending}
+                onChange={(event) => onQueryChange(event.target.value)}
+                placeholder="Search by name or email (min 2 characters)"
+                role="combobox"
+                aria-expanded={options.length > 0}
+                aria-controls="grant-member-options"
+              />
+              {options.length > 0 ? (
+                <ul
+                  id="grant-member-options"
+                  role="listbox"
+                  className="border-line rounded-[10px] border p-1"
+                >
+                  {options.map((option) => (
+                    <li key={option.userId} role="option" aria-selected={false}>
+                      <button
+                        type="button"
+                        className="hover:bg-surface-2 text-fg w-full rounded px-2 py-1 text-left text-[12.5px]"
+                        onClick={() => {
+                          setSelected(option)
+                          setOptions([])
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          )}
+        </div>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-fg text-[12.5px] font-medium">
+            Portal access
+          </legend>
+          {GRANT_FLAGS.map((flag) => (
+            <label
+              key={flag.key}
+              className="text-fg flex items-center gap-2 text-[12.5px]"
+            >
+              <input
+                type="checkbox"
+                className="accent-primary size-4"
+                checked={flags[flag.key]}
+                disabled={pending}
+                onChange={() => toggleFlag(flag.key)}
+              />
+              {flag.label}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex justify-end">
+          <ProjectsButton type="submit" disabled={pending || !selected}>
+            {pending ? 'Inviting…' : 'Invite client'}
+          </ProjectsButton>
+        </div>
+      </form>
+    </section>
   )
 }
 
@@ -195,7 +218,9 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -243,46 +268,64 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
   }
 
   return (
-    <form
-      data-slot="shared-files-form"
-      onSubmit={submit}
-      className="space-y-3 rounded-md border p-4"
+    <section
+      aria-label="Share a file link"
+      className="border-line min-w-0 border-b pb-5"
     >
-      <h2 className="text-sm font-semibold">Share a file link</h2>
-      <p className="text-muted-foreground text-xs">
-        Links stay internal until marked client visible. Only visible links
-        appear in the client portal.
-      </p>
-      {error ? <AppError error={error} variant="banner" /> : null}
-      <div className="space-y-1">
-        <label htmlFor="shared-file-url" className="text-sm font-medium">
-          File URL
-        </label>
-        <Input
-          id="shared-file-url"
-          value={url}
-          disabled={pending}
-          onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://…"
-          inputMode="url"
-        />
-      </div>
-      <div className="space-y-1">
-        <label htmlFor="shared-file-name" className="text-sm font-medium">
-          Display name (optional)
-        </label>
-        <Input
-          id="shared-file-name"
-          value={name}
-          disabled={pending}
-          maxLength={300}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Kickoff deck"
-        />
-      </div>
-      <Button type="submit" disabled={pending || !url.trim()}>
-        {pending ? 'Sharing…' : 'Share file'}
-      </Button>
-    </form>
+      <form
+        data-slot="shared-files-form"
+        onSubmit={submit}
+        className="flex max-w-[72ch] flex-col gap-3"
+      >
+        <h2 className="text-fg text-[13px] font-medium">Share a file link</h2>
+        <p className="text-fg-muted text-[12px]">
+          Links stay internal until marked client visible. Only visible links
+          appear in the client portal.
+        </p>
+        {error ? (
+          <ProjectsNotice
+            title="The file was not shared"
+            description={error.message}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="shared-file-url"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            File URL
+          </label>
+          <ProjectsInput
+            id="shared-file-url"
+            value={url}
+            disabled={pending}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://…"
+            inputMode="url"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="shared-file-name"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Display name (optional)
+          </label>
+          <ProjectsInput
+            id="shared-file-name"
+            value={name}
+            disabled={pending}
+            maxLength={300}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Kickoff deck"
+          />
+        </div>
+        <div className="flex justify-end">
+          <ProjectsButton type="submit" disabled={pending || !url.trim()}>
+            {pending ? 'Sharing…' : 'Share file'}
+          </ProjectsButton>
+        </div>
+      </form>
+    </section>
   )
 }

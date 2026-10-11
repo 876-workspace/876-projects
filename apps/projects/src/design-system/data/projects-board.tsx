@@ -1,0 +1,212 @@
+import Link from 'next/link'
+import type { Issue } from '@876/projects/contracts'
+import { formatIssuePriority } from '@876/projects/issue-state'
+import type { ReactNode } from 'react'
+
+import {
+  StatusDot,
+  toneForStateCategory,
+} from '@/design-system/data/status-dot'
+
+/**
+ * Projects-native board card: identifier, title, quiet status/priority
+ * and assignee. Compact, low shadow, border-led.
+ */
+export function ProjectsBoardCard({
+  issue,
+  issuesHref,
+  footer,
+  assigneeLabels = {},
+}: {
+  issue: Issue
+  issuesHref: string
+  footer?: ReactNode
+  assigneeLabels?: Readonly<Record<string, string>>
+}) {
+  const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
+  return (
+    <div className="border-line bg-surface rounded-tile hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
+      <div className="flex items-center gap-2">
+        <span className="text-fg-muted text-caption font-mono">
+          {issue.identifier}
+        </span>
+        <StatusDot
+          tone={toneForStateCategory(issue.state?.category ?? issue.status)}
+          className="text-caption ml-auto"
+        >
+          {issue.state?.name ?? issue.status}
+        </StatusDot>
+      </div>
+      <Link
+        href={href}
+        title={issue.title}
+        className="focus-visible:outline-info text-fg text-body mt-2 line-clamp-2 block rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {issue.title}
+      </Link>
+      <div className="mt-1.5 flex items-center gap-2">
+        {issue.priority !== 'none' ? (
+          <StatusDot
+            tone={
+              issue.priority === 'urgent'
+                ? 'negative'
+                : issue.priority === 'high'
+                  ? 'warning'
+                  : 'neutral'
+            }
+            className="text-caption"
+          >
+            {formatIssuePriority(issue.priority)}
+          </StatusDot>
+        ) : null}
+        {issue.assigneeUserId ? (
+          <span
+            className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
+            title={assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
+          >
+            {assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
+          </span>
+        ) : null}
+      </div>
+      {footer}
+    </div>
+  )
+}
+
+/**
+ * One flat board column: quiet heading, tiny count, stacked cards.
+ */
+export function ProjectsBoardColumn({
+  label,
+  count,
+  children,
+  action,
+}: {
+  label: string
+  count: number
+  children: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <section
+      aria-label={label}
+      className="bg-sunken rounded-tile w-72 shrink-0 snap-start p-2.5"
+    >
+      <div className="flex h-8 items-center gap-2 px-1.5">
+        <h3 className="text-fg text-small min-w-0 flex-1 truncate font-medium">
+          {label}
+        </h3>
+        <span className="bg-surface text-fg-muted rounded-pill text-caption px-2 py-0.5 tabular-nums">
+          {count}
+        </span>
+        {action}
+      </div>
+      <div className="mt-2 flex flex-col gap-2.5">{children}</div>
+    </section>
+  )
+}
+
+export type ProjectsBoardGroup = {
+  key: string
+  label: string
+  issues: readonly Issue[]
+}
+
+export type ProjectsBoardProps = {
+  groups: readonly ProjectsBoardGroup[]
+  issuesHref: string
+  renderCard?: (issue: Issue) => ReactNode
+  assigneeLabels?: Readonly<Record<string, string>>
+}
+
+function boardCard(
+  issue: Issue,
+  { issuesHref, renderCard, assigneeLabels = {} }: ProjectsBoardProps
+): ReactNode {
+  return renderCard ? (
+    renderCard(issue)
+  ) : (
+    <ProjectsBoardCard
+      issue={issue}
+      issuesHref={issuesHref}
+      assigneeLabels={assigneeLabels}
+    />
+  )
+}
+
+/** Horizontal snap columns. Callers show this on desktop viewports. */
+export function ProjectsBoardColumns(props: ProjectsBoardProps) {
+  const { groups } = props
+  return (
+    <div className="projects-no-scrollbar relative -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
+      {groups.map((group) => (
+        <ProjectsBoardColumn
+          key={group.key}
+          label={group.label}
+          count={group.issues.length}
+        >
+          {group.issues.length === 0 ? (
+            <p className="text-fg-muted px-1.5 py-2 text-xs">No items</p>
+          ) : (
+            group.issues.map((issue) => (
+              <div key={issue.id}>{boardCard(issue, props)}</div>
+            ))
+          )}
+        </ProjectsBoardColumn>
+      ))}
+    </div>
+  )
+}
+
+/** Stacked groups. Callers show this on phone viewports. */
+export function ProjectsBoardStacked(props: ProjectsBoardProps) {
+  const { groups } = props
+  return (
+    <div className="flex flex-col gap-5">
+      {groups.map((group) => (
+        <section key={group.key} aria-label={group.label}>
+          <div className="mb-2 flex items-center gap-2 px-1">
+            <h3 className="text-fg text-[12.5px] font-medium">{group.label}</h3>
+            <span className="text-fg-muted text-[11.5px] tabular-nums">
+              {group.issues.length}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {group.issues.length === 0 ? (
+              <p className="text-fg-muted px-1 py-2 text-xs">No items</p>
+            ) : (
+              group.issues.map((issue) => (
+                <div key={issue.id}>{boardCard(issue, props)}</div>
+              ))
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Projects-native board: horizontal snap columns on desktop, stacked
+ * groups on phones. Replaces the shared IssueBoard on this route.
+ */
+export function ProjectsBoard(props: ProjectsBoardProps) {
+  const { groups } = props
+  if (groups.length === 0) {
+    return (
+      <p className="text-fg-muted text-[12.5px]">
+        No work items match these filters.
+      </p>
+    )
+  }
+  return (
+    <>
+      <div className="hidden sm:block">
+        <ProjectsBoardColumns {...props} />
+      </div>
+      <div className="sm:hidden">
+        <ProjectsBoardStacked {...props} />
+      </div>
+    </>
+  )
+}

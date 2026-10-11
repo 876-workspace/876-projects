@@ -9,7 +9,11 @@ export type SidebarTimerProject = { id: string; name: string }
 
 type TimerView = { startedAt: number; contextLabel: string | null } | null
 
-export function SidebarTimer({ projects = [] }: { projects?: readonly SidebarTimerProject[] }) {
+export function SidebarTimer({
+  projects = [],
+}: {
+  projects?: readonly SidebarTimerProject[]
+}) {
   const [timer, setTimer] = useState<TimerView>(null)
   const [loaded, setLoaded] = useState(false)
   const [projectId, setProjectId] = useState('')
@@ -44,7 +48,9 @@ export function SidebarTimer({ projects = [] }: { projects?: readonly SidebarTim
 
   async function start() {
     if (!effectiveProjectId) return
-    const result = await timeClient.startTimer({ projectId: effectiveProjectId })
+    const result = await timeClient.startTimer({
+      projectId: effectiveProjectId,
+    })
     if (!result.error && result.data) {
       setTimer({
         startedAt: result.data.started.startedAt ?? Date.now() / 1000,
@@ -69,7 +75,7 @@ export function SidebarTimer({ projects = [] }: { projects?: readonly SidebarTim
     <div data-sidebar-timer className="space-y-2">
       {timer === null && projects.length > 1 ? (
         <label className="flex items-center gap-2 px-3 text-xs">
-          <span className="text-muted-foreground">Project</span>
+          <span className="text-fg-muted">Project</span>
           <select
             aria-label="Timer project"
             value={effectiveProjectId}
@@ -86,7 +92,11 @@ export function SidebarTimer({ projects = [] }: { projects?: readonly SidebarTim
       ) : null}
       <TimerControl
         variant="sidebar"
-        timer={timer ? { startedAt: timer.startedAt, contextLabel: timer.contextLabel } : null}
+        timer={
+          timer
+            ? { startedAt: timer.startedAt, contextLabel: timer.contextLabel }
+            : null
+        }
         onStart={start}
         onStop={stop}
         onDiscard={discard}

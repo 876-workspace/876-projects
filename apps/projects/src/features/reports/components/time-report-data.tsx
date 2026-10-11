@@ -1,8 +1,7 @@
-import { TimeReportTable } from '@876/projects-ui/reports/time-report-table'
-import { AppError } from '@876/ui/app-error'
-
 import type { ReportPeriod, ReportGroup } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { TimeReportTable } from './time-report-table'
 
 export async function TimeReportData({
   orgId,
@@ -21,15 +20,11 @@ export async function TimeReportData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The time report could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/report-unavailable',
-            message: 'The time report could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The time report could not be loaded.'
         }
-        variant="banner"
       />
     )
 

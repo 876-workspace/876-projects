@@ -1,19 +1,19 @@
-import { CsvExportLink } from '@876/projects-ui/reports/csv-export-link'
-import { ReportPeriodNav } from '@876/projects-ui/reports/report-period-nav'
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { BudgetVarianceData } from '@/features/reports/components/budget-variance-data'
+import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { ReportLinks } from '@/features/reports/components/report-links'
-import { BUDGET_VARIANCE_SKELETON_COLUMNS } from '@/features/reports/components/report-skeleton-columns'
+import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { csvExportHref } from '@/features/reports/report-query'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata: Metadata = { title: 'Budget variance' }
 
@@ -29,29 +29,31 @@ export default async function BudgetVarianceReportPage({
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar title="Budget variance" refresh />
-
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ReportPeriodNav
-            basePath="/reports/budget-variance"
-            from={period.from}
-            to={period.to}
-          />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="Budget variance"
+        description="Budgeted versus actual cost and hours in the selected period."
+        actions={
           <CsvExportLink
             href={csvExportHref('budget-variance', { period })}
             download="budget-variance-report.csv"
           />
-        </div>
+        }
+      />
+
+      <div className="flex flex-col gap-5">
+        <ReportPeriodNav
+          basePath="/reports/budget-variance"
+          from={period.from}
+          to={period.to}
+        />
         <ReportLinks current="budget-variance" period={period} />
 
         <Suspense
           fallback={
-            <DataTableSkeleton
-              columns={BUDGET_VARIANCE_SKELETON_COLUMNS}
-              rows={5}
-            />
+            <ProjectsCard padding={false}>
+              <ProjectsTableSkeleton rows={5} columns={6} />
+            </ProjectsCard>
           }
         >
           <BudgetVarianceData orgId={orgId} period={period} />

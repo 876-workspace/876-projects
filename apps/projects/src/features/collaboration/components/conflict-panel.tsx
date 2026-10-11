@@ -1,7 +1,8 @@
 'use client'
 
-import { Button } from '@876/ui/button'
 import { useState } from 'react'
+
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 import { RevisionDiff, type DiffableBody } from './revision-diff'
 
@@ -73,11 +74,11 @@ export function ConflictPanel({
   return (
     <div
       role="alert"
-      className="space-y-2 rounded-md border p-3 text-sm"
+      className="border-line bg-surface flex flex-col gap-2 rounded-[10px] border p-3 text-[12.5px]"
       data-slot="conflict-panel"
     >
-      <p className="font-medium">Someone else saved first.</p>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-fg font-medium">Someone else saved first.</p>
+      <p className="text-fg-muted text-[11.5px]">
         Your save was based on revision{' '}
         <span className="font-mono break-all">
           {expectedRevisionId ?? 'unknown'}
@@ -89,45 +90,45 @@ export function ConflictPanel({
         . Your edits are kept as a local draft.
       </p>
       {titleChanged(yoursTitle, server?.title) ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-fg-muted text-[11.5px]">
           Title differs: yours “{yoursTitle}” vs latest “{server?.title ?? ''}”.
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
+      <div className="flex flex-wrap gap-1.5">
+        <ProjectsButton
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={loading || !server}
           onClick={() => setComparing((value) => !value)}
           aria-expanded={comparing}
         >
           {comparing ? 'Hide comparison' : 'Compare'}
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={loading || !server || pending}
           onClick={onReload}
         >
           {loading ? 'Loading latest…' : 'Reload latest into the form'}
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="button"
           size="sm"
           disabled={loading || !server || pending}
           onClick={onMerge}
         >
           Keep mine and retry with the latest token
-        </Button>
+        </ProjectsButton>
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-fg-muted text-[11.5px]">
         Retrying saves your content over the latest revision. Reloading shows
         the latest content; your draft stays restorable from the banner.
       </p>
       {comparing && server ? (
-        <div className="border-t pt-2">
+        <div className="border-line border-t pt-2">
           <RevisionDiff before={server.body} after={yours} />
         </div>
       ) : null}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+
 import { RunDetailData } from '@/features/delivery/components/run-detail-data'
 import {
   requireAppAccess,
@@ -9,6 +9,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Delivery run' }
 
@@ -30,14 +32,24 @@ export default async function DeliveryRunPage({
     : '/issues'
   const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Issues'
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href={returnHref} label={returnLabel} className="mb-4" />
-      <ResourceToolbar title="Delivery run" refresh />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link href={returnHref} className="hover:text-fg">
+            {returnLabel}
+          </Link>
+        }
+        title="Delivery run"
+      />
       <Suspense
         fallback={
-          <div className="mt-4 grid gap-4" aria-label="Loading delivery run">
-            <div className="bg-muted h-10 animate-pulse rounded" />
-            <div className="bg-muted h-52 animate-pulse rounded" />
+          <div
+            className="grid gap-4"
+            aria-label="Loading delivery run"
+            aria-hidden="true"
+          >
+            <ProjectsSkeleton className="h-10" />
+            <ProjectsSkeleton className="h-52" />
           </div>
         }
       >

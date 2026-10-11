@@ -1,4 +1,5 @@
 import type { Issue, Project } from '@876/projects/contracts'
+import { isIssueStarted, isIssueTerminal } from '@876/projects/issue-state'
 import type { ReactNode } from 'react'
 import {
   DetailCardFact,
@@ -27,24 +28,6 @@ export type ProjectDetailProps = {
   mobileActions?: ReactNode
 }
 
-function isTerminal(issue: Issue): boolean {
-  const category = issue.state?.category
-  return (
-    category === 'completed' ||
-    category === 'canceled' ||
-    issue.status === 'done' ||
-    issue.status === 'canceled'
-  )
-}
-
-function isStarted(issue: Issue): boolean {
-  return (
-    issue.state?.category === 'started' ||
-    issue.status === 'in-progress' ||
-    issue.status === 'in-review'
-  )
-}
-
 export function ProjectDetail({
   project,
   issues = [],
@@ -57,12 +40,12 @@ export function ProjectDetail({
   const now = Math.floor(Date.now() / 1000)
   const completeSet = !issuesHasMore
   const total = issueTotal ?? issues.length
-  const open = issues.filter((issue) => !isTerminal(issue)).length
-  const completed = issues.filter((issue) => isTerminal(issue)).length
-  const inProgress = issues.filter((issue) => isStarted(issue)).length
+  const open = issues.filter((issue) => !isIssueTerminal(issue)).length
+  const completed = issues.filter((issue) => isIssueTerminal(issue)).length
+  const inProgress = issues.filter((issue) => isIssueStarted(issue)).length
   const overdue = issues.filter(
     (issue) =>
-      issue.dueDate !== null && issue.dueDate < now && !isTerminal(issue)
+      issue.dueDate !== null && issue.dueDate < now && !isIssueTerminal(issue)
   ).length
 
   return (

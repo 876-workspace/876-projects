@@ -1,14 +1,15 @@
+import Link from 'next/link'
 import type { LayoutEntity } from '@876/projects/contracts'
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { customModuleLayoutEntity } from '@/lib/custom-modules/module-access'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { CustomModuleDetailTabs } from './_components/custom-module-detail-tabs'
 
@@ -31,21 +32,17 @@ export default async function CustomModuleDetailPage({ params }: Props) {
   if (module.error?.code === 'projects/custom-module-not-found') notFound()
   if (module.error || !module.data) {
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href="/settings/custom-modules"
-          label="Custom modules"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/custom-modules" className="hover:text-fg">
+            Custom modules
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The custom module could not be loaded"
-          error={
-            module.error ?? {
-              code: 'projects/custom-module-unavailable',
-              message: 'The custom module could not be loaded.',
-            }
+          description={
+            module.error?.message ?? 'The custom module could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
@@ -64,30 +61,24 @@ export default async function CustomModuleDetailPage({ params }: Props) {
     })),
   ]
 
+  const loadError = fields.error ?? statuses.error
+
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/custom-modules"
-        label="Custom modules"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">{module.data.pluralName}</h1>
-      <p className="text-muted-foreground mb-6 font-mono text-xs">
-        {module.data.key} ·{' '}
-        {module.data.scope === 'org' ? 'Organization' : 'Project'} scope
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/custom-modules" className="hover:text-fg">
+          Custom modules
+        </Link>
       </p>
-      {(fields.error ?? statuses.error) ? (
-        <div className="mb-4">
-          <AppError
-            title="Some module settings could not be loaded"
-            error={
-              (fields.error ?? statuses.error) as NonNullable<
-                typeof fields.error
-              >
-            }
-            variant="banner"
-          />
-        </div>
+      <ProjectsPageHeader
+        title={module.data.pluralName}
+        description={`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
+      />
+      {loadError ? (
+        <ProjectsNotice
+          title="Some module settings could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <CustomModuleDetailTabs
         module={module.data}

@@ -1,17 +1,17 @@
-import { WebhookDeliveryTable } from '@876/projects-ui/platform/webhook-delivery-table'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table'
 import { WebhookDeliveryManager } from './_components/webhook-delivery-manager'
 
 export const metadata = { title: 'Webhook endpoint' }
@@ -32,21 +32,17 @@ export default async function WebhookEndpointPage({ params }: Props) {
   if (endpoint.error?.code === 'projects/webhook-endpoint-not-found') notFound()
   if (endpoint.error || !endpoint.data)
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href="/settings/webhooks"
-          label="Webhooks"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/webhooks" className="hover:text-fg">
+            Webhooks
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The endpoint could not be loaded"
-          error={
-            endpoint.error ?? {
-              code: 'projects/webhook-unavailable',
-              message: 'The endpoint could not be loaded.',
-            }
+          description={
+            endpoint.error?.message ?? 'The endpoint could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
@@ -54,41 +50,39 @@ export default async function WebhookEndpointPage({ params }: Props) {
   const rows = (deliveries.data?.data ?? []).map(toUiWebhookDelivery)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/webhooks"
-        label="Webhooks"
-        className="mb-4"
-      />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title font-mono text-base break-all">
-          {endpoint.data.url}
-        </h1>
-        <Link
-          href={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          Edit
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/webhooks" className="hover:text-fg">
+          Webhooks
         </Link>
-      </div>
-      <p className="text-muted-foreground mb-6 text-sm">
-        {endpoint.data.enabled ? 'Enabled' : 'Disabled'} ·{' '}
-        {endpoint.data.eventTypes.length === 1
-          ? '1 event'
-          : `${endpoint.data.eventTypes.length} events`}{' '}
-        · {endpoint.data.consecutiveFailures} consecutive failures
       </p>
-      <div className="flex max-w-3xl flex-col gap-6">
+      <ProjectsPageHeader
+        title={endpoint.data.url}
+        description={`${endpoint.data.enabled ? 'Enabled' : 'Disabled'} · ${
+          endpoint.data.eventTypes.length === 1
+            ? '1 event'
+            : `${endpoint.data.eventTypes.length} events`
+        } · ${endpoint.data.consecutiveFailures} consecutive failures`}
+        actions={
+          <ProjectsButton
+            variant="secondary"
+            size="sm"
+            href={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`}
+          >
+            Edit
+          </ProjectsButton>
+        }
+      />
+      <div className="flex min-w-0 flex-col gap-6">
         <section aria-label="Deliveries" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Deliveries</h2>
+          <h2 className="text-fg text-[15px] font-medium">Deliveries</h2>
           {deliveries.error ? (
-            <AppError
+            <ProjectsNotice
               title="Deliveries could not be loaded"
-              error={deliveries.error}
-              variant="banner"
+              description={deliveries.error.message}
             />
           ) : (
-            <WebhookDeliveryTable deliveries={rows} />
+            <ProjectsWebhookDeliveryTable deliveries={rows} />
           )}
         </section>
         <WebhookDeliveryManager deliveries={rows} />

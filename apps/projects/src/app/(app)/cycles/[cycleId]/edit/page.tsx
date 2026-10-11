@@ -1,13 +1,13 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { EditCycleData } from '@/features/projects/components/edit-cycle-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ cycleId: string }> }
 
@@ -19,16 +19,9 @@ export default async function EditCyclePage({ params }: Props) {
   const { cycleId } = await params
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/cycles/${encodeURIComponent(cycleId)}`}
-        label="Cycle"
-        className="mb-4"
-      />
-      <ResourceToolbar title="Edit cycle" />
-      <Suspense
-        fallback={<div className="876-card h-96 max-w-3xl animate-pulse" />}
-      >
+    <div className="projects-page">
+      <ProjectsPageHeader eyebrow="Cycles" title="Edit cycle" />
+      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <EditCycleData orgId={orgId} cycleId={cycleId} />
       </Suspense>
     </div>

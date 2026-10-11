@@ -1,9 +1,9 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 
 import { NewLabelForm } from '@/features/projects/components/new-label-form'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata: Metadata = { title: 'New label' }
 
@@ -11,9 +11,13 @@ export default async function NewLabelPage() {
   await requireAppAccess({ module: 'issues', permission: 'labels.create' })
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/labels" label="Labels" className="mb-4" />
-      <ResourceToolbar title="New label" />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/labels" className="hover:text-fg">
+          Labels
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New label" />
       <NewLabelForm />
     </div>
   )

@@ -1,6 +1,5 @@
-import { AppError } from '@876/ui/app-error'
-
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BillingForm } from './billing-form'
 
 export async function BillingData({
@@ -19,20 +18,18 @@ export async function BillingData({
     billingResult.error.code !== 'projects/project-billing-not-found'
   )
     return (
-      <AppError
+      <ProjectsNotice
         title="Billing settings could not be loaded"
-        error={billingResult.error}
-        variant="banner"
+        description={billingResult.error.message}
       />
     )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {billingResult.error ? (
-        <AppError
+        <ProjectsNotice
           title="No billing configuration was found"
-          error={billingResult.error}
-          variant="banner"
+          description={billingResult.error.message}
         />
       ) : null}
       <BillingForm projectId={decoded} billing={billingResult.data ?? null} />

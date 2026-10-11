@@ -1,7 +1,6 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapActivityItem } from '../mappers'
 import { ActivityFeed } from './activity-feed'
@@ -27,15 +26,11 @@ export async function ProjectActivityData({
   ])
   if (activityResult.error || !activityResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Activity could not be loaded"
-        error={
-          activityResult.error ?? {
-            code: 'projects/activity-unavailable',
-            message: 'Activity could not be loaded.',
-          }
+        description={
+          activityResult.error?.message ?? 'Activity could not be loaded.'
         }
-        variant="banner"
       />
     )
 

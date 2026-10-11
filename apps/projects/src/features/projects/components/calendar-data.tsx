@@ -1,8 +1,4 @@
 import type { CalendarEntry, Project } from '@876/projects/contracts'
-import { AppError } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { NativeSelect } from '@876/ui/native-select'
-import { Skeleton } from '@876/ui/skeleton'
 import Link from 'next/link'
 
 import {
@@ -23,6 +19,11 @@ import {
 } from '@/features/projects/calendar-range'
 import type { CalendarView, ResolvedCalendarWindow } from '@/types/calendar'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 const WEEK_LENGTH = 7
 
@@ -48,7 +49,7 @@ export function CalendarLegend() {
       {CALENDAR_LEGEND.map((kind) => (
         <li
           key={kind}
-          className="text-muted-foreground flex items-center gap-1.5 text-xs"
+          className="text-fg-muted flex items-center gap-1.5 text-[11.5px]"
         >
           <span
             aria-hidden="true"
@@ -64,11 +65,13 @@ export function CalendarLegend() {
 /** Neutral filler: the toolbar, view switch and label above it stay put. */
 export function CalendarGridSkeleton() {
   return (
-    <div className="876-card grid grid-cols-7 gap-2 p-4">
-      {Array.from({ length: 35 }, (_, index) => (
-        <Skeleton key={index} className="h-16 rounded-md" />
-      ))}
-    </div>
+    <ProjectsCard padding={false}>
+      <div className="grid grid-cols-7 gap-2 p-4">
+        {Array.from({ length: 35 }, (_, index) => (
+          <ProjectsSkeleton key={index} className="h-16" />
+        ))}
+      </div>
+    </ProjectsCard>
   )
 }
 
@@ -95,7 +98,7 @@ function EntryLink({
       ) : null}
       {entry.title}
       {showProject && projectNames?.get(entry.projectId) ? (
-        <span className="text-muted-foreground ml-1">
+        <span className="text-fg-muted ml-1">
           · {projectNames.get(entry.projectId)}
         </span>
       ) : null}
@@ -117,8 +120,8 @@ function DayGrid({
   const byDay = calendarEntriesByDay(entries, days)
 
   return (
-    <div className="876-card overflow-hidden">
-      <div className="text-muted-foreground grid grid-cols-7 border-b text-xs font-medium">
+    <ProjectsCard padding={false}>
+      <div className="text-fg-muted border-line grid grid-cols-7 border-b text-[11px] font-medium">
         {CALENDAR_WEEKDAY_LABELS.map((label) => (
           <div key={label} className="px-3 py-2">
             {label}
@@ -128,18 +131,18 @@ function DayGrid({
       {weeksOf(days).map((week) => (
         <div
           key={week[0]}
-          className="border-b last:border-b-0 md:grid md:grid-cols-7"
+          className="border-line border-b last:border-b-0 md:grid md:grid-cols-7"
         >
           {week.map((day) => (
             <div
               key={day}
-              className={`border-b p-2 md:border-r md:border-b-0 md:last:border-r-0 ${weekHeight}`}
+              className={`border-line border-b p-2 md:border-r md:border-b-0 md:last:border-r-0 ${weekHeight}`}
             >
               <p
-                className={`text-xs font-medium ${
+                className={`text-[11.5px] font-medium ${
                   calendarDayIsToday(day, today)
-                    ? 'bg-info text-info-foreground inline-flex size-5 items-center justify-center rounded-full'
-                    : 'text-muted-foreground'
+                    ? 'bg-primary text-primary-fg inline-flex size-5 items-center justify-center rounded-full tabular-nums'
+                    : 'text-fg-muted'
                 }`}
               >
                 {calendarDayNumber(day)}
@@ -155,7 +158,7 @@ function DayGrid({
           ))}
         </div>
       ))}
-    </div>
+    </ProjectsCard>
   )
 }
 
@@ -172,13 +175,23 @@ function CalendarListView({
   const populated = days.filter((day) => (byDay.get(day) ?? []).length > 0)
 
   if (populated.length === 0)
-    return <p className="text-muted-foreground text-sm">Nothing scheduled.</p>
+    return <p className="text-fg-muted text-[12.5px]">Nothing scheduled.</p>
 
   return (
-    <div className="space-y-4">
-      {populated.map((day) => (
-        <section key={day} className="876-card space-y-2 p-4 sm:p-5">
-          <h3 className="text-sm font-semibold">{calendarDayLabel(day)}</h3>
+    <div className="flex min-w-0 flex-col gap-5">
+      {populated.map((day, index) => (
+        <section
+          key={day}
+          aria-label={calendarDayLabel(day)}
+          className={
+            index === populated.length - 1
+              ? 'min-w-0'
+              : 'border-line min-w-0 border-b pb-5'
+          }
+        >
+          <h3 className="text-fg mb-2 text-[13px] font-medium">
+            {calendarDayLabel(day)}
+          </h3>
           <ul className="space-y-1">
             {(byDay.get(day) ?? []).map((entry) => (
               <li key={`${entry.kind}:${entry.id}`}>
@@ -235,10 +248,9 @@ export async function CalendarData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some calendar entries could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
 
@@ -246,11 +258,11 @@ export async function CalendarData({
         <input type="hidden" name="view" value={view} />
         <input type="hidden" name="from" value={String(window.anchor)} />
         <input type="hidden" name="to" value={String(window.to)} />
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground block text-xs font-medium">
+        <label className="space-y-1">
+          <span className="text-fg-muted block text-[11.5px] font-medium">
             Project
           </span>
-          <NativeSelect
+          <ProjectsNativeSelect
             name="project"
             defaultValue={project ?? ''}
             className="min-w-44"
@@ -261,11 +273,11 @@ export async function CalendarData({
                 {entry.name}
               </option>
             ))}
-          </NativeSelect>
+          </ProjectsNativeSelect>
         </label>
-        <Button type="submit" variant="outline" size="sm">
+        <ProjectsButton type="submit" variant="secondary">
           Apply
-        </Button>
+        </ProjectsButton>
         {project ? (
           <Link
             href={calendarHref({
@@ -273,7 +285,7 @@ export async function CalendarData({
               from: window.anchor,
               to: window.to,
             })}
-            className="text-muted-foreground text-sm hover:underline"
+            className="text-fg-muted focus-visible:outline-info rounded-sm pb-2 text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Clear
           </Link>

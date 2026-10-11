@@ -1,13 +1,14 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { CloneProjectData } from '@/features/templates/components/clone-project-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Clone project' }
 
@@ -19,16 +20,17 @@ export default async function CloneProjectPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}`}
-        label="Project"
-        className="mb-4"
-      />
-      <ResourceToolbar title="Clone project" />
-      <Suspense
-        fallback={<div className="876-card h-96 max-w-3xl animate-pulse" />}
-      >
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link
+          href={`/projects/${encodeURIComponent(projectId)}`}
+          className="hover:text-fg"
+        >
+          Project
+        </Link>
+      </p>
+      <ProjectsPageHeader title="Clone project" />
+      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <CloneProjectData
           orgId={orgId}
           projectId={decodeURIComponent(projectId)}

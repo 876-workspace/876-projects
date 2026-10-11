@@ -1,4 +1,3 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -13,6 +12,8 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export const metadata: Metadata = { title: 'My Work' }
 
@@ -22,30 +23,38 @@ export default async function MyWorkPage() {
   const myWork = loadMyWork(orgId, userId)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar title="My Work" refresh />
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="876-card space-y-4 p-5 sm:p-6">
-          <h2 className="text-base font-semibold">Assigned work items</h2>
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="My Work"
+        description="Everything assigned to you, due soon, or waiting on a reminder."
+      />
+      <div className="mt-5 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="min-w-0">
+          <h2 className="text-fg border-line text-body mb-2 border-b pb-3 font-medium">
+            Assigned to me
+          </h2>
           <Suspense fallback={<MyWorkSectionSkeleton />}>
             <MyWorkIssues myWork={myWork} />
           </Suspense>
         </section>
-
-        <section className="876-card space-y-4 p-5 sm:p-6">
-          <h2 className="text-base font-semibold">Upcoming events</h2>
-          <Suspense fallback={<MyWorkSectionSkeleton />}>
-            <MyWorkEvents myWork={myWork} />
-          </Suspense>
-        </section>
-
-        <section className="876-card space-y-4 p-5 sm:p-6">
-          <h2 className="text-base font-semibold">Reminders due</h2>
-          <Suspense fallback={<MyWorkSectionSkeleton />}>
-            <MyWorkReminders myWork={myWork} />
-          </Suspense>
-        </section>
+        <div className="flex min-w-0 flex-col gap-5">
+          <ProjectsCard>
+            <h2 className="text-fg mb-2 text-[13.5px] font-medium">
+              Upcoming events
+            </h2>
+            <Suspense fallback={<MyWorkSectionSkeleton />}>
+              <MyWorkEvents myWork={myWork} />
+            </Suspense>
+          </ProjectsCard>
+          <ProjectsCard>
+            <h2 className="text-fg mb-2 text-[13.5px] font-medium">
+              Reminders
+            </h2>
+            <Suspense fallback={<MyWorkSectionSkeleton />}>
+              <MyWorkReminders myWork={myWork} />
+            </Suspense>
+          </ProjectsCard>
+        </div>
       </div>
     </div>
   )

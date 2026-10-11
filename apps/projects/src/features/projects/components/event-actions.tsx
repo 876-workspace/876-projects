@@ -1,17 +1,18 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
 
 export function EventActions({ eventId }: { eventId: string }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function remove() {
     if (pending) return
@@ -27,30 +28,28 @@ export function EventActions({ eventId }: { eventId: string }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The event was not deleted"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
-      <div className="flex gap-2">
-        <Link
+      <div className="flex gap-1.5">
+        <ProjectsButton
+          variant="secondary"
           href={`/calendar/events/${encodeURIComponent(eventId)}/edit`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           Edit
-        </Link>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="button"
-          variant="outline"
-          size="sm"
+          variant="secondary"
           onClick={remove}
           disabled={pending}
         >
           Delete
-        </Button>
+        </ProjectsButton>
       </div>
     </div>
   )

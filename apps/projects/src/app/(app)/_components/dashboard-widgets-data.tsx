@@ -1,6 +1,6 @@
-import { DashboardWidget } from '@876/projects-ui/custom-modules/dashboard-widget'
-
 import { callerRoleKeys, hasModuleAccess } from '@/lib/custom-modules/module-access'
+
+import { ProjectsDashboardWidget } from './dashboard-widget'
 import { toWidgetViews, widgetDataFor } from '@/lib/custom-modules/record-form-helpers'
 import { serviceWithRoleKeys } from '@/lib/custom-modules/service-with-roles'
 import { resolveAccessContext } from '@/lib/auth/access-context'
@@ -54,7 +54,7 @@ export async function DashboardWidgetsData() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {pairs.map(({ widget, data }) => (
-        <DashboardWidget key={widget.id} widget={widget} data={data} />
+        <ProjectsDashboardWidget key={widget.id} widget={widget} data={data} />
       ))}
     </div>
   )

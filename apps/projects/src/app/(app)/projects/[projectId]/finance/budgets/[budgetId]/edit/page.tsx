@@ -1,13 +1,14 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { EditBudgetData } from '@/features/finance/components/edit-budget-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Edit budget' }
 
@@ -19,16 +20,19 @@ export default async function EditBudgetPage({ params }: Props) {
   const { projectId, budgetId } = await params
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/finance`}
-        label="Finance"
-        className="mb-4"
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/finance`}
+            className="hover:text-fg"
+          >
+            Finance
+          </Link>
+        }
+        title="Edit budget"
       />
-      <ResourceToolbar title="Edit budget" />
-      <Suspense
-        fallback={<div className="876-card h-96 max-w-3xl animate-pulse" />}
-      >
+      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <EditBudgetData orgId={orgId} projectId={projectId} budgetId={budgetId} />
       </Suspense>
     </div>

@@ -1,10 +1,8 @@
-import type { AppErrorValue } from '@876/ui/app-error'
-
 import { remindersForTarget } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
 import { RemindersPanel } from './reminders-panel'
 import type { ReminderTarget } from '@/types/events'
-import { RailSection } from '@876/projects-ui/issue-rail'
+import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
 
 /**
  * The caller's reminders for one record.
@@ -28,11 +26,11 @@ export async function RemindersData({
   canEdit?: boolean
 }) {
   const result = await projects.reminders.list(orgId, userId)
-  const loadError: AppErrorValue | null = result.error
+  const loadError = result.error
   const reminders = remindersForTarget(result.data?.data ?? [], target)
 
   return (
-    <RailSection
+    <ProjectsRailSection
       title={title}
       summary={reminders.length ? `${reminders.length} set` : 'None'}
     >
@@ -43,6 +41,6 @@ export async function RemindersData({
         loadError={loadError}
         canEdit={canEdit}
       />
-    </RailSection>
+    </ProjectsRailSection>
   )
 }

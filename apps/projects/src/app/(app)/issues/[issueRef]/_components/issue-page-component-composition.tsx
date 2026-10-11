@@ -38,7 +38,7 @@ export function IssuePageComponentComposition({
 }) {
   return (
     <IssueSheetRoot>
-      <div className="mx-auto w-full max-w-[1280px] pb-36 sm:pb-8">
+      <div className="projects-page min-w-0">
         <Suspense fallback={<IssueDetailSkeleton section={section} />}>
           <IssueDetailData
             orgId={orgId}

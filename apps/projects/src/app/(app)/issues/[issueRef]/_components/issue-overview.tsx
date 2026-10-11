@@ -1,0 +1,162 @@
+import Link from 'next/link'
+import type { Issue } from '@876/projects/contracts'
+import { Markdown } from '@876/ui/markdown'
+import type { ReactNode } from 'react'
+
+/**
+ * Projects-native issue overview: container progress, description, and the
+ * acceptance-criteria slot. Document-first — dividers and whitespace, not
+ * cards inside cards.
+ */
+export function IssueOverview({
+  issue,
+  subIssues = [],
+  editHref,
+  acceptanceCriteria,
+}: {
+  issue: Issue
+  subIssues?: readonly Issue[]
+  editHref?: string
+  acceptanceCriteria?: ReactNode
+}) {
+  const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
+  const completed = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'completed'
+  ).length
+  const active = subIssues.filter(
+    (subIssue) => subIssue.state?.category === 'in-progress'
+  ).length
+  const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
+  const phaseGroups = Array.from(
+    subIssues.reduce((groups, subIssue) => {
+      const phase = subIssue.milestone?.name ?? 'No phase'
+      const group = groups.get(phase) ?? []
+      group.push(subIssue)
+      groups.set(phase, group)
+      return groups
+    }, new Map<string, Issue[]>())
+  )
+
+  return (
+    <div className="space-y-5">
+      {isContainer ? (
+        <section
+          aria-label="Container work summary"
+          className="border-line min-w-0 border-b pb-5"
+        >
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="text-fg text-[13.5px] font-medium">Progress</h2>
+            <p className="text-fg-muted text-xs tabular-nums">
+              {subIssues.length
+                ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
+                : 'No child work yet'}
+            </p>
+          </div>
+          {subIssues.length ? (
+            <div
+              role="progressbar"
+              aria-label="Child work completed"
+              aria-valuemin={0}
+              aria-valuemax={subIssues.length}
+              aria-valuenow={completed}
+              className="bg-surface-2 mt-2 h-1.5 overflow-hidden rounded-full"
+            >
+              <div
+                className="bg-good h-full rounded-full"
+                style={{ width: `${(completed / subIssues.length) * 100}%` }}
+              />
+            </div>
+          ) : null}
+          <ul className="text-fg-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px]">
+            <li className="text-good">{completed} done</li>
+            <li className="text-info">{active} active</li>
+            {blocked ? <li className="text-warn">{blocked} blocked</li> : null}
+          </ul>
+          {phaseGroups.length ? (
+            <div className="mt-4 space-y-1">
+              <h3 className="text-fg-muted text-[11px] font-medium">
+                Child work by phase
+              </h3>
+              {phaseGroups.map(([phase, items]) => (
+                <details
+                  key={phase}
+                  className="group border-line min-w-0 border-t py-2"
+                >
+                  <summary className="flex min-h-9 cursor-pointer items-center justify-between gap-3 text-[12.5px] [&::-webkit-details-marker]:hidden">
+                    <span className="text-fg min-w-0 font-medium break-words">
+                      {phase}
+                    </span>
+                    <span className="text-fg-muted shrink-0 text-[11.5px] tabular-nums">
+                      {
+                        items.filter(
+                          (item) => item.state?.category === 'completed'
+                        ).length
+                      }{' '}
+                      / {items.length}
+                    </span>
+                  </summary>
+                  <ul className="divide-line divide-y">
+                    {items.map((item) => (
+                      <li key={item.id} className="min-w-0 py-2">
+                        <Link
+                          href={`/issues/${encodeURIComponent(item.identifier)}`}
+                          title={`${item.identifier} — ${item.title}`}
+                          className="focus-visible:outline-info flex min-h-9 min-w-0 items-center gap-2 rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor:
+                                item.state?.color ??
+                                'var(--projects-fg-subtle)',
+                            }}
+                          />
+                          <span className="shrink-0 font-mono text-[11.5px]">
+                            {item.identifier}
+                          </span>
+                          <span className="line-clamp-2 min-w-0 flex-1 break-words">
+                            {item.title}
+                          </span>
+                          <span className="text-fg-muted shrink-0 text-[11.5px]">
+                            {item.state?.name ?? item.status}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      <details open className="group border-line min-w-0 border-b pb-5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <h2 className="text-fg text-[13.5px] font-medium">Description</h2>
+          <span className="text-fg-muted text-xs group-open:hidden">
+            Expand
+          </span>
+          <span className="text-fg-muted hidden text-xs group-open:inline">
+            Collapse
+          </span>
+        </summary>
+        <div className="mt-3 max-w-[78ch] text-[13px] leading-6 break-words">
+          {issue.description ? (
+            <Markdown content={issue.description} />
+          ) : (
+            <p className="text-fg-muted my-0">
+              No description yet.{' '}
+              {editHref ? (
+                <Link href={editHref} className="hover:underline">
+                  Edit
+                </Link>
+              ) : null}
+            </p>
+          )}
+        </div>
+      </details>
+      {acceptanceCriteria}
+    </div>
+  )
+}

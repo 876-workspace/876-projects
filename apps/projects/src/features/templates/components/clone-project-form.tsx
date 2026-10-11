@@ -1,16 +1,17 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { templatesClient } from '@/lib/client/templates'
 import { parseDateInput } from '@/lib/date-input'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-const START_ERROR: AppErrorValue = {
+const START_ERROR: ClientAppError = {
   code: 'projects/project-clone-invalid-start',
   message: 'Enter a valid date for the new project to start from.',
 }
@@ -25,7 +26,7 @@ export function CloneProjectForm({
   const [key, setKey] = useState(project.key)
   const [start, setStart] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -63,69 +64,71 @@ export function CloneProjectForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label="Clone project"
     >
       {error ? (
-        <AppError title="The project could not be cloned" error={error} />
+        <ProjectsNotice
+          title="The project could not be cloned"
+          description={error.message}
+        />
       ) : null}
 
-      <div className="876-card space-y-2 p-4 text-sm">
-        <p className="font-medium">Clone contents</p>
-        <p className="text-muted-foreground">
+      <div className="flex flex-col gap-1 text-[12.5px]">
+        <p className="text-fg font-medium">Clone contents</p>
+        <p className="text-fg-muted">
           Phases, task lists, work items, dependencies, and budget defaults are
           copied. Members, time entries, and comments are not copied. Leave the
           start date empty to keep the original schedule.
         </p>
       </div>
 
-      <FormRow label="Name" htmlFor="project-clone-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="project-clone-name" required>
+        <ProjectsInput
           id="project-clone-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Key" htmlFor="project-clone-key" required>
-        <Input
+      <ProjectsFormRow label="Key" htmlFor="project-clone-key" required>
+        <ProjectsInput
           id="project-clone-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow
+      <ProjectsFormRow
         label="Start date"
         htmlFor="project-clone-start"
         hint="Empty keeps the original dates."
       >
-        <Input
+        <ProjectsInput
           id="project-clone-start"
           type="date"
           value={start}
           onChange={(event) => setStart(event.target.value)}
           className="w-full sm:w-56"
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end gap-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={!name.trim() || !key.trim() || pending}
         >
           {pending ? 'Cloning…' : 'Clone'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

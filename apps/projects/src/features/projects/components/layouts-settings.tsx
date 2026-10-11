@@ -1,13 +1,13 @@
 'use client'
 
 import type { Layout } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import Link from 'next/link'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { layoutsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const ENTITY_ORDER = ['project', 'phase', 'work-item'] as const
 
@@ -25,7 +25,7 @@ export function LayoutsSettings({
 }) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function makeDefault(id: string) {
     setPendingId(id)
@@ -62,19 +62,19 @@ export function LayoutsSettings({
   })
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {error ? (
-        <AppError title="Layouts not saved" error={error} variant="banner" />
+        <ProjectsNotice title="Layouts not saved" description={error.message} />
       ) : null}
 
       <div className="flex justify-end">
-        <Link href="/settings/layouts/new" className={buttonVariants({ variant: 'info', size: 'sm' })}>
+        <ProjectsButton size="sm" href="/settings/layouts/new">
           New layout
-        </Link>
+        </ProjectsButton>
       </div>
 
       {groupKeys.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           No layouts yet. Create one to control which fields forms show.
         </p>
       ) : null}
@@ -84,26 +84,26 @@ export function LayoutsSettings({
         const items = grouped.get(groupKey) ?? []
         return (
           <section key={groupKey} aria-label={entityTitle(entity ?? '')}>
-            <h2 className="mb-2 text-sm font-semibold">
+            <h2 className="text-fg mb-2 text-[13px] font-medium">
               {entityTitle(entity ?? '')}
               {typeId ? ` · ${typeNames[typeId] ?? typeId}` : null}
             </h2>
-            <div className="876-card divide-y overflow-hidden">
+            <div className="border-line divide-line divide-y border-y">
               {items.map((layout) => (
                 <div
                   key={layout.id}
-                  className="flex items-center justify-between gap-4 p-4"
+                  className="flex items-center justify-between gap-4 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="font-medium">
+                    <p className="text-fg text-[12.5px] font-medium">
                       {layout.name}
                       {layout.isDefault ? (
-                        <span className="text-muted-foreground ml-2 text-xs">
+                        <span className="text-fg-muted ml-2 text-[11.5px]">
                           Default
                         </span>
                       ) : null}
                     </p>
-                    <p className="text-muted-foreground mt-0.5 text-xs">
+                    <p className="text-fg-muted mt-0.5 text-[11.5px]">
                       {layout.sections.length} section
                       {layout.sections.length === 1 ? '' : 's'} · v
                       {layout.version}
@@ -111,34 +111,35 @@ export function LayoutsSettings({
                   </div>
                   <div className="flex shrink-0 gap-2">
                     {layout.id && !layout.isDefault ? (
-                      <Button
+                      <ProjectsButton
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         disabled={pendingId === layout.id}
                         onClick={() => makeDefault(layout.id as string)}
                       >
                         Make default
-                      </Button>
+                      </ProjectsButton>
                     ) : null}
                     {layout.id ? (
-                      <Link
+                      <ProjectsButton
+                        variant="secondary"
+                        size="sm"
                         href={`/settings/layouts/${encodeURIComponent(layout.id)}/edit`}
-                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
                       >
                         Edit
-                      </Link>
+                      </ProjectsButton>
                     ) : null}
                     {layout.id ? (
-                      <Button
+                      <ProjectsButton
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         disabled={pendingId === layout.id}
                         onClick={() => remove(layout.id as string)}
                       >
                         Remove
-                      </Button>
+                      </ProjectsButton>
                     ) : null}
                   </div>
                 </div>

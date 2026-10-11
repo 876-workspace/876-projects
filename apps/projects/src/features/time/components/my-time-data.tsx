@@ -1,5 +1,3 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient, timePeriodToDateRange } from '@/lib/clients/time'
@@ -29,57 +27,121 @@ function baseHref(period: TimePeriod): string {
   return `/time?from=${period.from}&to=${period.to}`
 }
 
-export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }: Props) {
+export async function MyTimeData({
+  orgId,
+  userId,
+  period,
+  entryParam,
+  canEdit,
+}: Props) {
   const time = await getTimeClient()
   const range = timePeriodToDateRange(period)
-  const [entriesResult, timesheetsResult, projectResult, issuesResult, members] =
-    await Promise.all([
-      time.entries.list(orgId, {
-        workerId: userId,
-        from: range.from,
-        to: range.to,
-        contextService: 'projects',
-      }),
-      time.timesheets.list(orgId, { workerId: userId }),
-      projects.projects.list(orgId, { limit: 100 }),
-      projects.issues.list(orgId, { limit: 100 }),
-      loadMemberLabels(orgId),
-    ])
+  const [
+    entriesResult,
+    timesheetsResult,
+    projectResult,
+    issuesResult,
+    members,
+  ] = await Promise.all([
+    time.entries.list(orgId, {
+      workerId: userId,
+      from: range.from,
+      to: range.to,
+      contextService: 'projects',
+    }),
+    time.timesheets.list(orgId, { workerId: userId }),
+    projects.projects.list(orgId, { limit: 100 }),
+    projects.issues.list(orgId, { limit: 100 }),
+    loadMemberLabels(orgId),
+  ])
 
   const loadError =
-    entriesResult.error ?? timesheetsResult.error ?? projectResult.error ?? issuesResult.error ?? members.error
+    entriesResult.error ??
+    timesheetsResult.error ??
+    projectResult.error ??
+    issuesResult.error ??
+    members.error
   const entries = entriesResult.data?.data ?? []
   const timesheets = newestTimesheetFirst(timesheetsResult.data?.data ?? [])
   const projectOptions = (projectResult.data?.data ?? []).map((project) => ({
     id: project.id,
     name: project.name,
   }))
-  const projectNames = new Map(projectOptions.map((project) => [project.id, project.name]))
+  const projectNames = new Map(
+    projectOptions.map((project) => [project.id, project.name])
+  )
   const issueTitles = new Map(
     (issuesResult.data?.data ?? []).map((issue) => [issue.id, issue.title])
   )
   const periodEntries = entriesInPeriod(entries, period)
   const entriesByTimesheet = toEntriesByTimesheet(entries, projectNames)
   const periodSheet = timesheetForPeriod(timesheets, period)
+  const totalMinutes = periodEntries.reduce(
+    (sum, entry) => sum + (entry.durationMinutes ?? 0),
+    0
+  )
+  const hasDurationData = periodEntries.some(
+    (entry) => entry.durationMinutes !== null
+  )
   const editingEntry =
     entryParam && entryParam !== 'new'
       ? (periodEntries.find((entry) => entry.id === entryParam) ?? null)
       : null
   const workerLabels: Record<string, string> = {}
-  for (const [id, label] of Object.entries(members.labels ?? {})) workerLabels[id] = label
+  for (const [id, label] of Object.entries(members.labels ?? {}))
+    workerLabels[id] = label
 
   return (
-    <div className="space-y-6">
+    <div className="flex min-w-0 flex-col gap-6">
       {loadError ? (
-        <AppError title="Some time data could not be loaded" error={loadError} variant="banner" />
+        <div
+          role="alert"
+          className="border-line flex items-start gap-2 border-y py-2 text-[12px]"
+        >
+          <span
+            aria-hidden="true"
+            className="bg-warn mt-1.5 size-1.5 shrink-0 rounded-full"
+          />
+          <p className="text-fg-muted min-w-0">
+            <span className="text-fg font-medium">
+              Some time data could not be loaded
+            </span>{' '}
+            {loadError.message}
+          </p>
+        </div>
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        The timer lives in the sidebar footer. Time here reads from the shared Time service.
-      </p>
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">Entries in this period</h2>
+      <dl className="border-line grid grid-cols-2 border-y sm:grid-cols-3">
+        <div className="py-3 pr-4">
+          <dt className="text-fg-muted text-small">Hours this period</dt>
+          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+            {hasDurationData
+              ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+              : '—'}
+          </dd>
+        </div>
+        <div className="border-line border-l py-3 pl-4 sm:px-5">
+          <dt className="text-fg-muted text-small">Entries</dt>
+          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+            {periodEntries.length}
+          </dd>
+        </div>
+        <div className="border-line col-span-2 border-t py-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5">
+          <dt className="text-fg-muted text-small">Timesheet</dt>
+          <dd className="text-fg text-body mt-1 font-medium capitalize">
+            {periodSheet?.status ?? 'No timesheet'}
+          </dd>
+        </div>
+      </dl>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-fg text-[13.5px] font-medium">
+          Entries in this period
+        </h2>
         <TimeEntriesPanel
-          rows={toTimeEntryRows(periodEntries, { projectNames, issueTitles }, workerLabels)}
+          rows={toTimeEntryRows(
+            periodEntries,
+            { projectNames, issueTitles },
+            workerLabels
+          )}
           projects={projectOptions}
           baseHref={baseHref(period)}
           defaultDate={todayEntryDate()}
@@ -89,13 +151,15 @@ export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }:
           emptyTitle="No time logged in this period."
         />
       </section>
-      <section className="space-y-4">
+      <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Timesheets</h2>
-          {canEdit && !periodSheet ? <TimesheetCreateButton period={period} /> : null}
+          <h2 className="text-fg text-[13.5px] font-medium">Timesheets</h2>
+          {canEdit && !periodSheet ? (
+            <TimesheetCreateButton period={period} />
+          ) : null}
         </div>
         {timesheets.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No timesheets yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No timesheets yet.</p>
         ) : (
           timesheets.map((timesheet) => (
             <TimesheetCard
@@ -105,7 +169,11 @@ export async function MyTimeData({ orgId, userId, period, entryParam, canEdit }:
               isOwner={canEdit && timesheet.workerId === userId}
               canApprove={false}
               submittedBy={members.labels[timesheet.workerId] ?? null}
-              decidedBy={timesheet.decidedBy ? (members.labels[timesheet.decidedBy] ?? null) : null}
+              decidedBy={
+                timesheet.decidedBy
+                  ? (members.labels[timesheet.decidedBy] ?? null)
+                  : null
+              }
             />
           ))
         )}

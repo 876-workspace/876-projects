@@ -1,10 +1,9 @@
-import { CsvExportLink } from '@876/projects-ui/reports/csv-export-link'
-import { ReportPeriodNav } from '@876/projects-ui/reports/report-period-nav'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { ReportLinks } from '@/features/reports/components/report-links'
+import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { WorkReportData } from '@/features/reports/components/work-report-data'
 import { csvExportHref } from '@/features/reports/report-query'
 import {
@@ -12,6 +11,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 export const metadata: Metadata = { title: 'Work report' }
 
@@ -25,24 +27,33 @@ export default async function WorkReportPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar title="Work report" refresh />
-
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ReportPeriodNav
-            basePath="/reports/work"
-            from={period.from}
-            to={period.to}
-          />
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="Work report"
+        description="Completed and overdue work in the selected period."
+        actions={
           <CsvExportLink
             href={csvExportHref('work', { period })}
             download="work-report.csv"
           />
-        </div>
+        }
+      />
+
+      <div className="flex flex-col gap-5">
+        <ReportPeriodNav
+          basePath="/reports/work"
+          from={period.from}
+          to={period.to}
+        />
         <ReportLinks current="work" period={period} />
 
-        <Suspense fallback={<div className="876-card h-64 animate-pulse" />}>
+        <Suspense
+          fallback={
+            <ProjectsCard padding={false}>
+              <ProjectsTableSkeleton rows={4} columns={3} />
+            </ProjectsCard>
+          }
+        >
           <WorkReportData orgId={orgId} period={period} />
         </Suspense>
       </div>

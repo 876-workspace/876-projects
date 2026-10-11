@@ -1,12 +1,15 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { Badge } from '@876/ui/badge'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { stateDotClass } from '@876/projects-ui/issue-rail'
 import { issuesClient } from '@/lib/client'
 import type { WorkItemOption } from '@/types/issues'
+import {
+  StatusDot,
+  toneForStateCategory,
+} from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type SearchStatus = 'idle' | 'searching' | 'loading-more' | 'ready' | 'failed'
 type SearchState = {
@@ -218,11 +221,11 @@ export function WorkItemCombobox({
       {label ? <label htmlFor={inputId}>{label}</label> : null}
       {selectedItem ? (
         <div className="flex items-center gap-2">
-          <p className="bg-background min-w-0 flex-1 truncate rounded border p-2">
+          <p className="border-line bg-surface text-fg min-w-0 flex-1 truncate rounded-[9px] border p-2 text-xs">
             {selectedItem.identifier} · {selectedItem.title}
           </p>
           {onClear ? (
-            <Button
+            <ProjectsButton
               type="button"
               variant="ghost"
               size="sm"
@@ -232,11 +235,11 @@ export function WorkItemCombobox({
               }}
             >
               Change
-            </Button>
+            </ProjectsButton>
           ) : null}
         </div>
       ) : (
-        <Input
+        <ProjectsInput
           ref={inputRef}
           id={inputId}
           autoFocus={autoFocus}
@@ -259,36 +262,32 @@ export function WorkItemCombobox({
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className="h-8 min-w-0 text-xs"
+          className="min-w-0"
         />
       )}
       {expanded ? (
-        <div className="bg-popover absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-md border shadow-md">
+        <div className="border-line bg-surface shadow-pop absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-[14px] border">
           <div
             id={listId}
             role="listbox"
             aria-label="Matching work items"
-            className="876-scroll max-h-52 overflow-y-auto p-1"
+            className="max-h-52 overflow-y-auto p-1"
           >
             {trimmed.length < 2 ? (
-              <p className="text-muted-foreground px-2 py-2 text-xs">
+              <p className="text-fg-muted px-2 py-2 text-xs">
                 Type at least two characters to search.
               </p>
             ) : null}
             {currentSearch.status === 'searching' ? (
               <div
-                className="text-muted-foreground flex h-9 items-center gap-2 px-2 text-xs"
+                className="text-fg-muted flex h-9 items-center gap-2 px-2 text-xs"
                 aria-live="polite"
               >
-                <span className="bg-muted h-3 w-3 animate-pulse rounded-full" />{' '}
-                Searching…
+                <ProjectsSkeleton className="size-3 rounded-full" /> Searching…
               </div>
             ) : null}
             {currentSearch.status === 'loading-more' ? (
-              <p
-                className="text-muted-foreground px-2 py-2 text-xs"
-                aria-live="polite"
-              >
+              <p className="text-fg-muted px-2 py-2 text-xs" aria-live="polite">
                 Loading more…
               </p>
             ) : null}
@@ -297,21 +296,21 @@ export function WorkItemCombobox({
                 className="flex items-center justify-between gap-2 px-2 py-2 text-xs"
                 role="status"
               >
-                <span className="text-destructive">
+                <span className="text-bad">
                   Couldn&apos;t search. Try again.
                 </span>
-                <Button
+                <ProjectsButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setRetry((value) => value + 1)}
                 >
                   Retry
-                </Button>
+                </ProjectsButton>
               </div>
             ) : null}
             {currentSearch.status === 'ready' && options.length === 0 ? (
-              <p className="text-muted-foreground px-2 py-2 text-xs">
+              <p className="text-fg-muted px-2 py-2 text-xs">
                 No matching work items.
               </p>
             ) : null}
@@ -324,28 +323,24 @@ export function WorkItemCombobox({
                 aria-selected={index === activeOptionIndex}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(item)}
-                className={`flex min-h-9 w-full min-w-0 items-center gap-2 rounded px-2 text-left text-xs ${index === activeOptionIndex ? 'bg-muted' : 'hover:bg-muted/60'}`}
+                className={`focus-visible:outline-info flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-1 ${index === activeOptionIndex ? 'bg-surface-2' : 'hover:bg-fg/[0.04]'}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full ${stateDotClass(item.stateCategory ?? 'todo')}`}
-                />
-                <span className="font-mono">{item.identifier}</span>
-                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                <StatusDot tone={toneForStateCategory(item.stateCategory)} />
+                <span className="text-fg font-mono">{item.identifier}</span>
+                <span className="text-fg min-w-0 flex-1 truncate">
+                  {item.title}
+                </span>
                 {allProjects && item.projectKey ? (
-                  <Badge
-                    variant="outline"
-                    className="px-1 py-0 text-[0.625rem]"
-                  >
+                  <span className="text-fg-muted text-[10.5px]">
                     {item.projectKey}
-                  </Badge>
+                  </span>
                 ) : null}
               </button>
             ))}
             {currentSearch.status === 'ready' &&
             currentSearch.hasMore &&
             currentSearch.nextCursor ? (
-              <Button
+              <ProjectsButton
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -359,11 +354,11 @@ export function WorkItemCombobox({
                 }}
               >
                 Load more results
-              </Button>
+              </ProjectsButton>
             ) : null}
           </div>
           {allowAllProjects ? (
-            <label className="text-muted-foreground flex items-center gap-2 border-t px-2 py-1.5 text-xs">
+            <label className="border-line text-fg-muted flex items-center gap-2 border-t px-2 py-1.5 text-xs">
               <input
                 type="checkbox"
                 checked={allProjects}

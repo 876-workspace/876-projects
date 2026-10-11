@@ -1,5 +1,5 @@
 import { fallbackInitials } from '@876/projects/delivery-catalog'
-import { cn } from '@876/ui/lib/utils'
+import { cn } from '@876/core/utils'
 import Image from 'next/image'
 
 /** Icon files actually bundled under `public/`; any other key renders initials. */
@@ -68,7 +68,7 @@ export function AiMark({
     <span
       aria-hidden
       className={cn(
-        'bg-muted text-muted-foreground inline-flex size-4 shrink-0 items-center justify-center rounded text-[0.5rem] font-semibold',
+        'bg-surface-2 text-fg-muted inline-flex size-4 shrink-0 items-center justify-center rounded text-[0.5rem] font-semibold',
         className
       )}
     >

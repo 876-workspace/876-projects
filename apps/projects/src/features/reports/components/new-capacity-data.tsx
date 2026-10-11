@@ -1,6 +1,5 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toMemberOptions } from '../capacity-members'
 import { CapacityForm } from './capacity-form'
@@ -9,12 +8,11 @@ export async function NewCapacityData({ orgId }: { orgId: string }) {
   const members = await loadMemberLabels(orgId)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {members.error ? (
-        <AppError
+        <ProjectsNotice
           title="The member list could not be loaded"
-          error={members.error}
-          variant="banner"
+          description={members.error.message}
         />
       ) : null}
       <CapacityForm mode="create" members={toMemberOptions(members.labels)} />

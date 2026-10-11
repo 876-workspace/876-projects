@@ -1,11 +1,10 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { ListDetailShell, useListDetailRoute } from '@876/ui/list-detail-shell'
-import { Page } from '@876/ui/page'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { StatusFilterHeading } from '@876/ui/status-filter-heading'
+import { useParams, useSearchParams } from 'next/navigation'
+
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 
 import { USER_STATUS_OPTIONS, resolveUserStatus } from '../_lib/user-status'
 
@@ -16,31 +15,42 @@ export function UsersShell({
   list: ReactNode
   children: ReactNode
 }) {
-  const { open } = useListDetailRoute()
+  const params = useParams()
   const searchParams = useSearchParams()
   const status = resolveUserStatus(searchParams.get('status'))
+  const open =
+    typeof params?.membershipId === 'string' && params.membershipId !== ''
 
   return (
-    <Page className="h-full min-h-0">
-      <ListDetailShell
-        open={open}
-        toolbar={
-          <ResourceToolbar
-            title="Users"
-            titleFilter={
-              <StatusFilterHeading
-                label="Users"
-                value={status}
-                options={USER_STATUS_OPTIONS}
-                defaultValue="active"
-              />
-            }
-            refresh
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Users"
+        actions={
+          <ProjectsFilterSelect
+            ariaLabel="Filter by status"
+            paramKey="status"
+            defaultValue="active"
+            value={status}
+            options={USER_STATUS_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.label,
+              href: `/settings/users?status=${option.value}`,
+            }))}
           />
         }
-        list={list}
-        detail={children}
       />
-    </Page>
+      <div
+        className={
+          open
+            ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]'
+            : 'min-w-0'
+        }
+      >
+        <div className={open ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+          {list}
+        </div>
+        {open ? <div className="min-w-0">{children}</div> : null}
+      </div>
+    </div>
   )
 }

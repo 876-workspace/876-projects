@@ -1,15 +1,15 @@
 'use client'
 
 import type { BillingMethod, ProjectBilling } from '@876/projects'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { financeClient } from '@/lib/client/finance'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatMinorForInput,
   fractionDigitsForCurrency,
@@ -44,7 +44,9 @@ export function BillingForm({
     )
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -101,15 +103,18 @@ export function BillingForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="max-w-3xl space-y-5"
       aria-label="Edit billing"
     >
       {error ? (
-        <AppError title="Billing settings could not be saved" error={error} />
+        <ProjectsNotice
+          title="Billing settings could not be saved"
+          description={error.message}
+        />
       ) : null}
 
-      <FormRow label="Method" htmlFor="billing-method" required>
-        <NativeSelect
+      <ProjectsFormRow label="Method" htmlFor="billing-method" required>
+        <ProjectsNativeSelect
           id="billing-method"
           value={method}
           onChange={(event) => setMethod(event.target.value as BillingMethod)}
@@ -120,52 +125,52 @@ export function BillingForm({
               {value}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
-      <FormRow label="Currency" htmlFor="billing-currency" required>
-        <Input
+      <ProjectsFormRow label="Currency" htmlFor="billing-currency" required>
+        <ProjectsInput
           id="billing-currency"
           value={currency}
           onChange={(event) => setCurrency(event.target.value)}
           placeholder="USD"
           maxLength={3}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Billing customer" htmlFor="billing-customer">
-        <Input
+      <ProjectsFormRow label="Billing customer" htmlFor="billing-customer">
+        <ProjectsInput
           id="billing-customer"
           value={customerId}
           onChange={(event) => setCustomerId(event.target.value)}
           placeholder="Customer id"
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       {method === 'fixed-fee' ? (
-        <FormRow label="Fixed fee" htmlFor="billing-fixed-fee">
-          <Input
+        <ProjectsFormRow label="Fixed fee" htmlFor="billing-fixed-fee">
+          <ProjectsInput
             id="billing-fixed-fee"
             value={fixedFee}
             onChange={(event) => setFixedFee(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </FormRow>
+        </ProjectsFormRow>
       ) : null}
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

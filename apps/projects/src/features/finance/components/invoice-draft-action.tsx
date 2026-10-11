@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@876/ui/button'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 type Props = {
   projectId: string
@@ -31,28 +31,39 @@ export function InvoiceDraftAction({
   }
 
   return (
-    <div className="876-card space-y-3 p-5">
+    <section
+      aria-label="Invoice handoff"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Invoice handoff</h3>
-        <Button type="button" variant="info" disabled={!canInvoice} onClick={openInvoice}>
+        <h3 className="text-fg text-[13px] font-medium">Invoice handoff</h3>
+        <ProjectsButton
+          type="button"
+          disabled={!canInvoice}
+          onClick={openInvoice}
+        >
           Create invoice in Invoice
-        </Button>
+        </ProjectsButton>
       </div>
       {!canInvoice ? (
-        <p className="text-muted-foreground text-sm">
-          Invoicing needs a linked Billing project with a billable basis. Money lives in
-          Billing now — Projects no longer creates invoice drafts.
+        <p className="text-fg-muted mt-1 text-[12.5px]">
+          Invoicing needs a linked Billing project with a billable basis. Money
+          lives in Billing now — Projects no longer creates invoice drafts.
         </p>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          Drafts are created in Invoice/Books from approved Time. Hour budgets stay here.
+        <p className="text-fg-muted mt-1 text-[12.5px]">
+          Drafts are created in Invoice/Books from approved Time. Hour budgets
+          stay here.
         </p>
       )}
-      <div className="flex gap-2">
-        <a href={booksHref} className="text-info text-sm font-medium hover:underline">
+      <div className="mt-3 flex gap-4">
+        <a
+          href={booksHref}
+          className="text-info focus-visible:outline-info rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           Open in Books
         </a>
       </div>
-    </div>
+    </section>
   )
 }

@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react'
 import type { AgentTranscriptSearchResponse } from '@876/projects/contracts'
 
 import { deliveryClient } from '@/lib/client/delivery'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 export function TranscriptSearch({
   runId,
@@ -12,7 +14,9 @@ export function TranscriptSearch({
   runId: string
   transcriptId: string
 }) {
-  const [result, setResult] = useState<AgentTranscriptSearchResponse | null>(null)
+  const [result, setResult] = useState<AgentTranscriptSearchResponse | null>(
+    null
+  )
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -39,7 +43,7 @@ export function TranscriptSearch({
 
   return (
     <details className="w-full">
-      <summary className="cursor-pointer text-sm underline underline-offset-4">
+      <summary className="text-fg cursor-pointer text-[12.5px] underline underline-offset-4">
         Search transcript
       </summary>
       <form
@@ -49,30 +53,26 @@ export function TranscriptSearch({
         <label className="sr-only" htmlFor={`search-${transcriptId}`}>
           Search transcript
         </label>
-        <input
+        <ProjectsInput
           id={`search-${transcriptId}`}
           name="query"
           maxLength={200}
           required
-          className="min-w-48 rounded-md border bg-background px-3 py-2 text-sm"
           placeholder="Search messages"
+          className="min-w-48"
         />
-        <button
-          className="rounded-md border px-3 py-2 text-sm"
-          type="submit"
-          disabled={pending}
-        >
+        <ProjectsButton type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Searching…' : 'Search'}
-        </button>
+        </ProjectsButton>
       </form>
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-bad mt-2 text-[12.5px]">
           {error}
         </p>
       ) : null}
       {result ? (
         <div className="mt-3 space-y-2" aria-live="polite">
-          <p className="text-muted-foreground text-xs">
+          <p className="text-fg-muted text-[11.5px]">
             {result.results.length} matching messages (maximum 20)
           </p>
           {result.results.length ? (
@@ -80,23 +80,23 @@ export function TranscriptSearch({
               {result.results.map((item) => (
                 <li
                   key={item.messageIndex}
-                  className="rounded-md bg-muted/50 p-3 text-sm"
+                  className="bg-surface-2 rounded-md p-3 text-[12.5px]"
                 >
-                  <p className="text-muted-foreground mb-1 text-xs">
+                  <p className="text-fg-muted mb-1 text-[11.5px]">
                     Message {item.messageIndex}
                     {item.timestamp !== null
                       ? ` · ${new Date(item.timestamp * 1000).toLocaleString()}`
                       : ''}
                     {item.speaker ? ` · ${item.speaker}` : ''}
                   </p>
-                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans">
+                  <pre className="text-fg max-h-40 overflow-auto font-sans break-words whitespace-pre-wrap">
                     {item.excerpt}
                   </pre>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="text-muted-foreground text-sm">No matches.</p>
+            <p className="text-fg-muted text-[12.5px]">No matches.</p>
           )}
         </div>
       ) : null}

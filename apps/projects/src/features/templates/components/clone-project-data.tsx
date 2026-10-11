@@ -1,7 +1,7 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { CloneProjectForm } from './clone-project-form'
 
@@ -20,15 +20,11 @@ export async function CloneProjectData({
   if (result.error?.code === 'projects/project-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The project could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/project-unavailable',
-            message: 'The project could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The project could not be loaded.'
         }
-        variant="banner"
       />
     )
 

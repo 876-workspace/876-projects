@@ -1,13 +1,13 @@
-import { Skeleton } from '@876/ui/skeleton'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { EditEventData } from '@/features/projects/components/event-form-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Edit event' }
 
@@ -18,10 +18,9 @@ export default async function EditEventPage({ params }: Props) {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/calendar" label="Calendar" className="mb-4" />
-      <h1 className="876-page-title mb-5">Edit event</h1>
-      <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+    <div className="projects-page">
+      <ProjectsPageHeader eyebrow="Calendar" title="Edit event" />
+      <Suspense fallback={<ProjectsSkeleton className="h-96 w-full" />}>
         <EditEventDataFromParams orgId={orgId} params={params} />
       </Suspense>
     </div>

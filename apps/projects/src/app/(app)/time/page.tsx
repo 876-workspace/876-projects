@@ -1,24 +1,23 @@
 import { nowUnixSeconds } from '@876/core/timestamps'
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { MyTimeData } from '@/features/time/components/my-time-data'
-import { TimePeriodNav } from '@/features/time/components/time-period-nav'
-import { TIME_ENTRY_SKELETON_COLUMNS } from '@/features/time/components/time-entry-rows'
-import { timePeriodHref, withEntryParam } from '@/features/time/components/time-links'
-import {
-  defaultTimePeriod,
-  resolveTimePeriod,
-} from '@/features/time/components/time-period'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import {
+  defaultTimePeriod,
+  resolveTimePeriod,
+} from '@/features/time/components/time-period'
+import { MyTimeData } from '@/features/time/components/my-time-data'
+import { TimePeriodNav } from '@/features/time/components/time-period-nav'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
-export const metadata: Metadata = { title: 'Time' }
+export const metadata: Metadata = { title: 'My time' }
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string; entry?: string }>
@@ -30,27 +29,39 @@ export default async function TimePage({ searchParams }: Props) {
     permission: 'projects.view',
   })
   const { orgId, userId } = await requireProjectsContext()
-  const { from, to, entry } = await searchParams
+  const { entry, from, to } = await searchParams
   const now = nowUnixSeconds()
   const period = resolveTimePeriod({ from, to }, now)
-  const canEdit = canAccess(access, 'projects.edit')
+  const current = defaultTimePeriod(now)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
-        title="Time"
-        primaryLabel="Add"
-        primaryHref={withEntryParam(timePeriodHref(period), 'new')}
-        primaryVariant="info"
-        refresh
-        dropdownActions={
-          canEdit ? [{ label: 'Approvals', href: '/time/approvals' }] : []
+    <div className="projects-page">
+      <ProjectsPageHeader
+        title="My time"
+        description="Entries and timesheets for the selected week."
+        actions={
+          canAccess(access, 'projects.edit') ? (
+            <div className="flex items-center gap-2">
+              <ProjectsButton href="/time/approvals" variant="ghost">
+                Approvals
+              </ProjectsButton>
+              <ProjectsButton
+                href={`/time?from=${period.from}&to=${period.to}&entry=new`}
+              >
+                Add entry
+              </ProjectsButton>
+            </div>
+          ) : undefined
         }
       />
-      <TimePeriodNav period={period} current={defaultTimePeriod(now)} />
+      <div className="my-4">
+        <TimePeriodNav period={period} current={current} />
+      </div>
       <Suspense
         fallback={
-          <DataTableSkeleton columns={TIME_ENTRY_SKELETON_COLUMNS} rows={6} />
+          <div className="border-line border-y">
+            <ProjectsTableSkeleton rows={6} columns={6} />
+          </div>
         }
       >
         <MyTimeData
@@ -58,7 +69,7 @@ export default async function TimePage({ searchParams }: Props) {
           userId={userId}
           period={period}
           entryParam={entry}
-          canEdit={canEdit}
+          canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
     </div>

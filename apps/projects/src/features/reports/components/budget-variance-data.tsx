@@ -1,8 +1,7 @@
-import { BudgetVarianceTable } from '@876/projects-ui/reports/budget-variance-table'
-import { AppError } from '@876/ui/app-error'
-
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { BudgetVarianceTable } from './budget-variance-table'
 
 export async function BudgetVarianceData({
   orgId,
@@ -18,15 +17,12 @@ export async function BudgetVarianceData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The budget variance report could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/report-unavailable',
-            message: 'The budget variance report could not be loaded.',
-          }
+        description={
+          result.error?.message ??
+          'The budget variance report could not be loaded.'
         }
-        variant="banner"
       />
     )
 

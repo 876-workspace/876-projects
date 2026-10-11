@@ -11,7 +11,10 @@ describe('custom module navigation binding', () => {
       { key: 'risks', pluralName: 'Risks', icon: 'forms' },
       { key: 'decisions', pluralName: 'Decisions', icon: 'reports' },
     ])
-    expect(group.entries.map((entry) => entry.href)).toEqual(['/m/risks', '/m/decisions'])
+    expect(group.entries.map((entry) => entry.href)).toEqual([
+      '/m/risks',
+      '/m/decisions',
+    ])
   })
 
   it('keeps entries serializable for the server-resolved shell', () => {
@@ -25,14 +28,18 @@ describe('custom module navigation binding', () => {
     const group = resolveCustomModuleNavEntries([
       { key: 'risks', pluralName: 'Risks', icon: 'forms' },
     ])
-    expect(group.entries[0]?.requires).toMatchObject({ permission: 'projects.view' })
+    expect(group.entries[0]?.requires).toMatchObject({
+      permission: 'projects.view',
+    })
   })
 
   it('shows module entries to a projects viewer', () => {
     const resolved = resolveNavigation(
       [
         ...navConfig,
-        resolveCustomModuleNavEntries([{ key: 'risks', pluralName: 'Risks', icon: 'forms' }]),
+        resolveCustomModuleNavEntries([
+          { key: 'risks', pluralName: 'Risks', icon: 'forms' },
+        ]),
       ],
       {
         subject: { userId: 'user_1' },
@@ -42,16 +49,18 @@ describe('custom module navigation binding', () => {
         experiments: {},
       }
     )
-    expect(resolved.flatMap((group) => group.entries.map((entry) => entry.href))).toContain(
-      '/m/risks'
-    )
+    expect(
+      resolved.flatMap((group) => group.entries.map((entry) => entry.href))
+    ).toContain('/m/risks')
   })
 
   it('hides module entries without projects.view', () => {
     const resolved = resolveNavigation(
       [
         ...navConfig,
-        resolveCustomModuleNavEntries([{ key: 'risks', pluralName: 'Risks', icon: 'forms' }]),
+        resolveCustomModuleNavEntries([
+          { key: 'risks', pluralName: 'Risks', icon: 'forms' },
+        ]),
       ],
       {
         subject: { userId: 'user_1' },
@@ -61,9 +70,9 @@ describe('custom module navigation binding', () => {
         experiments: {},
       }
     )
-    expect(resolved.flatMap((group) => group.entries.map((entry) => entry.href))).not.toContain(
-      '/m/risks'
-    )
+    expect(
+      resolved.flatMap((group) => group.entries.map((entry) => entry.href))
+    ).not.toContain('/m/risks')
   })
 
   it('leaves the static registry href set untouched', () => {
@@ -71,7 +80,15 @@ describe('custom module navigation binding', () => {
       resolveNavigation(navConfig, {
         subject: { userId: 'user_1' },
         modules: ['projects', 'issues'],
-        permissions: ['dashboard.view', 'projects.view', 'projects.edit', 'issues.view', 'labels.view', 'members.view', 'settings.view'],
+        permissions: [
+          'dashboard.view',
+          'projects.view',
+          'projects.edit',
+          'issues.view',
+          'labels.view',
+          'members.view',
+          'settings.view',
+        ],
         features: [],
         experiments: {},
       }).flatMap((group) => group.entries.map((entry) => entry.href))

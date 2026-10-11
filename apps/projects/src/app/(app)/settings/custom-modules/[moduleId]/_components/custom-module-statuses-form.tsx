@@ -1,13 +1,15 @@
 'use client'
 
 import type { CustomModuleStatus } from '@876/projects/contracts'
-import { StatusEditor } from '@876/projects-ui/custom-modules/status-editor'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { customModuleStatusesClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsStatusEditor } from './status-editor'
 
 type StatusCategory = 'open' | 'in-progress' | 'done'
 
@@ -20,7 +22,7 @@ export function CustomModuleStatusesForm({
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [saved, setSaved] = useState(false)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -54,14 +56,19 @@ export function CustomModuleStatusesForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
+    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <AppError title="Statuses not saved" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Statuses not saved"
+          description={error.message}
+        />
       ) : null}
       {saved ? (
-        <p className="text-sm text-emerald-600">Statuses saved.</p>
+        <p role="status" className="text-good text-[12.5px] font-medium">
+          Statuses saved.
+        </p>
       ) : null}
-      <StatusEditor
+      <ProjectsStatusEditor
         initial={[...initial]
           .sort((a, b) => a.position - b.position)
           .map((status) => ({
@@ -71,9 +78,11 @@ export function CustomModuleStatusesForm({
             position: status.position,
           }))}
       />
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save statuses'}
-      </Button>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save statuses'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

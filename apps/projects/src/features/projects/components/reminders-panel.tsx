@@ -1,11 +1,6 @@
 'use client'
 
 import type { Reminder } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
 import { XIcon } from '@876/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
@@ -16,6 +11,11 @@ import {
   reminderTargetInput,
 } from '@/features/projects/reminder-timing'
 import { remindersClient } from '@/lib/client/reminders'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { ReminderTarget } from '@/types/events'
 
 const UNIT_MINUTES = { minutes: 1, hours: 60, days: 1_440 } as const
@@ -27,7 +27,7 @@ type Props = {
   reminders: readonly Reminder[]
   /** The date an offset counts back from, named for the reader. */
   base?: string
-  loadError?: AppErrorValue | null
+  loadError?: { code: string; message: string } | null
   canEdit?: boolean
 }
 
@@ -47,7 +47,9 @@ export function RemindersPanel({
   const [amount, setAmount] = useState('2')
   const [unit, setUnit] = useState<Unit>('hours')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
 
   async function addReminder() {
     if (pending) return
@@ -91,19 +93,18 @@ export function RemindersPanel({
   return (
     <div className="space-y-3">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The reminder was not saved"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {!error && loadError ? (
-        <p role="alert" className="text-destructive text-xs">
+        <p role="alert" className="text-bad text-xs">
           Couldn&apos;t load reminders.{' '}
           <button
             type="button"
             onClick={() => router.refresh()}
-            className="font-medium underline underline-offset-2"
+            className="cursor-pointer font-medium underline underline-offset-2"
           >
             Retry
           </button>
@@ -111,33 +112,34 @@ export function RemindersPanel({
       ) : null}
 
       {!loadError && reminders.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No reminders.</p>
+        <p className="text-fg-muted text-[12.5px]">No reminders.</p>
       ) : !loadError ? (
         <ul aria-label="Reminders" className="space-y-2">
           {reminders.map((reminder) => (
             <li
               key={reminder.id}
-              className="flex flex-wrap items-center justify-between gap-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
             >
               <span className="flex min-w-0 flex-col">
-                <span>{formatReminderTiming(reminder, base)}</span>
+                <span className="text-fg">
+                  {formatReminderTiming(reminder, base)}
+                </span>
                 {describeRecurrence(reminder.recurrence) ? (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-fg-muted text-xs">
                     {describeRecurrence(reminder.recurrence)}
                   </span>
                 ) : null}
               </span>
               {canEdit ? (
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon-sm"
                   aria-label={`Remove reminder: ${formatReminderTiming(reminder, base)}`}
-                  onClick={() => removeReminder(reminder.id)}
+                  onClick={() => void removeReminder(reminder.id)}
                   disabled={pending}
+                  className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex size-7 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                 >
-                  <XIcon aria-hidden="true" className="size-4" />
-                </Button>
+                  <XIcon aria-hidden="true" className="size-3.5" />
+                </button>
               ) : null}
             </li>
           ))}
@@ -145,14 +147,17 @@ export function RemindersPanel({
       ) : null}
 
       {canEdit ? (
-        <details className="border-border/60 border-t pt-3">
-          <summary className="text-info cursor-pointer py-1 text-sm font-medium hover:underline">
+        <details className="border-line border-t pt-3">
+          <summary className="text-fg-muted hover:text-fg cursor-pointer py-1 text-[12.5px] font-medium">
             ＋ Add reminder
           </summary>
           <div className="space-y-3 pt-3">
             <div className="grid grid-cols-2 gap-3">
-              <FormRow label="Before" htmlFor={`reminder-amount-${id}`}>
-                <Input
+              <div className="space-y-1.5">
+                <ProjectsFieldLabel htmlFor={`reminder-amount-${id}`}>
+                  Before
+                </ProjectsFieldLabel>
+                <ProjectsInput
                   id={`reminder-amount-${id}`}
                   type="number"
                   min={1}
@@ -160,9 +165,12 @@ export function RemindersPanel({
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </FormRow>
-              <FormRow label="Unit" htmlFor={`reminder-unit-${id}`}>
-                <NativeSelect
+              </div>
+              <div className="space-y-1.5">
+                <ProjectsFieldLabel htmlFor={`reminder-unit-${id}`}>
+                  Unit
+                </ProjectsFieldLabel>
+                <ProjectsNativeSelect
                   id={`reminder-unit-${id}`}
                   value={unit}
                   onChange={(event) => setUnit(event.target.value as Unit)}
@@ -171,18 +179,17 @@ export function RemindersPanel({
                   <option value="minutes">Minutes</option>
                   <option value="hours">Hours</option>
                   <option value="days">Days</option>
-                </NativeSelect>
-              </FormRow>
+                </ProjectsNativeSelect>
+              </div>
             </div>
-            <Button
+            <ProjectsButton
               type="button"
-              variant="info"
-              onClick={addReminder}
+              onClick={() => void addReminder()}
               disabled={pending}
               className="w-full"
             >
               Add reminder
-            </Button>
+            </ProjectsButton>
           </div>
         </details>
       ) : null}

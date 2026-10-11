@@ -18,9 +18,10 @@ const THEME_CSS = ['tokens.css', 'theme.css'] as const
 
 /**
  * Custom properties supplied at runtime by something outside these files:
- * --projects-hatch-c is set per element via the style prop on .hatch-fill.
+ * --projects-hatch-c is set per element via the style prop on .hatch-fill,
+ * and --font-geist-sans is set on <html> by the next/font loader.
  */
-const RUNTIME_SUPPLIED = new Set(['--projects-hatch-c'])
+const RUNTIME_SUPPLIED = new Set(['--projects-hatch-c', '--font-geist-sans'])
 
 function readThemeCss(): string {
   return THEME_CSS.map((file) => readFileSync(join(here, file), 'utf8')).join(
@@ -83,13 +84,16 @@ describe('Projects design tokens', () => {
     expect(undefinedRefs).toEqual([])
   })
 
-  it('keeps the pasted token values intact', () => {
+  it('uses the workspace canvas and preserves semantic accents', () => {
     const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
 
-    expect(tokens).toContain('--projects-canvas: #dcdcde;')
-    expect(tokens).toContain('--projects-primary: #141414;')
+    expect(tokens).toContain('--projects-canvas: var(--projects-frame);')
+    expect(tokens).toContain('--projects-primary: #151514;')
     expect(tokens).toContain('--projects-radius-card: 22px;')
     expect(tokens).toContain('--projects-negative: #e5338a;')
+    expect(tokens).not.toContain('--projects-outer-canvas')
+    expect(tokens).not.toContain('--projects-radius-shell')
+    expect(tokens).toContain('--projects-frame: #f5f5f3;')
   })
 
   it('maps the short utilities to the namespaced vars', () => {

@@ -1,11 +1,11 @@
-import { AppError } from '@876/ui/app-error'
-
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { serviceNotificationToUi } from '@/lib/notification-mappers'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { NotificationsManager } from './_components/notifications-manager'
 
@@ -24,13 +24,12 @@ export default async function NotificationsPage() {
   const result = await projects.notifications.list(orgId, userId)
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <h1 className="876-page-title mb-2">Notifications</h1>
+    <div className="projects-page min-w-0">
+      <ProjectsPageHeader title="Notifications" />
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Notifications could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : (
         <NotificationsManager

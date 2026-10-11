@@ -1,11 +1,12 @@
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../_components/project-tabs'
 
 export const metadata = { title: 'Plan' }
@@ -21,19 +22,21 @@ export default async function PlanPage({
   const { orgId } = await requireProjectsContext()
   const { projectId, planRef } = await params
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/plans`}
-        label="Plans"
-        className="mb-4"
-      />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link
+          href={`/projects/${encodeURIComponent(projectId)}/plans`}
+          className="hover:text-fg"
+        >
+          Plans
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
       <Suspense
         fallback={
-          <div
-            className="bg-muted h-64 animate-pulse"
-            aria-label="Loading plan"
-          />
+          <div role="status" aria-label="Loading plan">
+            <ProjectsSkeleton className="h-64" />
+          </div>
         }
       >
         <PlanData

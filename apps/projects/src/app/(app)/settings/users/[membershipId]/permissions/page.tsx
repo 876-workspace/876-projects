@@ -3,9 +3,9 @@ import {
   matrixModulesFromCatalog,
 } from '@876/access-ui/permission-matrix'
 import { appPermissionCatalogs } from '@876/core/access/catalogs'
-import { AppError } from '@876/ui/app-error'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadMemberAppMemberships } from '../../_data'
 
@@ -20,15 +20,14 @@ export default async function MemberPermissionsPage({
 
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Permissions could not be loaded"
-        error={result.error}
-        variant="section"
+        description={result.error.message}
       />
     )
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {result.memberships
         .filter((membership) => membership.entitled)
         .map((membership) => {
@@ -37,11 +36,13 @@ export default async function MemberPermissionsPage({
             <section
               key={membership.app_id}
               aria-label={`${membership.app_name} permissions`}
-              className="space-y-3"
+              className="flex flex-col gap-3"
             >
               <div className="flex items-baseline justify-between gap-3">
-                <h3 className="text-sm font-semibold">{membership.app_name}</h3>
-                <span className="text-muted-foreground text-xs">
+                <h3 className="text-fg text-[13px] font-medium">
+                  {membership.app_name}
+                </h3>
+                <span className="text-fg-muted text-[11.5px]">
                   {membership.app_role?.name ?? 'No access'}
                 </span>
               </div>
@@ -51,7 +52,7 @@ export default async function MemberPermissionsPage({
                   held={membership.effective_permissions}
                 />
               ) : (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-fg-muted text-[12.5px]">
                   Permission details are not available for this app.
                 </p>
               )}

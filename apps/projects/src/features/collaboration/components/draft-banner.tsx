@@ -1,6 +1,7 @@
 'use client'
 
-import { Button } from '@876/ui/button'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 import type { PlanWikiDraft } from '../drafts'
 
@@ -38,44 +39,46 @@ export function DraftBanner({
   onDiscard: () => void
 }) {
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {draft ? (
-        <div
-          role="status"
-          className="rounded-md border p-3 text-sm"
-          data-slot="draft-recovery"
-        >
-          <p className="font-medium">
-            Unsaved draft from {formatTime(draft.savedAt)}
-            {stale ? ' (based on an older revision)' : ''}
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {stale
-              ? 'The page moved on since this draft was kept. Restoring applies your draft text with the current revision token.'
-              : 'Restoring replaces the current form contents with the draft.'}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={onRestore}>
-              Restore draft
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onDiscard}
-            >
-              Discard draft
-            </Button>
+        <ProjectsCard>
+          <div role="status" data-slot="draft-recovery">
+            <p className="text-fg text-[12.5px] font-medium">
+              Unsaved draft from {formatTime(draft.savedAt)}
+              {stale ? ' (based on an older revision)' : ''}
+            </p>
+            <p className="text-fg-muted mt-1 text-[11.5px]">
+              {stale
+                ? 'The page moved on since this draft was kept. Restoring applies your draft text with the current revision token.'
+                : 'Restoring replaces the current form contents with the draft.'}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <ProjectsButton
+                type="button"
+                size="sm"
+                onClick={onRestore}
+              >
+                Restore draft
+              </ProjectsButton>
+              <ProjectsButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={onDiscard}
+              >
+                Discard draft
+              </ProjectsButton>
+            </div>
           </div>
-        </div>
+        </ProjectsCard>
       ) : null}
       {status === 'error' && error ? (
-        <p role="alert" className="text-destructive text-xs">
+        <p role="alert" className="text-bad text-[11.5px]">
           {error}
         </p>
       ) : null}
       {status === 'saved' && savedAt ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-fg-muted text-[11.5px]">
           Draft kept locally · {formatTime(savedAt)}
         </p>
       ) : null}

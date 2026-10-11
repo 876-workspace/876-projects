@@ -1,8 +1,9 @@
 import type { TemplateIncludeFlags } from '@876/projects/contracts'
-import { TemplatePreviewTable } from '@876/projects-ui/templates/template-preview-table'
-import { AppError } from '@876/ui/app-error'
 
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsTemplatePreviewTable } from './template-preview-table'
 
 export async function TemplatePreviewData({
   orgId,
@@ -22,17 +23,11 @@ export async function TemplatePreviewData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The preview could not be built"
-        error={
-          result.error ?? {
-            code: 'projects/template-preview-unavailable',
-            message: 'The preview could not be built.',
-          }
-        }
-        variant="banner"
+        description={result.error?.message ?? 'The preview could not be built.'}
       />
     )
 
-  return <TemplatePreviewTable preview={result.data} />
+  return <ProjectsTemplatePreviewTable preview={result.data} />
 }

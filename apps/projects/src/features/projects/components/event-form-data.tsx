@@ -1,15 +1,15 @@
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { listProjectMilestones } from '@/lib/work-structure-data'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { EventForm } from './event-form'
 import type { EventFormOptions } from '@/types/events'
 
 async function loadEventFormOptions(orgId: string): Promise<{
   options: EventFormOptions
-  error: AppErrorValue | null
+  error: { code?: string; message: string } | null
 }> {
   const [projectList, issueList, members] = await Promise.all([
     projects.projects.list(orgId, { limit: 100 }),
@@ -48,12 +48,11 @@ export async function NewEventData({ orgId }: { orgId: string }) {
   const { options, error } = await loadEventFormOptions(orgId)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Some event options could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       <EventForm mode="create" options={options} />
@@ -72,27 +71,22 @@ export async function EditEventData({
   if (eventResult.error?.code === 'projects/event-not-found') notFound()
   if (eventResult.error || !eventResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The event could not be loaded"
-        error={
-          eventResult.error ?? {
-            code: 'projects/event-unavailable',
-            message: 'The event could not be loaded.',
-          }
+        description={
+          eventResult.error?.message ?? 'The event could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   const { options, error } = await loadEventFormOptions(orgId)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Some event options could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       <EventForm mode="edit" event={eventResult.data} options={options} />

@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -50,7 +49,7 @@ describe('TimePage', () => {
   it('keeps the shown period when the add form opens', async () => {
     render(await TimePage({ searchParams: Promise.resolve(PERIOD) }))
 
-    expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Add entry' })).toHaveAttribute(
       'href',
       '/time?from=1704067200&to=1704671999&entry=new'
     )
@@ -59,27 +58,22 @@ describe('TimePage', () => {
   })
 
   it('offers the approval queue to a viewer who can decide', async () => {
-    const user = userEvent.setup()
     render(await TimePage({ searchParams: Promise.resolve(PERIOD) }))
 
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-
-    expect(
-      await screen.findByRole('menuitem', { name: 'Approvals' })
-    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute(
+      'href',
+      '/time/approvals'
+    )
   })
 
   it('hides the approval queue from a viewer who cannot decide', async () => {
-    const user = userEvent.setup()
     mocks.requireAppAccess.mockResolvedValue({
       permissions: ['projects.view'],
     })
     render(await TimePage({ searchParams: Promise.resolve(PERIOD) }))
 
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await screen.findByRole('menuitem', { name: 'Refresh' })
-
-    expect(screen.queryByRole('menuitem', { name: 'Approvals' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Approvals' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Add entry' })).toBeNull()
   })
 
   it('falls back to the current week when the query is not a period', async () => {

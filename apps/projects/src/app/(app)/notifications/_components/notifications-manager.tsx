@@ -1,12 +1,14 @@
 'use client'
 
-import { NotificationList } from '@876/projects-ui/automation/notification-list'
 import type { ProjectNotification } from '@876/projects-ui/automation/types'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useState } from 'react'
 
 import { notificationsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsNotificationList } from './notification-list'
 
 type Props = {
   initial: readonly ProjectNotification[]
@@ -17,11 +19,9 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
   const [notifications, setNotifications] =
     useState<readonly ProjectNotification[]>(initial)
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
-  const unread = notifications.filter(
-    (notification) => !notification.read
-  )
+  const unread = notifications.filter((notification) => !notification.read)
 
   async function markRead(id: string) {
     if (pendingId) return
@@ -54,50 +54,55 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Notification not updated"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-muted-foreground text-sm">
+        <p role="status" className="text-fg-muted text-[12.5px]">
           {unread.length === 0
             ? 'All caught up'
             : `${unread.length} unread notification${unread.length === 1 ? '' : 's'}`}
         </p>
         {unread.length > 0 ? (
-          <Button
+          <ProjectsButton
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={pendingId !== null}
             onClick={() => void markAllRead()}
           >
             Mark all as read
-          </Button>
+          </ProjectsButton>
         ) : null}
       </div>
-      <NotificationList notifications={notifications} hrefFor={hrefFor} />
+      <ProjectsNotificationList
+        notifications={notifications}
+        hrefFor={hrefFor}
+      />
       {unread.length > 0 ? (
-        <section aria-label="Mark notifications read" className="flex flex-col gap-2">
+        <section
+          aria-label="Mark notifications read"
+          className="flex flex-col gap-2"
+        >
           {unread.map((notification) => (
             <div
               key={notification.id}
               className="flex flex-wrap items-center gap-2"
             >
-              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+              <span className="text-fg-muted min-w-0 flex-1 truncate text-[11.5px]">
                 {notification.title}
               </span>
-              <Button
+              <ProjectsButton
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={pendingId === notification.id}
                 onClick={() => void markRead(notification.id)}
               >
                 Mark &ldquo;{notification.title}&rdquo; as read
-              </Button>
+              </ProjectsButton>
             </div>
           ))}
         </section>

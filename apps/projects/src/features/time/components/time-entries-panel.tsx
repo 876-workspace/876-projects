@@ -1,23 +1,23 @@
 'use client'
 
 import type { TimeEntry } from '@876/time'
-import { TimeEntryTable } from '@876/time-ui/time-entry-table'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@876/ui/alert-dialog'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { timeClient } from '@/lib/client/time'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import {
+  ProjectsDialog,
+  ProjectsDialogClose,
+  ProjectsDialogContent,
+  ProjectsDialogDescription,
+  ProjectsDialogFooter,
+  ProjectsDialogHeader,
+  ProjectsDialogTitle,
+} from '@/design-system/overlays/projects-dialog'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectsTimeEntryTable } from './projects-time-entry-table'
 import { TimeEntryForm } from './time-entry-form'
 import type { ProjectsTimeRow } from './time-entry-rows'
 import type { TimeEntryProjectOption } from '@/types/time'
@@ -53,7 +53,9 @@ export function TimeEntriesPanel({
   const router = useRouter()
   const [deleting, setDeleting] = useState<ProjectsTimeRow | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function confirmDelete() {
     if (!deleting || pending) return
@@ -76,13 +78,13 @@ export function TimeEntriesPanel({
 
   if (rows.length === 0 && !createOpen && !editingEntry)
     return (
-      <div className="space-y-4">
-        <p className="text-muted-foreground text-sm">{emptyTitle}</p>
+      <div className="flex flex-col gap-4">
+        <p className="text-fg-muted text-[12.5px]">{emptyTitle}</p>
       </div>
     )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {canEdit && (createOpen || editingEntry) ? (
         <TimeEntryForm
           key={editingEntry?.id ?? 'new'}
@@ -93,7 +95,7 @@ export function TimeEntriesPanel({
           entry={editingEntry}
         />
       ) : null}
-      <TimeEntryTable
+      <ProjectsTimeEntryTable
         entries={rows}
         detailBaseHref={baseHref}
         actions={{ edit: canEdit, clone: canEdit, remove: canEdit }}
@@ -105,7 +107,7 @@ export function TimeEntriesPanel({
           setDeleting(row)
         }}
       />
-      <AlertDialog
+      <ProjectsDialog
         open={deleting !== null}
         onOpenChange={(open) => {
           if (open) return
@@ -113,24 +115,38 @@ export function TimeEntriesPanel({
           setError(null)
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete entry</AlertDialogTitle>
-            <AlertDialogDescription>
+        <ProjectsDialogContent>
+          <ProjectsDialogHeader>
+            <ProjectsDialogTitle>Delete entry</ProjectsDialogTitle>
+            <ProjectsDialogDescription>
               The logged time will be removed. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
+            </ProjectsDialogDescription>
+          </ProjectsDialogHeader>
           {error ? (
-            <AppError title="The entry could not be deleted" error={error} variant="form" />
+            <ProjectsNotice
+              title="The entry could not be deleted"
+              description={error.message}
+            />
           ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={pending} onClick={confirmDelete}>
+          <ProjectsDialogFooter>
+            <ProjectsDialogClose
+              render={
+                <ProjectsButton type="button" variant="secondary">
+                  Cancel
+                </ProjectsButton>
+              }
+            />
+            <ProjectsButton
+              type="button"
+              onClick={confirmDelete}
+              disabled={pending}
+              className="bg-bad hover:bg-bad/90"
+            >
               {pending ? 'Deleting…' : 'Delete'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </ProjectsButton>
+          </ProjectsDialogFooter>
+        </ProjectsDialogContent>
+      </ProjectsDialog>
     </div>
   )
 }

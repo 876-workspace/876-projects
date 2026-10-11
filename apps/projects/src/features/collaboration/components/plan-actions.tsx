@@ -4,8 +4,12 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Plan } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { plansClient } from '@/lib/client/plans'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export function PlanActions({
   projectId,
@@ -16,7 +20,9 @@ export function PlanActions({
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   async function setStatus(
     status: 'draft' | 'active' | 'completed' | 'superseded'
   ) {
@@ -27,12 +33,17 @@ export function PlanActions({
     else router.refresh()
   }
   return (
-    <div className="space-y-3">
-      {error ? <AppError error={error} variant="banner" /> : null}
+    <div className="flex flex-col gap-3 text-[12.5px]">
+      {error ? (
+        <ProjectsNotice
+          title="The plan was not updated"
+          description={error.message}
+        />
+      ) : null}
       {plan.kind !== 'implementation' ? (
         <>
           <Link
-            className="underline"
+            className={linkClass}
             href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(plan.id)}/edit`}
           >
             Edit plan
@@ -41,7 +52,7 @@ export function PlanActions({
             <label htmlFor="plan-status" className="sr-only">
               Plan status
             </label>
-            <select
+            <ProjectsNativeSelect
               id="plan-status"
               value={plan.status}
               disabled={pending}
@@ -55,20 +66,20 @@ export function PlanActions({
                 )
                   void setStatus(status)
               }}
-              className="bg-background w-full rounded border p-2"
+              className="w-full"
             >
               {['draft', 'active', 'completed', 'superseded'].map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
               ))}
-            </select>
+            </ProjectsNativeSelect>
           </div>
         </>
       ) : null}
       <Link
         href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(plan.id)}/work`}
-        className="block underline"
+        className={`${linkClass} block`}
       >
         Create or link work
       </Link>

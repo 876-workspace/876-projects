@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { resolveNavigation } from '@876/core/access'
 import { buildAppsDirectory } from '@876/core/apps-directory'
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { Shell } from '@/components/shell/shell'
 import {
@@ -60,13 +60,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (access.status === 'ok') {
     try {
       const roleKeys = callerRoleKeys(access.context.permissions)
-      const { serviceWithRoleKeys: withRoles } = await import(
-        '@/lib/custom-modules/service-with-roles'
-      )
+      const { serviceWithRoleKeys: withRoles } =
+        await import('@/lib/custom-modules/service-with-roles')
       const listed = await withRoles(roleKeys).customModules.listModules(orgId)
       if (listed.data) {
-        const visible = visibleModules(orgScopeModules(listed.data.data), roleKeys)
-        if (visible.length > 0) customModuleNav = [resolveCustomModuleNavEntries(visible)]
+        const visible = visibleModules(
+          orgScopeModules(listed.data.data),
+          roleKeys
+        )
+        if (visible.length > 0)
+          customModuleNav = [resolveCustomModuleNavEntries(visible)]
       }
     } catch {
       customModuleNav = []
@@ -77,7 +80,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   try {
     const { projects } = await import('@/lib/clients/projects')
     const listed = await projects.projects.list(orgId, { limit: 100 })
-    if (listed.data) timerProjects = listed.data.data.map((project) => ({ id: project.id, name: project.name }))
+    if (listed.data)
+      timerProjects = listed.data.data.map((project) => ({
+        id: project.id,
+        name: project.name,
+      }))
   } catch {
     timerProjects = []
   }
@@ -103,21 +110,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       uiFeatures={uiFeatures}
       navigation={
         access.status === 'ok'
-          ? [...resolveNavigation(navConfig, access.context), ...customModuleNav]
+          ? [
+              ...resolveNavigation(navConfig, access.context),
+              ...customModuleNav,
+            ]
           : []
       }
       notificationCount={notificationCount}
       timerProjects={timerProjects}
     >
       {access.status === 'unavailable' ? (
-        <AppError
+        <ProjectsNotice
           title="Access could not be verified"
-          error={{
-            code: access.code,
-            message:
-              'App access is temporarily unavailable. Try again shortly.',
-          }}
-          variant="banner"
+          description={
+            'App access is temporarily unavailable. Try again shortly.'
+          }
         />
       ) : (
         children

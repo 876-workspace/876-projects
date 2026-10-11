@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { request } from '@/lib/client/request'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export function SaveChangeTour({
   projectId,
@@ -39,19 +41,17 @@ export function SaveChangeTour({
   }
 
   return (
-    <div className="mb-6">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={save}
-        className="rounded-md border px-3 py-2 text-sm disabled:opacity-50"
-      >
-        {busy ? 'Saving…' : 'Save as durable explainer'}
-      </button>
+    <div className="mb-6 flex flex-col gap-2">
+      <div>
+        <ProjectsButton type="button" disabled={busy} onClick={save}>
+          {busy ? 'Saving…' : 'Save as durable explainer'}
+        </ProjectsButton>
+      </div>
       {error ? (
-        <p role="alert" className="text-destructive mt-2 text-sm">
-          {error}
-        </p>
+        <ProjectsNotice
+          title="The explainer was not saved"
+          description={error}
+        />
       ) : null}
     </div>
   )

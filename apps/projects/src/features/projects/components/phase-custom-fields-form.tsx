@@ -5,16 +5,16 @@ import type {
   MilestoneCustomFieldValue,
   SetCustomFieldValueInput,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
 import { phasesClient } from '@/lib/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type FieldValue = SetCustomFieldValueInput['value']
 
@@ -40,7 +40,11 @@ function toDateInput(value: FieldValue) {
 }
 
 function empty(value: FieldValue) {
-  return value === null || value === '' || (Array.isArray(value) && value.length === 0)
+  return (
+    value === null ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  )
 }
 
 export function PhaseCustomFieldsForm({
@@ -56,7 +60,9 @@ export function PhaseCustomFieldsForm({
 }) {
   const router = useRouter()
   const initial = useMemo(() => {
-    const byField = new Map(fieldValues.map((value) => [value.fieldId, value.value]))
+    const byField = new Map(
+      fieldValues.map((value) => [value.fieldId, value.value])
+    )
     return Object.fromEntries(
       fields.map((field) => [field.id, byField.get(field.id) ?? null])
     ) as Record<string, FieldValue>
@@ -64,7 +70,9 @@ export function PhaseCustomFieldsForm({
   const [values, setValues] = useState<Record<string, FieldValue>>(initial)
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
 
   if (fields.length === 0) return null
 
@@ -99,10 +107,10 @@ export function PhaseCustomFieldsForm({
   }
 
   return (
-    <section className="876-card space-y-4 p-5 sm:p-6">
+    <section aria-label="Custom fields form" className="flex flex-col gap-4">
       <div>
-        <h2 className="text-sm font-semibold">Custom fields</h2>
-        <p className="text-muted-foreground mt-1 text-xs">
+        <h2 className="text-fg text-[13.5px] font-medium">Custom fields</h2>
+        <p className="text-fg-muted mt-1 text-xs">
           Phase-specific workspace fields.
         </p>
       </div>
@@ -113,9 +121,14 @@ export function PhaseCustomFieldsForm({
         const id = `phase-field-${field.id}`
 
         return (
-          <FormRow key={field.id} label={field.label} htmlFor={id} required={field.required}>
+          <ProjectsFormRow
+            key={field.id}
+            label={field.label}
+            htmlFor={id}
+            required={field.required}
+          >
             {field.fieldType === 'textarea' ? (
-              <Textarea
+              <ProjectsTextarea
                 id={id}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(event) => set(field.id, event.target.value)}
@@ -123,7 +136,7 @@ export function PhaseCustomFieldsForm({
                 disabled={!canEdit || pending}
               />
             ) : field.fieldType === 'boolean' ? (
-              <label className="flex items-center gap-2 text-sm">
+              <label className="text-fg flex items-center gap-2 text-[12.5px]">
                 <input
                   id={id}
                   type="checkbox"
@@ -134,7 +147,7 @@ export function PhaseCustomFieldsForm({
                 Enabled
               </label>
             ) : field.fieldType === 'select' ? (
-              <NativeSelect
+              <ProjectsNativeSelect
                 id={id}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(event) => set(field.id, event.target.value || null)}
@@ -147,13 +160,17 @@ export function PhaseCustomFieldsForm({
                     {option.label}
                   </option>
                 ))}
-              </NativeSelect>
+              </ProjectsNativeSelect>
             ) : field.fieldType === 'multi-select' ? (
               <div id={id} className="flex flex-wrap gap-x-4 gap-y-2">
                 {fieldOptions.map((option) => {
-                  const selected = Array.isArray(value) && value.includes(option.key)
+                  const selected =
+                    Array.isArray(value) && value.includes(option.key)
                   return (
-                    <label key={option.key} className="flex items-center gap-2 text-sm">
+                    <label
+                      key={option.key}
+                      className="flex items-center gap-2 text-sm"
+                    >
                       <input
                         type="checkbox"
                         checked={selected}
@@ -174,7 +191,7 @@ export function PhaseCustomFieldsForm({
                 })}
               </div>
             ) : field.fieldType === 'date' ? (
-              <Input
+              <ProjectsInput
                 id={id}
                 type="date"
                 value={toDateInput(value)}
@@ -184,14 +201,16 @@ export function PhaseCustomFieldsForm({
                     field.id,
                     event.target.value
                       ? Math.floor(
-                          new Date(`${event.target.value}T00:00:00Z`).getTime() / 1000
+                          new Date(
+                            `${event.target.value}T00:00:00Z`
+                          ).getTime() / 1000
                         )
                       : null
                   )
                 }
               />
             ) : field.fieldType === 'number' ? (
-              <Input
+              <ProjectsInput
                 id={id}
                 type="number"
                 value={typeof value === 'number' ? String(value) : ''}
@@ -206,7 +225,7 @@ export function PhaseCustomFieldsForm({
                 }
               />
             ) : (
-              <Input
+              <ProjectsInput
                 id={id}
                 type={field.fieldType === 'url' ? 'url' : 'text'}
                 value={typeof value === 'string' ? value : ''}
@@ -214,20 +233,29 @@ export function PhaseCustomFieldsForm({
                 onChange={(event) => set(field.id, event.target.value)}
               />
             )}
-          </FormRow>
+          </ProjectsFormRow>
         )
       })}
 
       {missingRequired ? (
-        <p className="text-destructive text-xs">Complete all required phase fields.</p>
+        <p className="text-bad text-xs">Complete all required phase fields.</p>
       ) : null}
-      {error ? <AppError title="Custom fields not saved" error={error} variant="banner" /> : null}
-      {saved ? <p className="text-muted-foreground text-xs">Saved.</p> : null}
+      {error ? (
+        <ProjectsNotice
+          title="Custom fields not saved"
+          description={error.message}
+        />
+      ) : null}
+      {saved ? <p className="text-fg-muted text-xs">Saved.</p> : null}
       {canEdit ? (
         <div className="flex justify-end">
-          <Button type="button" variant="info" onClick={save} disabled={pending || missingRequired}>
+          <ProjectsButton
+            type="button"
+            onClick={save}
+            disabled={pending || missingRequired}
+          >
             {pending ? 'Saving…' : 'Save fields'}
-          </Button>
+          </ProjectsButton>
         </div>
       ) : null}
     </section>

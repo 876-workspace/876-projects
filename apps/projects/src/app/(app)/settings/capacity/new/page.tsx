@@ -1,13 +1,14 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { NewCapacityData } from '@/features/reports/components/new-capacity-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'New capacity' }
 
@@ -16,16 +17,14 @@ export default async function NewCapacityPage() {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/capacity"
-        label="Capacity"
-        className="mb-4"
-      />
-      <ResourceToolbar title="New capacity" />
-      <Suspense
-        fallback={<div className="876-card h-96 max-w-3xl animate-pulse" />}
-      >
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/capacity" className="hover:text-fg">
+          Capacity
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New capacity" />
+      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <NewCapacityData orgId={orgId} />
       </Suspense>
     </div>

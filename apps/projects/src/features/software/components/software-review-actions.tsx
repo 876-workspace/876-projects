@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 export function SoftwareReviewActions({
   projectId,
@@ -38,36 +40,34 @@ export function SoftwareReviewActions({
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
+    <div className="mt-4 flex flex-wrap items-end gap-3">
       {proposed ? (
-        <button
+        <ProjectsButton
           type="button"
           disabled={busy}
           onClick={() => submit({ accept: true })}
-          className="rounded-md border px-3 py-2 disabled:opacity-50"
         >
           Accept concept
-        </button>
+        </ProjectsButton>
       ) : null}
       <label className="flex flex-col gap-1">
-        <span>Name</span>
-        <input
+        <span className="text-fg-muted text-[11.5px] font-medium">Name</span>
+        <ProjectsInput
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          className="bg-background rounded-md border px-3 py-2"
           maxLength={160}
         />
       </label>
-      <button
+      <ProjectsButton
         type="button"
+        variant="secondary"
         disabled={busy || !draft.trim() || draft.trim() === name}
         onClick={() => submit({ name: draft.trim() })}
-        className="rounded-md border px-3 py-2 disabled:opacity-50"
       >
         Rename
-      </button>
+      </ProjectsButton>
       {error ? (
-        <p role="alert" className="text-destructive w-full">
+        <p role="alert" className="text-bad w-full text-[12.5px]">
           {error}
         </p>
       ) : null}

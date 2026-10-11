@@ -1,10 +1,10 @@
 'use client'
 
-import { Badge } from '@876/ui/badge'
-import { Switch } from '@876/ui/switch'
 import { useState, useTransition } from 'react'
 
 import { client } from '@/lib/client'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
 
 export function DeliveryModuleToggle({
   enabled: initialEnabled,
@@ -33,17 +33,17 @@ export function DeliveryModuleToggle({
 
   return (
     <div className="flex items-center gap-3">
-      <Badge variant={enabled ? 'secondary' : 'outline'}>
+      <StatusDot tone={enabled ? 'positive' : 'neutral'}>
         {enabled ? 'Enabled' : 'Disabled'}
-      </Badge>
-      <Switch
+      </StatusDot>
+      <ProjectsSwitch
         checked={enabled}
         disabled={!canManage || isPending}
         aria-label="Delivery enabled"
         onCheckedChange={update}
       />
       {error ? (
-        <span role="alert" className="text-destructive text-xs">
+        <span role="alert" className="text-bad text-[11.5px]">
           {error}
         </span>
       ) : null}

@@ -1,22 +1,16 @@
 'use client'
 
 import type { Baseline, BaselineComparison } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@876/ui/table'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { formatDate } from '@876/projects-ui/format-date'
 import { baselinesClient } from '@/lib/client'
+import { ProjectsTable } from '@/design-system/data/projects-table'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   projectId: string
@@ -46,7 +40,9 @@ export function GanttBaselines({
   const [name, setName] = useState('')
   const [capturing, setCapturing] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function capture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,56 +91,59 @@ export function GanttBaselines({
   }
 
   return (
-    <section className="876-card space-y-4 p-5">
+    <section
+      aria-label="Baselines"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="876-page-title">Baselines</h2>
+        <h2 className="text-fg text-[13.5px] font-medium">Baselines</h2>
         {canEdit ? (
           <form onSubmit={capture} className="flex items-center gap-2">
             <label className="sr-only" htmlFor="baseline-name">
               Baseline name
             </label>
-            <input
+            <ProjectsInput
               id="baseline-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Baseline name"
               maxLength={100}
-              className="bg-background border-border h-8 rounded-md border px-2 text-sm"
+              className="w-48"
             />
-            <Button
+            <ProjectsButton
               type="submit"
-              variant="outline"
-              size="sm"
+              variant="secondary"
               disabled={capturing}
             >
               Capture baseline
-            </Button>
+            </ProjectsButton>
           </form>
         ) : null}
       </div>
 
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The baseline change was not saved"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
 
       {baselines.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted mt-3 text-[12.5px]">
           No baselines captured yet.
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-line mt-3 divide-y">
           {baselines.map((baseline) => (
             <li
               key={baseline.id}
-              className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 py-3"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{baseline.name}</p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-fg truncate text-[12.5px] font-medium">
+                  {baseline.name}
+                </p>
+                <p className="text-fg-muted text-[11.5px]">
                   Captured {formatDate(baseline.capturedAt)} ·{' '}
                   {baseline.itemCount} work items
                 </p>
@@ -155,21 +154,21 @@ export function GanttBaselines({
                   aria-current={
                     baseline.id === selectedBaselineId ? 'true' : undefined
                   }
-                  className="text-sm hover:underline"
+                  className="focus-visible:outline-info rounded-sm text-[12.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   Compare {baseline.name}
                 </Link>
                 {canEdit ? (
-                  <Button
+                  <ProjectsButton
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={deletingId === baseline.id}
                     aria-label={`Delete ${baseline.name}`}
                     onClick={() => remove(baseline.id)}
                   >
                     Delete
-                  </Button>
+                  </ProjectsButton>
                 ) : null}
               </div>
             </li>
@@ -178,40 +177,42 @@ export function GanttBaselines({
       )}
 
       {comparison ? (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Variance against baseline</h3>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Work item</TableHead>
-                <TableHead>Baseline start</TableHead>
-                <TableHead>Baseline finish</TableHead>
-                <TableHead>Current start</TableHead>
-                <TableHead>Current finish</TableHead>
-                <TableHead>Start variance</TableHead>
-                <TableHead>Finish variance</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <div className="mt-4 flex min-w-0 flex-col gap-2">
+          <h3 className="text-fg text-[13px] font-medium">
+            Variance against baseline
+          </h3>
+          <div className="border-line min-w-0 overflow-x-auto border-y">
+            <ProjectsTable
+              caption="Variance against baseline"
+              columns={[
+                { key: 'item', header: 'Work item' },
+                { key: 'baseline-start', header: 'Baseline start' },
+                { key: 'baseline-finish', header: 'Baseline finish' },
+                { key: 'current-start', header: 'Current start' },
+                { key: 'current-finish', header: 'Current finish' },
+                { key: 'start-variance', header: 'Start variance' },
+                { key: 'finish-variance', header: 'Finish variance' },
+              ]}
+            >
               {comparison.items.map((item) => (
-                <TableRow key={item.issueId}>
-                  <TableCell>{item.identifier}</TableCell>
-                  <TableCell>{formatDate(item.baselineStart)}</TableCell>
-                  <TableCell>{formatDate(item.baselineFinish)}</TableCell>
-                  <TableCell>{formatDate(item.currentStart)}</TableCell>
-                  <TableCell>{formatDate(item.currentFinish)}</TableCell>
-                  <TableCell>
+                <tr key={item.issueId}>
+                  <td className="font-mono">{item.identifier}</td>
+                  <td>{formatDate(item.baselineStart)}</td>
+                  <td>{formatDate(item.baselineFinish)}</td>
+                  <td>{formatDate(item.currentStart)}</td>
+                  <td>{formatDate(item.currentFinish)}</td>
+                  <td className="tabular-nums">
                     {formatVarianceDays(item.startVarianceMinutes)}
-                  </TableCell>
-                  <TableCell>
+                  </td>
+                  <td className="tabular-nums">
                     {formatVarianceDays(item.finishVarianceMinutes)}
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
+            </ProjectsTable>
+          </div>
           {comparison.items.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-fg-muted text-[12.5px]">
               This baseline has nothing to compare yet.
             </p>
           ) : null}

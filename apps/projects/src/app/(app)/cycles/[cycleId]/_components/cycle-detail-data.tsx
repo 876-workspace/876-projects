@@ -1,6 +1,6 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { CycleDetailClient } from '@/features/projects/components/cycle-detail-client'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
@@ -17,21 +17,17 @@ export async function CycleDetailData({
   const resolvedOrgId = orgId
   const cycleResult = await projects.cycles.retrieve(
     resolvedOrgId,
-    decodeURIComponent(cycleId),
+    decodeURIComponent(cycleId)
   )
 
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The cycle could not be loaded"
-        error={
-          cycleResult.error ?? {
-            code: 'projects/cycle-unavailable',
-            message: 'The cycle could not be loaded.',
-          }
+        description={
+          cycleResult.error?.message ?? 'The cycle could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -56,10 +52,10 @@ export async function CycleDetailData({
     ])
 
   const assigned = (assignedIssues.data?.data ?? []).filter(
-    (issue) => issue.cycleId === cycle.id,
+    (issue) => issue.cycleId === cycle.id
   )
   const unassigned = (unassignedIssues.data?.data ?? []).filter(
-    (issue) => !issue.cycleId,
+    (issue) => !issue.cycleId
   )
 
   const loadError =
@@ -71,10 +67,9 @@ export async function CycleDetailData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some cycle data could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
       <CycleDetailClient
@@ -87,4 +82,3 @@ export async function CycleDetailData({
     </div>
   )
 }
-

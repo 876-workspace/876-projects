@@ -1,5 +1,6 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
+
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ClonePhaseForm } from '@/features/projects/components/clone-phase-form'
 import { projects } from '@/lib/clients/projects'
@@ -16,15 +17,9 @@ export async function ClonePhaseData({
   if (result.error?.code === 'projects/milestone-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The phase could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/phase-unavailable',
-            message: 'The phase could not be loaded.',
-          }
-        }
-        variant="banner"
+        description={result.error?.message ?? 'The phase could not be loaded.'}
       />
     )
 

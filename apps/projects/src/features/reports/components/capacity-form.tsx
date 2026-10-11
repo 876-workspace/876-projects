@@ -1,11 +1,12 @@
 'use client'
 
 import type { MemberCapacity } from '@876/projects'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -23,22 +24,22 @@ type Props =
   | { mode: 'create'; members: CapacityMemberOption[]; capacity?: never }
   | { mode: 'edit'; members: CapacityMemberOption[]; capacity: MemberCapacity }
 
-const HOURS_ERROR: AppErrorValue = {
+const HOURS_ERROR: ClientAppError = {
   code: 'projects/capacity-invalid-hours',
   message: 'Enter hours per week, up to 168.',
 }
 
-const START_ERROR: AppErrorValue = {
+const START_ERROR: ClientAppError = {
   code: 'projects/capacity-invalid-start',
   message: 'Enter the date this capacity starts.',
 }
 
-const END_ERROR: AppErrorValue = {
+const END_ERROR: ClientAppError = {
   code: 'projects/capacity-invalid-end',
   message: 'Enter a valid date for when this capacity ends.',
 }
 
-const RANGE_ERROR: AppErrorValue = {
+const RANGE_ERROR: ClientAppError = {
   code: 'projects/capacity-invalid-range',
   message: 'The end date must be after the start date.',
 }
@@ -64,7 +65,7 @@ export function CapacityForm(props: Props) {
     formatDateInput(record?.effectiveTo ?? null)
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const memberLabel =
     record === null
@@ -140,20 +141,25 @@ export function CapacityForm(props: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label={editing ? 'Edit capacity' : 'New capacity'}
     >
       {error ? (
-        <AppError title="The capacity could not be saved" error={error} />
+        <ProjectsNotice
+          title="The capacity could not be saved"
+          description={error.message}
+        />
       ) : null}
 
       {editing ? (
-        <FormRow label="Member">
-          <p className="py-1.5 text-sm font-medium">{memberLabel}</p>
-        </FormRow>
+        <ProjectsFormRow label="Member">
+          <p className="text-fg py-1.5 text-[12.5px] font-medium">
+            {memberLabel}
+          </p>
+        </ProjectsFormRow>
       ) : (
-        <FormRow label="Member" htmlFor="capacity-member" required>
-          <NativeSelect
+        <ProjectsFormRow label="Member" htmlFor="capacity-member" required>
+          <ProjectsNativeSelect
             id="capacity-member"
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
@@ -165,51 +171,55 @@ export function CapacityForm(props: Props) {
                 {member.label}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       )}
 
-      <FormRow label="Hours per week" htmlFor="capacity-hours" required>
-        <Input
+      <ProjectsFormRow label="Hours per week" htmlFor="capacity-hours" required>
+        <ProjectsInput
           id="capacity-hours"
           value={hours}
           onChange={(event) => setHours(event.target.value)}
           placeholder="40"
           inputMode="decimal"
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Effective from" htmlFor="capacity-from" required>
-          <Input
+        <ProjectsFormRow
+          label="Effective from"
+          htmlFor="capacity-from"
+          required
+        >
+          <ProjectsInput
             id="capacity-from"
             type="date"
             value={effectiveFrom}
             onChange={(event) => setEffectiveFrom(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Effective to" htmlFor="capacity-to">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Effective to" htmlFor="capacity-to">
+          <ProjectsInput
             id="capacity-to"
             type="date"
             value={effectiveTo}
             onChange={(event) => setEffectiveTo(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

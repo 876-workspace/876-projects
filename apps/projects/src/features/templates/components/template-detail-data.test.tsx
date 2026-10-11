@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 async function openActions() {
-  await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }))
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'More actions' }))
   await screen.findByRole('menu')
 }
 

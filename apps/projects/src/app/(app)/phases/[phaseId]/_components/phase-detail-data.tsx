@@ -1,8 +1,7 @@
-import { PhaseDetail } from '@876/projects-ui/phase-detail'
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
+import { PhaseDetailView } from '@/app/(app)/phases/[phaseId]/_components/phase-detail'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { FollowData } from '@/features/collaboration/components/follow-data'
 import { PlansData } from '@/features/collaboration/components/plans-data'
@@ -15,6 +14,7 @@ import {
   getPhaseVisibility,
   listPhaseCommentVisibility,
 } from '@/lib/visibility'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function PhaseDetailData({
   orgId,
@@ -34,15 +34,11 @@ export async function PhaseDetailData({
   if (phaseResult.error?.code === 'projects/milestone-not-found') notFound()
   if (phaseResult.error || !phaseResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The phase could not be loaded"
-        error={
-          phaseResult.error ?? {
-            code: 'projects/phase-unavailable',
-            message: 'The phase could not be loaded.',
-          }
+        description={
+          phaseResult.error?.message ?? 'The phase could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -80,40 +76,43 @@ export async function PhaseDetailData({
     values.error ??
     members.error
 
+  const project = projectResult.data ?? null
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4">
       {enrichmentError ? (
-        <AppError
+        <ProjectsNotice
           title="Some phase details could not be loaded"
-          error={enrichmentError}
-          variant="banner"
+          description={enrichmentError.message}
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <FollowData
-          orgId={orgId}
-          userId={currentUserId}
-          subjectType="phase"
-          subjectId={phase.id}
-        />
-        {canEdit && phaseVisible !== null ? (
-          <ClientVisibleToggle
-            endpoint={`/api/phases/${encodeURIComponent(phase.id)}/visibility`}
-            initialVisible={phaseVisible}
-            label={phase.name}
-          />
-        ) : null}
-      </div>
-
-      <PhaseDetail
+      <PhaseDetailView
         phase={phase}
-        project={projectResult.data ?? null}
+        projectName={project?.name ?? phase.projectId}
+        projectKey={project?.key ?? 'PROJECT'}
         summary={summary.data ?? null}
         events={events.data?.data ?? []}
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}
         ownerLabels={members.labels}
+        follow={
+          <FollowData
+            orgId={orgId}
+            userId={currentUserId}
+            subjectType="phase"
+            subjectId={phase.id}
+          />
+        }
+        visibilityToggle={
+          canEdit && phaseVisible !== null ? (
+            <ClientVisibleToggle
+              endpoint={`/api/phases/${encodeURIComponent(phase.id)}/visibility`}
+              initialVisible={phaseVisible}
+              label={phase.name}
+            />
+          ) : undefined
+        }
         editHref={
           canEdit ? `/phases/${encodeURIComponent(phase.id)}/edit` : undefined
         }
@@ -132,9 +131,19 @@ export async function PhaseDetailData({
       />
 
       <section aria-labelledby="phase-plans">
-        <h2 id="phase-plans" className="text-lg font-medium">Linked Plans</h2>
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading plans…</p>}>
-          <PlansData orgId={orgId} projectId={phase.projectId} query={{ phaseId: phase.id }} />
+        <h2 id="phase-plans" className="text-fg mb-2 text-[13.5px] font-medium">
+          Linked plans
+        </h2>
+        <Suspense
+          fallback={
+            <p className="text-fg-muted text-[12.5px]">Loading plans…</p>
+          }
+        >
+          <PlansData
+            orgId={orgId}
+            projectId={phase.projectId}
+            query={{ phaseId: phase.id }}
+          />
         </Suspense>
       </section>
 
@@ -151,9 +160,7 @@ export async function PhaseDetailData({
 
       <Suspense
         fallback={
-          <div className="text-muted-foreground text-sm">
-            Loading attachments…
-          </div>
+          <p className="text-fg-muted text-[12.5px]">Loading attachments…</p>
         }
       >
         <AttachmentsData

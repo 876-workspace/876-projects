@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+
 import { PortalWorkData } from '@/features/portal/components/portal-data'
 import { requirePortalAccess } from '@/lib/portal-access'
 
@@ -14,9 +16,9 @@ export default async function PortalWorkPage({ params }: Props) {
   const access = await requirePortalAccess(decoded)
 
   return (
-    <div className="space-y-4">
-      <h1 className="876-page-title">Work</h1>
-      <Suspense fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}>
+    <div className="flex flex-col gap-4">
+      <h1 className="projects-page-title">Work</h1>
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <PortalWorkData access={access} projectId={decoded} />
       </Suspense>
     </div>

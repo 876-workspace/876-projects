@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
-import { AppError } from '@876/ui/app-error'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getWorkspace } from '@/lib/clients/workspace'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { buildAccessEntries } from '@876/access-ui/entries'
 import { loadMember, loadMemberAppMemberships, loadUsers } from '../_data'
@@ -24,10 +24,9 @@ export default async function MemberOverviewPage({
     ])
   if (memberResult.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="User could not be loaded"
-        error={memberResult.error}
-        variant="section"
+        description={memberResult.error.message}
       />
     )
   if (!memberResult.member) notFound()

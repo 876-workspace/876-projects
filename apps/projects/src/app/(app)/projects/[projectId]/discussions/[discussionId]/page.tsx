@@ -1,13 +1,14 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { DiscussionThreadData } from '@/features/collaboration/components/discussion-data'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../_components/project-tabs'
 
 export const metadata: Metadata = { title: 'Discussion' }
@@ -23,14 +24,17 @@ export default async function DiscussionThreadPage({ params }: Props) {
   const { projectId, discussionId } = await params
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/discussions`}
-        label="Discussions"
-        className="mb-4"
-      />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link
+          href={`/projects/${encodeURIComponent(projectId)}/discussions`}
+          className="hover:text-fg"
+        >
+          Discussions
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <Suspense fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}>
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <DiscussionThreadData
           orgId={orgId}
           projectId={projectId}

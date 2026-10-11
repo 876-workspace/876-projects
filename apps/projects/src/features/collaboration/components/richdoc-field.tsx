@@ -6,13 +6,14 @@ import {
   type RichDocFieldValue,
 } from '@876/projects-ui/richdoc/field'
 import type { RichDoc } from '@876/projects/richdoc'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
 import { useMemo, useRef, useState } from 'react'
 
 import { createReferenceResolver } from '@/lib/client/references'
 import type { MentionMember } from '@/types/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { createArtifactSource } from './artifact-source'
 
@@ -36,7 +37,9 @@ export function ReferencePicker({
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const searchSeq = useRef(0)
 
   async function searchIssues() {
@@ -100,24 +103,34 @@ export function ReferencePicker({
         if (event.target === event.currentTarget) onResolve(null)
       }}
     >
-      <div className="bg-background w-full space-y-3 rounded-t-xl border p-4 shadow-lg sm:max-w-lg sm:rounded-lg">
+      <div className="bg-surface border-line flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] shadow-modal sm:max-w-lg sm:rounded-[18px]">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Pick a project reference</h2>
-          <Button
+          <h2 className="text-fg text-[13.5px] font-medium">
+            Pick a project reference
+          </h2>
+          <ProjectsButton
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => onResolve(null)}
           >
             Cancel
-          </Button>
+          </ProjectsButton>
         </div>
-        {error ? <AppError error={error} variant="banner" /> : null}
-        <div className="space-y-1">
-          <label htmlFor="rd-ref-type" className="text-sm font-medium">
+        {error ? (
+          <ProjectsNotice
+            title="The reference could not be resolved"
+            description={error.message}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="rd-ref-type"
+            className="text-fg text-[12.5px] font-medium"
+          >
             Target type
           </label>
-          <select
+          <ProjectsNativeSelect
             id="rd-ref-type"
             value={targetType}
             disabled={pending}
@@ -127,21 +140,24 @@ export function ReferencePicker({
               setResults([])
               setStatus(null)
             }}
-            className="border-input w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+            className="w-full"
           >
             <option value="issue">Issue</option>
             <option value="phase">Phase</option>
             <option value="run">Run</option>
             <option value="software-entity">Software entity</option>
-          </select>
+          </ProjectsNativeSelect>
         </div>
         {targetType === 'issue' ? (
-          <div className="space-y-1">
-            <label htmlFor="rd-ref-search" className="text-sm font-medium">
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="rd-ref-search"
+              className="text-fg text-[12.5px] font-medium"
+            >
               Search issues
             </label>
             <div className="flex gap-2">
-              <Input
+              <ProjectsInput
                 id="rd-ref-search"
                 value={query}
                 disabled={pending}
@@ -154,22 +170,22 @@ export function ReferencePicker({
                 }}
                 placeholder="Title, identifier, or keyword"
               />
-              <Button
+              <ProjectsButton
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={pending || !query.trim()}
                 onClick={() => void searchIssues()}
               >
                 {pending ? 'Searching…' : 'Search'}
-              </Button>
+              </ProjectsButton>
             </div>
             {results.length > 0 ? (
-              <ul className="max-h-44 space-y-1 overflow-y-auto rounded-md border p-1">
+              <ul className="border-line max-h-44 flex flex-col gap-1 overflow-y-auto rounded-[10px] border p-1">
                 {results.map((match) => (
                   <li key={match.id}>
                     <button
                       type="button"
-                      className="hover:bg-accent w-full rounded px-2 py-1 text-left text-sm"
+                      className="hover:bg-surface-2 text-fg w-full rounded px-2 py-1 text-left text-[12.5px]"
                       onClick={() => selectMatch(match)}
                     >
                       {match.identifier} · {match.title}
@@ -180,12 +196,15 @@ export function ReferencePicker({
             ) : null}
           </div>
         ) : null}
-        <div className="space-y-1">
-          <label htmlFor="rd-ref-id" className="text-sm font-medium">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="rd-ref-id"
+            className="text-fg text-[12.5px] font-medium"
+          >
             Target ID
           </label>
           <div className="flex gap-2">
-            <Input
+            <ProjectsInput
               id="rd-ref-id"
               value={targetId}
               disabled={pending}
@@ -195,25 +214,28 @@ export function ReferencePicker({
               }
             />
             {targetType !== 'software-entity' ? (
-              <Button
+              <ProjectsButton
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={pending || !targetId.trim()}
                 onClick={() => void verify()}
               >
                 Verify
-              </Button>
+              </ProjectsButton>
             ) : null}
           </div>
           {status ? (
-            <p className="text-muted-foreground text-xs">Status: {status}</p>
+            <p className="text-fg-muted text-[11.5px]">Status: {status}</p>
           ) : null}
         </div>
-        <div className="space-y-1">
-          <label htmlFor="rd-ref-title" className="text-sm font-medium">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="rd-ref-title"
+            className="text-fg text-[12.5px] font-medium"
+          >
             Fallback title
           </label>
-          <Input
+          <ProjectsInput
             id="rd-ref-title"
             value={title}
             disabled={pending}
@@ -221,7 +243,7 @@ export function ReferencePicker({
             placeholder="Readable title kept with the reference"
           />
         </div>
-        <Button
+        <ProjectsButton
           type="button"
           disabled={!canInsert}
           onClick={() =>
@@ -233,7 +255,7 @@ export function ReferencePicker({
           }
         >
           Insert reference
-        </Button>
+        </ProjectsButton>
       </div>
     </div>
   )

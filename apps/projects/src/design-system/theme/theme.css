@@ -15,6 +15,9 @@
   --color-shell: var(--projects-shell);
   --color-surface: var(--projects-surface);
   --color-surface-2: var(--projects-surface-subtle);
+  --color-sunken: var(--projects-sunken);
+  --color-hover: var(--projects-hover);
+  --color-fg-body: var(--projects-fg-body);
   --color-line: var(--projects-border);
   --color-line-strong: var(--projects-border-strong);
   --color-fg: var(--projects-fg);
@@ -36,7 +39,8 @@
   --radius-control: var(--projects-radius-control);
   --radius-sm: var(--projects-radius-sm);
   --radius-pill: var(--projects-radius-pill);
-  --radius-shell: var(--projects-radius-shell);
+  --radius-tile: var(--projects-radius-tile);
+  --spacing-card: var(--projects-card-padding);
 
   --shadow-sm: var(--projects-shadow-sm);
   --shadow-pop: var(--projects-shadow-pop);
@@ -54,7 +58,7 @@
   --text-title--letter-spacing: -0.03em;
   --text-title--font-weight: 500;
 
-  --text-stat: 24px;
+  --text-stat: 28px;
   --text-stat--line-height: 1.15;
   --text-stat--letter-spacing: -0.02em;
   --text-stat--font-weight: 500;
@@ -64,9 +68,11 @@
   --text-heading--letter-spacing: -0.01em;
   --text-heading--font-weight: 500;
 
-  --text-body: 13.5px;
+  --text-body: var(--projects-text-body);
   --text-body--line-height: 1.4;
 
-  --text-caption: 12px;
+  --text-caption: var(--projects-text-micro);
   --text-caption--line-height: 1.35;
+  --text-small: var(--projects-text-small);
+  --text-small--line-height: 1.4;
 }

@@ -28,14 +28,11 @@ vi.mock('@/features/projects/member-labels', () => ({
 
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
 }))
 
-import {
-  PlanData,
-  PlansData,
-  planKindLabel,
-  serializePlansQuery,
-} from './plans-data'
+import { PlanData, PlansData, serializePlansQuery } from './plans-data'
+import { planKindLabel } from '../mappers'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
@@ -115,7 +112,7 @@ describe('PlansData list', () => {
   it('renders an empty state without pagination', async () => {
     mocks.list.mockResolvedValue(listEnvelope([], false))
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText('No plans')).toBeInTheDocument()
+    expect(screen.getByText('No plans match this view')).toBeInTheDocument()
     expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
   })
 

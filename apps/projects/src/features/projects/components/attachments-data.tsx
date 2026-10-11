@@ -1,5 +1,3 @@
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-
 import {
   AttachmentsPanel,
   type AttachmentCandidate,
@@ -13,13 +11,16 @@ import {
 } from '@/types/attachments'
 import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
 import { storage } from '@/lib/clients/storage'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+type AttachmentError = { code: string; message: string }
 
 /** How many existing files the re-attach picker offers. */
 const EXISTING_FILE_LIMIT = 25
 
 type ExistingFiles = {
   files: AttachmentCandidate[]
-  error: AppErrorValue | null
+  error: AttachmentError | null
 }
 
 /** A row whose file metadata can no longer be read still names the link. */
@@ -135,15 +136,11 @@ export async function AttachmentsData({
 
   if (listed.error || !listed.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Attachments could not be loaded"
-        error={
-          listed.error ?? {
-            code: 'storage/provider-error',
-            message: 'The Storage response was unavailable.',
-          }
+        description={
+          listed.error?.message ?? 'The Storage response was unavailable.'
         }
-        variant="banner"
       />
     )
 
@@ -185,10 +182,9 @@ export async function AttachmentsData({
   return (
     <>
       {existing.error ? (
-        <AppError
+        <ProjectsNotice
           title="Existing files could not be loaded"
-          error={existing.error}
-          variant="banner"
+          description={existing.error.message}
         />
       ) : null}
       <AttachmentsPanel

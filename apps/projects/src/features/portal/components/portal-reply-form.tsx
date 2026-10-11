@@ -1,7 +1,7 @@
 'use client'
 
-import { Button } from '@876/ui/button'
-import { Textarea } from '@876/ui/textarea'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -55,12 +55,15 @@ export function PortalReplyForm({
     <form
       data-slot="portal-reply-form"
       onSubmit={submit}
-      className="space-y-3"
+      className="flex flex-col gap-3"
     >
-      <label htmlFor={`portal-reply-${label}`} className="text-sm font-medium">
+      <label
+        htmlFor={`portal-reply-${label}`}
+        className="text-fg text-[12.5px] font-medium"
+      >
         {label}
       </label>
-      <Textarea
+      <ProjectsTextarea
         id={`portal-reply-${label}`}
         value={body}
         disabled={pending}
@@ -70,13 +73,15 @@ export function PortalReplyForm({
         placeholder="Write a reply…"
       />
       {error ? (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-bad text-[12.5px]">
           {error}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending || !body.trim()}>
-        {pending ? 'Posting…' : 'Reply'}
-      </Button>
+      <div>
+        <ProjectsButton type="submit" disabled={pending || !body.trim()}>
+          {pending ? 'Posting…' : 'Reply'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

@@ -1,13 +1,13 @@
 'use client'
 
 import type { MilestoneDetail } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { phasesClient } from '@/lib/client'
 
 function keyFromName(value: string) {
@@ -23,7 +23,9 @@ export function ClonePhaseForm({ phase }: { phase: MilestoneDetail }) {
   const [name, setName] = useState(`${phase.name} copy`)
   const [key, setKey] = useState(`${phase.key}-copy`)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,37 +56,48 @@ export function ClonePhaseForm({ phase }: { phase: MilestoneDetail }) {
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
-      {error ? <AppError title="Phase not cloned" error={error} variant="banner" /> : null}
-      <div className="876-card space-y-2 p-4 text-sm">
-        <p className="font-medium">Clone configuration</p>
-        <p className="text-muted-foreground">
-          Description, owner, dates, order and Phase custom-field values are copied.
-          Work items, comments and activity are not copied. The new Phase starts open.
+      {error ? (
+        <ProjectsNotice title="Phase not cloned" description={error.message} />
+      ) : null}
+      <div className="border-line border-y py-3">
+        <p className="text-fg text-[13px] font-medium">Clone configuration</p>
+        <p className="text-fg-muted mt-1 text-[12.5px]">
+          Description, owner, dates, order and Phase custom-field values are
+          copied. Work items, comments and activity are not copied. The new
+          Phase starts open.
         </p>
       </div>
-      <FormRow label="Name" htmlFor="phase-clone-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="phase-clone-name" required>
+        <ProjectsInput
           id="phase-clone-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoFocus
         />
-      </FormRow>
-      <FormRow label="Key" htmlFor="phase-clone-key" required>
-        <Input
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Key" htmlFor="phase-clone-key" required>
+        <ProjectsInput
           id="phase-clone-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           placeholder={keyFromName(name)}
         />
-      </FormRow>
+      </ProjectsFormRow>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.back()} disabled={pending}>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.back()}
+          disabled={pending}
+        >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={pending || !name.trim() || !keyFromName(key || name)}>
+        </ProjectsButton>
+        <ProjectsButton
+          type="submit"
+          disabled={pending || !name.trim() || !keyFromName(key || name)}
+        >
           {pending ? 'Cloning…' : 'Clone phase'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

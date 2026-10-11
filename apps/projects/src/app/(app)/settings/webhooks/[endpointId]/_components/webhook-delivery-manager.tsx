@@ -1,12 +1,13 @@
 'use client'
 
 import type { WebhookDelivery } from '@876/projects-ui/platform/types'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   deliveries: readonly WebhookDelivery[]
@@ -15,7 +16,7 @@ type Props = {
 export function WebhookDeliveryManager({ deliveries }: Props) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [replayedId, setReplayedId] = useState<string | null>(null)
 
   const replayable = deliveries.filter(
@@ -47,17 +48,13 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
       className="flex flex-col gap-2"
     >
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Delivery not replayed"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       {replayedId ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-600 dark:text-emerald-400"
-        >
+        <p role="status" className="text-good text-[12.5px] font-medium">
           Delivery replayed.
         </p>
       ) : null}
@@ -65,20 +62,20 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
         <div
           key={delivery.id}
           data-slot="webhook-delivery-manage-row"
-          className="flex flex-wrap items-center gap-2 rounded-md border px-4 py-2.5"
+          className="border-line flex flex-wrap items-center gap-2 rounded-[14px] border px-4 py-2.5"
         >
-          <span className="min-w-0 flex-1 truncate font-mono text-xs">
+          <span className="text-fg min-w-0 flex-1 truncate font-mono text-[11.5px]">
             {delivery.eventType} · attempt {delivery.attempt}
           </span>
-          <Button
+          <ProjectsButton
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={pendingId === delivery.id}
             onClick={() => void replay(delivery.id)}
           >
             Replay
-          </Button>
+          </ProjectsButton>
         </div>
       ))}
     </section>

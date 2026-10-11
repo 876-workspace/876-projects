@@ -1,9 +1,11 @@
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import Link from 'next/link'
+
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { blankUiRule } from '@/lib/automation-mappers'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form'
 
@@ -14,13 +16,13 @@ export default async function NewAutomationRulePage() {
   await requireProjectsContext()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/automation"
-        label="Automation rules"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">New rule</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/automation" className="hover:text-fg">
+          Automation rules
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New rule" />
       <AutomationRuleForm mode="create" initial={blankUiRule()} />
     </div>
   )

@@ -1,9 +1,11 @@
-import { Badge } from '@876/ui/badge'
+import { StatusDot } from '@/design-system/data/status-dot'
 
 export function ClientVisibleBadge({
   clientVisible,
 }: {
   clientVisible: boolean
 }) {
-  return clientVisible ? <Badge variant="info">Client visible</Badge> : null
+  return clientVisible ? (
+    <StatusDot tone="info">Client visible</StatusDot>
+  ) : null
 }

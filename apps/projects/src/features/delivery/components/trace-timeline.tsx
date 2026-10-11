@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react'
 import type { AgentTraceEventsResponse } from '@876/projects/contracts'
 
 import { deliveryClient } from '@/lib/client/delivery'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 export function TraceTimeline({
   runId,
@@ -38,44 +40,44 @@ export function TraceTimeline({
 
   return (
     <details className="w-full">
-      <summary className="cursor-pointer text-sm underline underline-offset-4">
+      <summary className="text-fg cursor-pointer text-[12.5px] underline underline-offset-4">
         View timeline
       </summary>
       <form onSubmit={load} className="mt-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="text-fg flex items-center gap-2 text-[12.5px]">
           <span>Tool</span>
-          <input
+          <ProjectsInput
             name="tool"
             maxLength={120}
-            className="rounded-md border bg-background px-3 py-2"
             placeholder="All tools"
+            className="w-44"
           />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input name="failedOnly" type="checkbox" />
+        <label className="text-fg flex items-center gap-2 text-[12.5px]">
+          <input
+            name="failedOnly"
+            type="checkbox"
+            className="accent-primary size-4"
+          />
           Failures only
         </label>
-        <button
-          className="rounded-md border px-3 py-2 text-sm"
-          type="submit"
-          disabled={pending}
-        >
+        <ProjectsButton type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Loading…' : 'Load events'}
-        </button>
+        </ProjectsButton>
       </form>
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="text-bad mt-2 text-[12.5px]">
           {error}
         </p>
       ) : null}
       {result ? (
-        <ol className="mt-3 divide-y" aria-live="polite">
+        <ol className="divide-line mt-3 divide-y" aria-live="polite">
           {result.events.map((event, index) => (
             <li
               key={`${event.at}-${event.event}-${index}`}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
+              className="text-fg flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[12.5px]"
             >
-              <time className="text-muted-foreground tabular-nums">
+              <time className="text-fg-muted tabular-nums">
                 {new Date(event.at * 1000).toLocaleTimeString()}
               </time>
               <span>{event.event.replaceAll('.', ' ')}</span>
@@ -87,18 +89,19 @@ export function TraceTimeline({
                     : ''}
                 </span>
               ) : null}
-              <span className="text-muted-foreground">
+              <span className="text-fg-muted">
                 {event.nativeAgentId ?? event.harness}
               </span>
-              {event.event === 'tool.failure' || event.tool?.success === false ? (
-                <span className="text-destructive">Failed</span>
+              {event.event === 'tool.failure' ||
+              event.tool?.success === false ? (
+                <span className="text-bad">Failed</span>
               ) : event.tool?.success === true ? (
-                <span className="text-muted-foreground">Succeeded</span>
+                <span className="text-fg-muted">Succeeded</span>
               ) : null}
             </li>
           ))}
           {result.events.length === 0 ? (
-            <li className="text-muted-foreground py-3 text-sm">
+            <li className="text-fg-muted py-3 text-[12.5px]">
               No events match these filters.
             </li>
           ) : null}

@@ -1,10 +1,9 @@
-import { AppError } from '@876/ui/app-error'
-
 import { GanttBaselines } from '@/features/projects/components/gantt-baselines'
 import { GanttView } from '@/features/projects/components/gantt-view'
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function GanttData({
   orgId,
@@ -24,15 +23,11 @@ export async function GanttData({
 
   if (ganttResult.error || !ganttResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The timeline could not be loaded"
-        error={
-          ganttResult.error ?? {
-            code: 'projects/gantt-unavailable',
-            message: 'The timeline could not be loaded.',
-          }
+        description={
+          ganttResult.error?.message ?? 'The timeline could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -46,12 +41,11 @@ export async function GanttData({
     access.status === 'ok' && canAccess(access.context, 'projects.edit')
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {baselineError ? (
-        <AppError
+        <ProjectsNotice
           title="Some baseline data could not be loaded"
-          error={baselineError}
-          variant="banner"
+          description={baselineError.message}
         />
       ) : null}
       <GanttView

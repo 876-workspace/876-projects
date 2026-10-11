@@ -1,12 +1,11 @@
-import { AppError } from '@876/ui/app-error'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { LayoutsSettings } from '@/features/projects/components/layouts-settings'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Layouts' }
 
@@ -21,22 +20,19 @@ export default async function LayoutsPage() {
   const typeNames: Record<string, string> = {}
   for (const type of types.data?.data ?? []) typeNames[type.id] = type.name
 
+  const loadError = layouts.error ?? types.error
+
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <h1 className="876-page-title mb-2">Layouts</h1>
-      {(layouts.error ?? types.error) ? (
-        <div className="mb-4">
-          <AppError
-            title="Layouts could not be loaded"
-            error={
-              (layouts.error ?? types.error) as NonNullable<
-                typeof layouts.error
-              >
-            }
-            variant="banner"
-          />
-        </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Layouts"
+        description="Which fields each form shows."
+      />
+      {loadError ? (
+        <ProjectsNotice
+          title="Layouts could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <LayoutsSettings
         layouts={layouts.data?.data ?? []}

@@ -1,11 +1,11 @@
 'use client'
 
-import { Button } from '@876/ui/button'
-import { DropdownMenuItem } from '@876/ui/dropdown-menu'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { followsClient } from '@/lib/client/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsMenuItem } from '@/design-system/primitives/projects-menu'
 import type { FollowSubjectType } from '@/types/collaboration'
 
 type FollowButtonProps = {
@@ -50,27 +50,26 @@ export function FollowButton({
 
   if (menuItem) {
     return (
-      <DropdownMenuItem
+      <ProjectsMenuItem
         disabled={pending}
         onClick={() => void toggle()}
         className={className}
       >
         {pending ? 'Updating…' : following ? 'Unfollow' : 'Follow'}
-      </DropdownMenuItem>
+      </ProjectsMenuItem>
     )
   }
 
   return (
-    <Button
+    <ProjectsButton
       type="button"
-      variant="outline"
-      size="sm"
+      variant="secondary"
       aria-pressed={following}
       disabled={pending}
       onClick={toggle}
       className={className}
     >
       {following ? 'Following' : 'Follow'}
-    </Button>
+    </ProjectsButton>
   )
 }

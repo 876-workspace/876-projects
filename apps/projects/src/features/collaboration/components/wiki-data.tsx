@@ -1,10 +1,9 @@
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapMentionMembers, mapWikiPage, mapWikiRevision } from '../mappers'
 
@@ -31,28 +30,23 @@ export async function ProjectWikiData({
   const pagesResult = await projects.wiki.list(orgId, projectId, { limit: 100 })
   if (pagesResult.error || !pagesResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="Wiki pages could not be loaded"
-        error={
-          pagesResult.error ?? {
-            code: 'projects/wiki-unavailable',
-            message: 'Wiki pages could not be loaded.',
-          }
+        description={
+          pagesResult.error?.message ?? 'Wiki pages could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {canEdit ? (
         <div>
-          <Link
+          <ProjectsButton
             href={`/projects/${encodeURIComponent(projectId)}/wiki/new`}
-            className={buttonVariants({ variant: 'default', size: 'sm' })}
           >
             New page
-          </Link>
+          </ProjectsButton>
         </div>
       ) : null}
       <WikiTree
@@ -84,15 +78,11 @@ export async function WikiPageData({
   if (pageResult.error?.code === 'projects/wiki-page-not-found') notFound()
   if (pageResult.error || !pageResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The wiki page could not be loaded"
-        error={
-          pageResult.error ?? {
-            code: 'projects/wiki-unavailable',
-            message: 'The wiki page could not be loaded.',
-          }
+        description={
+          pageResult.error?.message ?? 'The wiki page could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -112,7 +102,7 @@ export async function WikiPageData({
   )
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside aria-label="Wiki pages">
         <WikiTree
           pages={(pagesResult.data?.data ?? []).map(mapWikiPage)}
@@ -120,15 +110,15 @@ export async function WikiPageData({
           currentPageId={page.id}
         />
       </aside>
-      <div className="space-y-6">
+      <div className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2">
           {canEdit ? (
-            <Link
+            <ProjectsButton
+              variant="secondary"
               href={`/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(page.slug)}/edit`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               Edit
-            </Link>
+            </ProjectsButton>
           ) : null}
         </div>
         <WikiPageView page={page} bodyMarkdown={pageResult.data.body} />
@@ -199,15 +189,11 @@ export async function WikiEditPageData({
   if (pageResult.error?.code === 'projects/wiki-page-not-found') notFound()
   if (pageResult.error || !pageResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The wiki page could not be loaded"
-        error={
-          pageResult.error ?? {
-            code: 'projects/wiki-unavailable',
-            message: 'The wiki page could not be loaded.',
-          }
+        description={
+          pageResult.error?.message ?? 'The wiki page could not be loaded.'
         }
-        variant="banner"
       />
     )
   return (

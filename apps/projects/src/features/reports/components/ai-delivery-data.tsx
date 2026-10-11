@@ -1,11 +1,16 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import type { AiDeliveryUsageRow } from '@876/projects'
-import { AppError } from '@876/ui/app-error'
 
 import type { AiDeliveryReportQuery, AiDeliveryExport } from '@/types/reporting'
-import { CsvExportLink } from '@876/projects-ui/reports/csv-export-link'
+import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsTable } from '@/design-system/data/projects-table'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 function Section({
   title,
@@ -14,14 +19,14 @@ function Section({
   period,
 }: {
   title: string
-  children: React.ReactNode
+  children: ReactNode
   report: AiDeliveryExport
   period: AiDeliveryReportQuery
 }) {
   return (
-    <section className="space-y-3">
+    <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-fg text-[13.5px] font-medium">{title}</h2>
         <CsvExportLink
           href={aiDeliveryExportHref(report, period)}
           download={`ai-delivery-${report.replace('/', '-')}.csv`}
@@ -36,31 +41,27 @@ function Section({
 function MetricTable({ totals }: { totals: Record<string, number> }) {
   const entries = Object.entries(totals)
   if (entries.length === 0)
-    return <p className="text-muted-foreground text-sm">No activity</p>
+    return <p className="text-fg-muted text-[12.5px]">No activity</p>
 
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left">
-          <th scope="col" className="py-1 pr-4 font-medium">
-            Metric
-          </th>
-          <th scope="col" className="py-1 text-right font-medium tabular-nums">
-            Value
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
+      <ProjectsTable
+        caption="Totals"
+        columns={[
+          { key: 'metric', header: 'Metric' },
+          { key: 'value', header: 'Value', className: 'text-right' },
+        ]}
+      >
         {entries.map(([metric, count]) => (
-          <tr key={metric} className="border-t">
-            <td className="py-1 pr-4 capitalize">
+          <tr key={metric}>
+            <td className="text-fg capitalize">
               {metric.replace(/([a-z])([A-Z])/g, '$1 $2')}
             </td>
-            <td className="py-1 text-right tabular-nums">{count}</td>
+            <td className="text-right tabular-nums">{count}</td>
           </tr>
         ))}
-      </tbody>
-    </table>
+      </ProjectsTable>
+    </div>
   )
 }
 
@@ -75,10 +76,9 @@ export async function AiDeliveryOverviewData({
   return (
     <Section title="Overview" report="overview" period={period}>
       {overview.error ? (
-        <AppError
+        <ProjectsNotice
           title="The AI Delivery overview could not be loaded"
-          error={overview.error}
-          variant="banner"
+          description={overview.error.message}
         />
       ) : (
         <MetricTable totals={overview.data.totals} />
@@ -107,10 +107,9 @@ export async function AiDeliveryUsageData({
       period={period}
     >
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title={`${dimension[0].toUpperCase()}${dimension.slice(1)} usage could not be loaded`}
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : (
         <UsageTable
@@ -137,22 +136,25 @@ export async function AiDeliveryOrchestrationData({
   return (
     <Section title="Orchestration" report="orchestration" period={period}>
       {orchestration.error ? (
-        <AppError
+        <ProjectsNotice
           title="Orchestration could not be loaded"
-          error={orchestration.error}
-          variant="banner"
+          description={orchestration.error.message}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <MetricTable totals={orchestration.data.totals} />
-          <h3 className="text-sm font-medium">Orchestrator models</h3>
+          <h3 className="text-fg text-[12.5px] font-medium">
+            Orchestrator models
+          </h3>
           <UsageTable
             rows={orchestration.data.models}
             dimension="model"
             role="orchestrator"
             projectId={period.projectId}
           />
-          <h3 className="text-sm font-medium">Orchestrator harnesses</h3>
+          <h3 className="text-fg text-[12.5px] font-medium">
+            Orchestrator harnesses
+          </h3>
           <UsageTable
             rows={orchestration.data.harnesses}
             dimension="harness"
@@ -165,6 +167,16 @@ export async function AiDeliveryOrchestrationData({
   )
 }
 
+const RETRY_COLUMNS = [
+  { key: 'model', header: 'Model' },
+  { key: 'harness', header: 'Harness' },
+  { key: 'executions', header: 'Executions', className: 'text-right' },
+  { key: 'retries', header: 'Retries', className: 'text-right' },
+  { key: 'quota', header: 'Quota exhausted', className: 'text-right' },
+  { key: 'failed', header: 'Failed', className: 'text-right' },
+  { key: 'killed', header: 'Killed', className: 'text-right' },
+]
+
 export async function AiDeliveryRetriesData({
   orgId,
   period,
@@ -176,71 +188,36 @@ export async function AiDeliveryRetriesData({
   return (
     <Section title="Retries" report="retries" period={period}>
       {retries.error ? (
-        <AppError
+        <ProjectsNotice
           title="Retries could not be loaded"
-          error={retries.error}
-          variant="banner"
+          description={retries.error.message}
         />
       ) : retries.data.rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No retries</p>
+        <p className="text-fg-muted text-[12.5px]">No retries</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left">
-              <th scope="col" className="py-1 pr-4 font-medium">
-                Model
-              </th>
-              <th scope="col" className="py-1 pr-4 font-medium">
-                Harness
-              </th>
-              <th
-                scope="col"
-                className="py-1 text-right font-medium tabular-nums"
-              >
-                Executions
-              </th>
-              <th
-                scope="col"
-                className="py-1 text-right font-medium tabular-nums"
-              >
-                Retries
-              </th>
-              {['Quota exhausted', 'Failed', 'Killed'].map((label) => (
-                <th
-                  key={label}
-                  scope="col"
-                  className="py-1 text-right font-medium"
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
+        <div className="border-line min-w-0 overflow-x-auto border-y">
+          <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
             {retries.data.rows.map((row, index) => (
               <tr
                 key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
-                className="border-t"
               >
-                <td className="py-1 pr-4">{row.modelKey ?? 'Unknown'}</td>
-                <td className="py-1 pr-4">{row.harnessKey ?? 'Unknown'}</td>
-                <td className="py-1 text-right tabular-nums">
-                  {row.executions}
-                </td>
-                <td className="py-1 text-right tabular-nums">
+                <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
+                <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
+                <td className="text-right tabular-nums">{row.executions}</td>
+                <td className="text-right tabular-nums">
                   {row.retryExecutions}
                 </td>
                 {[row.quotaExhausted, row.failed, row.killed].map(
-                  (count, index) => (
-                    <td key={index} className="py-1 text-right tabular-nums">
+                  (count, cellIndex) => (
+                    <td key={cellIndex} className="text-right tabular-nums">
                       {count}
                     </td>
                   )
                 )}
               </tr>
             ))}
-          </tbody>
-        </table>
+          </ProjectsTable>
+        </div>
       )}
     </Section>
   )
@@ -257,39 +234,38 @@ export async function AiDeliveryOutcomesData({
   return (
     <Section title="Outcomes" report="outcomes" period={period}>
       {outcomes.error ? (
-        <AppError
+        <ProjectsNotice
           title="Outcomes could not be loaded"
-          error={outcomes.error}
-          variant="banner"
+          description={outcomes.error.message}
         />
       ) : outcomes.data.executions.length === 0 &&
         outcomes.data.reports.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No outcomes</p>
+        <p className="text-fg-muted text-[12.5px]">No outcomes</p>
       ) : (
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <h3 className="text-sm font-medium">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-fg text-[12.5px] font-medium">
               Executions by status{' '}
-              <span className="text-muted-foreground font-normal tabular-nums">
+              <span className="text-fg-muted font-normal tabular-nums">
                 {outcomes.data.executions.reduce(
                   (sum, row) => sum + row.count,
                   0
                 )}
               </span>
             </h3>
-            <ul className="space-y-1 text-sm">
+            <ul className="flex flex-col gap-1 text-[12.5px]">
               {outcomes.data.executions.map((row, index) => (
                 <li
                   key={`execution-${row.status ?? 'unknown'}-${row.role}-${index}`}
-                  className="flex flex-wrap gap-x-2"
+                  className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     {row.modelKey ?? 'Unknown model'} ·{' '}
                     {row.harnessKey ?? 'Unknown harness'} ·{' '}
                     {row.routeKey ?? 'Unknown route'}
                   </span>
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     · {row.status ?? 'unknown status'}
                   </span>
                   <span className="tabular-nums">{row.count}</span>
@@ -297,26 +273,26 @@ export async function AiDeliveryOutcomesData({
               ))}
             </ul>
           </div>
-          <div className="space-y-1.5">
-            <h3 className="text-sm font-medium">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-fg text-[12.5px] font-medium">
               Reports by outcome{' '}
-              <span className="text-muted-foreground font-normal tabular-nums">
+              <span className="text-fg-muted font-normal tabular-nums">
                 {outcomes.data.reports.reduce((sum, row) => sum + row.count, 0)}
               </span>
             </h3>
-            <ul className="space-y-1 text-sm">
+            <ul className="flex flex-col gap-1 text-[12.5px]">
               {outcomes.data.reports.map((row, index) => (
                 <li
                   key={`report-${row.outcome ?? 'unknown'}-${row.role}-${index}`}
-                  className="flex flex-wrap gap-x-2"
+                  className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     {row.modelKey ?? 'Unknown model'} ·{' '}
                     {row.harnessKey ?? 'Unknown harness'} ·{' '}
                     {row.routeKey ?? 'Unknown route'}
                   </span>
-                  <span className="text-muted-foreground">
+                  <span className="text-fg-muted">
                     · {row.outcome ?? 'no outcome yet'}
                   </span>
                   <span className="tabular-nums">{row.count}</span>
@@ -331,6 +307,26 @@ export async function AiDeliveryOutcomesData({
   )
 }
 
+const USAGE_COLUMNS = [
+  'Attribution',
+  'Executions',
+  'Orchestrators',
+  'Implementers',
+  'Reviewers',
+  'Researchers',
+  'Verifiers',
+  'Completed',
+  'Failed',
+  'Final reports',
+  'Average duration (ms)',
+  'Runs',
+  'Issues',
+].map((header, index) => ({
+  key: `${index}-${header}`,
+  header,
+  className: index === 0 ? undefined : 'text-right',
+}))
+
 function UsageTable({
   rows,
   dimension,
@@ -343,39 +339,15 @@ function UsageTable({
   projectId?: string
 }) {
   if (rows.length === 0)
-    return <p className="text-muted-foreground text-sm">No {dimension} usage</p>
+    return <p className="text-fg-muted text-[12.5px]">No {dimension} usage</p>
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr>
-            {[
-              'Attribution',
-              'Executions',
-              'Orchestrators',
-              'Implementers',
-              'Reviewers',
-              'Researchers',
-              'Verifiers',
-              'Completed',
-              'Failed',
-              'Final reports',
-              'Average duration (ms)',
-              'Runs',
-              'Issues',
-            ].map((label) => (
-              <th
-                key={label}
-                scope="col"
-                className="px-2 py-1 text-left font-medium"
-              >
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
+    <div className="min-w-0">
+      <div className="border-line min-w-0 overflow-x-auto border-y">
+        <ProjectsTable
+          caption={`Usage by ${dimension}`}
+          columns={USAGE_COLUMNS}
+        >
           {rows.map((row) => {
             const params = new URLSearchParams()
             if (row.key !== 'unknown')
@@ -389,12 +361,12 @@ function UsageTable({
             if (projectId) params.set('projectId', projectId)
 
             return (
-              <tr key={row.key} className="border-t">
-                <td className="px-2 py-1">
+              <tr key={row.key}>
+                <td className="text-fg">
                   {row.key !== 'unknown' ? (
                     <Link
                       href={`/reports/delivery?${params}`}
-                      className="underline underline-offset-4"
+                      className={linkClass}
                     >
                       {row.label}
                     </Link>
@@ -418,16 +390,16 @@ function UsageTable({
                   row.distinctRuns,
                   row.distinctIssues,
                 ].map((value, index) => (
-                  <td key={index} className="px-2 py-1 tabular-nums">
+                  <td key={index} className="text-right tabular-nums">
                     {value}
                   </td>
                 ))}
               </tr>
             )
           })}
-        </tbody>
-      </table>
-      <p className="text-muted-foreground mt-2 text-xs">
+        </ProjectsTable>
+      </div>
+      <p className="text-fg-muted mt-2 text-[11.5px]">
         Report links show submission history across all dates; execution counts
         use the selected creation period.
       </p>

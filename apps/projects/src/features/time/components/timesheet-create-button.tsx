@@ -1,11 +1,11 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { timeClient } from '@/lib/client/time'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { TimePeriod } from '@/types/time'
 
@@ -18,7 +18,9 @@ import type { TimePeriod } from '@/types/time'
 export function TimesheetCreateButton({ period }: { period: TimePeriod }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
 
   async function create() {
     if (pending) return
@@ -45,23 +47,21 @@ export function TimesheetCreateButton({ period }: { period: TimePeriod }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="The timesheet was not created"
-          error={error}
-          variant="form"
+          description={error.message}
         />
       ) : null}
-      <Button
+      <ProjectsButton
         type="button"
-        variant="info"
         size="sm"
         disabled={pending}
         onClick={create}
       >
         {pending ? 'Creating…' : 'Create for period'}
-      </Button>
+      </ProjectsButton>
     </div>
   )
 }

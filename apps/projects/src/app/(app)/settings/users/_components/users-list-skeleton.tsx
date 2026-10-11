@@ -1,11 +1,9 @@
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-
-import { USERS_SKELETON_COLUMNS } from './users-skeleton-columns'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export function UsersListSkeleton() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <DataTableSkeleton columns={USERS_SKELETON_COLUMNS} />
+      <ProjectsSkeleton className="h-64" />
     </div>
   )
 }

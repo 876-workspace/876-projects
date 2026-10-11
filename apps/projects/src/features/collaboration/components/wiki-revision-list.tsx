@@ -1,12 +1,12 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { wikiClient } from '@/lib/client/collaboration'
 import type { UiWikiRevision } from '@/types/collaboration'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { RevisionDiff, type DiffableBody } from './revision-diff'
 
@@ -45,14 +45,16 @@ export function WikiRevisionList({
 }) {
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   if (revisions.length === 0) {
     return (
       <p
         data-slot="wiki-revision-list-empty"
-        className="text-muted-foreground py-12 text-center text-sm"
+        className="text-fg-muted py-12 text-center text-[12.5px]"
       >
         No revisions yet
       </p>
@@ -81,9 +83,17 @@ export function WikiRevisionList({
   }
 
   return (
-    <section aria-label={`Revisions of ${pageTitle}`} className="space-y-2">
-      <h2 className="text-sm font-semibold">Revisions</h2>
-      {error ? <AppError error={error} variant="banner" /> : null}
+    <section
+      aria-label={`Revisions of ${pageTitle}`}
+      className="flex flex-col gap-2"
+    >
+      <h2 className="text-fg text-[13px] font-medium">Revisions</h2>
+      {error ? (
+        <ProjectsNotice
+          title="The revision was not restored"
+          description={error.message}
+        />
+      ) : null}
       <ul data-slot="wiki-revision-list" className="flex flex-col gap-2">
         {revisions.map((revision, index) => {
           const previous = revisions[index + 1] ?? null
@@ -92,14 +102,14 @@ export function WikiRevisionList({
             <li
               key={revision.id}
               data-slot="wiki-revision-list-item"
-              className="rounded-md border px-4 py-3"
+              className="border-line rounded-[10px] border px-4 py-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">
+                <span className="text-fg text-[12.5px] font-medium">
                   Revision {revision.revision}
                 </span>
-                <div className="flex flex-wrap gap-2">
-                  <Button
+                <div className="flex flex-wrap gap-1.5">
+                  <ProjectsButton
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -111,10 +121,10 @@ export function WikiRevisionList({
                       : previous
                         ? `Compare with revision ${previous.revision}`
                         : 'Show content'}
-                  </Button>
-                  <Button
+                  </ProjectsButton>
+                  <ProjectsButton
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={pendingId !== null || !currentRevisionId}
                     title={
@@ -127,17 +137,17 @@ export function WikiRevisionList({
                     {pendingId === revision.id
                       ? 'Restoring…'
                       : `Restore revision ${revision.revision}`}
-                  </Button>
+                  </ProjectsButton>
                 </div>
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-fg-muted mt-1 text-[11.5px]">
                 {revision.authorLabel} · {formatDate(revision.createdAt)}
               </p>
-              <p className="text-muted-foreground mt-0.5 font-mono text-[11px] break-all">
+              <p className="text-fg-muted mt-0.5 font-mono text-[11px] break-all">
                 {revision.id}
               </p>
               {expanded ? (
-                <div className="mt-3 border-t pt-3">
+                <div className="border-line mt-3 border-t pt-3">
                   {previous ? (
                     <RevisionDiff
                       before={toDiffable(previous)}

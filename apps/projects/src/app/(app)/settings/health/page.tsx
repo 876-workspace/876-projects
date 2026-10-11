@@ -1,10 +1,10 @@
-import { MetricsSummaryPanel } from '@876/projects-ui/platform/metrics-summary-panel'
-import { AppError } from '@876/ui/app-error'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { toUiMetricsSummary } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsMetricsSummaryPanel } from './_components/metrics-summary-panel'
 
 export const metadata = { title: 'Platform health' }
 
@@ -13,23 +13,21 @@ export default async function HealthPage() {
   const result = await integration.getMetricsSummary()
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <h1 className="876-page-title mb-2">Health</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Health"
+        description="Automation, webhook, and import reliability."
+      />
       {result.error || !result.data ? (
-        <AppError
+        <ProjectsNotice
           title="Metrics could not be loaded"
-          error={
-            result.error ?? {
-              code: 'projects/metrics-unavailable',
-              message: 'Metrics could not be loaded.',
-            }
-          }
-          variant="banner"
+          description={result.error?.message ?? 'Metrics could not be loaded.'}
         />
       ) : (
         <div className="max-w-4xl">
-          <MetricsSummaryPanel summary={toUiMetricsSummary(result.data)} />
+          <ProjectsMetricsSummaryPanel
+            summary={toUiMetricsSummary(result.data)}
+          />
         </div>
       )}
     </div>

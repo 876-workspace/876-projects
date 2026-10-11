@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import type { NavGroupDefinition } from '@876/core/access'
 import { cn } from '@876/core/utils'
 
-import { isActiveProjectsPath } from './nav-link'
+import { isActiveProjectsPath } from '@/design-system/layout/nav-path'
 import { NavIcon } from './nav-icons'
 
 // iOS tab bars hold at most five tabs; the fifth is always "More".
@@ -46,7 +46,7 @@ export function TabBar({
                 'flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.625rem] font-medium transition-colors focus-visible:outline-hidden',
                 active
                   ? 'bg-foreground/[0.06] text-foreground dark:bg-white/10'
-                  : 'text-muted-foreground active:text-foreground'
+                  : 'text-fg-muted active:text-fg'
               )}
             >
               <NavIcon icon={tab.icon} className="size-6" />

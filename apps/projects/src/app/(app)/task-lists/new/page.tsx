@@ -1,10 +1,11 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { NewTaskListData } from '@/features/projects/components/new-task-list-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'New task list' }
 
@@ -15,12 +16,14 @@ export default async function NewTaskListPage({ searchParams }: Props) {
   const { project } = await searchParams
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/projects" label="Projects" className="mb-4" />
-      <ResourceToolbar title="New task list" />
-      <Suspense
-        fallback={<div className="876-card h-96 max-w-3xl animate-pulse" />}
-      >
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
+      </p>
+      <ProjectsPageHeader title="New task list" />
+      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
         <NewTaskListData projectId={project} />
       </Suspense>
     </div>

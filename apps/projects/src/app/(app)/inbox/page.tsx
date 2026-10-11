@@ -1,21 +1,15 @@
-import { DataTableSkeleton } from '@876/ui/data-table-skeleton'
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
-import { StatusFilterHeading } from '@876/ui/status-filter-heading'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
+import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'Inbox' }
 type Props = { searchParams: Promise<{ status?: string }> }
-const options = [
-  { value: 'inbox', label: 'Inbox' },
-  { value: 'promoted', label: 'Promoted' },
-  { value: 'discarded', label: 'Discarded' },
-  { value: 'all', label: 'All' },
-]
 
 export default async function InboxPage({ searchParams }: Props) {
   const access = await requireAppAccess({
@@ -28,31 +22,45 @@ export default async function InboxPage({ searchParams }: Props) {
       ? selected
       : 'inbox'
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <ResourceToolbar
+    <div className="projects-page">
+      <ProjectsPageHeader
         title="Inbox"
-        titleFilter={
-          <StatusFilterHeading label="Inbox" value={status} options={options} />
-        }
-        refresh
-      />
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columns={[
-              { label: 'Idea' },
-              { label: 'Status', cell: 'badge' },
-              { label: 'Project hint' },
+        description="Capture now, triage into plans when ready."
+        actions={
+          <ProjectsSegmentedControl
+            ariaLabel="Filter by capture status"
+            value={status}
+            options={[
+              { value: 'inbox', label: 'Inbox', href: '/inbox' },
+              {
+                value: 'promoted',
+                label: 'Promoted',
+                href: '/inbox?status=promoted',
+              },
+              {
+                value: 'discarded',
+                label: 'Discarded',
+                href: '/inbox?status=discarded',
+              },
+              { value: 'all', label: 'All', href: '/inbox?status=all' },
             ]}
-            rows={6}
           />
         }
-      >
-        <CapturesData
-          status={status === 'all' ? undefined : status}
-          canEdit={canAccess(access, 'projects.edit')}
-        />
-      </Suspense>
+      />
+      <div className="mt-4">
+        <Suspense
+          fallback={
+            <div className="border-line min-w-0 overflow-x-auto border-y">
+              <ProjectsTableSkeleton rows={6} columns={3} />
+            </div>
+          }
+        >
+          <CapturesData
+            status={status === 'all' ? undefined : status}
+            canEdit={canAccess(access, 'projects.edit')}
+          />
+        </Suspense>
+      </div>
     </div>
   )
 }

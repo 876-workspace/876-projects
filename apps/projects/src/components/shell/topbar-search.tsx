@@ -2,23 +2,20 @@
 
 import { useRouter } from 'next/navigation'
 
-import {
-  TopbarSearch as SharedTopbarSearch,
-  type TopbarSearchItem,
-} from '@876/ui/topbar-search'
+import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
 
-const QUICK_ACTIONS: TopbarSearchItem[] = [
+const QUICK_ACTIONS = [
   {
     group: 'Actions',
-    title: 'New request / ticket',
-    href: '/requests/new',
-    keywords: ['create', 'add', 'ticket', 'request', 'new'],
+    title: 'New issue',
+    href: '/issues/new',
+    keywords: ['create', 'add', 'issue', 'new'],
   },
   {
     group: 'Actions',
-    title: 'New customer',
-    href: '/customers/new',
-    keywords: ['create', 'add', 'customer', 'new'],
+    title: 'New project',
+    href: '/projects/new',
+    keywords: ['create', 'add', 'project', 'new'],
   },
 ]
 
@@ -28,26 +25,20 @@ export function TopbarSearch({
   navigation: Array<{ title: string; href: string }>
 }) {
   const router = useRouter()
-  const items = getSearchItems(navigation)
+  const items = [
+    ...navigation.map((item) => ({
+      group: 'Navigation',
+      title: item.title,
+      href: item.href,
+      keywords: [item.title.toLowerCase()],
+    })),
+    ...QUICK_ACTIONS,
+  ]
 
   return (
-    <SharedTopbarSearch
+    <ProjectsCommandMenu
       items={items}
       onNavigate={(href) => router.push(href)}
-      className="flex w-36 sm:w-56 md:w-72"
     />
   )
-}
-
-function getSearchItems(
-  navigation: Array<{ title: string; href: string }>
-): TopbarSearchItem[] {
-  const navigationItems = navigation.map((item) => ({
-    group: 'Navigation',
-    title: item.title,
-    href: item.href,
-    keywords: [item.title.toLowerCase()],
-  }))
-
-  return [...navigationItems, ...QUICK_ACTIONS]
 }

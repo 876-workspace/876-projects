@@ -1,28 +1,16 @@
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
-import {
-  IssueActivityPanel,
-  IssueDetailBody,
-  IssueDetailHeader,
-  IssueMetaRail,
-} from '@876/projects-ui/issue-detail'
-import { IssueAgentActions } from '@876/projects-ui/issue-agent-actions'
 import { formatAgentBrief } from '@876/projects/agent-brief'
-import { AppError } from '@876/ui/app-error'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@876/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
 import { MoreHorizontalIcon } from '@876/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { SheetTrigger } from '@876/ui/sheet'
 
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { FollowButton } from '@/features/collaboration/components/follow-button'
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
+import { IssueAgentActions } from '@/features/projects/components/issue-agent-actions'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
 import { IssueCommentsLoader } from '@/features/projects/components/issue-comments-loader'
 import { IssueLinksData } from '@/features/projects/components/issue-links-data'
@@ -32,8 +20,16 @@ import { RemindersData } from '@/features/projects/components/reminders-data'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
+import { ProjectsMenuContent } from '@/design-system/primitives/projects-menu'
+import { ProjectsSheetTrigger } from '@/design-system/overlays/projects-sheet'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { IssueActivityTimeline } from './issue-activity'
+import { IssueHeader } from './issue-header'
 import { IssueImplementationData } from './issue-implementation-data'
+import { IssueMetaRail } from './issue-meta-rail'
+import { IssueOverview } from './issue-overview'
 import { IssueVisibilityData } from './issue-visibility-data'
 import { IssueDetailsRail } from './issue-details-rail'
 import { IssueWorkPanel } from './issue-work-panel'
@@ -73,15 +69,11 @@ export async function IssueDetailData({
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The issue could not be loaded"
-        error={
-          issueResult.error ?? {
-            code: 'projects/issue-unavailable',
-            message: 'The issue could not be loaded.',
-          }
+        description={
+          issueResult.error?.message ?? 'The issue could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -156,27 +148,26 @@ export async function IssueDetailData({
   })
 
   return (
-    <div className="mx-auto w-full max-w-[1280px]" data-issue-view>
+    <div className="w-full" data-issue-view>
       <DropdownMenu>
-        <IssueDetailHeader
+        <IssueHeader
           issue={issue}
           parentIssue={parentResult.data}
           issuesHref="/issues"
-          projectHref={`/projects/${issue.projectId}`}
           editHref={editHref}
           mobileOverflow={
             <DropdownMenuTrigger
               aria-label="More issue actions"
               title="More issue actions"
-              className="border-border-strong hover:bg-muted inline-flex size-10 items-center justify-center rounded-md border sm:hidden"
+              className="border-line bg-surface hover:bg-surface-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:hidden"
             >
-              <MoreHorizontalIcon aria-hidden="true" className="size-5" />
+              <MoreHorizontalIcon aria-hidden="true" className="size-4" />
             </DropdownMenuTrigger>
           }
           detailsTrigger={
-            <SheetTrigger className="text-info focus-visible:outline-primary min-h-8 px-1 text-[0.8125rem] hover:underline focus-visible:outline-2">
+            <ProjectsSheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2">
               Details ›
-            </SheetTrigger>
+            </ProjectsSheetTrigger>
           }
           actions={
             <>
@@ -207,7 +198,7 @@ export async function IssueDetailData({
                 <DropdownMenuTrigger
                   aria-label="More issue actions"
                   title="More issue actions"
-                  className="border-border-strong hover:bg-muted hidden size-8 items-center justify-center rounded-md border sm:inline-flex"
+                  className="border-line bg-surface hover:bg-surface-2 hidden size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:inline-flex"
                 >
                   <MoreHorizontalIcon aria-hidden="true" className="size-4" />
                 </DropdownMenuTrigger>
@@ -237,7 +228,7 @@ export async function IssueDetailData({
             </>
           }
         />
-        <DropdownMenuContent align="end" className="w-64">
+        <ProjectsMenuContent align="end" className="w-64">
           <FollowButton
             subjectType="work-item"
             subjectId={issue.identifier}
@@ -260,7 +251,7 @@ export async function IssueDetailData({
             mode="menu-items"
             menuItemsClassName="sm:hidden"
           />
-        </DropdownMenuContent>
+        </ProjectsMenuContent>
       </DropdownMenu>
       <IssueTabs
         issueRef={issue.identifier}
@@ -268,26 +259,30 @@ export async function IssueDetailData({
         canViewDelivery={canViewDelivery}
       />
       {enrichmentError ? (
-        <div className="px-[var(--876-shell-gutter)] pt-3">
-          <AppError
+        <div className="pt-3">
+          <ProjectsNotice
             title="Some issue details could not be loaded"
-            error={enrichmentError}
-            variant="banner"
+            description={enrichmentError.message}
           />
         </div>
       ) : null}
       <div
-        className={`mt-4 min-w-0 px-[var(--876-shell-gutter)] ${section === 'overview' ? 'grid grid-cols-1 items-start gap-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_320px] min-[1280px]:grid-cols-[minmax(0,1fr)_360px]' : 'block'}`}
+        className={`mt-4 min-w-0 ${section === 'overview' ? 'grid grid-cols-1 items-start gap-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_320px]' : 'block'}`}
       >
-        <main className="min-w-0 space-y-3 outline-none sm:space-y-4">
+        <main className="min-w-0 outline-none">
           {section === 'overview' ? (
             <>
-              <IssueDetailBody
+              <IssueOverview
                 {...detailProps}
                 editHref={editHref}
                 acceptanceCriteria={
                   <Suspense
-                    fallback={<div className="876-card h-36 animate-pulse" />}
+                    fallback={
+                      <div className="space-y-3">
+                        <ProjectsSkeleton className="h-4 w-36" />
+                        <ProjectsSkeleton className="h-24 w-full" />
+                      </div>
+                    }
                   >
                     <IssueAcceptanceCriteriaData
                       orgId={orgId}
@@ -300,23 +295,33 @@ export async function IssueDetailData({
               {canViewDocs ? (
                 <Suspense
                   fallback={
-                    <p role="status" className="text-muted-foreground text-sm">
+                    <p
+                      role="status"
+                      className="text-fg-muted mt-4 text-[12.5px]"
+                    >
                       Loading documents…
                     </p>
                   }
                 >
-                  <LinkedDocumentsData
-                    orgId={orgId}
-                    projectId={issue.projectId}
-                    issueId={issue.id}
-                  />
+                  <div className="mt-4">
+                    <LinkedDocumentsData
+                      orgId={orgId}
+                      projectId={issue.projectId}
+                      issueId={issue.id}
+                    />
+                  </div>
                 </Suspense>
               ) : null}
             </>
           ) : null}
           {section === 'delivery' && canViewDelivery ? (
             <Suspense
-              fallback={<div className="876-card h-52 animate-pulse" />}
+              fallback={
+                <div className="space-y-3">
+                  <ProjectsSkeleton className="h-5 w-40" />
+                  <ProjectsSkeleton className="h-40 w-full" />
+                </div>
+              }
             >
               <IssueImplementationData
                 orgId={orgId}
@@ -326,7 +331,12 @@ export async function IssueDetailData({
           ) : null}
           {section === 'discussion' ? (
             <Suspense
-              fallback={<div className="876-card h-52 animate-pulse" />}
+              fallback={
+                <div className="space-y-3">
+                  <ProjectsSkeleton className="h-16 w-full" />
+                  <ProjectsSkeleton className="h-16 w-full" />
+                </div>
+              }
             >
               <IssueCommentsLoader
                 orgId={orgId}
@@ -344,14 +354,25 @@ export async function IssueDetailData({
           ) : null}
           {section === 'activity' ? (
             <Suspense
-              fallback={<div className="876-card h-48 animate-pulse" />}
+              fallback={
+                <div className="space-y-3">
+                  <ProjectsSkeleton className="h-8 w-full" />
+                  <ProjectsSkeleton className="h-8 w-full" />
+                  <ProjectsSkeleton className="h-8 w-full" />
+                </div>
+              }
             >
               <IssueActivityData orgId={orgId} issueRef={issue.identifier} />
             </Suspense>
           ) : null}
           {section === 'files' ? (
             <Suspense
-              fallback={<div className="876-card h-48 animate-pulse" />}
+              fallback={
+                <div className="space-y-3">
+                  <ProjectsSkeleton className="h-12 w-full" />
+                  <ProjectsSkeleton className="h-12 w-full" />
+                </div>
+              }
             >
               <AttachmentsData
                 orgId={orgId}
@@ -372,7 +393,7 @@ export async function IssueDetailData({
               externalTracking={
                 <Suspense
                   fallback={
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-fg-muted text-[11.5px]">
                       Loading…
                     </span>
                   }
@@ -396,7 +417,14 @@ export async function IssueDetailData({
             subIssues={subIssuesResult.data?.data ?? []}
             canEdit={canEdit}
           />
-          <Suspense fallback={<div className="876-card h-44 animate-pulse" />}>
+          <Suspense
+            fallback={
+              <div className="space-y-2 px-3.5 py-3">
+                <ProjectsSkeleton className="h-4 w-24" />
+                <ProjectsSkeleton className="h-16 w-full" />
+              </div>
+            }
+          >
             <IssueLinksData
               orgId={orgId}
               issueRef={issue.identifier}
@@ -412,7 +440,9 @@ export async function IssueDetailData({
           />
           <Suspense
             fallback={
-              <div className="h-10 animate-pulse border-t border-[var(--876-surface-border)]" />
+              <div className="border-line border-t px-3.5 py-3">
+                <ProjectsSkeleton className="h-8 w-full" />
+              </div>
             }
           >
             <IssueDevelopmentLinksData
@@ -422,7 +452,7 @@ export async function IssueDetailData({
           </Suspense>
           <Suspense
             fallback={
-              <div className="text-muted-foreground text-sm">
+              <div className="text-fg-muted px-3.5 py-3 text-[12.5px]">
                 Loading reminders…
               </div>
             }
@@ -453,15 +483,14 @@ async function IssueActivityData({
   ])
   if (events.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Activity could not be loaded"
-        error={events.error}
-        variant="banner"
+        description={events.error.message}
       />
     )
 
   return (
-    <IssueActivityPanel
+    <IssueActivityTimeline
       events={events.data?.data ?? []}
       userLabels={members.labels}
     />

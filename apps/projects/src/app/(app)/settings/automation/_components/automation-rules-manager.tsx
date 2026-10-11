@@ -1,8 +1,6 @@
 'use client'
 
-import { AutomationRuleList } from '@876/projects-ui/automation/automation-rule-list'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -10,6 +8,10 @@ import { useState } from 'react'
 import { automationRulesClient } from '@/lib/client'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import type { ServiceAutomationRule } from '@/types/automations'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsAutomationRuleList } from './automation-rule-list'
 
 type Props = {
   initial: ServiceAutomationRule[]
@@ -20,7 +22,7 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
   const router = useRouter()
   const [rules, setRules] = useState(initial)
   const [pendingId, setPendingId] = useState<string | null>(null)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function toggleRule(rule: ServiceAutomationRule) {
     if (pendingId) return
@@ -67,13 +69,12 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Automation rule not updated"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
-      <AutomationRuleList
+      <ProjectsAutomationRuleList
         rules={rules.map(serviceRuleToUi)}
         hrefBase={hrefBase}
       />
@@ -86,32 +87,32 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
             <div
               key={rule.id}
               data-slot="automation-rule-manage-row"
-              className="flex flex-wrap items-center gap-2 rounded-md border px-4 py-2.5"
+              className="border-line flex flex-wrap items-center gap-2 rounded-[14px] border px-4 py-2.5"
             >
               <Link
                 href={`${hrefBase.replace(/\/$/, '')}/${encodeURIComponent(rule.id)}`}
-                className="min-w-0 flex-1 truncate text-sm font-medium"
+                className="text-fg focus-visible:outline-info min-w-0 flex-1 truncate rounded-sm text-[12.5px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {rule.name}
               </Link>
-              <Button
+              <ProjectsButton
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={pendingId === rule.id}
                 onClick={() => void toggleRule(rule)}
               >
                 {rule.enabled ? 'Disable' : 'Enable'}
-              </Button>
-              <Button
+              </ProjectsButton>
+              <ProjectsButton
                 type="button"
-                variant="destructive"
+                variant="secondary"
                 size="sm"
                 disabled={pendingId === rule.id}
                 onClick={() => void deleteRule(rule)}
               >
                 Delete
-              </Button>
+              </ProjectsButton>
             </div>
           ))}
         </section>

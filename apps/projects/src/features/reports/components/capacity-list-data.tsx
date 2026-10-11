@@ -1,7 +1,6 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { CapacityTable } from './capacity-table'
 import type { CapacityRow } from '@/types/reporting'
@@ -24,12 +23,11 @@ export async function CapacityListData({ orgId }: { orgId: string }) {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title="Some capacity data could not be loaded"
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
       <CapacityTable rows={rows} />

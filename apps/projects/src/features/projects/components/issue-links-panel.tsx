@@ -5,19 +5,28 @@ import type {
   IssueRelationType,
 } from '@876/projects/contracts'
 import Link from 'next/link'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
+import { XMarkIcon } from '@876/ui/icons'
 import { toast } from '@876/ui/sonner'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import {
-  IssueRefRow,
-  RailSection,
-  stateDotClass,
-} from '@876/projects-ui/issue-rail'
+  ProjectsIssueRefRow,
+  ProjectsRailSection,
+} from '@/design-system/layout/projects-rail'
+import {
+  StatusDot,
+  toneForStateCategory,
+} from '@/design-system/data/status-dot'
+import {
+  ProjectsPopover,
+  ProjectsPopoverContent,
+  ProjectsPopoverTrigger,
+} from '@/design-system/overlays/projects-popover'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 import { WorkItemCombobox } from './work-item-combobox'
 import { issueLinksClient } from '@/lib/client/issue-links'
@@ -267,25 +276,25 @@ export function IssueLinksPanel({
 
   return (
     <>
-      <RailSection
+      <ProjectsRailSection
         title="Relationships"
         summary={relationRows.length ? String(relationRows.length) : 'None'}
         defaultOpen={relations.length > 0}
       >
         <div className="space-y-2">
           {error ? (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-bad text-xs">
               {error}
             </p>
           ) : null}
           {groups.length ? (
             groups.map((group) => (
               <div key={group.name} className="space-y-1.5">
-                <h4 className="text-muted-foreground mt-3 text-xs font-medium first:mt-0">
+                <h4 className="text-fg-muted mt-3 text-xs font-medium first:mt-0">
                   {group.name}
                 </h4>
                 {group.links.map((link) => (
-                  <IssueRefRow
+                  <ProjectsIssueRefRow
                     key={link.id}
                     identifier={link.item.identifier}
                     title={link.item.title}
@@ -300,62 +309,59 @@ export function IssueLinksPanel({
               </div>
             ))
           ) : (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-fg-muted text-xs">
               Nothing linked yet. Add a blocker, duplicate or related issue.
             </p>
           )}
           {canEdit ? (
             relationOpen ? (
               <div id={relationBoxId} className="flex items-center gap-2 pt-1">
-                <NativeSelect
+                <ProjectsNativeSelect
                   aria-label="Relationship type"
                   value={relationChoice}
                   onChange={(event) =>
                     setRelationChoice(event.target.value as RelationChoice)
                   }
-                  className="h-8 w-28 shrink-0 text-xs"
+                  className="w-28 shrink-0"
                 >
                   <option value="relates-to">Relates to</option>
                   <option value="blocks">Blocks</option>
                   <option value="blocked-by">Is blocked by</option>
                   <option value="duplicates">Duplicates</option>
-                </NativeSelect>
+                </ProjectsNativeSelect>
                 <WorkItemCombobox
                   projectId={projectId}
                   excludedIds={relationIds}
                   onSelect={(item) => void addRelation(item)}
                   onEscape={() => setRelationOpen(false)}
                 />
-                <Button
+                <button
                   type="button"
-                  size="icon-sm"
-                  variant="ghost"
                   aria-label="Close add relationship"
                   onClick={() => setRelationOpen(false)}
+                  className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  ×
-                </Button>
+                  <XMarkIcon aria-hidden="true" className="size-3.5" />
+                </button>
               </div>
             ) : (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
                 onClick={() => setRelationOpen(true)}
-                className="text-info h-8 px-1"
+                className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 ＋ Add relationship
-              </Button>
+              </button>
             )
           ) : null}
         </div>
-      </RailSection>
+      </ProjectsRailSection>
 
-      <RailSection
+      <ProjectsRailSection
         title="Dependencies"
         summary={
           waitingCount ? (
-            <span className="text-warning">Waiting on {waitingCount}</span>
+            <span className="text-warn">Waiting on {waitingCount}</span>
           ) : dependencyRows.length ? (
             'Clear'
           ) : (
@@ -366,21 +372,19 @@ export function IssueLinksPanel({
       >
         <div className="space-y-2">
           {error ? (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-bad text-xs">
               {error}
             </p>
           ) : null}
           {!dependencyRows.length ? (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-fg-muted text-xs">
               No dependencies. Add what must finish first, or what waits on
               this.
             </p>
           ) : (
-            <div className="relative ml-[7px] space-y-1 border-l-2 border-[var(--876-surface-border)] pl-4">
+            <div className="border-line relative ml-[7px] space-y-1 border-l-2 pl-4">
               {predecessors.length ? (
-                <p className="text-muted-foreground text-xs font-medium">
-                  Blocked by
-                </p>
+                <p className="text-fg-muted text-xs font-medium">Blocked by</p>
               ) : null}
               {predecessors.map((link) => (
                 <DependencyNode
@@ -397,21 +401,17 @@ export function IssueLinksPanel({
                   onRemove={removeDependency}
                 />
               ))}
-              <div className="bg-muted relative flex min-h-8 items-center gap-2 rounded-md px-2 text-xs">
+              <div className="bg-surface-2 relative flex min-h-8 items-center gap-2 rounded-md px-2 text-xs">
                 <span
                   aria-label={`This issue, ${issueStateCategory}`}
                   title={`This issue, ${issueStateCategory}`}
                   className="bg-primary absolute top-1/2 -left-[22px] size-3.5 -translate-y-1/2 rounded-full"
                 />
-                <span className="font-medium">This issue</span>
-                <span className="text-muted-foreground font-mono">
-                  {issueRef}
-                </span>
+                <span className="text-fg font-medium">This issue</span>
+                <span className="text-fg-muted font-mono">{issueRef}</span>
               </div>
               {successors.length ? (
-                <p className="text-muted-foreground pt-1 text-xs font-medium">
-                  Blocks
-                </p>
+                <p className="text-fg-muted pt-1 text-xs font-medium">Blocks</p>
               ) : null}
               {successors.map((link) => (
                 <DependencyNode
@@ -432,7 +432,7 @@ export function IssueLinksPanel({
                 id={dependencyBoxId}
                 className="flex items-center gap-2 pt-1"
               >
-                <NativeSelect
+                <ProjectsNativeSelect
                   aria-label="Dependency direction"
                   value={dependencyRole}
                   onChange={(event) =>
@@ -440,41 +440,38 @@ export function IssueLinksPanel({
                       event.target.value as 'predecessor' | 'successor'
                     )
                   }
-                  className="h-8 w-28 shrink-0 text-xs"
+                  className="w-28 shrink-0"
                 >
                   <option value="predecessor">Waits on</option>
                   <option value="successor">Unblocks</option>
-                </NativeSelect>
+                </ProjectsNativeSelect>
                 <WorkItemCombobox
                   projectId={projectId}
                   excludedIds={dependencyIds}
                   onSelect={(item) => void addDependency(item)}
                   onEscape={() => setDependencyOpen(false)}
                 />
-                <Button
+                <button
                   type="button"
-                  size="icon-sm"
-                  variant="ghost"
                   aria-label="Close add dependency"
                   onClick={() => setDependencyOpen(false)}
+                  className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  ×
-                </Button>
+                  <XMarkIcon aria-hidden="true" className="size-3.5" />
+                </button>
               </div>
             ) : (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
                 onClick={() => setDependencyOpen(true)}
-                className="text-info h-8 px-1"
+                className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 cursor-pointer items-center rounded-md px-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 ＋ Add dependency
-              </Button>
+              </button>
             )
           ) : null}
         </div>
-      </RailSection>
+      </ProjectsRailSection>
     </>
   )
 }
@@ -516,50 +513,46 @@ function DependencyNode({
 
   return (
     <div className="relative flex min-h-8 min-w-0 items-center gap-1.5">
-      <span
-        aria-label={
+      <StatusDot
+        tone={toneForStateCategory(link.item.stateCategory, waiting)}
+        label={
           waiting
             ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
             : (link.item.stateName ?? link.item.stateCategory)
         }
-        title={
-          waiting
-            ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
-            : (link.item.stateName ?? link.item.stateCategory)
-        }
-        className={`absolute top-1/2 -left-[22px] size-3 -translate-y-1/2 rounded-full border-2 border-[var(--876-surface)] ${stateDotClass(link.item.stateCategory ?? 'todo', waiting)}`}
+        className="ring-surface absolute top-1/2 -left-[22px] -translate-y-1/2 ring-2"
       />
       <Link
         href={`/issues/${encodeURIComponent(link.item.identifier)}`}
-        className="text-info shrink-0 font-mono text-xs hover:underline"
+        className="focus-visible:outline-info shrink-0 rounded-sm font-mono text-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {link.item.identifier}
       </Link>
       <Link
         href={`/issues/${encodeURIComponent(link.item.identifier)}`}
         title={link.item.title}
-        className="min-w-0 flex-1 truncate text-[0.8125rem] hover:underline"
+        className="focus-visible:outline-info text-fg min-w-0 flex-1 truncate rounded-sm text-[0.8125rem] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {link.item.title}
       </Link>
       {canEdit ? (
-        <Popover>
-          <PopoverTrigger
+        <ProjectsPopover>
+          <ProjectsPopoverTrigger
             render={
               <button
                 type="button"
                 title={dependencyTooltip(link.type, link.lagMinutes)}
                 aria-label={`${dependencyTooltip(link.type, link.lagMinutes)} for ${link.item.identifier}`}
-                className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+                className="bg-surface-2 text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
               />
             }
           >
             {label}
-          </PopoverTrigger>
-          <PopoverContent className="w-64 gap-3 p-3">
-            <label className="grid gap-1 text-xs">
-              Type
-              <NativeSelect
+          </ProjectsPopoverTrigger>
+          <ProjectsPopoverContent className="w-64">
+            <div className="grid gap-1.5">
+              <ProjectsFieldLabel>Type</ProjectsFieldLabel>
+              <ProjectsNativeSelect
                 value={type}
                 onChange={(event) =>
                   setType(event.target.value as IssueDependencyType)
@@ -570,18 +563,18 @@ function DependencyNode({
                     {dependencyName(option)}
                   </option>
                 ))}
-              </NativeSelect>
-            </label>
+              </ProjectsNativeSelect>
+            </div>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2">
-              <label className="grid gap-1 text-xs">
-                Lag
-                <Input
+              <div className="grid gap-1.5">
+                <ProjectsFieldLabel>Lag</ProjectsFieldLabel>
+                <ProjectsInput
                   type="number"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </label>
-              <NativeSelect
+              </div>
+              <ProjectsNativeSelect
                 aria-label="Lag unit"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value as typeof unit)}
@@ -589,8 +582,8 @@ function DependencyNode({
                 <option value="minutes">Minutes</option>
                 <option value="hours">Hours</option>
                 <option value="days">Days</option>
-              </NativeSelect>
-              <NativeSelect
+              </ProjectsNativeSelect>
+              <ProjectsNativeSelect
                 aria-label="Lag direction"
                 value={String(sign)}
                 onChange={(event) =>
@@ -599,22 +592,21 @@ function DependencyNode({
               >
                 <option value="1">+ lag</option>
                 <option value="-1">− lead</option>
-              </NativeSelect>
+              </ProjectsNativeSelect>
             </div>
             <div className="flex justify-between gap-2">
-              <Button
+              <ProjectsButton
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-destructive"
+                className="text-bad"
                 disabled={pending}
                 onClick={() => onRemove(link)}
               >
                 Remove dependency
-              </Button>
-              <Button
+              </ProjectsButton>
+              <ProjectsButton
                 type="button"
-                variant="info"
                 size="sm"
                 disabled={pending || !Number.isFinite(displayAmount)}
                 onClick={() =>
@@ -622,14 +614,14 @@ function DependencyNode({
                 }
               >
                 Save
-              </Button>
+              </ProjectsButton>
             </div>
-          </PopoverContent>
-        </Popover>
+          </ProjectsPopoverContent>
+        </ProjectsPopover>
       ) : (
         <span
           title={dependencyTooltip(link.type, link.lagMinutes)}
-          className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+          className="bg-surface-2 text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
         >
           {label}
         </span>

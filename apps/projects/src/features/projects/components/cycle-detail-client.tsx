@@ -1,9 +1,9 @@
 'use client'
 
 import type { Cycle, Issue } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { useState } from 'react'
 
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { CycleHeader } from '@/features/projects/components/cycle-header'
 import { CycleIssuePicker } from '@/features/projects/components/cycle-issue-picker'
 import { CycleIssues } from '@/features/projects/components/cycle-issues'
@@ -21,12 +21,12 @@ export function CycleDetailClient({
   unassignedIssues: readonly Issue[]
   canEdit: boolean
 }) {
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(null)
 
   return (
     <div className="space-y-6">
       {error ? (
-        <AppError title="The cycle could not be updated" error={error} />
+        <ProjectsNotice title="The cycle could not be updated" description={error.message} />
       ) : null}
       <CycleHeader
         cycle={cycle}

@@ -1,8 +1,9 @@
-import { AppError } from '@876/ui/app-error'
 import { Suspense } from 'react'
 
 import { formatDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import { parseTemplatePreviewQuery } from '../template-preview-query'
 import type { TemplatePreviewQuery } from '@/types/templates'
@@ -23,12 +24,11 @@ export async function FromTemplateData({
   const query: TemplatePreviewQuery | null = parseTemplatePreviewQuery(search)
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       {listResult.error ? (
-        <AppError
+        <ProjectsNotice
           title="Templates could not be loaded"
-          error={listResult.error}
-          variant="banner"
+          description={listResult.error.message}
         />
       ) : null}
 
@@ -52,17 +52,15 @@ export async function FromTemplateData({
       />
 
       {query === null ? (
-        <div className="876-card max-w-3xl p-6 text-sm">
-          <p className="font-medium">Preview</p>
-          <p className="text-muted-foreground mt-1">
+        <section aria-label="Preview" className="max-w-3xl text-[12.5px]">
+          <h2 className="text-fg font-medium">Preview</h2>
+          <p className="text-fg-muted mt-1">
             Choose a template and a start date to preview the project it
             creates.
           </p>
-        </div>
+        </section>
       ) : (
-        <Suspense
-          fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}
-        >
+        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
           <TemplatePreviewData
             orgId={orgId}
             templateId={query.templateId}

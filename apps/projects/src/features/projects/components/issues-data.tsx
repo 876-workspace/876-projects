@@ -1,11 +1,11 @@
 import type { ListIssuesQuery } from '@876/projects/contracts'
 import { createIssueGroups } from '@876/projects-ui/issue-grouping'
-import { IssuesTable } from '@876/projects-ui/issue-list'
-import { AppError } from '@876/ui/app-error'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { IssuesTable } from '@/design-system/data/issues-table'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
 
 export async function IssuesData({
@@ -26,37 +26,52 @@ export async function IssuesData({
     groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some issue data could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
       {groupBy === 'none' ? (
-        <IssuesTable
-          issues={rows}
-          issuesHref="/issues"
-          newIssueHref="/issues/new"
-        />
+        <div className="min-w-0 overflow-x-auto">
+          <IssuesTable
+            issues={rows}
+            issuesHref="/issues"
+            showProject
+            emptyTitle="No issues found"
+            emptyDescription="Try adjusting the filters, or create a new issue."
+          />
+        </div>
       ) : groups.length === 0 ? (
-        <IssuesTable
-          issues={[]}
-          issuesHref="/issues"
-          newIssueHref="/issues/new"
-        />
+        <div className="min-w-0 overflow-x-auto">
+          <IssuesTable
+            issues={[]}
+            issuesHref="/issues"
+            showProject
+            emptyTitle="No issues found"
+            emptyDescription="Try adjusting the filters, or create a new issue."
+          />
+        </div>
       ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-5">
           {groups.map((group) => (
-            <section key={group.key} className="space-y-2">
-              <div className="flex items-center gap-2 px-1">
-                <h2 className="text-sm font-semibold">{group.label}</h2>
-                <span className="text-muted-foreground text-xs tabular-nums">
+            <section key={group.key}>
+              <div className="mb-2 flex items-center gap-2 px-1">
+                <h3 className="text-fg text-[12.5px] font-medium">
+                  {group.label}
+                </h3>
+                <span className="text-fg-muted text-[11.5px] tabular-nums">
                   {group.issues.length}
                 </span>
               </div>
-              <IssuesTable issues={group.issues} issuesHref="/issues" />
+              <div className="min-w-0 overflow-x-auto">
+                <IssuesTable
+                  issues={group.issues}
+                  issuesHref="/issues"
+                  showProject
+                />
+              </div>
             </section>
           ))}
         </div>

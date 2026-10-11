@@ -1,15 +1,16 @@
-import { WebhookEndpointList } from '@876/projects-ui/platform/webhook-endpoint-list'
-import { AppError } from '@876/ui/app-error'
-import { buttonVariants } from '@876/ui/button'
 import Link from 'next/link'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookEndpoint } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsWebhookEndpointList } from './_components/webhook-endpoint-list'
 
 export const metadata = { title: 'Webhooks' }
 
@@ -21,39 +22,31 @@ export default async function WebhooksPage() {
   const endpoints = (result.data?.data ?? []).map(toUiWebhookEndpoint)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="876-page-title">Webhooks</h1>
-        <Link
-          href="/settings/webhooks/new"
-          className={buttonVariants({ variant: 'default', size: 'sm' })}
-        >
-          New endpoint
-        </Link>
-      </div>
-      <p className="text-muted-foreground mb-6 text-sm">
-        Signed https endpoints that receive project events. Rotate a secret when
-        it may have leaked — the new value is shown once.
-      </p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Webhooks"
+        description="Signed https endpoints that receive project events. Rotate a secret when it may have leaked — the new value is shown once."
+        actions={
+          <ProjectsButton href="/settings/webhooks/new">
+            New endpoint
+          </ProjectsButton>
+        }
+      />
       {result.error ? (
-        <div className="mb-4">
-          <AppError
-            title="Webhook endpoints could not be loaded"
-            error={result.error}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Webhook endpoints could not be loaded"
+          description={result.error.message}
+        />
       ) : null}
-      <div className="flex max-w-3xl flex-col gap-4">
-        <WebhookEndpointList endpoints={endpoints} />
+      <div className="flex min-w-0 flex-col gap-4">
+        <ProjectsWebhookEndpointList endpoints={endpoints} />
         {endpoints.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {endpoints.map((endpoint) => (
               <li key={endpoint.id}>
                 <Link
                   href={`/settings/webhooks/${encodeURIComponent(endpoint.id)}`}
-                  className="text-sm font-medium underline underline-offset-4"
+                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium break-all underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {endpoint.url}
                 </Link>

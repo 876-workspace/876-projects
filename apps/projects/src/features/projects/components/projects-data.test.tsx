@@ -14,17 +14,26 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: { projects: { list: mocks.list } },
 }))
 
-vi.mock('@876/projects-ui/project-list', () => ({
-  ProjectsTable: ({ projects }: { projects: readonly { name: string }[] }) => (
-    <div>{projects.map((project) => project.name).join(', ')}</div>
-  ),
-}))
-
 vi.mock('@876/ui/app-error', () => ({
   AppError: ({ title }: { title: string }) => <div>{title}</div>,
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+}))
+
 import { ProjectsData } from './projects-data'
+
+const ALPHA = {
+  id: 'project_1',
+  name: 'Alpha',
+  key: 'ALP',
+  description: 'First project',
+  leadUserId: null,
+  status: 'active',
+  health: 'on-track',
+  targetDate: null,
+}
 
 describe('ProjectsData', () => {
   beforeEach(() => {
@@ -36,7 +45,7 @@ describe('ProjectsData', () => {
     const signal = new AbortController().signal
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal)
     mocks.list.mockResolvedValue({
-      data: { data: [{ name: 'Alpha' }] },
+      data: { data: [ALPHA] },
       error: null,
     })
 
@@ -70,5 +79,28 @@ describe('ProjectsData', () => {
       expect.objectContaining({ status: undefined, limit: 100 })
     )
     expect(markup).toContain('Some project data could not be loaded')
+  })
+
+  it('renders the local table with status and health', async () => {
+    mocks.list.mockResolvedValue({
+      data: { data: [ALPHA] },
+      error: null,
+    })
+
+    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
+
+    expect(markup).toContain('href="/projects/project_1"')
+    expect(markup).toContain('Active')
+    expect(markup).toContain('On track')
+    expect(markup).toContain('ALP')
+  })
+
+  it('renders a quiet empty state with a creation action', async () => {
+    mocks.list.mockResolvedValue({ data: { data: [] }, error: null })
+
+    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
+
+    expect(markup).toContain('No projects yet')
+    expect(markup).toContain('href="/projects/new"')
   })
 })

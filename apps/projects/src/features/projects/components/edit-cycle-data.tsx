@@ -1,8 +1,8 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { CycleForm } from '@/features/projects/components/cycle-form'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function EditCycleData({
   orgId,
@@ -19,25 +19,20 @@ export async function EditCycleData({
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The cycle could not be loaded"
-        error={
-          cycleResult.error ?? {
-            code: 'projects/cycle-unavailable',
-            message: 'The cycle could not be loaded.',
-          }
+        description={
+          cycleResult.error?.message ?? 'The cycle could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   return (
     <div className="space-y-4">
       {projectList.error ? (
-        <AppError
+        <ProjectsNotice
           title="Some cycle form data could not be loaded"
-          error={projectList.error}
-          variant="banner"
+          description={projectList.error.message}
         />
       ) : null}
       <CycleForm

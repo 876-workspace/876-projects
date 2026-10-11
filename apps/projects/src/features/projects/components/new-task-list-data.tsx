@@ -1,4 +1,4 @@
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { TaskListForm } from '@/features/projects/components/task-list-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -27,10 +27,9 @@ export async function NewTaskListData({ projectId }: { projectId?: string }) {
   return (
     <div className="space-y-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some task list form data could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
       <TaskListForm

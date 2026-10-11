@@ -43,4 +43,12 @@ describe('CapacityTable', () => {
 
     expect(screen.getByText('No capacity recorded')).toBeInTheDocument()
   })
+
+  it('confines the table to an independent horizontal scroll region', () => {
+    render(<CapacityTable rows={[row()]} />)
+
+    expect(screen.getByRole('table').parentElement?.className).toContain(
+      'overflow-x-auto'
+    )
+  })
 })

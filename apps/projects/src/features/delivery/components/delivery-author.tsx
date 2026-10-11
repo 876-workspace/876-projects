@@ -1,6 +1,5 @@
 import type { AgentExecution } from '@876/projects/contracts'
 import Link from 'next/link'
-import { Avatar, AvatarFallback } from '@876/ui/avatar'
 import { ExecutionAttribution } from './execution-attribution'
 
 export function DeliveryAuthor({
@@ -19,9 +18,12 @@ export function DeliveryAuthor({
     const name = userLabels[userId] ?? userId
     return (
       <span className="inline-flex items-center gap-2">
-        <Avatar size="sm">
-          <AvatarFallback>{name.slice(0, 2)}</AvatarFallback>
-        </Avatar>
+        <span
+          aria-hidden="true"
+          className="bg-surface-2 text-fg-muted inline-flex size-5 items-center justify-center rounded-full text-[9px] font-semibold"
+        >
+          {name.slice(0, 2)}
+        </span>
         {name}
       </span>
     )
@@ -30,7 +32,7 @@ export function DeliveryAuthor({
     <span>
       {executionId ? (
         <Link
-          className="underline"
+          className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           href={`/delivery/executions/${encodeURIComponent(executionId)}`}
         >
           View author execution

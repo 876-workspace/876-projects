@@ -1,18 +1,19 @@
 'use client'
 
 import type { TemplateIncludeFlags } from '@876/projects/contracts'
-import { InstantiateOptions } from '@876/projects-ui/templates/instantiate-options'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 
 import { templatesClient } from '@/lib/client/templates'
 import { parseDateInput } from '@/lib/date-input'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { ProjectsInstantiateOptions } from './instantiate-options'
 import { templatePreviewHref } from '../template-preview-query'
 
 export type FromTemplateOption = {
@@ -27,7 +28,9 @@ export type FromTemplateInitial = {
   include: Required<TemplateIncludeFlags>
 }
 
-function includeFromForm(form: HTMLFormElement): Required<TemplateIncludeFlags> {
+function includeFromForm(
+  form: HTMLFormElement
+): Required<TemplateIncludeFlags> {
   const data = new FormData(form)
   return {
     includeWorkItems: data.get('includeWorkItems') === 'true',
@@ -56,7 +59,7 @@ export function FromTemplateForm({
   const [key, setKey] = useState('')
   const [start, setStart] = useState(initial.start)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [idempotencyKey] = useState(newIdempotencyKey)
 
   function syncPreview(
@@ -153,15 +156,18 @@ export function FromTemplateForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label="New project from template"
     >
       {error ? (
-        <AppError title="The project could not be created" error={error} />
+        <ProjectsNotice
+          title="The project could not be created"
+          description={error.message}
+        />
       ) : null}
 
-      <FormRow label="Template" htmlFor="from-template-id" required>
-        <NativeSelect
+      <ProjectsFormRow label="Template" htmlFor="from-template-id" required>
+        <ProjectsNativeSelect
           id="from-template-id"
           value={templateId}
           onChange={onTemplateChange}
@@ -173,61 +179,64 @@ export function FromTemplateForm({
               {`${template.name} (${template.key})`}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
 
-      <FormRow label="Name" htmlFor="from-template-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="from-template-name" required>
+        <ProjectsInput
           id="from-template-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Console Revamp"
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow
+        <ProjectsFormRow
           label="Key"
           htmlFor="from-template-key"
           hint="Empty derives one from the name."
         >
-          <Input
+          <ProjectsInput
             id="from-template-key"
             value={key}
             onChange={(event) => setKey(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Start date" htmlFor="from-template-start" required>
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow
+          label="Start date"
+          htmlFor="from-template-start"
+          required
+        >
+          <ProjectsInput
             id="from-template-start"
             type="date"
             value={start}
             onChange={onStartChange}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
 
       <div onChange={onFlagsChange}>
-        <InstantiateOptions defaultValues={initial.include} />
+        <ProjectsInstantiateOptions defaultValues={initial.include} />
       </div>
 
       <div className="flex justify-end gap-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={templateId === '' || !name.trim() || pending}
         >
           {pending ? 'Creating…' : 'Create'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

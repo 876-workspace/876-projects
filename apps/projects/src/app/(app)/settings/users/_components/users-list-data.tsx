@@ -1,4 +1,4 @@
-import { AppError } from '@876/ui/app-error'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadUsers } from '../_data'
 import { UsersList } from './users-list'
@@ -8,10 +8,9 @@ export async function UsersListData({ orgId }: { orgId: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       {result.error ? (
-        <AppError
+        <ProjectsNotice
           title="Users could not be loaded"
-          error={result.error}
-          variant="banner"
+          description={result.error.message}
         />
       ) : null}
       <UsersList members={result.members} />

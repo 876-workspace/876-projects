@@ -1,43 +1,20 @@
 /** @vitest-environment jsdom */
 
-import type { ReactNode } from 'react'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   status: null as string | null,
-  headings: [] as Array<{ value?: string; defaultValue?: string }>,
+  membershipId: null as string | null,
 }))
 
 vi.mock('next/navigation', () => ({
-  useSelectedLayoutSegments: () => [],
+  useParams: () =>
+    mocks.membershipId ? { membershipId: mocks.membershipId } : {},
   useSearchParams: () =>
     new URLSearchParams(mocks.status ? `status=${mocks.status}` : ''),
   usePathname: () => '/settings/users',
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}))
-
-vi.mock('@876/ui/list-detail-shell', () => ({
-  useListDetailRoute: () => ({ open: false }),
-  ListDetailShell: ({
-    toolbar,
-    list,
-  }: {
-    toolbar: ReactNode
-    list: ReactNode
-  }) => (
-    <div>
-      {toolbar}
-      {list}
-    </div>
-  ),
-}))
-
-vi.mock('@876/ui/status-filter-heading', () => ({
-  StatusFilterHeading: (props: { value?: string; defaultValue?: string }) => {
-    mocks.headings.push(props)
-    return <span data-testid="status-heading" />
-  },
 }))
 
 import { UsersShell } from './users-shell'
@@ -50,20 +27,20 @@ function renderShell() {
   )
 }
 
+function statusValue(): string {
+  return (screen.getByLabelText('Filter by status') as HTMLSelectElement).value
+}
+
 beforeEach(() => {
-  mocks.headings.length = 0
   mocks.status = null
+  mocks.membershipId = null
 })
 
 describe('UsersShell status filter', () => {
   it('defaults to Active when the status param is absent', () => {
     renderShell()
 
-    expect(mocks.headings).toHaveLength(1)
-    expect(mocks.headings[0]).toMatchObject({
-      value: 'active',
-      defaultValue: 'active',
-    })
+    expect(statusValue()).toBe('active')
   })
 
   it('keeps the explicit all opt-out', () => {
@@ -71,10 +48,7 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(mocks.headings[0]).toMatchObject({
-      value: 'all',
-      defaultValue: 'active',
-    })
+    expect(statusValue()).toBe('all')
   })
 
   it('keeps a known status', () => {
@@ -82,7 +56,7 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(mocks.headings[0]).toMatchObject({ value: 'suspended' })
+    expect(statusValue()).toBe('suspended')
   })
 
   it('falls back to Active for an unknown status', () => {
@@ -90,6 +64,23 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(mocks.headings[0]).toMatchObject({ value: 'active' })
+    expect(statusValue()).toBe('active')
+  })
+})
+
+describe('UsersShell list/detail split', () => {
+  it('shows only the list when no member is selected', () => {
+    renderShell()
+
+    expect(screen.getByText('list')).toBeInTheDocument()
+    expect(screen.queryByText('detail')).toBeNull()
+  })
+
+  it('shows list and detail when a member is selected', () => {
+    mocks.membershipId = 'mem_1'
+    renderShell()
+
+    expect(screen.getByText('list')).toBeInTheDocument()
+    expect(screen.getByText('detail')).toBeInTheDocument()
   })
 })

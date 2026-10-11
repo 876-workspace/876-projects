@@ -1,16 +1,18 @@
 'use client'
 
-import { LayoutEditor } from '@876/projects-ui/layouts/layout-editor'
 import type { Layout, LayoutEntity } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { layoutsClient } from '@/lib/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { ProjectsLayoutEditor } from './layout-editor'
 
 type EntityOption = 'project' | 'phase' | 'work-item'
 
@@ -31,10 +33,15 @@ type Props = {
 
 /**
  * Name/entity/type live in this form; sections and rules live in the
- * `LayoutEditor`, which posts them back as a `definition` hidden input —
- * exactly what the API stores.
+ * `ProjectsLayoutEditor`, which posts them back as a `definition` hidden
+ * input — exactly what the API stores.
  */
-export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: Props) {
+export function LayoutForm({
+  mode,
+  layout,
+  workItemTypes,
+  availableByEntity,
+}: Props) {
   const router = useRouter()
   const [name, setName] = useState(layout.name)
   const [entity, setEntity] = useState<LayoutEntity>(layout.entity)
@@ -42,7 +49,7 @@ export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: P
     layout.workItemTypeId ?? ''
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const editing = mode === 'edit'
   const showType = entity === 'work-item'
@@ -74,7 +81,10 @@ export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: P
     setError(null)
     const result =
       editing && layout.id
-        ? await layoutsClient.update(layout.id, { name: name.trim(), definition: definition as never })
+        ? await layoutsClient.update(layout.id, {
+            name: name.trim(),
+            definition: definition as never,
+          })
         : await layoutsClient.create({
             entity,
             ...(showType && workItemTypeId ? { workItemTypeId } : {}),
@@ -98,18 +108,17 @@ export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: P
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-4xl space-y-5">
+    <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title={editing ? 'Layout not updated' : 'Layout not created'}
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormRow label="Name" htmlFor="layout-name" required>
-          <Input
+        <ProjectsFormRow label="Name" htmlFor="layout-name" required>
+          <ProjectsInput
             id="layout-name"
             name="layout-name"
             value={name}
@@ -117,10 +126,10 @@ export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: P
             placeholder="Default project layout"
             autoFocus
           />
-        </FormRow>
+        </ProjectsFormRow>
         {!editing ? (
-          <FormRow label="Applies to" htmlFor="layout-entity" required>
-            <NativeSelect
+          <ProjectsFormRow label="Applies to" htmlFor="layout-entity" required>
+            <ProjectsNativeSelect
               id="layout-entity"
               name="layout-entity"
               value={entity}
@@ -130,49 +139,50 @@ export function LayoutForm({ mode, layout, workItemTypes, availableByEntity }: P
               }}
               className="w-full"
             >
-              <NativeSelectOption value="project">Projects</NativeSelectOption>
-              <NativeSelectOption value="phase">Phases</NativeSelectOption>
-              <NativeSelectOption value="work-item">Work items</NativeSelectOption>
-            </NativeSelect>
-          </FormRow>
+              <option value="project">Projects</option>
+              <option value="phase">Phases</option>
+              <option value="work-item">Work items</option>
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
         ) : null}
       </div>
 
       {!editing && showType ? (
-        <FormRow label="Work item type" htmlFor="layout-type">
-          <NativeSelect
+        <ProjectsFormRow label="Work item type" htmlFor="layout-type">
+          <ProjectsNativeSelect
             id="layout-type"
             name="layout-type"
             value={workItemTypeId}
             onChange={(event) => setWorkItemTypeId(event.target.value)}
             className="w-full"
           >
-            <NativeSelectOption value="">
-              All work item types (entity default)
-            </NativeSelectOption>
+            <option value="">All work item types (entity default)</option>
             {workItemTypes.map((type) => (
-              <NativeSelectOption key={type.id} value={type.id}>
+              <option key={type.id} value={type.id}>
                 {type.name}
-              </NativeSelectOption>
+              </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
       ) : null}
 
-      <LayoutEditor initial={layout} availableFields={availableFields} />
+      <ProjectsLayoutEditor
+        initial={layout}
+        availableFields={availableFields}
+      />
 
       <div className="flex justify-end gap-2 pt-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={!name.trim() || pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={!name.trim() || pending}>
           {pending ? 'Saving…' : editing ? 'Save changes' : 'Create layout'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

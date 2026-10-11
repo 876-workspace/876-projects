@@ -1,16 +1,15 @@
 'use client'
 
-import { WebhookEventPicker } from '@876/projects-ui/platform/webhook-event-picker'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button, buttonVariants } from '@876/ui/button'
-import { Checkbox } from '@876/ui/checkbox'
-import { Input } from '@876/ui/input'
-import { Label } from '@876/ui/label'
-import Link from 'next/link'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsWebhookEventPicker } from '../../_components/webhook-event-picker'
 
 type Props = {
   eventOptions: readonly string[]
@@ -19,7 +18,7 @@ type Props = {
 export function WebhookCreateForm({ eventOptions }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -57,11 +56,16 @@ export function WebhookCreateForm({ eventOptions }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <AppError title="Endpoint not created" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Endpoint not created"
+          description={error.message}
+        />
       ) : null}
       <div>
-        <Label htmlFor="webhook-endpoint-url">URL</Label>
-        <Input
+        <ProjectsFieldLabel htmlFor="webhook-endpoint-url">
+          URL
+        </ProjectsFieldLabel>
+        <ProjectsInput
           id="webhook-endpoint-url"
           name="url"
           inputMode="url"
@@ -69,21 +73,27 @@ export function WebhookCreateForm({ eventOptions }: Props) {
           autoComplete="off"
         />
       </div>
-      <WebhookEventPicker options={eventOptions} />
+      <ProjectsWebhookEventPicker options={eventOptions} />
+      <label
+        htmlFor="webhook-endpoint-enabled"
+        className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+      >
+        <input
+          id="webhook-endpoint-enabled"
+          name="enabled"
+          type="checkbox"
+          defaultChecked
+          className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+        />
+        Enabled
+      </label>
       <div className="flex items-center gap-2">
-        <Checkbox id="webhook-endpoint-enabled" name="enabled" defaultChecked />
-        <Label htmlFor="webhook-endpoint-enabled">Enabled</Label>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending}>
+        <ProjectsButton type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create endpoint'}
-        </Button>
-        <Link
-          href="/settings/webhooks"
-          className={buttonVariants({ variant: 'outline' })}
-        >
+        </ProjectsButton>
+        <ProjectsButton variant="secondary" href="/settings/webhooks">
           Cancel
-        </Link>
+        </ProjectsButton>
       </div>
     </form>
   )

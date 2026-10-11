@@ -1,56 +1,57 @@
 import type { ListIssuesQuery } from '@876/projects/contracts'
-import {
-  IssueBoard,
-  type IssueBoardGroupBy,
-} from '@876/projects-ui/issue-board'
-import { AppError } from '@876/ui/app-error'
+import { createIssueGroups } from '@876/projects-ui/issue-grouping'
 
-import { BoardDragBoard } from '@/features/projects/components/board-drag-board'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsBoard } from '@/design-system/data/projects-board'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import type { IssueGroupBy } from '@/types/issues'
+
+import { BoardDragBoard } from './board-drag-board'
 
 export async function BoardData({
   query,
   groupBy,
 }: {
   query: ListIssuesQuery
-  groupBy: IssueBoardGroupBy
+  groupBy: IssueGroupBy
 }) {
   const { orgId } = await requireProjectsContext()
-  const [result, states, members] = await Promise.all([
-    projects.issues.list(orgId, query),
-    loadWorkflowStateOptions(orgId),
+  const [result, statesResult, members] = await Promise.all([
+    projects.issues.list(orgId, { ...query, limit: 100 }),
+    projects.workflowStates.list(orgId),
     loadMemberLabels(orgId),
   ])
-  const loadError = result.error ?? states.error ?? members.error
+  const rows = result.data?.data ?? []
+  const loadError = result.error ?? statesResult.error ?? members.error
+  const states = (statesResult.data?.data ?? []).map((state) => ({
+    key: state.key,
+    label: state.name,
+  }))
+  const groups =
+    groupBy === 'none' ? [] : createIssueGroups(rows, groupBy, members.labels)
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some board data could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
-      {groupBy === 'status' ? (
+      {groupBy === 'status' || groupBy === 'none' ? (
         <BoardDragBoard
-          issues={result.data?.data ?? []}
-          states={states.states.map((state) => ({
-            key: state.key,
-            label: state.name,
-          }))}
+          issues={[...rows]}
+          states={states}
           issuesHref="/issues"
           userLabels={members.labels}
         />
       ) : (
-        <IssueBoard
-          issues={result.data?.data ?? []}
+        <ProjectsBoard
+          groups={groups}
           issuesHref="/issues"
-          groupBy={groupBy}
-          userLabels={members.labels}
+          assigneeLabels={members.labels}
         />
       )}
     </div>

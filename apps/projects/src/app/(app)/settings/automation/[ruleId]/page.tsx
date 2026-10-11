@@ -1,16 +1,17 @@
-import { AutomationRunTable } from '@876/projects-ui/automation/automation-run-table'
-import { AppError } from '@876/ui/app-error'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form'
+import { ProjectsAutomationRunTable } from './_components/automation-run-table'
 import { AutomationTestPanel } from './_components/automation-test-panel'
 
 export const metadata = { title: 'Edit automation rule' }
@@ -31,35 +32,28 @@ export default async function EditAutomationRulePage({ params }: Props) {
   if (rule.error?.code === 'projects/automation-rule-not-found') notFound()
   if (rule.error || !rule.data)
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href="/settings/automation"
-          label="Automation rules"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/automation" className="hover:text-fg">
+            Automation rules
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The rule could not be loaded"
-          error={
-            rule.error ?? {
-              code: 'projects/automation-unavailable',
-              message: 'The rule could not be loaded.',
-            }
-          }
-          variant="banner"
+          description={rule.error?.message ?? 'The rule could not be loaded.'}
         />
       </div>
     )
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/automation"
-        label="Automation rules"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-2">Edit rule</h1>
-      <p className="text-muted-foreground mb-6 text-sm">{rule.data.name}</p>
-      <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/automation" className="hover:text-fg">
+          Automation rules
+        </Link>
+      </p>
+      <ProjectsPageHeader title="Edit rule" description={rule.data.name} />
+      <div className="flex min-w-0 flex-col gap-8">
         <AutomationRuleForm
           mode="edit"
           ruleId={rule.data.id}
@@ -67,15 +61,14 @@ export default async function EditAutomationRulePage({ params }: Props) {
         />
         <AutomationTestPanel ruleId={rule.data.id} />
         <section aria-label="Runs" className="flex flex-col gap-3">
-          <h2 className="text-base font-semibold">Runs</h2>
+          <h2 className="text-fg text-[15px] font-medium">Runs</h2>
           {runs.error ? (
-            <AppError
+            <ProjectsNotice
               title="Runs could not be loaded"
-              error={runs.error}
-              variant="banner"
+              description={runs.error.message}
             />
           ) : (
-            <AutomationRunTable
+            <ProjectsAutomationRunTable
               runs={(runs.data?.data ?? []).map((run) => ({
                 object: 'projects.automation-run' as const,
                 id: run.id,

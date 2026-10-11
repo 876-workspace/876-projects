@@ -1,15 +1,24 @@
 'use client'
 
 import type { Label, Project } from '@876/projects/contracts'
-import { buttonVariants } from '@876/ui/button'
-import { XMarkIcon } from '@876/ui/icons'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@876/ui/sheet'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, type FormEvent, type ReactNode } from 'react'
+
+import {
+  ProjectsPopover,
+  ProjectsPopoverContent,
+  ProjectsPopoverTrigger,
+} from '@/design-system/overlays/projects-popover'
+import {
+  ProjectsSheet,
+  ProjectsSheetContent,
+  ProjectsSheetTitle,
+  ProjectsSheetTrigger,
+} from '@/design-system/overlays/projects-sheet'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFilterChip } from '@/design-system/primitives/projects-filter-chip'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
 type MemberOption = { userId: string; label: string }
@@ -187,13 +196,11 @@ export function IssueFilterBar({
     <div className="mb-4 space-y-2">
       <div className="flex items-center gap-2">
         <div className="hidden sm:block">
-          <Popover>
-            <PopoverTrigger
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
+          <ProjectsPopover>
+            <ProjectsPopoverTrigger className={projectsTriggerClass()}>
               {triggerLabel}
-            </PopoverTrigger>
-            <PopoverContent align="start">
+            </ProjectsPopoverTrigger>
+            <ProjectsPopoverContent align="start">
               <FilterFields
                 current={current}
                 projects={projects}
@@ -202,38 +209,38 @@ export function IssueFilterBar({
                 groupOptions={groupOptions}
                 onSelect={handleSelectChange}
               />
-            </PopoverContent>
-          </Popover>
+            </ProjectsPopoverContent>
+          </ProjectsPopover>
         </div>
         <div className="sm:hidden">
-          <Sheet>
-            <SheetTrigger
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
+          <ProjectsSheet>
+            <ProjectsSheetTrigger className={projectsTriggerClass()}>
               {triggerLabel}
-            </SheetTrigger>
-            <SheetContent
+            </ProjectsSheetTrigger>
+            <ProjectsSheetContent
               side="bottom"
               className="max-h-[85svh] overflow-y-auto"
             >
-              <SheetTitle>Filters</SheetTitle>
-              <FilterFields
-                current={current}
-                projects={projects}
-                labels={labels}
-                members={members}
-                groupOptions={groupOptions}
-                onSelect={handleSelectChange}
-              />
-            </SheetContent>
-          </Sheet>
+              <ProjectsSheetTitle>Filters</ProjectsSheetTitle>
+              <div className="mt-3">
+                <FilterFields
+                  current={current}
+                  projects={projects}
+                  labels={labels}
+                  members={members}
+                  groupOptions={groupOptions}
+                  onSelect={handleSelectChange}
+                />
+              </div>
+            </ProjectsSheetContent>
+          </ProjectsSheet>
         </div>
         <form
           onSubmit={handleSearchSubmit}
           role="search"
           className="min-w-0 flex-1"
         >
-          <Input
+          <ProjectsInput
             name="q"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -246,30 +253,26 @@ export function IssueFilterBar({
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
-            <span
+            <ProjectsFilterChip
               key={chip.key}
-              className="bg-muted text-muted-foreground inline-flex h-6 items-center gap-1 rounded-full pr-1 pl-2.5 text-xs font-medium"
-            >
-              {chip.label}
-              <Link
-                href={chip.href}
-                aria-label={`Remove ${chip.key} filter`}
-                className="hover:text-foreground inline-flex size-4 items-center justify-center rounded-full"
-              >
-                <XMarkIcon className="size-3" aria-hidden="true" />
-              </Link>
-            </span>
+              label={chip.label}
+              removeHref={chip.href}
+              removeLabel={`Remove ${chip.key} filter`}
+            />
           ))}
-          <Link
-            href={action}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-          >
+          <ProjectsButton variant="ghost" size="sm" href={action}>
             Clear all
-          </Link>
+          </ProjectsButton>
         </div>
       ) : null}
     </div>
   )
+}
+
+function projectsTriggerClass(): string {
+  // Mirrors the secondary small Projects button so popover/sheet triggers
+  // render identically without nesting a button inside a trigger.
+  return 'border-line bg-surface text-fg hover:bg-surface-2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border px-3 text-xs font-medium whitespace-nowrap transition-colors'
 }
 
 function FilterFields({
@@ -391,15 +394,16 @@ function FilterSelect({
   children: ReactNode
 }) {
   return (
-    <label className="space-y-1">
-      <span className="text-muted-foreground text-xs font-medium">{label}</span>
-      <NativeSelect
+    <label className="block space-y-1">
+      <span className="text-fg-muted text-[11.5px] font-medium">{label}</span>
+      <ProjectsNativeSelect
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="w-full"
+        aria-label={label}
       >
         {children}
-      </NativeSelect>
+      </ProjectsNativeSelect>
     </label>
   )
 }

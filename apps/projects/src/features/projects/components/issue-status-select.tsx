@@ -1,15 +1,14 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { Label } from '@876/ui/label'
-import { NativeSelect, NativeSelectOption } from '@876/ui/native-select'
 import { toast } from '@876/ui/sonner'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 
 export type IssueStatusOption = {
   key: string
@@ -45,7 +44,10 @@ export function IssueStatusSelect({
   const [selected, setSelected] = useState(currentStatus)
   const [comment, setComment] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{
+    code: string
+    message: string
+  } | null>(null)
   const [needsComment, setNeedsComment] = useState(false)
   const [retryStatus, setRetryStatus] = useState<string | null>(null)
 
@@ -101,10 +103,10 @@ export function IssueStatusSelect({
   )?.category
   const statusDot =
     selectedCategory === 'completed' || selectedCategory === 'done'
-      ? 'bg-success'
+      ? 'bg-good'
       : selectedCategory === 'started' || selectedCategory === 'in-progress'
         ? 'bg-info'
-        : 'bg-muted-foreground'
+        : 'bg-fg-subtle'
 
   return (
     <div
@@ -112,53 +114,56 @@ export function IssueStatusSelect({
       data-variant={variant}
       className={`relative flex min-w-0 flex-col gap-2 ${className}`}
     >
-      <Label htmlFor={`issue-status-${id}`} className="sr-only">
+      <ProjectsFieldLabel htmlFor={`issue-status-${id}`} className="sr-only">
         Status
-      </Label>
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute top-5 left-3 z-10 size-2 -translate-y-1/2 rounded-full sm:top-4 ${statusDot}`}
-      />
-      <NativeSelect
-        size="sm"
-        id={`issue-status-${id}`}
-        aria-label="Status"
-        title={
-          canEdit ? undefined : "You don't have permission to change status"
-        }
-        value={selected}
-        disabled={!canEdit || pending}
-        onChange={(event) => {
-          const next = event.target.value
-          setSelected(next)
-          void attemptMove(next)
-        }}
-        className="[&>select]:border-border-strong w-full [&>select]:h-10 [&>select]:bg-[var(--876-surface)] [&>select]:pl-7 [&>select]:text-[0.8125rem] sm:[&>select]:h-8"
-      >
-        {statuses.map((status) => (
-          <NativeSelectOption key={status.key} value={status.key}>
-            {status.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      </ProjectsFieldLabel>
+      <span className="relative inline-flex min-w-0">
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1/2 left-2.5 z-10 size-1.5 -translate-y-1/2 rounded-full ${statusDot}`}
+        />
+        <ProjectsNativeSelect
+          id={`issue-status-${id}`}
+          aria-label="Status"
+          title={
+            canEdit ? undefined : "You don't have permission to change status"
+          }
+          value={selected}
+          disabled={!canEdit || pending}
+          onChange={(event) => {
+            const next = event.target.value
+            setSelected(next)
+            void attemptMove(next)
+          }}
+          className="w-full [&_select]:pl-7"
+        >
+          {statuses.map((status) => (
+            <option key={status.key} value={status.key}>
+              {status.label}
+            </option>
+          ))}
+        </ProjectsNativeSelect>
+      </span>
       <div className="absolute top-full right-0 z-30 mt-2 w-72">
         {error ? (
-          <div className="flex flex-col gap-3">
-            <AppError
-              title={
-                error.code === 'projects/transition-not-allowed'
+          <div className="flex flex-col gap-2">
+            <div
+              role="alert"
+              className="border-bad/30 bg-surface shadow-pop rounded-[14px] border p-3"
+            >
+              <p className="text-fg text-[12.5px] font-medium">
+                {error.code === 'projects/transition-not-allowed'
                   ? 'Status change not allowed'
-                  : 'Status not changed'
-              }
-              error={error}
-              variant="form"
-            />
+                  : 'Status not changed'}
+              </p>
+              <p className="text-fg-muted mt-0.5 text-xs">{error.message}</p>
+            </div>
             {needsComment ? (
-              <div className="bg-background flex flex-col gap-2 rounded-lg border p-3 shadow-lg">
-                <Label htmlFor={`issue-status-comment-${id}`}>
+              <div className="bg-surface shadow-pop border-line flex flex-col gap-2 rounded-[14px] border p-3">
+                <ProjectsFieldLabel htmlFor={`issue-status-comment-${id}`}>
                   Comment (required by this transition)
-                </Label>
-                <Textarea
+                </ProjectsFieldLabel>
+                <ProjectsTextarea
                   id={`issue-status-comment-${id}`}
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
@@ -166,7 +171,7 @@ export function IssueStatusSelect({
                   placeholder="Explain why this state is changing"
                 />
                 <div className="flex items-center gap-2">
-                  <Button
+                  <ProjectsButton
                     type="button"
                     size="sm"
                     disabled={
@@ -177,15 +182,15 @@ export function IssueStatusSelect({
                     }
                   >
                     Retry with comment
-                  </Button>
-                  <Button
+                  </ProjectsButton>
+                  <ProjectsButton
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={cancel}
                   >
                     Cancel
-                  </Button>
+                  </ProjectsButton>
                 </div>
               </div>
             ) : null}
@@ -194,7 +199,7 @@ export function IssueStatusSelect({
         {pending ? (
           <span
             role="status"
-            className="bg-background text-muted-foreground rounded-md border px-2 py-1 text-xs shadow-sm"
+            className="bg-surface text-fg-muted border-line shadow-pop inline-block rounded-lg border px-2 py-1 text-[11.5px]"
           >
             Updating…
           </span>

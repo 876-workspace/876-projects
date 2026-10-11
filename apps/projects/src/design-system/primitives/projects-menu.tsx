@@ -1,0 +1,56 @@
+import type { ComponentProps } from 'react'
+import { cn } from '@876/core/utils'
+import {
+  DropdownMenuCheckboxItem as SharedCheckboxItem,
+  DropdownMenuContent as SharedContent,
+  DropdownMenuItem as SharedItem,
+} from '@876/ui/dropdown-menu'
+
+/**
+ * Projects-styled dropdown menu parts over shared Base UI mechanics.
+ * Behavior stays shared; every visible token is Projects-owned.
+ */
+export function ProjectsMenuContent({
+  className,
+  ...props
+}: ComponentProps<typeof SharedContent>) {
+  return (
+    <SharedContent
+      className={cn(
+        'border-line bg-surface text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export function ProjectsMenuItem({
+  className,
+  ...props
+}: ComponentProps<typeof SharedItem>) {
+  return (
+    <SharedItem
+      className={cn(
+        'text-fg-body focus:bg-hover focus:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm px-2.5',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export function ProjectsMenuCheckboxItem({
+  className,
+  ...props
+}: ComponentProps<typeof SharedCheckboxItem>) {
+  return (
+    <SharedCheckboxItem
+      className={cn(
+        'text-fg-body focus:bg-hover focus:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm pr-2.5 pl-8',
+        className
+      )}
+      {...props}
+    />
+  )
+}

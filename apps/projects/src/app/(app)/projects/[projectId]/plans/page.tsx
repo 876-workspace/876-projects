@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { plansQuerySchema } from '@876/projects/contracts'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
+import { PlanFilterBar } from '@/features/collaboration/components/plan-filter-bar'
 import {
   PlansData,
-  planKindLabel,
   plansListHref,
 } from '@/features/collaboration/components/plans-data'
 import {
@@ -12,22 +11,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectTabs } from '../_components/project-tabs'
-
-const STATUS_FILTERS = [
-  'active',
-  'draft',
-  'completed',
-  'superseded',
-  'all',
-] as const
-const KIND_FILTERS = [
-  'exploration',
-  'project',
-  'phase-plan',
-  'implementation',
-  'all',
-] as const
 
 export const metadata = { title: 'Plans' }
 export default async function PlansPage({
@@ -61,76 +49,43 @@ export default async function PlansPage({
     ...(search.limit && limit.success ? { limit: limit.data } : {}),
   }
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
-  // Filter changes reset the cursor; pagination (inside PlansData) keeps every
-  // supported filter and changes only `starting_after`.
-  const statusHref = (value: (typeof STATUS_FILTERS)[number]) =>
-    plansListHref(base, {
-      ...(query.phaseId ? { phaseId: query.phaseId } : {}),
-      ...(query.kind ? { kind: query.kind } : {}),
-      ...(query.limit ? { limit: query.limit } : {}),
-      ...(value === 'all' ? {} : { status: value }),
-    })
-  const kindHref = (value: (typeof KIND_FILTERS)[number]) =>
-    plansListHref(base, {
-      ...(query.phaseId ? { phaseId: query.phaseId } : {}),
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.limit ? { limit: query.limit } : {}),
-      ...(value === 'all' ? {} : { kind: value }),
-    })
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/projects" label="Projects" className="mb-4" />
+    <div className="projects-page flex flex-col gap-5">
+      <p className="projects-eyebrow">
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <div className="mb-5 flex items-center justify-between">
-        <h1 className="876-page-title">Plans</h1>
-        {canAccess(access, 'projects.edit') ? (
-          <Link className="text-sm underline" href={`${base}/new`}>
-            New plan
-          </Link>
-        ) : null}
-      </div>
-      <nav
-        aria-label="Plan status filters"
-        className="mb-3 flex flex-wrap gap-4 text-sm"
-      >
-        {STATUS_FILTERS.map((value) => (
-          <Link
-            key={value}
-            href={statusHref(value)}
-            aria-current={
-              (query.status ?? 'all') === value ? 'page' : undefined
-            }
-            className="capitalize aria-[current=page]:font-semibold aria-[current=page]:underline"
-          >
-            {value === 'draft' ? 'Drafts' : value}
-          </Link>
-        ))}
-      </nav>
-      <nav
-        aria-label="Plan kind filters"
-        className="mb-5 flex flex-wrap gap-4 text-sm"
-      >
-        {KIND_FILTERS.map((value) => (
-          <Link
-            key={value}
-            href={kindHref(value)}
-            aria-current={(query.kind ?? 'all') === value ? 'page' : undefined}
-            className="aria-[current=page]:font-semibold aria-[current=page]:underline"
-          >
-            {value === 'all' ? 'All kinds' : planKindLabel(value)}
-          </Link>
-        ))}
-      </nav>
-      <Suspense
-        fallback={
-          <div
-            className="bg-muted h-40 animate-pulse"
-            aria-label="Loading plans"
+      <ProjectsPageHeader
+        title="Plans"
+        actions={
+          canAccess(access, 'projects.edit') ? (
+            <ProjectsButton href={`${base}/new`}>New plan</ProjectsButton>
+          ) : undefined
+        }
+      />
+      <ProjectsTableCard
+        title="Project plans"
+        description="Plans and their current revisions."
+        toolbar={
+          <PlanFilterBar
+            base={base}
+            status={search.status ?? 'all'}
+            kind={search.kind ?? 'all'}
+            phaseId={search.phaseId}
+            limit={search.limit}
+            clearHref={plansListHref(base, {
+              ...(query.phaseId ? { phaseId: query.phaseId } : {}),
+              ...(query.limit ? { limit: query.limit } : {}),
+            })}
           />
         }
       >
-        <PlansData orgId={orgId} projectId={projectId} query={query} />
-      </Suspense>
+        <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
+          <PlansData orgId={orgId} projectId={projectId} query={query} />
+        </Suspense>
+      </ProjectsTableCard>
     </div>
   )
 }

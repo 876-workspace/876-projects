@@ -1,12 +1,11 @@
-import { AppError } from '@876/ui/app-error'
-
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { ProjectCustomFieldSettings } from '@/features/projects/components/project-custom-field-settings'
 import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Project fields' }
 
@@ -16,17 +15,16 @@ export default async function ProjectFieldsPage() {
   const fields = await projects.projectCustomFields.list(orgId)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href="/settings" label="Settings" className="mb-4" />
-      <h1 className="876-page-title mb-2">Project fields</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Project fields"
+        description="Custom fields that appear on projects."
+      />
       {fields.error ? (
-        <div className="mb-4">
-          <AppError
-            title="Project fields could not be loaded"
-            error={fields.error}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Project fields could not be loaded"
+          description={fields.error.message}
+        />
       ) : null}
       <ProjectCustomFieldSettings fields={fields.data?.data ?? []} />
     </div>

@@ -11,17 +11,14 @@ import type {
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
 import {
-  Activity,
-  AlertCircle,
   ArrowRight,
   CheckCircle,
   ChevronDown,
-  Clock,
-  User,
   Users,
   XCircle,
 } from '@876/ui/icons'
-import { AppError } from '@876/ui/app-error'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 import { AiMark } from '@/features/delivery/components/ai-mark'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
@@ -45,34 +42,19 @@ const OUTCOME_LIMIT = 6
 const EMPTY_ACTIVE_WORK: ActiveDeliveryWork[] = []
 
 const PRESENCE_LABEL: Record<HomePresence, string> = {
-  live: 'LIVE',
+  live: 'Live',
   recent: 'Recent',
   idle: 'Idle',
   stale: 'Stale',
   offline: 'Offline',
 }
 
-const PRESENCE_STYLE: Record<HomePresence, { dot: string; badge: string }> = {
-  live: {
-    dot: 'bg-emerald-500 motion-safe:animate-pulse motion-reduce:animate-none',
-    badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  },
-  recent: {
-    dot: 'bg-sky-500',
-    badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  },
-  idle: {
-    dot: 'bg-muted-foreground/60',
-    badge: 'bg-muted text-muted-foreground',
-  },
-  stale: {
-    dot: 'bg-amber-600',
-    badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
-  },
-  offline: {
-    dot: 'bg-muted-foreground/60',
-    badge: 'bg-muted text-muted-foreground',
-  },
+const PRESENCE_DOT: Record<HomePresence, string> = {
+  live: 'bg-good motion-safe:animate-pulse motion-reduce:animate-none',
+  recent: 'bg-info',
+  idle: 'bg-fg-subtle',
+  stale: 'bg-warn',
+  offline: 'bg-fg-subtle',
 }
 
 type HomeSummary = {
@@ -106,13 +88,6 @@ function issueOrder(
   return active || blocked || due || priority || b.updatedAt - a.updatedAt
 }
 
-function sectionClass(className?: string) {
-  return cn(
-    'min-w-0 border-t border-border/70 pt-5 lg:border-0 lg:pt-0',
-    className
-  )
-}
-
 function SectionHeading({
   title,
   href,
@@ -125,17 +100,17 @@ function SectionHeading({
   return (
     <div className="mb-3 flex min-w-0 items-baseline justify-between gap-3">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
+          {title}
+        </h2>
         {detail ? (
-          <span className="text-muted-foreground truncate text-xs">
-            {detail}
-          </span>
+          <span className="text-fg-muted truncate text-[11px]">{detail}</span>
         ) : null}
       </div>
       {href ? (
         <Link
           href={href}
-          className="text-muted-foreground hover:text-foreground shrink-0 text-xs font-medium"
+          className="text-fg-muted hover:text-fg shrink-0 text-[11.5px] font-medium"
         >
           See all
         </Link>
@@ -146,7 +121,7 @@ function SectionHeading({
 
 function ActivityAge({ at, now }: { at: number; now: number }) {
   return (
-    <span className="text-muted-foreground text-xs tabular-nums">
+    <span className="text-fg-muted text-[11px] tabular-nums">
       {relativeActivity(at, now)}
     </span>
   )
@@ -164,7 +139,7 @@ function ProgressMini({ item }: { item: ActiveDeliveryWork }) {
   return (
     <div className="mt-2 flex min-w-0 items-center gap-2">
       <div
-        className="bg-muted h-1.5 min-w-12 flex-1 overflow-hidden rounded-full"
+        className="bg-fg/[0.08] h-1.5 min-w-12 flex-1 overflow-hidden rounded-full"
         role="progressbar"
         aria-label={`${completed} of ${total} tasks complete`}
         aria-valuemin={0}
@@ -172,11 +147,11 @@ function ProgressMini({ item }: { item: ActiveDeliveryWork }) {
         aria-valuenow={completed}
       >
         <div
-          className="h-full rounded-full bg-emerald-500 transition-[width]"
+          className="bg-good h-full rounded-full transition-[width]"
           style={{ width: `${percentage}%` }}
         />
       </div>
-      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+      <span className="text-fg-muted shrink-0 text-[11px] tabular-nums">
         {completed}/{total}
         {inProgress ? ` · ${inProgress} active` : ''}
         {blocked ? ` · ${blocked} blocked` : ''}
@@ -212,12 +187,12 @@ function AgentIdentity({
       <span
         aria-hidden="true"
         className={cn(
-          'size-2 shrink-0 rounded-full',
+          'size-1.5 shrink-0 rounded-full',
           live
-            ? 'bg-emerald-500'
+            ? 'bg-good'
             : execution.status === 'queued'
-              ? 'bg-sky-500'
-              : 'bg-muted-foreground/60'
+              ? 'bg-info'
+              : 'bg-fg-subtle'
         )}
       />
       <AiMark
@@ -226,12 +201,12 @@ function AgentIdentity({
         className="size-4"
       />
       <span
-        className="min-w-0 truncate text-sm font-medium"
+        className="text-fg min-w-0 truncate text-xs font-medium"
         title={harness.name}
       >
         {harness.name}
       </span>
-      <span className="text-muted-foreground min-w-0 truncate text-xs">
+      <span className="text-fg-muted min-w-0 truncate text-[11px]">
         {model.name} {reasoningEffort ? `· ${reasoningEffort} ` : ''}·{' '}
         {primary ? 'Orchestrator' : attribution.role.replace(/-/g, ' ')} ·{' '}
         {stateLabel}
@@ -276,27 +251,33 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
   const topologyLabel = executionTopologyLabel(item, now)
   const lastActivity = item.presence?.lastActivityAt ?? item.latestActivity.at
   return (
-    <li className="border-border/60 border-b last:border-b-0">
+    <li className="border-line border-b last:border-b-0">
       <details className="group">
         <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <span
             aria-label={PRESENCE_LABEL[presence]}
+            role="img"
             className={cn(
-              'mt-1.5 size-2.5 shrink-0 rounded-full',
-              PRESENCE_STYLE[presence].dot
+              'mt-1.5 size-2 shrink-0 rounded-full',
+              PRESENCE_DOT[presence]
             )}
           />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
+              <span className="text-fg-muted text-[11px] font-semibold">
                 {item.project.key}
               </span>
               {item.phase ? (
                 <>
-                  <span className="text-muted-foreground text-xs">·</span>
+                  <span
+                    aria-hidden="true"
+                    className="text-fg-subtle text-[11px]"
+                  >
+                    ·
+                  </span>
                   <Link
                     href={`/phases/${item.phase.id}`}
-                    className="min-w-0 truncate text-xs font-medium"
+                    className="text-fg min-w-0 truncate text-[11px] font-medium hover:underline"
                     title={item.phase.name}
                   >
                     {item.phase.name}
@@ -304,44 +285,46 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                 </>
               ) : (
                 <>
-                  <span className="text-muted-foreground text-xs">·</span>
-                  <span className="text-muted-foreground text-xs">
-                    No Phase
+                  <span
+                    aria-hidden="true"
+                    className="text-fg-subtle text-[11px]"
+                  >
+                    ·
                   </span>
+                  <span className="text-fg-muted text-[11px]">No Phase</span>
                 </>
               )}
-              <span className="text-muted-foreground text-xs">·</span>
+              <span aria-hidden="true" className="text-fg-subtle text-[11px]">
+                ·
+              </span>
               {item.cycle ? (
                 <Link
                   href={`/cycles/${item.cycle.id}`}
-                  className="min-w-0 truncate text-xs underline underline-offset-4"
+                  className="text-fg min-w-0 truncate text-[11px] hover:underline"
                   title={item.cycle.name}
                 >
                   {item.cycle.name}
                 </Link>
               ) : (
-                <span className="min-w-0 truncate text-xs">
+                <span className="text-fg-muted min-w-0 truncate text-[11px]">
                   No cycle assigned
                 </span>
               )}
-              <span className="text-muted-foreground text-xs">·</span>
-              <span className="text-xs font-semibold">
+              <span aria-hidden="true" className="text-fg-subtle text-[11px]">
+                ·
+              </span>
+              <span className="text-fg text-[11px] font-semibold">
                 {item.issue.identifier}
               </span>
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold',
-                  PRESENCE_STYLE[presence].badge
-                )}
-              >
+              <span className="text-fg-muted text-[11px]">
                 {PRESENCE_LABEL[presence]}
               </span>
               <ActivityAge at={lastActivity} now={now} />
             </span>
-            <span className="mt-1 line-clamp-2 block text-sm leading-5 font-medium break-words">
+            <span className="text-fg mt-1 line-clamp-2 block text-[13px] leading-5 font-medium break-words">
               {item.issue.title}
             </span>
-            <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span className="text-fg-muted mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
               <span className="min-w-0 break-words">{topologyLabel}</span>
               {item.currentStep && (item.stepProgress?.total ?? 0) <= 1 ? (
                 <>
@@ -361,8 +344,8 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                 />
               ) : null}
               {activeAgentCount(item, now) > 0 ? (
-                <span className="text-muted-foreground inline-flex items-center gap-1">
-                  <Users className="size-3.5" aria-hidden="true" />
+                <span className="text-fg-muted inline-flex items-center gap-1 text-[11px]">
+                  <Users className="size-3" aria-hidden="true" />
                   {activeAgentCount(item, now)}{' '}
                   {pattern === 'parallel' ? 'workers' : 'agents'} executing
                 </span>
@@ -371,7 +354,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
             {pattern !== 'direct' && agents.length ? (
               <span
                 aria-label="Subagents running"
-                className="text-muted-foreground mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
+                className="text-fg-muted mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px]"
               >
                 <span className="font-medium">
                   Subagents ({agents.length}):
@@ -402,21 +385,21 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
           </span>
           <ChevronDown
             aria-hidden="true"
-            className="text-muted-foreground mt-1 size-4 shrink-0 transition-transform group-open:rotate-180"
+            className="text-fg-muted mt-1 size-4 shrink-0 transition-transform group-open:rotate-180"
           />
         </summary>
         <div className="ml-5 space-y-3 pb-4 pl-3">
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             <Link
               href={`/issues/${item.issue.identifier}`}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+              className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
             >
               View Issue <ArrowRight className="ml-1 size-3.5" />
             </Link>
             {item.run ? (
               <Link
                 href={`/delivery/runs/${item.run.id}`}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+                className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
               >
                 View Run <ArrowRight className="ml-1 size-3.5" />
               </Link>
@@ -424,21 +407,21 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
             {item.phase ? (
               <Link
                 href={`/phases/${item.phase.id}`}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+                className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
               >
                 View Phase <ArrowRight className="ml-1 size-3.5" />
               </Link>
             ) : null}
             <Link
               href={`/projects/${item.project.id}`}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+              className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
             >
               View Project <ArrowRight className="ml-1 size-3.5" />
             </Link>
           </div>
           {pattern === 'orchestrated' && item.orchestrator ? (
             <div>
-              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
+              <p className="text-fg-muted mb-1 text-[11px] font-medium">
                 Orchestrator
               </p>
               <AgentIdentity execution={item.orchestrator} now={now} primary />
@@ -446,7 +429,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
           ) : null}
           {pattern === 'direct' && leadAgent ? (
             <div>
-              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
+              <p className="text-fg-muted mb-1 text-[11px] font-medium">
                 Agent
               </p>
               <AgentIdentity execution={leadAgent} now={now} />
@@ -454,7 +437,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
           ) : null}
           {pattern !== 'direct' && agents.length ? (
             <div>
-              <p className="text-muted-foreground mb-1 text-[0.6875rem] font-semibold tracking-wide uppercase">
+              <p className="text-fg-muted mb-1 text-[11px] font-medium">
                 {pattern === 'parallel' ? 'Parallel workers' : 'Agents'}
               </p>
               <ul className="space-y-1.5">
@@ -467,16 +450,16 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
             </div>
           ) : null}
           {item.run?.baseRevision || item.branch ? (
-            <div className="grid min-w-0 gap-2 text-xs sm:grid-cols-2">
+            <div className="grid min-w-0 gap-2 text-[11px] sm:grid-cols-2">
               {item.run?.baseRevision ? (
-                <p className="min-w-0 break-all">
-                  <span className="text-muted-foreground">Base: </span>
+                <p className="text-fg min-w-0 break-all">
+                  <span className="text-fg-muted">Base: </span>
                   {item.run.baseRevision}
                 </p>
               ) : null}
               {item.branch ? (
-                <p className="min-w-0 break-all">
-                  <span className="text-muted-foreground">Branch: </span>
+                <p className="text-fg min-w-0 break-all">
+                  <span className="text-fg-muted">Branch: </span>
                   {item.branch}
                 </p>
               ) : null}
@@ -490,7 +473,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                     href={link.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 max-w-full items-center text-xs font-medium break-all text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+                    className="text-fg inline-flex min-h-8 max-w-full items-center text-[11.5px] font-medium break-all underline-offset-4 hover:underline"
                   >
                     {link.label ?? link.kind}
                   </a>
@@ -530,93 +513,93 @@ function LiveNow({
   const interval = items.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
-    <section
-      id="live-now"
-      className={sectionClass('order-1 lg:col-span-8 lg:row-span-2')}
-    >
-      <SectionHeading
-        title="Live & active work"
-        href={canViewDelivery ? '/delivery' : undefined}
-        detail={
-          canViewDelivery
-            ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
-            : undefined
-        }
-      />
-      {result.error ? (
-        <AppError
-          title="Live work could not be loaded"
-          error={result.error}
-          variant="banner"
+    <section id="live-now" className="min-w-0 lg:col-span-7">
+      <ProjectsCard>
+        <SectionHeading
+          title="Live & active work"
+          href={canViewDelivery ? '/delivery' : undefined}
+          detail={
+            canViewDelivery
+              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
+              : undefined
+          }
         />
-      ) : null}
-      {refreshFailed && items.length ? (
-        <p role="status" className="text-muted-foreground mb-2 text-xs">
-          Could not refresh. Showing the latest available activity.
-        </p>
-      ) : null}
-      {!canViewDelivery ? (
-        <p className="text-muted-foreground text-sm">
-          Live delivery activity is not available for this workspace.
-        </p>
-      ) : sorted.length === 0 && !result.error ? (
-        <p className="text-muted-foreground py-2 text-sm">
-          No active Runs or agents right now.
-        </p>
-      ) : (
-        <ul className="divide-border/60 divide-y">
-          {sorted.map((item) => (
-            <LiveWorkRow
-              key={item.run?.id ?? item.issue.id}
-              item={item}
-              now={now}
-            />
-          ))}
-        </ul>
-      )}
-      <span className="sr-only" aria-live="polite">
-        {sorted.length
-          ? `Updating live work every ${interval / 1000} seconds.`
-          : ''}
-      </span>
+        {result.error ? (
+          <ProjectsNotice
+            title="Live work could not be loaded"
+            description={result.error.message}
+          />
+        ) : null}
+        {refreshFailed && items.length ? (
+          <p role="status" className="text-fg-muted mb-2 text-[11px]">
+            Could not refresh. Showing the latest available activity.
+          </p>
+        ) : null}
+        {!canViewDelivery ? (
+          <p className="text-fg-muted text-[12.5px]">
+            Live delivery activity is not available for this workspace.
+          </p>
+        ) : sorted.length === 0 && !result.error ? (
+          <p className="text-fg-muted py-2 text-[12.5px]">
+            No active Runs or agents right now.
+          </p>
+        ) : (
+          <ul className="divide-line divide-y">
+            {sorted.map((item) => (
+              <LiveWorkRow
+                key={item.run?.id ?? item.issue.id}
+                item={item}
+                now={now}
+              />
+            ))}
+          </ul>
+        )}
+        <span className="sr-only" aria-live="polite">
+          {sorted.length
+            ? `Updating live work every ${interval / 1000} seconds.`
+            : ''}
+        </span>
+      </ProjectsCard>
     </section>
   )
 }
 
 function SummaryStrip({ summary }: { summary: HomeSummary }) {
   const cells = [
-    { label: 'Mine', value: summary.mine, href: '/issues', icon: User },
-    { label: 'Open', value: summary.open, href: '/issues', icon: AlertCircle },
+    { label: 'Mine', value: summary.mine, href: '/issues' },
+    { label: 'Open', value: summary.open, href: '/issues' },
     {
       label: 'Live',
       value: summary.activeRuns,
       href: '/delivery',
-      icon: Activity,
     },
-    { label: 'Due soon', value: summary.dueSoon, href: '/issues', icon: Clock },
+    { label: 'Due soon', value: summary.dueSoon, href: '/issues' },
   ]
   return (
-    <section className="divide-border/70 border-border/70 order-3 grid grid-cols-4 divide-x border-y py-3 lg:order-1 lg:col-span-12">
-      {cells.map(({ label, value, href, icon: Icon }) => (
-        <Link
-          key={label}
-          href={href}
-          className="flex min-w-0 items-center justify-center gap-2 px-1 py-1 first:pl-0 last:pr-0 sm:gap-3"
-        >
-          <Icon
-            aria-hidden="true"
-            className="text-muted-foreground hidden size-4 shrink-0 sm:block"
-          />
-          <span className="min-w-0 text-center sm:text-left">
-            <span className="block text-lg leading-none font-semibold tabular-nums sm:text-xl">
-              {value}
-            </span>
-            <span className="text-muted-foreground mt-1 block truncate text-[0.6875rem] sm:text-xs">
-              {label}
-            </span>
-          </span>
-        </Link>
-      ))}
+    <section className="min-w-0 lg:col-span-12">
+      <ProjectsCard padding={false}>
+        <div className="grid grid-cols-2 sm:grid-cols-4">
+          {cells.map(({ label, value, href }) => (
+            <Link
+              key={label}
+              href={href}
+              className="focus-visible:outline-info border-line flex min-w-0 flex-col items-start gap-2 px-5 py-4 even:border-l focus-visible:outline-2 focus-visible:-outline-offset-2 sm:border-l sm:first:border-l-0"
+            >
+              <span className="text-fg-muted text-small block truncate">
+                {label}
+              </span>
+              <span
+                className={cn(
+                  'text-stat block leading-none font-medium tracking-tight tabular-nums',
+                  value === 0 ? 'text-fg-subtle' : 'text-fg'
+                )}
+              >
+                {value}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </ProjectsCard>
     </section>
   )
 }
@@ -624,52 +607,54 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
 function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
   const rows = [...issues].sort(issueOrder).slice(0, ISSUE_LIMIT)
   return (
-    <section className={sectionClass('order-4 lg:col-span-5')}>
-      <SectionHeading title="My work" href="/issues" />
-      {rows.length ? (
-        <ul className="divide-border/60 divide-y">
-          {rows.map((issue) => (
-            <li key={issue.id}>
-              <Link
-                href={`/issues/${issue.identifier}`}
-                className="flex min-h-14 min-w-0 items-center gap-3 py-2"
-              >
-                <span
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    issue.blocked
-                      ? 'bg-amber-500'
-                      : issue.startedAt
-                        ? 'bg-sky-500'
-                        : 'bg-muted-foreground/50'
-                  )}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {issue.title}
+    <section className="min-w-0 lg:col-span-5">
+      <ProjectsCard>
+        <SectionHeading title="My work" href="/issues" />
+        {rows.length ? (
+          <ul className="divide-line divide-y">
+            {rows.map((issue) => (
+              <li key={issue.id}>
+                <Link
+                  href={`/issues/${issue.identifier}`}
+                  className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <span
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      issue.blocked
+                        ? 'bg-warn'
+                        : issue.startedAt
+                          ? 'bg-info'
+                          : 'bg-fg-subtle'
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-fg block truncate text-[12.5px] font-medium">
+                      {issue.title}
+                    </span>
+                    <span className="text-fg-muted mt-0.5 block truncate text-[11px]">
+                      {issue.identifier} · {issue.status}
+                      {issue.dueDate
+                        ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                        : ''}
+                    </span>
                   </span>
-                  <span className="text-muted-foreground mt-0.5 block truncate text-xs">
-                    {issue.identifier} · {issue.status}
-                    {issue.dueDate
-                      ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                      : ''}
-                  </span>
-                </span>
-                {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                  <span className="shrink-0 text-[0.6875rem] font-semibold text-rose-700 dark:text-rose-300">
-                    {issue.priority}
-                  </span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground py-1 text-sm">
-          Nothing assigned to you.
-        </p>
-      )}
+                  {issue.priority === 'urgent' || issue.priority === 'high' ? (
+                    <span className="text-bad shrink-0 text-[11px] font-semibold">
+                      {issue.priority}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-fg-muted py-1 text-[12.5px]">
+            Nothing assigned to you.
+          </p>
+        )}
+      </ProjectsCard>
     </section>
   )
 }
@@ -709,48 +694,50 @@ function ActiveProjects({
     .slice(0, PROJECT_LIMIT)
 
   return (
-    <section className={sectionClass('order-5 lg:col-span-7')}>
-      <SectionHeading title="Projects" href="/projects" />
-      {rows.length ? (
-        <ul className="divide-border/60 divide-y">
-          {rows.map((project) => {
-            const activity = counts.get(project.id)
-            return (
-              <li key={project.id}>
-                <Link
-                  href={`/projects/${project.id}`}
-                  className="flex min-h-14 min-w-0 items-center gap-3 py-2"
-                >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-xs font-bold text-sky-700 dark:text-sky-300">
-                    {project.key.slice(0, 3)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {project.name}
+    <section className="min-w-0 lg:col-span-7">
+      <ProjectsCard>
+        <SectionHeading title="Projects" href="/projects" />
+        {rows.length ? (
+          <ul className="divide-line divide-y">
+            {rows.map((project) => {
+              const activity = counts.get(project.id)
+              return (
+                <li key={project.id}>
+                  <Link
+                    href={`/projects/${project.id}`}
+                    className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <span className="bg-surface-2 text-fg-muted flex size-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold">
+                      {project.key.slice(0, 3)}
                     </span>
-                    <span className="text-muted-foreground mt-0.5 flex min-w-0 flex-wrap gap-x-2 text-xs">
-                      <span>{project.key}</span>
-                      <span>·</span>
-                      <span>{project.status}</span>
-                    </span>
-                    {activity?.runs.size ? (
-                      <span className="text-muted-foreground mt-1 block max-w-full truncate text-xs tabular-nums">
-                        {activity.runs.size}{' '}
-                        {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
-                        {activity.agents.size} agents
+                    <span className="min-w-0 flex-1">
+                      <span className="text-fg block truncate text-[12.5px] font-medium">
+                        {project.name}
                       </span>
-                    ) : null}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground py-1 text-sm">
-          No active projects.
-        </p>
-      )}
+                      <span className="text-fg-muted mt-0.5 flex min-w-0 flex-wrap gap-x-2 text-[11px]">
+                        <span>{project.key}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{project.status}</span>
+                      </span>
+                      {activity?.runs.size ? (
+                        <span className="text-fg-muted mt-1 block max-w-full truncate text-[11px] tabular-nums">
+                          {activity.runs.size}{' '}
+                          {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
+                          {activity.agents.size} agents
+                        </span>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="text-fg-muted py-1 text-[12.5px]">
+            No active projects.
+          </p>
+        )}
+      </ProjectsCard>
     </section>
   )
 }
@@ -761,55 +748,54 @@ function RecentOutcomes({
   outcomes: AgentExecutionReportSummary[]
 }) {
   return (
-    <section className={sectionClass('order-6 lg:col-span-12')}>
-      <SectionHeading title="Recently completed" href="/reports/delivery" />
-      {outcomes.length ? (
-        <ul className="divide-border/60 grid min-w-0 gap-x-8 divide-y lg:grid-cols-2 lg:divide-y-0">
-          {outcomes.slice(0, OUTCOME_LIMIT).map((report) => (
-            <li
-              key={report.id}
-              className="border-border/60 min-w-0 py-2.5 first:pt-0 lg:border-b lg:last:border-b-0"
-            >
-              <Link
-                href={`/reports/delivery/${report.id}`}
-                className="flex min-h-11 min-w-0 items-start gap-2"
-              >
-                {report.outcome === 'failed' ? (
-                  <XCircle
-                    className="mt-0.5 size-4 shrink-0 text-rose-600"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <CheckCircle
-                    className="mt-0.5 size-4 shrink-0 text-emerald-600"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {report.projectKey} · {report.issueIdentifier} · Run #
-                    {report.runNumber}
-                  </span>
-                  <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs break-words">
-                    {report.summary || report.title}
-                    {report.outcome ? ` · ${report.outcome}` : ''}
-                  </span>
-                </span>
-                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                  {new Date(report.submittedAt * 1000).toLocaleTimeString(
-                    undefined,
-                    { hour: 'numeric', minute: '2-digit' }
+    <section className="min-w-0 lg:col-span-5">
+      <ProjectsCard>
+        <SectionHeading title="Recently completed" href="/reports/delivery" />
+        {outcomes.length ? (
+          <ul className="divide-line min-w-0 divide-y">
+            {outcomes.slice(0, OUTCOME_LIMIT).map((report) => (
+              <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
+                <Link
+                  href={`/reports/delivery/${report.id}`}
+                  className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {report.outcome === 'failed' ? (
+                    <XCircle
+                      className="text-bad mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <CheckCircle
+                      className="text-good mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground py-1 text-sm">
-          Completed Runs and reports will appear here.
-        </p>
-      )}
+                  <span className="min-w-0 flex-1">
+                    <span className="text-fg block truncate text-[12.5px] font-medium">
+                      {report.projectKey} · {report.issueIdentifier} · Run #
+                      {report.runNumber}
+                    </span>
+                    <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[11.5px] break-words">
+                      {report.summary || report.title}
+                      {report.outcome ? ` · ${report.outcome}` : ''}
+                    </span>
+                  </span>
+                  <span className="text-fg-muted shrink-0 text-[11px] tabular-nums">
+                    {new Date(report.submittedAt * 1000).toLocaleTimeString(
+                      undefined,
+                      { hour: 'numeric', minute: '2-digit' }
+                    )}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-fg-muted py-1 text-[12.5px]">
+            Completed Runs and reports will appear here.
+          </p>
+        )}
+      </ProjectsCard>
     </section>
   )
 }
@@ -913,7 +899,7 @@ export function HomeDashboard({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-y-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-7">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
       <SummaryStrip summary={effectiveSummary} />
       <LiveNow
         result={activeResult}

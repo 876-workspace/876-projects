@@ -1,0 +1,93 @@
+.projects-table-card {
+  min-width: 0;
+  border: 1px solid var(--projects-border);
+  border-radius: var(--projects-radius-card);
+  background: var(--projects-surface);
+}
+
+.projects-table-card-header {
+  padding: 20px 24px 12px;
+}
+
+.projects-table-card-toolbar,
+.projects-table-card-filters {
+  min-width: 0;
+  padding: 0 24px 12px;
+}
+
+.projects-table-card-content {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0 12px 12px;
+}
+
+.projects-table-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--projects-border);
+  color: var(--projects-fg-muted);
+  font-size: var(--projects-text-small);
+}
+
+.projects-table-card .projects-table {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+
+.projects-table-card .projects-table tbody td {
+  height: 56px;
+  border-bottom: 0;
+}
+
+.projects-table-card .projects-table tbody td:first-child {
+  border-radius: var(--projects-radius-tile) 0 0 var(--projects-radius-tile);
+}
+
+.projects-table-card .projects-table tbody td:last-child {
+  border-radius: 0 var(--projects-radius-tile) var(--projects-radius-tile) 0;
+}
+
+.projects-table tr[data-record-row] {
+  cursor: pointer;
+}
+.projects-table tr[data-record-row]:focus-visible {
+  outline: 2px solid var(--projects-info);
+  outline-offset: -2px;
+  background: var(--projects-hover);
+}
+
+.projects-table tr[data-last-viewed='true'] {
+  animation: projects-returned-row 1800ms ease-out;
+}
+
+@keyframes projects-returned-row {
+  from {
+    background-color: var(--projects-warning-soft);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (max-width: 40rem) {
+  .projects-table-card-header {
+    padding: 16px;
+  }
+  .projects-table-card-toolbar,
+  .projects-table-card-filters {
+    padding: 0 16px 12px;
+  }
+  .projects-table-card-footer {
+    padding: 12px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects-table tr[data-last-viewed='true'] {
+    animation: none;
+  }
+}

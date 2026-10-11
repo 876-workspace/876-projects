@@ -1,10 +1,10 @@
-import { AppError } from '@876/ui/app-error'
 import type { Comment } from '@876/projects/contracts'
 
 import { IssueCommentsData } from '@/features/projects/components/issue-comments-data'
 import { projects } from '@/lib/clients/projects'
 import { listIssueCommentVisibility } from '@/lib/visibility'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 /**
  * The server half of the comment thread. It sits inside the record's Suspense
@@ -37,10 +37,9 @@ export async function IssueCommentsLoader({
 
   if (result.error) {
     return (
-      <AppError
+      <ProjectsNotice
         title="Comments could not be loaded"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   }

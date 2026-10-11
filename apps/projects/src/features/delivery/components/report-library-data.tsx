@@ -1,11 +1,20 @@
 import Link from 'next/link'
-import { AppError } from '@876/ui/app-error'
 import { projects } from '@/lib/clients/projects'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import {
   reportLibraryHref,
   resolveReportLibraryQuery,
 } from '../lib/report-library-query'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  ProjectsTable,
+  ProjectsTableEmpty,
+} from '@/design-system/data/projects-table'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+import { StatusChip } from '@/design-system/data/status-dot'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export async function ReportLibraryData({
   orgId,
@@ -18,76 +27,117 @@ export async function ReportLibraryData({
   const query = resolveReportLibraryQuery(raw)
   if (!query.success)
     return (
-      <p role="alert" className="text-destructive">
-        Invalid report filters. Check dates and selected values.
-      </p>
+      <ProjectsNotice
+        title="Invalid report filters"
+        description="Check dates and selected values."
+      />
     )
   const result = await projects.delivery.reports.list(orgId, query.data)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Delivery reports unavailable"
-        error={result.error}
-        variant="banner"
+        description={result.error.message}
       />
     )
   return (
-    <div className="space-y-5">
-      <p className="text-muted-foreground text-sm">
+    <div className="flex flex-col gap-5">
+      <p className="text-fg-muted text-[12.5px]">
         Newest submissions first · {result.data.data.length} reports on this
         page
       </p>
-      <ul className="divide-y">
+      <ProjectsTable
+        caption="Delivery reports"
+        columns={[
+          { key: 'report', header: 'Report' },
+          { key: 'kind', header: 'Kind' },
+          { key: 'status', header: 'Status' },
+          { key: 'outcome', header: 'Outcome' },
+          { key: 'agent', header: 'Agent' },
+          { key: 'submitted', header: 'Submitted' },
+        ]}
+      >
+        {!result.data.data.length ? (
+          <ProjectsTableEmpty
+            colSpan={6}
+            title="No reports match these filters"
+          />
+        ) : null}
         {result.data.data.map((report) => (
-          <li key={report.id} className="space-y-2 py-4">
-            <Link
-              className="font-medium underline"
-              href={`/reports/delivery/${report.id}`}
-            >
-              {report.title}
-            </Link>
-            <p className="text-sm">
+          <ProjectsTableRow
+            key={report.id}
+            href={`/reports/delivery/${report.id}`}
+          >
+            <td>
               <Link
-                className="underline"
-                href={`/issues/${report.issueIdentifier}`}
+                className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
+                href={`/reports/delivery/${report.id}`}
               >
-                {report.issueIdentifier}
-              </Link>{' '}
-              ·{' '}
-              <Link
-                className="underline"
-                href={`/delivery/runs/${report.runId}`}
+                {report.title}
+              </Link>
+              <p className="text-fg-muted text-caption mt-1">
+                <Link
+                  className={linkClass}
+                  href={`/issues/${report.issueIdentifier}`}
+                >
+                  {report.issueIdentifier}
+                </Link>{' '}
+                ·{' '}
+                <Link
+                  className={linkClass}
+                  href={`/delivery/runs/${report.runId}`}
+                >
+                  Run #{report.runNumber}
+                </Link>{' '}
+                · {report.projectKey}
+              </p>
+              <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
+                {report.summary}
+              </p>
+            </td>
+            <td className="capitalize">{report.kind}</td>
+            <td>
+              <StatusChip
+                tone={
+                  report.status === 'final'
+                    ? 'positive'
+                    : report.status === 'partial'
+                      ? 'warning'
+                      : 'neutral'
+                }
               >
-                Run #{report.runNumber}
-              </Link>{' '}
-              · {report.projectKey}
-            </p>
-            <p className="text-sm">
+                {report.status}
+              </StatusChip>
+            </td>
+            <td>{report.outcome ?? '—'}</td>
+            <td className="text-small">
               {resolveExecutionAttribution(report).model.name} ·{' '}
               {resolveExecutionAttribution(report).harness.name} · {report.role}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {report.kind} · {report.status} ·{' '}
-              {report.outcome ?? 'Outcome unknown'} ·{' '}
-              {new Date(report.submittedAt * 1000).toISOString()}
-            </p>
-            <p className="text-sm break-words">{report.summary}</p>
-          </li>
+            </td>
+            <td
+              className="projects-numeric"
+              title={new Date(report.submittedAt * 1000).toISOString()}
+            >
+              {new Date(report.submittedAt * 1000).toLocaleDateString('en-GB', {
+                timeZone: 'UTC',
+              })}
+            </td>
+          </ProjectsTableRow>
         ))}
-      </ul>
-      {!result.data.data.length ? <p>No reports match these filters.</p> : null}
+      </ProjectsTable>
       <nav
         aria-label="Report library pagination"
-        className="flex gap-4 text-sm"
+        className="projects-table-card-footer"
       >
+        <span>{result.data.data.length} reports on this page</span>
         {raw.startingAfter ? (
-          <Link className="underline" href={reportLibraryHref(raw)}>
+          <Link className={linkClass} href={reportLibraryHref(raw)}>
             Newest reports
           </Link>
         ) : null}
         {result.data.has_more && result.data.data.at(-1) ? (
           <Link
-            className="underline"
+            className={linkClass}
             href={reportLibraryHref(raw, result.data.data.at(-1)!.id)}
           >
             Older reports

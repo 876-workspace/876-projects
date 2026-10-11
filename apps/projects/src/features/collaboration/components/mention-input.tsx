@@ -1,9 +1,9 @@
 'use client'
 
-import { Textarea } from '@876/ui/textarea'
 import { useMemo, useRef, useState } from 'react'
 
 import type { MentionMember } from '@/types/collaboration'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 
 type MentionInputProps = {
   id: string
@@ -97,8 +97,8 @@ export function MentionInput({
   }
 
   return (
-    <div data-slot="mention-input" className="space-y-2">
-      <Textarea
+    <div data-slot="mention-input" className="flex flex-col gap-2">
+      <ProjectsTextarea
         ref={textareaRef}
         id={id}
         name={name}
@@ -147,7 +147,7 @@ export function MentionInput({
           data-slot="mention-suggestions"
           role="listbox"
           aria-label="Mention suggestions"
-          className="rounded-md border p-1"
+          className="border-line rounded-[10px] border p-1"
         >
           {suggestions.map((member, index) => (
             <li
@@ -157,7 +157,7 @@ export function MentionInput({
             >
               <button
                 type="button"
-                className={`w-full rounded px-2 py-1 text-left text-sm ${index === highlight ? 'bg-accent' : ''}`}
+                className={`text-fg w-full rounded px-2 py-1 text-left text-[12.5px] ${index === highlight ? 'bg-surface-2' : ''}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   insert(member)

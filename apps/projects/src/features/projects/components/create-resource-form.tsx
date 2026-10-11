@@ -1,10 +1,11 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -42,7 +43,7 @@ export function CreateResourceForm({
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -69,13 +70,13 @@ export function CreateResourceForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
       {error ? (
-        <AppError title="Not created" error={error} variant="banner" />
+        <ProjectsNotice title="Not created" description={error.message} />
       ) : null}
 
-      <FormRow label={nameLabel} htmlFor="name" required hint={hint}>
-        <Input
+      <ProjectsFormRow label={nameLabel} htmlFor="name" required hint={hint}>
+        <ProjectsInput
           id="name"
           name="name"
           value={name}
@@ -83,25 +84,29 @@ export function CreateResourceForm({
           placeholder={namePlaceholder}
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="description">
+        <ProjectsTextarea
           id="description"
           name="description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.back()}
+        >
           Cancel
-        </Button>
-        <Button type="submit" variant="info" disabled={!name.trim() || pending}>
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={!name.trim() || pending}>
           {pending ? 'Creating…' : 'Create'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

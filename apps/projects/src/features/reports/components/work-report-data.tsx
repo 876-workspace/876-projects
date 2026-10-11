@@ -1,8 +1,7 @@
-import { WorkReportPanel } from '@876/projects-ui/reports/work-report-panel'
-import { AppError } from '@876/ui/app-error'
-
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { WorkReportPanel } from './work-report-panel'
 
 export async function WorkReportData({
   orgId,
@@ -18,15 +17,11 @@ export async function WorkReportData({
 
   if (result.error || !result.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The work report could not be loaded"
-        error={
-          result.error ?? {
-            code: 'projects/report-unavailable',
-            message: 'The work report could not be loaded.',
-          }
+        description={
+          result.error?.message ?? 'The work report could not be loaded.'
         }
-        variant="banner"
       />
     )
 

@@ -38,11 +38,11 @@ export function CustomModuleDetailTabs({
   const [tab, setTab] = useState<TabKey>('fields')
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div
         role="tablist"
         aria-label="Custom module settings"
-        className="flex flex-wrap gap-2"
+        className="projects-no-scrollbar border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b"
       >
         {TABS.map((entry) => (
           <button
@@ -53,8 +53,8 @@ export function CustomModuleDetailTabs({
             onClick={() => setTab(entry.key)}
             className={
               tab === entry.key
-                ? 'rounded-full bg-sky-600 px-4 py-1.5 text-sm font-medium text-white'
-                : 'rounded-full border px-4 py-1.5 text-sm font-medium'
+                ? 'focus-visible:outline-info border-fg text-fg -mb-px inline-flex shrink-0 cursor-pointer items-center border-b-2 px-3 py-2.5 text-[12.5px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
+                : 'text-fg-muted hover:text-fg focus-visible:outline-info -mb-px inline-flex shrink-0 cursor-pointer items-center border-b-2 border-transparent px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
             }
           >
             {entry.label}

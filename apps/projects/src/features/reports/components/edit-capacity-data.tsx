@@ -1,8 +1,8 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toMemberOptions } from '../capacity-members'
 import { CapacityForm } from './capacity-form'
@@ -27,25 +27,20 @@ export async function EditCapacityData({
 
   if (capacity === null)
     return (
-      <AppError
+      <ProjectsNotice
         title="The capacity could not be loaded"
-        error={
-          capacityResult.error ?? {
-            code: 'projects/capacity-unavailable',
-            message: 'The capacity could not be loaded.',
-          }
+        description={
+          capacityResult.error?.message ?? 'The capacity could not be loaded.'
         }
-        variant="banner"
       />
     )
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {members.error ? (
-        <AppError
+        <ProjectsNotice
           title="The member list could not be loaded"
-          error={members.error}
-          variant="banner"
+          description={members.error.message}
         />
       ) : null}
       <CapacityForm

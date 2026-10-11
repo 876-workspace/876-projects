@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+
 import { PortalPhaseDetailData } from '@/features/portal/components/portal-data'
 import { requirePortalAccess } from '@/lib/portal-access'
 
@@ -14,8 +16,8 @@ export default async function PortalPhasePage({ params }: Props) {
   const access = await requirePortalAccess(decoded)
 
   return (
-    <div className="space-y-4">
-      <Suspense fallback={<div className="876-card h-64 animate-pulse" aria-hidden />}>
+    <div className="flex flex-col gap-4">
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <PortalPhaseDetailData
           access={access}
           projectId={decoded}

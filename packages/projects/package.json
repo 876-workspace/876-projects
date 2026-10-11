@@ -15,6 +15,10 @@
       "types": "./src/contracts.ts",
       "default": "./src/contracts.ts"
     },
+    "./issue-state": {
+      "types": "./src/issue-state.ts",
+      "default": "./src/issue-state.ts"
+    },
     "./richdoc": {
       "types": "./src/richdoc/index.ts",
       "default": "./src/richdoc/index.ts"

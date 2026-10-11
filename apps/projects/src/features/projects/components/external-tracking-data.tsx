@@ -26,7 +26,7 @@ export async function ExternalTrackingData({
     links.error ?? config.error ?? associations.error ?? repositories.error
   if (error || !config.data)
     return (
-      <p role="alert" className="text-muted-foreground text-xs">
+      <p role="alert" className="text-fg-muted text-[11.5px]">
         Couldn&apos;t load GitHub status.{' '}
         <a href="" className="text-info hover:underline">
           Retry

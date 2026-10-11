@@ -7,39 +7,49 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   /* surfaces */
-  --projects-canvas: #dcdcde;
-  --projects-shell: #efeff0;
+  --projects-frame: #f5f5f3;
+  --projects-canvas: var(--projects-frame);
+  --projects-shell: var(--projects-frame);
   --projects-surface: #ffffff;
-  --projects-surface-subtle: #f5f5f6;
-  --projects-border: #ececee;
-  --projects-border-strong: #dcdcdf;
+  --projects-surface-subtle: #fafaf8;
+  --projects-sunken: #eeeeea;
+  --projects-hover: rgb(20 20 18 / 0.045);
+  --projects-border: rgb(20 20 18 / 0.07);
+  --projects-border-strong: rgb(20 20 18 / 0.13);
 
   /* text */
-  --projects-fg: #141414;
-  --projects-fg-muted: #8b8b90;
-  --projects-fg-subtle: #c3c3c8;
+  --projects-fg: #151514;
+  --projects-fg-body: #4a4a47;
+  --projects-fg-muted: #70706b;
+  --projects-fg-subtle: #b7b7b0;
   --projects-fg-inverse: #ffffff;
 
   /* actions */
-  --projects-primary: #141414;
+  --projects-primary: #151514;
   --projects-primary-fg: #ffffff;
 
   /* semantic: pink = below target, green = on target, blue = neutral data, orange = brand/warn */
   --projects-negative: #e5338a;
-  --projects-negative-soft: #fde7f1;
-  --projects-positive: #1e9e4a;
-  --projects-positive-soft: #e3f5ea;
-  --projects-info: #3f6df0;
-  --projects-info-soft: #e8eefe;
-  --projects-warning: #f08a24;
-  --projects-warning-soft: #fdeedc;
+  --projects-negative-soft: #fde8f2;
+  --projects-positive: #1f9d57;
+  --projects-positive-soft: #e3f5ec;
+  --projects-info: #3b6fe0;
+  --projects-info-soft: #e7eefc;
+  --projects-warning: #ee8a2b;
+  --projects-warning-soft: #fdeedd;
 
   /* shape */
   --projects-radius-card: 22px;
-  --projects-radius-control: 11px;
+  --projects-radius-control: 10px;
+  --projects-radius-tile: 14px;
   --projects-radius-sm: 8px;
   --projects-radius-pill: 999px;
-  --projects-radius-shell: 28px;
+
+  --projects-text-title: clamp(30px, 2.7vw, 40px);
+  --projects-text-body: 14px;
+  --projects-text-small: 13px;
+  --projects-text-micro: 12px;
+  --projects-card-padding: 20px;
 
   /* elevation: keep shadows nearly invisible; borders do the work */
   --projects-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
@@ -51,8 +61,11 @@
   --projects-hatch-step: 4px;
   --projects-hatch-track: rgb(0 0 0 / 0.13);
 
+  /* 876 integration: the app loads Geist through next/font, which exposes
+     --font-geist-sans on <html>; lead with it so the stack resolves. */
   --projects-font-sans:
-    'Inter', 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    var(--font-geist-sans), 'Inter', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
 }
 
 /* Dark: explicit toggle wins, otherwise follow the OS.
@@ -61,14 +74,17 @@
    cuts over to data-theme. */
 :root[data-theme='dark'],
 :root.dark {
-  --projects-canvas: #0e0e10;
+  --projects-frame: #151517;
   --projects-shell: #151517;
   --projects-surface: #1a1a1d;
   --projects-surface-subtle: #232326;
+  --projects-sunken: #101012;
+  --projects-hover: rgb(255 255 255 / 0.06);
   --projects-border: #2a2a2e;
   --projects-border-strong: #38383d;
   --projects-fg: #f2f2f3;
-  --projects-fg-muted: #8f8f96;
+  --projects-fg-body: #c6c6ca;
+  --projects-fg-muted: #a1a1a8;
   --projects-fg-subtle: #55555b;
   --projects-fg-inverse: #141414;
   --projects-primary: #f2f2f3;
@@ -81,14 +97,17 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
-    --projects-canvas: #0e0e10;
+    --projects-frame: #151517;
     --projects-shell: #151517;
     --projects-surface: #1a1a1d;
     --projects-surface-subtle: #232326;
+    --projects-sunken: #101012;
+    --projects-hover: rgb(255 255 255 / 0.06);
     --projects-border: #2a2a2e;
     --projects-border-strong: #38383d;
     --projects-fg: #f2f2f3;
-    --projects-fg-muted: #8f8f96;
+    --projects-fg-body: #c6c6ca;
+    --projects-fg-muted: #a1a1a8;
     --projects-fg-subtle: #55555b;
     --projects-fg-inverse: #141414;
     --projects-primary: #f2f2f3;
@@ -104,7 +123,7 @@
 html {
   font-family: var(--projects-font-sans);
   color: var(--projects-fg);
-  background: var(--projects-canvas);
+  background: var(--projects-frame);
   -webkit-font-smoothing: antialiased;
 }
 

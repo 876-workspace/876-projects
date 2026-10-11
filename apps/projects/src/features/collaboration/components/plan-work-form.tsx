@@ -2,13 +2,14 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DocumentLink, Plan, PlanWorkInput } from '@876/projects/contracts'
-import { Button } from '@876/ui/button'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
 import { plansClient } from '@/lib/client/plans'
 import { WorkItemCombobox } from '@/features/projects/components/work-item-combobox'
 import type { WorkItemOption } from '@/types/issues'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type WorkAction =
   | 'link-issue'
@@ -57,7 +58,9 @@ export function PlanWorkForm({
   const [plan, setPlan] = useState(initialPlan)
   const [action, setAction] = useState<WorkAction>('link-issue')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code?: string; message: string } | null>(
+    null
+  )
   const [linkIssue, setLinkIssue] = useState<WorkItemOption | null>(null)
   const [canonicalIssue, setCanonicalIssue] = useState<WorkItemOption | null>(
     null
@@ -203,15 +206,25 @@ export function PlanWorkForm({
     .filter((link) => link.targetType === 'issue')
     .map((link) => link.targetId)
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-5">
-      {error ? <AppError error={error} variant="banner" /> : null}
-      <div>
-        <label htmlFor="work-action">Action</label>
-        <select
+    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
+      {error ? (
+        <ProjectsNotice
+          title="The work was not saved"
+          description={error.message}
+        />
+      ) : null}
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor="work-action"
+          className="text-fg text-[12.5px] font-medium"
+        >
+          Action
+        </label>
+        <ProjectsNativeSelect
           id="work-action"
           value={action}
           onChange={(event) => setAction(event.target.value as WorkAction)}
-          className="bg-background block w-full rounded border p-2"
+          className="w-full"
         >
           <option value="link-issue">Link existing Issue</option>
           <option value="create-issues">Create Issue(s)</option>
@@ -222,7 +235,7 @@ export function PlanWorkForm({
               Create or replace canonical Issue implementation plan
             </option>
           ) : null}
-        </select>
+        </ProjectsNativeSelect>
       </div>
       {action === 'link-issue' ? (
         <WorkItemCombobox
@@ -237,19 +250,32 @@ export function PlanWorkForm({
         />
       ) : action === 'create-issues' ? (
         <>
-          <div>
-            <label htmlFor="work-titles">
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="work-titles"
+              className="text-fg text-[12.5px] font-medium"
+            >
               Issue titles · one per line, up to 20
             </label>
-            <Textarea id="work-titles" name="titles" required rows={6} />
+            <ProjectsTextarea
+              id="work-titles"
+              name="titles"
+              required
+              rows={6}
+            />
           </div>
-          <div>
-            <label htmlFor="work-type">Work item type</label>
-            <select
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="work-type"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Work item type
+            </label>
+            <ProjectsNativeSelect
               id="work-type"
               value={issueTypeKey}
               onChange={(event) => setIssueTypeKey(event.target.value)}
-              className="bg-background block w-full rounded border p-2"
+              className="w-full"
             >
               <option value="">Choose…</option>
               {workItemTypes.map((type) => (
@@ -257,19 +283,24 @@ export function PlanWorkForm({
                   {type.label}
                 </option>
               ))}
-            </select>
-            <p className="text-muted-foreground mt-1 text-xs">
+            </ProjectsNativeSelect>
+            <p className="text-fg-muted mt-1 text-[11.5px]">
               Every new issue uses this configured type; it is submitted for
               each row.
             </p>
           </div>
-          <div>
-            <label htmlFor="work-phase">Project Phase</label>
-            <select
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="work-phase"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Project Phase
+            </label>
+            <ProjectsNativeSelect
               id="work-phase"
               value={hierarchyPhase}
               onChange={(event) => setHierarchyPhase(event.target.value)}
-              className="bg-background block w-full rounded border p-2"
+              className="w-full"
             >
               <option value="">Plan default</option>
               <option value={NO_PHASE_VALUE}>No Phase</option>
@@ -278,8 +309,8 @@ export function PlanWorkForm({
                   {phase.label}
                 </option>
               ))}
-            </select>
-            <p className="text-muted-foreground mt-1 text-xs">
+            </ProjectsNativeSelect>
+            <p className="text-fg-muted mt-1 text-[11.5px]">
               {planPhaseIds.length === 1
                 ? 'Preselected from this Plan’s single linked phase.'
                 : planPhaseIds.length > 1
@@ -311,23 +342,38 @@ export function PlanWorkForm({
             allowAllProjects={false}
             showSearchHint
           />
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             This creates a new canonical revision from this Plan. Existing Run
             pins keep their exact revision.
           </p>
         </>
       ) : action === 'create-phase' ? (
         <>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             Create a Phase for a meaningful outcome spanning several Issues.
           </p>
-          <div>
-            <label htmlFor="phase-name">Outcome</label>
-            <Input id="phase-name" name="name" required maxLength={100} />
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="phase-name"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Outcome
+            </label>
+            <ProjectsInput
+              id="phase-name"
+              name="name"
+              required
+              maxLength={100}
+            />
           </div>
-          <div>
-            <label htmlFor="phase-key">Phase key</label>
-            <Input
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="phase-key"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Phase key
+            </label>
+            <ProjectsInput
               id="phase-key"
               name="key"
               required
@@ -335,30 +381,54 @@ export function PlanWorkForm({
               placeholder="rich-planning-v1"
             />
           </div>
-          <div>
-            <label htmlFor="phase-description">Description (optional)</label>
-            <Textarea id="phase-description" name="description" rows={3} />
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="phase-description"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Description (optional)
+            </label>
+            <ProjectsTextarea
+              id="phase-description"
+              name="description"
+              rows={3}
+            />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="phase-start">Start date (optional)</label>
-              <Input id="phase-start" name="startDate" type="date" />
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="phase-start"
+                className="text-fg text-[12.5px] font-medium"
+              >
+                Start date (optional)
+              </label>
+              <ProjectsInput id="phase-start" name="startDate" type="date" />
             </div>
-            <div>
-              <label htmlFor="phase-target">Target date (optional)</label>
-              <Input id="phase-target" name="targetDate" type="date" />
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="phase-target"
+                className="text-fg text-[12.5px] font-medium"
+              >
+                Target date (optional)
+              </label>
+              <ProjectsInput id="phase-target" name="targetDate" type="date" />
             </div>
           </div>
           {phaseOwnerField}
         </>
       ) : (
-        <div>
-          <label htmlFor="work-target">Project Phase</label>
-          <select
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="work-target"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Project Phase
+          </label>
+          <ProjectsNativeSelect
             id="work-target"
             name="targetId"
             required
-            className="bg-background block w-full rounded border p-2"
+            className="w-full"
           >
             <option value="">Choose…</option>
             {phases.map((option) => (
@@ -366,12 +436,14 @@ export function PlanWorkForm({
                 {option.label}
               </option>
             ))}
-          </select>
+          </ProjectsNativeSelect>
         </div>
       )}
-      <Button type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save work'}
-      </Button>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save work'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

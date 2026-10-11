@@ -1,14 +1,15 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { templatesClient } from '@/lib/client/templates'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 function keyFromName(value: string) {
   return value
@@ -28,7 +29,7 @@ export function SaveAsTemplateForm({
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
 
   const resolvedKey = keyFromName(key)
 
@@ -62,70 +63,72 @@ export function SaveAsTemplateForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="876-card max-w-3xl space-y-5 p-6"
+      className="flex max-w-3xl flex-col gap-5"
       aria-label="Save as template"
     >
       {error ? (
-        <AppError title="The template could not be saved" error={error} />
+        <ProjectsNotice
+          title="The template could not be saved"
+          description={error.message}
+        />
       ) : null}
 
-      <div className="876-card space-y-2 p-4 text-sm">
-        <p className="font-medium">Template contents</p>
-        <p className="text-muted-foreground">
+      <div className="flex flex-col gap-1 text-[12.5px]">
+        <p className="text-fg font-medium">Template contents</p>
+        <p className="text-fg-muted">
           Phases, task lists, work items, dependencies, and budget defaults are
           captured with dates as offsets in days. Members, time entries, and
           comments are never captured.
         </p>
       </div>
 
-      <FormRow
+      <ProjectsFormRow
         label="Key"
         htmlFor="template-key"
         required
         hint="Lowercase letters, numbers, and dashes — unique across templates."
       >
-        <Input
+        <ProjectsInput
           id="template-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           placeholder={keyFromName(name)}
           autoFocus
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Name" htmlFor="template-name" required>
-        <Input
+      <ProjectsFormRow label="Name" htmlFor="template-name" required>
+        <ProjectsInput
           id="template-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
-      <FormRow label="Description" htmlFor="template-description">
-        <Textarea
+      <ProjectsFormRow label="Description" htmlFor="template-description">
+        <ProjectsTextarea
           id="template-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
 
       <div className="flex justify-end gap-2">
-        <Button
+        <ProjectsButton
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </Button>
-        <Button
+        </ProjectsButton>
+        <ProjectsButton
           type="submit"
-          variant="info"
           disabled={!resolvedKey || !name.trim() || pending}
         >
           {pending ? 'Saving…' : 'Save'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )

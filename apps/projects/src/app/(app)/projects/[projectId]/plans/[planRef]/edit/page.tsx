@@ -1,10 +1,12 @@
+import Link from 'next/link'
 import { Suspense } from 'react'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { PlanData } from '@/features/collaboration/components/plans-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata = { title: 'Edit plan' }
 export default async function EditPlanPage({
@@ -16,18 +18,23 @@ export default async function EditPlanPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId, planRef } = await params
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
-        label="Plan"
-        className="mb-6"
+    <div className="projects-page">
+      <ProjectsPageHeader
+        eyebrow={
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planRef)}`}
+            className="hover:text-fg"
+          >
+            Plan
+          </Link>
+        }
+        title="Edit plan"
       />
       <Suspense
         fallback={
-          <div
-            className="bg-muted h-64 animate-pulse"
-            aria-label="Loading editor"
-          />
+          <div role="status" aria-label="Loading editor">
+            <ProjectsSkeleton className="h-64" />
+          </div>
         }
       >
         <PlanData

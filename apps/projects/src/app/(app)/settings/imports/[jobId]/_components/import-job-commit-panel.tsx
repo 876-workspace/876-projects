@@ -1,11 +1,12 @@
 'use client'
 
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
+import type { ClientAppError } from '@876/core/client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { importJobsClient } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
   jobId: string
@@ -16,7 +17,7 @@ type Props = {
 export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
   const [committed, setCommitted] = useState(false)
 
   const committable = status === 'preview' || status === 'partial'
@@ -40,37 +41,37 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
 
   return (
     <section aria-label="Commit import" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">Commit</h2>
+      <h2 className="text-fg text-[15px] font-medium">Commit</h2>
       {failureCount > 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
           and will be skipped. Committing is idempotent per job and row.
         </p>
       ) : (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-fg-muted text-[12.5px]">
           Committing writes the previewed rows. Committing is idempotent per job
           and row.
         </p>
       )}
       {error ? (
-        <AppError title="Import not committed" error={error} variant="banner" />
+        <ProjectsNotice
+          title="Import not committed"
+          description={error.message}
+        />
       ) : null}
       {committed ? (
-        <p
-          role="status"
-          className="text-sm text-emerald-600 dark:text-emerald-400"
-        >
+        <p role="status" className="text-good text-[12.5px] font-medium">
           Import committed.
         </p>
       ) : null}
       <div>
-        <Button
+        <ProjectsButton
           type="button"
           disabled={pending || !committable}
           onClick={() => void onCommit()}
         >
           {pending ? 'Committing…' : 'Commit import'}
-        </Button>
+        </ProjectsButton>
       </div>
     </section>
   )

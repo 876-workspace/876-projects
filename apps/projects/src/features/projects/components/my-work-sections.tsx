@@ -4,12 +4,12 @@ import type {
   MyWorkIssue,
   ProjectEvent,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Skeleton } from '@876/ui/skeleton'
 import Link from 'next/link'
 
 import { formatReminderTiming } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import type { MyWorkResult } from '@/types/issues'
 
@@ -25,20 +25,25 @@ export function loadMyWork(
 }
 
 export function MyWorkSectionSkeleton() {
-  return <Skeleton className="h-16 w-full rounded-lg" />
+  return (
+    <div className="space-y-2.5" aria-label="Loading section">
+      <ProjectsSkeleton className="h-9 w-full" />
+      <ProjectsSkeleton className="h-9 w-full" />
+      <ProjectsSkeleton className="h-9 w-2/3" />
+    </div>
+  )
 }
 
 /** A short statement of what is missing — no paragraph to read. */
 function EmptySection({ title }: { title: string }) {
-  return <p className="text-muted-foreground text-sm">{title}</p>
+  return <p className="text-fg-muted text-small py-6">{title}</p>
 }
 
-function SectionError({ error }: { error: AppErrorValue }) {
+function SectionError({ error }: { error: { message: string } }) {
   return (
-    <AppError
+    <ProjectsNotice
       title="This section could not be loaded"
-      error={error}
-      variant="banner"
+      description={error.message}
     />
   )
 }
@@ -56,20 +61,20 @@ export async function MyWorkIssues({
     return <EmptySection title="No assigned work items" />
 
   return (
-    <ul aria-label="Assigned work items" className="space-y-3">
+    <ul aria-label="Assigned work items" className="divide-line divide-y">
       {issues.map((issue) => (
         <li
           key={issue.id}
-          className="flex flex-wrap items-baseline gap-2 text-sm"
+          className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-[12.5px]"
         >
           <Link
             href={`/issues/${encodeURIComponent(issue.identifier)}`}
-            className="text-info font-medium hover:underline"
+            className="focus-visible:outline-info shrink-0 rounded-sm font-mono text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {issue.identifier}
           </Link>
-          <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-          <span className="text-muted-foreground text-xs">
+          <span className="text-fg min-w-0 flex-1 truncate">{issue.title}</span>
+          <span className="text-fg-muted shrink-0 text-[11.5px]">
             {issue.dueDate === null
               ? issue.status
               : `Due ${formatDate(issue.dueDate)}`}
@@ -92,19 +97,19 @@ export async function MyWorkEvents({
   if (events.length === 0) return <EmptySection title="No upcoming events" />
 
   return (
-    <ul aria-label="Upcoming events" className="space-y-3">
+    <ul aria-label="Upcoming events" className="divide-line divide-y">
       {events.map((event) => (
         <li
           key={event.id}
-          className="flex flex-wrap items-baseline gap-2 text-sm"
+          className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-[12.5px]"
         >
           <Link
             href={`/calendar/events/${encodeURIComponent(event.id)}`}
-            className="text-info font-medium hover:underline"
+            className="focus-visible:outline-info text-fg min-w-0 flex-1 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {event.title}
           </Link>
-          <span className="text-muted-foreground text-xs">
+          <span className="text-fg-muted shrink-0 text-[11.5px]">
             {event.allDay
               ? formatDate(event.startsAt)
               : formatDateTime(event.startsAt)}
@@ -127,11 +132,11 @@ export async function MyWorkReminders({
   if (reminders.length === 0) return <EmptySection title="No reminders due" />
 
   return (
-    <ul aria-label="Reminders due" className="space-y-3">
+    <ul aria-label="Reminders due" className="divide-line divide-y">
       {reminders.map((reminder) => (
-        <li key={reminder.id} className="space-y-0.5 text-sm">
-          <p>{formatReminderTiming(reminder)}</p>
-          <p className="text-muted-foreground text-xs">
+        <li key={reminder.id} className="space-y-0.5 py-1.5 text-[12.5px]">
+          <p className="text-fg">{formatReminderTiming(reminder)}</p>
+          <p className="text-fg-muted text-[11.5px]">
             {formatDateTime(reminder.dueAt)}
           </p>
         </li>

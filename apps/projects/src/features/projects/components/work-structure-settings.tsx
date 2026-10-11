@@ -7,12 +7,13 @@ import type {
   WorkItemType,
   WorkflowState,
 } from '@876/projects/contracts'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
+import type { ClientAppError } from '@876/core/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -27,24 +28,24 @@ type Props =
   | {
       kind: 'work-item-types'
       items: WorkItemType[]
-      initialError?: AppErrorValue | null
+      initialError?: ClientAppError | null
     }
   | {
       kind: 'workflow-states'
       items: WorkflowState[]
-      initialError?: AppErrorValue | null
+      initialError?: ClientAppError | null
     }
   | {
       kind: 'milestones'
       items: Milestone[]
       projects: Project[]
-      initialError?: AppErrorValue | null
+      initialError?: ClientAppError | null
     }
   | {
       kind: 'custom-fields'
       items: CustomField[]
       workItemTypes: WorkItemType[]
-      initialError?: AppErrorValue | null
+      initialError?: ClientAppError | null
     }
 
 type CustomFieldType =
@@ -80,9 +81,9 @@ function keyFromName(value: string) {
     .replace(/^-|-$/g, '')
 }
 
-function SettingsError({ error }: { error: AppErrorValue | null }) {
+function SettingsError({ error }: { error: ClientAppError | null }) {
   return error ? (
-    <AppError title="Settings not saved" error={error} variant="banner" />
+    <ProjectsNotice title="Settings not saved" description={error.message} />
   ) : null
 }
 
@@ -111,7 +112,7 @@ export function WorkStructureSettings(props: Props) {
   const [required, setRequired] = useState(false)
   const [typeIds, setTypeIds] = useState<string[]>([])
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(
+  const [error, setError] = useState<ClientAppError | null>(
     props.initialError ?? null
   )
 
@@ -129,7 +130,11 @@ export function WorkStructureSettings(props: Props) {
     const resourceKey = keyFromName(key || name)
     const isOptionField = fieldType === 'select' || fieldType === 'multi-select'
     const parsedOptions = optionInput(optionsText)
-    if (props.kind === 'custom-fields' && isOptionField && !parsedOptions.valid) {
+    if (
+      props.kind === 'custom-fields' &&
+      isOptionField &&
+      !parsedOptions.valid
+    ) {
       setError({
         code: 'projects/custom-field-options-invalid',
         message: 'Add at least one option and make every option unique.',
@@ -205,33 +210,33 @@ export function WorkStructureSettings(props: Props) {
   const optionField = fieldType === 'select' || fieldType === 'multi-select'
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <SettingsError error={error} />
       <form
         onSubmit={onSubmit}
-        className="max-w-2xl space-y-3 rounded-lg border p-4"
+        className="flex max-w-2xl min-w-0 flex-col gap-3"
       >
-        <h2 className="text-sm font-semibold">
+        <h2 className="text-fg text-[13px] font-medium">
           Add {title.toLowerCase().replace(/s$/, '')}
         </h2>
-        <FormRow label="Name" htmlFor="name" required>
-          <Input
+        <ProjectsFormRow label="Name" htmlFor="name" required>
+          <ProjectsInput
             id="name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Key" htmlFor="key">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Key" htmlFor="key">
+          <ProjectsInput
             id="key"
             value={key}
             onChange={(event) => setKey(event.target.value)}
             placeholder={keyFromName(name) || 'auto-generated'}
           />
-        </FormRow>
+        </ProjectsFormRow>
         {props.kind === 'milestones' ? (
-          <FormRow label="Project" htmlFor="project" required>
-            <NativeSelect
+          <ProjectsFormRow label="Project" htmlFor="project" required>
+            <ProjectsNativeSelect
               id="project"
               value={milestoneProjectId}
               onChange={(event) => setMilestoneProjectId(event.target.value)}
@@ -243,12 +248,12 @@ export function WorkStructureSettings(props: Props) {
                   {project.name}
                 </option>
               ))}
-            </NativeSelect>
-          </FormRow>
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
         ) : props.kind === 'custom-fields' ? (
           <>
-            <FormRow label="Field type" htmlFor="field-type" required>
-              <NativeSelect
+            <ProjectsFormRow label="Field type" htmlFor="field-type" required>
+              <ProjectsNativeSelect
                 id="field-type"
                 value={fieldType}
                 onChange={(event) =>
@@ -261,37 +266,39 @@ export function WorkStructureSettings(props: Props) {
                     {type}
                   </option>
                 ))}
-              </NativeSelect>
-            </FormRow>
+              </ProjectsNativeSelect>
+            </ProjectsFormRow>
             {optionField ? (
-              <FormRow label="Options" htmlFor="options" required>
-                <Textarea
+              <ProjectsFormRow label="Options" htmlFor="options" required>
+                <ProjectsTextarea
                   id="options"
                   value={optionsText}
                   onChange={(event) => setOptionsText(event.target.value)}
                   placeholder="One option per line"
                   rows={3}
                 />
-              </FormRow>
+              </ProjectsFormRow>
             ) : null}
-            <FormRow label="Required" htmlFor="required">
+            <ProjectsFormRow label="Required" htmlFor="required">
               <input
                 id="required"
                 type="checkbox"
                 checked={required}
                 onChange={(event) => setRequired(event.target.checked)}
+                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
               />
-            </FormRow>
-            <FormRow label="Applies to">
+            </ProjectsFormRow>
+            <ProjectsFormRow label="Applies to">
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {props.workItemTypes.map((type) => (
                   <label
                     key={type.id}
-                    className="flex items-center gap-2 text-sm"
+                    className="text-fg flex cursor-pointer items-center gap-2 text-[12.5px]"
                   >
                     <input
                       type="checkbox"
                       checked={typeIds.includes(type.id)}
+                      className="border-line-strong accent-primary size-4 cursor-pointer rounded"
                       onChange={(event) =>
                         setTypeIds((current) =>
                           event.target.checked
@@ -304,23 +311,23 @@ export function WorkStructureSettings(props: Props) {
                   </label>
                 ))}
               </div>
-            </FormRow>
+            </ProjectsFormRow>
           </>
         ) : (
-          <FormRow label="Color" htmlFor="color">
-            <Input
+          <ProjectsFormRow label="Color" htmlFor="color">
+            <ProjectsInput
               id="color"
               type="color"
               value={color}
               onChange={(event) => setColor(event.target.value)}
               className="h-9 w-16"
             />
-          </FormRow>
+          </ProjectsFormRow>
         )}
         <div className="flex justify-end">
-          <Button
+          <ProjectsButton
             type="submit"
-            variant="info"
+
             disabled={
               !name.trim() ||
               pending ||
@@ -331,48 +338,44 @@ export function WorkStructureSettings(props: Props) {
             }
           >
             {pending ? 'Saving…' : 'Add'}
-          </Button>
+          </ProjectsButton>
         </div>
       </form>
-      <div className="divide-y rounded-lg border">
+      <div className="border-line divide-line divide-y border-y">
         {props.items.length === 0 ? (
-          <p className="text-muted-foreground p-4 text-sm">
+          <p className="text-fg-muted p-4 text-sm">
             No {title.toLowerCase()} yet.
           </p>
         ) : (
           props.items.map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-4 p-4"
+              className="flex items-center justify-between gap-4 py-3"
             >
               <div>
-                <p className="font-medium">
+                <p className="text-fg text-[12.5px] font-medium">
                   {'label' in item ? item.label : item.name}
                 </p>
-                <p className="text-muted-foreground text-xs">{item.key}</p>
+                <p className="text-fg-muted text-xs">{item.key}</p>
                 {'fieldType' in item ? (
-                  <p className="text-muted-foreground text-xs">
-                    {item.fieldType}
-                  </p>
+                  <p className="text-fg-muted text-xs">{item.fieldType}</p>
                 ) : null}
                 {'category' in item ? (
-                  <p className="text-muted-foreground text-xs">
-                    {item.category}
-                  </p>
+                  <p className="text-fg-muted text-xs">{item.category}</p>
                 ) : null}
                 {'status' in item ? (
-                  <p className="text-muted-foreground text-xs">{item.status}</p>
+                  <p className="text-fg-muted text-xs">{item.status}</p>
                 ) : null}
               </div>
-              <Button
+              <ProjectsButton
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={pending || ('isDefault' in item && item.isDefault)}
                 onClick={() => remove(item.id)}
               >
                 Remove
-              </Button>
+              </ProjectsButton>
             </div>
           ))
         )}

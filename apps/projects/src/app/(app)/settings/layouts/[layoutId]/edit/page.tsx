@@ -1,7 +1,6 @@
-import { AppError } from '@876/ui/app-error'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { LayoutForm } from '@/features/projects/components/layout-form'
 import {
   requireAppPermission,
@@ -9,6 +8,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Edit layout' }
 
@@ -32,21 +33,17 @@ export default async function EditLayoutPage({ params }: Props) {
   if (layout.error?.code === 'projects/layout-not-found') notFound()
   if (layout.error || !layout.data)
     return (
-      <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-        <PageBreadcrumb
-          href="/settings/layouts"
-          label="Layouts"
-          className="mb-4"
-        />
-        <AppError
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/layouts" className="hover:text-fg">
+            Layouts
+          </Link>
+        </p>
+        <ProjectsNotice
           title="The layout could not be loaded"
-          error={
-            layout.error ?? {
-              code: 'projects/layout-unavailable',
-              message: 'The layout could not be loaded.',
-            }
+          description={
+            layout.error?.message ?? 'The layout could not be loaded.'
           }
-          variant="banner"
         />
       </div>
     )
@@ -58,21 +55,18 @@ export default async function EditLayoutPage({ params }: Props) {
     types.error
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href="/settings/layouts"
-        label="Layouts"
-        className="mb-4"
-      />
-      <h1 className="876-page-title mb-6">Edit layout</h1>
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/layouts" className="hover:text-fg">
+          Layouts
+        </Link>
+      </p>
+      <ProjectsPageHeader title="Edit layout" />
       {loadError ? (
-        <div className="mb-4">
-          <AppError
-            title="Some layout options could not be loaded"
-            error={loadError}
-            variant="banner"
-          />
-        </div>
+        <ProjectsNotice
+          title="Some layout options could not be loaded"
+          description={loadError.message}
+        />
       ) : null}
       <LayoutForm
         mode="edit"

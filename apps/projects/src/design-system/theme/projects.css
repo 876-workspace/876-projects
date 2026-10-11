@@ -1,0 +1,174 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Projects design system: component classes for the standalone app shell,
+   page titles, and quiet data tables. These classes only ever reference
+   --projects-* tokens — never shared 876 variables or 876-* classes.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ── Application workspace ───────────────────────────────────────────
+   The app fills the viewport; pages add structure inside the workspace. */
+.projects-root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  background-color: var(--projects-frame);
+  color: var(--projects-fg-body);
+  font-size: var(--projects-text-body);
+  line-height: 1.5;
+}
+
+.projects-sidebar {
+  display: none;
+}
+
+.projects-main {
+  min-width: 0;
+  flex: 1;
+  padding-bottom: calc(
+    var(--projects-mobile-tabbar-height) + var(--projects-mobile-safe-bottom) +
+      var(--projects-mobile-fab-clearance)
+  );
+}
+
+/* Migrated page roots: own their gutters on phones (the unframed main
+   panel provides none), none on desktop where the frame insets them. */
+.projects-page {
+  min-width: 0;
+  padding: 16px 16px 0;
+}
+
+body {
+  background-color: var(--projects-frame);
+}
+
+@media (min-width: 40rem) {
+  .projects-root {
+    display: flex;
+    align-items: stretch;
+    min-height: 100dvh;
+  }
+
+  .projects-sidebar {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    flex-shrink: 0;
+    width: 176px;
+  }
+
+  .projects-sidebar[data-collapsed='true'] {
+    width: 60px;
+  }
+
+  .projects-main {
+    min-width: 0;
+    flex: 1;
+    /* The shell owns the page inset — page roots must not add their own
+       outer gutters on desktop or the padding doubles up. */
+    padding: 20px 24px 32px;
+  }
+
+  .projects-page {
+    padding: 0;
+  }
+}
+
+/* ── Page titles ─────────────────────────────────────────────────────
+   A single strong title anchors the otherwise quiet workspace. */
+.projects-page-title {
+  color: var(--projects-fg);
+  font-size: var(--projects-text-title);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.projects-eyebrow {
+  color: var(--projects-fg-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.projects-page-description {
+  color: var(--projects-fg-muted);
+  font-size: var(--projects-text-small);
+  line-height: 1.4;
+}
+
+/* ── Quiet data tables ───────────────────────────────────────────────
+   Compact rows (~36px), subtle headers, hairline separators, no chrome. */
+.projects-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--projects-text-small);
+  line-height: 1.4;
+}
+
+.projects-table thead th {
+  color: var(--projects-fg-muted);
+  font-size: var(--projects-text-micro);
+  line-height: 1.35;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--projects-border);
+}
+
+.projects-table thead th:first-child {
+  padding-left: 16px;
+}
+
+.projects-table thead th:last-child {
+  padding-right: 16px;
+}
+
+.projects-table tbody td {
+  color: var(--projects-fg-body);
+  vertical-align: middle;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--projects-border);
+}
+
+.projects-table tbody td:first-child {
+  padding-left: 16px;
+}
+
+.projects-table tbody td:last-child {
+  padding-right: 16px;
+}
+
+.projects-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.projects-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.projects-table tbody tr:hover {
+  background-color: var(--projects-hover);
+}
+
+.projects-table tbody tr[data-selected='true'],
+.projects-table tbody tr[aria-selected='true'] {
+  background-color: var(--projects-surface);
+  outline: 1px solid var(--projects-border-strong);
+}
+
+/* Numeric columns align tightly without stretching the table. */
+.projects-table .projects-numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A scrolled rail carries no visible scrollbar — the cut-off tab already
+   signals the overflow. */
+.projects-no-scrollbar {
+  scrollbar-width: none;
+}
+
+.projects-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

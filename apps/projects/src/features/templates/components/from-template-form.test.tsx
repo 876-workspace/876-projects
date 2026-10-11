@@ -33,7 +33,11 @@ const TEMPLATES = [
 const INITIAL = {
   templateId: '',
   start: '2026-09-01',
-  include: { includeWorkItems: true, includeDependencies: true, includeBudgets: true },
+  include: {
+    includeWorkItems: true,
+    includeDependencies: true,
+    includeBudgets: true,
+  },
 }
 
 beforeEach(() => {
@@ -109,7 +113,10 @@ describe('FromTemplateForm', () => {
   it('banners a project that could not be created', async () => {
     mocks.instantiate.mockResolvedValue({
       data: null,
-      error: { code: 'projects/template-missing-references', message: 'Missing.' },
+      error: {
+        code: 'projects/template-missing-references',
+        message: 'Missing.',
+      },
     })
     render(<FromTemplateForm templates={TEMPLATES} initial={INITIAL} />)
 

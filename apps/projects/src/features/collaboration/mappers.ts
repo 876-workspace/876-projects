@@ -150,6 +150,12 @@ export function mapWikiRevision(
   }
 }
 
+/** Human-readable Plan kind. The `phase-plan` value is one kind. */
+export function planKindLabel(kind: string): string {
+  if (kind === 'phase-plan') return 'Phase Plan'
+  return kind
+}
+
 export function mapClientGrant(
   grant: ServiceClientGrant,
   labels: Readonly<Record<string, string>>

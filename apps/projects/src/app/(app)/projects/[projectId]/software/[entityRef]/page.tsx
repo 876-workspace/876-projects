@@ -1,19 +1,24 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { AppError } from '@876/ui/app-error'
-import { Badge } from '@876/ui/badge'
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { canAccess } from '@/lib/auth/access-context'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SoftwareReviewActions } from '@/features/software/components/software-review-actions'
 import { SourceReviewActions } from '@/features/software/components/source-review-actions'
 import { ProjectTabs } from '../../_components/project-tabs'
 
 type Props = { params: Promise<{ projectId: string; entityRef: string }> }
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+const sectionTitle = 'text-fg mb-2 text-[13.5px] font-medium'
 
 export default async function SoftwareEntityPage({ params }: Props) {
   const access = await requireAppAccess({
@@ -24,17 +29,14 @@ export default async function SoftwareEntityPage({ params }: Props) {
   const { projectId, entityRef } = await params
   const base = `/projects/${encodeURIComponent(projectId)}/software`
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb href={base} label="Software" className="mb-4" />
+    <div className="projects-page">
+      <p className="projects-eyebrow">
+        <Link href={base} className="hover:text-fg">
+          Software
+        </Link>
+      </p>
       <ProjectTabs projectId={projectId} />
-      <Suspense
-        fallback={
-          <div
-            className="bg-muted h-64 animate-pulse rounded-md"
-            aria-label="Loading software concept"
-          />
-        }
-      >
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <SoftwareEntityData
           orgId={orgId}
           projectId={projectId}
@@ -60,11 +62,9 @@ async function SoftwareEntityData({
   const result = await projects.software.detail(orgId, projectId, entityRef)
   if (result.error)
     return (
-      <AppError
+      <ProjectsNotice
         title="Software concept could not be loaded"
-        error={result.error}
-        variant="banner"
-        showCode
+        description={result.error.message}
       />
     )
   const { entity, relations, links, bindings } = result.data
@@ -83,20 +83,20 @@ async function SoftwareEntityData({
           ? 'Current from tracked changes'
           : 'No source bindings'
   return (
-    <article className="max-w-5xl">
-      <header className="mb-8 border-b pb-6">
+    <article className="flex max-w-5xl flex-col gap-8">
+      <header className="border-line border-b pb-6">
         <div className="mb-2 flex flex-wrap gap-2">
-          <Badge variant="outline">{entity.kind}</Badge>
-          <Badge variant="outline">{entity.lifecycle}</Badge>
+          <StatusDot tone="neutral">{entity.kind}</StatusDot>
+          <StatusDot tone="neutral">{entity.lifecycle}</StatusDot>
           {entity.reviewState === 'proposed' ? (
-            <Badge variant="outline">Proposed</Badge>
+            <StatusDot tone="warning">Proposed</StatusDot>
           ) : null}
         </div>
-        <h1 className="876-page-title">{entity.name}</h1>
-        <p className="mt-3 max-w-3xl text-base">
+        <h1 className="projects-page-title">{entity.name}</h1>
+        <p className="text-fg mt-3 max-w-3xl text-[13.5px]">
           {entity.summary ?? 'An overview has not been written yet.'}
         </p>
-        <p className="text-muted-foreground mt-2 text-sm">
+        <p className="text-fg-muted mt-2 text-[12.5px]">
           {entity.verificationState} · {entity.confidence} confidence ·{' '}
           {entity.docDepth} documentation
         </p>
@@ -110,45 +110,45 @@ async function SoftwareEntityData({
           />
         ) : null}
       </header>
-      <section className="mb-8" aria-labelledby="software-documentation">
-        <h2 id="software-documentation" className="mb-2 font-semibold">
+      <section aria-labelledby="software-documentation">
+        <h2 id="software-documentation" className={sectionTitle}>
           Understand
         </h2>
         {entity.docPageId ? (
           <Link
-            className="text-sm underline"
+            className={`${linkClass} text-[12.5px]`}
             href={`${base}/wiki/${encodeURIComponent(entity.docPageId)}`}
           >
             Read the explanation and revision history
           </Link>
         ) : (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             A detailed explanation has not been written yet.
           </p>
         )}
       </section>
-      <section className="mb-8" aria-labelledby="software-code">
-        <h2 id="software-code" className="mb-2 font-semibold">
+      <section aria-labelledby="software-code">
+        <h2 id="software-code" className={sectionTitle}>
           Source and reference
         </h2>
         {bindings.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             No source bindings recorded.
           </p>
         ) : (
-          <ul className="divide-y border-y">
+          <ul className="border-line divide-line divide-y border-y">
             {bindings.map((link) => (
-              <li key={link.id} className="py-3 text-sm">
+              <li key={link.id} className="py-3 text-[12.5px]">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{link.role}</Badge>
-                  <span>
+                  <StatusDot tone="neutral">{link.role}</StatusDot>
+                  <span className="text-fg">
                     {link.label ??
                       link.binding.symbolName ??
                       link.binding.locator}
                   </span>
-                  <Badge variant="outline">{link.freshness}</Badge>
+                  <StatusDot tone="neutral">{link.freshness}</StatusDot>
                 </div>
-                <p className="text-muted-foreground mt-1 font-mono text-xs break-all">
+                <p className="text-fg-muted mt-1 font-mono text-[11.5px] break-all">
                   {link.binding.locator}
                   {link.binding.symbolName
                     ? ` · ${link.binding.symbolName}`
@@ -160,7 +160,7 @@ async function SoftwareEntityData({
                       href={link.source.permalink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline"
+                      className={linkClass}
                     >
                       Open at observed revision
                     </a>
@@ -170,7 +170,7 @@ async function SoftwareEntityData({
                       href={link.source.branchUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline"
+                      className={linkClass}
                     >
                       Open branch
                     </a>
@@ -191,22 +191,22 @@ async function SoftwareEntityData({
           </ul>
         )}
       </section>
-      <section className="mb-8" aria-labelledby="software-relations">
-        <h2 id="software-relations" className="mb-2 font-semibold">
+      <section aria-labelledby="software-relations">
+        <h2 id="software-relations" className={sectionTitle}>
           Relationships
         </h2>
         {relations.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-fg-muted text-[12.5px]">
             No relationships recorded.
           </p>
         ) : (
-          <ul className="space-y-2 text-sm">
+          <ul className="text-fg flex flex-col gap-2 text-[12.5px]">
             {relations.map((relation) => (
               <li key={relation.id}>
                 {relation.type}{' '}
                 <Link
                   href={`${base}/software/${encodeURIComponent(relation.relatedEntity.key)}`}
-                  className="underline"
+                  className={linkClass}
                 >
                   {relation.relatedEntity.name}
                 </Link>
@@ -216,41 +216,41 @@ async function SoftwareEntityData({
           </ul>
         )}
       </section>
-      <section className="mb-8" aria-labelledby="software-delivery">
-        <h2 id="software-delivery" className="mb-2 font-semibold">
+      <section aria-labelledby="software-delivery">
+        <h2 id="software-delivery" className={sectionTitle}>
           Delivery
         </h2>
         {links.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No work linked yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No work linked yet.</p>
         ) : (
-          <ul className="space-y-2 text-sm">
+          <ul className="flex flex-col gap-2 text-[12.5px]">
             {links.map((link) => (
-              <li key={link.id}>
-                <Badge variant="outline">{link.relation}</Badge>{' '}
+              <li key={link.id} className="flex flex-wrap items-center gap-2">
+                <StatusDot tone="neutral">{link.relation}</StatusDot>
                 {link.subjectType === 'issue' ? (
                   <Link
-                    className="underline"
+                    className={linkClass}
                     href={`/issues/${encodeURIComponent(link.subjectId)}`}
                   >
                     Open Issue
                   </Link>
                 ) : link.subjectType === 'phase' ? (
                   <Link
-                    className="underline"
+                    className={linkClass}
                     href={`/phases/${encodeURIComponent(link.subjectId)}`}
                   >
                     Open Phase
                   </Link>
                 ) : link.subjectType === 'run' ? (
                   <Link
-                    className="underline"
+                    className={linkClass}
                     href={`/delivery/runs/${encodeURIComponent(link.subjectId)}`}
                   >
                     Open Run
                   </Link>
                 ) : link.subjectType === 'wiki-page' ? (
                   <Link
-                    className="underline"
+                    className={linkClass}
                     href={`${base}/wiki/${encodeURIComponent(link.subjectId)}`}
                   >
                     Open document
@@ -264,12 +264,12 @@ async function SoftwareEntityData({
         )}
       </section>
       <section
-        className="text-muted-foreground mb-8 border-t pt-4 text-sm"
+        className="text-fg-muted border-line border-t pt-4 text-[12.5px]"
         aria-label="Freshness"
       >
-        <strong className="text-foreground">Freshness: {freshness}.</strong>{' '}
-        Based on changes recorded by tracked Runs. Commits outside Projects may
-        not be observed.
+        <strong className="text-fg">Freshness: {freshness}.</strong> Based on
+        changes recorded by tracked Runs. Commits outside Projects may not be
+        observed.
       </section>
     </article>
   )

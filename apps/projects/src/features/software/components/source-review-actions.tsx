@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 export function SourceReviewActions({
   projectId,
@@ -41,34 +43,38 @@ export function SourceReviewActions({
 
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs">
-        <span>Verified commit</span>
-        <input
+      <label className="flex flex-col gap-1">
+        <span className="text-fg-muted text-[11.5px] font-medium">
+          Verified commit
+        </span>
+        <ProjectsInput
           value={revision}
           onChange={(event) => setRevision(event.target.value)}
           placeholder="Full commit ID"
-          className="bg-background w-72 max-w-full rounded-md border px-2 py-1 font-mono text-xs"
+          className="w-72 max-w-full font-mono"
           aria-label="Verified commit"
         />
       </label>
-      <button
+      <ProjectsButton
         type="button"
+        size="sm"
+        variant="secondary"
         disabled={busy || !/^[0-9a-f]{40,64}$/.test(revision)}
         onClick={() => submit('mark-current')}
-        className="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
       >
         Mark current
-      </button>
-      <button
+      </ProjectsButton>
+      <ProjectsButton
         type="button"
+        size="sm"
+        variant="secondary"
         disabled={busy}
         onClick={() => submit('needs-review')}
-        className="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
       >
         Needs review
-      </button>
+      </ProjectsButton>
       {error ? (
-        <p role="alert" className="text-destructive w-full text-xs">
+        <p role="alert" className="text-bad w-full text-[11.5px]">
           {error}
         </p>
       ) : null}

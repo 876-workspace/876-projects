@@ -1,4 +1,3 @@
-import { AppError } from '@876/ui/app-error'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -10,6 +9,7 @@ import {
 } from '@/lib/work-structure-data'
 
 import { EditIssueForm } from './issue-form'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function EditIssueData({ issueRef }: { issueRef: string }) {
   const { orgId } = await requireProjectsContext()
@@ -39,15 +39,11 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
     return (
-      <AppError
+      <ProjectsNotice
         title="The issue could not be loaded"
-        error={
-          issueResult.error ?? {
-            code: 'projects/issue-unavailable',
-            message: 'The issue could not be loaded.',
-          }
+        description={
+          issueResult.error?.message ?? 'The issue could not be loaded.'
         }
-        variant="banner"
       />
     )
 
@@ -76,10 +72,9 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
 
   if (loadError)
     return (
-      <AppError
+      <ProjectsNotice
         title="Issue editing options could not be loaded"
-        error={loadError}
-        variant="banner"
+        description={loadError.message}
       />
     )
 
