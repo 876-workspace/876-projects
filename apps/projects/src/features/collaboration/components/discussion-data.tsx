@@ -1,10 +1,12 @@
 import { notFound } from 'next/navigation'
+import { Markdown } from '@876/ui/markdown'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapDiscussion, mapDiscussionPost } from '../mappers'
+import { stripMentionTokens } from '../mentions'
 import {
   DiscussionControls,
   DiscussionReplyForm,
@@ -51,10 +53,18 @@ export async function ProjectDiscussionsData({
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <NewDiscussionForm projectId={projectId} members={members} />
-      <DiscussionList
-        discussions={sorted.map(mapDiscussion)}
-        hrefBase={`/projects/${encodeURIComponent(projectId)}/discussions`}
-      />
+      <section aria-labelledby="recent-discussions-title" className="min-w-0">
+        <h2
+          id="recent-discussions-title"
+          className="text-fg text-body mb-3 font-medium"
+        >
+          Recent discussions
+        </h2>
+        <DiscussionList
+          discussions={sorted.map(mapDiscussion)}
+          hrefBase={`/projects/${encodeURIComponent(projectId)}/discussions`}
+        />
+      </section>
     </div>
   )
 }
@@ -103,9 +113,10 @@ export async function DiscussionThreadData({
       <div>
         <h1 className="projects-page-title">{discussion.title}</h1>
         {discussionResult.data.body ? (
-          <p className="text-fg-muted mt-2 text-[13px] whitespace-pre-wrap">
-            {discussionResult.data.body}
-          </p>
+          <Markdown
+            content={stripMentionTokens(discussionResult.data.body)}
+            className="text-fg-muted mt-2 text-[13px] leading-6 [&_p]:my-2"
+          />
         ) : null}
       </div>
       {canEdit ? (

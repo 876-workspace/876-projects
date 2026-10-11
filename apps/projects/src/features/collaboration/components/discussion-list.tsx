@@ -13,7 +13,7 @@ export function DiscussionList({
 }) {
   if (discussions.length === 0) {
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
+      <p className="text-fg-muted border-line text-small border-t py-6">
         No discussions yet
       </p>
     )
@@ -29,7 +29,7 @@ export function DiscussionList({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`${hrefBase.replace(/\/+$/, '')}/${encodeURIComponent(discussion.id)}`}
-              className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="focus-visible:outline-info text-fg text-body rounded-sm font-medium break-words hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {discussion.title}
             </Link>
@@ -41,7 +41,7 @@ export function DiscussionList({
             ) : null}
             <ClientVisibleBadge clientVisible={discussion.clientVisible} />
           </div>
-          <div className="text-fg-muted mt-2 flex flex-wrap gap-3 text-[11.5px]">
+          <div className="text-fg-muted text-caption mt-2 flex flex-wrap gap-3">
             <span>
               {discussion.postCount}{' '}
               {discussion.postCount === 1 ? 'post' : 'posts'}

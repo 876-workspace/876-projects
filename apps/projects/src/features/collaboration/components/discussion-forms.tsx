@@ -11,6 +11,7 @@ import {
   ReferenceEnhancer,
   type ReferenceResolver,
 } from '@876/projects-ui/richdoc/references'
+import { Markdown } from '@876/ui/markdown'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
@@ -20,6 +21,7 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { stripMentionTokens } from '../mentions'
 import { ClientVisibleToggle } from './client-visible-toggle'
 import { MentionInput } from './mention-input'
 import type {
@@ -313,9 +315,14 @@ export function DiscussionReplyForm({
           This discussion is locked.
         </p>
       ) : null}
-      <ProjectsButton type="submit" disabled={pending || locked || !canSubmit}>
-        {pending ? 'Posting…' : 'Reply'}
-      </ProjectsButton>
+      <div className="flex justify-end">
+        <ProjectsButton
+          type="submit"
+          disabled={pending || locked || !canSubmit}
+        >
+          {pending ? 'Posting…' : 'Reply'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }
@@ -333,9 +340,10 @@ function DiscussionPostBody({
       : null
   if (!rich || !rich.success)
     return (
-      <p className="text-fg mt-2 text-[13px] whitespace-pre-wrap">
-        {post.bodyMarkdown}
-      </p>
+      <Markdown
+        content={stripMentionTokens(post.bodyMarkdown)}
+        className="text-fg mt-2 text-[13px] leading-6 [&_p]:my-2"
+      />
     )
   return (
     <div className="text-fg mt-2 text-[13px]">

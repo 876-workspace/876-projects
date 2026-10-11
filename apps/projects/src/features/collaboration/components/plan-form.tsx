@@ -254,9 +254,15 @@ export function PlanForm({
       : fieldValue.body
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl flex flex-col gap-5">
+    <form
+      onSubmit={submit}
+      className="flex max-w-[72ch] min-w-0 flex-col gap-5"
+    >
       {error ? (
-        <ProjectsNotice title="The plan was not saved" description={error.message} />
+        <ProjectsNotice
+          title="The plan was not saved"
+          description={error.message}
+        />
       ) : null}
       {notice ? (
         <ProjectsNotice title="Plan updated" description={notice} tone="info" />
@@ -347,9 +353,11 @@ export function PlanForm({
         members={members ?? []}
         onChange={setFieldValue}
       />
-      <ProjectsButton type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save plan'}
-      </ProjectsButton>
+      <div className="flex justify-end">
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save plan'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

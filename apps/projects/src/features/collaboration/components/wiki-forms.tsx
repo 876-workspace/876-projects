@@ -9,7 +9,6 @@ import { useState } from 'react'
 
 import { wikiClient } from '@/lib/client/collaboration'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -271,109 +270,122 @@ export function WikiPageForm({
         }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label={editing ? 'Edit wiki page' : 'New wiki page'}
+      className="min-w-0"
+    >
       <form
         data-slot="wiki-page-form"
         onSubmit={submit}
-        className="flex flex-col gap-3"
+        className="flex min-w-0 flex-col gap-3"
       >
-      <h2 className="text-fg text-[13px] font-medium">
-        {editing ? 'Edit wiki page' : 'New wiki page'}
-      </h2>
-      {error ? (
-        <ProjectsNotice title="The page was not saved" description={error.message} />
-      ) : null}
-      {notice ? (
-        <ProjectsNotice title="Page updated" description={notice} tone="info" />
-      ) : null}
-      <DraftBanner
-        draft={drafts.pendingDraft}
-        stale={drafts.stale}
-        status={drafts.status}
-        error={drafts.error}
-        savedAt={drafts.savedAt}
-        onRestore={restoreDraft}
-        onDiscard={drafts.discard}
-      />
-      {conflict ? (
-        <ConflictPanel
-          expectedRevisionId={conflict.expectedRevisionId}
-          server={conflict.server}
-          loading={conflict.loading}
-          yoursTitle={title}
-          yours={yours}
-          pending={pending}
-          onReload={reloadServer}
-          onMerge={mergeWithServer}
+        {error ? (
+          <ProjectsNotice
+            title="The page was not saved"
+            description={error.message}
+          />
+        ) : null}
+        {notice ? (
+          <ProjectsNotice
+            title="Page updated"
+            description={notice}
+            tone="info"
+          />
+        ) : null}
+        <DraftBanner
+          draft={drafts.pendingDraft}
+          stale={drafts.stale}
+          status={drafts.status}
+          error={drafts.error}
+          savedAt={drafts.savedAt}
+          onRestore={restoreDraft}
+          onDiscard={drafts.discard}
         />
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <label
-          htmlFor="wiki-title"
-          className="text-fg text-[12.5px] font-medium"
-        >
-          Title
-        </label>
-        <ProjectsInput
-          id="wiki-title"
-          value={title}
-          disabled={pending}
-          maxLength={300}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Page title"
+        {conflict ? (
+          <ConflictPanel
+            expectedRevisionId={conflict.expectedRevisionId}
+            server={conflict.server}
+            loading={conflict.loading}
+            yoursTitle={title}
+            yours={yours}
+            pending={pending}
+            onReload={reloadServer}
+            onMerge={mergeWithServer}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="wiki-title"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Title
+          </label>
+          <ProjectsInput
+            id="wiki-title"
+            value={title}
+            disabled={pending}
+            maxLength={300}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Page title"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="wiki-parent"
+            className="text-fg text-[12.5px] font-medium"
+          >
+            Parent page
+          </label>
+          <ProjectsNativeSelect
+            id="wiki-parent"
+            value={parent}
+            disabled={pending}
+            onChange={(event) => setParent(event.target.value)}
+            className="w-full"
+          >
+            <option value="">Top level</option>
+            {pages
+              .filter((option) => option.id !== page?.id)
+              .map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.title}
+                </option>
+              ))}
+          </ProjectsNativeSelect>
+        </div>
+        <RichDocFieldHost
+          key={fieldEpoch}
+          id="wiki-body"
+          label="Body"
+          projectId={projectId}
+          initialFormat={initial.contentFormat}
+          markdown={
+            initial.contentFormat === 'markdown'
+              ? initial.body
+              : markdownProjection
+          }
+          richdoc={initial.contentFormat === 'richdoc' ? initial.content : null}
+          members={members}
+          onChange={setFieldValue}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label
-          htmlFor="wiki-parent"
-          className="text-fg text-[12.5px] font-medium"
-        >
-          Parent page
-        </label>
-        <ProjectsNativeSelect
-          id="wiki-parent"
-          value={parent}
-          disabled={pending}
-          onChange={(event) => setParent(event.target.value)}
-          className="w-full"
-        >
-          <option value="">Top level</option>
-          {pages
-            .filter((option) => option.id !== page?.id)
-            .map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.title}
-              </option>
-            ))}
-        </ProjectsNativeSelect>
-      </div>
-      <RichDocFieldHost
-        key={fieldEpoch}
-        id="wiki-body"
-        label="Body"
-        projectId={projectId}
-        initialFormat={initial.contentFormat}
-        markdown={
-          initial.contentFormat === 'markdown'
-            ? initial.body
-            : markdownProjection
-        }
-        richdoc={initial.contentFormat === 'richdoc' ? initial.content : null}
-        members={members}
-        onChange={setFieldValue}
-      />
-      <ProjectsButton
-        type="submit"
-        disabled={
-          pending ||
-          !title.trim() ||
-          (!editing && richDocFieldIsEmpty(fieldValue))
-        }
-      >
-        {pending ? 'Saving…' : editing ? 'Save new revision' : 'Create page'}
-      </ProjectsButton>
+        <div className="flex justify-end">
+          <ProjectsButton
+            type="submit"
+            disabled={
+              pending ||
+              !title.trim() ||
+              (!editing && richDocFieldIsEmpty(fieldValue))
+            }
+          >
+            {pending
+              ? 'Saving…'
+              : editing
+                ? 'Save new revision'
+                : 'Create page'}
+          </ProjectsButton>
+        </div>
       </form>
-    </ProjectsCard>
+    </section>
   )
 }
 

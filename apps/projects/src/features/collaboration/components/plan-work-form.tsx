@@ -208,7 +208,10 @@ export function PlanWorkForm({
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice title="The work was not saved" description={error.message} />
+        <ProjectsNotice
+          title="The work was not saved"
+          description={error.message}
+        />
       ) : null}
       <div className="flex flex-col gap-1">
         <label
@@ -254,7 +257,12 @@ export function PlanWorkForm({
             >
               Issue titles · one per line, up to 20
             </label>
-            <ProjectsTextarea id="work-titles" name="titles" required rows={6} />
+            <ProjectsTextarea
+              id="work-titles"
+              name="titles"
+              required
+              rows={6}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -351,7 +359,12 @@ export function PlanWorkForm({
             >
               Outcome
             </label>
-            <ProjectsInput id="phase-name" name="name" required maxLength={100} />
+            <ProjectsInput
+              id="phase-name"
+              name="name"
+              required
+              maxLength={100}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -375,7 +388,11 @@ export function PlanWorkForm({
             >
               Description (optional)
             </label>
-            <ProjectsTextarea id="phase-description" name="description" rows={3} />
+            <ProjectsTextarea
+              id="phase-description"
+              name="description"
+              rows={3}
+            />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
@@ -422,9 +439,11 @@ export function PlanWorkForm({
           </ProjectsNativeSelect>
         </div>
       )}
-      <ProjectsButton type="submit" disabled={pending}>
-        {pending ? 'Saving…' : 'Save work'}
-      </ProjectsButton>
+      <div>
+        <ProjectsButton type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save work'}
+        </ProjectsButton>
+      </div>
     </form>
   )
 }

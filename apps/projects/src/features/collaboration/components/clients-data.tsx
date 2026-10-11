@@ -38,7 +38,7 @@ export async function ProjectClientsData({
   const files = filesResult.data ?? []
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex min-w-0 flex-col gap-8">
       <section aria-label="Client grants" className="flex flex-col gap-4">
         <div>
           <h2 className="text-fg text-[13px] font-medium">Clients</h2>

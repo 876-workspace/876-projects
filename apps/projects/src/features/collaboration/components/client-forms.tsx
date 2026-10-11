@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react'
 import { clientGrantsClient } from '@/lib/client/collaboration'
 import type { MentionMember } from '@/types/collaboration'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -112,15 +111,21 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
   }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label="Invite a client"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <form
         data-slot="grant-invite-form"
         onSubmit={submit}
-        className="flex flex-col gap-3"
+        className="flex max-w-[72ch] flex-col gap-3"
       >
         <h2 className="text-fg text-[13px] font-medium">Invite a client</h2>
         {error ? (
-          <ProjectsNotice title="The client was not invited" description={error.message} />
+          <ProjectsNotice
+            title="The client was not invited"
+            description={error.message}
+          />
         ) : null}
         <div className="flex flex-col gap-1">
           <label
@@ -160,11 +165,7 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
                   className="border-line rounded-[10px] border p-1"
                 >
                   {options.map((option) => (
-                    <li
-                      key={option.userId}
-                      role="option"
-                      aria-selected={false}
-                    >
+                    <li key={option.userId} role="option" aria-selected={false}>
                       <button
                         type="button"
                         className="hover:bg-surface-2 text-fg w-full rounded px-2 py-1 text-left text-[12.5px]"
@@ -202,11 +203,13 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
             </label>
           ))}
         </fieldset>
-        <ProjectsButton type="submit" disabled={pending || !selected}>
-          {pending ? 'Inviting…' : 'Invite client'}
-        </ProjectsButton>
+        <div className="flex justify-end">
+          <ProjectsButton type="submit" disabled={pending || !selected}>
+            {pending ? 'Inviting…' : 'Invite client'}
+          </ProjectsButton>
+        </div>
       </form>
-    </ProjectsCard>
+    </section>
   )
 }
 
@@ -265,11 +268,14 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
   }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label="Share a file link"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <form
         data-slot="shared-files-form"
         onSubmit={submit}
-        className="flex flex-col gap-3"
+        className="flex max-w-[72ch] flex-col gap-3"
       >
         <h2 className="text-fg text-[13px] font-medium">Share a file link</h2>
         <p className="text-fg-muted text-[12px]">
@@ -277,7 +283,10 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
           appear in the client portal.
         </p>
         {error ? (
-          <ProjectsNotice title="The file was not shared" description={error.message} />
+          <ProjectsNotice
+            title="The file was not shared"
+            description={error.message}
+          />
         ) : null}
         <div className="flex flex-col gap-1">
           <label
@@ -311,10 +320,12 @@ export function SharedFilesForm({ projectId }: { projectId: string }) {
             placeholder="Kickoff deck"
           />
         </div>
-        <ProjectsButton type="submit" disabled={pending || !url.trim()}>
-          {pending ? 'Sharing…' : 'Share file'}
-        </ProjectsButton>
+        <div className="flex justify-end">
+          <ProjectsButton type="submit" disabled={pending || !url.trim()}>
+            {pending ? 'Sharing…' : 'Share file'}
+          </ProjectsButton>
+        </div>
       </form>
-    </ProjectsCard>
+    </section>
   )
 }
