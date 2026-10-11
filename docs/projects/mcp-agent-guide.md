@@ -399,12 +399,36 @@ touch presence outside the LLM turn, and stale presence is allowed to expire.
 never proves that an agent is executing. Presence expiry never rewrites
 historical Run or Execution status.
 
-For local CLI delegates, use
+For local root or delegated CLI executions, use
 `pnpm --filter @876/projects-mcp presence -- <command>` to keep their existing
 harness session fresh while the actual child process runs. Pass the registered
 session and execution IDs (and known Run/Project IDs); the command loads the
 Projects MCP package `.env` when present, validates the links, and never creates
-replacement delivery records. Tracking failure remains non-blocking.
+replacement delivery records when those IDs are supplied. Tracking failure remains non-blocking.
+
+The process adapter renews a session-bound token every 25 seconds; renewal is
+coalesced on the server and writes no DeliveryEvent. Activity-only integrations
+remain Recent, never Live. Clean exits finish only the linked execution and
+preserve the child's exit code. Process death stops renewal; no Issue or Run
+status is inferred from elapsed time.
+
+For host-side registration before launching a root or child command, provide
+`PROJECTS_RUN_ID` and the actual `PROJECTS_HARNESS_KEY`, omitting execution and
+session IDs. The adapter creates those two canonical records before launch.
+Supply `PROJECTS_MODEL_IDENTIFIER`, `PROJECTS_HARNESS_VERSION`,
+`PROJECTS_ROUTE_KEY` and `PROJECTS_RUNTIME_SELECTION` (validated runtime-selection
+JSON) only when the host knows them. A missing Run cannot be invented: resolve
+the owning Issue/Run at intake, then link the host session. Unsupported hosts
+continue with presence unconfirmed.
+
+Before silent CI or human review, update the Run with `declaredWait: { reason,
+expectedUntil }`; the server permits at most four hours, renewable, or null to
+clear it. Intake reports `contested` when another live lease exists; do not take
+over that Issue. `development_reconciliation_candidates` requires a known
+Issue or Phase and returns at most ten metadata-only candidates. Use at most two
+reads at intake. Reuse matching work; reconcile only verified process exits or
+explicitly linked merged PRs with completed report and verification evidence.
+Never load unrelated report bodies or infer completion from expired presence.
 
 ### Keeping Projects live without wasting model usage
 
