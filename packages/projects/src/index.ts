@@ -1,6 +1,8 @@
 export { create876ProjectsClient } from './client'
 export type { ProjectsClient } from './client'
 export * from './delivery-provenance-types'
+export * from './ai-runtime'
+export * from './ai-execution-runtime'
 export * from './active-delivery-scope'
 export * from './milestone-details'
 export type {
@@ -10,6 +12,7 @@ export type {
   ExecutionStatus,
   ReportOutcome,
   ReasoningEffort,
+  CanonicalReasoningEffort,
 } from './delivery-enums'
 
 export {

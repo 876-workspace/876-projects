@@ -5,6 +5,15 @@ import {
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
 import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
+import {
+  effectiveRuntimeSelection,
+  hasRuntimeAttributionChange,
+  canonicalRuntimeIntent,
+  runtimeSelectionsFromSnapshot,
+  type RuntimeSelectionInput,
+  type AgentExecutionUsageInput,
+} from '@876/projects/ai-execution-runtime'
+import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -42,12 +51,40 @@ import {
   type SerializedVerificationCheck,
 } from './delivery.serializers.js'
 import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reconciliation-service.js'
+import {
+  attributeExecutionRuntime,
+  isKnownHarnessRoute,
+} from '../ai-catalog/index.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
 const log = getLogger('delivery-executions')
+
+async function applyUsage(
+  tenantId: string,
+  executionId: string,
+  usage: AgentExecutionUsageInput | null | undefined
+) {
+  if (!usage) return
+  const timestamp = now()
+  await repository.upsertExecutionUsage({
+    ...usage,
+    id: generateId('agentExecutionUsage'),
+    tenantId,
+    executionId,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  })
+}
+
+function previousRuntime(execution: AgentExecutionRow): RuntimeSelectionInput {
+  const snapshot = execution.runtimeConfiguration
+    ? executionConfigurationSchema.parse(execution.runtimeConfiguration)
+    : null
+  return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
+}
 
 const EXECUTION_STATUS_EVENTS = {
   running: 'execution.started',
@@ -109,7 +146,7 @@ async function resolveScopedStep(
   return null
 }
 
-function invalidExecutionRoute(
+async function invalidExecutionRoute(
   harnessKey: string | null,
   routeKey: string | null
 ) {
@@ -117,6 +154,9 @@ function invalidExecutionRoute(
   if (!findDeliveryHarness(harnessKey) || !findDeliveryRoute(routeKey))
     return null
   if (isDeliveryRouteForHarness(harnessKey, routeKey)) return null
+  // The registry may know mappings the frozen compiled catalogue lacks
+  // (e.g. opencode + openrouter). Unknown identities always pass.
+  if ((await isKnownHarnessRoute(harnessKey, routeKey)) !== false) return null
   return getError('projects/invalid-execution-route')
 }
 
@@ -151,6 +191,7 @@ export async function createExecution(
   runId: string,
   body: CreateExecutionBody
 ): Promise<ServiceResult<SerializedAgentExecution>> {
+  const selection = effectiveRuntimeSelection(body)
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -177,7 +218,11 @@ export async function createExecution(
   if (parentError) return { data: null, error: parentError }
   if (run.data.executionPattern === 'direct' && body.parentExecutionId) {
     log.warn(
-      { runId: run.data.id, executionId, parentExecutionId: body.parentExecutionId },
+      {
+        runId: run.data.id,
+        executionId,
+        parentExecutionId: body.parentExecutionId,
+      },
       'direct execution pattern has a child execution topology'
     )
   }
@@ -187,9 +232,9 @@ export async function createExecution(
     run.data.projectId
   )
   if (sessionError) return { data: null, error: sessionError }
-  const routeError = invalidExecutionRoute(
-    body.harnessKey ?? null,
-    body.routeKey ?? null
+  const routeError = await invalidExecutionRoute(
+    selection.harnessKey,
+    selection.routeKey
   )
   if (routeError !== null) return { data: null, error: routeError }
   if (body.sourceRef) {
@@ -204,6 +249,7 @@ export async function createExecution(
           error: getError('projects/execution-source-conflict'),
         }
       await reconcileExecutionArtifacts(tenantId, existing)
+      await applyUsage(tenantId, existing.id, body.usage)
       return { data: serializeAgentExecution(existing), error: null }
     }
   }
@@ -216,6 +262,19 @@ export async function createExecution(
     occurredAt: timestamp,
   }
   let row: Awaited<ReturnType<typeof repository.createExecution>>
+  const modelProviderKey = body.modelKey
+    ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
+    : null
+  const gatewayProviderKey = body.routeKey
+    ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
+    : null
+  // Catalogue attribution never blocks creation: unknown models, harnesses,
+  // and options resolve to null + observations, never errors.
+  const attribution = await attributeExecutionRuntime(tenantId, {
+    ...selection,
+    modelProviderKey,
+    gatewayProviderKey,
+  })
   try {
     row = await repository.createExecution({
       id: executionId,
@@ -228,20 +287,23 @@ export async function createExecution(
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
       role: body.role,
-      harnessKey: body.harnessKey ?? null,
-      harnessVersion: body.harnessVersion ?? null,
-      routeKey: body.routeKey ?? null,
-      rawProfile: body.rawProfile ?? null,
-      modelKey: body.modelKey ?? null,
-      modelProviderKey: body.modelKey
-        ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
-        : null,
-      gatewayProviderKey: body.routeKey
-        ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
-        : null,
-      rawModelIdentifier: body.rawModelIdentifier ?? null,
-      reasoningEffort: body.reasoningEffort ?? null,
-      rawReasoningEffort: body.rawReasoningEffort ?? null,
+      harnessKey: attribution.harnessKey,
+      harnessVersion: attribution.harnessVersion,
+      controllerHarnessKey: attribution.controllerHarnessKey,
+      routeKey: attribution.routeKey,
+      rawProfile: attribution.rawProfile,
+      modelKey: attribution.modelKey,
+      modelProviderKey: attribution.modelProviderKey,
+      gatewayProviderKey: attribution.gatewayProviderKey,
+      rawModelIdentifier: attribution.rawModelIdentifier,
+      reasoningEffort: attribution.reasoningEffort,
+      rawReasoningEffort: attribution.rawReasoningEffort,
+      reasoningCanonical: attribution.reasoningCanonical,
+      canonicalModelKey: attribution.canonicalModelKey,
+      modelFamily: attribution.modelFamily,
+      modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
+      harnessOrgKey: attribution.harnessOrgKey,
+      runtimeConfiguration: attribution.runtimeConfiguration,
       status: 'queued',
       startedAt: nullableToDbUnixSeconds(body.startedAt),
       createdAt: timestamp,
@@ -260,9 +322,11 @@ export async function createExecution(
         error: getError('projects/execution-source-conflict'),
       }
     await reconcileExecutionArtifacts(tenantId, raced)
+    await applyUsage(tenantId, raced.id, body.usage)
     return { data: serializeAgentExecution(raced), error: null }
   }
   if (!row) return { data: null, error: getError('projects/run-immutable') }
+  await applyUsage(tenantId, row.id, body.usage)
   await reconcileExecutionArtifacts(tenantId, row)
   return { data: serializeAgentExecution(row), error: null }
 }
@@ -277,19 +341,15 @@ function sameExecutionIntent(
     'briefId',
     'parentExecutionId',
     'harnessSessionId',
-    'harnessKey',
-    'harnessVersion',
-    'routeKey',
-    'rawProfile',
-    'modelKey',
-    'rawModelIdentifier',
-    'reasoningEffort',
-    'rawReasoningEffort',
   ] as const
   return (
     execution.runId === runId &&
     execution.role === body.role &&
-    fields.every((field) => execution[field] === (body[field] ?? null))
+    canonicalRuntimeIntent(previousRuntime(execution)) ===
+      canonicalRuntimeIntent(effectiveRuntimeSelection(body)) &&
+    fields.every(
+      (field) => (execution[field] ?? null) === (body[field] ?? null)
+    )
   )
 }
 
@@ -345,7 +405,10 @@ export async function updateExecution(
     run.data.executionPattern === 'orchestrated' &&
     existing.role !== 'orchestrator'
   ) {
-    const executions = await repository.listExecutionsByRun(tenantId, run.data.id)
+    const executions = await repository.listExecutionsByRun(
+      tenantId,
+      run.data.id
+    )
     if (
       !executions.some(
         (execution) =>
@@ -359,11 +422,16 @@ export async function updateExecution(
       )
     }
   }
-  const effectiveRouteKey =
-    body.routeKey !== undefined ? body.routeKey : existing.routeKey
-  const routeError = invalidExecutionRoute(
-    existing.harnessKey,
-    effectiveRouteKey
+  const runtimeChanged = hasRuntimeAttributionChange(body)
+  if (runtimeChanged && !['queued', 'running'].includes(existing.status))
+    return {
+      data: null,
+      error: getError('projects/invalid-execution-transition'),
+    }
+  const selection = effectiveRuntimeSelection(body, previousRuntime(existing))
+  const routeError = await invalidExecutionRoute(
+    selection.harnessKey,
+    selection.routeKey
   )
   if (routeError !== null) return { data: null, error: routeError }
   if (body.harnessSessionId !== undefined) {
@@ -375,6 +443,18 @@ export async function updateExecution(
     if (sessionError) return { data: null, error: sessionError }
   }
   const timestamp = now()
+  // Re-attribute when the harness refines identity mid-run. Catalogue gaps
+  // resolve to null + observations, never errors.
+  let reattribution: Awaited<
+    ReturnType<typeof attributeExecutionRuntime>
+  > | null = null
+  if (runtimeChanged) {
+    reattribution = await attributeExecutionRuntime(tenantId, {
+      ...selection,
+      modelProviderKey: existing.modelProviderKey,
+      gatewayProviderKey: existing.gatewayProviderKey,
+    })
+  }
   const row = await repository.updateExecutionIfStatus(
     tenantId,
     existing.id,
@@ -384,16 +464,26 @@ export async function updateExecution(
       ...(body.harnessSessionId !== undefined
         ? { harnessSessionId: body.harnessSessionId }
         : {}),
-      ...(body.harnessVersion !== undefined
-        ? { harnessVersion: body.harnessVersion }
-        : {}),
-      ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
-      ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
-      ...(body.rawModelIdentifier !== undefined
-        ? { rawModelIdentifier: body.rawModelIdentifier }
-        : {}),
-      ...(body.rawReasoningEffort !== undefined
-        ? { rawReasoningEffort: body.rawReasoningEffort }
+      ...(reattribution
+        ? {
+            harnessKey: reattribution.harnessKey,
+            modelProviderKey: reattribution.modelProviderKey,
+            gatewayProviderKey: reattribution.gatewayProviderKey,
+            harnessVersion: reattribution.harnessVersion,
+            controllerHarnessKey: reattribution.controllerHarnessKey,
+            modelKey: reattribution.modelKey,
+            rawModelIdentifier: reattribution.rawModelIdentifier,
+            routeKey: reattribution.routeKey,
+            rawProfile: reattribution.rawProfile,
+            reasoningEffort: reattribution.reasoningEffort,
+            rawReasoningEffort: reattribution.rawReasoningEffort,
+            reasoningCanonical: reattribution.reasoningCanonical,
+            canonicalModelKey: reattribution.canonicalModelKey,
+            modelFamily: reattribution.modelFamily,
+            modelDeveloperOrgKey: reattribution.modelDeveloperOrgKey,
+            harnessOrgKey: reattribution.harnessOrgKey,
+            runtimeConfiguration: reattribution.runtimeConfiguration,
+          }
         : {}),
       ...executionLifecycleTimestamps(
         existing,
@@ -410,15 +500,38 @@ export async function updateExecution(
         : {}),
       updatedAt: timestamp,
     },
-    body.status !== undefined
-      ? executionTransitionEvent(existing.status, status, timestamp)
-      : null
+    [
+      ...(body.status !== undefined && existing.status !== status
+        ? [executionTransitionEvent(existing.status, status, timestamp)].filter(
+            (event): event is NonNullable<typeof event> => event !== null
+          )
+        : []),
+      ...(reattribution
+        ? [
+            {
+              id: generateId('deliveryEvent'),
+              eventType: 'execution.runtime-attribution-changed',
+              actorType: 'system',
+              occurredAt: timestamp,
+              metadata: {
+                before: existing.runtimeConfiguration
+                  ? executionConfigurationSchema.parse(
+                      existing.runtimeConfiguration
+                    )
+                  : null,
+                after: reattribution.runtimeConfiguration,
+              },
+            },
+          ]
+        : []),
+    ]
   )
   if (!row)
     return {
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  await applyUsage(tenantId, row.id, body.usage)
   return { data: serializeAgentExecution(row), error: null }
 }
 

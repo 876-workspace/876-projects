@@ -25,7 +25,37 @@ apply filters server-side and use bounded cursor pagination. Submission date
 filters are inclusive Unix seconds. HTTP/SDK/MCP operations are added after the
 domain boundary; the service itself does not change execution status.
 
+## AI catalogue integrity
+
+Observation reads and review actions derive the tenant from the enabled
+organization. Nullable scope fields have separate non-null identity columns,
+database checks and atomic unique upserts. Tenant deletion cascades private
+observations and aliases. Global observations are never included in normal
+tenant discovery.
+
+Canonical models describe identity. Provider-model profiles persist native
+runtime controls; harness-model profiles override them. Bootstrap merges use
+central source priorities, serialize concurrent runs, and roll back catalogue
+mutations on failure. Unverified seed assertions are not authoritative evidence.
+Money is stored as Decimal(18,8), and pricing intervals cannot overlap.
+
+An effective execution runtime snapshot may be refined while queued or running.
+Runtime refinements and their Delivery events commit together; terminal raw
+snapshots remain frozen. Reconciliation changes derived reporting projections
+only. Runtime options preserve string, boolean and number values, and unknown
+reasoning strings retain their raw values without fabricated canonical values.
+sourceRef identity includes runtime intent; telemetry retries patch only supplied
+usage fields and preserve independent reported and calculated costs.
+
 ## Production deployment
+
+Vercel runs `build:deployment`: apply migrations, transactionally ensure the AI
+catalogue bootstrap, then build. A failed bootstrap returns nonzero and blocks
+the deployment. Both database URL variables must identify the deployment's
+database; `PROJECTS_DIRECT_DATABASE_URL` is used for migrations. Bootstrap is
+fill-missing for higher-confidence catalogue records and requires no version
+marker. `ai-catalog:seed` is a bootstrap rerun; live adapter sync is not yet
+implemented.
 
 Deploy to Vercel production from the repository root with:
 
@@ -116,3 +146,11 @@ Run `pnpm --filter @876/projects-api test:github-db` against the guarded isolate
 loopback database for concurrency and atomicity coverage. For migrations set both
 `PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` explicitly: migration
 commands use the latter. Never rely on a runtime-only override to select a test DB.
+
+Catalogue bootstrap performs one bounded exact reconciliation pass (200 private
+observations). To continue administrative reconciliation beyond that page, run
+`pnpm --filter @876/projects-api ai-catalog:reconcile --limit=200` and pass the
+returned `nextCursor` as `--starting-after=<id>` on the next invocation until it
+is null. The command uses database credentials, never a tenant-facing endpoint;
+each page is transactional. Reconciliation updates derived execution categories
+and preserves raw identifiers and runtime snapshots. It never makes fuzzy merges.

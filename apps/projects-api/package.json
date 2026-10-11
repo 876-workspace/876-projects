@@ -8,6 +8,7 @@
     "dev": "tsx watch -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local src/server.ts",
     "prebuild": "node scripts/prisma-generate.mjs",
     "build": "tsup",
+    "build:deployment": "pnpm db:deploy && pnpm ai-catalog:seed && pnpm build",
     "start": "node dist/server.js",
     "deploy:prod": "cd ../.. && VERCEL_ORG_ID=team_Sx8T8X5tQG4GG5ecqW2KaSZL VERCEL_PROJECT_ID=prj_qc3WNN5q7MzEDQgjA6pw7beZSBCe npx vercel deploy --prod --yes --archive=tgz",
     "typecheck": "node scripts/prisma-generate.mjs && tsc --noEmit",
@@ -19,6 +20,8 @@
     "test:wiki-db": "vitest run --config vitest.wiki-db.config.ts",
     "lint": "eslint src",
     "generate": "node scripts/prisma-generate.mjs",
+    "ai-catalog:seed": "tsx -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local scripts/sync-ai-catalog.ts --source=seed --apply",
+    "ai-catalog:reconcile": "tsx -C react-server --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local scripts/reconcile-ai-catalog.ts",
     "test:github-db": "vitest run --config vitest.github-db.config.ts"
   },
   "dependencies": {

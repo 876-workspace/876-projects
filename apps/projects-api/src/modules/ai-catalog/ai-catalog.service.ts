@@ -20,6 +20,14 @@ import type {
   ResolvedAiAttribution,
 } from '@876/projects/contracts'
 import type { ServiceResult } from '../../http/result.js'
+import {
+  aiProviderModelSchema,
+  type AiObservationResolutionInput,
+  type AiCatalogUsageKind,
+  aiCatalogUsageSummarySchema,
+} from '@876/projects/ai-runtime'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { getLogger } from '../../platform/logger.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import * as repository from './ai-catalog.repository.js'
 import type {
@@ -32,12 +40,20 @@ import type {
 import {
   serializeAiAttribution,
   serializeAiHarness,
+  serializeAiHarnessModel,
   serializeAiHarnessRoute,
   serializeAiModel,
+  serializeAiModelObservation,
+  serializeAiOrganization,
   serializeAiProvider,
   serializeAiRoute,
 } from './ai-catalog.serializers.js'
-import type { ResolveAttributionBody } from './ai-catalog.schemas.js'
+import type {
+  CatalogListQuery,
+  ResolveAttributionBody,
+} from './ai-catalog.schemas.js'
+import { getError } from '../../http/errors.js'
+import { aiRuntimeOptionsResolutionSchema } from '@876/projects/ai-runtime'
 
 // Database-first with code-catalog projection: the DB registry is the source
 // of truth once seeded, while the compiled catalog keeps resolving historical
@@ -259,6 +275,322 @@ export async function resolveAttribution(
       route,
       harnessRoute,
     }),
+    error: null,
+  }
+}
+
+function toRepositoryFilters(query: CatalogListQuery) {
+  return {
+    q: query.q,
+    providerKey: query.provider,
+    organizationKey: query.organization,
+    family: query.family,
+    lifecycle: query.lifecycle,
+    status: query.status,
+    kind: query.kind,
+    capability: query.capability,
+    harnessKey: query.harness,
+    routeKey: query.route,
+    modelKey: query.model,
+    supportsReasoning:
+      query.supportsReasoning === undefined
+        ? undefined
+        : query.supportsReasoning === 'true',
+    limit: query.limit,
+    startingAfter: query.starting_after,
+  }
+}
+
+function catalogPage<T, U>(
+  rows: T[],
+  query: CatalogListQuery,
+  serialize: (row: T) => U
+) {
+  const limit = query.limit ?? 100
+  return {
+    items: rows.slice(0, limit).map(serialize),
+    hasMore: rows.length > limit,
+  }
+}
+
+export async function listProviderModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const rows = await repository.listProviderModelsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: catalogPage(rows, query, (row) =>
+      aiProviderModelSchema.parse({
+        ...row,
+        object: 'projects.ai-provider-model',
+        firstSeenAt: row.firstSeenAt === null ? null : Number(row.firstSeenAt),
+        lastSeenAt: row.lastSeenAt === null ? null : Number(row.lastSeenAt),
+        lastVerifiedAt:
+          row.lastVerifiedAt === null ? null : Number(row.lastVerifiedAt),
+        createdAt: Number(row.createdAt),
+        updatedAt: Number(row.updatedAt),
+      })
+    ),
+    error: null,
+  }
+}
+
+async function requireTenant(organizationId: string) {
+  return resolveEnabledTenant(organizationId)
+}
+
+// Filtered catalogue reads. Bounded (default 100, max 200) and
+// database-first; the compiled fallback only covers unfiltered legacy list
+// reads, never filtered queries.
+
+export async function listOrganizations(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listOrganizationsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: catalogPage(rows, query, (row) => serializeAiOrganization(row)),
+    error: null,
+  }
+}
+
+export async function listHarnessModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listHarnessModelsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: catalogPage(rows, query, (row) => serializeAiHarnessModel(row)),
+    error: null,
+  }
+}
+
+export async function listObservations(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listObservationsFiltered({
+    ...toRepositoryFilters(query),
+    tenantId: tenantResolution.data.id,
+  })
+  return {
+    data: catalogPage(rows, query, (row) => serializeAiModelObservation(row)),
+    error: null,
+  }
+}
+
+export async function queryModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listModelsFiltered(toRepositoryFilters(query))
+  return { data: catalogPage(rows, query, serializeAiModel), error: null }
+}
+
+export async function queryHarnesses(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listHarnessesFiltered(
+    toRepositoryFilters(query)
+  )
+  return { data: catalogPage(rows, query, serializeAiHarness), error: null }
+}
+
+export async function queryProviders(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listProvidersFiltered(
+    toRepositoryFilters(query)
+  )
+  return { data: catalogPage(rows, query, serializeAiProvider), error: null }
+}
+
+export async function queryRoutes(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listRoutesFiltered(toRepositoryFilters(query))
+  return { data: catalogPage(rows, query, serializeAiRoute), error: null }
+}
+
+const catalogNotFound = () => getError('projects/ai-catalog-entry-not-found')
+
+export async function resolveCatalogLabels(dimension: string, keys: string[]) {
+  return repository.resolveCatalogLabels(dimension, [...new Set(keys)])
+}
+
+export async function getCatalogUsage(
+  organizationId: string,
+  kind: AiCatalogUsageKind,
+  key: string
+) {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const to = nowUnixSeconds(),
+    from = to - 30 * 86400
+  const usage = await repository.getCatalogUsage(
+    tenant.data.id,
+    kind,
+    key,
+    BigInt(from),
+    BigInt(to)
+  )
+  return {
+    data: aiCatalogUsageSummarySchema.parse({
+      object: 'projects.ai-catalog-usage-summary',
+      from,
+      to,
+      ...usage,
+    }),
+    error: null,
+  }
+}
+
+export async function reconcileObservation(
+  organizationId: string,
+  id: string,
+  body: AiObservationResolutionInput
+) {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const row = await repository.reconcileObservation({
+    ...body,
+    tenantId: tenant.data.id,
+    id,
+    now: BigInt(nowUnixSeconds()),
+  })
+  return row
+    ? { data: serializeAiModelObservation(row), error: null }
+    : { data: null, error: catalogNotFound() }
+}
+
+export async function getRuntimeOptions(
+  organizationId: string,
+  query: { harness: string; model: string; route?: string }
+) {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const profile = await repository.findRuntimeProfiles(
+    query.harness,
+    query.model,
+    query.route ?? null
+  )
+  return {
+    data: aiRuntimeOptionsResolutionSchema.parse({
+      harness: query.harness,
+      model: query.model,
+      route: query.route ?? null,
+      ...profile,
+    }),
+    error: null,
+  }
+}
+
+// Database-backed route membership for execution validation. The compiled
+// catalogue stays frozen as a historical fallback; the registry decides.
+export async function isKnownHarnessRoute(
+  harnessKey: string,
+  routeKey: string
+): Promise<boolean | null> {
+  try {
+    const row = await repository.findHarnessRoute(harnessKey, routeKey)
+    return row !== null
+  } catch (error) {
+    getLogger('ai-catalog').warn(
+      { err: error },
+      'ai_catalog_route_validation_unavailable'
+    )
+    return null
+  }
+}
+
+export async function getProvider(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findProvider(key)) ?? projectCodeProvider(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiProvider(row), error: null }
+}
+
+export async function getModel(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findModel(key)) ?? projectCodeModel(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiModel(row), error: null }
+}
+
+export async function getHarness(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findHarness(key)) ?? projectCodeHarness(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiHarness(row), error: null }
+}
+
+export async function getRoute(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findRoute(key)) ?? projectCodeRoute(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiRoute(row), error: null }
+}
+
+export async function getHarnessModel(organizationId: string, id: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = await repository.findHarnessModelById(id)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return {
+    data: serializeAiHarnessModel(row),
+    error: null,
+  }
+}
+
+export async function getOrganization(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = await repository.findOrganization(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return {
+    data: serializeAiOrganization(row),
     error: null,
   }
 }

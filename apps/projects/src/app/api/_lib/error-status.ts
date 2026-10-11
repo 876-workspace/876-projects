@@ -6,6 +6,7 @@
  * browser routes keep stable HTTP semantics after the cutover.
  */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
+  'projects/ai-catalog-entry-not-found': 404,
   'projects/project-not-found': 404,
   'projects/external-work-item-not-found': 404,
   'projects/github-installation-missing': 422,

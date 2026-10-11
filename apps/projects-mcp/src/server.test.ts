@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 130 tools', async () => {
+  it('builds server with instructions and registers all 136 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(130)
+    expect(toolsRes.tools.length).toBe(136)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -46,6 +46,12 @@ describe('server', () => {
         'agent_execution_report_submit',
         'agent_execution_reports_list',
         'agent_execution_update',
+        'ai_catalog_attribution_resolve',
+        'ai_catalog_harness_get',
+        'ai_catalog_harnesses_list',
+        'ai_catalog_model_get',
+        'ai_catalog_models_list',
+        'ai_catalog_runtime_options_get',
         'capture_create',
         'capture_develop_into_plan',
         'capture_promote',
@@ -182,7 +188,7 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(30)
+    expect(names.length).toBeLessThanOrEqual(36)
     expect(names).toContain('implementation_brief_context')
     expect(names).toContain('development_reconcile')
     expect(names).not.toContain('issue_update')
@@ -371,8 +377,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(130)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(130)
+    expect(toolsRes.tools.length).toBe(136)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(136)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

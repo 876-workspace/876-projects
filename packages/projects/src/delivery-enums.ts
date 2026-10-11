@@ -85,9 +85,44 @@ export const REASONING_EFFORTS = [
   'medium',
   'high',
   'xhigh',
+  'max',
+  // Legacy write value: still accepted on reads so historical executions keep
+  // resolving, but never used for new canonical writes. See
+  // CANONICAL_REASONING_EFFORTS and AiRuntime option descriptors.
   'ultra',
 ] as const
 export const reasoningEffortSchema = z.enum(REASONING_EFFORTS)
+
+// Canonical AI Runtime Catalogue reasoning scale. New canonical writes must
+// use one of these; `ultra` is a harness-specific raw value (e.g. Amp's
+// harness mode), not a universal effort level.
+export const CANONICAL_REASONING_EFFORTS = [
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const
+export const canonicalReasoningEffortSchema = z.enum(
+  CANONICAL_REASONING_EFFORTS
+)
+export type CanonicalReasoningEffort = z.infer<
+  typeof canonicalReasoningEffortSchema
+>
+
+export const LEGACY_REASONING_EFFORTS = ['ultra'] as const
+
+export function isCanonicalReasoningEffort(
+  value: string
+): value is CanonicalReasoningEffort {
+  return (CANONICAL_REASONING_EFFORTS as readonly string[]).includes(value)
+}
+
+export function isLegacyReasoningEffort(value: string): boolean {
+  return (LEGACY_REASONING_EFFORTS as readonly string[]).includes(value)
+}
 export const EXECUTION_STATUSES = [
   'queued',
   'running',

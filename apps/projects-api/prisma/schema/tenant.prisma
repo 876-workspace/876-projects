@@ -1,4 +1,6 @@
 model Tenant {
+  aiModelObservations AiModelObservation[]
+  aiModelAliases AiModelAlias[]
   id              String  @id
   organizationId  String  @unique @map("organization_id")
   triageProjectId String? @map("triage_project_id")
@@ -86,6 +88,7 @@ model Tenant {
   implementationDecisions       ImplementationDecision[]
   agentExecutions               AgentExecution[]
   agentExecutionReports         AgentExecutionReport[]
+  agentExecutionUsages          AgentExecutionUsage[]
   deliveryEvents                DeliveryEvent[]
   verificationChecks            VerificationCheck[]
   acceptanceCriteria            IssueAcceptanceCriterion[]

@@ -36,6 +36,7 @@ const {
     retrieveExecution: vi.fn(),
     retrieveExecutionBySourceRef: vi.fn(),
     createExecution: vi.fn(),
+    upsertExecutionUsage: vi.fn(),
     updateExecutionIfStatus: vi.fn(),
   },
   eventWrite: {
@@ -84,6 +85,7 @@ vi.mock('../../harness-sessions/index.js', () => sessionsMod)
 const service = await import('../delivery.service.js')
 const planService = await import('../delivery.plan-service.js')
 const executionService = await import('../delivery.execution-service.js')
+const aiCatalog = await import('../../ai-catalog/index.js')
 
 const tenant = { id: 'ten_1' }
 const issue = { id: 'iss_1', projectId: 'prj_1' }
@@ -709,7 +711,9 @@ describe('executions', () => {
         status: 'running',
         startedAt: expect.any(BigInt),
       }),
-      expect.objectContaining({ eventType: 'execution.started' })
+      expect.arrayContaining([
+        expect.objectContaining({ eventType: 'execution.started' }),
+      ])
     )
   })
 
@@ -936,12 +940,21 @@ describe('executions', () => {
       role: 'implementer',
       harnessKey: 'codex-cli',
       sourceRef: 'worker:1',
+      usage: { outputTokens: 350 },
     })
     expect(result.error).toBeNull()
     expect(result.data?.id).toBe('agex_9')
+    expect(repository.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: tenant.id,
+        executionId: 'agex_9',
+        outputTokens: 350,
+      })
+    )
   })
 
   it('rejects a route outside the harness routes', async () => {
+    vi.spyOn(aiCatalog, 'isKnownHarnessRoute').mockResolvedValueOnce(false)
     repository.retrieveRun.mockResolvedValue(runRow())
     const result = await executionService.createExecution('org_1', 'imprun_1', {
       role: 'implementer',
@@ -973,6 +986,7 @@ describe('executions', () => {
   })
 
   it('rejects a mismatched route on update', async () => {
+    vi.spyOn(aiCatalog, 'isKnownHarnessRoute').mockResolvedValueOnce(false)
     repository.retrieveExecution.mockResolvedValue(
       executionRow({ harnessKey: 'codex-cli' })
     )
@@ -1002,7 +1016,11 @@ describe('executions', () => {
       'agex_1',
       'running',
       expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' }),
-      null
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'execution.runtime-attribution-changed',
+        }),
+      ])
     )
     expect(result.data?.routeKey).toBe('future-route')
   })
@@ -1024,7 +1042,11 @@ describe('executions', () => {
       'agex_1',
       'running',
       expect.objectContaining({ routeKey: null }),
-      null
+      expect.arrayContaining([
+        expect.objectContaining({
+          eventType: 'execution.runtime-attribution-changed',
+        }),
+      ])
     )
   })
 

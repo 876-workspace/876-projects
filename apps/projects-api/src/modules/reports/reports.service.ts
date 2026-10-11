@@ -15,6 +15,7 @@ import {
 import * as tenants from '../tenants/index.js'
 import * as repository from './reports.repository.js'
 import * as aiRepository from './reports.ai-repository.js'
+import { resolveCatalogLabels } from '../ai-catalog/index.js'
 import type {
   AiDeliveryOverview,
   AiDeliveryUsageReport,
@@ -94,20 +95,36 @@ async function resolveAiReport<T>(
   return { data: await aggregate(tenant.tenant.id), error: null }
 }
 
-function labelAiUsage(
+async function labelAiUsage(
   rows: AiDeliveryUsageReport['rows'],
   dimension: aiRepository.AiUsageDimension
 ) {
-  const lookup = {
+  const lookup: Partial<
+    Record<
+      aiRepository.AiUsageDimension,
+      (key: string) => { name: string } | null
+    >
+  > = {
     model: findDeliveryModel,
     provider: findDeliveryProvider,
     harness: findDeliveryHarness,
     route: findDeliveryRoute,
-  }[dimension]
+  }
+  const resolve = lookup[dimension]
+  const labels = await resolveCatalogLabels(
+    dimension,
+    rows.map((row) => row.key)
+  )
   return rows.map((row) => ({
     ...row,
     label:
-      lookup(row.key)?.name ?? (row.key === 'unknown' ? 'Unknown' : row.key),
+      labels.get(row.key) ??
+      resolve?.(row.key)?.name ??
+      (row.key === 'unknown'
+        ? 'Unknown'
+        : dimension === 'reasoning'
+          ? row.key.charAt(0).toUpperCase() + row.key.slice(1)
+          : row.key),
   }))
 }
 
@@ -132,7 +149,7 @@ export function getAiUsage(
     dimension,
     from: query.from,
     to: query.to,
-    rows: labelAiUsage(
+    rows: await labelAiUsage(
       await aiRepository.retrieveAiUsage(tenantId, query, dimension),
       dimension
     ),
@@ -154,8 +171,8 @@ export function getAiOrchestration(
       from: query.from,
       to: query.to,
       totals,
-      models: labelAiUsage(models, 'model'),
-      harnesses: labelAiUsage(harnesses, 'harness'),
+      models: await labelAiUsage(models, 'model'),
+      harnesses: await labelAiUsage(harnesses, 'harness'),
     }
   })
 }

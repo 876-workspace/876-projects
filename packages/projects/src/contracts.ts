@@ -1,6 +1,9 @@
 export * from './types/external-work-item'
 export * from './types/execution-metadata'
 export * from './types/software'
+export * from './ai-runtime'
+export * from './ai-execution-runtime'
+export { canonicalReasoningEffortSchema } from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
 export * from './delivery-provenance-types'
@@ -647,6 +650,7 @@ export type {
   ExecutionStatus,
   ReportOutcome,
   ReasoningEffort,
+  CanonicalReasoningEffort,
 } from './delivery-enums'
 export {
   wikiPageSchema,

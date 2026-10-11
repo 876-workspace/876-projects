@@ -1,0 +1,148 @@
+import {
+  buildExecutionConfiguration,
+  resolveExecutionReasoningCanonical,
+  effectiveRuntimeSelection,
+  type RuntimeSelectionInput,
+} from '@876/projects/ai-execution-runtime'
+import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
+import { getLogger } from '../../platform/logger.js'
+import {
+  findDeliveryModel,
+  findDeliveryRoute,
+} from '@876/projects/delivery-catalog'
+import * as repository from './ai-catalog.repository.js'
+import {
+  resolveCatalogModel,
+  resolveHarnessOrg,
+} from './ai-catalog.resolver.js'
+
+const log = getLogger('ai-catalog-attribution')
+
+export type ExecutionRuntimeInput = {
+  harnessKey?: string | null
+  harnessVersion?: string | null
+  controllerHarnessKey?: string | null
+  routeKey?: string | null
+  rawProfile?: string | null
+  modelKey?: string | null
+  rawModelIdentifier?: string | null
+  reasoningEffort?: string | null
+  rawReasoningEffort?: string | null
+  modelProviderKey?: string | null
+  gatewayProviderKey?: string | null
+  options?: RuntimeSelectionInput['options']
+  runtime?: RuntimeSelectionInput | null
+}
+
+export type ExecutionRuntimeAttribution = {
+  modelProviderKey: string | null
+  gatewayProviderKey: string | null
+  harnessKey: string | null
+  harnessVersion: string | null
+  controllerHarnessKey: string | null
+  routeKey: string | null
+  rawProfile: string | null
+  modelKey: string | null
+  rawModelIdentifier: string | null
+  reasoningEffort: string | null
+  rawReasoningEffort: string | null
+  reasoningCanonical: string | null
+  canonicalModelKey: string | null
+  modelFamily: string | null
+  modelDeveloperOrgKey: string | null
+  harnessOrgKey: string | null
+  runtimeConfiguration: ExecutionConfiguration
+}
+
+// Merges top-level attribution fields with the generic runtime selection
+// (canonical runtime fields win), resolves the canonical catalogue identity,
+// and builds the effective runtime snapshot. Never throws: catalogue
+// gaps must not block execution tracking.
+export async function attributeExecutionRuntime(
+  tenantId: string,
+  input: ExecutionRuntimeInput
+): Promise<ExecutionRuntimeAttribution> {
+  const {
+    harnessKey,
+    harnessVersion,
+    controllerHarnessKey,
+    routeKey,
+    rawProfile,
+    modelKey,
+    rawModelIdentifier,
+    reasoningEffort,
+    rawReasoningEffort,
+    options,
+  } = effectiveRuntimeSelection(input)
+
+  let canonicalModelKey: string | null = null
+  let modelFamily: string | null = null
+  let modelDeveloperOrgKey: string | null = null
+  let harnessOrgKey: string | null = null
+  let modelProviderKey = modelKey
+    ? (findDeliveryModel(modelKey)?.providerKey ?? null)
+    : null
+  let gatewayProviderKey = routeKey
+    ? (findDeliveryRoute(routeKey)?.gatewayProviderKey ?? null)
+    : null
+  try {
+    const resolved = await resolveCatalogModel({
+      tenantId,
+      modelKey,
+      rawModelIdentifier,
+      harnessKey,
+      routeKey,
+      reportedProviderKey:
+        input.modelProviderKey ?? input.gatewayProviderKey ?? null,
+    })
+    canonicalModelKey = resolved.canonicalModelKey
+    modelFamily = resolved.modelFamily
+    modelDeveloperOrgKey = resolved.modelDeveloperOrgKey
+    modelProviderKey = resolved.nativeModelProviderKey ?? modelProviderKey
+    harnessOrgKey = await resolveHarnessOrg(harnessKey)
+    if (routeKey) {
+      const route = await repository.findRoute(routeKey)
+      if (route) gatewayProviderKey = route.gatewayProviderKey
+    }
+  } catch (error) {
+    log.warn({ err: error }, 'ai_catalog_attribution_failed')
+  }
+
+  const reasoningCanonical = resolveExecutionReasoningCanonical({
+    reasoningEffort,
+    rawReasoningEffort,
+  })
+
+  const runtimeConfiguration = buildExecutionConfiguration({
+    harnessKey,
+    harnessVersion,
+    controllerHarnessKey,
+    routeKey,
+    rawProfile,
+    modelKey,
+    rawModelIdentifier,
+    reasoningEffort,
+    rawReasoningEffort,
+    options,
+  })
+
+  return {
+    modelProviderKey,
+    gatewayProviderKey,
+    harnessKey,
+    harnessVersion,
+    controllerHarnessKey,
+    routeKey,
+    rawProfile,
+    modelKey,
+    rawModelIdentifier,
+    reasoningEffort,
+    rawReasoningEffort,
+    reasoningCanonical,
+    canonicalModelKey,
+    modelFamily,
+    modelDeveloperOrgKey,
+    harnessOrgKey,
+    runtimeConfiguration,
+  }
+}

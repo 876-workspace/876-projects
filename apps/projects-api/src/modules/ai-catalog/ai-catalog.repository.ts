@@ -1,4 +1,11 @@
-import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { mergeCatalogEntity } from './ai-catalog.merge.js'
+import {
+  db,
+  withCatalogTransaction,
+} from './ai-catalog.transaction-repository.js'
+export { withCatalogTransaction } from './ai-catalog.transaction-repository.js'
+export * from './ai-catalog.observation-repository.js'
 import type {
   AiHarnessRouteRow,
   AiHarnessRow,
@@ -8,66 +15,972 @@ import type {
 } from './ai-catalog.serializers.js'
 
 export async function listProviders(): Promise<AiProviderRow[]> {
-  const rows = await prisma.aiProvider.findMany({
-    orderBy: [{ key: 'asc' }],
+  const rows = await db().aiProvider.findMany({
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiProviderRow[]
 }
 
+export async function resolveCatalogLabels(dimension: string, keys: string[]) {
+  const where = { key: { in: keys } }
+  const select = { key: true, name: true }
+  const rows =
+    dimension === 'model' || dimension === 'canonical-model'
+      ? await db().aiModel.findMany({ where, select })
+      : ['developer', 'model-developer', 'harness-organization'].includes(
+            dimension
+          )
+        ? await db().aiOrganization.findMany({ where, select })
+        : ['provider', 'model-provider', 'gateway-provider'].includes(dimension)
+          ? await db().aiProvider.findMany({ where, select })
+          : dimension === 'harness' || dimension === 'controller'
+            ? await db().aiHarness.findMany({ where, select })
+            : dimension === 'route'
+              ? await db().aiRoute.findMany({ where, select })
+              : []
+  return new Map(rows.map((row) => [row.key, row.name]))
+}
+
+export async function getCatalogUsage(
+  tenantId: string,
+  kind: 'model' | 'harness' | 'organization' | 'provider' | 'route',
+  key: string,
+  from: bigint,
+  to: bigint
+) {
+  const identity: Prisma.AgentExecutionWhereInput =
+    kind === 'model'
+      ? { canonicalModelKey: key }
+      : kind === 'harness'
+        ? { harnessKey: key }
+        : kind === 'organization'
+          ? { OR: [{ modelDeveloperOrgKey: key }, { harnessOrgKey: key }] }
+          : kind === 'provider'
+            ? { OR: [{ modelProviderKey: key }, { gatewayProviderKey: key }] }
+            : { routeKey: key }
+  const where = { tenantId, ...identity, createdAt: { gte: from, lt: to } }
+  const [executions, versions, routes, controllers] = await Promise.all([
+    db().agentExecution.count({ where }),
+    db().agentExecution.groupBy({
+      by: ['harnessVersion'],
+      where,
+      _count: true,
+      orderBy: { _count: { harnessVersion: 'desc' } },
+      take: 20,
+    }),
+    db().agentExecution.groupBy({
+      by: ['routeKey'],
+      where,
+      _count: true,
+      orderBy: { _count: { routeKey: 'desc' } },
+      take: 20,
+    }),
+    db().agentExecution.groupBy({
+      by: ['controllerHarnessKey'],
+      where,
+      _count: true,
+      orderBy: { _count: { controllerHarnessKey: 'desc' } },
+      take: 20,
+    }),
+  ])
+  return {
+    executions,
+    harnessVersions: versions.map((row) => ({
+      version: row.harnessVersion,
+      executions: row._count,
+    })),
+    routes: routes.map((row) => ({
+      routeKey: row.routeKey,
+      executions: row._count,
+    })),
+    controllers: controllers.map((row) => ({
+      harnessKey: row.controllerHarnessKey,
+      executions: row._count,
+    })),
+  }
+}
+
 export async function listHarnesses(): Promise<AiHarnessRow[]> {
-  const rows = await prisma.aiHarness.findMany({
-    orderBy: [{ key: 'asc' }],
+  const rows = await db().aiHarness.findMany({
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiHarnessRow[]
 }
 
 export async function listModels(): Promise<AiModelRow[]> {
-  const rows = await prisma.aiModel.findMany({
-    orderBy: [{ key: 'asc' }],
+  const rows = await db().aiModel.findMany({
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiModelRow[]
 }
 
 export async function listRoutes(): Promise<AiRouteRow[]> {
-  const rows = await prisma.aiRoute.findMany({
-    orderBy: [{ key: 'asc' }],
+  const rows = await db().aiRoute.findMany({
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiRouteRow[]
 }
 
 export async function listHarnessRoutes(): Promise<AiHarnessRouteRow[]> {
-  const rows = await prisma.aiHarnessRoute.findMany({
+  const rows = await db().aiHarnessRoute.findMany({
     orderBy: [{ harnessKey: 'asc' }, { routeKey: 'asc' }],
   })
   return rows as AiHarnessRouteRow[]
 }
 
-export async function findProvider(key: string): Promise<AiProviderRow | null> {
-  const row = await prisma.aiProvider.findFirst({ where: { key } })
-  return row as AiProviderRow | null
+export async function findProvider(key: string) {
+  return db().aiProvider.findUnique({ where: { key } })
 }
 
-export async function findHarness(key: string): Promise<AiHarnessRow | null> {
-  const row = await prisma.aiHarness.findFirst({ where: { key } })
-  return row as AiHarnessRow | null
+export async function findHarness(key: string) {
+  return db().aiHarness.findUnique({ where: { key } })
 }
 
 export async function findModel(key: string): Promise<AiModelRow | null> {
-  const row = await prisma.aiModel.findFirst({ where: { key } })
+  const row = await db().aiModel.findFirst({ where: { key } })
   return row as AiModelRow | null
 }
 
-export async function findRoute(key: string): Promise<AiRouteRow | null> {
-  const row = await prisma.aiRoute.findFirst({ where: { key } })
-  return row as AiRouteRow | null
+export async function findRoute(key: string) {
+  return db().aiRoute.findUnique({ where: { key } })
 }
 
 export async function findHarnessRoute(
   harnessKey: string,
   routeKey: string
 ): Promise<AiHarnessRouteRow | null> {
-  const row = await prisma.aiHarnessRoute.findFirst({
+  const row = await db().aiHarnessRoute.findFirst({
     where: { harnessKey, routeKey },
   })
   return row as AiHarnessRouteRow | null
+}
+
+export type CatalogListFilters = {
+  q?: string
+  providerKey?: string
+  organizationKey?: string
+  family?: string
+  lifecycle?: string
+  status?: string
+  kind?: string
+  capability?: string
+  supportsReasoning?: boolean
+  harnessKey?: string
+  routeKey?: string
+  modelKey?: string
+  limit?: number
+  startingAfter?: string
+}
+
+function containsQuery(q: string) {
+  return [
+    { key: { contains: q, mode: 'insensitive' as const } },
+    { name: { contains: q, mode: 'insensitive' as const } },
+  ]
+}
+
+export async function listOrganizationsFiltered(
+  filters: CatalogListFilters = {}
+) {
+  return db().aiOrganization.findMany({
+    where: {
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function listProvidersFiltered(filters: CatalogListFilters = {}) {
+  return db().aiProvider.findMany({
+    where: {
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
+      ...(filters.organizationKey
+        ? { organizationKey: filters.organizationKey }
+        : {}),
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function listModelsFiltered(filters: CatalogListFilters = {}) {
+  return db().aiModel.findMany({
+    where: {
+      ...(filters.q
+        ? {
+            OR: [
+              { key: { contains: filters.q, mode: 'insensitive' as const } },
+              { name: { contains: filters.q, mode: 'insensitive' as const } },
+              { family: { contains: filters.q, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+      ...(filters.providerKey ? { providerKey: filters.providerKey } : {}),
+      ...(filters.organizationKey
+        ? { developerOrgKey: filters.organizationKey }
+        : {}),
+      ...(filters.family ? { family: filters.family } : {}),
+      ...(filters.lifecycle ? { lifecycle: filters.lifecycle } : {}),
+      ...(filters.supportsReasoning !== undefined
+        ? filters.supportsReasoning
+          ? { capabilities: { path: ['reasoning'], equals: true } }
+          : { NOT: { capabilities: { path: ['reasoning'], equals: true } } }
+        : {}),
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function listHarnessesFiltered(filters: CatalogListFilters = {}) {
+  return db().aiHarness.findMany({
+    where: {
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
+      ...(filters.organizationKey
+        ? { organizationKey: filters.organizationKey }
+        : {}),
+      ...(filters.kind ? { kind: filters.kind } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.capability
+        ? { capabilities: { has: filters.capability } }
+        : {}),
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function listRoutesFiltered(filters: CatalogListFilters = {}) {
+  return db().aiRoute.findMany({
+    where: {
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+    },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function listHarnessModelsFiltered(
+  filters: CatalogListFilters = {}
+) {
+  return db().aiHarnessModel.findMany({
+    where: {
+      ...(filters.harnessKey ? { harnessKey: filters.harnessKey } : {}),
+      ...(filters.modelKey ? { modelKey: filters.modelKey } : {}),
+      ...(filters.routeKey ? { routeKey: filters.routeKey } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.q
+        ? {
+            rawModelIdentifier: {
+              contains: filters.q,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+    },
+    orderBy: [
+      { harnessKey: 'asc' },
+      { routeKey: 'asc' },
+      { rawModelIdentifier: 'asc' },
+      { id: 'asc' },
+    ],
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function findHarnessModelById(id: string) {
+  return db().aiHarnessModel.findFirst({ where: { id } })
+}
+
+export async function listProviderModelsFiltered(
+  filters: CatalogListFilters = {}
+) {
+  return db().aiProviderModel.findMany({
+    where: {
+      ...(filters.providerKey ? { providerKey: filters.providerKey } : {}),
+      ...(filters.modelKey ? { modelKey: filters.modelKey } : {}),
+      ...(filters.routeKey ? { routeKey: filters.routeKey } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.q
+        ? { rawModelIdentifier: { contains: filters.q, mode: 'insensitive' } }
+        : {}),
+    },
+    orderBy: { id: 'asc' },
+    take: Math.min(filters.limit ?? 100, 200) + 1,
+    ...(filters.startingAfter
+      ? { cursor: { id: filters.startingAfter }, skip: 1 }
+      : {}),
+  })
+}
+
+export async function upsertProviderModelBinding(data: {
+  id: string
+  providerKey: string
+  modelKey: string
+  routeKey: string | null
+  rawModelIdentifier: string
+  optionDescriptors: Prisma.InputJsonValue | null
+  sourceKey: string | null
+  lastVerifiedAt: bigint | null
+  metadata: Prisma.InputJsonValue | null
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  const routeIdentity = data.routeKey ?? ''
+  const where = {
+    providerKey_routeIdentity_rawModelIdentifier: {
+      providerKey: data.providerKey,
+      routeIdentity,
+      rawModelIdentifier: data.rawModelIdentifier,
+    },
+  }
+  const existing = await db().aiProviderModel.findUnique({ where })
+  const source = existing?.sourceKey
+    ? await findCatalogSource(existing.sourceKey)
+    : null
+  const incomingSource = data.sourceKey
+    ? await findCatalogSource(data.sourceKey)
+    : null
+  const merged = mergeCatalogEntity({
+    existing,
+    incoming: data,
+    existingSource: existing?.sourceKey,
+    existingSourcePriority: source?.priority,
+    incomingSource: data.sourceKey,
+    incomingSourcePriority: incomingSource?.priority,
+    identityFields: ['modelKey'],
+  })
+  if (merged.outcome === 'conflicted')
+    throw new Error('Conflicting provider model identity')
+  const update = merged.data
+  const row = await db().aiProviderModel.upsert({
+    where,
+    create: {
+      ...data,
+      optionDescriptors: data.optionDescriptors ?? [],
+      metadata: data.metadata ?? undefined,
+      routeIdentity,
+      status: 'active',
+      firstSeenAt: data.createdAt,
+      lastSeenAt: data.updatedAt,
+    },
+    update: {
+      optionDescriptors: update.optionDescriptors ?? [],
+      metadata: update.metadata ?? undefined,
+      sourceKey: update.sourceKey,
+      lastVerifiedAt: update.lastVerifiedAt,
+      updatedAt: update.updatedAt,
+      lastSeenAt: data.updatedAt,
+    },
+  })
+  if (row.modelKey !== data.modelKey)
+    throw new Error('Conflicting provider model identity')
+  return row
+}
+
+export async function findRuntimeProfiles(
+  harnessKey: string,
+  modelKey: string,
+  routeKey: string | null
+) {
+  const harness =
+    (await db().aiHarnessModel.findFirst({
+      where: { harnessKey, modelKey, routeKey, status: 'active' },
+      orderBy: { id: 'asc' },
+    })) ??
+    (routeKey
+      ? await db().aiHarnessModel.findFirst({
+          where: { harnessKey, modelKey, routeKey: null, status: 'active' },
+          orderBy: { id: 'asc' },
+        })
+      : null)
+  if (harness)
+    return {
+      source: 'harness' as const,
+      descriptors: harness.optionDescriptors,
+    }
+  const model = await db().aiModel.findUnique({
+    where: { key: modelKey },
+    select: { providerKey: true },
+  })
+  if (!model) return { source: 'unknown' as const, descriptors: [] }
+  const provider =
+    (await db().aiProviderModel.findFirst({
+      where: {
+        modelKey,
+        providerKey: model.providerKey,
+        routeKey,
+        status: 'active',
+      },
+      orderBy: { id: 'asc' },
+    })) ??
+    (routeKey
+      ? await db().aiProviderModel.findFirst({
+          where: {
+            modelKey,
+            providerKey: model.providerKey,
+            routeKey: null,
+            status: 'active',
+          },
+          orderBy: { id: 'asc' },
+        })
+      : null)
+  return provider
+    ? { source: 'provider' as const, descriptors: provider.optionDescriptors }
+    : { source: 'unknown' as const, descriptors: [] }
+}
+
+// Seed/discovery upserts. Callers implement source precedence: rows created
+// or last written by the bootstrap seed (or with no source) may be updated
+// from seed values, while rows from higher-confidence sources only receive
+// fill-missing writes. Prisma returns loose JSON types; callers narrow them.
+
+export async function findOrganization(key: string) {
+  return db().aiOrganization.findFirst({ where: { key } })
+}
+
+export async function upsertOrganizationByKey(data: {
+  id: string
+  key: string
+  name: string
+  legalName: string | null
+  type: string
+  status: string
+  websiteUrl: string | null
+  documentationUrl: string | null
+  description: string | null
+  countryCode: string | null
+  sourceKey: string | null
+  verificationStatus: string
+  logoKey: string | null
+  lastVerifiedAt: bigint | null
+  updatedAt: bigint
+  createdAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiOrganization.upsert({
+    where: { key: data.key },
+    create: data,
+    update: { ...update, updatedAt: data.updatedAt },
+  })
+}
+
+export async function upsertProviderByKey(data: {
+  id: string
+  key: string
+  name: string
+  iconKey: string | null
+  organizationKey: string | null
+  websiteUrl: string | null
+  documentationUrl: string | null
+  sourceKey: string | null
+  updatedAt: bigint
+  createdAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiProvider.upsert({
+    where: { key: data.key },
+    create: data,
+    update: { ...update, updatedAt: data.updatedAt },
+  })
+}
+
+export async function findModelRow(key: string) {
+  return db().aiModel.findFirst({ where: { key } })
+}
+
+export async function upsertModelByKey(data: {
+  id: string
+  key: string
+  name: string
+  providerKey: string
+  iconKey: string | null
+  aliases: string[]
+  family: string | null
+  upstreamModelId: string | null
+  developerOrgKey: string | null
+  lifecycle: string
+  recordClass: string
+  verificationStatus: string
+  capabilities: unknown
+  contextWindow: number | null
+  maxOutputTokens: number | null
+  releasedAt: bigint | null
+  deprecatedAt: bigint | null
+  documentationUrl: string | null
+  sourceKey: string | null
+  firstSeenAt: bigint | null
+  lastSeenAt: bigint | null
+  lastVerifiedAt: bigint | null
+  metadata: unknown
+  updatedAt: bigint
+  createdAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiModel.upsert({
+    where: { key: data.key },
+    create: {
+      ...data,
+      capabilities: data.capabilities ?? undefined,
+      metadata: data.metadata ?? undefined,
+    },
+    update: {
+      ...update,
+      capabilities: data.capabilities ?? undefined,
+      metadata: data.metadata ?? undefined,
+    },
+  })
+}
+
+export async function upsertHarnessByKey(data: {
+  id: string
+  key: string
+  name: string
+  iconKey: string | null
+  providerKey: string | null
+  capabilities: string[]
+  kind: string | null
+  status: string
+  organizationKey: string | null
+  websiteUrl: string | null
+  documentationUrl: string | null
+  openSource: boolean | null
+  repositoryUrl: string | null
+  discoveryAdapter: string | null
+  verificationStatus: string
+  sourceKey: string | null
+  firstSeenAt: bigint | null
+  lastSeenAt: bigint | null
+  lastVerifiedAt: bigint | null
+  updatedAt: bigint
+  createdAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiHarness.upsert({
+    where: { key: data.key },
+    create: data,
+    update: { ...update, updatedAt: data.updatedAt },
+  })
+}
+
+export async function upsertRouteByKey(data: {
+  id: string
+  key: string
+  name: string
+  gatewayProviderKey: string | null
+  kind: string | null
+  status: string
+  sourceKey: string | null
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiRoute.upsert({
+    where: { key: data.key },
+    create: data,
+    update: { ...update, updatedAt: data.updatedAt },
+  })
+}
+
+export async function upsertHarnessRouteLink(data: {
+  id: string
+  harnessKey: string
+  routeKey: string
+  providerKey: string | null
+  createdAt: bigint
+}) {
+  return db().aiHarnessRoute.upsert({
+    where: {
+      harnessKey_routeKey: {
+        harnessKey: data.harnessKey,
+        routeKey: data.routeKey,
+      },
+    },
+    create: data,
+    update: {},
+  })
+}
+
+export async function upsertHarnessModelBinding(data: {
+  id: string
+  harnessKey: string
+  modelKey: string
+  routeKey: string | null
+  rawModelIdentifier: string
+  displayName: string | null
+  status: string
+  optionDescriptors: unknown
+  sourceKey: string | null
+  lastVerifiedAt: bigint | null
+  updatedAt: bigint
+  createdAt: bigint
+}) {
+  const routeIdentity = data.routeKey ?? ''
+  const identity = {
+    harnessKey: data.harnessKey,
+    routeIdentity,
+    rawModelIdentifier: data.rawModelIdentifier,
+  }
+  const existing = await db().aiHarnessModel.findUnique({
+    where: { harnessKey_routeIdentity_rawModelIdentifier: identity },
+  })
+  const source = existing?.sourceKey
+    ? await findCatalogSource(existing.sourceKey)
+    : null
+  const incomingSource = data.sourceKey
+    ? await findCatalogSource(data.sourceKey)
+    : null
+  const merged = mergeCatalogEntity({
+    existing,
+    incoming: data,
+    existingSource: existing?.sourceKey,
+    existingSourcePriority: source?.priority,
+    incomingSource: data.sourceKey,
+    incomingSourcePriority: incomingSource?.priority,
+    identityFields: ['modelKey'],
+  })
+  if (merged.outcome === 'conflicted')
+    throw new Error('Conflicting harness model identity')
+  data = merged.data
+  const row = await db().aiHarnessModel.upsert({
+    where: {
+      harnessKey_routeIdentity_rawModelIdentifier: {
+        harnessKey: data.harnessKey,
+        routeIdentity,
+        rawModelIdentifier: data.rawModelIdentifier,
+      },
+    },
+    create: {
+      ...data,
+      routeIdentity,
+      optionDescriptors: data.optionDescriptors ?? [],
+    },
+    update: {
+      displayName: data.displayName,
+      status: data.status,
+      optionDescriptors: data.optionDescriptors ?? [],
+      sourceKey: data.sourceKey,
+      lastVerifiedAt: data.lastVerifiedAt,
+      updatedAt: data.updatedAt,
+    },
+  })
+  if (row.modelKey !== data.modelKey)
+    throw new Error('Conflicting harness model identity')
+  return row
+}
+
+export async function upsertModelAliasRecord(data: {
+  id: string
+  modelKey: string
+  alias: string
+  scope: string
+  tenantId?: string | null
+  harnessKey: string | null
+  routeKey: string | null
+  sourceKey: string | null
+  createdAt: bigint
+  lastSeenAt: bigint
+}) {
+  const tenantId = data.tenantId ?? null
+  if (
+    (data.scope === 'global' &&
+      (tenantId !== null ||
+        data.harnessKey !== null ||
+        data.routeKey !== null)) ||
+    (data.scope === 'harness' && (tenantId !== null || !data.harnessKey)) ||
+    (data.scope === 'tenant' &&
+      (!tenantId || (data.routeKey !== null && !data.harnessKey))) ||
+    !['global', 'harness', 'tenant'].includes(data.scope)
+  )
+    throw new Error('Invalid catalogue alias scope')
+  const identity = {
+    scope: data.scope,
+    tenantIdentity: tenantId ?? '',
+    harnessIdentity: data.harnessKey ?? '',
+    routeIdentity: data.routeKey ?? '',
+    alias: data.alias,
+  }
+  const where = {
+    scope_tenantIdentity_harnessIdentity_routeIdentity_alias: identity,
+  }
+  const existing = await db().aiModelAlias.findUnique({ where })
+  const source = existing?.sourceKey
+    ? await findCatalogSource(existing.sourceKey)
+    : null
+  const incomingSource = data.sourceKey
+    ? await findCatalogSource(data.sourceKey)
+    : null
+  const merged = mergeCatalogEntity({
+    existing,
+    incoming: data,
+    existingSource: existing?.sourceKey,
+    incomingSource: data.sourceKey,
+    existingSourcePriority: source?.priority,
+    incomingSourcePriority: incomingSource?.priority,
+    identityFields: ['modelKey'],
+  })
+  if (merged.outcome === 'conflicted')
+    throw new Error('Conflicting catalogue alias target')
+  const row = await db().aiModelAlias.upsert({
+    where: {
+      scope_tenantIdentity_harnessIdentity_routeIdentity_alias: identity,
+    },
+    create: { ...data, tenantId, ...identity },
+    update: { sourceKey: merged.data.sourceKey, lastSeenAt: data.lastSeenAt },
+  })
+  if (row.modelKey !== data.modelKey)
+    throw new Error('Conflicting catalogue alias target')
+  return row
+}
+
+export async function upsertExternalRef(data: {
+  id: string
+  entityType: string
+  entityKey: string
+  sourceKey: string
+  externalId: string
+  externalUrl: string | null
+  firstSeenAt: bigint
+  lastSeenAt: bigint
+}) {
+  const where = {
+    entityType_sourceKey_externalId: {
+      entityType: data.entityType,
+      sourceKey: data.sourceKey,
+      externalId: data.externalId,
+    },
+  }
+  const existing = await db().aiCatalogExternalRef.findUnique({ where })
+  if (existing && existing.entityKey !== data.entityKey)
+    throw new Error('Conflicting external catalogue identity')
+  const row = await db().aiCatalogExternalRef.upsert({
+    where,
+    create: data,
+    update: {
+      lastSeenAt: data.lastSeenAt,
+      externalUrl: existing?.externalUrl ?? data.externalUrl,
+    },
+  })
+  if (row.entityKey !== data.entityKey)
+    throw new Error('Conflicting external catalogue identity')
+  return row
+}
+
+export async function upsertModelOrganizationLink(data: {
+  id: string
+  modelKey: string
+  organizationKey: string
+  role: string
+  isPrimary: boolean
+  createdAt: bigint
+}) {
+  const write = async () => {
+    if (data.role === 'developer' && data.isPrimary)
+      await db().aiModelOrganization.updateMany({
+        where: {
+          modelKey: data.modelKey,
+          role: 'developer',
+          isPrimary: true,
+          NOT: { organizationKey: data.organizationKey },
+        },
+        data: { isPrimary: false },
+      })
+    const row = await db().aiModelOrganization.upsert({
+      where: {
+        modelKey_organizationKey_role: {
+          modelKey: data.modelKey,
+          organizationKey: data.organizationKey,
+          role: data.role,
+        },
+      },
+      create: data,
+      update: { isPrimary: data.isPrimary },
+    })
+    if (data.role === 'developer' && data.isPrimary)
+      await db().aiModel.update({
+        where: { key: data.modelKey },
+        data: { developerOrgKey: data.organizationKey },
+      })
+    return row
+  }
+  return withCatalogTransaction(write)
+}
+
+export async function ensureCatalogSource(data: {
+  id: string
+  key: string
+  name: string
+  type: string
+  enabled: boolean
+  priority: number
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  // Updates exclude immutable identity/creation fields.
+  const update: Record<string, unknown> = { ...data }
+  delete update['id']
+  delete update['createdAt']
+  return db().aiCatalogSource.upsert({
+    where: { key: data.key },
+    create: data,
+    update: { ...update, updatedAt: data.updatedAt },
+  })
+}
+
+export async function findCatalogSource(key: string) {
+  return db().aiCatalogSource.findUnique({ where: { key } })
+}
+
+export async function createSyncRun(data: {
+  id: string
+  sourceKey: string
+  startedAt: bigint
+}) {
+  return db().aiCatalogSyncRun.create({
+    data: { ...data, status: 'running' },
+  })
+}
+
+export async function finishSyncRun(
+  id: string,
+  patch: {
+    completedAt: bigint
+    status: string
+    entitiesSeen: number
+    entitiesCreated: number
+    entitiesUpdated: number
+    entitiesUnchanged: number
+    entitiesSkippedByPrecedence: number
+    aliasesAdded: number
+    conflicts: number
+    failures: number
+    errorSummary: string | null
+  }
+) {
+  return db().aiCatalogSyncRun.update({ where: { id }, data: patch })
+}
+
+// Execution-time resolution. Lookup order per call site: exact canonical
+// key -> harness-scoped alias -> global alias -> external reference.
+// Fuzzy matching is never authoritative here; it may only suggest
+// reconciliation candidates elsewhere.
+
+export async function findAliasRecord(
+  alias: string,
+  scope: {
+    tenantId?: string | null
+    harnessKey?: string | null
+    routeKey?: string | null
+  } = {}
+) {
+  const candidates: {
+    scope: string
+    tenantIdentity: string
+    harnessIdentity: string
+    routeIdentity: string
+    alias: string
+  }[] = []
+  for (const tenantIdentity of scope.tenantId ? [scope.tenantId, ''] : ['']) {
+    const aliasScope = tenantIdentity ? 'tenant' : 'harness'
+    if (scope.harnessKey) {
+      if (scope.routeKey)
+        candidates.push({
+          scope: aliasScope,
+          tenantIdentity,
+          harnessIdentity: scope.harnessKey,
+          routeIdentity: scope.routeKey,
+          alias,
+        })
+      candidates.push({
+        scope: aliasScope,
+        tenantIdentity,
+        harnessIdentity: scope.harnessKey,
+        routeIdentity: '',
+        alias,
+      })
+    }
+    candidates.push({
+      scope: tenantIdentity ? 'tenant' : 'global',
+      tenantIdentity,
+      harnessIdentity: '',
+      routeIdentity: '',
+      alias,
+    })
+  }
+  for (const identity of candidates) {
+    const row = await db().aiModelAlias.findUnique({
+      where: {
+        scope_tenantIdentity_harnessIdentity_routeIdentity_alias: identity,
+      },
+    })
+    if (row) return row
+  }
+  return null
+}
+
+export async function findExternalRefRecord(
+  sourceKey: string | null,
+  externalId: string
+) {
+  const rows = await db().aiCatalogExternalRef.findMany({
+    where: {
+      entityType: 'model',
+      externalId,
+      ...(sourceKey ? { sourceKey } : {}),
+    },
+    distinct: ['entityKey'],
+    take: 2,
+  })
+  return rows.length === 1 ? rows[0] : null
+}
+
+export async function findHarnessModelRecord(
+  harnessKey: string,
+  routeKey: string | null,
+  rawModelIdentifier: string
+) {
+  return (
+    (await db().aiHarnessModel.findFirst({
+      where: { harnessKey, routeKey, rawModelIdentifier },
+    })) ??
+    (await db().aiHarnessModel.findFirst({
+      where: { harnessKey, rawModelIdentifier },
+    }))
+  )
 }

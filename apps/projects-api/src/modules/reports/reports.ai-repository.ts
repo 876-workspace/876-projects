@@ -76,9 +76,19 @@ export async function retrieveAiOverview(
 export type AiUsageDimension = AiDeliveryUsageReport['dimension']
 const usageColumns: Record<AiUsageDimension, Prisma.Sql> = {
   model: Prisma.sql`e.model_key`,
+  'canonical-model': Prisma.sql`e.canonical_model_key`,
+  'reported-model': Prisma.sql`COALESCE(e.raw_model_identifier, e.model_key)`,
+  'model-family': Prisma.sql`e.model_family`,
+  'model-developer': Prisma.sql`e.model_developer_org_key`,
+  'model-provider': Prisma.sql`e.model_provider_key`,
+  'gateway-provider': Prisma.sql`e.gateway_provider_key`,
+  'harness-organization': Prisma.sql`e.harness_org_key`,
+  developer: Prisma.sql`e.model_developer_org_key`,
   provider: Prisma.sql`e.model_provider_key`,
   harness: Prisma.sql`e.harness_key`,
+  controller: Prisma.sql`e.controller_harness_key`,
   route: Prisma.sql`e.route_key`,
+  reasoning: Prisma.sql`e.reasoning_canonical`,
 }
 
 export function buildAiUsageQuery(

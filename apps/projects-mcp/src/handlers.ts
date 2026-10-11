@@ -153,6 +153,12 @@ import {
   implementationDecisionsUpdateSchema,
   agentExecutionCreateSchema,
   agentExecutionUpdateSchema,
+  aiCatalogAttributionResolveSchema,
+  aiCatalogHarnessGetSchema,
+  aiCatalogHarnessesListSchema,
+  aiCatalogModelGetSchema,
+  aiCatalogModelsListSchema,
+  aiCatalogRuntimeOptionsGetSchema,
   agentExecutionReportGetSchema,
   agentExecutionReportSchema,
   agentExecutionReportSubmitSchema,
@@ -2754,6 +2760,148 @@ export async function handleAgentExecutionUpdate(
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatAgentExecution(result.data), {
     execution: result.data,
+  })
+}
+
+function formatCatalogEntries(
+  title: string,
+  entries: { key: string; name: string; id: string }[],
+  totalCount: number | null,
+  hasMore: boolean
+): string {
+  const lines = entries.map((entry) => {
+    return `- ${entry.key} — ${entry.name}`
+  })
+  lines.unshift(
+    `${title}: ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}${totalCount !== null ? ` (${totalCount} total)` : ''}${hasMore ? ' (more available)' : ''}`
+  )
+  return lines.join('\n')
+}
+
+export async function handleAiCatalogModelsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogModelsListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { limit, reasoning, ...filters } = parsed.data
+  const result = await client.delivery.catalog.models(config.organizationId, {
+    ...filters,
+    ...(reasoning !== undefined
+      ? { supportsReasoning: reasoning === 'true' }
+      : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  const entries = result.data.data
+  return toolSuccess(
+    formatCatalogEntries(
+      'Models',
+      entries,
+      result.data.total_count,
+      result.data.has_more
+    ),
+    {
+      entries,
+      totalCount: result.data.total_count,
+      hasMore: result.data.has_more,
+    }
+  )
+}
+
+export async function handleAiCatalogModelGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogModelGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.model(
+    config.organizationId,
+    parsed.data.model
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), {
+    entry: result.data,
+  })
+}
+
+export async function handleAiCatalogHarnessesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogHarnessesListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.harnesses(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  const entries = result.data.data
+  return toolSuccess(
+    formatCatalogEntries(
+      'Harnesses',
+      entries,
+      result.data.total_count,
+      result.data.has_more
+    ),
+    {
+      entries,
+      totalCount: result.data.total_count,
+      hasMore: result.data.has_more,
+    }
+  )
+}
+
+export async function handleAiCatalogHarnessGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogHarnessGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.harness(
+    config.organizationId,
+    parsed.data.harness
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), {
+    entry: result.data,
+  })
+}
+
+export async function handleAiCatalogRuntimeOptionsGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogRuntimeOptionsGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.runtimeOptions(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), result.data)
+}
+
+export async function handleAiCatalogAttributionResolve(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogAttributionResolveSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.resolve(config.organizationId, {
+    harnessKey: parsed.data.harnessKey ?? null,
+    modelKey: parsed.data.modelKey ?? null,
+    routeKey: parsed.data.routeKey ?? null,
+  })
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), {
+    attribution: result.data as unknown as Record<string, unknown>,
   })
 }
 
