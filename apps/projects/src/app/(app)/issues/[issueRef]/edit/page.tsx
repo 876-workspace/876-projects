@@ -1,10 +1,10 @@
-import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { PageBreadcrumb } from '@/components/page-breadcrumb'
 import { EditIssueData } from '@/features/projects/components/edit-issue-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 type Props = { params: Promise<{ issueRef: string }> }
 
@@ -19,23 +19,25 @@ export default async function EditIssuePage({ params }: Props) {
   const decodedIssueRef = decodeURIComponent(issueRef)
 
   return (
-    <div className="px-4 pt-5 pb-8 sm:px-6 lg:px-8">
-      <PageBreadcrumb
-        href={`/issues/${encodeURIComponent(decodedIssueRef)}`}
-        label={decodedIssueRef.toUpperCase()}
-        className="mb-4"
+    <div>
+      <ProjectsPageHeader
+        eyebrow={`Issues / ${decodedIssueRef.toUpperCase()}`}
+        title={`Edit ${decodedIssueRef.toUpperCase()}`}
       />
-      <ResourceToolbar title={`Edit ${decodedIssueRef.toUpperCase()}`} />
-      <Suspense
-        fallback={
-          <div
-            className="876-card h-96 max-w-2xl animate-pulse"
-            aria-hidden="true"
-          />
-        }
-      >
-        <EditIssueData issueRef={decodedIssueRef} />
-      </Suspense>
+      <div className="mt-5 max-w-3xl">
+        <Suspense
+          fallback={
+            <div className="space-y-4" aria-label="Loading issue editor">
+              <ProjectsSkeleton className="h-8 w-full" />
+              <ProjectsSkeleton className="h-32 w-full" />
+              <ProjectsSkeleton className="h-8 w-full" />
+              <ProjectsSkeleton className="h-8 w-full" />
+            </div>
+          }
+        >
+          <EditIssueData issueRef={decodedIssueRef} />
+        </Suspense>
+      </div>
     </div>
   )
 }

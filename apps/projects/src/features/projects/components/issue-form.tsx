@@ -13,17 +13,17 @@ import type {
 } from '@876/projects/contracts'
 import { LayoutRenderer } from '@876/projects-ui/layouts/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
-import { AppError, type AppErrorValue } from '@876/ui/app-error'
-import { Button } from '@876/ui/button'
-import { FormRow } from '@876/ui/form-row'
-import { Input } from '@876/ui/input'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
-import { NativeSelect } from '@876/ui/native-select'
-import { Textarea } from '@876/ui/textarea'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   customFieldInputValue,
   descriptorLabel,
@@ -192,7 +192,9 @@ function IssueForm({
     issueFieldValues(issue)
   )
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<AppErrorValue | null>(null)
+  const [error, setError] = useState<{ code: string; message: string } | null>(
+    null
+  )
   const [ruleFields, setRuleFields] = useState<string[]>([])
   const useLayout = layout !== null
 
@@ -516,14 +518,13 @@ function IssueForm({
     return (
       <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
         {error ? (
-          <AppError
+          <ProjectsNotice
             title={editing ? 'Issue not updated' : 'Issue not created'}
-            error={error}
-            variant="banner"
+            description={error.message}
           />
         ) : null}
         {ruleFields.length > 0 ? (
-          <ul aria-label="Fields to complete" className="text-sm">
+          <ul aria-label="Fields to complete" className="text-fg text-[12.5px]">
             {ruleFields.map((fieldKey) => (
               <li key={fieldKey}>
                 {descriptorLabel(layoutDescriptors, fieldKey)}
@@ -531,8 +532,8 @@ function IssueForm({
             ))}
           </ul>
         ) : null}
-        <FormRow label="Project" htmlFor="project">
-          <NativeSelect
+        <ProjectsFormRow label="Project" htmlFor="project">
+          <ProjectsNativeSelect
             id="project"
             value={projectId}
             onChange={(event) => {
@@ -548,10 +549,10 @@ function IssueForm({
                 {project.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
-        <FormRow label="Type" htmlFor="type">
-          <NativeSelect
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Type" htmlFor="type">
+          <ProjectsNativeSelect
             id="type"
             value={typeKey}
             onChange={(event) => setTypeKey(event.target.value)}
@@ -563,10 +564,10 @@ function IssueForm({
                 {type.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
-        <FormRow label="Cycle" htmlFor="cycle">
-          <NativeSelect
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Cycle" htmlFor="cycle">
+          <ProjectsNativeSelect
             id="cycle"
             value={cycleId}
             onChange={(event) => setCycleId(event.target.value)}
@@ -578,10 +579,10 @@ function IssueForm({
                 {cycle.name}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
-        <FormRow label="Parent" htmlFor="parent">
-          <NativeSelect
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Parent" htmlFor="parent">
+          <ProjectsNativeSelect
             id="parent"
             value={parentIssueId}
             onChange={(event) => setParentIssueId(event.target.value)}
@@ -593,18 +594,22 @@ function IssueForm({
                 {candidate.identifier} — {candidate.title}
               </option>
             ))}
-          </NativeSelect>
-        </FormRow>
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
         <LayoutRenderer
           layout={layout}
           fields={layoutDescriptors}
           values={layoutSeed}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
+          <ProjectsButton
+            type="button"
+            variant="secondary"
+            onClick={() => router.back()}
+          >
             Cancel
-          </Button>
-          <Button type="submit" variant="info" disabled={pending}>
+          </ProjectsButton>
+          <ProjectsButton type="submit" disabled={pending}>
             {pending
               ? editing
                 ? 'Saving…'
@@ -612,7 +617,7 @@ function IssueForm({
               : editing
                 ? 'Save changes'
                 : 'Create issue'}
-          </Button>
+          </ProjectsButton>
         </div>
       </form>
     )
@@ -621,22 +626,21 @@ function IssueForm({
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
       {error ? (
-        <AppError
+        <ProjectsNotice
           title={editing ? 'Issue not updated' : 'Issue not created'}
-          error={error}
-          variant="banner"
+          description={error.message}
         />
       ) : null}
-      <FormRow label="Title" htmlFor="title" required>
-        <Input
+      <ProjectsFormRow label="Title" htmlFor="title" required>
+        <ProjectsInput
           id="title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Fix the login redirect"
           autoFocus
         />
-      </FormRow>
-      <FormRow label="Description" htmlFor="description">
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Description" htmlFor="description">
         <MarkdownEditor
           id="description"
           name="description"
@@ -644,9 +648,9 @@ function IssueForm({
           onValueChange={setDescription}
           placeholder="Describe the issue in Markdown…"
         />
-      </FormRow>
-      <FormRow label="Project" htmlFor="project">
-        <NativeSelect
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Project" htmlFor="project">
+        <ProjectsNativeSelect
           id="project"
           value={projectId}
           onChange={(event) => {
@@ -664,10 +668,10 @@ function IssueForm({
               {project.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Type" htmlFor="type">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Type" htmlFor="type">
+        <ProjectsNativeSelect
           id="type"
           value={typeKey}
           onChange={(event) => setTypeKey(event.target.value)}
@@ -679,10 +683,10 @@ function IssueForm({
               {type.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Status" htmlFor="status">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Status" htmlFor="status">
+        <ProjectsNativeSelect
           id="status"
           value={status}
           onChange={(event) => setStatus(event.target.value)}
@@ -694,10 +698,10 @@ function IssueForm({
               {state.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Phase" htmlFor="milestone">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Phase" htmlFor="milestone">
+        <ProjectsNativeSelect
           id="milestone"
           value={milestoneId}
           onChange={(event) => setMilestoneId(event.target.value)}
@@ -710,10 +714,10 @@ function IssueForm({
               {milestone.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Task list" htmlFor="task-list">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Task list" htmlFor="task-list">
+        <ProjectsNativeSelect
           id="task-list"
           value={taskListId}
           onChange={(event) => setTaskListId(event.target.value)}
@@ -726,10 +730,10 @@ function IssueForm({
               {taskList.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Cycle" htmlFor="cycle">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Cycle" htmlFor="cycle">
+        <ProjectsNativeSelect
           id="cycle"
           value={cycleId}
           onChange={(event) => setCycleId(event.target.value)}
@@ -741,10 +745,10 @@ function IssueForm({
               {cycle.name}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Priority" htmlFor="priority">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Priority" htmlFor="priority">
+        <ProjectsNativeSelect
           id="priority"
           value={priority}
           onChange={(event) =>
@@ -757,10 +761,10 @@ function IssueForm({
               {item}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Assignee" htmlFor="assignee">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Assignee" htmlFor="assignee">
+        <ProjectsNativeSelect
           id="assignee"
           value={assigneeUserId}
           onChange={(event) => setAssigneeUserId(event.target.value)}
@@ -772,10 +776,10 @@ function IssueForm({
               {member.label}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Parent" htmlFor="parent">
-        <NativeSelect
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Parent" htmlFor="parent">
+        <ProjectsNativeSelect
           id="parent"
           value={parentIssueId}
           onChange={(event) => setParentIssueId(event.target.value)}
@@ -787,10 +791,10 @@ function IssueForm({
               {candidate.identifier} — {candidate.title}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
-      <FormRow label="Estimate" htmlFor="estimate">
-        <Input
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Estimate" htmlFor="estimate">
+        <ProjectsInput
           id="estimate"
           type="number"
           min={0}
@@ -800,35 +804,38 @@ function IssueForm({
           onChange={(event) => setEstimate(event.target.value)}
           placeholder="Points"
         />
-      </FormRow>
-      <FormRow label="Due date" htmlFor="due-date">
-        <Input
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Due date" htmlFor="due-date">
+        <ProjectsInput
           id="due-date"
           type="date"
           value={dueDate}
           onChange={(event) => setDueDate(event.target.value)}
         />
-      </FormRow>
+      </ProjectsFormRow>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormRow label="Planned start" htmlFor="planned-start">
-          <Input
+        <ProjectsFormRow label="Planned start" htmlFor="planned-start">
+          <ProjectsInput
             id="planned-start"
             type="date"
             value={plannedStart}
             onChange={(event) => setPlannedStart(event.target.value)}
           />
-        </FormRow>
-        <FormRow label="Planned finish" htmlFor="planned-finish">
-          <Input
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Planned finish" htmlFor="planned-finish">
+          <ProjectsInput
             id="planned-finish"
             type="date"
             value={plannedFinish}
             onChange={(event) => setPlannedFinish(event.target.value)}
           />
-        </FormRow>
+        </ProjectsFormRow>
       </div>
-      <FormRow label="Planned duration (minutes)" htmlFor="planned-duration">
-        <Input
+      <ProjectsFormRow
+        label="Planned duration (minutes)"
+        htmlFor="planned-duration"
+      >
+        <ProjectsInput
           id="planned-duration"
           type="number"
           min={0}
@@ -836,12 +843,15 @@ function IssueForm({
           value={plannedDuration}
           onChange={(event) => setPlannedDuration(event.target.value)}
         />
-      </FormRow>
+      </ProjectsFormRow>
       {labels.length > 0 ? (
-        <FormRow label="Labels">
+        <ProjectsFormRow label="Labels">
           <div className="grid gap-2 sm:grid-cols-2">
             {labels.map((label) => (
-              <label key={label.id} className="flex items-center gap-2 text-sm">
+              <label
+                key={label.id}
+                className="text-fg flex items-center gap-2 text-[12.5px]"
+              >
                 <input
                   type="checkbox"
                   checked={labelIds.includes(label.id)}
@@ -862,7 +872,7 @@ function IssueForm({
               </label>
             ))}
           </div>
-        </FormRow>
+        </ProjectsFormRow>
       ) : null}
       {applicableFields.map((field) => (
         <CustomFieldControl
@@ -875,14 +885,14 @@ function IssueForm({
         />
       ))}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="info"
-          disabled={!title.trim() || pending}
+        <ProjectsButton
+          type="button"
+          variant="secondary"
+          onClick={() => router.back()}
         >
+          Cancel
+        </ProjectsButton>
+        <ProjectsButton type="submit" disabled={!title.trim() || pending}>
           {pending
             ? editing
               ? 'Saving…'
@@ -890,7 +900,7 @@ function IssueForm({
             : editing
               ? 'Save changes'
               : 'Create issue'}
-        </Button>
+        </ProjectsButton>
       </div>
     </form>
   )
@@ -909,19 +919,27 @@ function CustomFieldControl({
   const inputId = `custom-field-${field.id}`
   if (field.fieldType === 'boolean')
     return (
-      <FormRow label={field.label} htmlFor={inputId} required={field.required}>
+      <ProjectsFormRow
+        label={field.label}
+        htmlFor={inputId}
+        required={field.required}
+      >
         <input
           id={inputId}
           type="checkbox"
           checked={value === true}
           onChange={(event) => onChange(event.target.checked)}
         />
-      </FormRow>
+      </ProjectsFormRow>
     )
   if (field.fieldType === 'select')
     return (
-      <FormRow label={field.label} htmlFor={inputId} required={field.required}>
-        <NativeSelect
+      <ProjectsFormRow
+        label={field.label}
+        htmlFor={inputId}
+        required={field.required}
+      >
+        <ProjectsNativeSelect
           id={inputId}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
@@ -933,16 +951,19 @@ function CustomFieldControl({
               {option.label}
             </option>
           ))}
-        </NativeSelect>
-      </FormRow>
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
     )
   if (field.fieldType === 'multi-select') {
     const selected = Array.isArray(value) ? value : []
     return (
-      <FormRow label={field.label} required={field.required}>
+      <ProjectsFormRow label={field.label} required={field.required}>
         <div className="space-y-2">
           {options.map((option) => (
-            <label key={option.key} className="flex items-center gap-2 text-sm">
+            <label
+              key={option.key}
+              className="text-fg flex items-center gap-2 text-[12.5px]"
+            >
               <input
                 type="checkbox"
                 checked={selected.includes(option.key)}
@@ -958,7 +979,7 @@ function CustomFieldControl({
             </label>
           ))}
         </div>
-      </FormRow>
+      </ProjectsFormRow>
     )
   }
   const inputType =
@@ -969,19 +990,27 @@ function CustomFieldControl({
         : 'text'
   if (field.fieldType === 'textarea') {
     return (
-      <FormRow label={field.label} htmlFor={inputId} required={field.required}>
-        <Textarea
+      <ProjectsFormRow
+        label={field.label}
+        htmlFor={inputId}
+        required={field.required}
+      >
+        <ProjectsTextarea
           id={inputId}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
           rows={4}
         />
-      </FormRow>
+      </ProjectsFormRow>
     )
   }
   return (
-    <FormRow label={field.label} htmlFor={inputId} required={field.required}>
-      <Input
+    <ProjectsFormRow
+      label={field.label}
+      htmlFor={inputId}
+      required={field.required}
+    >
+      <ProjectsInput
         id={inputId}
         type={inputType}
         step={field.fieldType === 'decimal' ? 'any' : undefined}
@@ -1003,6 +1032,6 @@ function CustomFieldControl({
           else onChange(raw)
         }}
       />
-    </FormRow>
+    </ProjectsFormRow>
   )
 }

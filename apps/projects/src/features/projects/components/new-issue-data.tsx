@@ -1,5 +1,3 @@
-import { AppError } from '@876/ui/app-error'
-
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -9,6 +7,7 @@ import {
 } from '@/lib/work-structure-data'
 
 import { NewIssueForm } from './issue-form'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   const { orgId } = await requireProjectsContext()
@@ -62,10 +61,9 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   return (
     <div className="space-y-4">
       {loadError ? (
-        <AppError
+        <ProjectsNotice
           title="Some issue options could not be loaded"
-          error={loadError}
-          variant="banner"
+          description={loadError.message}
         />
       ) : null}
       <NewIssueForm
