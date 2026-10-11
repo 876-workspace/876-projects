@@ -36,22 +36,25 @@ export async function PortalOverviewData({
     )
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Latest work" className="space-y-2">
-        <h2 className="text-sm font-semibold">Latest work</h2>
+    <div className="flex flex-col gap-6">
+      <section aria-label="Latest work" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Latest work</h2>
         {(issues.data?.data ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No shared work yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No shared work yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(issues.data?.data ?? []).map((issue) => (
-              <li key={issue.id} className="rounded-md border px-4 py-3">
+              <li
+                key={issue.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
                 <Link
                   href={`${portalBase(projectId)}/work/${encodeURIComponent(issue.identifier)}`}
-                  className="text-sm font-medium hover:underline"
+                  className="text-fg text-[12.5px] font-medium hover:underline"
                 >
                   {issue.title}
                 </Link>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-fg-muted text-[11.5px]">
                   {issue.identifier} · {issue.status}
                 </p>
               </li>
@@ -59,21 +62,24 @@ export async function PortalOverviewData({
           </ul>
         )}
       </section>
-      <section aria-label="Phases" className="space-y-2">
-        <h2 className="text-sm font-semibold">Phases</h2>
+      <section aria-label="Phases" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Phases</h2>
         {(milestones.data?.data ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No shared phases yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No shared phases yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(milestones.data?.data ?? []).map((milestone) => (
-              <li key={milestone.id} className="rounded-md border px-4 py-3">
+              <li
+                key={milestone.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
                 <Link
                   href={`${portalBase(projectId)}/phases/${encodeURIComponent(milestone.id)}`}
-                  className="text-sm font-medium hover:underline"
+                  className="text-fg text-[12.5px] font-medium hover:underline"
                 >
                   {milestone.name}
                 </Link>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-fg-muted text-[11.5px]">
                   {milestone.status}
                 </p>
               </li>
@@ -81,16 +87,21 @@ export async function PortalOverviewData({
           </ul>
         )}
       </section>
-      <section aria-label="Recent activity" className="space-y-2">
-        <h2 className="text-sm font-semibold">Recent activity</h2>
+      <section aria-label="Recent activity" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Recent activity</h2>
         {(activity.data?.items ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No activity yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(activity.data?.items ?? []).map((item) => (
-              <li key={item.id} className="rounded-md border px-4 py-3">
-                <p className="text-sm font-medium">{item.subjectId}</p>
-                <p className="text-muted-foreground text-xs">
+              <li
+                key={item.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
+                <p className="text-fg text-[12.5px] font-medium">
+                  {item.subjectId}
+                </p>
+                <p className="text-fg-muted text-[11.5px]">
                   {item.kind} · {item.type}
                 </p>
               </li>
@@ -120,28 +131,29 @@ export async function PortalPhasesData({
     )
   if (result.data.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No shared phases yet
       </p>
     )
   return (
     <ul data-slot="portal-phases" className="flex flex-col gap-2">
       {result.data.data.map((milestone) => (
-        <li key={milestone.id} className="rounded-md border px-4 py-3">
+        <li
+          key={milestone.id}
+          className="border-line rounded-[14px] border px-4 py-3"
+        >
           <Link
             href={`${portalBase(projectId)}/phases/${encodeURIComponent(milestone.id)}`}
-            className="text-sm font-medium hover:underline"
+            className="text-fg text-[12.5px] font-medium hover:underline"
           >
             {milestone.name}
           </Link>
           {milestone.description ? (
-            <p className="text-muted-foreground mt-1 text-sm">
+            <p className="text-fg-muted mt-1 text-[12.5px]">
               {milestone.description}
             </p>
           ) : null}
-          <p className="text-muted-foreground mt-1 text-xs">
-            {milestone.status}
-          </p>
+          <p className="text-fg-muted mt-1 text-[11.5px]">{milestone.status}</p>
         </li>
       ))}
     </ul>
@@ -165,27 +177,32 @@ export async function PortalPhaseDetailData({
   if (milestone.error || !milestone.data)
     return fail('Phase could not be loaded', 'The portal data was unavailable.')
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="876-page-title">{milestone.data.name}</h1>
+        <h1 className="projects-page-title">{milestone.data.name}</h1>
         {milestone.data.description ? (
-          <p className="text-muted-foreground mt-2 text-sm">
+          <p className="text-fg-muted mt-2 text-[12.5px]">
             {milestone.data.description}
           </p>
         ) : null}
-        <p className="text-muted-foreground mt-1 text-xs">
+        <p className="text-fg-muted mt-1 text-[11.5px]">
           {milestone.data.status}
         </p>
       </div>
-      <section aria-label="Phase comments" className="space-y-2">
-        <h2 className="text-sm font-semibold">Comments</h2>
+      <section aria-label="Phase comments" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No comments yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No comments yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(comments.data ?? []).map((comment) => (
-              <li key={comment.id} className="rounded-md border px-4 py-3">
-                <p className="text-sm whitespace-pre-wrap">{comment.body}</p>
+              <li
+                key={comment.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
+                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
+                  {comment.body}
+                </p>
               </li>
             ))}
           </ul>
@@ -214,21 +231,24 @@ export async function PortalWorkData({
     return fail('Work could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No shared work yet
       </p>
     )
   return (
     <ul data-slot="portal-work" className="flex flex-col gap-2">
       {result.data.data.map((issue) => (
-        <li key={issue.id} className="rounded-md border px-4 py-3">
+        <li
+          key={issue.id}
+          className="border-line rounded-[14px] border px-4 py-3"
+        >
           <Link
             href={`${portalBase(projectId)}/work/${encodeURIComponent(issue.identifier)}`}
-            className="text-sm font-medium hover:underline"
+            className="text-fg text-[12.5px] font-medium hover:underline"
           >
             {issue.title}
           </Link>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="text-fg-muted mt-1 text-[11.5px]">
             {issue.identifier} · {issue.status} · {issue.priority}
           </p>
         </li>
@@ -257,27 +277,32 @@ export async function PortalWorkDetailData({
       'The portal data was unavailable.'
     )
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="876-page-title">{issue.data.title}</h1>
-        <p className="text-muted-foreground mt-1 text-xs">
+        <h1 className="projects-page-title">{issue.data.title}</h1>
+        <p className="text-fg-muted mt-1 text-[11.5px]">
           {issue.data.identifier} · {issue.data.status} · {issue.data.priority}
         </p>
         {issue.data.description ? (
-          <p className="mt-2 text-sm whitespace-pre-wrap">
+          <p className="text-fg mt-2 text-[12.5px] whitespace-pre-wrap">
             {issue.data.description}
           </p>
         ) : null}
       </div>
-      <section aria-label="Work comments" className="space-y-2">
-        <h2 className="text-sm font-semibold">Comments</h2>
+      <section aria-label="Work comments" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
-          <p className="text-muted-foreground text-sm">No comments yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No comments yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(comments.data ?? []).map((comment) => (
-              <li key={comment.id} className="rounded-md border px-4 py-3">
-                <p className="text-sm whitespace-pre-wrap">{comment.body}</p>
+              <li
+                key={comment.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
+                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
+                  {comment.body}
+                </p>
               </li>
             ))}
           </ul>
@@ -306,19 +331,22 @@ export async function PortalFilesData({
     return fail('Files could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No shared files yet
       </p>
     )
   return (
     <ul data-slot="portal-files" className="flex flex-col gap-2">
       {result.data.data.map((file) => (
-        <li key={file.id} className="rounded-md border px-4 py-3">
+        <li
+          key={file.id}
+          className="border-line rounded-[14px] border px-4 py-3"
+        >
           <a
             href={file.url}
             target="_blank"
             rel="noreferrer"
-            className="text-sm font-medium hover:underline"
+            className="text-fg text-[12.5px] font-medium hover:underline"
           >
             {file.name ?? file.url}
           </a>
@@ -346,7 +374,7 @@ export async function PortalDiscussionsData({
     )
   if (result.data.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No shared discussions yet
       </p>
     )
@@ -359,15 +387,18 @@ export async function PortalDiscussionsData({
           return 0
         })
         .map((discussion) => (
-          <li key={discussion.id} className="rounded-md border px-4 py-3">
+          <li
+            key={discussion.id}
+            className="border-line rounded-[14px] border px-4 py-3"
+          >
             <Link
               href={`${portalBase(projectId)}/discussions/${encodeURIComponent(discussion.id)}`}
-              className="text-sm font-medium hover:underline"
+              className="text-fg text-[12.5px] font-medium hover:underline"
             >
               {discussion.title}
             </Link>
             {discussion.pinned ? (
-              <span className="text-muted-foreground ml-2 text-xs">Pinned</span>
+              <span className="text-fg-muted ml-2 text-[11.5px]">Pinned</span>
             ) : null}
           </li>
         ))}
@@ -397,20 +428,27 @@ export async function PortalDiscussionDetailData({
     )
   const { discussion, posts } = result.data
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="876-page-title">{discussion.title}</h1>
-        <p className="mt-2 text-sm whitespace-pre-wrap">{discussion.body}</p>
+        <h1 className="projects-page-title">{discussion.title}</h1>
+        <p className="text-fg mt-2 text-[12.5px] whitespace-pre-wrap">
+          {discussion.body}
+        </p>
       </div>
-      <section aria-label="Discussion replies" className="space-y-2">
-        <h2 className="text-sm font-semibold">Replies</h2>
+      <section aria-label="Discussion replies" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Replies</h2>
         {posts.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No replies yet.</p>
+          <p className="text-fg-muted text-[12.5px]">No replies yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {posts.map((post) => (
-              <li key={post.id} className="rounded-md border px-4 py-3">
-                <p className="text-sm whitespace-pre-wrap">{post.body}</p>
+              <li
+                key={post.id}
+                className="border-line rounded-[14px] border px-4 py-3"
+              >
+                <p className="text-fg text-[12.5px] whitespace-pre-wrap">
+                  {post.body}
+                </p>
               </li>
             ))}
           </ul>
@@ -437,26 +475,28 @@ export async function PortalTimeData({
     return fail('Time could not be loaded', 'The portal data was unavailable.')
   if (result.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No time recorded yet
       </p>
     )
   const total = result.data.reduce((sum, row) => sum + row.hours, 0)
   return (
-    <div className="space-y-4">
-      <p className="text-sm">
+    <div className="flex flex-col gap-4">
+      <p className="text-fg text-[12.5px]">
         Total <span className="font-semibold">{total.toFixed(1)} hours</span>
       </p>
       <ul data-slot="portal-time" className="flex flex-col gap-2">
         {result.data.map((row) => (
           <li
             key={row.milestoneId ?? 'unassigned'}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+            className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
           >
-            <span className="text-sm font-medium">
+            <span className="text-fg text-[12.5px] font-medium">
               {row.milestoneName ?? 'Unassigned'}
             </span>
-            <span className="text-sm">{row.hours.toFixed(1)} hours</span>
+            <span className="text-fg text-[12.5px]">
+              {row.hours.toFixed(1)} hours
+            </span>
           </li>
         ))}
       </ul>
@@ -480,7 +520,7 @@ export async function PortalInvoicesData({
     )
   if (result.data.length === 0)
     return (
-      <p className="text-muted-foreground py-12 text-center text-sm">
+      <p className="text-fg-muted py-12 text-center text-[12.5px]">
         No invoices yet
       </p>
     )
@@ -489,10 +529,12 @@ export async function PortalInvoicesData({
       {result.data.map((invoice) => (
         <li
           key={invoice.invoiceId}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3"
+          className="border-line flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
         >
-          <span className="text-sm font-medium">{invoice.invoiceId}</span>
-          <span className="text-muted-foreground text-xs">
+          <span className="text-fg text-[12.5px] font-medium">
+            {invoice.invoiceId}
+          </span>
+          <span className="text-fg-muted text-[11.5px]">
             {invoice.status} · {invoice.billedHours.toFixed(1)} hours ·{' '}
             {invoice.entryCount}{' '}
             {invoice.entryCount === 1 ? 'entry' : 'entries'}

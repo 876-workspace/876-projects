@@ -23,7 +23,7 @@ export default async function ProjectDiscussionsPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <div className="projects-page flex flex-col gap-5">
       <p className="projects-eyebrow">
         <Link href="/projects" className="hover:text-fg">
           Projects

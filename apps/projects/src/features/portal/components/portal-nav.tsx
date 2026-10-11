@@ -21,7 +21,10 @@ export function PortalNav({ projectId }: { projectId: string }) {
   const pathname = usePathname()
   const base = `/portal/${encodeURIComponent(projectId)}`
   return (
-    <nav aria-label="Client portal" className="flex flex-wrap gap-1">
+    <nav
+      aria-label="Client portal"
+      className="projects-no-scrollbar border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b"
+    >
       {SECTIONS.map((section) => {
         const href = `${base}${section.suffix}`
         const active =
@@ -33,7 +36,11 @@ export function PortalNav({ projectId }: { projectId: string }) {
             key={section.key}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`rounded-md px-3 py-1.5 text-sm hover:underline ${active ? 'font-semibold' : ''}`}
+            className={
+              active
+                ? 'focus-visible:outline-info border-fg text-fg -mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-[12.5px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
+                : 'text-fg-muted hover:text-fg focus-visible:outline-info -mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1'
+            }
           >
             {section.label}
           </Link>
