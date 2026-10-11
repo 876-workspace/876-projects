@@ -12,7 +12,9 @@ const SECRET = '876_sk_test_mcp_secret'
 const CORE_URL = 'https://core.example.test'
 
 function fakeCredential(headers: Record<string, string>) {
-  const headersFor = vi.fn(async () => ({ data: headers, error: null }) as const)
+  const headersFor = vi.fn(
+    async () => ({ data: headers, error: null }) as const
+  )
   return {
     credential: { headersFor } as unknown as ServiceCredential,
     headersFor,
@@ -57,11 +59,33 @@ describe('projects-mcp service credential', () => {
     vi.clearAllMocks()
     process.env.API_URL = CORE_URL
     process.env.API_876_SECRET_KEY = SECRET
+    delete process.env.PROJECTS_INTERNAL_KEY
     process.env.TIME_API_URL = 'https://time.example.test'
     resetServiceCredentialForTest(undefined)
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue(jsonResponse(400, { data: null, error: null }))
   })
+
+  function mockProjectsTokenExchange(expectedSecret: string) {
+    fetchMock.mockImplementation(async (input, init) => {
+      expect(String(input)).toBe(`${CORE_URL}/service-tokens`)
+      const headers = new Headers(init?.headers)
+      expect(headers.get('x-876-api-key')).toBe(expectedSecret)
+      return jsonResponse(200, {
+        data: {
+          object: 'service-token',
+          accessToken: 'tok_projects',
+          tokenType: 'Bearer',
+          expiresIn: 300,
+          expiresAt: Math.floor(Date.now() / 1000) + 300,
+          audience: 'projects',
+          scopes: ['projects.platform.manage'],
+          organizationId: null,
+        },
+        error: null,
+      })
+    })
+  }
 
   it('exchanges the secret for a projects token with no legacy header', async () => {
     const now = Math.floor(Date.now() / 1000)
@@ -116,7 +140,8 @@ describe('projects-mcp service credential', () => {
     const { credential } = failingCredential()
     resetServiceCredentialForTest(credential)
 
-    const result = await createProjectsOperatorClient(config).projects.list('org_test_123')
+    const result =
+      await createProjectsOperatorClient(config).projects.list('org_test_123')
 
     expect(result).toEqual({
       data: null,
@@ -141,11 +166,43 @@ describe('projects-mcp service credential', () => {
     expect(headers.get('x-876-api-key')).toBeNull()
   })
 
+  it('prefers the validated secret over host-provided env values', async () => {
+    // A host env block that maps API_876_SECRET_KEY to an internal key must
+    // not override the validated config secret.
+    process.env.API_876_SECRET_KEY = '876_projects_internal_wrong'
+    process.env.PROJECTS_INTERNAL_KEY = '876_projects_internal_wrong'
+    mockProjectsTokenExchange(SECRET)
+
+    const result = await serviceCredential(SECRET).headersFor('projects')
+
+    expect(result).toEqual({
+      data: { 'x-876-service-token': 'tok_projects' },
+      error: null,
+    })
+  })
+
+  it('falls back past an empty API_876_SECRET_KEY to the legacy alias', async () => {
+    // Unexpanded ${VAR} host mappings arrive as empty strings; they must not
+    // shadow the fallback the way `??` would let them.
+    const alias = '876_sk_test_alias_secret'
+    process.env.API_876_SECRET_KEY = ''
+    process.env.PROJECTS_INTERNAL_KEY = alias
+    mockProjectsTokenExchange(alias)
+
+    const result = await serviceCredential().headersFor('projects')
+
+    expect(result).toEqual({
+      data: { 'x-876-service-token': 'tok_projects' },
+      error: null,
+    })
+  })
+
   it('maps a Time credential failure to time/not-configured without a request', async () => {
     const { credential } = failingCredential()
     resetServiceCredentialForTest(credential)
 
-    const result = await getTimeOperatorClient(config)!.entries.list('org_test_123')
+    const result =
+      await getTimeOperatorClient(config)!.entries.list('org_test_123')
 
     expect(result).toEqual({
       data: null,

@@ -86,6 +86,29 @@ describe('config', () => {
     }
   })
 
+  it('a secret without the 876_sk_ platform-key shape fails validation', () => {
+    expect(() =>
+      validateConfig({
+        API_876_SECRET_KEY: '876_projects_internal_not_a_service_key',
+        PROJECTS_ORGANIZATION_ID: 'org_test',
+      })
+    ).toThrow(ConfigError)
+
+    try {
+      validateConfig({
+        PROJECTS_INTERNAL_KEY: '876_projects_internal_not_a_service_key',
+        PROJECTS_ORGANIZATION_ID: 'org_test',
+      })
+      expect.unreachable('legacy alias with a non-service-key value must fail')
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError)
+      if (error instanceof ConfigError) {
+        expect(error.variable).toBe('API_876_SECRET_KEY')
+        expect(error.message).toContain('876_sk_')
+      }
+    }
+  })
+
   it('an absent PROJECTS_DEFAULT_USER_ID is accepted', () => {
     const config = validateConfig({
       PROJECTS_API_URL: 'http://localhost:4030',

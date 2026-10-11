@@ -13,11 +13,20 @@ let credential: ServiceCredential | undefined
  * `API_876_SECRET_KEY` for audience-bound service tokens (Projects, Time)
  * and fails closed with `service-auth/not-configured` when the secret is
  * absent, which each SDK client maps to its own not-configured error.
+ *
+ * Callers pass the validated `Config.secretKey` so the credential uses the
+ * same trimmed value startup validation accepted. The trimmed `||` chain
+ * keeps an empty host-provided variable from shadowing a real fallback the
+ * way `??` would.
  */
-export function serviceCredential(): ServiceCredential {
+export function serviceCredential(
+  validatedSecretKey?: string
+): ServiceCredential {
   credential ??= createServiceCredential({
     secretKey:
-      process.env.API_876_SECRET_KEY ?? process.env.PROJECTS_INTERNAL_KEY,
+      validatedSecretKey?.trim() ||
+      process.env.API_876_SECRET_KEY?.trim() ||
+      process.env.PROJECTS_INTERNAL_KEY?.trim(),
     apiUrl: process.env.API_URL,
   })
   return credential
