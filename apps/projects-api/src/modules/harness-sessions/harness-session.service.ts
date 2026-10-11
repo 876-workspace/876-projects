@@ -24,6 +24,21 @@ function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
+function protectedMetadata(
+  input: Record<string, unknown> | null | undefined,
+  existing: Record<string, unknown> | null = null
+) {
+  if (input === undefined) return existing
+  const metadata = { ...existing, ...input }
+  delete metadata.leaseObservedAt
+  delete metadata.leaseTokenHash
+  if (existing?.leaseObservedAt !== undefined)
+    metadata.leaseObservedAt = existing.leaseObservedAt
+  if (existing?.leaseTokenHash !== undefined)
+    metadata.leaseTokenHash = existing.leaseTokenHash
+  return Object.keys(metadata).length ? metadata : null
+}
+
 // Identity fields: a resume carrying different identity is a different
 // session reusing a sourceRef and must conflict, while harness version and
 // client telemetry may drift across heartbeats and are refreshed on resume.
@@ -99,8 +114,7 @@ export async function createOrResumeSession(
         harnessVersion: body.harnessVersion ?? existing.harnessVersion,
         clientName: body.clientName ?? existing.clientName,
         clientVersion: body.clientVersion ?? existing.clientVersion,
-        metadata:
-          body.metadata !== undefined ? body.metadata : existing.metadata,
+        metadata: protectedMetadata(body.metadata, existing.metadata),
         lastSeenAt: timestamp,
         updatedAt: timestamp,
       })
@@ -141,7 +155,7 @@ export async function createOrResumeSession(
     status: 'active',
     startedAt: nullableToDbUnixSeconds(body.startedAt) ?? timestamp,
     lastSeenAt: timestamp,
-    metadata: body.metadata ?? null,
+    metadata: protectedMetadata(body.metadata),
     createdAt: timestamp,
     updatedAt: timestamp,
   })

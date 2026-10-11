@@ -2,6 +2,22 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { HarnessSessionRow } from './harness-session.serializers.js'
 
+export async function renewPresence(
+  tenantId: string,
+  sessionId: string,
+  tokenHash: string,
+  timestamp: bigint
+) {
+  return prisma.$executeRaw(Prisma.sql`
+    UPDATE projects_harness_sessions
+    SET last_seen_at = ${timestamp},
+      metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{leaseObservedAt}', to_jsonb(${timestamp}::bigint))
+    WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
+      AND metadata->>'leaseTokenHash' = ${tokenHash}
+      AND last_seen_at <= ${timestamp} - 20
+  `)
+}
+
 function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
   if (value === null || value === undefined) return null
   if (
