@@ -13,6 +13,7 @@ import {
   type ReportOutcome,
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
+import { executionConfigurationSchema } from './ai-runtime'
 
 export const EXECUTION_REPORT_KINDS = [
   'orchestration',
@@ -229,6 +230,7 @@ export type ExecutionPresenceState = z.infer<
 >
 export const executionPresenceSchema = z.object({
   state: executionPresenceStateSchema,
+  basis: z.enum(['lease', 'activity', 'none']).optional(),
   lastActivityAt: z.number().nullable(),
   ageSeconds: z.number().int().nonnegative().nullable(),
   expiresAt: z.number().nullable(),
@@ -237,6 +239,20 @@ export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
 
 export const activeExecutionSummarySchema = z.object({
   id: z.string(),
+  parentExecutionId: z.string().nullable().default(null),
+  briefId: z.string().nullable().default(null),
+  finishedAt: z.number().nullable().default(null),
+  harnessVersion: z.string().nullable().default(null),
+  controllerHarnessKey: z.string().nullable().default(null),
+  runtimeConfiguration: executionConfigurationSchema.nullable().default(null),
+  leaseObservedAt: z.number().nullable().default(null),
+  modelName: z.string().nullable().default(null),
+  harnessName: z.string().nullable().default(null),
+  modelIconKey: z.string().nullable().default(null),
+  harnessIconKey: z.string().nullable().default(null),
+  attributionResolution: z
+    .enum(['snapshot', 'catalogue', 'raw', 'unknown'])
+    .default('unknown'),
   role: executionRoleSchema,
   status: executionStatusSchema,
   modelProviderKey: z.string().nullable().default(null),
@@ -301,6 +317,11 @@ export const activeDeliveryWorkSchema = z.object({
       baseRevision: z.string().nullable().default(null),
       outcome: z.string().nullable().default(null),
       completionSummary: z.string().nullable().default(null),
+      completedAt: z.number().nullable().default(null),
+      declaredWait: z
+        .object({ reason: z.string(), expectedUntil: z.number().int() })
+        .nullable()
+        .optional(),
     })
     .nullable(),
   currentStep: z
@@ -320,6 +341,18 @@ export const activeDeliveryWorkSchema = z.object({
     .optional(),
   orchestrator: activeExecutionSummarySchema.nullable(),
   activeExecutions: z.array(activeExecutionSummarySchema),
+  briefs: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        position: z.number().int(),
+        status: z.string(),
+        assignedExecutionId: z.string().nullable(),
+      })
+    )
+    .default([]),
+  recentEvents: z.array(z.object({ id: z.string(), type: z.string(), at: z.number(), summary: z.string(), issueIdentifier: z.string() })).optional(),
   presence: executionPresenceSchema.optional(),
   branch: z.string().nullable(),
   latestActivity: z.object({
@@ -349,6 +382,7 @@ export const activeDeliveryWorkSchema = z.object({
     }),
   verification: z
     .object({
+      activityAt: z.number().nullable().optional(),
       passed: z.number().int().nonnegative(),
       failed: z.number().int().nonnegative(),
       pending: z.number().int().nonnegative(),
@@ -377,6 +411,8 @@ export const activeDeliveryWorkSchema = z.object({
     )
     .default([]),
   blocked: z.boolean(),
+  untrackedActivityAt: z.number().nullable().optional(),
+  meaningfulActivityAt: z.number().nullable().optional(),
 })
 export type ActiveDeliveryWork = z.infer<typeof activeDeliveryWorkSchema>
 export const activeDeliveryWorkListSchema = createListSchema(
@@ -516,6 +552,7 @@ export type CompactImplementationContext = Omit<
 }
 export interface ListActiveDeliveryWorkQuery {
   projectId?: string
+  issue?: string
   assigneeUserId?: string
   milestoneId?: string
   cycleId?: string

@@ -14,6 +14,7 @@ const activePhase = {
   title: 'Realtime V1',
   status: 'active',
   incompleteIssueCount: 4,
+  issueCount: 4,
   hasStartedIssue: true,
   hasNonterminalRun: true,
   hasRecentCompletionActivity: false,
@@ -112,6 +113,9 @@ describe('ActiveDeliveryScope contracts', () => {
 })
 
 describe('resolveActiveDeliveryScope', () => {
+  it('uses an Issue scope for a single-issue Phase', () => {
+    expect(resolveActiveDeliveryScope({ issue, phase: { ...activePhase, issueCount: 1 }, cycle: null, cycleDeliveryFocus: false }).kind).toBe('issue')
+  })
   it('prefers an active Phase over Cycle membership', () => {
     expect(
       resolveActiveDeliveryScope({
