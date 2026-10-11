@@ -6,7 +6,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export type TimeReportTableProps = {
   report: TimeReport
@@ -32,7 +31,7 @@ export function TimeReportTable({ report }: TimeReportTableProps) {
   const sum = totals(report.data)
 
   return (
-    <ProjectsCard padding={false}>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
       <ProjectsTable
         caption="Time by group"
         columns={[
@@ -81,6 +80,6 @@ export function TimeReportTable({ report }: TimeReportTableProps) {
           ))
         )}
       </ProjectsTable>
-    </ProjectsCard>
+    </div>
   )
 }

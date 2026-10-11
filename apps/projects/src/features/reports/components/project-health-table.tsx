@@ -10,7 +10,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export type ProjectHealthTableProps = {
   report: HealthReport
@@ -60,7 +59,7 @@ export function ProjectHealthTable({
   projectHrefBase,
 }: ProjectHealthTableProps) {
   return (
-    <ProjectsCard padding={false}>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
       <ProjectsTable
         caption="Project health"
         columns={[
@@ -110,6 +109,6 @@ export function ProjectHealthTable({
           ))
         )}
       </ProjectsTable>
-    </ProjectsCard>
+    </div>
   )
 }

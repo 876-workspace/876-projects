@@ -9,7 +9,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export type BudgetListProps = {
   budgets: readonly Budget[]
@@ -36,8 +35,7 @@ export function budgetScopeLabel(budget: Budget): string {
 
 function budgetPeriodLabel(budget: Budget): string {
   if (budget.periodStart === null && budget.periodEnd === null) return '—'
-  const from =
-    budget.periodStart === null ? '…' : formatDay(budget.periodStart)
+  const from = budget.periodStart === null ? '…' : formatDay(budget.periodStart)
   const to = budget.periodEnd === null ? '…' : formatDay(budget.periodEnd)
   return `${from} – ${to}`
 }
@@ -50,8 +48,8 @@ export function BudgetList({
   canEdit,
 }: BudgetListProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <ProjectsCard padding={false}>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="border-line min-w-0 overflow-x-auto border-y">
         <ProjectsTable
           caption="Hour budgets"
           columns={[
@@ -60,7 +58,7 @@ export function BudgetList({
             { key: 'alert', header: 'Alert at' },
             { key: 'period', header: 'Period' },
             ...(canEdit
-              ? [{ key: 'actions', header: '', className: 'sr-only' }]
+              ? [{ key: 'actions', header: '', ariaLabel: 'Actions' }]
               : []),
           ]}
         >
@@ -92,7 +90,7 @@ export function BudgetList({
             ))
           )}
         </ProjectsTable>
-      </ProjectsCard>
+      </div>
       {canEdit ? (
         <div>
           <Link

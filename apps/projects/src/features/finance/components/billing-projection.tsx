@@ -1,7 +1,4 @@
-import type {
-  BillingProject,
-  BillingProjectProfitability,
-} from '@876/billing'
+import type { BillingProject, BillingProjectProfitability } from '@876/billing'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
@@ -28,7 +25,10 @@ export function BillingProjection({
 }: BillingProjectionProps) {
   if (!project)
     return (
-      <ProjectsCard>
+      <section
+        aria-label="Billing projection"
+        className="border-line min-w-0 border-b pb-5"
+      >
         <h3 className="text-fg text-[13px] font-medium">Billing projection</h3>
         <p className="text-fg-muted mt-1 text-[12.5px]">
           No Billing project is linked to this Projects project yet. Link one in
@@ -42,7 +42,7 @@ export function BillingProjection({
             Open Books
           </a>
         </div>
-      </ProjectsCard>
+      </section>
     )
 
   return (

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
 import { Markdown } from '@876/ui/markdown'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { loadExecutionDetail } from '../lib/load-execution-detail'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import { ExecutionAttribution } from './execution-attribution'
@@ -121,16 +120,20 @@ export async function ExecutionDetailData({
           description={issue.error.message}
         />
       ) : null}
-      <section aria-label="Execution facts">
-        <FactRail>
-          <dl className="grid gap-x-8 sm:grid-cols-2">
-            {Object.entries(facts).map(([label, value]) => (
-              <FactRow key={label} label={label}>
-                <span className="break-words">{value}</span>
-              </FactRow>
-            ))}
-          </dl>
-        </FactRail>
+      <section aria-label="Execution facts" className="min-w-0">
+        <dl className="grid gap-x-8 sm:grid-cols-2">
+          {Object.entries(facts).map(([label, value]) => (
+            <div
+              key={label}
+              className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
+            >
+              <dt className="text-fg-muted shrink-0 text-[11.5px]">{label}</dt>
+              <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle>Orchestration</SectionTitle>

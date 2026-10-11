@@ -1,7 +1,6 @@
 'use client'
 
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 type Props = {
   projectId: string
@@ -32,7 +31,10 @@ export function InvoiceDraftAction({
   }
 
   return (
-    <ProjectsCard>
+    <section
+      aria-label="Invoice handoff"
+      className="border-line min-w-0 border-b pb-5"
+    >
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-fg text-[13px] font-medium">Invoice handoff</h3>
         <ProjectsButton
@@ -62,6 +64,6 @@ export function InvoiceDraftAction({
           Open in Books
         </a>
       </div>
-    </ProjectsCard>
+    </section>
   )
 }

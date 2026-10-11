@@ -219,7 +219,7 @@ export function ProjectsTimeEntryTable({
               key: column.key,
               header: column.label,
             })),
-            { key: 'actions', header: '', className: 'sr-only' },
+            { key: 'actions', header: '', ariaLabel: 'Actions' },
           ]}
         >
           {entries.length === 0 ? (

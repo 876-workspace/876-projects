@@ -1,6 +1,5 @@
 import type { AgentExecution } from '@876/projects/contracts'
 import type { DeliveryRunSources } from '@/types/delivery-run-detail'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TranscriptSearch } from './transcript-search'
 import { TraceTimeline } from './trace-timeline'
@@ -141,8 +140,8 @@ export function RunTranscriptsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <ProjectsCard>
+    <div className="flex min-w-0 flex-col gap-5">
+      <div>
         <h2 className="text-fg text-[13.5px] font-medium">
           Transcripts &amp; traces
         </h2>
@@ -150,20 +149,26 @@ export function RunTranscriptsPanel({
           Human archive · {capturedTranscripts}/{transcriptRows.length}{' '}
           transcript chunks · {capturedTraces}/{traceRows.length} trace bundles
         </p>
-      </ProjectsCard>
+      </div>
 
       {executions.length ? (
-        <ProjectsCard>
+        <section
+          aria-label="Participants"
+          className="border-line min-w-0 border-b pb-5"
+        >
           <h3 className="text-fg font-medium">Participants</h3>
           <ul className="divide-line mt-2 divide-y">
             {roots.map((execution) =>
               renderParticipant(execution, 0, new Set())
             )}
           </ul>
-        </ProjectsCard>
+        </section>
       ) : null}
 
-      <ProjectsCard>
+      <section
+        aria-label="Transcripts"
+        className="border-line min-w-0 border-b pb-5"
+      >
         <h3 className="text-fg font-medium">Transcripts</h3>
         {transcriptRows.length === 0 ? (
           <p className="text-fg-muted mt-2 text-[12.5px]">
@@ -226,9 +231,9 @@ export function RunTranscriptsPanel({
             })}
           </ul>
         )}
-      </ProjectsCard>
+      </section>
 
-      <ProjectsCard>
+      <section aria-label="Trace bundles" className="min-w-0">
         <h3 className="text-fg font-medium">Trace bundles</h3>
         {traceRows.length === 0 ? (
           <p className="text-fg-muted mt-2 text-[12.5px]">
@@ -281,7 +286,7 @@ export function RunTranscriptsPanel({
             })}
           </ul>
         )}
-      </ProjectsCard>
+      </section>
     </div>
   )
 }

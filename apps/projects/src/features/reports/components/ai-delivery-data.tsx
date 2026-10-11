@@ -7,7 +7,6 @@ import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const linkClass =
@@ -45,7 +44,7 @@ function MetricTable({ totals }: { totals: Record<string, number> }) {
     return <p className="text-fg-muted text-[12.5px]">No activity</p>
 
   return (
-    <ProjectsCard padding={false}>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
       <ProjectsTable
         caption="Totals"
         columns={[
@@ -62,7 +61,7 @@ function MetricTable({ totals }: { totals: Record<string, number> }) {
           </tr>
         ))}
       </ProjectsTable>
-    </ProjectsCard>
+    </div>
   )
 }
 
@@ -196,31 +195,29 @@ export async function AiDeliveryRetriesData({
       ) : retries.data.rows.length === 0 ? (
         <p className="text-fg-muted text-[12.5px]">No retries</p>
       ) : (
-        <ProjectsCard padding={false}>
-          <div className="overflow-x-auto">
-            <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
-              {retries.data.rows.map((row, index) => (
-                <tr
-                  key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
-                >
-                  <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
-                  <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
-                  <td className="text-right tabular-nums">{row.executions}</td>
-                  <td className="text-right tabular-nums">
-                    {row.retryExecutions}
-                  </td>
-                  {[row.quotaExhausted, row.failed, row.killed].map(
-                    (count, cellIndex) => (
-                      <td key={cellIndex} className="text-right tabular-nums">
-                        {count}
-                      </td>
-                    )
-                  )}
-                </tr>
-              ))}
-            </ProjectsTable>
-          </div>
-        </ProjectsCard>
+        <div className="border-line min-w-0 overflow-x-auto border-y">
+          <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
+            {retries.data.rows.map((row, index) => (
+              <tr
+                key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
+              >
+                <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
+                <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
+                <td className="text-right tabular-nums">{row.executions}</td>
+                <td className="text-right tabular-nums">
+                  {row.retryExecutions}
+                </td>
+                {[row.quotaExhausted, row.failed, row.killed].map(
+                  (count, cellIndex) => (
+                    <td key={cellIndex} className="text-right tabular-nums">
+                      {count}
+                    </td>
+                  )
+                )}
+              </tr>
+            ))}
+          </ProjectsTable>
+        </div>
       )}
     </Section>
   )
@@ -345,8 +342,8 @@ function UsageTable({
     return <p className="text-fg-muted text-[12.5px]">No {dimension} usage</p>
 
   return (
-    <ProjectsCard padding={false}>
-      <div className="overflow-x-auto">
+    <div className="min-w-0">
+      <div className="border-line min-w-0 overflow-x-auto border-y">
         <ProjectsTable
           caption={`Usage by ${dimension}`}
           columns={USAGE_COLUMNS}
@@ -402,10 +399,10 @@ function UsageTable({
           })}
         </ProjectsTable>
       </div>
-      <p className="text-fg-muted px-[18px] pb-[18px] text-[11.5px]">
+      <p className="text-fg-muted mt-2 text-[11.5px]">
         Report links show submission history across all dates; execution counts
         use the selected creation period.
       </p>
-    </ProjectsCard>
+    </div>
   )
 }

@@ -7,7 +7,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export type BudgetVarianceTableProps = {
   report: BudgetVarianceReport
@@ -33,7 +32,7 @@ function Money({
 
 export function BudgetVarianceTable({ report }: BudgetVarianceTableProps) {
   return (
-    <ProjectsCard padding={false}>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
       <ProjectsTable
         caption="Budget variance by project"
         columns={[
@@ -92,6 +91,6 @@ export function BudgetVarianceTable({ report }: BudgetVarianceTableProps) {
           })
         )}
       </ProjectsTable>
-    </ProjectsCard>
+    </div>
   )
 }

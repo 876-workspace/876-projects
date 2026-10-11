@@ -112,22 +112,22 @@ export async function MyTimeData({
       ) : null}
       <dl className="border-line grid grid-cols-2 border-y sm:grid-cols-3">
         <div className="py-3 pr-4">
-          <dt className="text-fg-muted text-[11px]">Hours this period</dt>
-          <dd className="text-fg mt-1 text-[18px] font-medium tabular-nums">
+          <dt className="text-fg-muted text-small">Hours this period</dt>
+          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
             {hasDurationData
               ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
               : '—'}
           </dd>
         </div>
         <div className="border-line border-l py-3 pl-4 sm:px-5">
-          <dt className="text-fg-muted text-[11px]">Entries</dt>
-          <dd className="text-fg mt-1 text-[18px] font-medium tabular-nums">
+          <dt className="text-fg-muted text-small">Entries</dt>
+          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
             {periodEntries.length}
           </dd>
         </div>
         <div className="border-line col-span-2 border-t py-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5">
-          <dt className="text-fg-muted text-[11px]">Timesheet</dt>
-          <dd className="text-fg mt-1 text-[13px] font-medium capitalize">
+          <dt className="text-fg-muted text-small">Timesheet</dt>
+          <dd className="text-fg text-body mt-1 font-medium capitalize">
             {periodSheet?.status ?? 'No timesheet'}
           </dd>
         </div>

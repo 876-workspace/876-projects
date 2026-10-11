@@ -16,46 +16,50 @@ function editHref(capacityId: string): string {
 
 export function CapacityTable({ rows }: { rows: CapacityRow[] }) {
   return (
-    <ProjectsTable
-      caption="Capacity"
-      columns={[
-        { key: 'member', header: 'Member' },
-        { key: 'hours', header: 'Hours per week' },
-        { key: 'from', header: 'Effective from' },
-        { key: 'to', header: 'Effective to' },
-        { key: 'actions', header: '' },
-      ]}
-    >
-      {rows.length === 0 ? (
-        <ProjectsTableEmpty colSpan={5} title="No capacity recorded" />
-      ) : (
-        rows.map((row) => (
-          <tr key={row.id}>
-            <td className="text-fg text-[12.5px] font-medium">{row.member}</td>
-            <td className="text-fg text-right text-[12.5px] tabular-nums">
-              {`${formatMinutesAsHours(row.minutesPerWeek)}h`}
-            </td>
-            <td className="text-fg text-[12.5px]">
-              {formatDay(row.effectiveFrom)}
-            </td>
-            <td className="text-fg text-[12.5px]">
-              {row.effectiveTo === null ? (
-                <span className="text-fg-muted">—</span>
-              ) : (
-                formatDay(row.effectiveTo)
-              )}
-            </td>
-            <td className="text-right">
-              <Link
-                className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                href={editHref(row.id)}
-              >
-                Edit
-              </Link>
-            </td>
-          </tr>
-        ))
-      )}
-    </ProjectsTable>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
+      <ProjectsTable
+        caption="Capacity"
+        columns={[
+          { key: 'member', header: 'Member' },
+          { key: 'hours', header: 'Hours per week' },
+          { key: 'from', header: 'Effective from' },
+          { key: 'to', header: 'Effective to' },
+          { key: 'actions', header: '' },
+        ]}
+      >
+        {rows.length === 0 ? (
+          <ProjectsTableEmpty colSpan={5} title="No capacity recorded" />
+        ) : (
+          rows.map((row) => (
+            <tr key={row.id}>
+              <td className="text-fg text-[12.5px] font-medium">
+                {row.member}
+              </td>
+              <td className="text-fg text-right text-[12.5px] tabular-nums">
+                {`${formatMinutesAsHours(row.minutesPerWeek)}h`}
+              </td>
+              <td className="text-fg text-[12.5px]">
+                {formatDay(row.effectiveFrom)}
+              </td>
+              <td className="text-fg text-[12.5px]">
+                {row.effectiveTo === null ? (
+                  <span className="text-fg-muted">—</span>
+                ) : (
+                  formatDay(row.effectiveTo)
+                )}
+              </td>
+              <td className="text-right">
+                <Link
+                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  href={editHref(row.id)}
+                >
+                  Edit
+                </Link>
+              </td>
+            </tr>
+          ))
+        )}
+      </ProjectsTable>
+    </div>
   )
 }

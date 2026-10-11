@@ -1,6 +1,5 @@
 import { nowUnixSeconds } from '@876/core/timestamps'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -15,6 +14,7 @@ import {
 import { MyTimeData } from '@/features/time/components/my-time-data'
 import { TimePeriodNav } from '@/features/time/components/time-period-nav'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'My time' }
@@ -42,18 +42,14 @@ export default async function TimePage({ searchParams }: Props) {
         actions={
           canAccess(access, 'projects.edit') ? (
             <div className="flex items-center gap-2">
-              <Link
+              <ProjectsButton href="/time/approvals" variant="ghost">
+                Approvals
+              </ProjectsButton>
+              <ProjectsButton
                 href={`/time?from=${period.from}&to=${period.to}&entry=new`}
-                className="focus-visible:outline-info bg-primary text-primary-fg inline-flex h-8 items-center rounded-[9px] px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Add entry
-              </Link>
-              <Link
-                href="/time/approvals"
-                className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex h-8 items-center rounded-[9px] px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                Approvals
-              </Link>
+              </ProjectsButton>
             </div>
           ) : undefined
         }

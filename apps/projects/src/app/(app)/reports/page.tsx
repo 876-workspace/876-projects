@@ -13,7 +13,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'Reports' }
@@ -60,9 +59,9 @@ export default async function ReportsPage({ searchParams }: Props) {
           </div>
           <Suspense
             fallback={
-              <ProjectsCard padding={false}>
+              <div className="border-line min-w-0 overflow-x-auto border-y">
                 <ProjectsTableSkeleton rows={5} columns={5} />
-              </ProjectsCard>
+              </div>
             }
           >
             <HealthReportData orgId={orgId} projectHrefBase="/projects" />
@@ -81,9 +80,9 @@ export default async function ReportsPage({ searchParams }: Props) {
           </div>
           <Suspense
             fallback={
-              <ProjectsCard padding={false}>
+              <div className="border-line min-w-0 overflow-x-auto border-y">
                 <ProjectsTableSkeleton rows={4} columns={3} />
-              </ProjectsCard>
+              </div>
             }
           >
             <WorkReportData orgId={orgId} period={period} />

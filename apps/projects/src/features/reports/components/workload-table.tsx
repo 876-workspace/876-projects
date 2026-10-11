@@ -6,7 +6,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 export type WorkloadTableProps = {
   report: WorkloadReport
@@ -14,7 +13,7 @@ export type WorkloadTableProps = {
 
 export function WorkloadTable({ report }: WorkloadTableProps) {
   return (
-    <ProjectsCard padding={false}>
+    <div className="border-line min-w-0 overflow-x-auto border-y">
       <ProjectsTable
         caption="Workload by member"
         columns={[
@@ -74,6 +73,6 @@ export function WorkloadTable({ report }: WorkloadTableProps) {
           })
         )}
       </ProjectsTable>
-    </ProjectsCard>
+    </div>
   )
 }

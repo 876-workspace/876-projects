@@ -1,7 +1,6 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient } from '@/lib/clients/time'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toEntriesByTimesheet } from './time-summary-rows'
@@ -52,9 +51,9 @@ export async function TimesheetApprovalsData({
         />
       ) : null}
       {timesheets.length === 0 ? (
-        <ProjectsCard className="text-fg-muted px-5 py-10 text-center text-[12.5px]">
+        <p className="text-fg-muted px-5 py-10 text-center text-[12.5px]">
           No timesheets are waiting for approval.
-        </ProjectsCard>
+        </p>
       ) : (
         timesheets.map((timesheet) => (
           <TimesheetCard
