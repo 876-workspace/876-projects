@@ -4,9 +4,8 @@
    --projects-* tokens — never shared 876 variables or 876-* classes.
    ───────────────────────────────────────────────────────────────────────── */
 
-/* ── Application frame ───────────────────────────────────────────────
-   No outer canvas or card: the app is full-bleed at every width. Phones
-   render content edge-to-edge; sm+ adds the sticky sidebar beside it. */
+/* ── Application workspace ───────────────────────────────────────────
+   The app fills the viewport; pages add structure inside the workspace. */
 .projects-root {
   min-height: 100dvh;
 }

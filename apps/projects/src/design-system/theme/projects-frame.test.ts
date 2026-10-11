@@ -5,9 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Guards the Projects shell contract (see ./projects.css): the app is
- * full-bleed at every width — no gray outer canvas, no rounded card, no
- * capped frame. The document scrolls naturally; on desktop the sidebar
- * sticks beside it. Page roots must not re-add desktop gutters.
+ * full-bleed with no decorative outer frame. The document scrolls naturally;
+ * on desktop the sidebar sticks beside it. Page roots must not re-add gutters.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
