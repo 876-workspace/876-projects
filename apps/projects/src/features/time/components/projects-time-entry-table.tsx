@@ -14,7 +14,6 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsMenuCheckboxItem,
@@ -212,7 +211,7 @@ export function ProjectsTimeEntryTable({
         </DropdownMenu>
       </div>
 
-      <ProjectsCard padding={false}>
+      <div className="border-line min-w-0 overflow-x-auto border-y">
         <ProjectsTable
           caption="Time entries"
           columns={[
@@ -232,7 +231,7 @@ export function ProjectsTimeEntryTable({
             entries.map((entry) => <tr key={entry.id}>{cells(entry)}</tr>)
           )}
         </ProjectsTable>
-      </ProjectsCard>
+      </div>
     </div>
   )
 }

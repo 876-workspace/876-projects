@@ -158,7 +158,7 @@ describe('MyTimeData', () => {
     })
   })
 
-  it('points at the sidebar timer instead of a page timer card', async () => {
+  it('shows compact period totals without duplicating the sidebar timer', async () => {
     render(
       await MyTimeData({
         orgId: 'org_1',
@@ -168,9 +168,10 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(
-      screen.getByText(/timer lives in the sidebar footer/i)
-    ).toBeInTheDocument()
+    expect(screen.getByText('Hours this period')).toBeInTheDocument()
+    expect(screen.getByText('Entries')).toBeInTheDocument()
+    expect(screen.getByText('Timesheet')).toBeInTheDocument()
+    expect(screen.queryByText(/timer lives in the sidebar footer/i)).toBeNull()
   })
 
   it('labels rows with the project name from the projects service', async () => {
@@ -190,7 +191,11 @@ describe('MyTimeData', () => {
     mocks.listEntries.mockResolvedValue({
       data: {
         data: [
-          entry({ id: 'tte_old', startedAt: PERIOD.from - 86400, workDate: '2023-12-31' }),
+          entry({
+            id: 'tte_old',
+            startedAt: PERIOD.from - 86400,
+            workDate: '2023-12-31',
+          }),
           entry({ id: 'tte_new' }),
         ],
         has_more: false,

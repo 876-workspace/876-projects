@@ -1,7 +1,6 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient, timePeriodToDateRange } from '@/lib/clients/time'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { TimePeriod } from '@/types/time'
 
 import { TimeEntriesPanel } from './time-entries-panel'
@@ -77,6 +76,13 @@ export async function MyTimeData({
   const periodEntries = entriesInPeriod(entries, period)
   const entriesByTimesheet = toEntriesByTimesheet(entries, projectNames)
   const periodSheet = timesheetForPeriod(timesheets, period)
+  const totalMinutes = periodEntries.reduce(
+    (sum, entry) => sum + (entry.durationMinutes ?? 0),
+    0
+  )
+  const hasDurationData = periodEntries.some(
+    (entry) => entry.durationMinutes !== null
+  )
   const editingEntry =
     entryParam && entryParam !== 'new'
       ? (periodEntries.find((entry) => entry.id === entryParam) ?? null)
@@ -86,17 +92,46 @@ export async function MyTimeData({
     workerLabels[id] = label
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       {loadError ? (
-        <ProjectsNotice
-          title="Some time data could not be loaded"
-          description={loadError.message}
-        />
+        <div
+          role="alert"
+          className="border-line flex items-start gap-2 border-y py-2 text-[12px]"
+        >
+          <span
+            aria-hidden="true"
+            className="bg-warn mt-1.5 size-1.5 shrink-0 rounded-full"
+          />
+          <p className="text-fg-muted min-w-0">
+            <span className="text-fg font-medium">
+              Some time data could not be loaded
+            </span>{' '}
+            {loadError.message}
+          </p>
+        </div>
       ) : null}
-      <p className="text-fg-muted text-[12.5px]">
-        The timer lives in the sidebar footer. Time here reads from the shared
-        Time service.
-      </p>
+      <dl className="border-line grid grid-cols-2 border-y sm:grid-cols-3">
+        <div className="py-3 pr-4">
+          <dt className="text-fg-muted text-[11px]">Hours this period</dt>
+          <dd className="text-fg mt-1 text-[18px] font-medium tabular-nums">
+            {hasDurationData
+              ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+              : '—'}
+          </dd>
+        </div>
+        <div className="border-line border-l py-3 pl-4 sm:px-5">
+          <dt className="text-fg-muted text-[11px]">Entries</dt>
+          <dd className="text-fg mt-1 text-[18px] font-medium tabular-nums">
+            {periodEntries.length}
+          </dd>
+        </div>
+        <div className="border-line col-span-2 border-t py-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5">
+          <dt className="text-fg-muted text-[11px]">Timesheet</dt>
+          <dd className="text-fg mt-1 text-[13px] font-medium capitalize">
+            {periodSheet?.status ?? 'No timesheet'}
+          </dd>
+        </div>
+      </dl>
       <section className="flex flex-col gap-3">
         <h2 className="text-fg text-[13.5px] font-medium">
           Entries in this period
@@ -116,7 +151,7 @@ export async function MyTimeData({
           emptyTitle="No time logged in this period."
         />
       </section>
-      <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-fg text-[13.5px] font-medium">Timesheets</h2>
           {canEdit && !periodSheet ? (
