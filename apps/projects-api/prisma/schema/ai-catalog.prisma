@@ -1,67 +1,163 @@
-// AI catalog — database-backed provider/model/harness registry.
+// AI Runtime Catalogue — database-backed provider/model/harness registry.
 //
-// Reference data shared across tenants (no tenantId): the same model exists
-// regardless of who records it. Executions keep their own raw key columns and
-// never FK into this registry, so unknown identifiers stay recordable and this
-// seed can grow without touching execution history. packages/projects
-// delivery-catalog.ts remains the code fallback until every reader migrates.
+// Reference data shared across tenants (no tenantId, except observations):
+// the same model exists regardless of who records it. Executions keep their
+// own raw key columns and never FK into this registry, so unknown identifiers
+// stay recordable and this seed can grow without touching execution history.
+// packages/projects delivery-catalog.ts remains the code fallback until every
+// reader migrates.
+//
+// Layers: MODEL IDENTITY (AiModel + AiOrganization developers) vs HARNESS
+// IDENTITY (AiHarness) vs ROUTE (AiRoute) vs EXPOSED RUNTIME
+// (AiHarnessModel option descriptors) vs EXECUTION CONFIGURATION (snapshot on
+// AgentExecution). Reasoning controls live on AiHarnessModel, never as one
+// global enum on AiModel.
+
+model AiOrganization {
+  id                 String  @id
+  key                String  @unique
+  name               String
+  legalName          String? @map("legal_name")
+  type               String  @default("company")
+  status             String  @default("active")
+  websiteUrl         String? @map("website_url")
+  documentationUrl   String? @map("documentation_url")
+  description        String? @map("description")
+  countryCode        String? @map("country_code")
+  logoKey            String? @map("logo_key")
+  sourceKey          String? @map("source_key")
+  verificationStatus String  @default("unverified") @map("verification_status")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  providers        AiProvider[]
+  harnesses        AiHarness[]
+  modelLinks       AiModelOrganization[]
+  developedModels  AiModel[]             @relation("ModelDeveloper")
+
+  @@map("projects_ai_organizations")
+}
 
 model AiProvider {
-  id        String @id
-  key       String @unique
-  name      String
-  iconKey   String? @map("icon_key")
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
+  id               String  @id
+  key              String  @unique
+  name             String
+  iconKey          String? @map("icon_key")
+  organizationKey  String? @map("organization_key")
+  websiteUrl       String? @map("website_url")
+  documentationUrl String? @map("documentation_url")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
 
-  models   AiModel[]
-  harnesses AiHarness[]
-  routes   AiRoute[]
+  organization AiOrganization? @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
+  models       AiModel[]
+  harnesses    AiHarness[]
+  routes       AiRoute[]
 
+  @@index([organizationKey])
   @@map("projects_ai_providers")
 }
 
 model AiModel {
-  id          String @id
-  key         String @unique
-  name        String
-  providerKey String @map("provider_key")
-  iconKey     String? @map("icon_key")
-  aliases     String[] @map("aliases")
-  createdAt   BigInt @map("created_at")
-  updatedAt   BigInt @map("updated_at")
+  id                 String  @id
+  key                String  @unique
+  name               String
+  providerKey        String  @map("provider_key")
+  iconKey            String? @map("icon_key")
+  aliases            String[] @map("aliases")
+  family             String?
+  upstreamModelId    String? @map("upstream_model_id")
+  canonicalModelId   String? @map("canonical_model_id")
+  developerOrgKey    String? @map("developer_org_key")
+  lifecycle          String  @default("unknown")
+  recordClass        String  @default("canonical") @map("record_class")
+  verificationStatus String  @default("unverified") @map("verification_status")
+  capabilities       Json?
+  contextWindow      Int?    @map("context_window")
+  maxOutputTokens    Int?    @map("max_output_tokens")
+  releasedAt         BigInt? @map("released_at")
+  deprecatedAt       BigInt? @map("deprecated_at")
+  documentationUrl   String? @map("documentation_url")
+  sourceKey          String? @map("source_key")
+  firstSeenAt        BigInt? @map("first_seen_at")
+  lastSeenAt         BigInt? @map("last_seen_at")
+  lastVerifiedAt     BigInt? @map("last_verified_at")
+  metadata           Json?
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
 
-  provider AiProvider @relation(fields: [providerKey], references: [key], onDelete: Cascade)
+  provider         AiProvider       @relation(fields: [providerKey], references: [key], onDelete: Cascade)
+  developerOrg     AiOrganization?  @relation("ModelDeveloper", fields: [developerOrgKey], references: [key], onDelete: SetNull)
+  organizations    AiModelOrganization[]
+  aliasRecords    AiModelAlias[]
+  harnessModels    AiHarnessModel[]
+  observations     AiModelObservation[]
 
   @@index([providerKey])
+  @@index([developerOrgKey])
+  @@index([family])
+  @@index([lifecycle])
   @@map("projects_ai_models")
 }
 
+model AiModelOrganization {
+  id             String  @id
+  modelKey       String  @map("model_key")
+  organizationKey String @map("organization_key")
+  role           String  @default("developer")
+  isPrimary      Boolean @default(false) @map("is_primary")
+  createdAt      BigInt  @map("created_at")
+
+  model        AiModel        @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+  organization AiOrganization @relation(fields: [organizationKey], references: [key], onDelete: Cascade)
+
+  @@unique([modelKey, organizationKey, role])
+  @@map("projects_ai_model_organizations")
+}
+
 model AiHarness {
-  id           String @id
-  key          String @unique
-  name         String
-  iconKey      String? @map("icon_key")
-  providerKey  String? @map("provider_key")
-  capabilities String[] @map("capabilities")
-  createdAt    BigInt @map("created_at")
-  updatedAt    BigInt @map("updated_at")
+  id                 String  @id
+  key                String  @unique
+  name               String
+  iconKey            String? @map("icon_key")
+  providerKey        String? @map("provider_key")
+  capabilities       String[] @map("capabilities")
+  kind               String? @map("kind")
+  status             String  @default("active")
+  organizationKey    String? @map("organization_key")
+  websiteUrl         String? @map("website_url")
+  documentationUrl   String? @map("documentation_url")
+  openSource         Boolean? @map("open_source")
+  repositoryUrl      String? @map("repository_url")
+  discoveryAdapter   String? @map("discovery_adapter")
+  verificationStatus String  @default("unverified") @map("verification_status")
+  sourceKey          String? @map("source_key")
+  firstSeenAt        BigInt? @map("first_seen_at")
+  lastSeenAt         BigInt? @map("last_seen_at")
+  lastVerifiedAt     BigInt? @map("last_verified_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
 
-  provider AiProvider? @relation(fields: [providerKey], references: [key], onDelete: SetNull)
-  routes   AiHarnessRoute[]
+  provider     AiProvider?    @relation(fields: [providerKey], references: [key], onDelete: SetNull)
+  organization AiOrganization? @relation(fields: [organizationKey], references: [key], onDelete: SetNull)
+  routes       AiHarnessRoute[]
+  harnessModels AiHarnessModel[]
 
+  @@index([organizationKey])
   @@map("projects_ai_harnesses")
 }
 
 model AiRoute {
-  id                 String @id
-  key                String @unique
+  id                 String  @id
+  key                String  @unique
   name               String
   gatewayProviderKey String? @map("gateway_provider_key")
-  createdAt          BigInt @map("created_at")
-  updatedAt          BigInt @map("updated_at")
+  kind               String? @map("kind")
+  status             String  @default("active")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
 
-  gatewayProvider AiProvider? @relation(fields: [gatewayProviderKey], references: [key], onDelete: SetNull)
+  gatewayProvider AiProvider?      @relation(fields: [gatewayProviderKey], references: [key], onDelete: SetNull)
   harnesses       AiHarnessRoute[]
 
   @@map("projects_ai_routes")
@@ -75,8 +171,165 @@ model AiHarnessRoute {
   createdAt   BigInt @map("created_at")
 
   harness AiHarness @relation(fields: [harnessKey], references: [key], onDelete: Cascade)
-  route   AiRoute @relation(fields: [routeKey], references: [key], onDelete: Cascade)
+  route   AiRoute   @relation(fields: [routeKey], references: [key], onDelete: Cascade)
 
   @@unique([harnessKey, routeKey])
   @@map("projects_ai_harness_routes")
+}
+
+// One canonical model exposed by one harness (optionally via one route).
+// Uniqueness is harness + route + raw model id: Codex, OpenCode and Cursor
+// may expose different controls for the same model without fake AiModels.
+model AiHarnessModel {
+  id                 String  @id
+  harnessKey         String  @map("harness_key")
+  modelKey           String  @map("model_key")
+  routeKey           String? @map("route_key")
+  rawModelIdentifier String  @map("raw_model_identifier")
+  displayName        String? @map("display_name")
+  status             String  @default("active")
+  optionDescriptors  Json    @default("[]") @map("option_descriptors")
+  sourceKey          String? @map("source_key")
+  firstSeenAt        BigInt? @map("first_seen_at")
+  lastSeenAt         BigInt? @map("last_seen_at")
+  lastVerifiedAt     BigInt? @map("last_verified_at")
+  metadata           Json?
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  harness AiHarness @relation(fields: [harnessKey], references: [key], onDelete: Cascade)
+  model   AiModel   @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+
+  @@unique([harnessKey, routeKey, rawModelIdentifier])
+  @@index([modelKey])
+  @@map("projects_ai_harness_models")
+}
+
+// Durable alias records. Global aliases resolve everywhere; harness-scoped
+// aliases (e.g. Junie "gpt" -> GPT-6.1 Sol) may change without the model
+// changing; tenant aliases cover private deployments without polluting the
+// global catalogue.
+model AiModelAlias {
+  id          String  @id
+  modelKey    String  @map("model_key")
+  alias       String
+  scope       String  @default("global")
+  harnessKey  String? @map("harness_key")
+  routeKey    String? @map("route_key")
+  sourceKey   String? @map("source_key")
+  createdAt   BigInt  @map("created_at")
+  lastSeenAt  BigInt  @map("last_seen_at")
+
+  model AiModel @relation(fields: [modelKey], references: [key], onDelete: Cascade)
+
+  @@unique([scope, harnessKey, routeKey, alias])
+  @@index([modelKey])
+  @@index([alias])
+  @@map("projects_ai_model_aliases")
+}
+
+// The same canonical entity referenced by external sources (provider APIs,
+// aggregators, harness discovery) without duplicating the canonical record.
+model AiCatalogExternalRef {
+  id           String @id
+  entityType   String @map("entity_type")
+  entityKey    String @map("entity_key")
+  sourceKey    String @map("source_key")
+  externalId   String @map("external_id")
+  externalUrl  String? @map("external_url")
+  firstSeenAt  BigInt @map("first_seen_at")
+  lastSeenAt   BigInt @map("last_seen_at")
+
+  @@unique([entityType, sourceKey, externalId])
+  @@index([entityType, entityKey])
+  @@map("projects_ai_catalog_external_refs")
+}
+
+model AiCatalogSource {
+  id                    String  @id
+  key                   String  @unique
+  name                  String
+  type                  String
+  enabled               Boolean @default(true)
+  priority              Int     @default(100)
+  lastSyncAt            BigInt? @map("last_sync_at")
+  lastSuccessfulSyncAt  BigInt? @map("last_successful_sync_at")
+  metadata              Json?
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  syncRuns AiCatalogSyncRun[]
+
+  @@map("projects_ai_catalog_sources")
+}
+
+model AiCatalogSyncRun {
+  id              String  @id
+  sourceKey       String  @map("source_key")
+  startedAt       BigInt  @map("started_at")
+  completedAt     BigInt? @map("completed_at")
+  status          String  @default("running")
+  entitiesSeen    Int     @default(0) @map("entities_seen")
+  entitiesCreated Int     @default(0) @map("entities_created")
+  entitiesUpdated Int     @default(0) @map("entities_updated")
+  aliasesAdded    Int     @default(0) @map("aliases_added")
+  conflicts       Int     @default(0)
+  failures        Int     @default(0)
+  errorSummary    String? @map("error_summary")
+
+  source AiCatalogSource @relation(fields: [sourceKey], references: [key], onDelete: Cascade)
+
+  @@index([sourceKey, startedAt])
+  @@map("projects_ai_catalog_sync_runs")
+}
+
+// Unknown identifiers observed during execution ingestion. Keeps garbage ids
+// out of AiModel while remaining reportable; later syncs reconcile them
+// retroactively without rewriting raw execution identifiers.
+model AiModelObservation {
+  id                   String  @id
+  tenantId             String? @map("tenant_id")
+  rawModelIdentifier   String  @map("raw_model_identifier")
+  normalizedIdentifier String? @map("normalized_identifier")
+  harnessKey           String? @map("harness_key")
+  routeKey             String? @map("route_key")
+  reportedProviderKey  String? @map("reported_provider_key")
+  firstSeenAt          BigInt  @map("first_seen_at")
+  lastSeenAt           BigInt  @map("last_seen_at")
+  occurrenceCount      Int     @default(1) @map("occurrence_count")
+  resolvedModelId      String? @map("resolved_model_id")
+  resolvedModelKey     String? @map("resolved_model_key")
+  resolutionStatus     String  @default("unresolved") @map("resolution_status")
+  metadata             Json?
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  resolvedModel AiModel? @relation(fields: [resolvedModelId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, normalizedIdentifier, harnessKey, routeKey])
+  @@index([resolutionStatus])
+  @@map("projects_ai_model_observations")
+}
+
+// Time-versioned pricing per model + route (+ optional provider/service
+// tier) so historical cost reports stay reproducible after price changes.
+// Never stored on AiModel directly: pricing varies by route and date.
+model AiModelRoutePricing {
+  id                      String  @id
+  modelKey                String  @map("model_key")
+  routeKey                String  @map("route_key")
+  providerKey             String? @map("provider_key")
+  serviceTier             String? @map("service_tier")
+  inputPerMillion         Float?  @map("input_per_million")
+  outputPerMillion        Float?  @map("output_per_million")
+  cachedInputPerMillion   Float?  @map("cached_input_per_million")
+  cacheWritePerMillion    Float?  @map("cache_write_per_million")
+  currency                String  @default("USD")
+  effectiveFrom           BigInt  @map("effective_from")
+  effectiveTo             BigInt? @map("effective_to")
+  sourceKey               String? @map("source_key")
+  createdAt               BigInt  @map("created_at")
+
+  @@index([modelKey, routeKey, effectiveFrom])
+  @@map("projects_ai_model_route_pricing")
 }

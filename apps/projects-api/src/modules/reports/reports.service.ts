@@ -98,16 +98,22 @@ function labelAiUsage(
   rows: AiDeliveryUsageReport['rows'],
   dimension: aiRepository.AiUsageDimension
 ) {
-  const lookup = {
+  const lookup: Partial<
+    Record<
+      aiRepository.AiUsageDimension,
+      (key: string) => { name: string } | null
+    >
+  > = {
     model: findDeliveryModel,
     provider: findDeliveryProvider,
     harness: findDeliveryHarness,
     route: findDeliveryRoute,
-  }[dimension]
+  }
+  const resolve = lookup[dimension]
   return rows.map((row) => ({
     ...row,
     label:
-      lookup(row.key)?.name ?? (row.key === 'unknown' ? 'Unknown' : row.key),
+      resolve?.(row.key)?.name ?? (row.key === 'unknown' ? 'Unknown' : row.key),
   }))
 }
 

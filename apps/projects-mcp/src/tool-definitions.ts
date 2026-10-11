@@ -25,6 +25,12 @@ import {
   handleAgentExecutionReportSubmit,
   handleAgentExecutionReportsList,
   handleAgentExecutionUpdate,
+  handleAiCatalogAttributionResolve,
+  handleAiCatalogHarnessGet,
+  handleAiCatalogHarnessesList,
+  handleAiCatalogModelGet,
+  handleAiCatalogModelsList,
+  handleAiCatalogRuntimeOptionsGet,
   handleHarnessSessionsComplete,
   handleHarnessSessionsCreateOrResume,
   handleHarnessSessionsGet,
@@ -130,6 +136,16 @@ import {
   agentExecutionReportsListOutputSchema,
   agentExecutionReportsListSchema,
   agentExecutionUpdateSchema,
+  aiCatalogAttributionOutputSchema,
+  aiCatalogAttributionResolveSchema,
+  aiCatalogEntriesOutputSchema,
+  aiCatalogEntryOutputSchema,
+  aiCatalogHarnessGetSchema,
+  aiCatalogHarnessesListSchema,
+  aiCatalogModelGetSchema,
+  aiCatalogModelsListSchema,
+  aiCatalogRuntimeOptionsGetSchema,
+  aiCatalogRuntimeOptionsOutputSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
   customRecordGetOutputSchema,
@@ -1588,6 +1604,94 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAgentExecutionReportGet(client, config, args)
+    )
+  )
+
+  // 66d. ai_catalog_models_list
+  server.registerTool(
+    'ai_catalog_models_list',
+    {
+      description:
+        'List AI catalogue models with provider, family, lifecycle, reasoning-support, and text filters. Capability discovery only.',
+      inputSchema: aiCatalogModelsListSchema,
+      outputSchema: aiCatalogEntriesOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogModelsList(client, config, args)
+    )
+  )
+
+  // 66e. ai_catalog_model_get
+  server.registerTool(
+    'ai_catalog_model_get',
+    {
+      description: 'Retrieve a single AI catalogue model by key.',
+      inputSchema: aiCatalogModelGetSchema,
+      outputSchema: aiCatalogEntryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogModelGet(client, config, args)
+    )
+  )
+
+  // 66f. ai_catalog_harnesses_list
+  server.registerTool(
+    'ai_catalog_harnesses_list',
+    {
+      description:
+        'List AI catalogue harnesses with organization, kind, capability, and text filters. Capability discovery only.',
+      inputSchema: aiCatalogHarnessesListSchema,
+      outputSchema: aiCatalogEntriesOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogHarnessesList(client, config, args)
+    )
+  )
+
+  // 66g. ai_catalog_harness_get
+  server.registerTool(
+    'ai_catalog_harness_get',
+    {
+      description: 'Retrieve a single AI catalogue harness by key.',
+      inputSchema: aiCatalogHarnessGetSchema,
+      outputSchema: aiCatalogEntryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogHarnessGet(client, config, args)
+    )
+  )
+
+  // 66h. ai_catalog_runtime_options_get
+  server.registerTool(
+    'ai_catalog_runtime_options_get',
+    {
+      description:
+        'Inspect the runtime controls a harness exposes for a model and route (reasoning levels, variants, service tiers). Capability discovery only, not a recommendation.',
+      inputSchema: aiCatalogRuntimeOptionsGetSchema,
+      outputSchema: aiCatalogRuntimeOptionsOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogRuntimeOptionsGet(client, config, args)
+    )
+  )
+
+  // 66i. ai_catalog_attribution_resolve
+  server.registerTool(
+    'ai_catalog_attribution_resolve',
+    {
+      description:
+        'Resolve harness, model, and route keys to their catalogue records and inferred provider.',
+      inputSchema: aiCatalogAttributionResolveSchema,
+      outputSchema: aiCatalogAttributionOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogAttributionResolve(client, config, args)
     )
   )
 

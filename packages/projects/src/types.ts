@@ -23,12 +23,21 @@ import {
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
 import {
+  aiHarnessKindSchema,
+  aiHarnessStatusSchema,
+  aiLifecycleSchema,
+  catalogRecordClassSchema,
+  executionConfigurationSchema,
+  verificationStatusSchema,
+} from './ai-runtime'
+import {
   completionBlockerSchema,
   type CompletionBlocker,
 } from './delivery-provenance-types'
 
 export * from './delivery-enums'
 export * from './delivery-provenance-types'
+export * from './ai-runtime'
 export { createListSchema } from './list-schema'
 
 export interface ClientError {
@@ -3427,6 +3436,9 @@ export const aiProviderSchema = z.object({
   key: z.string(),
   name: z.string(),
   iconKey: z.string().nullable(),
+  organizationKey: z.string().nullable().optional(),
+  websiteUrl: z.string().nullable().optional(),
+  documentationUrl: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3442,6 +3454,19 @@ export const aiModelSchema = z.object({
   providerKey: z.string(),
   iconKey: z.string().nullable(),
   aliases: z.array(z.string()),
+  family: z.string().nullable().optional(),
+  upstreamModelId: z.string().nullable().optional(),
+  canonicalModelId: z.string().nullable().optional(),
+  lifecycle: aiLifecycleSchema.nullable().optional(),
+  recordClass: catalogRecordClassSchema.nullable().optional(),
+  verificationStatus: verificationStatusSchema.nullable().optional(),
+  capabilities: z.record(z.string(), z.boolean()).nullable().optional(),
+  contextWindow: z.number().int().positive().nullable().optional(),
+  maxOutputTokens: z.number().int().positive().nullable().optional(),
+  releasedAt: z.number().nullable().optional(),
+  deprecatedAt: z.number().nullable().optional(),
+  documentationUrl: z.string().nullable().optional(),
+  sourceKey: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3457,6 +3482,15 @@ export const aiHarnessSchema = z.object({
   iconKey: z.string().nullable(),
   providerKey: z.string().nullable(),
   capabilities: z.array(z.string()),
+  kind: aiHarnessKindSchema.nullable().optional(),
+  status: aiHarnessStatusSchema.nullable().optional(),
+  organizationKey: z.string().nullable().optional(),
+  websiteUrl: z.string().nullable().optional(),
+  documentationUrl: z.string().nullable().optional(),
+  openSource: z.boolean().nullable().optional(),
+  repositoryUrl: z.string().nullable().optional(),
+  discoveryAdapter: z.string().nullable().optional(),
+  verificationStatus: verificationStatusSchema.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3470,6 +3504,14 @@ export const aiRouteSchema = z.object({
   key: z.string(),
   name: z.string(),
   gatewayProviderKey: z.string().nullable(),
+  kind: z
+    .enum(['native', 'gateway', 'subscription', 'local'])
+    .nullable()
+    .optional(),
+  status: z
+    .enum(['active', 'deprecated', 'retired', 'observed', 'unknown'])
+    .nullable()
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -4002,6 +4044,13 @@ export const agentExecutionSchema = z.object({
   rawModelIdentifier: z.string().nullable(),
   reasoningEffort: reasoningEffortSchema.nullable(),
   rawReasoningEffort: z.string().nullable(),
+  reasoningCanonical: z.string().nullable().optional(),
+  canonicalModelKey: z.string().nullable().optional(),
+  modelFamily: z.string().nullable().optional(),
+  modelDeveloperOrgKey: z.string().nullable().optional(),
+  harnessOrgKey: z.string().nullable().optional(),
+  controllerHarnessKey: z.string().nullable().optional(),
+  runtimeConfiguration: executionConfigurationSchema.nullable().optional(),
   status: executionStatusSchema,
   startedAt: z.number().nullable(),
   finishedAt: z.number().nullable(),
@@ -4031,22 +4080,46 @@ export type CreateAgentExecutionInput = {
   harnessSessionId?: string | null
   harnessKey?: string | null
   harnessVersion?: string | null
+  controllerHarnessKey?: string | null
   routeKey?: string | null
   rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: z.infer<typeof reasoningEffortSchema> | null
   rawReasoningEffort?: string | null
+  runtime?: {
+    harnessKey?: string | null
+    harnessVersion?: string | null
+    controllerHarnessKey?: string | null
+    modelKey?: string | null
+    rawModelIdentifier?: string | null
+    routeKey?: string | null
+    rawProfile?: string | null
+    reasoningEffort?: string | null
+    rawReasoningEffort?: string | null
+    options?: { key: string; rawKey?: string | null; value: string }[] | null
+  } | null
+  usage?: {
+    inputTokens?: number | null
+    cachedInputTokens?: number | null
+    outputTokens?: number | null
+    reasoningTokens?: number | null
+    durationMs?: number | null
+    reportedCost?: number | null
+    reportedCurrency?: string | null
+  } | null
   startedAt?: number | null
 }
 export type UpdateAgentExecutionInput = {
   status?: z.infer<typeof executionStatusSchema>
   harnessSessionId?: string | null
   harnessVersion?: string | null
+  controllerHarnessKey?: string | null
   routeKey?: string | null
   rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
+  runtime?: CreateAgentExecutionInput['runtime']
   startedAt?: number | null
   finishedAt?: number | null
   exitCode?: number | null

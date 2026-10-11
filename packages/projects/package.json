@@ -59,6 +59,18 @@
       "types": "./src/delivery-catalog.ts",
       "default": "./src/delivery-catalog.ts"
     },
+    "./ai-runtime": {
+      "types": "./src/ai-runtime.ts",
+      "default": "./src/ai-runtime.ts"
+    },
+    "./ai-execution-runtime": {
+      "types": "./src/ai-execution-runtime.ts",
+      "default": "./src/ai-execution-runtime.ts"
+    },
+    "./ai-catalog/seed": {
+      "types": "./src/ai-catalog/seed/index.ts",
+      "default": "./src/ai-catalog/seed/index.ts"
+    },
     "./formal-issue": {
       "types": "./src/formal-issue.ts",
       "default": "./src/formal-issue.ts"

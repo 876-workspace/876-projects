@@ -86,6 +86,7 @@ model Tenant {
   implementationDecisions       ImplementationDecision[]
   agentExecutions               AgentExecution[]
   agentExecutionReports         AgentExecutionReport[]
+  agentExecutionUsages          AgentExecutionUsage[]
   deliveryEvents                DeliveryEvent[]
   verificationChecks            VerificationCheck[]
   acceptanceCriteria            IssueAcceptanceCriterion[]

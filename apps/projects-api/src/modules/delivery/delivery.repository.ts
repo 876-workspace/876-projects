@@ -718,6 +718,13 @@ export async function createExecution(params: {
   rawModelIdentifier: string | null
   reasoningEffort: string | null
   rawReasoningEffort: string | null
+  reasoningCanonical?: string | null
+  canonicalModelKey?: string | null
+  modelFamily?: string | null
+  modelDeveloperOrgKey?: string | null
+  harnessOrgKey?: string | null
+  controllerHarnessKey?: string | null
+  runtimeConfiguration?: Prisma.InputJsonValue
   status: string
   startedAt: bigint | null
   createdAt: bigint
@@ -767,10 +774,17 @@ export type ExecutionUpdate = {
   status?: string
   harnessSessionId?: string | null
   harnessVersion?: string | null
+  controllerHarnessKey?: string | null
   routeKey?: string | null
   rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
+  reasoningCanonical?: string | null
+  canonicalModelKey?: string | null
+  modelFamily?: string | null
+  modelDeveloperOrgKey?: string | null
+  harnessOrgKey?: string | null
+  runtimeConfiguration?: Prisma.InputJsonValue
   startedAt?: bigint | null
   finishedAt?: bigint | null
   exitCode?: number | null
@@ -779,6 +793,45 @@ export type ExecutionUpdate = {
   reportSummary?: string | null
   reportOutcome?: string | null
   updatedAt: bigint
+}
+
+export async function upsertExecutionUsage(params: {
+  id: string
+  tenantId: string
+  executionId: string
+  inputTokens?: number | null
+  cachedInputTokens?: number | null
+  outputTokens?: number | null
+  reasoningTokens?: number | null
+  durationMs?: number | null
+  reportedCost?: number | null
+  reportedCurrency?: string | null
+  createdAt: bigint
+  updatedAt: bigint
+}): Promise<void> {
+  const { id, createdAt, ...update } = params
+  await prisma.agentExecutionUsage.upsert({
+    where: { executionId: params.executionId },
+    create: {
+      id,
+      tenantId: params.tenantId,
+      executionId: params.executionId,
+      inputTokens: params.inputTokens ?? null,
+      cachedInputTokens: params.cachedInputTokens ?? null,
+      outputTokens: params.outputTokens ?? null,
+      reasoningTokens: params.reasoningTokens ?? null,
+      durationMs: params.durationMs ?? null,
+      reportedCost: params.reportedCost ?? null,
+      reportedCurrency: params.reportedCurrency ?? null,
+      createdAt,
+      updatedAt: params.updatedAt,
+    },
+    update: {
+      ...update,
+      executionId: params.executionId,
+      updatedAt: params.updatedAt,
+    },
+  })
 }
 
 export async function updateExecutionIfStatus(

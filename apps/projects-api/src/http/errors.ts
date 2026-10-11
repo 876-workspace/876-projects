@@ -185,6 +185,14 @@ export const PROJECTS_ERRORS = {
     message: 'This route is not available for this harness.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/ai-catalog-seed-invalid': {
+    message: 'The AI catalogue bootstrap dataset failed validation.',
+    httpStatus: 500 as HttpStatusCode,
+  },
+  'projects/ai-catalog-entry-not-found': {
+    message: 'The requested AI catalogue entry could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/verification-check-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,

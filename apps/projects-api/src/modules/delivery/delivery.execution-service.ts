@@ -42,6 +42,10 @@ import {
   type SerializedVerificationCheck,
 } from './delivery.serializers.js'
 import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reconciliation-service.js'
+import {
+  attributeExecutionRuntime,
+  isKnownHarnessRoute,
+} from '../ai-catalog/index.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -109,7 +113,7 @@ async function resolveScopedStep(
   return null
 }
 
-function invalidExecutionRoute(
+async function invalidExecutionRoute(
   harnessKey: string | null,
   routeKey: string | null
 ) {
@@ -117,6 +121,9 @@ function invalidExecutionRoute(
   if (!findDeliveryHarness(harnessKey) || !findDeliveryRoute(routeKey))
     return null
   if (isDeliveryRouteForHarness(harnessKey, routeKey)) return null
+  // The registry may know mappings the frozen compiled catalogue lacks
+  // (e.g. opencode + openrouter). Unknown identities always pass.
+  if (await isKnownHarnessRoute(harnessKey, routeKey)) return null
   return getError('projects/invalid-execution-route')
 }
 
@@ -177,7 +184,11 @@ export async function createExecution(
   if (parentError) return { data: null, error: parentError }
   if (run.data.executionPattern === 'direct' && body.parentExecutionId) {
     log.warn(
-      { runId: run.data.id, executionId, parentExecutionId: body.parentExecutionId },
+      {
+        runId: run.data.id,
+        executionId,
+        parentExecutionId: body.parentExecutionId,
+      },
       'direct execution pattern has a child execution topology'
     )
   }
@@ -187,7 +198,7 @@ export async function createExecution(
     run.data.projectId
   )
   if (sessionError) return { data: null, error: sessionError }
-  const routeError = invalidExecutionRoute(
+  const routeError = await invalidExecutionRoute(
     body.harnessKey ?? null,
     body.routeKey ?? null
   )
@@ -216,6 +227,28 @@ export async function createExecution(
     occurredAt: timestamp,
   }
   let row: Awaited<ReturnType<typeof repository.createExecution>>
+  const modelProviderKey = body.modelKey
+    ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
+    : null
+  const gatewayProviderKey = body.routeKey
+    ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
+    : null
+  // Catalogue attribution never blocks creation: unknown models, harnesses,
+  // and options resolve to null + observations, never errors.
+  const attribution = await attributeExecutionRuntime(tenantId, {
+    harnessKey: body.harnessKey ?? null,
+    harnessVersion: body.harnessVersion ?? null,
+    controllerHarnessKey: body.controllerHarnessKey ?? null,
+    routeKey: body.routeKey ?? null,
+    rawProfile: body.rawProfile ?? null,
+    modelKey: body.modelKey ?? null,
+    rawModelIdentifier: body.rawModelIdentifier ?? null,
+    reasoningEffort: body.reasoningEffort ?? null,
+    rawReasoningEffort: body.rawReasoningEffort ?? null,
+    modelProviderKey,
+    gatewayProviderKey,
+    runtime: body.runtime ?? null,
+  })
   try {
     row = await repository.createExecution({
       id: executionId,
@@ -228,20 +261,23 @@ export async function createExecution(
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
       role: body.role,
-      harnessKey: body.harnessKey ?? null,
-      harnessVersion: body.harnessVersion ?? null,
-      routeKey: body.routeKey ?? null,
-      rawProfile: body.rawProfile ?? null,
-      modelKey: body.modelKey ?? null,
-      modelProviderKey: body.modelKey
-        ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
-        : null,
-      gatewayProviderKey: body.routeKey
-        ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
-        : null,
-      rawModelIdentifier: body.rawModelIdentifier ?? null,
-      reasoningEffort: body.reasoningEffort ?? null,
-      rawReasoningEffort: body.rawReasoningEffort ?? null,
+      harnessKey: attribution.harnessKey,
+      harnessVersion: attribution.harnessVersion,
+      controllerHarnessKey: attribution.controllerHarnessKey,
+      routeKey: attribution.routeKey,
+      rawProfile: attribution.rawProfile,
+      modelKey: attribution.modelKey,
+      modelProviderKey,
+      gatewayProviderKey,
+      rawModelIdentifier: attribution.rawModelIdentifier,
+      reasoningEffort: attribution.reasoningEffort,
+      rawReasoningEffort: attribution.rawReasoningEffort,
+      reasoningCanonical: attribution.reasoningCanonical,
+      canonicalModelKey: attribution.canonicalModelKey,
+      modelFamily: attribution.modelFamily,
+      modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
+      harnessOrgKey: attribution.harnessOrgKey,
+      runtimeConfiguration: attribution.runtimeConfiguration,
       status: 'queued',
       startedAt: nullableToDbUnixSeconds(body.startedAt),
       createdAt: timestamp,
@@ -263,6 +299,29 @@ export async function createExecution(
     return { data: serializeAgentExecution(raced), error: null }
   }
   if (!row) return { data: null, error: getError('projects/run-immutable') }
+  if (body.usage) {
+    try {
+      await repository.upsertExecutionUsage({
+        id: generateId('agentExecutionUsage'),
+        tenantId,
+        executionId: row.id,
+        inputTokens: body.usage.inputTokens ?? null,
+        cachedInputTokens: body.usage.cachedInputTokens ?? null,
+        outputTokens: body.usage.outputTokens ?? null,
+        reasoningTokens: body.usage.reasoningTokens ?? null,
+        durationMs: body.usage.durationMs ?? null,
+        reportedCost: body.usage.reportedCost ?? null,
+        reportedCurrency: body.usage.reportedCurrency ?? null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+    } catch (error) {
+      log.warn(
+        { err: error, executionId: row.id },
+        'execution usage write failed'
+      )
+    }
+  }
   await reconcileExecutionArtifacts(tenantId, row)
   return { data: serializeAgentExecution(row), error: null }
 }
@@ -279,6 +338,7 @@ function sameExecutionIntent(
     'harnessSessionId',
     'harnessKey',
     'harnessVersion',
+    'controllerHarnessKey',
     'routeKey',
     'rawProfile',
     'modelKey',
@@ -289,7 +349,9 @@ function sameExecutionIntent(
   return (
     execution.runId === runId &&
     execution.role === body.role &&
-    fields.every((field) => execution[field] === (body[field] ?? null))
+    fields.every(
+      (field) => (execution[field] ?? null) === (body[field] ?? null)
+    )
   )
 }
 
@@ -345,7 +407,10 @@ export async function updateExecution(
     run.data.executionPattern === 'orchestrated' &&
     existing.role !== 'orchestrator'
   ) {
-    const executions = await repository.listExecutionsByRun(tenantId, run.data.id)
+    const executions = await repository.listExecutionsByRun(
+      tenantId,
+      run.data.id
+    )
     if (
       !executions.some(
         (execution) =>
@@ -361,7 +426,7 @@ export async function updateExecution(
   }
   const effectiveRouteKey =
     body.routeKey !== undefined ? body.routeKey : existing.routeKey
-  const routeError = invalidExecutionRoute(
+  const routeError = await invalidExecutionRoute(
     existing.harnessKey,
     effectiveRouteKey
   )
@@ -375,6 +440,46 @@ export async function updateExecution(
     if (sessionError) return { data: null, error: sessionError }
   }
   const timestamp = now()
+  // Re-attribute when the harness refines identity mid-run. Catalogue gaps
+  // resolve to null + observations, never errors.
+  let reattribution: Awaited<
+    ReturnType<typeof attributeExecutionRuntime>
+  > | null = null
+  if (
+    body.controllerHarnessKey !== undefined ||
+    body.rawModelIdentifier !== undefined ||
+    body.rawReasoningEffort !== undefined ||
+    body.runtime !== undefined
+  ) {
+    reattribution = await attributeExecutionRuntime(tenantId, {
+      harnessKey: existing.harnessKey,
+      harnessVersion:
+        body.harnessVersion !== undefined
+          ? body.harnessVersion
+          : existing.harnessVersion,
+      controllerHarnessKey:
+        body.controllerHarnessKey !== undefined
+          ? body.controllerHarnessKey
+          : ((existing as { controllerHarnessKey?: string | null })
+              .controllerHarnessKey ?? null),
+      routeKey: effectiveRouteKey,
+      rawProfile:
+        body.rawProfile !== undefined ? body.rawProfile : existing.rawProfile,
+      modelKey: existing.modelKey,
+      rawModelIdentifier:
+        body.rawModelIdentifier !== undefined
+          ? body.rawModelIdentifier
+          : existing.rawModelIdentifier,
+      reasoningEffort: existing.reasoningEffort,
+      rawReasoningEffort:
+        body.rawReasoningEffort !== undefined
+          ? body.rawReasoningEffort
+          : existing.rawReasoningEffort,
+      modelProviderKey: existing.modelProviderKey,
+      gatewayProviderKey: existing.gatewayProviderKey,
+      runtime: body.runtime ?? null,
+    })
+  }
   const row = await repository.updateExecutionIfStatus(
     tenantId,
     existing.id,
@@ -387,6 +492,9 @@ export async function updateExecution(
       ...(body.harnessVersion !== undefined
         ? { harnessVersion: body.harnessVersion }
         : {}),
+      ...(body.controllerHarnessKey !== undefined
+        ? { controllerHarnessKey: body.controllerHarnessKey }
+        : {}),
       ...(body.routeKey !== undefined ? { routeKey: body.routeKey } : {}),
       ...(body.rawProfile !== undefined ? { rawProfile: body.rawProfile } : {}),
       ...(body.rawModelIdentifier !== undefined
@@ -394,6 +502,16 @@ export async function updateExecution(
         : {}),
       ...(body.rawReasoningEffort !== undefined
         ? { rawReasoningEffort: body.rawReasoningEffort }
+        : {}),
+      ...(reattribution
+        ? {
+            reasoningCanonical: reattribution.reasoningCanonical,
+            canonicalModelKey: reattribution.canonicalModelKey,
+            modelFamily: reattribution.modelFamily,
+            modelDeveloperOrgKey: reattribution.modelDeveloperOrgKey,
+            harnessOrgKey: reattribution.harnessOrgKey,
+            runtimeConfiguration: reattribution.runtimeConfiguration,
+          }
         : {}),
       ...executionLifecycleTimestamps(
         existing,
@@ -419,6 +537,29 @@ export async function updateExecution(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  if (body.usage) {
+    try {
+      await repository.upsertExecutionUsage({
+        id: generateId('agentExecutionUsage'),
+        tenantId,
+        executionId: row.id,
+        inputTokens: body.usage.inputTokens ?? null,
+        cachedInputTokens: body.usage.cachedInputTokens ?? null,
+        outputTokens: body.usage.outputTokens ?? null,
+        reasoningTokens: body.usage.reasoningTokens ?? null,
+        durationMs: body.usage.durationMs ?? null,
+        reportedCost: body.usage.reportedCost ?? null,
+        reportedCurrency: body.usage.reportedCurrency ?? null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+    } catch (error) {
+      log.warn(
+        { err: error, executionId: row.id },
+        'execution usage write failed'
+      )
+    }
+  }
   return { data: serializeAgentExecution(row), error: null }
 }
 

@@ -30,6 +30,9 @@ import {
   handleAgentExecutionReportSubmit,
   handleAgentExecutionReportsList,
   handleAgentExecutionUpdate,
+  handleAiCatalogHarnessGet,
+  handleAiCatalogModelsList,
+  handleAiCatalogRuntimeOptionsGet,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
   handleDevelopmentContextCompact,
@@ -895,5 +898,137 @@ describe('issue_development_link', () => {
       repositoryId: 'repo_1',
     })
     expect(textOf(result)).toBe('pull-request: #727')
+  })
+})
+
+describe('ai catalogue tools', () => {
+  const { client } = createClient()
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('ai_catalog_models_list maps reasoning filter to supportsReasoning', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.catalog, 'models')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: 0,
+          url: '/ai-catalog/models',
+        },
+        error: null,
+      })
+    await handleAiCatalogModelsList(client, config, {
+      provider: 'openai',
+      reasoning: 'true',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      provider: 'openai',
+      supportsReasoning: true,
+    })
+  })
+
+  it('ai_catalog_runtime_options_get renders harness bindings', async () => {
+    vi.spyOn(client.delivery.catalog, 'harnessModels').mockResolvedValueOnce({
+      data: {
+        object: 'list',
+        data: [
+          {
+            object: 'projects.ai-harness-model',
+            id: 'aihm_1',
+            harnessKey: 'codex-cli',
+            modelKey: 'gpt-6-astra',
+            routeKey: 'native',
+            rawModelIdentifier: 'gpt-6-astra',
+            displayName: null,
+            status: 'active',
+            optionDescriptors: [
+              {
+                semanticKey: 'reasoning.effort',
+                rawKey: 'reasoning_effort',
+                type: 'select',
+                options: ['low', 'medium', 'high', 'xhigh', 'max'],
+              },
+            ],
+            sourceKey: 'openai',
+            firstSeenAt: null,
+            lastSeenAt: null,
+            lastVerifiedAt: null,
+            createdAt: 1788400000,
+            updatedAt: 1788400000,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/ai-catalog/harness-models',
+      },
+      error: null,
+    })
+    const result = await handleAiCatalogRuntimeOptionsGet(client, config, {
+      harness: 'codex-cli',
+      model: 'gpt-6-astra',
+    })
+    expect(textOf(result)).toContain('reasoning.effort')
+    expect(textOf(result)).toContain('low/medium/high/xhigh/max')
+  })
+
+  it('ai_catalog_harness_get retrieves the harness', async () => {
+    vi.spyOn(client.delivery.catalog, 'harness').mockResolvedValueOnce({
+      data: {
+        object: 'projects.ai-harness',
+        id: 'aihar_1',
+        key: 'codex-cli',
+        name: 'Codex CLI',
+        iconKey: null,
+        providerKey: null,
+        capabilities: [],
+        createdAt: 1788400000,
+        updatedAt: 1788400000,
+      },
+      error: null,
+    })
+    const result = await handleAiCatalogHarnessGet(client, config, {
+      harness: 'codex-cli',
+    })
+    expect(textOf(result)).toContain('codex-cli')
+  })
+
+  it('agent_execution_create passes runtime and controller through', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.executions, 'create')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.agent-execution',
+          id: 'agex_1',
+          tenantId: 'tnt_123',
+          runId: 'imprun_1',
+          role: 'implementer',
+          harnessKey: 'codex-cli',
+          controllerHarnessKey: 't3-code',
+        } as AgentExecution,
+        error: null,
+      })
+    await handleAgentExecutionCreate(client, config, {
+      run: 'imprun_1',
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      controllerHarnessKey: 't3-code',
+      runtime: {
+        controllerHarnessKey: 't3-code',
+        options: [{ key: 'reasoning.effort', value: 'high' }],
+      },
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      controllerHarnessKey: 't3-code',
+      runtime: {
+        controllerHarnessKey: 't3-code',
+        options: [{ key: 'reasoning.effort', value: 'high' }],
+      },
+    })
   })
 })

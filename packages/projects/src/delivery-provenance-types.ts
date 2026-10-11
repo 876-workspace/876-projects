@@ -562,7 +562,16 @@ export const aiDeliveryUsageRowSchema = z.object({
 export type AiDeliveryUsageRow = z.infer<typeof aiDeliveryUsageRowSchema>
 export const aiDeliveryUsageReportSchema = z.object({
   object: z.literal('projects.ai-delivery-usage-report'),
-  dimension: z.enum(['model', 'provider', 'harness', 'route']),
+  dimension: z.enum([
+    'model',
+    'canonical-model',
+    'developer',
+    'provider',
+    'harness',
+    'controller',
+    'route',
+    'reasoning',
+  ]),
   from: z.number(),
   to: z.number(),
   rows: z.array(aiDeliveryUsageRowSchema),

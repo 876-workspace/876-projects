@@ -192,6 +192,13 @@ export type AgentExecutionRow = {
   rawModelIdentifier: string | null
   reasoningEffort: string | null
   rawReasoningEffort: string | null
+  reasoningCanonical?: string | null
+  canonicalModelKey?: string | null
+  modelFamily?: string | null
+  modelDeveloperOrgKey?: string | null
+  harnessOrgKey?: string | null
+  controllerHarnessKey?: string | null
+  runtimeConfiguration?: unknown
   status: string
   startedAt: NullableDbTime
   finishedAt: NullableDbTime
