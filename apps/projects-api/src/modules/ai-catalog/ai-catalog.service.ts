@@ -32,12 +32,19 @@ import type {
 import {
   serializeAiAttribution,
   serializeAiHarness,
+  serializeAiHarnessModel,
   serializeAiHarnessRoute,
   serializeAiModel,
+  serializeAiModelObservation,
+  serializeAiOrganization,
   serializeAiProvider,
   serializeAiRoute,
 } from './ai-catalog.serializers.js'
-import type { ResolveAttributionBody } from './ai-catalog.schemas.js'
+import type {
+  CatalogListQuery,
+  ResolveAttributionBody,
+} from './ai-catalog.schemas.js'
+import { getError } from '../../http/errors.js'
 
 // Database-first with code-catalog projection: the DB registry is the source
 // of truth once seeded, while the compiled catalog keeps resolving historical
@@ -259,6 +266,223 @@ export async function resolveAttribution(
       route,
       harnessRoute,
     }),
+    error: null,
+  }
+}
+
+function toRepositoryFilters(query: CatalogListQuery) {
+  return {
+    q: query.q,
+    providerKey: query.provider,
+    organizationKey: query.organization,
+    family: query.family,
+    lifecycle: query.lifecycle,
+    status: query.status,
+    kind: query.kind,
+    capability: query.capability,
+    harnessKey: query.harness,
+    routeKey: query.route,
+    modelKey: query.model,
+    supportsReasoning:
+      query.supportsReasoning === undefined
+        ? undefined
+        : query.supportsReasoning === 'true',
+    limit: query.limit,
+  }
+}
+
+async function requireTenant(organizationId: string) {
+  return resolveEnabledTenant(organizationId)
+}
+
+// Filtered catalogue reads. Bounded (default 100, max 200) and
+// database-first; the compiled fallback only covers unfiltered legacy list
+// reads, never filtered queries.
+
+export async function listOrganizations(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listOrganizationsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: rows.map((row) =>
+      serializeAiOrganization(
+        row as unknown as Parameters<typeof serializeAiOrganization>[0]
+      )
+    ),
+    error: null,
+  }
+}
+
+export async function listHarnessModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listHarnessModelsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: rows.map((row) =>
+      serializeAiHarnessModel(
+        row as unknown as Parameters<typeof serializeAiHarnessModel>[0]
+      )
+    ),
+    error: null,
+  }
+}
+
+export async function listObservations(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listObservationsFiltered(
+    toRepositoryFilters(query)
+  )
+  return {
+    data: rows.map((row) =>
+      serializeAiModelObservation(
+        row as unknown as Parameters<typeof serializeAiModelObservation>[0]
+      )
+    ),
+    error: null,
+  }
+}
+
+export async function queryModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listModelsFiltered(toRepositoryFilters(query))
+  return { data: rows.map(serializeAiModel), error: null }
+}
+
+export async function queryHarnesses(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listHarnessesFiltered(
+    toRepositoryFilters(query)
+  )
+  return { data: rows.map(serializeAiHarness), error: null }
+}
+
+export async function queryProviders(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listProvidersFiltered(
+    toRepositoryFilters(query)
+  )
+  return { data: rows.map(serializeAiProvider), error: null }
+}
+
+export async function queryRoutes(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const rows = await repository.listRoutesFiltered(toRepositoryFilters(query))
+  return { data: rows.map(serializeAiRoute), error: null }
+}
+
+const catalogNotFound = () => getError('projects/ai-catalog-entry-not-found')
+
+// Database-backed route membership for execution validation. The compiled
+// catalogue stays frozen as a historical fallback; the registry decides.
+export async function isKnownHarnessRoute(
+  harnessKey: string,
+  routeKey: string
+): Promise<boolean> {
+  try {
+    const row = await repository.findHarnessRoute(harnessKey, routeKey)
+    return row !== null
+  } catch {
+    return false
+  }
+}
+
+export async function getProvider(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findProvider(key)) ?? projectCodeProvider(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiProvider(row), error: null }
+}
+
+export async function getModel(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findModel(key)) ?? projectCodeModel(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiModel(row), error: null }
+}
+
+export async function getHarness(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findHarness(key)) ?? projectCodeHarness(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiHarness(row), error: null }
+}
+
+export async function getRoute(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = (await repository.findRoute(key)) ?? projectCodeRoute(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return { data: serializeAiRoute(row), error: null }
+}
+
+export async function getHarnessModel(organizationId: string, id: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = await repository.findHarnessModelById(id)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return {
+    data: serializeAiHarnessModel(
+      row as unknown as Parameters<typeof serializeAiHarnessModel>[0]
+    ),
+    error: null,
+  }
+}
+
+export async function getOrganization(organizationId: string, key: string) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = await repository.findOrganization(key)
+  if (!row) return { data: null, error: catalogNotFound() }
+  return {
+    data: serializeAiOrganization(
+      row as unknown as Parameters<typeof serializeAiOrganization>[0]
+    ),
     error: null,
   }
 }
