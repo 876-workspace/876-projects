@@ -20,7 +20,7 @@ export function createProjectsOperatorClient(
 ): ProjectsOperatorClient {
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
-    credential: serviceCredential(),
+    credential: serviceCredential(config.secretKey),
   })
 }
 

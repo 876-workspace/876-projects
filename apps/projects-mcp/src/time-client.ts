@@ -17,7 +17,7 @@ export function getTimeOperatorClient(config: Config) {
   const actorUserId = config.defaultUserId ?? 'mcp'
   return create876TimeOperatorClient({
     baseUrl,
-    credential: serviceCredential(),
+    credential: serviceCredential(config.secretKey),
     actorUserId,
   })
 }

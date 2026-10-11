@@ -1,3 +1,5 @@
+import { isSecretKey } from '@876/core/service-auth/key-format'
+
 /**
  * Production 876 Projects API. The MCP server points here unless a caller
  * explicitly overrides PROJECTS_API_URL, so a normally-configured agent host
@@ -52,6 +54,16 @@ export function validateConfig(
     throw new ConfigError(
       'API_876_SECRET_KEY',
       'Missing required environment variable: API_876_SECRET_KEY'
+    )
+  }
+  // Service-token exchange requires an 876_sk_ platform key. Reject anything
+  // else here so a misconfigured host fails at startup instead of failing
+  // every tool call with service-auth/not-configured.
+  if (!isSecretKey(secretKey)) {
+    throw new ConfigError(
+      'API_876_SECRET_KEY',
+      'Invalid API_876_SECRET_KEY: expected a platform secret key (876_sk_...). ' +
+        'An x-internal-key value cannot mint service tokens.'
     )
   }
 
