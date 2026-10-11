@@ -15,12 +15,12 @@ export function ProjectsFilterChip({
   removeLabel: string
 }) {
   return (
-    <span className="bg-surface-2 text-fg-muted inline-flex h-6 items-center gap-1 rounded-full pr-1 pl-2.5 text-[11.5px] font-medium">
+    <span className="bg-warn-soft text-fg-body border-warn/30 rounded-control text-caption inline-flex min-h-7 items-center gap-1 border pr-1 pl-2.5 font-medium">
       {label}
       <Link
         href={removeHref}
         aria-label={removeLabel}
-        className="hover:text-fg inline-flex size-4 items-center justify-center rounded-full"
+        className="focus-visible:outline-info hover:text-fg inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <XMarkIcon className="size-3" aria-hidden="true" />
       </Link>

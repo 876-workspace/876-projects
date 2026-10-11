@@ -19,7 +19,7 @@ export function ProjectsInput({
     <input
       ref={ref}
       className={cn(
-        'focus-visible:outline-info border-line bg-surface text-fg placeholder:text-fg-subtle h-8 w-full rounded-[9px] border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50',
+        'focus-visible:outline-info border-line bg-surface text-fg placeholder:text-fg-muted rounded-control text-small hover:border-line-strong h-8 w-full min-w-0 border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50',
         icon && 'pr-8',
         className
       )}

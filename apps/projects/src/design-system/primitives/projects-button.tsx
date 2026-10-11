@@ -6,15 +6,14 @@ type ProjectsButtonVariant = 'primary' | 'secondary' | 'ghost'
 type ProjectsButtonSize = 'sm' | 'md' | 'icon'
 
 const VARIANT_CLASSES: Record<ProjectsButtonVariant, string> = {
-  primary:
-    'bg-primary text-primary-fg hover:bg-primary/90 shadow-[0_1px_2px_rgb(0_0_0/0.12)]',
+  primary: 'bg-primary text-primary-fg hover:bg-primary/90 shadow-sm',
   secondary: 'bg-surface text-fg border border-line hover:bg-surface-2',
   ghost: 'text-fg-muted hover:bg-fg/[0.06] hover:text-fg',
 }
 
 const SIZE_CLASSES: Record<ProjectsButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[11.5px]',
-  md: 'h-8 px-3 text-xs',
+  sm: 'h-8 px-2.5 text-caption',
+  md: 'h-8 px-3 text-small',
   icon: 'size-8',
 }
 
@@ -23,7 +22,7 @@ export function projectsButtonClass(
   size: ProjectsButtonSize = 'md'
 ): string {
   return cn(
-    'focus-visible:outline-info inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[9px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
+    'focus-visible:outline-info inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size]
   )

@@ -133,7 +133,7 @@ export function ProjectsCommandMenu({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'border-line bg-surface-2 text-fg-muted focus-visible:outline-info relative flex h-[30px] w-full cursor-pointer items-center rounded-[9px] border pr-9 pl-2.5 text-[12px] focus-visible:outline-2 focus-visible:outline-offset-2',
+          'border-line bg-surface text-fg-muted focus-visible:outline-info rounded-control text-caption relative flex h-8 w-full min-w-0 cursor-pointer items-center border pr-9 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2',
           className
         )}
       >
@@ -170,7 +170,7 @@ export function ProjectsCommandMenu({
               }
               aria-label="Search pages"
               autoFocus
-              className="text-fg placeholder:text-fg-subtle h-12 w-full bg-transparent text-[13.5px] outline-none"
+              className="text-fg placeholder:text-fg-muted text-body h-12 w-full bg-transparent outline-none"
             />
           </div>
           <div
@@ -186,7 +186,7 @@ export function ProjectsCommandMenu({
             ) : (
               groups.map(({ group, items: groupItems }) => (
                 <div key={group} className="mb-1 last:mb-0">
-                  <p className="text-fg-muted px-3 pt-2 pb-1 text-[10.5px] font-medium tracking-wide">
+                  <p className="text-fg-muted text-caption px-3 pt-2 pb-1 font-medium tracking-wide">
                     {group}
                   </p>
                   {groupItems.map((item) => {

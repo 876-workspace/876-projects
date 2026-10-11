@@ -27,7 +27,7 @@ export function ProjectsPopoverContent({
   return (
     <SharedContent
       className={cn(
-        'border-line bg-surface text-fg shadow-pop w-72 rounded-[14px] border p-3 ring-0',
+        'border-line bg-surface text-fg shadow-pop rounded-tile w-72 max-w-[calc(100vw-2rem)] border p-3 ring-0',
         className
       )}
       {...props}

@@ -17,8 +17,8 @@ export function ProjectsCard({
   return (
     <div
       className={cn(
-        'border-line bg-surface rounded-card border',
-        padding && 'p-[18px]',
+        'border-line bg-surface rounded-card min-w-0 border',
+        padding && 'p-card',
         className
       )}
     >
@@ -37,7 +37,7 @@ export function ProjectsCardTitle({
   return (
     <h2
       className={cn(
-        'text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]',
+        'text-fg text-heading leading-6 font-semibold tracking-tight',
         className
       )}
     >

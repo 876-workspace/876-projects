@@ -42,7 +42,7 @@ export function ProjectsFilterSelect<T extends string>({
   }
 
   return (
-    <span className="relative inline-flex">
+    <span className="relative inline-flex max-w-full min-w-0">
       <select
         aria-label={ariaLabel}
         value={value}
@@ -56,7 +56,7 @@ export function ProjectsFilterSelect<T extends string>({
           )
           if (next) router.push(next.href)
         }}
-        className="focus-visible:outline-info border-line bg-surface text-fg h-8 cursor-pointer appearance-none rounded-[9px] border pr-7 pl-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info border-line bg-surface text-fg rounded-control text-small hover:border-line-strong h-8 max-w-full min-w-0 cursor-pointer appearance-none border pr-7 pl-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

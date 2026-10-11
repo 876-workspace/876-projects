@@ -15,9 +15,9 @@ export function ProjectsNativeSelect({
   children: ReactNode
 }) {
   return (
-    <span className={cn('relative inline-flex', className)}>
+    <span className={cn('relative inline-flex min-w-0', className)}>
       <select
-        className="focus-visible:outline-info border-line bg-surface text-fg h-8 w-full cursor-pointer appearance-none rounded-[9px] border pr-7 pl-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+        className="focus-visible:outline-info border-line bg-surface text-fg rounded-control text-small hover:border-line-strong h-8 w-full min-w-0 cursor-pointer appearance-none border pr-7 pl-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
         {...props}
       >
         {children}

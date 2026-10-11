@@ -32,7 +32,7 @@ export function ProjectsMenuItem({
   return (
     <SharedItem
       className={cn(
-        'text-fg focus:bg-surface-2 focus:text-fg h-8 cursor-pointer gap-2.5 rounded-lg px-2.5 text-xs',
+        'text-fg-body focus:bg-hover focus:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm px-2.5',
         className
       )}
       {...props}
@@ -47,7 +47,7 @@ export function ProjectsMenuCheckboxItem({
   return (
     <SharedCheckboxItem
       className={cn(
-        'text-fg focus:bg-surface-2 focus:text-fg min-h-8 cursor-pointer gap-2.5 rounded-lg pr-2.5 pl-8 text-xs',
+        'text-fg-body focus:bg-hover focus:text-fg text-small min-h-9 cursor-pointer gap-2.5 rounded-sm pr-2.5 pl-8',
         className
       )}
       {...props}

@@ -25,7 +25,7 @@ export function ProjectsFormRow({
   return (
     <div
       className={cn(
-        'gap-1.5 sm:grid sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-4',
+        'grid min-w-0 gap-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-4',
         className
       )}
     >
@@ -41,7 +41,7 @@ export function ProjectsFormRow({
           ) : null}
         </span>
         {hint ? (
-          <p className="text-fg-muted mt-0.5 text-[11px]">{hint}</p>
+          <p className="text-fg-muted text-caption mt-0.5">{hint}</p>
         ) : null}
       </div>
       <div className="min-w-0">{children}</div>

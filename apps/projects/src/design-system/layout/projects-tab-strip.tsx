@@ -39,7 +39,7 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   return (
     <nav
       aria-label="Detail sections"
-      className="projects-no-scrollbar border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b"
+      className="projects-no-scrollbar border-line -mb-px flex max-w-full min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b"
     >
       {tabs.map((tab) => {
         const active = isProjectsTabActive(tab, pathname)
@@ -50,7 +50,7 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
             ref={active ? activeRef : undefined}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'focus-visible:outline-info -mb-px inline-flex shrink-0 items-center border-b-2 px-3 py-2.5 text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+              'focus-visible:outline-info -mb-px inline-flex shrink-0 items-center border-b-2 px-2 py-2.5 text-[12.5px] whitespace-nowrap transition-colors first:pl-0 focus-visible:outline-2 focus-visible:outline-offset-1',
               active
                 ? 'border-fg text-fg font-semibold'
                 : 'text-fg-muted hover:text-fg border-transparent font-medium'

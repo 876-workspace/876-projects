@@ -28,7 +28,7 @@ export function ProjectsNotice({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-2.5 rounded-[14px] border px-3.5 py-3',
+        'rounded-control flex min-w-0 items-start gap-2.5 border px-3 py-2.5',
         TONE_CLASSES[tone]
       )}
     >
@@ -42,9 +42,11 @@ export function ProjectsNotice({
         )}
       />
       <div className="min-w-0">
-        <p className="text-[12.5px] font-medium">{title}</p>
+        <p className="text-small font-medium">{title}</p>
         {description ? (
-          <p className="text-fg-muted mt-0.5 text-xs">{description}</p>
+          <p className="text-fg-body text-caption mt-0.5 break-words">
+            {description}
+          </p>
         ) : null}
         {children}
       </div>

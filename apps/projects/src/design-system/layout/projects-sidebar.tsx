@@ -195,7 +195,7 @@ export function ProjectsSidebar({
 
       <nav
         aria-label="Projects navigation"
-        className="mt-2 min-h-0 flex-1 overflow-y-auto"
+        className="projects-no-scrollbar mt-2 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
         <div
           className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
@@ -203,7 +203,7 @@ export function ProjectsSidebar({
           {navigation.map((group, groupIndex) => (
             <div key={group.key} className="flex w-full flex-col gap-0.5">
               {!collapsed && groupIndex > 0 ? (
-                <p className="text-fg-muted px-2.5 pt-3 pb-1 text-[11px] font-medium">
+                <p className="text-fg-muted text-caption px-2.5 pt-3 pb-1 font-medium">
                   {group.label ?? prettyGroupLabel(group.key)}
                 </p>
               ) : null}
@@ -217,17 +217,14 @@ export function ProjectsSidebar({
                     aria-current={active ? 'page' : undefined}
                     title={collapsed ? item.title : undefined}
                     className={cn(
-                      'focus-visible:outline-info group flex h-8 items-center gap-2 rounded-lg text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+                      'focus-visible:outline-info group rounded-control text-small flex h-9 items-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
                       collapsed ? 'w-8 justify-center px-0' : 'w-full px-2.5',
                       active
                         ? 'bg-primary text-primary-fg font-medium'
-                        : 'text-fg/80 hover:bg-fg/[0.05] hover:text-fg'
+                        : 'text-fg-body hover:bg-hover hover:text-fg'
                     )}
                   >
-                    <NavIcon
-                      icon={item.icon}
-                      className="size-[15px] shrink-0"
-                    />
+                    <NavIcon icon={item.icon} className="size-4 shrink-0" />
                     {!collapsed ? (
                       <span className="min-w-0 flex-1 truncate">
                         {item.title}
@@ -264,7 +261,7 @@ export function ProjectsSidebar({
             {collapsed && notificationCount > 0 ? (
               <span
                 aria-hidden="true"
-                className="bg-bad absolute -top-0.5 -right-0.5 size-2 rounded-full"
+                className="bg-warn absolute -top-0.5 -right-0.5 size-2 rounded-full"
               />
             ) : null}
           </span>
@@ -274,7 +271,7 @@ export function ProjectsSidebar({
               {notificationCount > 0 ? (
                 <span
                   data-slot="notification-badge"
-                  className="bg-primary text-primary-fg flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums"
+                  className="bg-warn-soft text-fg text-caption flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 font-medium tabular-nums"
                 >
                   {displayCount(notificationCount)}
                 </span>

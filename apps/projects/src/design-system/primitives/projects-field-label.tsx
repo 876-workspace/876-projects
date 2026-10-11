@@ -2,7 +2,7 @@ import type { LabelHTMLAttributes } from 'react'
 import { cn } from '@876/core/utils'
 
 /**
- * Projects-native field label: 12px medium. Pair with Projects inputs.
+ * Projects-native field label. Pair with Projects inputs.
  */
 export function ProjectsFieldLabel({
   className,
@@ -12,7 +12,7 @@ export function ProjectsFieldLabel({
 }) {
   return (
     <label
-      className={cn('text-fg block text-xs font-medium', className)}
+      className={cn('text-fg text-small block font-medium', className)}
       {...props}
     />
   )

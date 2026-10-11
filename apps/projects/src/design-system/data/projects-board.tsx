@@ -25,14 +25,14 @@ export function ProjectsBoardCard({
 }) {
   const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
   return (
-    <div className="border-line bg-surface rounded-[14px] border p-2.5">
+    <div className="border-line bg-surface rounded-tile hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
       <div className="flex items-center gap-2">
-        <span className="text-fg-muted font-mono text-[11px]">
+        <span className="text-fg-muted text-caption font-mono">
           {issue.identifier}
         </span>
         <StatusDot
           tone={toneForStateCategory(issue.state?.category ?? issue.status)}
-          className="ml-auto text-[11px]"
+          className="text-caption ml-auto"
         >
           {issue.state?.name ?? issue.status}
         </StatusDot>
@@ -40,7 +40,7 @@ export function ProjectsBoardCard({
       <Link
         href={href}
         title={issue.title}
-        className="focus-visible:outline-info text-fg mt-1 line-clamp-2 block rounded-sm text-[12.5px] leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info text-fg text-body mt-2 line-clamp-2 block rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {issue.title}
       </Link>
@@ -54,14 +54,14 @@ export function ProjectsBoardCard({
                   ? 'warning'
                   : 'neutral'
             }
-            className="text-[11px]"
+            className="text-caption"
           >
             {formatIssuePriority(issue.priority)}
           </StatusDot>
         ) : null}
         {issue.assigneeUserId ? (
           <span
-            className="text-fg-muted ml-auto max-w-[12ch] truncate text-[11px]"
+            className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
             title={assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
           >
             {assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
@@ -90,16 +90,18 @@ export function ProjectsBoardColumn({
   return (
     <section
       aria-label={label}
-      className="bg-fg/[0.025] w-72 shrink-0 snap-start rounded-[16px] p-2"
+      className="bg-sunken rounded-tile w-72 shrink-0 snap-start p-2.5"
     >
       <div className="flex h-8 items-center gap-2 px-1.5">
-        <h3 className="text-fg min-w-0 flex-1 truncate text-xs font-medium">
+        <h3 className="text-fg text-small min-w-0 flex-1 truncate font-medium">
           {label}
         </h3>
-        <span className="text-fg-muted text-[11px] tabular-nums">{count}</span>
+        <span className="bg-surface text-fg-muted rounded-pill text-caption px-2 py-0.5 tabular-nums">
+          {count}
+        </span>
         {action}
       </div>
-      <div className="mt-1 flex flex-col gap-1.5">{children}</div>
+      <div className="mt-2 flex flex-col gap-2.5">{children}</div>
     </section>
   )
 }
@@ -136,7 +138,7 @@ function boardCard(
 export function ProjectsBoardColumns(props: ProjectsBoardProps) {
   const { groups } = props
   return (
-    <div className="projects-no-scrollbar -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
+    <div className="projects-no-scrollbar relative -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
       {groups.map((group) => (
         <ProjectsBoardColumn
           key={group.key}

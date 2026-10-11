@@ -18,7 +18,7 @@ export function ProjectsSegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="border-line bg-surface-2 inline-flex h-8 items-center gap-0.5 rounded-[9px] border p-0.5"
+      className="bg-sunken rounded-control inline-flex max-w-full min-w-0 items-center gap-0.5 overflow-x-auto p-0.5"
     >
       {options.map((option) => {
         const active = option.value === value
@@ -28,7 +28,7 @@ export function ProjectsSegmentedControl<T extends string>({
             href={option.href}
             aria-current={active ? 'true' : undefined}
             className={cn(
-              'focus-visible:outline-info flex h-7 items-center rounded-[7px] px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+              'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
               active
                 ? 'bg-surface text-fg shadow-xs'
                 : 'text-fg-muted hover:text-fg'
