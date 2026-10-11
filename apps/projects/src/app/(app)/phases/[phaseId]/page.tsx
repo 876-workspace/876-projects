@@ -9,20 +9,23 @@ import {
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { PhaseDetailData } from './_components/phase-detail-data'
 
-type Props = { params: Promise<{ phaseId: string }> }
+type Props = {
+  params: Promise<{ phaseId: string }>
+  searchParams: Promise<{ issue?: string }>
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { phaseId } = await params
   return { title: phaseId }
 }
 
-export default async function PhaseDetailPage({ params }: Props) {
+export default async function PhaseDetailPage({ params, searchParams }: Props) {
   const access = await requireAppAccess({
     module: 'projects',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { phaseId } = await params
+  const [{ phaseId }, { issue }] = await Promise.all([params, searchParams])
 
   return (
     <div className="projects-page">
@@ -30,6 +33,7 @@ export default async function PhaseDetailPage({ params }: Props) {
         <PhaseDetailData
           orgId={orgId}
           phaseId={phaseId}
+          issueRef={issue}
           currentUserId={access.subject.userId}
           canEdit={canAccess(access, 'projects.edit')}
           canCreate={canAccess(access, 'projects.create')}

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type {
+  Issue,
   MilestoneCustomField,
   MilestoneCustomFieldValue,
   MilestoneDetail,
@@ -14,6 +15,8 @@ import type { ReactNode } from 'react'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
+import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
 
 function statusTone(status: string): 'positive' | 'neutral' | 'info' {
   if (status === 'completed') return 'positive'
@@ -31,6 +34,7 @@ function valueText(value: MilestoneCustomFieldValue['value']): string {
 
 export function PhaseDetailView({
   phase,
+  previewIssue,
   projectName,
   projectKey,
   summary,
@@ -46,6 +50,7 @@ export function PhaseDetailView({
   editHref,
 }: {
   phase: MilestoneDetail
+  previewIssue?: Issue | null
   projectName: string
   projectKey: string
   summary: MilestoneSummary | null
@@ -166,13 +171,19 @@ export function PhaseDetailView({
                 {issues.map((issue) => (
                   <li key={issue.id} className="py-2.5">
                     <Link
-                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                      href={`/phases/${encodeURIComponent(phase.id)}?issue=${encodeURIComponent(issue.identifier)}`}
                       className="text-fg text-[12.5px] font-medium hover:underline"
                     >
                       <span className="text-fg-muted mr-2 font-mono text-[11px]">
                         {issue.identifier}
                       </span>
                       {issue.title}
+                    </Link>
+                    <Link
+                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                      className="text-fg-muted ml-2 text-[11px] hover:underline"
+                    >
+                      Open full issue
                     </Link>
                     {issue.summary ? (
                       <p className="text-fg-muted mt-1 text-[12px]">
@@ -318,6 +329,41 @@ export function PhaseDetailView({
           </FactRail>
         </section>
       </div>
+      {previewIssue ? (
+        <aside
+          role="complementary"
+          aria-labelledby="phase-issue-preview-title"
+          className="border-line bg-surface fixed inset-0 z-40 overflow-y-auto border-l p-4 shadow-xl sm:inset-y-0 sm:left-auto sm:w-[min(32rem,90vw)] sm:p-6"
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="phase-issue-preview-title" className="projects-eyebrow">
+              Issue preview
+            </h2>
+            <Link
+              href={`/phases/${encodeURIComponent(phase.id)}`}
+              className="text-fg-muted hover:text-fg rounded px-2 py-1 text-sm"
+              aria-label="Close issue preview"
+            >
+              Close
+            </Link>
+          </div>
+          {!issues.some((issue) => issue.id === previewIssue.id) ? (
+            <p className="text-fg-muted mb-4 text-sm">
+              This issue is not in this phase.
+            </p>
+          ) : null}
+          <IssueHeader issue={previewIssue} issuesHref="/issues" />
+          <div className="mt-6">
+            <IssueOverview issue={previewIssue} />
+          </div>
+          <ProjectsButton
+            className="mt-6"
+            href={`/issues/${encodeURIComponent(previewIssue.identifier)}`}
+          >
+            Open full issue
+          </ProjectsButton>
+        </aside>
+      ) : null}
     </div>
   )
 }

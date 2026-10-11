@@ -6,7 +6,7 @@ model Issue {
   identifier     String                        // "CONSOLE-12"
   title          String
   description    String?
-  summary        String? // 1-3 sentence plain-text overview (≤ 600 chars, no markdown); shown first on the Overview tab
+  summary        String? // Human-facing plain-text overview (≤ 280 chars for new writes, no markdown)
   status         String  @default("todo")      // backlog|todo|in-progress|in-review|done|canceled
   workflowStateId String? @map("workflow_state_id")
   typeKey        String  @default("task") @map("type_key")

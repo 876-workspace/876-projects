@@ -19,12 +19,14 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 export async function PhaseDetailData({
   orgId,
   phaseId,
+  issueRef,
   currentUserId,
   canEdit,
   canCreate,
 }: {
   orgId: string
   phaseId: string
+  issueRef?: string
   currentUserId: string
   canEdit: boolean
   canCreate: boolean
@@ -47,6 +49,9 @@ export async function PhaseDetailData({
     )
 
   const { phase, summary, planning } = workspaceResult.data
+  const previewResult = issueRef
+    ? await projects.issues.retrieve(orgId, issueRef)
+    : null
   const [
     projectResult,
     comments,
@@ -90,6 +95,7 @@ export async function PhaseDetailData({
 
       <PhaseDetailView
         phase={phase}
+        previewIssue={previewResult?.data ?? null}
         projectName={project?.name ?? phase.projectId}
         projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
