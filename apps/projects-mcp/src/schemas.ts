@@ -2746,7 +2746,7 @@ export const implementationDecisionsUpdateSchema = z
   .strict()
 
 const deliveryReasoningEffort = z
-  .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'ultra'])
+  .enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'])
   .nullable()
   .optional()
   .describe(
@@ -2755,6 +2755,78 @@ const deliveryReasoningEffort = z
 
 const deliveryHarnessField = (description: string) =>
   z.string().trim().min(1).max(100).nullable().optional().describe(description)
+
+const executionRuntimeOptionSchema = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe(
+        'Semantic option key, such as reasoning.effort, runtime.variant, or harness.mode.'
+      ),
+    rawKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Harness-native option key.'),
+    value: z.string().trim().min(1).max(300).describe('Selected value.'),
+  })
+  .strict()
+
+const executionRuntimeSchema = z
+  .object({
+    harnessKey: deliveryHarnessField(
+      'Runtime harness key, if different from the top-level harness.'
+    ),
+    harnessVersion: deliveryHarnessField('Runtime harness version.'),
+    controllerHarnessKey: deliveryHarnessField(
+      'Control surface driving the execution harness, such as t3-code. Never confuse it with the harness that ran the work.'
+    ),
+    modelKey: deliveryHarnessField('Runtime model key.'),
+    rawModelIdentifier: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Runtime raw model identifier.'),
+    routeKey: deliveryHarnessField('Runtime route key.'),
+    rawProfile: deliveryHarnessField('Runtime raw profile.'),
+    reasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Runtime reasoning value.'),
+    rawReasoningEffort: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe('Runtime raw reasoning value.'),
+    options: z
+      .array(executionRuntimeOptionSchema)
+      .max(50)
+      .nullable()
+      .optional()
+      .describe('Generic runtime option selections.'),
+  })
+  .strict()
+  .nullable()
+  .optional()
+  .describe(
+    'Generic runtime selection. Top-level fields win when both are present; the server snapshots the effective configuration.'
+  )
 
 const deliveryReportKinds = z.enum([
   'orchestration',
@@ -2796,6 +2868,9 @@ export const agentExecutionCreateSchema = z
     ),
     harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
     harnessVersion: deliveryHarnessField('Harness version.'),
+    controllerHarnessKey: deliveryHarnessField(
+      'Control surface driving the execution harness, such as t3-code.'
+    ),
     routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
     rawProfile: deliveryHarnessField('Harness profile string, such as muse.'),
     modelKey: deliveryHarnessField(
@@ -2822,6 +2897,7 @@ export const agentExecutionCreateSchema = z
       .describe(
         'Exact reasoning setting reported by the harness, preserved independently from the normalized value.'
       ),
+    runtime: executionRuntimeSchema,
     startedAt: timestampSchema.describe('Execution start time.'),
   })
   .strict()
@@ -2836,6 +2912,9 @@ export const agentExecutionUpdateSchema = z
       'New harness session, or null to detach.'
     ),
     harnessVersion: deliveryHarnessField('New harness version.'),
+    controllerHarnessKey: deliveryHarnessField(
+      'New control surface, or null to clear it.'
+    ),
     routeKey: deliveryHarnessField(
       'New catalog route key, or null to clear it.'
     ),
@@ -2858,6 +2937,7 @@ export const agentExecutionUpdateSchema = z
       .nullable()
       .optional()
       .describe('New raw reasoning setting, or null to clear it.'),
+    runtime: executionRuntimeSchema,
     startedAt: timestampSchema.describe('Execution start time.'),
     finishedAt: timestampSchema.describe('Execution finish time.'),
     exitCode: z
@@ -2876,6 +2956,87 @@ export const agentExecutionUpdateSchema = z
       .describe('Why the execution stopped, or null to clear it.'),
   })
   .strict()
+
+const catalogQueryField = (description: string) =>
+  z.string().trim().min(1).max(200).optional().describe(description)
+
+const catalogEntrySchema = z.record(z.string(), z.unknown())
+
+export const aiCatalogModelsListSchema = z
+  .object({
+    provider: catalogQueryField('Filter by model provider key.'),
+    family: catalogQueryField('Filter by model family.'),
+    lifecycle: catalogQueryField('Filter by lifecycle state.'),
+    reasoning: z
+      .enum(['true', 'false'])
+      .optional()
+      .describe('Only models with (or without) reasoning controls.'),
+    q: catalogQueryField('Free-text search over key, name, and family.'),
+    limit: z.number().int().min(1).max(200).optional().describe('Max entries.'),
+  })
+  .strict()
+
+export const aiCatalogModelGetSchema = z
+  .object({
+    model: z.string().trim().min(1).max(200).describe('Catalog model key.'),
+  })
+  .strict()
+
+export const aiCatalogHarnessesListSchema = z
+  .object({
+    organization: catalogQueryField('Filter by steward organization key.'),
+    kind: catalogQueryField('Filter by harness kind.'),
+    capability: catalogQueryField('Only harnesses with this capability.'),
+    q: catalogQueryField('Free-text search over key and name.'),
+    limit: z.number().int().min(1).max(200).optional().describe('Max entries.'),
+  })
+  .strict()
+
+export const aiCatalogHarnessGetSchema = z
+  .object({
+    harness: z.string().trim().min(1).max(100).describe('Catalog harness key.'),
+  })
+  .strict()
+
+export const aiCatalogRuntimeOptionsGetSchema = z
+  .object({
+    harness: z.string().trim().min(1).max(100).describe('Harness key.'),
+    model: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Canonical model key.'),
+    route: z.string().trim().min(1).max(100).optional().describe('Route key.'),
+  })
+  .strict()
+
+export const aiCatalogAttributionResolveSchema = z
+  .object({
+    harnessKey: deliveryHarnessField('Harness key to resolve.'),
+    modelKey: deliveryHarnessField('Model key to resolve.'),
+    routeKey: deliveryHarnessField('Route key to resolve.'),
+  })
+  .strict()
+
+export const aiCatalogEntriesOutputSchema = z.object({
+  entries: z.array(catalogEntrySchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+
+export const aiCatalogEntryOutputSchema = z.object({
+  entry: catalogEntrySchema.nullable(),
+})
+
+export const aiCatalogRuntimeOptionsOutputSchema = z.object({
+  bindings: z.array(catalogEntrySchema),
+})
+
+export const aiCatalogAttributionOutputSchema = z.object({
+  attribution: catalogEntrySchema,
+})
 export const agentExecutionReportSchema = z
   .object({
     execution: deliveryRunRef('The agent execution ID.'),
