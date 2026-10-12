@@ -13,7 +13,12 @@ import type {
   VerificationCheck,
 } from '@876/projects/contracts'
 import { formatImplementationBrief } from '@876/projects/delivery-brief'
-import { agentExecutionCreateSchema } from './schemas'
+import {
+  agentExecutionCreateSchema,
+  implementationRunsCompleteSchema,
+} from './schemas'
+import { registerProjectTools } from './tool-definitions'
+import type { McpServer } from '@modelcontextprotocol/server'
 
 import {
   config,
@@ -98,6 +103,7 @@ describe('delivery handlers', () => {
     baseRevision: null,
     outcome: null,
     completionSummary: null,
+    trackingPolicySnapshot: null,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -186,7 +192,27 @@ describe('delivery handlers', () => {
         },
         executions: [],
         developmentLinks: [],
-        verification: { canComplete: false, blockers: [] },
+        verification: {
+          openChecks: [],
+          openCriteria: [],
+          failedChecks: [],
+          pendingChecks: [],
+          canComplete: false,
+          blockers: [],
+        },
+        lifecycle: { canTerminate: true, hardBlockers: [] },
+        trackingHealth: {
+          status: 'complete',
+          requirements: [],
+          summary: {
+            satisfied: 0,
+            notRequired: 0,
+            pending: 0,
+            missing: 0,
+            failed: 0,
+            unavailable: 0,
+          },
+        },
       },
       error: null,
     })
@@ -453,9 +479,66 @@ describe('delivery handlers', () => {
       })
     const result = await handleImplementationRunsComplete(client, config, {
       run: 'imprun_1',
+      outcome: 'completed',
+      completionSummary: 'Implementation finished.',
     })
-    expect(completeSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
+    expect(completeSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'imprun_1',
+      {},
+      { outcome: 'completed', completionSummary: 'Implementation finished.' }
+    )
     expect(textOf(result)).toContain('[completed]')
+  })
+
+  it('implementation_runs_complete forwards the truthful outcome declaration', async () => {
+    const completeSpy = vi
+      .spyOn(client.delivery.runs, 'complete')
+      .mockResolvedValueOnce({
+        data: { ...mockRun, status: 'completed', outcome: 'partial' },
+        error: null,
+      })
+    const result = await handleImplementationRunsComplete(client, config, {
+      run: 'imprun_1',
+      outcome: 'partial',
+      completionSummary: 'Shipped behind a flag; docs pending.',
+    })
+    expect(completeSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'imprun_1',
+      {},
+      {
+        outcome: 'partial',
+        completionSummary: 'Shipped behind a flag; docs pending.',
+      }
+    )
+    expect(textOf(result)).toContain('[completed]')
+  })
+
+  it('implementation_runs_complete contract matches its non-blocking description', () => {
+    // Guards against description/schema drift: completion keeps returning
+    // the Run, so the description must direct agents to trackingHealth.
+    const calls: Array<{ name: string; def: { description: string } }> = []
+    const fakeServer = {
+      registerTool: (name: string, def: { description: string }) => {
+        calls.push({ name, def })
+      },
+    }
+    registerProjectTools(fakeServer as unknown as McpServer, client, config)
+    const complete = calls.find(
+      (call) => call.name === 'implementation_runs_complete'
+    )
+    expect(complete).toBeDefined()
+    expect(complete?.def.description).toContain('lifecycle')
+    expect(complete?.def.description).toContain('development_context')
+    expect(complete?.def.description).toContain('trackingHealth')
+    expect(complete?.def.description).not.toContain('tracking health findings')
+    const parsed = implementationRunsCompleteSchema.parse({
+      run: 'imprun_1',
+      outcome: 'partial',
+      completionSummary: 'Shipped behind a flag; docs pending.',
+    })
+    expect(parsed.outcome).toBe('partial')
   })
 
   it('implementation_context returns the run markdown', async () => {
@@ -474,7 +557,26 @@ describe('delivery handlers', () => {
           checks: [mockCheck],
           executions: [mockExecution],
           developmentLinks: [],
-          verification: { openChecks: [], openCriteria: [], canComplete: true },
+          verification: {
+            openChecks: [],
+            openCriteria: [],
+            failedChecks: [],
+            pendingChecks: [],
+            canComplete: true,
+          },
+          lifecycle: { canTerminate: true, hardBlockers: [] },
+          trackingHealth: {
+            status: 'complete',
+            requirements: [],
+            summary: {
+              satisfied: 0,
+              notRequired: 0,
+              pending: 0,
+              missing: 0,
+              failed: 0,
+              unavailable: 0,
+            },
+          },
           markdown: '# CONSOLE-12 run 1 — First run',
         },
         error: null,

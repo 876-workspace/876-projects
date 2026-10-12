@@ -2064,8 +2064,19 @@ export const implementationRunsUpdateSchema = z
 export const implementationRunsCompleteSchema = z
   .object({
     run: deliveryRunRef(
-      'The implementation run ID. Fails when required checks are pending or failed, or acceptance criteria are unverified.'
+      'The implementation run ID. The run terminates on implementation lifecycle truth: only active executions and invalid transitions reject completion.'
     ),
+    outcome: deliveryRunOutcomes.describe(
+      'Required for tracking-v2 Runs: what actually happened (completed, partial, failed, blocked, canceled), distinct from tracking completeness.'
+    ),
+    completionSummary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(5000)
+      .describe(
+        'Required for tracking-v2 Runs: short truthful summary of the implementation outcome.'
+      ),
   })
   .strict()
 export const implementationContextSchema = z
@@ -2233,6 +2244,7 @@ export const implementationTasksCreateSchema = z
 export const developmentPolicyGetSchema = z
   .object({ project: z.string().trim().min(1).describe('Project ID or key.') })
   .strict()
+export const developmentPolicyAdoptV2Schema = developmentPolicyGetSchema
 export const developmentPolicyUpdateSchema = z
   .object({
     project: z.string().trim().min(1).describe('Project ID or key.'),
@@ -2670,7 +2682,11 @@ export const implementationBriefsCreateSchema = z
       .describe('Outcome and verifiable stop condition.'),
     predecessorBriefId: deliveryRunRef(
       'Predecessor Brief ID for continuation, follow-up or replacement work.'
-    ).optional().describe('Predecessor Brief ID for continuation, follow-up or replacement work; omit for initial delegation.'),
+    )
+      .optional()
+      .describe(
+        'Predecessor Brief ID for continuation, follow-up or replacement work; omit for initial delegation.'
+      ),
     lineageKind: z
       .enum(['continuation', 'follow-up', 'replacement'])
       .optional()

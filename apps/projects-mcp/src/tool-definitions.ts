@@ -18,6 +18,7 @@ import {
   handleActivityList,
   handleDevelopmentContextCompact,
   handleDevelopmentPolicyGet,
+  handleDevelopmentPolicyAdoptV2,
   handleDevelopmentPolicyUpdate,
   handleDevelopmentSessionStart,
   handleAgentExecutionCreate,
@@ -196,6 +197,7 @@ import {
   developmentContextCompactOutputSchema,
   developmentContextCompactSchema,
   developmentPolicyGetSchema,
+  developmentPolicyAdoptV2Schema,
   developmentPolicyOutputSchema,
   developmentPolicyUpdateSchema,
   developmentSessionStartOutputSchema,
@@ -1145,7 +1147,7 @@ export function registerProjectTools(
     'implementation_runs_complete',
     {
       description:
-        'Complete an implementation run when the implementation attempt is truthfully finished. Only active executions and invalid transitions reject completion; missing plans, reports, verification, documentation, or reconciliation are returned as tracking health findings, never as blockers. Requires the projects:write scope.',
+        'Complete an implementation run on implementation lifecycle truth. Provide a truthful outcome and completionSummary, required for tracking-v2 Runs. Active executions, invalid transitions, and invalid completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
       inputSchema: implementationRunsCompleteSchema,
       outputSchema: implementationRunOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1174,7 +1176,7 @@ export function registerProjectTools(
     'development_context',
     {
       description:
-        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Project Phase and all run-local Implementation Steps, plan, task counts, execution attribution, linked branches/PRs, and completion blockers. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
+        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Project Phase and all run-local Implementation Steps, plan, task counts, execution attribution, linked branches/PRs, lifecycle termination readiness, verification facts, and trackingHealth. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
       inputSchema: developmentContextCompactSchema,
       outputSchema: developmentContextCompactOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1251,6 +1253,20 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleDevelopmentPolicyUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'development_policy_adopt_v2',
+    {
+      description:
+        'Explicitly adopt tracking policy v2 for a Project. This migration action sets the v2 contract and reconciliation requirement while preserving other policy choices; it affects future Runs because existing Runs retain their snapshots. Requires the projects:write scope.',
+      inputSchema: developmentPolicyAdoptV2Schema,
+      outputSchema: developmentPolicyOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDevelopmentPolicyAdoptV2(client, config, args)
     )
   )
 
@@ -1732,7 +1748,7 @@ export function registerProjectTools(
     'verification_check_update',
     {
       description:
-        'Update a verification check. Passing or failing stamps verifiedAt automatically; a failed check blocks run completion. Requires the projects:write scope.',
+        'Update a verification check, including follow-up verification after a Run terminates. Passing or failing stamps verifiedAt automatically; failed or pending checks remain visible in trackingHealth without blocking Run termination. Requires the projects:write scope.',
       inputSchema: verificationCheckUpdateSchema,
       outputSchema: verificationCheckOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

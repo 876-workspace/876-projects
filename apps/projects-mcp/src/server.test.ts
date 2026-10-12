@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 138 tools', async () => {
+  it('builds server with instructions and registers all 139 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(138)
+    expect(toolsRes.tools.length).toBe(139)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -64,6 +64,7 @@ describe('server', () => {
         'change_tour_get',
         'development_reconcile',
         'development_context',
+        'development_policy_adopt_v2',
         'development_policy_get',
         'development_policy_update',
         'development_work_prepare',
@@ -379,8 +380,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(138)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(138)
+    expect(toolsRes.tools.length).toBe(139)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(139)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -452,10 +453,10 @@ describe('server', () => {
       'Tracking never gates authorized implementation'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'If the Project is unclear, file a Capture when possible'
+      'If the Project is unclear, file a Capture.'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never invent IDs, executions or live history'
+      'never invent IDs, executions, or live history'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')
