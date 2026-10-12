@@ -46,6 +46,9 @@ import {
   aiRouteListSchema,
   aiRouteSchema,
   deletedSchema,
+  delegationTokenClaimsSchema,
+  delegationTokenSchema,
+  type DelegationTokenIssueInput,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
   agentArtifactCaptureInitResultSchema,
@@ -1334,6 +1337,56 @@ export function createDeliveryResource(runtime: Runtime) {
     dependencies,
     decisions,
     executions,
+    delegation: {
+      issue(
+        organizationId: string,
+        executionId: string,
+        input: DelegationTokenIssueInput = {},
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/delegation-tokens`,
+            body: input,
+            signal: options.signal,
+          },
+          delegationTokenSchema
+        )
+      },
+      verify(
+        organizationId: string,
+        token: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/delegation-tokens/verify`,
+            body: { token },
+            signal: options.signal,
+          },
+          delegationTokenClaimsSchema
+        )
+      },
+      revoke(
+        organizationId: string,
+        tokenId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/delegation-tokens/${encodeURIComponent(tokenId)}/revoke`,
+            signal: options.signal,
+          },
+          z.object({ revoked: z.boolean() })
+        )
+      },
+    },
     reports: {
       list(
         organizationId: string,
