@@ -355,16 +355,24 @@ At start, read the Issue/comments, compact implementation context, and Project P
 
 ## Agent authority
 
-Write tools enforce a role/capability matrix on top of the write scope. The
-MCP profile selects the role: `full` and `orchestrator` hold structural
-authority (issues, runs, phases, policy, any execution), `worker` holds
-delegated authority (own execution, progress, evidence, comments, assigned
-work), and `reader` is read-only. Denials return
-`auth/forbidden-capability` naming the missing capability. Workers may only
-touch their own execution once caller identity
-(`PROJECTS_CALLER_EXECUTION_ID`) is available; runners without it stay on
-capability checks until delegated worker credentials arrive. The canonical
-matrix lives in `@876/projects/agent-authority`.
+Write tools enforce a fail-closed role/capability matrix on top of the
+write scope. The MCP profile selects the role: `full` and `orchestrator`
+hold structural authority (issues, runs, phases, policy, any execution),
+`worker` holds delegated authority over explicitly assigned resources only
+(own execution, own run, assigned issues, progress, proposals, comments),
+and `reader` is read-only. Workers cannot create executions or mutate
+canonical shared knowledge (wiki pages, software topology). Every tool on
+the worker/orchestrator surfaces is declared once in the canonical
+`MCP_TOOL_POLICY` registry (`apps/projects-mcp/src/tool-policy.ts`), which
+also derives the profile tool sets. Denials return
+`auth/forbidden-capability` naming the missing capability, or
+`auth/missing-caller-identity` / `auth/missing-resource` when a worker
+cannot prove ownership or the target was not resolved. Worker grants flow
+through transitional delegation-launcher channels
+(`PROJECTS_CALLER_EXECUTION_ID`, `PROJECTS_WORKER_PROJECT_ID`,
+`PROJECTS_WORKER_RUN_ID`, `PROJECTS_WORKER_ISSUE_IDS`) until Milestone 2
+replaces them with server-verified delegated claims. The canonical matrix
+lives in `@876/projects/agent-authority`.
 
 ## Tool reference table
 
