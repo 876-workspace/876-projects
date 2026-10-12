@@ -200,6 +200,26 @@ export const executionReportParamsSchema = z.strictObject({
   reportId: z.string().trim().min(1),
 })
 
+export const delegationTokenParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  tokenId: z.string().trim().min(1),
+})
+
+export const issueDelegationTokenBodySchema = z.strictObject({
+  ttlSeconds: z.number().int().min(60).max(86400).nullable().optional(),
+  capabilities: z
+    .array(z.string().trim().min(1).max(120))
+    .max(60)
+    .nullable()
+    .optional(),
+  createdByExecutionId: z.string().trim().min(1).nullable().optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+})
+
+export const verifyDelegationTokenBodySchema = z.strictObject({
+  token: z.string().trim().min(1).max(500),
+})
+
 export const createExecutionReportBodySchema = z
   .strictObject({
     kind: executionReportKindSchema.optional(),
@@ -704,6 +724,7 @@ export const createExecutionBodySchema = z.strictObject({
 export const updateExecutionBodySchema = z
   .strictObject({
     status: executionStatusSchema.optional(),
+    expectedUpdatedAt: z.number().int().nonnegative().nullable().optional(),
     harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
     harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
     controllerHarnessKey: z
@@ -816,6 +837,12 @@ export type UpdateBriefBody = z.infer<typeof updateBriefBodySchema>
 export type CreateDependencyBody = z.infer<typeof createDependencyBodySchema>
 export type CreateDecisionBody = z.infer<typeof createDecisionBodySchema>
 export type UpdateDecisionBody = z.infer<typeof updateDecisionBodySchema>
+export type IssueDelegationTokenBody = z.infer<
+  typeof issueDelegationTokenBodySchema
+>
+export type VerifyDelegationTokenBody = z.infer<
+  typeof verifyDelegationTokenBodySchema
+>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>

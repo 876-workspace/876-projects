@@ -15,7 +15,14 @@ export interface Config {
   organizationId: string
   defaultUserId?: string
   scopes?: string[]
-  profile?: 'full' | 'worker' | 'orchestrator' | 'reader'
+  profile?: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
+  /**
+   * Server-verified delegation principal, refreshed before every tool call.
+   * Caps authority at worker and supersedes
+   * the transitional env grant channels.
+   */
+  principal?: import('./principal').DelegationPrincipal
+  delegationToken?: string
 }
 
 export function hasWriteScope(config: Config): boolean {
@@ -80,11 +87,13 @@ export function validateConfig(
   const rawProfile = env.PROJECTS_MCP_PROFILE?.trim()
   if (
     rawProfile &&
-    !['full', 'worker', 'orchestrator', 'reader'].includes(rawProfile)
+    !['full', 'worker', 'orchestrator', 'minimal', 'reader'].includes(
+      rawProfile
+    )
   )
     throw new ConfigError(
       'PROJECTS_MCP_PROFILE',
-      'Use full, worker, orchestrator, or reader.'
+      'Use full, worker, orchestrator, minimal, or reader.'
     )
 
   return {
@@ -92,6 +101,9 @@ export function validateConfig(
     secretKey,
     organizationId,
     defaultUserId,
+    ...(env.PROJECTS_DELEGATION_TOKEN?.trim()
+      ? { delegationToken: env.PROJECTS_DELEGATION_TOKEN.trim() }
+      : {}),
     ...(scopes !== undefined ? { scopes } : {}),
     ...(rawProfile ? { profile: rawProfile as Config['profile'] } : {}),
   }

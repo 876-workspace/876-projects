@@ -201,6 +201,7 @@ export type AgentExecutionRow = {
   briefId: string | null
   briefContentHash?: string | null
   parentExecutionId: string | null
+  delegationDepth?: number
   harnessSessionId: string | null
   sourceRef: string | null
   modelProviderKey: string | null

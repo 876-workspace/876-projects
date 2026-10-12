@@ -348,6 +348,7 @@ model AgentExecution {
   briefId               String? @map("brief_id")
   briefContentHash      String? @map("brief_content_hash")
   parentExecutionId     String? @map("parent_execution_id")
+  delegationDepth       Int     @default(0) @map("delegation_depth")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
@@ -407,6 +408,7 @@ model AgentExecution {
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts   AgentTraceArtifact[]
   usage            AgentExecutionUsage?
+  delegationTokens DelegationToken[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -415,6 +417,30 @@ model AgentExecution {
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
   @@map("projects_agent_executions")
+}
+
+model DelegationToken {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  executionId          String  @map("execution_id")
+  runId                String  @map("run_id")
+  projectId            String  @map("project_id")
+  issueIds             Json    @map("issue_ids")
+  capabilities         Json?   @map("capabilities")
+  tokenHash            String  @map("token_hash")
+  createdByExecutionId String? @map("created_by_execution_id")
+  sourceRef            String? @map("source_ref")
+  expiresAt            BigInt  @map("expires_at")
+  revokedAt            BigInt? @map("revoked_at")
+  createdAt            BigInt  @map("created_at")
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, tokenHash])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, executionId])
+  @@map("projects_delegation_tokens")
 }
 
 model ImplementationRunPlanAdoption {

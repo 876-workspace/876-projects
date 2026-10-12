@@ -89,6 +89,7 @@ model Tenant {
   implementationDependencies    ImplementationDependency[]
   implementationDecisions       ImplementationDecision[]
   agentExecutions               AgentExecution[]
+  delegationTokens              DelegationToken[]
   agentExecutionReports         AgentExecutionReport[]
   agentExecutionUsages          AgentExecutionUsage[]
   deliveryEvents                DeliveryEvent[]

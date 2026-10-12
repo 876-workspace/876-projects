@@ -61,6 +61,20 @@ describe('generated Projects guidance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('.876/pending-tracking/')
   })
 
+  it('establishes distributed reporting with centralized governance', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Workers report own execution state directly'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'orchestrators govern shared Issues, Runs, Phases'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('876 mcp discover')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('876 mcp sync')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'never hand-edit harness configs'
+    )
+  })
+
   it('matches the single protocol source and stays inside the token budgets', () => {
     const source = readFileSync(
       resolve(root, 'docs/projects/agent-protocol.md'),

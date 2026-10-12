@@ -65,6 +65,14 @@ before the classification step.
 
 ### Work shapes
 
+PR reviews and CI investigations follow the same intake. Read-only reviews
+are exploration; a request to fix findings, integrate the base branch, or
+update the PR selects an implementation Issue/Run. Bind the real native
+session, register the actual reviewer model and reasoning setting, attach
+the supported presence companion, and verify that execution's observed lease.
+Keep the root active through review, fixes, validation, and the PR update;
+registration without an observed lease is never reported as Live.
+
 - **Exploration** — read-only investigation, explanation, or orientation. The
   request may produce no repository change. An exploration never starts an
   implementation Run by itself; record a Capture/Plan, or a tracking-only Issue
@@ -352,6 +360,64 @@ At start, read the Issue/comments, compact implementation context, and Project P
 - Prefer updating an existing issue with `issue_update` over filing a near-duplicate.
 - Comment and description bodies are **markdown**.
 - Do not close or re-status an issue unless you were asked to.
+
+## Agent authority
+
+Write tools enforce a fail-closed role/capability matrix on top of the
+write scope. The MCP profile selects the role: `full` and `orchestrator`
+hold structural authority (issues, runs, phases, policy, any execution),
+`worker` holds delegated authority over explicitly assigned resources only
+(own execution, own run, assigned issues, progress, proposals, comments),
+`minimal` is the context-constrained worker subset (bootstrap, act, verify,
+minimal re-reads), and `reader` is read-only. Workers bootstrap with
+`agent_execution_context`, which returns the execution, run, issue,
+assigned brief/step, parent execution, granted capabilities, and reporting
+expectations in one call. Workers cannot create arbitrary executions or
+mutate canonical shared knowledge (wiki pages, software topology); they
+may delegate children of their own execution via
+`agent_execution_delegate`, which enforces caller-parent binding, run
+scope, and the maximum delegation depth of 4. Every tool on
+the worker/orchestrator surfaces is declared once in the canonical
+`MCP_TOOL_POLICY` registry (`apps/projects-mcp/src/tool-policy.ts`), which
+also derives the profile tool sets. Denials return
+`auth/forbidden-capability` naming the missing capability, or
+`auth/missing-caller-identity` / `auth/missing-resource` when a worker
+cannot prove ownership or the target was not resolved. Worker grants flow through server-verified delegation tokens
+(`PROJECTS_DELEGATION_TOKEN`, verified once at MCP startup): short-lived,
+revocable credentials binding an execution to its run/project/issue scope
+plus an optional capability subset. Only token hashes are stored; raw
+tokens are shown once at issuance via `delegation_token_create` and
+revocable via `delegation_token_revoke` (both orchestrator-only). A
+verified principal caps authority at worker even on the full surface, so
+tool presentation can never escalate a scoped credential. The legacy
+`PROJECTS_CALLER_EXECUTION_ID` / `PROJECTS_WORKER_*` env channels remain
+as a fallback when no token is configured. The canonical matrix lives in
+`@876/projects/agent-authority`.
+
+## Delegation and cross-harness bootstrap
+
+Workers report their own execution-scoped state directly to Projects
+(progress, blockers, evidence, Delivery, completion) instead of relaying
+telemetry through the orchestrator; the orchestrator governs shared
+workflow state (Issues, Runs, Phases, assignments, Delivery review).
+A worker finishing its assignment never marks the Issue or Run complete.
+
+A parent having Projects never implies the child has Projects: every
+harness is an independent MCP client. Before cross-harness delegation,
+run the preflight — identify the target harness, verify with
+`876 mcp discover` / `876 mcp doctor`, reconcile with `876 mcp sync` or
+`876 mcp ensure <harness>` when permitted, create the child execution,
+issue a short-lived scoped delegation credential, then launch. Each
+child performs its own tracking preflight in its own environment.
+Never hand-edit harness MCP configs; the `876 mcp` bootstrap validates
+schemas, preserves unrelated entries, backs up before writing, and
+refuses unsafe writes. Never propagate the orchestrator credential to a
+child — nested delegation mints a fresh scoped credential per level
+(`agent_execution_delegate`, depth below 4, child scope ⊆ parent scope).
+If the target cannot reach Projects, mark the execution degraded,
+notify the parent, implement anyway, and reconcile later. The full rule
+is `.agents/rules/agent-delegation.md`
+(`.claude/rules/agent-delegation.md` for Claude Code).
 
 ## Tool reference table
 

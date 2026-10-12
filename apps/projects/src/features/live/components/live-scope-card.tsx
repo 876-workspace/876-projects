@@ -12,6 +12,7 @@ import { ExecutionIdentity } from './execution-identity'
 import { ExecutionList } from './execution-list'
 import { CurrentWorkSummary as WorkSummary } from './current-work-summary'
 import { IssueRail } from './issue-rail'
+import { mostLiveExecution } from '../execution-liveness'
 import { formatRelativeTime, formatDuration } from '../relative-time'
 import '../live-delivery.css'
 
@@ -62,10 +63,7 @@ export function LiveScopeCard({
         (scope.lifecycle?.state === 'verifying'
           ? execution.role === 'verifier'
           : execution.role === 'orchestrator')
-    ) ??
-    executions.find((execution) => execution.presence?.state === 'live') ??
-    executions.find((execution) => execution.status === 'running') ??
-    executions.at(-1)
+    ) ?? mostLiveExecution(executions)
   const at =
     scope.lifecycle?.state === 'completed-recently'
       ? scope.lifecycle.completedAt

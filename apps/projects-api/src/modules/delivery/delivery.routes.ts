@@ -2,6 +2,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import * as controller from './delivery.controller.js'
+import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -317,6 +318,30 @@ export function createDeliveryRouter(): Router {
     '/delivery/executions/:executionId/accept',
     requireInternalKey,
     controller.acceptExecution
+  )
+  router.post(
+    '/delivery/executions/:executionId/delegation-tokens',
+    requireInternalKey,
+    delegationRateLimit('issue'),
+    controller.issueDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/verify',
+    requireInternalKey,
+    delegationRateLimit('verify'),
+    controller.verifyDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/:tokenId/revoke',
+    requireInternalKey,
+    delegationRateLimit('revoke'),
+    controller.revokeDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/purge-expired',
+    requireInternalKey,
+    delegationRateLimit('purge'),
+    controller.purgeExpiredDelegationTokens
   )
 
   router.get(

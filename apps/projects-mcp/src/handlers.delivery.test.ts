@@ -40,6 +40,7 @@ import {
   handleAiCatalogRuntimeOptionsGet,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
+  handleDelegationTokenCreate,
   handleDevelopmentContextCompact,
   handleImplementationContext,
   handleImplementationDecisionsCreate,
@@ -275,6 +276,7 @@ describe('delivery handlers', () => {
     stepId: null,
     briefId: 'impbrf_1',
     parentExecutionId: null,
+    delegationDepth: 0,
     harnessSessionId: null,
     sourceRef: null,
     modelProviderKey: null,
@@ -791,6 +793,52 @@ describe('delivery handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
+  it('agent_execution_update passes the concurrency guard through', async () => {
+    const updateSpy = vi
+      .spyOn(client.delivery.executions, 'update')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleAgentExecutionUpdate(client, config, {
+      execution: 'agex_1',
+      status: 'completed',
+      expectedUpdatedAt: 1791824000,
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      status: 'completed',
+      expectedUpdatedAt: 1791824000,
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('delegation_token_create passes the idempotency reference through', async () => {
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValueOnce({
+      data: { ...mockExecution, id: 'agex_1', runId: 'imprun_1' },
+      error: null,
+    })
+    const issueSpy = vi
+      .spyOn(client.delivery.delegation, 'issue')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.delegation-token',
+          id: 'delt_1',
+          tenantId: 'ten_1',
+          executionId: 'agex_1',
+          runId: 'imprun_1',
+          token: 'pjdt_raw',
+          expiresAt: 1791828000,
+          createdAt: 1791824000,
+        },
+        error: null,
+      })
+    const result = await handleDelegationTokenCreate(client, config, {
+      execution: 'agex_1',
+      sourceRef: 'launch:unique',
+    })
+    expect(issueSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      sourceRef: 'launch:unique',
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
   it('agent_execution_report submits the report', async () => {
     const reportSpy = vi
       .spyOn(client.delivery.executions, 'report')
@@ -886,6 +934,10 @@ describe('delivery handlers', () => {
   })
 
   it('verification_check_update forwards check results', async () => {
+    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+      data: mockCheck,
+      error: null,
+    })
     const updateSpy = vi
       .spyOn(client.delivery.verificationChecks, 'update')
       .mockResolvedValueOnce({ data: mockCheck, error: null })
@@ -958,6 +1010,10 @@ describe('issue_development_link', () => {
 
   it('sends the issue ref in the path and never in the strict API body', async () => {
     const { handleIssueDevelopmentLink } = await import('./handlers')
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
     const createSpy = vi
       .spyOn(client.developmentLinks, 'create')
       .mockResolvedValueOnce({

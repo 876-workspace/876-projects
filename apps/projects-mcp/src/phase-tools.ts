@@ -6,6 +6,7 @@ import {
   trackingWarningSchema,
 } from '@876/projects/contracts'
 import { hasWriteScope, type Config } from './config'
+import { requireWriteCapability } from './authorization'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 import { humanTitleWarnings } from './planning-diagnostics'
 
@@ -89,6 +90,8 @@ export function registerPhaseWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const phaseAuthz = requireWriteCapability(config, 'phase.manage')
+      if (phaseAuthz) return phaseAuthz
       const result = await client.milestones.create(config.organizationId, args)
       if (result.error) return toolError(result.error)
       const trackingWarnings = humanTitleWarnings(args.name, args.key)
@@ -118,6 +121,8 @@ export function registerPhaseWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const phaseAuthz = requireWriteCapability(config, 'phase.manage')
+      if (phaseAuthz) return phaseAuthz
       const { phase, ...input } = args
       const result = await client.milestones.update(
         config.organizationId,

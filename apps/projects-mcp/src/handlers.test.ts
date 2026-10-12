@@ -492,6 +492,10 @@ describe('handlers', () => {
 
   it('issue_comment requires a default user so created comments remain owned', async () => {
     const commentSpy = vi.spyOn(client.comments, 'create')
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
     const missingAuthor = await handleIssueComment(client, config, {
       issue: 'CONSOLE-12',
       body: 'A comment',
@@ -515,6 +519,10 @@ describe('handlers', () => {
 
   it('issue_comment forwards rich content and rejects mixed bodies', async () => {
     const commentSpy = vi.spyOn(client.comments, 'create')
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
     const withUser: Config = { ...config, defaultUserId: 'usr_commenter' }
     const content = {
       schema: '876.richdoc',

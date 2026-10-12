@@ -1,0 +1,48 @@
+export {
+  CANONICAL_PROJECTS_MCP,
+  PROJECTS_MCP_SERVER_NAME,
+} from './canonical.js'
+export type { CanonicalMcpServer } from './canonical.js'
+export { hostEnvironmentFromProcess } from './env.js'
+export type { HostEnvironment } from './env.js'
+export type {
+  HarnessAdapter,
+  HarnessDetection,
+  HarnessId,
+  HarnessMcpState,
+} from './harness.js'
+export { discoverHarnesses } from './harnesses/index.js'
+export { HARNESS_ADAPTERS } from './harnesses/adapters.js'
+export { registryPath, syncAllHarnesses, syncHarness } from './sync.js'
+export type {
+  HarnessSyncResult,
+  SyncAction,
+  SyncOptions,
+  SyncSummary,
+} from './sync.js'
+export {
+  buildChildEnv,
+  defaultSpawn,
+  launchAgent,
+  runLaunchPreflight,
+} from './launch.js'
+export type {
+  LaunchOutcome,
+  LaunchRequest,
+  PreflightResult,
+  PreflightStep,
+  SpawnFn,
+  SpawnResult,
+  TrackedLaunch,
+} from './launch.js'
+export {
+  createLaunchProjectsClient,
+  resolveLaunchProjectsConfig,
+} from './projects.js'
+export type {
+  LaunchExecutionInput,
+  LaunchExecutionUpdate,
+  LaunchProjectsClient,
+  LaunchProjectsConfig,
+  LaunchTokenInput,
+} from './projects.js'

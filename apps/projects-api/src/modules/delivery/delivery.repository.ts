@@ -893,6 +893,104 @@ export async function retrieveExecution(
   return row as AgentExecutionRow | null
 }
 
+export type DelegationTokenRow = {
+  id: string
+  tenantId: string
+  executionId: string
+  runId: string
+  projectId: string
+  issueIds: unknown
+  capabilities: unknown
+  tokenHash: string
+  createdByExecutionId: string | null
+  sourceRef: string | null
+  expiresAt: bigint
+  revokedAt: bigint | null
+  createdAt: bigint
+}
+
+export async function createDelegationToken(params: {
+  id: string
+  tenantId: string
+  executionId: string
+  runId: string
+  projectId: string
+  issueIds: string[]
+  capabilities: string[] | null
+  tokenHash: string
+  createdByExecutionId: string | null
+  sourceRef: string | null
+  expiresAt: bigint
+  createdAt: bigint
+}): Promise<DelegationTokenRow> {
+  const { capabilities, ...rest } = params
+  const row = await prisma.delegationToken.create({
+    data: {
+      ...rest,
+      issueIds: params.issueIds,
+      capabilities: capabilities ?? Prisma.DbNull,
+    },
+  })
+  return row as DelegationTokenRow
+}
+
+export async function retrieveDelegationTokenByHash(
+  tenantId: string,
+  tokenHash: string
+): Promise<DelegationTokenRow | null> {
+  const row = await prisma.delegationToken.findFirst({
+    where: { tenantId, tokenHash },
+  })
+  return row as DelegationTokenRow | null
+}
+
+export async function retrieveDelegationTokenBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<DelegationTokenRow | null> {
+  const row = await prisma.delegationToken.findFirst({
+    where: { tenantId, sourceRef },
+  })
+  return row as DelegationTokenRow | null
+}
+
+export async function purgeExpiredDelegationTokens(
+  tenantId: string,
+  now: bigint
+): Promise<number> {
+  const result = await prisma.delegationToken.deleteMany({
+    where: { tenantId, expiresAt: { lte: now } },
+  })
+  return result.count
+}
+
+export async function releaseDelegationTokenSourceRef(
+  tenantId: string,
+  id: string
+): Promise<void> {
+  await prisma.delegationToken.updateMany({
+    where: { id, tenantId },
+    data: { sourceRef: null },
+  })
+}
+
+export async function revokeDelegationToken(
+  tenantId: string,
+  id: string,
+  revokedAt: bigint
+): Promise<DelegationTokenRow | null> {
+  const existing = await prisma.delegationToken.findFirst({
+    where: { id, tenantId },
+  })
+  if (!existing) return null
+  if (existing.revokedAt !== null) return existing as DelegationTokenRow
+  const row = await prisma.delegationToken.update({
+    where: { id },
+    data: { revokedAt },
+  })
+  return row as DelegationTokenRow
+}
+
 export async function retrieveExecutionBySourceRef(
   tenantId: string,
   sourceRef: string
@@ -910,6 +1008,7 @@ export async function createExecution(params: {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  delegationDepth: number
   sourceRef: string | null
   harnessSessionId: string | null
   role: string
@@ -1061,7 +1160,8 @@ export async function updateExecutionIfStatus(
   id: string,
   expectedStatus: string,
   params: ExecutionUpdate,
-  event?: ExecutionMutationEvent | ExecutionMutationEvent[] | null
+  event?: ExecutionMutationEvent | ExecutionMutationEvent[] | null,
+  expectedUpdatedAt?: bigint | null
 ): Promise<AgentExecutionRow | null> {
   const execution = await prisma.agentExecution.findFirst({
     where: { tenantId, id },
@@ -1077,6 +1177,7 @@ export async function updateExecutionIfStatus(
         status: expectedStatus,
         ...(params.startedAt !== undefined ? { startedAt: null } : {}),
         ...(params.finishedAt !== undefined ? { finishedAt: null } : {}),
+        ...(expectedUpdatedAt != null ? { updatedAt: expectedUpdatedAt } : {}),
       },
       data: params,
     })

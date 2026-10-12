@@ -54,6 +54,55 @@ describe('Live delivery cards', () => {
     expect(screen.getByRole('heading', { name: 'Briefs' })).toBeTruthy()
     expect(screen.getByText('Verify mobile behavior')).toBeTruthy()
   })
+  it('leads with the observed lease, not a stale running status', () => {
+    const scope = liveScope()
+    const stale = {
+      ...scope.currentWork[0]!.activeExecutions[0]!,
+      id: 'execution-stale',
+      modelName: 'Stale Model',
+      status: 'running',
+      lastActivityAt: 995,
+      presence: {
+        state: 'stale',
+        basis: 'activity',
+        lastActivityAt: 500,
+        ageSeconds: 500,
+        expiresAt: null,
+      },
+    } as const
+    const live = {
+      ...scope.currentWork[0]!.activeExecutions[0]!,
+      id: 'execution-live',
+      modelName: 'Live Model',
+      status: 'running',
+      lastActivityAt: 990,
+    }
+    scope.currentWork[0]!.activeExecutions = [stale, live] as never
+    scope.executions = [stale, live] as never
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.getByText('Live Model')).toBeTruthy()
+    expect(screen.queryByText('Stale Model')).toBeNull()
+  })
+  it('labels unfinished executions by observed presence, not status', () => {
+    const scope = liveScope()
+    scope.currentWork[0]!.activeExecutions[0]!.status = 'running'
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.getByText(/live for/)).toBeTruthy()
+    expect(screen.queryByText(/running for/)).toBeNull()
+    cleanup()
+    const staleScope = liveScope()
+    staleScope.currentWork[0]!.activeExecutions[0]!.presence = {
+      state: 'stale',
+      basis: 'activity',
+      lastActivityAt: 500,
+      ageSeconds: 500,
+      expiresAt: null,
+    }
+    render(<LiveScopeCard scope={staleScope} now={1000} />)
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.getByText(/open for/)).toBeTruthy()
+  })
   it('limits Home cards and filters attention with the same selection used by counters', () => {
     const scopes = Array.from({ length: 6 }, () => liveScope())
     scopes[0]!.lifecycle!.state = 'needs-attention'

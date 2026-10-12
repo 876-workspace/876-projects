@@ -4128,6 +4128,7 @@ export const agentExecutionSchema = z.object({
   briefId: z.string().nullable(),
   briefContentHash: z.string().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   sourceRef: z.string().nullable().default(null),
   modelProviderKey: z.string().nullable().default(null),
@@ -4166,6 +4167,37 @@ export const agentExecutionSchema = z.object({
 export type AgentExecution = z.infer<typeof agentExecutionSchema>
 export const agentExecutionListSchema = createListSchema(agentExecutionSchema)
 export type AgentExecutionList = z.infer<typeof agentExecutionListSchema>
+export const delegationTokenIssueSchema = z.strictObject({
+  ttlSeconds: z.number().int().min(60).max(86400).optional(),
+  capabilities: z.array(z.string().min(1)).max(60).optional(),
+  createdByExecutionId: z.string().trim().min(1).nullable().optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+})
+export type DelegationTokenIssueInput = z.infer<
+  typeof delegationTokenIssueSchema
+>
+export const delegationTokenSchema = z.object({
+  object: z.literal('projects.delegation-token'),
+  id: z.string(),
+  tenantId: z.string(),
+  executionId: z.string(),
+  runId: z.string(),
+  token: z.string(),
+  expiresAt: z.number(),
+  createdAt: z.number(),
+})
+export type DelegationToken = z.infer<typeof delegationTokenSchema>
+export const delegationTokenClaimsSchema = z.object({
+  object: z.literal('projects.delegation-claims'),
+  executionId: z.string(),
+  parentExecutionId: z.string().nullable(),
+  projectId: z.string(),
+  runId: z.string(),
+  issueIds: z.array(z.string()),
+  capabilities: z.array(z.string()).nullable(),
+  expiresAt: z.number(),
+})
+export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
 export type CreateAgentExecutionInput = {
   sourceRef?: string | null
   modelProviderKey?: string | null
@@ -4189,6 +4221,7 @@ export type CreateAgentExecutionInput = {
   startedAt?: number | null
 }
 export type UpdateAgentExecutionInput = {
+  expectedUpdatedAt?: number | null
   status?: z.infer<typeof executionStatusSchema>
   harnessSessionId?: string | null
   harnessVersion?: string | null

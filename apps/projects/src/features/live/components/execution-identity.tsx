@@ -54,6 +54,12 @@ export function ExecutionIdentity({
               {execution.presence?.state ?? 'offline'} (
               {execution.presence?.basis ?? 'none'})
             </dd>
+            {execution.delegationDepth != null ? (
+              <>
+                <dt>Depth</dt>
+                <dd>{execution.delegationDepth}</dd>
+              </>
+            ) : null}
             {config?.harness.version ? (
               <>
                 <dt>Version</dt>

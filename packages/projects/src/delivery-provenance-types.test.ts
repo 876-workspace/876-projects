@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  activeExecutionSummarySchema,
   agentExecutionReportSchema,
   agentExecutionReportSummarySchema,
   agentExecutionSchema,
@@ -29,6 +30,30 @@ const report = {
 }
 
 describe('delivery provenance contracts', () => {
+  it('carries delegation depth on live execution summaries', () => {
+    const summary = {
+      id: 'agex_child',
+      parentExecutionId: 'agex_root',
+      delegationDepth: 2,
+      role: 'implementer',
+      status: 'running',
+      modelKey: null,
+      rawModelIdentifier: null,
+      harnessKey: 'codex-cli',
+      routeKey: null,
+      startedAt: 900,
+      lastActivityAt: 970,
+      reportStatus: null,
+    }
+    expect(activeExecutionSummarySchema.parse(summary)).toMatchObject({
+      parentExecutionId: 'agex_root',
+      delegationDepth: 2,
+    })
+    const { delegationDepth: _omitted, ...legacy } = summary
+    expect(
+      activeExecutionSummarySchema.parse(legacy).delegationDepth
+    ).toBeNull()
+  })
   it('reads legacy executions without inventing historical acceptance actors', () => {
     const execution = agentExecutionSchema.parse({
       object: 'projects.agent-execution',

@@ -14,8 +14,21 @@ import {
   formatAgentBrief,
   type AgentBriefLink,
 } from '@876/projects/agent-brief'
+import {
+  MAX_DELEGATION_DEPTH,
+  ROLE_CAPABILITIES,
+} from '@876/projects/agent-authority'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
+import {
+  callerIdentityError,
+  effectiveCallerExecutionId,
+  effectiveAuthorityRole,
+  notOwnParentError,
+  requireReadCapability,
+  requireWriteCapability,
+  requireExecutionWrite,
+} from './authorization'
 import { attachNativePresence } from './capture/native-companion'
 import {
   getTimeOperatorClient,
@@ -152,8 +165,12 @@ import {
   implementationDecisionsCreateSchema,
   implementationDecisionsGetSchema,
   implementationDecisionsUpdateSchema,
+  agentExecutionContextSchema,
   agentExecutionCreateSchema,
+  agentExecutionDelegateSchema,
   agentExecutionUpdateSchema,
+  delegationTokenCreateSchema,
+  delegationTokenRevokeSchema,
   aiCatalogAttributionResolveSchema,
   aiCatalogHarnessGetSchema,
   aiCatalogHarnessesListSchema,
@@ -223,6 +240,25 @@ function writeScopeError(): ToolResult {
   return toolError({
     code: 'auth/insufficient-scope',
     message: `This tool requires the '${PROJECTS_WRITE_SCOPE}' scope.`,
+  })
+}
+
+/**
+ * Authorizes an issue-targeted mutation against a resolved issue. Grants may
+ * bind either the issue id or its human identifier, so both forms satisfy
+ * the issue dimension; anything else denies for non-orchestrator roles.
+ */
+function requireAssignedIssue(
+  config: Config,
+  capability: 'issue.comment.write' | 'development_link.create.assigned',
+  issue: { id: string; identifier: string }
+): ToolResult | null {
+  const byId = requireWriteCapability(config, capability, {
+    issueId: issue.id,
+  })
+  if (byId === null || issue.identifier === issue.id) return byId
+  return requireWriteCapability(config, capability, {
+    issueId: issue.identifier,
   })
 }
 
@@ -550,7 +586,8 @@ export async function handleIssueDependencyCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const depAuthz = requireWriteCapability(config, 'issue.update')
+  if (depAuthz) return depAuthz
 
   const parsed = issueDependencyCreateSchema.safeParse(args)
   if (!parsed.success)
@@ -685,7 +722,6 @@ export async function handleIssueDevelopmentLink(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = issueDevelopmentLinkSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -696,6 +732,14 @@ export async function handleIssueDevelopmentLink(
     })
   // The API body is strict; the issue ref travels in the path only.
   const { ref, ...input } = parsed.data
+  const resolved = await client.issues.retrieve(config.organizationId, ref)
+  if (resolved.error !== null) return toolError(resolved.error)
+  const linkAuthz = requireAssignedIssue(
+    config,
+    'development_link.create.assigned',
+    resolved.data
+  )
+  if (linkAuthz) return linkAuthz
   const result = await client.developmentLinks.create(
     config.organizationId,
     ref,
@@ -739,7 +783,8 @@ export async function handleIssueCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const issueAuthz = requireWriteCapability(config, 'issue.create')
+  if (issueAuthz) return issueAuthz
   const parsed = issueCreateSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -812,7 +857,8 @@ export async function handleIssueUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const issueAuthz = requireWriteCapability(config, 'issue.update')
+  if (issueAuthz) return issueAuthz
   const parsed = issueUpdateSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -869,7 +915,6 @@ export async function handleIssueComment(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = issueCommentSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -887,6 +932,14 @@ export async function handleIssueComment(
     })
 
   const { issue, ...content } = parsed.data
+  const resolved = await client.issues.retrieve(config.organizationId, issue)
+  if (resolved.error !== null) return toolError(resolved.error)
+  const commentAuthz = requireAssignedIssue(
+    config,
+    'issue.comment.write',
+    resolved.data
+  )
+  if (commentAuthz) return commentAuthz
   const result = await client.comments.create(config.organizationId, issue, {
     ...content,
     authorUserId: config.defaultUserId,
@@ -1095,7 +1148,8 @@ export async function handleCaptureCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const captureAuthz = requireWriteCapability(config, 'followup.propose')
+  if (captureAuthz) return captureAuthz
   const parsed = captureCreateSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -1152,7 +1206,8 @@ export async function handleCapturePromote(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const promoteAuthz = requireWriteCapability(config, 'issue.create')
+  if (promoteAuthz) return promoteAuthz
   const parsed = capturePromoteSchema.safeParse(args)
   if (!parsed.success)
     return toolError({
@@ -1791,10 +1846,13 @@ export async function handleWikiPageUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = wikiPageUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { projectId, page, ...input } = parsed.data
+  // Canonical shared knowledge: orchestrator-only. Workers report findings
+  // through execution reports and proposals instead.
+  const wikiAuthz = requireWriteCapability(config, 'documentation.manage')
+  if (wikiAuthz) return wikiAuthz
   const result = await client.wiki.update(
     config.organizationId,
     projectId,
@@ -1985,7 +2043,8 @@ export async function handleHarnessSessionsCreateOrResume(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const sessionAuthz = requireWriteCapability(config, 'session.start')
+  if (sessionAuthz) return sessionAuthz
   const parsed = harnessSessionsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const result = await client.delivery.sessions.createOrResume(
@@ -2006,7 +2065,8 @@ export async function handleDevelopmentSessionStart(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const sessionAuthz = requireWriteCapability(config, 'session.start')
+  if (sessionAuthz) return sessionAuthz
   const parsed = developmentSessionStartSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { workIntent, trackingWarnings, ...sessionInput } = parsed.data
@@ -2155,7 +2215,8 @@ export async function handleImplementationRunsCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const runAuthz = requireWriteCapability(config, 'run.create')
+  if (runAuthz) return runAuthz
   const parsed = implementationRunsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { ref, ...input } = parsed.data
@@ -2192,7 +2253,8 @@ export async function handleImplementationRunsUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const runAuthz = requireWriteCapability(config, 'run.update')
+  if (runAuthz) return runAuthz
   const parsed = implementationRunsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
@@ -2212,7 +2274,8 @@ export async function handleImplementationRunsComplete(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const runAuthz = requireWriteCapability(config, 'run.complete')
+  if (runAuthz) return runAuthz
   const parsed = implementationRunsCompleteSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const result = await client.delivery.runs.complete(
@@ -2348,7 +2411,8 @@ export async function handleImplementationPlansUpsert(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const planAuthz = requireWriteCapability(config, 'run.update')
+  if (planAuthz) return planAuthz
   const parsed = implementationPlansUpsertSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { issue, ...input } = parsed.data
@@ -2471,7 +2535,8 @@ export async function handleDevelopmentPolicyUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const policyAuthz = requireWriteCapability(config, 'policy.manage')
+  if (policyAuthz) return policyAuthz
   const parsed = developmentPolicyUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { project, ...input } = parsed.data
@@ -2492,7 +2557,8 @@ export async function handleDevelopmentPolicyAdoptV2(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const policyAuthz = requireWriteCapability(config, 'policy.manage')
+  if (policyAuthz) return policyAuthz
   const parsed = developmentPolicyAdoptV2Schema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const result = await client.delivery.policy.adoptV2(
@@ -2545,7 +2611,8 @@ export async function handleImplementationStepsCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const stepAuthz = requireWriteCapability(config, 'run.update')
+  if (stepAuthz) return stepAuthz
   const parsed = implementationStepsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
@@ -2582,10 +2649,18 @@ export async function handleImplementationStepsUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = implementationStepsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { step, ...input } = parsed.data
+  const resolved = await client.delivery.steps.retrieve(
+    config.organizationId,
+    step
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+  const stepAuthz = requireWriteCapability(config, 'issue.progress.write', {
+    runId: resolved.data.runId,
+  })
+  if (stepAuthz) return stepAuthz
   const result = await client.delivery.steps.update(
     config.organizationId,
     step,
@@ -2639,7 +2714,8 @@ export async function handleImplementationBriefsCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const briefAuthz = requireWriteCapability(config, 'execution.delegate')
+  if (briefAuthz) return briefAuthz
   const parsed = implementationBriefsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
@@ -2676,7 +2752,8 @@ export async function handleImplementationBriefsUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const briefAuthz = requireWriteCapability(config, 'execution.delegate')
+  if (briefAuthz) return briefAuthz
   const parsed = implementationBriefsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { brief, ...input } = parsed.data
@@ -2748,10 +2825,13 @@ export async function handleImplementationDecisionsCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = implementationDecisionsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
+  const decisionAuthz = requireWriteCapability(config, 'decision.propose', {
+    runId: run,
+  })
+  if (decisionAuthz) return decisionAuthz
   const result = await client.delivery.decisions.create(
     config.organizationId,
     run,
@@ -2785,7 +2865,8 @@ export async function handleImplementationDecisionsUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
+  const decisionAuthz = requireWriteCapability(config, 'decision.manage')
+  if (decisionAuthz) return decisionAuthz
   const parsed = implementationDecisionsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { decision, ...input } = parsed.data
@@ -2805,10 +2886,11 @@ export async function handleAgentExecutionCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = agentExecutionCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
+  const createAuthz = requireWriteCapability(config, 'execution.create')
+  if (createAuthz) return createAuthz
   const result = await client.delivery.executions.create(
     config.organizationId,
     run,
@@ -2820,6 +2902,218 @@ export async function handleAgentExecutionCreate(
   })
 }
 
+export async function handleAgentExecutionDelegate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionDelegateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  // Constrained delegation: the caller may only parent children to itself,
+  // inside its own run and delegation depth. Orchestrators placing
+  // arbitrary executions use agent_execution_create instead.
+  const caller = effectiveCallerExecutionId(config)
+  if (caller === null) return callerIdentityError()
+  const { parentExecutionId, role, ...input } = parsed.data
+  if (parentExecutionId !== caller) return notOwnParentError()
+  const parent = await client.delivery.executions.retrieve(
+    config.organizationId,
+    caller
+  )
+  if (parent.error !== null) return toolError(parent.error)
+  const childDepth = parent.data.delegationDepth + 1
+  if (childDepth > MAX_DELEGATION_DEPTH)
+    return toolError({
+      code: 'projects/execution-max-depth',
+      message: `Delegating from depth ${parent.data.delegationDepth} would exceed the maximum delegation depth of ${MAX_DELEGATION_DEPTH}.`,
+    })
+  const delegateAuthz = requireWriteCapability(config, 'execution.delegate', {
+    executionId: caller,
+    runId: parent.data.runId,
+  })
+  if (delegateAuthz) return delegateAuthz
+  // The child scope is subset of the grant: assigned step/brief must belong
+  // to the granted run.
+  if (input.stepId) {
+    const step = await client.delivery.steps.retrieve(
+      config.organizationId,
+      input.stepId
+    )
+    if (step.error !== null) return toolError(step.error)
+    const stepAuthz = requireWriteCapability(config, 'execution.delegate', {
+      executionId: caller,
+      runId: step.data.runId,
+    })
+    if (stepAuthz) return stepAuthz
+  }
+  if (input.briefId) {
+    const brief = await client.delivery.briefs.retrieve(
+      config.organizationId,
+      input.briefId
+    )
+    if (brief.error !== null) return toolError(brief.error)
+    const briefAuthz = requireWriteCapability(config, 'execution.delegate', {
+      executionId: caller,
+      runId: brief.data.runId,
+    })
+    if (briefAuthz) return briefAuthz
+  }
+  const result = await client.delivery.executions.create(
+    config.organizationId,
+    parent.data.runId,
+    { ...input, parentExecutionId: caller, role }
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecution(result.data), {
+    execution: result.data,
+  })
+}
+
+export async function handleAgentExecutionContext(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionContextSchema.safeParse(args ?? {})
+  if (!parsed.success) return invalidArguments(parsed.error)
+  // Self-scoped bootstrap: non-orchestrators may only load their own
+  // execution; the target defaults to the authenticated caller.
+  const role = effectiveAuthorityRole(config)
+  const caller = effectiveCallerExecutionId(config)
+  const target = parsed.data.execution ?? caller
+  if (target === null) return callerIdentityError()
+  if (role !== 'orchestrator' && target !== caller)
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message:
+        'Non-orchestrator roles may only load their own execution context.',
+    })
+  const readAuthz = requireReadCapability(config, 'execution.self.read', {
+    executionId: target,
+  })
+  if (readAuthz) return readAuthz
+  const execution = await client.delivery.executions.retrieve(
+    config.organizationId,
+    target
+  )
+  if (execution.error !== null) return toolError(execution.error)
+  const run = await client.delivery.runs.retrieve(
+    config.organizationId,
+    execution.data.runId
+  )
+  if (run.error !== null) return toolError(run.error)
+  const issue = await client.issues.retrieve(
+    config.organizationId,
+    run.data.issueId
+  )
+  if (issue.error !== null) return toolError(issue.error)
+  const brief = execution.data.briefId
+    ? await client.delivery.briefs.retrieve(
+        config.organizationId,
+        execution.data.briefId
+      )
+    : null
+  if (brief?.error) return toolError(brief.error)
+  const step = execution.data.stepId
+    ? await client.delivery.steps.retrieve(
+        config.organizationId,
+        execution.data.stepId
+      )
+    : null
+  if (step?.error) return toolError(step.error)
+  const parent = execution.data.parentExecutionId
+    ? await client.delivery.executions.retrieve(
+        config.organizationId,
+        execution.data.parentExecutionId
+      )
+    : null
+  if (parent?.error) return toolError(parent.error)
+  const context = {
+    execution: execution.data,
+    run: run.data,
+    issue: issue.data,
+    brief: brief?.data ?? null,
+    step: step?.data ?? null,
+    parentExecution: parent?.data ?? null,
+    allowedCapabilities: ROLE_CAPABILITIES[role].filter(
+      (capability) =>
+        config.principal?.capabilities == null ||
+        config.principal.capabilities.includes(capability)
+    ),
+    reportingExpectations: {
+      progress:
+        'Report progress with agent_execution_report_submit against your own execution; keep the run and assigned issue updated through scoped worker tools only.',
+      completion:
+        'Submit a final report, then mark your own execution completed with agent_execution_update. Never complete the run or close the issue; the orchestrator reconciles shared state.',
+    },
+  }
+  const lines = [
+    `${issue.data.identifier} · ${issue.data.title}`,
+    `Run ${run.data.number}: ${run.data.title}`,
+    `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
+    brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
+    step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',
+    parent?.data
+      ? `Parent: ${parent.data.id} (${parent.data.role})`
+      : 'Parent: none (root execution)',
+    `Capabilities: ${context.allowedCapabilities.length} granted`,
+  ]
+  return toolSuccess(lines.join('\n'), { context })
+}
+
+export async function handleDelegationTokenCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = delegationTokenCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { execution, ...input } = parsed.data
+  const resolved = await client.delivery.executions.retrieve(
+    config.organizationId,
+    execution
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+  // Minting new authority is orchestrator-only: workers hold
+  // execution.delegate for child creation but never execution.manage, so
+  // even self-targeted issuance denies for credentialed workers.
+  const issueAuthz = requireWriteCapability(config, 'execution.manage', {
+    executionId: resolved.data.id,
+    runId: resolved.data.runId,
+  })
+  if (issueAuthz) return issueAuthz
+  const result = await client.delivery.delegation.issue(
+    config.organizationId,
+    resolved.data.id,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `Delegation token ${result.data.id} issued for execution ${result.data.executionId}; expires at ${result.data.expiresAt}. The raw token is shown once and never stored.`,
+    { token: result.data }
+  )
+}
+
+export async function handleDelegationTokenRevoke(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = delegationTokenRevokeSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const revokeAuthz = requireWriteCapability(config, 'execution.manage')
+  if (revokeAuthz) return revokeAuthz
+  const result = await client.delivery.delegation.revoke(
+    config.organizationId,
+    parsed.data.tokenId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `Delegation token ${parsed.data.tokenId} revoked: ${result.data.revoked}.`,
+    { revoked: result.data.revoked }
+  )
+}
+
 export async function handleAgentExecutionUpdate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -2829,6 +3123,8 @@ export async function handleAgentExecutionUpdate(
   const parsed = agentExecutionUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { execution, ...input } = parsed.data
+  const ownAuthz = requireExecutionWrite(config, execution)
+  if (ownAuthz) return ownAuthz
   const result = await client.delivery.executions.update(
     config.organizationId,
     execution,
@@ -2995,6 +3291,8 @@ export async function handleAgentExecutionReport(
   const parsed = agentExecutionReportSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { execution, ...input } = parsed.data
+  const ownAuthz = requireExecutionWrite(config, execution)
+  if (ownAuthz) return ownAuthz
   const result = await client.delivery.executions.report(
     config.organizationId,
     execution,
@@ -3051,6 +3349,8 @@ export async function handleAgentExecutionReportSubmit(
   const parsed = agentExecutionReportSubmitSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { execution, ...input } = parsed.data
+  const ownAuthz = requireExecutionWrite(config, execution)
+  if (ownAuthz) return ownAuthz
   const created = await client.delivery.executions.reports.create(
     config.organizationId,
     execution,
@@ -3067,10 +3367,17 @@ export async function handleVerificationCheckCreate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = verificationCheckCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
+  // Workers must attribute the check to their own execution; the grant check
+  // below enforces attribution alongside the run binding.
+  const checkAuthz = requireWriteCapability(
+    config,
+    'verification.self.create',
+    { runId: run, executionId: input.executionId ?? null }
+  )
+  if (checkAuthz) return checkAuthz
   const result = await client.delivery.verificationChecks.create(
     config.organizationId,
     run,
@@ -3087,10 +3394,20 @@ export async function handleVerificationCheckUpdate(
   config: Config,
   args: unknown
 ): Promise<ToolResult> {
-  if (!hasWriteScope(config)) return writeScopeError()
   const parsed = verificationCheckUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { check, ...input } = parsed.data
+  const resolved = await client.delivery.verificationChecks.retrieve(
+    config.organizationId,
+    check
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+  const checkAuthz = requireWriteCapability(
+    config,
+    'verification.self.update',
+    { runId: resolved.data.runId, executionId: resolved.data.executionId }
+  )
+  if (checkAuthz) return checkAuthz
   const result = await client.delivery.verificationChecks.update(
     config.organizationId,
     check,

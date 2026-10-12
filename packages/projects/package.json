@@ -27,6 +27,10 @@
       "types": "./src/agent-brief.ts",
       "default": "./src/agent-brief.ts"
     },
+    "./agent-authority": {
+      "types": "./src/agent-authority.ts",
+      "default": "./src/agent-authority.ts"
+    },
     "./service": {
       "types": "./src/service-client.ts",
       "default": "./src/service-client.ts"

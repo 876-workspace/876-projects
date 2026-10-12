@@ -167,7 +167,7 @@ export function buildActiveWorkQuery(
     ), execution_summaries AS (
       SELECT e.run_id, e.role, e.status, e.parent_execution_id, e.created_at, e.id,
         jsonb_build_object('id', e.id, 'role', e.role, 'status', e.status,
-          'parentExecutionId', e.parent_execution_id, 'briefId', e.brief_id,
+          'parentExecutionId', e.parent_execution_id, 'delegationDepth', e.delegation_depth, 'briefId', e.brief_id,
           'finishedAt', e.finished_at, 'harnessVersion', e.harness_version,
           'controllerHarnessKey', e.controller_harness_key,
           'runtimeConfiguration', e.runtime_configuration,

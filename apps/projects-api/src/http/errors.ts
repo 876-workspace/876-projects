@@ -160,6 +160,33 @@ export const PROJECTS_ERRORS = {
     message: 'Execution parent relationships cannot contain cycles.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/execution-max-depth': {
+    message:
+      'This delegation would exceed the maximum execution delegation depth.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/delegation-token-invalid': {
+    message: 'The delegation token is invalid, expired, or revoked.',
+    httpStatus: 401 as HttpStatusCode,
+  },
+  'projects/delegation-token-not-found': {
+    message: 'The delegation token could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/delegation-capability-invalid': {
+    message:
+      'Delegated capabilities must be a subset of the worker capability set.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/delegation-execution-terminal': {
+    message: 'Delegation tokens cannot be issued for terminal executions.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/delegation-source-conflict': {
+    message:
+      'This delegation source reference is already used by another execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/execution-report-final': {
     message: 'This report is immutable. Submit a new report to supersede it.',
     httpStatus: 409 as HttpStatusCode,
@@ -171,6 +198,11 @@ export const PROJECTS_ERRORS = {
   'projects/execution-source-conflict': {
     message:
       'This execution source reference is already used by another execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-update-conflict': {
+    message:
+      'The execution changed since it was read. Refresh and retry the update.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/development-link-run-mismatch': {
