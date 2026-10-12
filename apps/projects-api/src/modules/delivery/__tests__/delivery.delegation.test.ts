@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { repository, service, eventWrite } = vi.hoisted(() => ({
   repository: {
@@ -68,12 +68,16 @@ function tokenRow(overrides: Record<string, unknown> = {}) {
 describe('delegation tokens', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Number(CREATED_AT) * 1000)
     service.resolveEnabledTenant.mockResolvedValue({
       data: { id: 'ten_1' },
       error: null,
     })
     service.resolveRun.mockResolvedValue({ data: runRow(), error: null })
   })
+
+  afterEach(() => vi.useRealTimers())
 
   it('issues a single-use raw token bound to the execution run scope', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
