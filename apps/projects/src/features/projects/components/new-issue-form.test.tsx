@@ -117,6 +117,7 @@ describe('NewIssueForm', () => {
     await waitFor(() =>
       expect(mocks.createIssue).toHaveBeenCalledWith({
         title: 'Ship the fix',
+        summary: null,
         projectId: undefined,
         description: null,
         typeKey: 'bug',
@@ -164,13 +165,12 @@ describe('NewIssueForm', () => {
     await waitFor(() =>
       expect(mocks.createIssue).toHaveBeenCalledWith({
         title: 'Production regression',
+        summary: null,
         projectId: undefined,
         description: null,
         typeKey: 'bug',
         status: 'triage',
-        customFields: [
-          { fieldId: 'field_environment', value: 'production' },
-        ],
+        customFields: [{ fieldId: 'field_environment', value: 'production' }],
       })
     )
   })

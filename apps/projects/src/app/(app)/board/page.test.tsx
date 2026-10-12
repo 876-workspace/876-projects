@@ -41,19 +41,19 @@ vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: mocks.loadMembers,
 }))
 
-vi.mock('@/features/projects/workflow-state-options', async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import('@/features/projects/workflow-state-options')
-    >()
-  return { ...actual, loadWorkflowStateOptions: mocks.loadStates }
-})
+vi.mock(
+  '@/features/projects/workflow-state-options',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@/features/projects/workflow-state-options')
+      >()
+    return { ...actual, loadWorkflowStateOptions: mocks.loadStates }
+  }
+)
 
 vi.mock('@/features/projects/components/board-data', () => ({
-  BoardData: (props: {
-    query: Record<string, unknown>
-    groupBy: string
-  }) => {
+  BoardData: (props: { query: Record<string, unknown>; groupBy: string }) => {
     mocks.boardDataCalls.push(props)
     return <div>Board data</div>
   },
@@ -76,54 +76,46 @@ beforeEach(() => {
 })
 
 describe('BoardPage', () => {
-  it('renders the standard toolbar with Add and disabled transfer actions', async () => {
-    const user = userEvent.setup()
+  it('renders the board heading and new issue action', async () => {
     render(await BoardPage({ searchParams: Promise.resolve({}) }))
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'All states' })
+      screen.getByRole('heading', { level: 1, name: 'Board' })
     ).toBeInTheDocument()
-    expect(
-      await screen.findByRole('menuitem', { name: 'Refresh' })
-    ).toBeVisible()
-    expect(screen.getByRole('menuitem', { name: 'Import' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
-    expect(screen.getByRole('menuitem', { name: 'Export' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
-    expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'New issue' })).toHaveAttribute(
       'href',
       '/issues/new'
     )
   })
 
-  it('renders the status filter heading with every workflow state', async () => {
+  it('renders every workflow state and navigates when one is selected', async () => {
     const user = userEvent.setup()
     render(await BoardPage({ searchParams: Promise.resolve({}) }))
 
-    await user.click(
-      screen.getByRole('button', { name: 'Filter board by status' })
+    expect(
+      screen.getByRole('option', { name: 'State: All' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'State: To do' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'State: Done' })
+    ).toBeInTheDocument()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter by workflow state' }),
+      'done'
     )
-
-    expect(
-      await screen.findByRole('menuitem', { name: 'All states' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'To do' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Done' })).toBeInTheDocument()
+    expect(mocks.push).toHaveBeenCalledWith('/board?status=done')
   })
 
   it('passes a known status through to the board query', async () => {
-    render(await BoardPage({ searchParams: Promise.resolve({ status: 'done' }) }))
+    render(
+      await BoardPage({ searchParams: Promise.resolve({ status: 'done' }) })
+    )
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Done' })
-    ).toBeInTheDocument()
+      screen.getByRole('combobox', { name: 'Filter by workflow state' })
+    ).toHaveValue('done')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toBe('done')
   })
@@ -132,8 +124,8 @@ describe('BoardPage', () => {
     render(await BoardPage({ searchParams: Promise.resolve({}) }))
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'All states' })
-    ).toBeInTheDocument()
+      screen.getByRole('combobox', { name: 'Filter by workflow state' })
+    ).toHaveValue('all')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toBeUndefined()
   })
@@ -144,8 +136,8 @@ describe('BoardPage', () => {
     )
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'All states' })
-    ).toBeInTheDocument()
+      screen.getByRole('combobox', { name: 'Filter by workflow state' })
+    ).toHaveValue('all')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toBeUndefined()
   })
