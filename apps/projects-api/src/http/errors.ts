@@ -160,6 +160,11 @@ export const PROJECTS_ERRORS = {
     message: 'Execution parent relationships cannot contain cycles.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/execution-max-depth': {
+    message:
+      'This delegation would exceed the maximum execution delegation depth.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/execution-report-final': {
     message: 'This report is immutable. Submit a new report to supersede it.',
     httpStatus: 409 as HttpStatusCode,

@@ -832,6 +832,95 @@ describe('executions', () => {
     ])
   })
 
+  it('resolves depth 0 for root executions', async () => {
+    const resolved = await executionService.resolveDelegationDepth(
+      tenant.id,
+      'imprun_1',
+      'child',
+      null
+    )
+    expect(resolved).toEqual({ depth: 0 })
+    expect(repository.retrieveExecution).not.toHaveBeenCalled()
+  })
+
+  it('derives child depth from the stored parent depth', async () => {
+    repository.retrieveExecution.mockImplementation(async (_tenant, id) =>
+      executionRow({
+        id,
+        delegationDepth: id === 'a' ? 2 : 0,
+        parentExecutionId: id === 'a' ? 'b' : null,
+      })
+    )
+    const resolved = await executionService.resolveDelegationDepth(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'a'
+    )
+    expect(resolved).toEqual({ depth: 3 })
+  })
+
+  it('stores delegation depth and emits execution.delegated for children', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({
+        id: 'parent',
+        delegationDepth: 1,
+        parentExecutionId: null,
+      })
+    )
+    repository.createExecution.mockResolvedValue(
+      executionRow({ id: 'child', parentExecutionId: 'parent' })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      parentExecutionId: 'parent',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parentExecutionId: 'parent',
+        delegationDepth: 2,
+        event: expect.objectContaining({
+          eventType: 'execution.created',
+          metadata: expect.objectContaining({
+            parentExecutionId: 'parent',
+            delegationDepth: 2,
+          }),
+        }),
+      })
+    )
+    expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        eventType: 'execution.delegated',
+        subjectType: 'execution',
+        metadata: expect.objectContaining({
+          parentExecutionId: 'parent',
+          delegationDepth: 2,
+        }),
+      })
+    )
+  })
+
+  it('rejects delegation beyond the maximum depth', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({
+        id: 'parent',
+        delegationDepth: 4,
+        parentExecutionId: null,
+      })
+    )
+    const result = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      parentExecutionId: 'parent',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/execution-max-depth')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
   it.each(['completed', 'failed', 'canceled', 'quota-exhausted', 'killed'])(
     'cannot restart a terminal %s execution',
     async (status) => {

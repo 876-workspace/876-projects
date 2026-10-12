@@ -5,6 +5,7 @@ import {
   findDeliveryRoute,
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
+import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
 import {
   effectiveRuntimeSelection,
@@ -120,19 +121,46 @@ export async function validateExecutionParent(
   executionId: string,
   parentExecutionId: string | null | undefined
 ) {
+  const resolved = await resolveDelegationDepth(
+    tenantId,
+    runId,
+    executionId,
+    parentExecutionId
+  )
+  return 'error' in resolved ? resolved.error : null
+}
+
+/**
+ * Walks the parent chain to validate ancestry (cycle-free, same run) and to
+ * compute the delegation depth the child would occupy: roots sit at 0, each
+ * delegated level adds one. Trusts the stored parent depth when present and
+ * falls back to the walked ancestor count for pre-delegation rows.
+ */
+export async function resolveDelegationDepth(
+  tenantId: string,
+  runId: string,
+  executionId: string,
+  parentExecutionId: string | null | undefined
+): Promise<{ depth: number } | { error: ReturnType<typeof getError> }> {
+  if (!parentExecutionId) return { depth: 0 }
   const visited = new Set([executionId])
-  let ancestorId = parentExecutionId
+  let ancestorId: string | null | undefined = parentExecutionId
+  let walked = 0
+  let parentDepth: number | null = null
   while (ancestorId) {
     if (visited.has(ancestorId))
-      return getError('projects/execution-parent-cycle')
+      return { error: getError('projects/execution-parent-cycle') }
     visited.add(ancestorId)
     const ancestor = await repository.retrieveExecution(tenantId, ancestorId)
-    if (!ancestor) return getError('projects/agent-execution-not-found')
+    if (!ancestor)
+      return { error: getError('projects/agent-execution-not-found') }
     if (ancestor.runId !== runId)
-      return getError('projects/execution-parent-run-mismatch')
+      return { error: getError('projects/execution-parent-run-mismatch') }
+    if (walked === 0) parentDepth = ancestor.delegationDepth ?? null
+    walked += 1
     ancestorId = ancestor.parentExecutionId
   }
-  return null
+  return { depth: (parentDepth ?? walked - 1) + 1 }
 }
 
 async function resolveScopedStep(
@@ -210,13 +238,16 @@ export async function createExecution(
   )
   if (briefError !== null) return { data: null, error: briefError }
   const executionId = generateId('agentExecution')
-  const parentError = await validateExecutionParent(
+  const ancestry = await resolveDelegationDepth(
     tenantId,
     run.data.id,
     executionId,
     body.parentExecutionId
   )
-  if (parentError) return { data: null, error: parentError }
+  if ('error' in ancestry) return { data: null, error: ancestry.error }
+  if (ancestry.depth > MAX_DELEGATION_DEPTH)
+    return { data: null, error: getError('projects/execution-max-depth') }
+  const delegationDepth = ancestry.depth
   if (run.data.executionPattern === 'direct' && body.parentExecutionId) {
     log.warn(
       {
@@ -255,11 +286,15 @@ export async function createExecution(
     }
   }
   const timestamp = now()
+  const parentExecutionId = body.parentExecutionId ?? null
   const creationEvent = {
     id: generateId('deliveryEvent'),
     eventType: 'execution.created',
     actorType: 'system',
-    metadata: { role: body.role },
+    metadata: {
+      role: body.role,
+      ...(parentExecutionId ? { parentExecutionId, delegationDepth } : {}),
+    },
     occurredAt: timestamp,
   }
   let row: Awaited<ReturnType<typeof repository.createExecution>>
@@ -283,7 +318,8 @@ export async function createExecution(
       runId: run.data.id,
       stepId: body.stepId ?? null,
       briefId: body.briefId ?? null,
-      parentExecutionId: body.parentExecutionId ?? null,
+      parentExecutionId,
+      delegationDepth,
       harnessSessionId: body.harnessSessionId ?? null,
       sourceRef: body.sourceRef ?? null,
       event: creationEvent,
@@ -329,6 +365,21 @@ export async function createExecution(
   if (!row) return { data: null, error: getError('projects/run-immutable') }
   await applyUsage(tenantId, row.id, body.usage)
   await reconcileExecutionArtifacts(tenantId, row)
+  if (parentExecutionId) {
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      subjectType: 'execution',
+      subjectId: row.id,
+      stepId: row.stepId,
+      briefId: row.briefId,
+      executionId: row.id,
+      eventType: 'execution.delegated',
+      ...resolveEventActor({ agentExecutionId: parentExecutionId }),
+      metadata: { parentExecutionId, delegationDepth },
+    })
+  }
   return { data: serializeAgentExecution(row), error: null }
 }
 

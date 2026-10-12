@@ -910,6 +910,7 @@ export async function createExecution(params: {
   stepId: string | null
   briefId: string | null
   parentExecutionId: string | null
+  delegationDepth: number
   sourceRef: string | null
   harnessSessionId: string | null
   role: string

@@ -348,6 +348,7 @@ model AgentExecution {
   briefId               String? @map("brief_id")
   briefContentHash      String? @map("brief_content_hash")
   parentExecutionId     String? @map("parent_execution_id")
+  delegationDepth       Int     @default(0) @map("delegation_depth")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
