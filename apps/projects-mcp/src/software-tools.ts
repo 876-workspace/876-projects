@@ -11,6 +11,7 @@ import {
 } from '@876/projects/contracts'
 
 import { hasWriteScope, type Config } from './config'
+import { requireCapability } from './authorization'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 
 const projectId = z
@@ -260,6 +261,8 @@ export function registerSoftwareTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const softwareAuthz = requireCapability(config, 'evidence.create')
+      if (softwareAuthz) return softwareAuthz
       const result = await client.software.upsert(
         config.organizationId,
         args.projectId,
@@ -327,6 +330,8 @@ export function registerSoftwareTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const reconcileAuthz = requireCapability(config, 'issue.progress.write')
+      if (reconcileAuthz) return reconcileAuthz
       const result = await client.software.reconcile(
         config.organizationId,
         args.projectId,

@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 export type ProjectsMcpProfile = 'full' | 'worker' | 'orchestrator' | 'reader'
 
-const WORKER_TOOLS = new Set([
+export const WORKER_TOOLS = new Set([
   'planning_capabilities_get',
   'development_policy_get',
   'development_context',
@@ -41,7 +41,7 @@ const WORKER_TOOLS = new Set([
   'change_tour_get',
 ])
 
-const ORCHESTRATOR_EXTRAS = new Set([
+export const ORCHESTRATOR_EXTRAS = new Set([
   'workspace_get',
   'projects_list',
   'project_get',
