@@ -227,6 +227,7 @@ vi.mock(
 )
 const service = await import('../issues.service.js')
 const { createIssuesRouter } = await import('../issues.routes.js')
+const { errorHandler } = await import('../../../http/error-handler.js')
 
 const tenant = {
   id: 'prjten_test_1',
@@ -354,6 +355,7 @@ async function requestJson(
   const app = express()
   app.use(express.json())
   app.use('/v1/organizations/:organizationId/issues', createIssuesRouter())
+  app.use(errorHandler)
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
   const address = server.address()
@@ -1205,6 +1207,7 @@ describe('issues module', () => {
             description: 'Test issue description',
             status: 'todo',
             typeKey: 'task',
+            workKind: null,
             type: {
               object: 'projects.work-item-type',
               id: 'wit_task_1',
@@ -1542,5 +1545,117 @@ describe('issues module', () => {
     expect(response.body.data.object).toBe('projects.issue')
     expect(response.body.data.cycleId).toBe('cyc_1')
     expect(response.body.data.taskListId).toBeNull()
+  })
+
+  it('create persists workKind and serializes it on the issue', async () => {
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Cleanup issue',
+      workKind: 'cleanup',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.workKind).toBe('cleanup')
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ workKind: 'cleanup' })
+    )
+  })
+
+  it('create leaves workKind null when unclassified', async () => {
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id,
+      title: 'Generic task',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.workKind).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ workKind: null })
+    )
+  })
+
+  it('update sets workKind and writes a work-kind-changed event', async () => {
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, workKind: null })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      workKind: 'refactor',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.workKind).toBe('refactor')
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({ workKind: 'refactor' })
+    )
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'work-kind-changed',
+        fromValue: null,
+        toValue: 'refactor',
+      })
+    )
+  })
+
+  it('update writes no work-kind-changed event when the kind is unchanged', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      workKind: 'testing',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      workKind: 'testing',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('list parses a comma-separated workKind into an in filter', async () => {
+    repository.list.mockResolvedValue([])
+    repository.count.mockResolvedValue(0)
+
+    const result = await service.list('org_test_1', {
+      workKind: 'security,migration',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.list).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ workKind: ['security', 'migration'] })
+    )
+    expect(repository.count).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ workKind: ['security', 'migration'] })
+    )
+  })
+
+  it('POST /v1/organizations/:organizationId/issues accepts workKind and rejects unknown kinds', async () => {
+    const created = await requestJson(
+      'POST',
+      '/v1/organizations/org_test_1/issues',
+      {
+        projectId: mockProjectRow.id,
+        title: 'HTTP work kind issue',
+        workKind: 'documentation',
+      }
+    )
+
+    expect(created.status).toBe(201)
+    expect(created.body.error).toBeNull()
+    expect(created.body.data.workKind).toBe('documentation')
+
+    const rejected = await requestJson(
+      'POST',
+      '/v1/organizations/org_test_1/issues',
+      {
+        projectId: mockProjectRow.id,
+        title: 'HTTP invalid kind issue',
+        workKind: 'something-new',
+      }
+    )
+
+    expect(rejected.status).toBe(400)
+    expect(rejected.body.data).toBeNull()
+    expect(rejected.body.error.code).toBe('projects/invalid-request')
   })
 })

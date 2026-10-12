@@ -486,6 +486,7 @@ export async function handleIssuesList(
   if (parsed.data.project !== undefined) query.project = parsed.data.project
   if (parsed.data.status !== undefined) query.status = parsed.data.status
   if (parsed.data.priority !== undefined) query.priority = parsed.data.priority
+  if (parsed.data.workKind !== undefined) query.workKind = parsed.data.workKind
   if (parsed.data.assignee !== undefined) query.assignee = parsed.data.assignee
   if (parsed.data.label !== undefined) query.label = parsed.data.label
   if (parsed.data.parent !== undefined) query.parent = parsed.data.parent
@@ -810,6 +811,9 @@ export async function handleIssueCreate(
     ...(parsed.data.typeKey !== undefined
       ? { typeKey: parsed.data.typeKey }
       : {}),
+    ...(parsed.data.workKind !== undefined
+      ? { workKind: parsed.data.workKind }
+      : {}),
     ...(parsed.data.milestoneId !== undefined
       ? { milestoneId: parsed.data.milestoneId }
       : {}),
@@ -877,6 +881,7 @@ export async function handleIssueUpdate(
     input.description = parsed.data.description
   if (parsed.data.status !== undefined) input.status = parsed.data.status
   if (parsed.data.typeKey !== undefined) input.typeKey = parsed.data.typeKey
+  if (parsed.data.workKind !== undefined) input.workKind = parsed.data.workKind
   if (parsed.data.milestoneId !== undefined)
     input.milestoneId = parsed.data.milestoneId
   if (parsed.data.customFields !== undefined)

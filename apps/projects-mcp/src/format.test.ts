@@ -179,6 +179,7 @@ describe('format', () => {
 
     const output = formatIssue(minimalIssue)
     expect(output).not.toContain('null')
+    expect(output).not.toContain('Work kind:')
     expect(output).not.toContain('Assignee:')
     expect(output).not.toContain('Creator:')
     expect(output).not.toContain('Parent:')
@@ -189,6 +190,11 @@ describe('format', () => {
     expect(output).toContain('Status: ready-for-qa')
     expect(output).toContain('Priority: none')
     expect(output).toContain('Comments: 0')
+  })
+
+  it('a set work kind renders as a Work kind line', () => {
+    const output = formatIssue({ ...sampleIssue, workKind: 'security' })
+    expect(output).toContain('Work kind: security')
   })
 
   it('a Unix-seconds timestamp renders as an ISO date', () => {
@@ -266,9 +272,8 @@ describe('delivery formatters expose ids', () => {
   })
 
   it('prints the brief and execution ids', async () => {
-    const { formatImplementationBrief, formatAgentExecution } = await import(
-      './format'
-    )
+    const { formatImplementationBrief, formatAgentExecution } =
+      await import('./format')
     const brief = formatImplementationBrief({
       id: 'impbrf_1',
       key: 'taxonomy',
@@ -285,6 +290,8 @@ describe('delivery formatters expose ids', () => {
     } as unknown as Parameters<typeof formatAgentExecution>[0])
 
     expect(brief).toBe('[ready] taxonomy — Taxonomy import (ID: impbrf_1)')
-    expect(execution).toBe('implementer [running] gpt-6-sol via native (ID: agx_1)')
+    expect(execution).toBe(
+      'implementer [running] gpt-6-sol via native (ID: agx_1)'
+    )
   })
 })

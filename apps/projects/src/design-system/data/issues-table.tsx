@@ -8,6 +8,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import {
   StatusChip,
   StatusDot,
@@ -98,6 +99,10 @@ export function IssuesTable({
                     href={`${issuesHref}/${issue.identifier}`}
                     className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
+                    <WorkItemIcon
+                      typeKey={issue.typeKey}
+                      workKind={issue.workKind}
+                    />
                     {issue.title}
                   </Link>
                   {issue.labels && issue.labels.length > 0 ? (
@@ -169,6 +174,10 @@ export function IssuesTable({
               className="border-line focus-visible:outline-info block border-b px-4 py-3 last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               <span className="text-fg block truncate text-[13px] font-medium">
+                <WorkItemIcon
+                  typeKey={issue.typeKey}
+                  workKind={issue.workKind}
+                />
                 {issue.title}
               </span>
               <span className="text-fg-muted mt-0.5 block truncate text-[11.5px]">

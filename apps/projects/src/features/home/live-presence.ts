@@ -2,7 +2,7 @@ import type {
   ActiveDeliveryWork,
   ExecutionPresenceState,
 } from '@876/projects/contracts'
-import { formatRelativeTime } from '../live/relative-time'
+import { formatCompactRelativeTime } from '../live/relative-time'
 
 export type HomePresence = ExecutionPresenceState
 
@@ -123,5 +123,5 @@ export function subAgents(item: ActiveDeliveryWork) {
 }
 
 export function relativeActivity(at: number, nowSeconds: number): string {
-  return formatRelativeTime(at, nowSeconds)
+  return formatCompactRelativeTime(at, nowSeconds)
 }

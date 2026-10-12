@@ -3,6 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/core/api'
 import {
   issuePrioritySchema,
+  workKindSchema,
   workflowStateKeySchema,
 } from '@876/projects/contracts'
 import type { NextRequest } from 'next/server'
@@ -35,6 +36,7 @@ const updateIssueSchema = z
     description: z.string().trim().nullable().optional(),
     status: workflowStateKeySchema.optional(),
     typeKey: z.string().trim().min(1).max(100).optional(),
+    workKind: workKindSchema.nullable().optional(),
     milestoneId: z.string().trim().min(1).nullable().optional(),
     taskListId: z.string().trim().min(1).nullable().optional(),
     cycleId: z.string().trim().min(1).nullable().optional(),

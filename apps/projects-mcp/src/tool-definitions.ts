@@ -519,7 +519,7 @@ export function registerProjectTools(
     'issue_create',
     {
       description:
-        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Epic, or Subtask role. Omit it only when intentionally accepting the Project default. Use work_item_types_list and workflow_states_list to resolve configured values.',
+        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Epic, or Subtask role. Omit it only when intentionally accepting the Project default. Optionally set workKind for Task/Subtask engineering intent; type is structural, work kind is intent, labels are context. Use work_item_types_list and workflow_states_list to resolve configured values.',
       inputSchema: issueCreateSchema,
       outputSchema: issueCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,

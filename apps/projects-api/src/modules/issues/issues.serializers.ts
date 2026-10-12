@@ -33,6 +33,7 @@ export type IssueRow = {
   workflowStateId: string | null
   typeKey: string
   workItemTypeId: string | null
+  workKind?: string | null
   milestoneId: string | null
   taskListId?: string | null
   cycleId?: string | null
@@ -90,6 +91,7 @@ export type SerializedIssue = {
   description: string | null
   status: string
   typeKey: string
+  workKind: string | null
   type: SerializedWorkItemType | null
   state: SerializedWorkflowState | null
   milestone: SerializedMilestone | null
@@ -190,6 +192,7 @@ export function serializeIssue(
     description: row.description,
     status: row.status,
     typeKey: row.typeKey,
+    workKind: row.workKind ?? null,
     type: options?.type ?? null,
     state: options?.state ?? null,
     milestone: options?.milestone ?? null,

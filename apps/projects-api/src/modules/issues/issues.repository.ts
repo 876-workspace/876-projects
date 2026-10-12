@@ -7,6 +7,7 @@ export type ListIssuesOptions = {
   project?: string
   milestoneId?: string
   typeKey?: string
+  workKind?: string[]
   status?: string[]
   priority?: string[]
   assignee?: string
@@ -26,6 +27,7 @@ export type CountIssuesOptions = {
   project?: string
   milestoneId?: string
   typeKey?: string
+  workKind?: string[]
   status?: string[]
   priority?: string[]
   assignee?: string
@@ -49,6 +51,7 @@ export type CreateIssueParams = {
   workflowStateId?: string | null
   typeKey: string
   workItemTypeId?: string | null
+  workKind?: string | null
   milestoneId?: string | null
   taskListId?: string | null
   cycleId?: string | null
@@ -89,6 +92,7 @@ export type UpdateIssueParams = {
   workflowStateId?: string | null
   typeKey?: string
   workItemTypeId?: string | null
+  workKind?: string | null
   milestoneId?: string | null
   taskListId?: string | null
   cycleId?: string | null
@@ -135,6 +139,7 @@ export function buildWhereClause(
     project?: string
     milestoneId?: string
     typeKey?: string
+    workKind?: string[]
     status?: string[]
     priority?: string[]
     assignee?: string
@@ -177,6 +182,8 @@ export function buildWhereClause(
     where.status = { in: options.status }
   if (options.milestoneId) where.milestoneId = options.milestoneId
   if (options.typeKey) where.typeKey = options.typeKey
+  if (options.workKind && options.workKind.length > 0)
+    where.workKind = { in: options.workKind }
   if (options.priority && options.priority.length > 0)
     where.priority = { in: options.priority }
 

@@ -174,4 +174,41 @@ describe('NewIssueForm', () => {
       })
     )
   })
+
+  it('sends the selected work kind and omits it when left at None', async () => {
+    render(
+      <NewIssueForm
+        workItemTypes={[taskType]}
+        workflowStates={[triageState]}
+        projects={[]}
+        milestones={[]}
+        customFields={[]}
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Tidy the resolver' },
+    })
+    fireEvent.change(screen.getByLabelText('Work kind'), {
+      target: { value: 'cleanup' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+
+    await waitFor(() =>
+      expect(mocks.createIssue).toHaveBeenCalledWith(
+        expect.objectContaining({ workKind: 'cleanup' })
+      )
+    )
+
+    mocks.createIssue.mockClear()
+    fireEvent.change(screen.getByLabelText('Work kind'), {
+      target: { value: '' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+
+    await waitFor(() => expect(mocks.createIssue).toHaveBeenCalled())
+    expect(mocks.createIssue).toHaveBeenCalledWith(
+      expect.not.objectContaining({ workKind: expect.anything() })
+    )
+  })
 })

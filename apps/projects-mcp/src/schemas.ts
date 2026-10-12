@@ -31,6 +31,7 @@ import {
   timeSummarySchema,
   workloadReportSchema,
   workReportSchema,
+  workKindSchema,
   workflowStateKeySchema,
   workflowStateSchema,
   workItemTypeSchema,
@@ -348,6 +349,12 @@ export const issuesListSchema = z
       .describe(
         'Filter by issue priority (none, low, medium, high, urgent). Also accepts an array of priorities.'
       ),
+    workKind: z
+      .union([workKindSchema, z.array(workKindSchema)])
+      .optional()
+      .describe(
+        'Filter by semantic work kind (cleanup, refactor, documentation, testing, performance, security, infrastructure, migration, design, investigation). Also accepts an array of kinds.'
+      ),
     assignee: z
       .string()
       .trim()
@@ -501,6 +508,11 @@ export const issueCreateSchema = z
       .describe(
         'Configured work item type key. Omit to use the project default, then tenant default. Use work_item_types_list to discover valid keys.'
       ),
+    workKind: workKindSchema
+      .optional()
+      .describe(
+        'Optional semantic work kind for Task/Subtask engineering intent (cleanup, refactor, documentation, testing, performance, security, infrastructure, migration, design, investigation). Type describes the structural item, work kind describes the engineering intent, labels describe context. Omit when uncertain; never invent new kinds.'
+      ),
     milestoneId: z
       .string()
       .trim()
@@ -598,6 +610,12 @@ export const issueUpdateSchema = z
       .optional()
       .describe(
         'Configured work item type key. Use work_item_types_list to discover valid keys.'
+      ),
+    workKind: workKindSchema
+      .nullable()
+      .optional()
+      .describe(
+        'Updated semantic work kind for Task/Subtask engineering intent. Pass null to clear. Omit when uncertain; never invent new kinds.'
       ),
     milestoneId: z
       .string()
