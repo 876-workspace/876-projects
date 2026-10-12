@@ -374,12 +374,17 @@ the worker/orchestrator surfaces is declared once in the canonical
 also derives the profile tool sets. Denials return
 `auth/forbidden-capability` naming the missing capability, or
 `auth/missing-caller-identity` / `auth/missing-resource` when a worker
-cannot prove ownership or the target was not resolved. Worker grants flow
-through transitional delegation-launcher channels
-(`PROJECTS_CALLER_EXECUTION_ID`, `PROJECTS_WORKER_PROJECT_ID`,
-`PROJECTS_WORKER_RUN_ID`, `PROJECTS_WORKER_ISSUE_IDS`) until Milestone 2
-replaces them with server-verified delegated claims. The canonical matrix
-lives in `@876/projects/agent-authority`.
+cannot prove ownership or the target was not resolved. Worker grants flow through server-verified delegation tokens
+(`PROJECTS_DELEGATION_TOKEN`, verified once at MCP startup): short-lived,
+revocable credentials binding an execution to its run/project/issue scope
+plus an optional capability subset. Only token hashes are stored; raw
+tokens are shown once at issuance via `delegation_token_create` and
+revocable via `delegation_token_revoke` (both orchestrator-only). A
+verified principal caps authority at worker even on the full surface, so
+tool presentation can never escalate a scoped credential. The legacy
+`PROJECTS_CALLER_EXECUTION_ID` / `PROJECTS_WORKER_*` env channels remain
+as a fallback when no token is configured. The canonical matrix lives in
+`@876/projects/agent-authority`.
 
 ## Tool reference table
 
