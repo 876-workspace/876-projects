@@ -7,14 +7,17 @@ const source = readFileSync(
   resolve(root, 'docs/projects/agent-protocol.md'),
   'utf8'
 ).trimEnd()
-const wordCount = source.trim().split(/\s+/).length
+const [runtime, guide] = source.split('\n<!-- detailed-guide -->\n')
+if (!guide?.trim()) throw new Error('Missing detailed Projects guide')
+const instructions = runtime.trimEnd()
+const wordCount = instructions.trim().split(/\s+/).length
 if (wordCount > 450)
   throw new Error(`Runtime instruction budget exceeded: ${wordCount} words`)
 
 const outputs = [
   [
     'apps/projects-mcp/src/instructions.ts',
-    `/** Generated from docs/projects/agent-protocol.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */\nexport const PROJECTS_SERVER_INSTRUCTIONS = \`${source}\n\`\n`,
+    `/** Generated from docs/projects/agent-protocol.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */\nexport const PROJECTS_SERVER_INSTRUCTIONS = \`${instructions}\n\`\n`,
   ],
   [
     'docs/projects/agent-rules/876-projects-mcp.md',
