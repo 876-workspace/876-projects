@@ -4,10 +4,14 @@ import { render, screen } from '@testing-library/react'
 import type { ImplementationRun } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ listRuns: vi.fn() }))
+const mocks = vi.hoisted(() => ({ listRuns: vi.fn(), compactContext: vi.fn() }))
 
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { delivery: { runs: { list: mocks.listRuns } } },
+  projects: {
+    delivery: {
+      runs: { list: mocks.listRuns, compactContext: mocks.compactContext },
+    },
+  },
 }))
 
 import { IssueImplementationData } from './issue-implementation-data'
@@ -52,6 +56,7 @@ function makeRun(
     baseRevision: null,
     outcome: null,
     completionSummary: 'The run has a concise completion summary.',
+    trackingPolicySnapshot: null,
     createdAt: 1790000000,
     updatedAt: 1790000000,
     ...overrides,
@@ -67,7 +72,13 @@ async function renderRuns() {
 }
 
 describe('IssueImplementationData', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.compactContext.mockResolvedValue({
+      data: { trackingHealth: { status: 'attention-required' } },
+      error: null,
+    })
+  })
 
   it('renders no run records when delivery is disabled', async () => {
     mocks.listRuns.mockResolvedValue({
@@ -107,5 +118,12 @@ describe('IssueImplementationData', () => {
     expect(
       screen.getAllByRole('link', { name: 'View run details' })[0]
     ).toHaveAttribute('href', '/delivery/runs/imprun_2?issueRef=PROJ-234')
+  })
+
+  it('shows tracking as secondary state for the latest terminal run', async () => {
+    mocks.listRuns.mockResolvedValue(list([makeRun({ status: 'completed' })]))
+    await renderRuns()
+    expect(screen.getByText('Tracking: attention required')).toBeInTheDocument()
+    expect(mocks.compactContext).toHaveBeenCalledWith('org_1', 'imprun_1')
   })
 })

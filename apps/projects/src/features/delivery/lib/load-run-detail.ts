@@ -16,6 +16,10 @@ export function startDeliveryRun(
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
+    trackingContext:
+      query.section === undefined || query.section === 'overview'
+        ? delivery.runs.compactContext(orgId, runId)
+        : Promise.resolve(null),
     plan: delivery.plans.getForRun(orgId, runId, {
       includeBody: query.readPlan === 'true',
     }),

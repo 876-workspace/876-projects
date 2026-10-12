@@ -51,7 +51,7 @@ async function RunPanelData({
 }) {
   switch (section) {
     case 'overview': {
-      const [issue, project, executions, checks, criteria, reports] =
+      const [issue, project, executions, checks, criteria, reports, tracking] =
         await Promise.all([
           sources.issue,
           sources.project,
@@ -59,6 +59,7 @@ async function RunPanelData({
           sources.checks,
           sources.criteria,
           sources.reports,
+          sources.trackingContext,
         ])
       return (
         <RunOverviewPanel
@@ -71,6 +72,9 @@ async function RunPanelData({
             criteria,
             reports,
           }}
+          trackingHealth={
+            tracking && !tracking.error ? tracking.data.trackingHealth : null
+          }
           now={now}
         />
       )

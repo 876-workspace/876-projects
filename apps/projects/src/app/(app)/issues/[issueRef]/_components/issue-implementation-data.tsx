@@ -41,6 +41,12 @@ export async function IssueImplementationData({
   const runs = [...result.data.data].sort(
     (left, right) => right.number - left.number
   )
+  const latestRun = runs[0]
+  const latestRunIsTerminal =
+    latestRun && ['completed', 'failed', 'canceled'].includes(latestRun.status)
+  const trackingContext = latestRunIsTerminal
+    ? await projects.delivery.runs.compactContext(orgId, latestRun.id)
+    : null
   if (runs.length === 0)
     return (
       <section aria-label="Implementation runs" className="min-w-0">
@@ -76,6 +82,17 @@ export async function IssueImplementationData({
                 {label(run.status)}
               </StatusDot>
             </div>
+            {run.id === latestRun?.id && latestRunIsTerminal ? (
+              <p className="text-fg-muted mt-2 text-[11.5px]">
+                Tracking:{' '}
+                {trackingContext && !trackingContext.error
+                  ? trackingContext.data.trackingHealth.status.replaceAll(
+                      '-',
+                      ' '
+                    )
+                  : 'unavailable'}
+              </p>
+            ) : null}
             {run.workingBranch ? (
               <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
                 {run.workingBranch}

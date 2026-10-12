@@ -1,12 +1,14 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Result } from '@876/projects/contracts'
+import type { TrackingHealthResult } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
 } from '@/types/delivery-run-detail'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { StatusDot } from '@/design-system/data/status-dot'
 import { ActivityTimeline } from './activity-timeline'
 import { ExecutionTree } from './execution-tree'
 import { RunSummary } from './run-summary'
@@ -92,6 +94,7 @@ function safeDevelopmentUrl(url: string) {
 
 export function RunOverviewPanel({
   detail,
+  trackingHealth = null,
   now,
 }: {
   detail: Pick<
@@ -104,6 +107,7 @@ export function RunOverviewPanel({
     | 'criteria'
     | 'reports'
   >
+  trackingHealth?: TrackingHealthResult | null
   now: number
 }) {
   const { run, issue, project, executions, checks, criteria, reports } = detail
@@ -138,6 +142,7 @@ export function RunOverviewPanel({
         reportsHaveMore={reports.data?.has_more ?? false}
         now={now}
       />
+      <RunTrackingHealthPanel trackingHealth={trackingHealth} />
       {[executions.error, checks.error, criteria.error, reports.error].map(
         (error, index) =>
           error ? (
@@ -167,6 +172,85 @@ export function RunOverviewPanel({
         </div>
       </dl>
     </div>
+  )
+}
+
+const TRACKING_REQUIREMENT_LABELS: Record<string, string> = {
+  plan: 'Plan',
+  report: 'Reports',
+  verification: 'Verification',
+  reconciliation: 'Repository reconciliation',
+  'software-reconciliation': 'Software knowledge',
+  documentation: 'Documentation',
+  'stale-reference': 'Software references',
+  'development-link': 'Development links',
+  'execution-record': 'Execution history',
+  steps: 'Implementation Steps',
+  tasks: 'Task attempts',
+  criteria: 'Acceptance criteria',
+  orchestrator: 'Orchestration report',
+}
+
+export function RunTrackingHealthPanel({
+  trackingHealth,
+}: {
+  trackingHealth: TrackingHealthResult | null
+}) {
+  const tone =
+    trackingHealth?.status === 'complete'
+      ? 'positive'
+      : trackingHealth?.status === 'unavailable'
+        ? 'neutral'
+        : 'warning'
+  return (
+    <section
+      aria-label="Tracking health"
+      className="border-line flex flex-col gap-3 border-t pt-4"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-fg text-[13px] font-medium">Tracking health</h3>
+        <StatusDot tone={tone}>
+          {trackingHealth?.status.replaceAll('-', ' ') ?? 'unavailable'}
+        </StatusDot>
+      </div>
+      {trackingHealth ? (
+        <ul className="grid gap-x-5 gap-y-1 text-[12px] sm:grid-cols-2">
+          {trackingHealth.requirements.map((requirement) => (
+            <li
+              key={requirement.kind}
+              className="flex min-w-0 items-start gap-2"
+              title={requirement.reason}
+            >
+              <span
+                aria-hidden="true"
+                className={
+                  requirement.state === 'satisfied'
+                    ? 'text-good'
+                    : requirement.state === 'not-required'
+                      ? 'text-fg-muted'
+                      : 'text-warn'
+                }
+              >
+                {requirement.state === 'satisfied'
+                  ? '✓'
+                  : requirement.state === 'not-required'
+                    ? '–'
+                    : '!'}
+              </span>
+              <span className="text-fg min-w-0">
+                {TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
+                  requirement.kind}
+                <span className="text-fg-muted"> · {requirement.state}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-fg-muted text-[12px]">
+          Projects tracking health could not be loaded.
+        </p>
+      )}
+    </section>
   )
 }
 
