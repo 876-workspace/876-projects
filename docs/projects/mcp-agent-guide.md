@@ -360,8 +360,11 @@ write scope. The MCP profile selects the role: `full` and `orchestrator`
 hold structural authority (issues, runs, phases, policy, any execution),
 `worker` holds delegated authority over explicitly assigned resources only
 (own execution, own run, assigned issues, progress, proposals, comments),
-and `reader` is read-only. Workers cannot create executions or mutate
-canonical shared knowledge (wiki pages, software topology). Every tool on
+and `reader` is read-only. Workers cannot create arbitrary executions or
+mutate canonical shared knowledge (wiki pages, software topology); they
+may delegate children of their own execution via
+`agent_execution_delegate`, which enforces caller-parent binding, run
+scope, and the maximum delegation depth of 4. Every tool on
 the worker/orchestrator surfaces is declared once in the canonical
 `MCP_TOOL_POLICY` registry (`apps/projects-mcp/src/tool-policy.ts`), which
 also derives the profile tool sets. Denials return
