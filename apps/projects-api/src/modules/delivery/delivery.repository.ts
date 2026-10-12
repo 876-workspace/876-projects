@@ -902,7 +902,8 @@ export async function upsertExecutionUsage(
     updatedAt: bigint
   }
 ): Promise<void> {
-  const { id, createdAt, ...update } = params
+  const { id, createdAt, metadata: rawMetadata, ...update } = params
+  const metadata = rawMetadata as Prisma.InputJsonValue | undefined
   await prisma.agentExecutionUsage.upsert({
     where: { executionId: params.executionId },
     create: {
@@ -916,7 +917,7 @@ export async function upsertExecutionUsage(
       cacheWrites: params.cacheWrites,
       cacheReads: params.cacheReads,
       requestCount: params.requestCount,
-      metadata: params.metadata,
+      metadata,
       durationMs: params.durationMs ?? null,
       reportedCost: params.reportedCost ?? null,
       reportedCurrency: params.reportedCurrency ?? null,
@@ -925,6 +926,7 @@ export async function upsertExecutionUsage(
     },
     update: {
       ...update,
+      metadata,
       executionId: params.executionId,
       updatedAt: params.updatedAt,
     },
