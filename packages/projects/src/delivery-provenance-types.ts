@@ -241,6 +241,7 @@ export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
 export const activeExecutionSummarySchema = z.object({
   id: z.string(),
   parentExecutionId: z.string().nullable().default(null),
+  delegationDepth: z.number().nullable().default(null),
   briefId: z.string().nullable().default(null),
   finishedAt: z.number().nullable().default(null),
   harnessVersion: z.string().nullable().default(null),
