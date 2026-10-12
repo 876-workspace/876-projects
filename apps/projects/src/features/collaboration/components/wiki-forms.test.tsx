@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -40,6 +40,11 @@ const draftScope: DraftScope = {
 function seedDraft(draft: unknown) {
   window.localStorage.setItem(draftKey(draftScope), JSON.stringify(draft))
 }
+
+beforeAll(async () => {
+  // Keep revision assertions independent of the editor's cold import.
+  await import('@876/projects-ui/richdoc/editor')
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
