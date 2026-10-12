@@ -23,10 +23,11 @@
 .projects-main {
   min-width: 0;
   flex: 1;
-  padding-bottom: calc(
-    var(--projects-mobile-tabbar-height) + var(--projects-mobile-safe-bottom) +
-      var(--projects-mobile-fab-clearance)
-  );
+  /* The shell owns device chrome compensation: the top safe area keeps page
+     content below the iOS status bar in standalone PWA mode, and the bottom
+     clearance keeps final rows above the floating tab bar and FAB. */
+  padding-top: var(--projects-mobile-safe-top);
+  padding-bottom: var(--projects-mobile-content-bottom-clearance);
 }
 
 /* Migrated page roots: own their gutters on phones (the unframed main
