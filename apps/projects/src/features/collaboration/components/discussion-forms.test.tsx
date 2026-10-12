@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   reply: vi.fn(),
@@ -17,6 +17,11 @@ vi.mock('@/lib/client/collaboration', () => ({
 import type { UiDiscussion, UiDiscussionPost } from '@/types/collaboration'
 
 import { DiscussionReplyForm, DiscussionThreadView } from './discussion-forms'
+
+beforeAll(async () => {
+  // Keep reply submission assertions independent of the editor's cold import.
+  await import('@876/projects-ui/richdoc/editor')
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
