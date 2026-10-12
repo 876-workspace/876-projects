@@ -1,4 +1,7 @@
-import { writePendingTracking } from './pending-tracking.js'
+import {
+  resolveTrackingRoot,
+  writePendingTracking,
+} from './pending-tracking.js'
 
 function flagValue(argv: string[], name: string): string | null {
   const index = argv.indexOf(name)
@@ -28,8 +31,11 @@ async function main() {
     return
   }
 
+  // pnpm sets INIT_CWD to the original invocation directory; package
+  // scripts otherwise run in package context. Resolve the repository root
+  // from there so notes always land in the canonical location.
   const { path } = writePendingTracking({
-    root: process.cwd(),
+    root: resolveTrackingRoot(process.env.INIT_CWD ?? process.cwd()),
     harness: flagValue(argv, '--harness') ?? 'unknown',
     session:
       flagValue(argv, '--session') ?? new Date().toISOString().slice(0, 10),
