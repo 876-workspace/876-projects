@@ -1,13 +1,15 @@
 {
   "name": "@876/projects-mcp",
   "version": "0.2.0",
-  "description": "876 Projects MCP server for Claude Code and Codex.",
+  "description": "876 Projects MCP server for Claude Code, Codex, and Muse Code.",
   "private": true,
   "type": "module",
   "bin": {
     "876-projects-mcp": "./dist/index.js",
     "876-projects-capture": "./dist/capture-cli.js",
-    "876-projects-presence": "./dist/presence-cli.js"
+    "876-projects-presence": "./dist/presence-cli.js",
+    "876-projects-doctor": "./dist/doctor-cli.js",
+    "876-projects-tracking-defer": "./dist/defer-cli.js"
   },
   "scripts": {
     "instructions:check": "node scripts/sync-instructions.mjs --check",
@@ -16,6 +18,8 @@
     "start": "node --env-file-if-exists=.env --conditions=react-server dist/index.js",
     "mcp": "pnpm build && pnpm start",
     "presence": "node --env-file-if-exists=.env --conditions=react-server dist/presence-cli.js",
+    "doctor": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/doctor-cli.js",
+    "tracking:defer": "pnpm build && node --conditions=react-server dist/defer-cli.js",
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",

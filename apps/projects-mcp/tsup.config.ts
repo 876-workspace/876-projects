@@ -1,7 +1,13 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/capture-cli.ts', 'src/presence-cli.ts'],
+  entry: [
+    'src/index.ts',
+    'src/capture-cli.ts',
+    'src/presence-cli.ts',
+    'src/doctor-cli.ts',
+    'src/defer-cli.ts',
+  ],
   outDir: 'dist',
   format: ['esm'],
   target: 'node22',
