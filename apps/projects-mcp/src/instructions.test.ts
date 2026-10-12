@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
 
 const root = resolve(import.meta.dirname, '../../..')
+const source = readFileSync(
+  resolve(root, 'docs/projects/agent-protocol.md'),
+  'utf8'
+).trimEnd()
 
 describe('generated Projects guidance', () => {
   it('requires observed root presence through delegation and verification', () => {
@@ -23,40 +27,36 @@ describe('generated Projects guidance', () => {
       'never infer live from writes'
     )
   })
-  it('preserves the planning boundary and non-blocking execution rules', () => {
+  it('preserves planning boundaries and mandatory tracking', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Before any code change, read'
+      'Before substantive work, read the complete guide'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Never create Phases from plan headings'
-    )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('immutable Wiki revisions')
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'continuation, follow-up, or replacement lineage'
-    )
+    expect(source).toContain('Never create Phases from plan headings')
+    expect(source).toContain('immutable Wiki revisions')
+    expect(source).toContain('continuation, follow-up, or replacement lineage')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Never inherit child identity'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Tracking never gates authorized implementation'
+      '876 Projects usage and verified Live presence are mandatory for all repository work'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('or rich artifacts')
+    expect(source).toContain('or rich artifacts')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'silence never implies completion or failure'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('ten related candidates')
+    expect(source).toContain('ten related candidates')
   })
 
-  it('protects the two-path tracking preflight invariant', () => {
+  it('requires automatic record creation and active recovery without bypass', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'connected tracking or deferred reconciliation'
+      'Create missing records automatically within authorized scope'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'one bounded availability/discovery check'
+      'active repair while authorized work continues'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('one focused lookup')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'not that the preflight may be silently skipped'
+      'Deferred metadata never satisfies tracking or Live requirements'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('.876/pending-tracking/')
   })
@@ -69,24 +69,22 @@ describe('generated Projects guidance', () => {
       'orchestrators govern shared Issues, Runs, Phases'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('876 mcp discover')
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('876 mcp sync')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('sync / ensure')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'never hand-edit harness configs'
     )
   })
 
   it('matches the single protocol source and stays inside the token budgets', () => {
-    const source = readFileSync(
-      resolve(root, 'docs/projects/agent-protocol.md'),
-      'utf8'
-    ).trimEnd()
+    const [runtime, guide] = source.split('\n<!-- detailed-guide -->\n')
     const portable = readFileSync(
       resolve(root, 'docs/projects/agent-rules/876-projects-mcp.md'),
       'utf8'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS.trim()).toBe(source)
+    expect(guide.trim()).not.toBe('')
+    expect(PROJECTS_SERVER_INSTRUCTIONS.trim()).toBe(runtime.trim())
     expect(portable).toContain(source)
-    expect(source.trim().split(/\s+/).length).toBeLessThanOrEqual(450)
-    expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(900)
+    expect(runtime.trim().split(/\s+/).length).toBeLessThanOrEqual(450)
+    expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(3500)
   })
 })
