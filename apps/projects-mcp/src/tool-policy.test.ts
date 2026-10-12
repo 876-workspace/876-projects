@@ -11,6 +11,7 @@ import { resourceBoundDimensions } from './authorization'
 import type { Config } from './config'
 import {
   forToolProfile,
+  MINIMAL_WORKER_TOOLS,
   ORCHESTRATOR_EXTRAS,
   WORKER_TOOLS,
 } from './tool-profile'
@@ -31,7 +32,7 @@ interface RecordedTool {
 }
 
 function captureRegistrations(
-  profile: 'full' | 'worker' | 'orchestrator' | 'reader'
+  profile: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
 ): RecordedTool[] {
   const recorded: RecordedTool[] = []
   const stub = {
@@ -64,7 +65,12 @@ describe('MCP_TOOL_POLICY structure', () => {
       )
       expect(entry.profiles.length).toBeGreaterThan(0)
       for (const profile of entry.profiles) {
-        expect(['worker', 'orchestrator']).toContain(profile)
+        expect(['worker', 'orchestrator', 'minimal']).toContain(profile)
+      }
+      if (entry.profiles.includes('minimal')) {
+        expect(entry.profiles, `${tool} minimal must nest in worker`).toContain(
+          'worker'
+        )
       }
       if (entry.access === 'read') {
         expect(entry.unscoped, tool).toBeUndefined()
@@ -157,6 +163,16 @@ describe('policy and registration consistency', () => {
     expect(new Set(orchestratorNames)).toEqual(
       new Set([...WORKER_TOOLS, ...ORCHESTRATOR_EXTRAS])
     )
+    const minimalNames = captureRegistrations('minimal').map(
+      (tool) => tool.name
+    )
+    expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(13)
+    for (const tool of MINIMAL_WORKER_TOOLS) {
+      expect(WORKER_TOOLS, `${tool} minimal must nest in worker`).toContain(
+        tool
+      )
+    }
   })
 
   it('agrees with registration annotations on access mode', () => {

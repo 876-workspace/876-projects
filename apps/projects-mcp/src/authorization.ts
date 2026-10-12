@@ -69,6 +69,7 @@ const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
   'development_link.create.assigned': ['issueId'],
   'run.reconcile.self': ['projectId', 'runId'],
   'execution.self.write': ['executionId'],
+  'execution.self.read': ['executionId'],
   'execution.delegate': ['executionId', 'runId'],
 }
 

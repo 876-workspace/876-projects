@@ -20,31 +20,41 @@ import type { AgentCapability } from '@876/projects/agent-authority'
  * - Tools registered only on the full surface (GitHub, harness sessions,
  *   time tracking, custom records, …) stay scope-gated until adopted here.
  */
+export type McpPolicyProfile = 'worker' | 'orchestrator' | 'minimal'
+
 export interface McpToolPolicyEntry {
   access: 'read' | 'write'
   capability: AgentCapability
-  profiles: readonly ('worker' | 'orchestrator')[]
+  profiles: readonly McpPolicyProfile[]
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-visible write legitimately has no target. */
   unscoped?: string
 }
 
+const WORKER_PROFILES: readonly McpPolicyProfile[] = ['worker', 'orchestrator']
+const MINIMAL_PROFILES: readonly McpPolicyProfile[] = [
+  'worker',
+  'orchestrator',
+  'minimal',
+]
+
 function read(
   capability: AgentCapability,
-  profiles: readonly ('worker' | 'orchestrator')[] = ['worker', 'orchestrator']
+  profiles: readonly McpPolicyProfile[] = WORKER_PROFILES
 ): McpToolPolicyEntry {
   return { access: 'read', capability, profiles }
 }
 
 function workerWrite(
   capability: AgentCapability,
-  resource: string
+  resource: string,
+  profiles: readonly McpPolicyProfile[] = WORKER_PROFILES
 ): McpToolPolicyEntry {
   return {
     access: 'write',
     capability,
-    profiles: ['worker', 'orchestrator'],
+    profiles,
     resource,
   }
 }
@@ -82,12 +92,13 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   planning_capabilities_get: read('projects.read'),
   development_policy_get: read('projects.read'),
   development_context: read('run.read'),
-  issue_get: read('issue.read'),
+  issue_get: read('issue.read', MINIMAL_PROFILES),
   issue_comments: read('issue.read'),
   implementation_brief_context: read('run.read'),
   implementation_plan_get: read('run.read'),
-  implementation_steps_list: read('run.read'),
-  implementation_decisions_list: read('run.read'),
+  implementation_steps_list: read('run.read', MINIMAL_PROFILES),
+  implementation_decisions_list: read('run.read', MINIMAL_PROFILES),
+  agent_execution_context: read('execution.self.read', MINIMAL_PROFILES),
   agent_execution_reports_list: read('run.read'),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),
@@ -109,7 +120,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   issue_comment: workerWrite(
     'issue.comment.write',
-    'resolve args.issue ref to the authoritative issue id, then authorize the issue dimension'
+    'resolve args.issue ref to the authoritative issue id, then authorize the issue dimension',
+    MINIMAL_PROFILES
   ),
   capture_create: workerWriteUnscoped(
     'followup.propose',
@@ -117,31 +129,38 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   implementation_steps_update: workerWrite(
     'issue.progress.write',
-    'retrieve args.step and authorize its authoritative step.runId'
+    'retrieve args.step and authorize its authoritative step.runId',
+    MINIMAL_PROFILES
   ),
   implementation_decisions_create: workerWrite(
     'decision.propose',
-    'authorize args.run against the run grant'
+    'authorize args.run against the run grant',
+    MINIMAL_PROFILES
   ),
   verification_check_create: workerWrite(
     'verification.self.create',
-    'authorize args.run and require args.executionId to equal the caller'
+    'authorize args.run and require args.executionId to equal the caller',
+    MINIMAL_PROFILES
   ),
   verification_check_update: workerWrite(
     'verification.self.update',
-    'retrieve args.check and authorize its check.runId plus check.executionId ownership'
+    'retrieve args.check and authorize its check.runId plus check.executionId ownership',
+    MINIMAL_PROFILES
   ),
   agent_execution_update: workerWrite(
     'execution.self.write',
-    'args.execution must equal the authenticated caller execution'
+    'args.execution must equal the authenticated caller execution',
+    MINIMAL_PROFILES
   ),
   agent_execution_delegate: workerWrite(
     'execution.delegate',
-    'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope'
+    'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope',
+    MINIMAL_PROFILES
   ),
   agent_execution_report_submit: workerWrite(
     'execution.self.write',
-    'args.execution must equal the authenticated caller execution'
+    'args.execution must equal the authenticated caller execution',
+    MINIMAL_PROFILES
   ),
   issue_development_link: workerWrite(
     'development_link.create.assigned',
@@ -149,7 +168,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   development_reconcile: workerWrite(
     'run.reconcile.self',
-    'authorize args.projectId and args.input.runId against the grant'
+    'authorize args.projectId and args.input.runId against the grant',
+    MINIMAL_PROFILES
   ),
 
   // ---- Orchestrator extras: reads ----
@@ -238,6 +258,13 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 export function workerPolicyTools(): string[] {
   return Object.entries(MCP_TOOL_POLICY)
     .filter(([, entry]) => entry.profiles.includes('worker'))
+    .map(([tool]) => tool)
+}
+
+/** Tools on the minimal worker surface, derived from the registry. */
+export function minimalPolicyTools(): string[] {
+  return Object.entries(MCP_TOOL_POLICY)
+    .filter(([, entry]) => entry.profiles.includes('minimal'))
     .map(([tool]) => tool)
 }
 

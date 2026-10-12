@@ -15,7 +15,7 @@ export interface Config {
   organizationId: string
   defaultUserId?: string
   scopes?: string[]
-  profile?: 'full' | 'worker' | 'orchestrator' | 'reader'
+  profile?: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
 }
 
 export function hasWriteScope(config: Config): boolean {
@@ -80,11 +80,13 @@ export function validateConfig(
   const rawProfile = env.PROJECTS_MCP_PROFILE?.trim()
   if (
     rawProfile &&
-    !['full', 'worker', 'orchestrator', 'reader'].includes(rawProfile)
+    !['full', 'worker', 'orchestrator', 'minimal', 'reader'].includes(
+      rawProfile
+    )
   )
     throw new ConfigError(
       'PROJECTS_MCP_PROFILE',
-      'Use full, worker, orchestrator, or reader.'
+      'Use full, worker, orchestrator, minimal, or reader.'
     )
 
   return {

@@ -185,7 +185,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       const capability: DoctorCapability =
         !writeScope || profile === 'reader'
           ? 'connected-read-only'
-          : profile === 'worker'
+          : profile === 'worker' || profile === 'minimal'
             ? 'connected-worker'
             : 'tracking-ready'
       checks.push({ name: 'capability', status: capability })
@@ -193,7 +193,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
         return { checks, ready: true, summary: 'ready (tracking-ready)' }
       const reason =
         capability === 'connected-worker'
-          ? 'worker profile cannot create Issues/Runs; root implementation needs full or orchestrator'
+          ? `${profile} profile cannot create Issues/Runs; root implementation needs full or orchestrator`
           : profile === 'reader'
             ? 'reader profile exposes read-only tools'
             : 'projects:write scope is missing'
