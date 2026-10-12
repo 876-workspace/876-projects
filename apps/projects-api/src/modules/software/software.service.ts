@@ -12,6 +12,7 @@ import {
   resolveSourceTarget,
 } from '@876/projects/contracts'
 
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -165,6 +166,9 @@ export async function upsert(
       error: scope.error ?? getError('projects/project-not-found'),
     }
 
+  const attributes = (input.attributes ?? undefined) as
+    | Prisma.InputJsonValue
+    | undefined
   if (
     input.docPageId &&
     !(await repository.subjectBelongsToProject(
@@ -233,7 +237,7 @@ export async function upsert(
         verificationState: input.verificationState,
         parentEntityId: input.parentEntityId ?? null,
         docPageId: input.docPageId ?? null,
-        attributes: input.attributes ?? undefined,
+        attributes,
         clientVisible: input.clientVisible,
         updatedAt: now,
       }
@@ -269,7 +273,7 @@ export async function upsert(
       verificationState: input.verificationState,
       parentEntityId: input.parentEntityId ?? null,
       docPageId: input.docPageId ?? null,
-      attributes: input.attributes ?? undefined,
+      attributes,
       clientVisible: input.clientVisible,
       revision: 1,
       createdAt: now,

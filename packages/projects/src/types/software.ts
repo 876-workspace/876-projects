@@ -131,7 +131,7 @@ export const softwareEntitySchema = z.strictObject({
   verificationState: softwareVerificationStateSchema,
   parentEntityId: z.string().nullable(),
   docPageId: z.string().nullable(),
-  attributes: z.record(z.string(), z.json()).nullable(),
+  attributes: z.record(z.string(), z.unknown()).nullable(),
   clientVisible: z.boolean(),
   revision: z.number().int().positive(),
   archivedAt: z.number().nullable(),
@@ -224,7 +224,7 @@ export const softwareEntityInputSchema = z.strictObject({
   verificationState: softwareVerificationStateSchema.default('inferred'),
   parentEntityId: z.string().nullable().optional(),
   docPageId: z.string().nullable().optional(),
-  attributes: z.record(z.string(), z.json()).nullable().optional(),
+  attributes: z.record(z.string(), z.unknown()).nullable().optional(),
   clientVisible: z.boolean().default(false),
   expectedRevision: z.number().int().positive().optional(),
 })

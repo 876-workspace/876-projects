@@ -178,7 +178,7 @@ export const agentExecutionUsageInputSchema = z.strictObject({
     .regex(/^[A-Za-z]{3}$/)
     .transform((value) => value.toUpperCase())
     .optional(),
-  metadata: z.record(z.string(), z.json()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 })
 export type AgentExecutionUsageInput = z.infer<
   typeof agentExecutionUsageInputSchema
