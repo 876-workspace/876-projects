@@ -165,6 +165,23 @@ export const PROJECTS_ERRORS = {
       'This delegation would exceed the maximum execution delegation depth.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/delegation-token-invalid': {
+    message: 'The delegation token is invalid, expired, or revoked.',
+    httpStatus: 401 as HttpStatusCode,
+  },
+  'projects/delegation-token-not-found': {
+    message: 'The delegation token could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/delegation-capability-invalid': {
+    message:
+      'Delegated capabilities must be a subset of the worker capability set.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/delegation-execution-terminal': {
+    message: 'Delegation tokens cannot be issued for terminal executions.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/execution-report-final': {
     message: 'This report is immutable. Submit a new report to supersede it.',
     httpStatus: 409 as HttpStatusCode,

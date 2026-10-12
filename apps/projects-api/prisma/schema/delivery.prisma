@@ -408,6 +408,7 @@ model AgentExecution {
   transcriptSegments AgentTranscriptSegment[]
   traceArtifacts   AgentTraceArtifact[]
   usage            AgentExecutionUsage?
+  delegationTokens DelegationToken[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -416,6 +417,28 @@ model AgentExecution {
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
   @@map("projects_agent_executions")
+}
+
+model DelegationToken {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  executionId          String  @map("execution_id")
+  runId                String  @map("run_id")
+  projectId            String  @map("project_id")
+  issueIds             Json    @map("issue_ids")
+  capabilities         Json?   @map("capabilities")
+  tokenHash            String  @map("token_hash")
+  createdByExecutionId String? @map("created_by_execution_id")
+  expiresAt            BigInt  @map("expires_at")
+  revokedAt            BigInt? @map("revoked_at")
+  createdAt            BigInt  @map("created_at")
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, tokenHash])
+  @@index([tenantId, executionId])
+  @@map("projects_delegation_tokens")
 }
 
 model ImplementationRunPlanAdoption {

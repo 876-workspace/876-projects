@@ -7,6 +7,7 @@ import { legacyDeliveryScope } from './delivery.scope-compatibility.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as executionService from './delivery.execution-service.js'
+import * as delegationService from './delivery.delegation-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
@@ -39,8 +40,10 @@ import {
   criteriaIssueParamsSchema,
   criterionParamsSchema,
   decisionParamsSchema,
+  delegationTokenParamsSchema,
   dependencyParamsSchema,
   executionParamsSchema,
+  issueDelegationTokenBodySchema,
   issueRunsParamsSchema,
   linkRepositoryBodySchema,
   organizationParamsSchema,
@@ -58,6 +61,7 @@ import {
   updateExecutionBodySchema,
   updateModuleStateBodySchema,
   updateRepositoryBodySchema,
+  verifyDelegationTokenBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
   adoptTrackingPolicyVersionBodySchema,
@@ -614,6 +618,41 @@ export async function updateExecution(req: Request, res: Response) {
       params.organizationId,
       params.executionId,
       updateExecutionBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function issueDelegationToken(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await delegationService.issueDelegationToken(
+      params.organizationId,
+      params.executionId,
+      issueDelegationTokenBodySchema.parse(req.body ?? {})
+    ),
+    201
+  )
+}
+
+export async function verifyDelegationToken(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await delegationService.verifyDelegationToken(
+      params.organizationId,
+      verifyDelegationTokenBodySchema.parse(req.body).token
+    )
+  )
+}
+
+export async function revokeDelegationToken(req: Request, res: Response) {
+  const params = delegationTokenParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await delegationService.revokeDelegationToken(
+      params.organizationId,
+      params.tokenId
     )
   )
 }

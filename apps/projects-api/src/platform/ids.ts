@@ -84,6 +84,7 @@ export const ENTITY_PREFIXES = {
   implementationDependency: 'impdep_',
   implementationDecision: 'impdec_',
   agentExecution: 'agex_',
+  delegationToken: 'delt_',
   agentExecutionReport: 'agexrpt_',
   deliveryEvent: 'delevt_',
   verificationCheck: 'verchk_',

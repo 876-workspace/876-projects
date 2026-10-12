@@ -318,6 +318,21 @@ export function createDeliveryRouter(): Router {
     requireInternalKey,
     controller.acceptExecution
   )
+  router.post(
+    '/delivery/executions/:executionId/delegation-tokens',
+    requireInternalKey,
+    controller.issueDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/verify',
+    requireInternalKey,
+    controller.verifyDelegationToken
+  )
+  router.post(
+    '/delivery/delegation-tokens/:tokenId/revoke',
+    requireInternalKey,
+    controller.revokeDelegationToken
+  )
 
   router.get(
     '/delivery/runs/:runId/verification-checks',

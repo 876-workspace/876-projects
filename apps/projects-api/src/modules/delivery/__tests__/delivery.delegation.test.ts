@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { repository, service } = vi.hoisted(() => ({
+  repository: {
+    retrieveExecution: vi.fn(),
+    createDelegationToken: vi.fn(),
+    retrieveDelegationTokenByHash: vi.fn(),
+    revokeDelegationToken: vi.fn(),
+  },
+  service: {
+    resolveEnabledTenant: vi.fn(),
+    resolveRun: vi.fn(),
+  },
+}))
+
+vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.service.js', () => service)
+
+const delegationService = await import('../delivery.delegation-service.js')
+
+const CREATED_AT = 1791824000n
+
+function executionRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'agex_child',
+    tenantId: 'ten_1',
+    runId: 'imprun_1',
+    parentExecutionId: 'agex_parent',
+    status: 'running',
+    ...overrides,
+  }
+}
+
+function runRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'imprun_1',
+    projectId: 'prj_1',
+    issueId: 'iss_1',
+    ...overrides,
+  }
+}
+
+function tokenRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'delt_1',
+    tenantId: 'ten_1',
+    executionId: 'agex_child',
+    runId: 'imprun_1',
+    projectId: 'prj_1',
+    issueIds: ['iss_1'],
+    capabilities: null,
+    tokenHash: 'hash',
+    createdByExecutionId: null,
+    expiresAt: CREATED_AT + 14400n,
+    revokedAt: null,
+    createdAt: CREATED_AT,
+    ...overrides,
+  }
+}
+
+describe('delegation tokens', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    service.resolveEnabledTenant.mockResolvedValue({
+      data: { id: 'ten_1' },
+      error: null,
+    })
+    service.resolveRun.mockResolvedValue({ data: runRow(), error: null })
+  })
+
+  it('issues a single-use raw token bound to the execution run scope', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      object: 'projects.delegation-token',
+      executionId: 'agex_child',
+      runId: 'imprun_1',
+    })
+    expect(result.data?.token).toMatch(/^pjdt_/)
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executionId: 'agex_child',
+        runId: 'imprun_1',
+        projectId: 'prj_1',
+        issueIds: ['iss_1'],
+        tokenHash: expect.not.stringContaining('pjdt_'),
+      })
+    )
+    // Raw token material never reaches the stored row.
+    const stored = repository.createDelegationToken.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >
+    expect(stored.tokenHash).toMatch(/^[0-9a-f]{64}$/)
+    for (const value of Object.values(stored)) {
+      if (typeof value === 'string') expect(value).not.toBe(result.data?.token)
+    }
+  })
+
+  it('rejects capability grants outside the worker set', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { capabilities: ['run.complete'] }
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-capability-invalid')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
+  it('refuses issuance for terminal executions', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'completed' })
+    )
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-execution-terminal')
+  })
+
+  it('verifies live tokens into scoped claims', async () => {
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      object: 'projects.delegation-claims',
+      executionId: 'agex_child',
+      parentExecutionId: 'agex_parent',
+      projectId: 'prj_1',
+      runId: 'imprun_1',
+      issueIds: ['iss_1'],
+    })
+  })
+
+  it.each([
+    ['unknown token', tokenRow({ id: 'missing' }), null],
+    ['revoked token', tokenRow({ revokedAt: CREATED_AT }), 'revoked'],
+    ['expired token', tokenRow({ expiresAt: 1n }), 'expired'],
+  ])('rejects %s', async (_label, row, mode) => {
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(
+      mode === null ? null : row
+    )
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-token-invalid')
+  })
+
+  it('rejects tokens whose execution went terminal', async () => {
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'failed' })
+    )
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-token-invalid')
+  })
+
+  it('revokes tokens idempotently and reports missing ones', async () => {
+    repository.revokeDelegationToken
+      .mockResolvedValueOnce(tokenRow({ revokedAt: CREATED_AT }))
+      .mockResolvedValueOnce(null)
+    const revoked = await delegationService.revokeDelegationToken(
+      'org_1',
+      'delt_1'
+    )
+    expect(revoked).toEqual({ data: { revoked: true }, error: null })
+    const missing = await delegationService.revokeDelegationToken(
+      'org_1',
+      'delt_missing'
+    )
+    expect(missing.data).toBeNull()
+    expect(missing.error?.code).toBe('projects/delegation-token-not-found')
+  })
+})
