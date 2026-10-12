@@ -1,0 +1,249 @@
+import type { AgentCapability } from '@876/projects/agent-authority'
+
+/**
+ * Canonical MCP authorization policy registry (single source of truth).
+ *
+ * Every tool visible on the reduced worker/orchestrator surfaces is declared
+ * here exactly once with its access mode, required capability, presenting
+ * profiles, and — for scoped writes — how the handler resolves the
+ * authoritative target. The profile tool sets, the capability mapping, and
+ * the authorization tests all derive from this registry, so the three cannot
+ * drift independently.
+ *
+ * Conventions:
+ * - `profiles` lists the reduced profiles that present the tool. The full
+ *   profile always presents every registered tool.
+ * - Worker-visible writes MUST declare either `resource` (the resolved
+ *   target the grant is checked against) or `unscoped` with a reason.
+ * - Orchestrator-only writes MAY omit `resource` when the operation is
+ *   genuinely structural (creation without a prior target).
+ * - Tools registered only on the full surface (GitHub, harness sessions,
+ *   time tracking, custom records, …) stay scope-gated until adopted here.
+ */
+export interface McpToolPolicyEntry {
+  access: 'read' | 'write'
+  capability: AgentCapability
+  profiles: readonly ('worker' | 'orchestrator')[]
+  /** How the handler resolves the authoritative target before authorizing. */
+  resource?: string
+  /** Why a worker-visible write legitimately has no target. */
+  unscoped?: string
+}
+
+function read(
+  capability: AgentCapability,
+  profiles: readonly ('worker' | 'orchestrator')[] = ['worker', 'orchestrator']
+): McpToolPolicyEntry {
+  return { access: 'read', capability, profiles }
+}
+
+function workerWrite(
+  capability: AgentCapability,
+  resource: string
+): McpToolPolicyEntry {
+  return {
+    access: 'write',
+    capability,
+    profiles: ['worker', 'orchestrator'],
+    resource,
+  }
+}
+
+function workerWriteUnscoped(
+  capability: AgentCapability,
+  unscoped: string
+): McpToolPolicyEntry {
+  return {
+    access: 'write',
+    capability,
+    profiles: ['worker', 'orchestrator'],
+    unscoped,
+  }
+}
+
+function orchestratorWrite(
+  capability: AgentCapability,
+  resource?: string
+): McpToolPolicyEntry {
+  return {
+    access: 'write',
+    capability,
+    profiles: ['orchestrator'],
+    ...(resource ? { resource } : {}),
+  }
+}
+
+function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
+  return read(capability, ['orchestrator'])
+}
+
+export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  // ---- Worker surface: reads ----
+  planning_capabilities_get: read('projects.read'),
+  development_policy_get: read('projects.read'),
+  development_context: read('run.read'),
+  issue_get: read('issue.read'),
+  issue_comments: read('issue.read'),
+  implementation_brief_context: read('run.read'),
+  implementation_plan_get: read('run.read'),
+  implementation_steps_list: read('run.read'),
+  implementation_decisions_list: read('run.read'),
+  agent_execution_reports_list: read('run.read'),
+  ai_catalog_models_list: read('projects.read'),
+  ai_catalog_model_get: read('projects.read'),
+  ai_catalog_harnesses_list: read('projects.read'),
+  ai_catalog_harness_get: read('projects.read'),
+  ai_catalog_runtime_options_get: read('projects.read'),
+  ai_catalog_attribution_resolve: read('projects.read'),
+  wiki_pages_list: read('documentation.read'),
+  wiki_page_get: read('documentation.read'),
+  software_entities_list: read('software.read'),
+  software_entity_get: read('software.read'),
+  software_context: read('software.read'),
+  change_tour_get: read('run.read'),
+
+  // ---- Worker surface: writes (scoped unless noted) ----
+  development_session_start: workerWriteUnscoped(
+    'session.start',
+    'session bootstrap precedes any assignment; no target exists yet'
+  ),
+  issue_comment: workerWrite(
+    'issue.comment.write',
+    'resolve args.issue ref to the authoritative issue id, then authorize the issue dimension'
+  ),
+  capture_create: workerWriteUnscoped(
+    'followup.propose',
+    'append-only proposal; creates no mutation on an existing target'
+  ),
+  implementation_steps_update: workerWrite(
+    'issue.progress.write',
+    'retrieve args.step and authorize its authoritative step.runId'
+  ),
+  implementation_decisions_create: workerWrite(
+    'decision.propose',
+    'authorize args.run against the run grant'
+  ),
+  verification_check_create: workerWrite(
+    'verification.self.create',
+    'authorize args.run and require args.executionId to equal the caller'
+  ),
+  verification_check_update: workerWrite(
+    'verification.self.update',
+    'retrieve args.check and authorize its check.runId plus check.executionId ownership'
+  ),
+  agent_execution_update: workerWrite(
+    'execution.self.write',
+    'args.execution must equal the authenticated caller execution'
+  ),
+  agent_execution_report_submit: workerWrite(
+    'execution.self.write',
+    'args.execution must equal the authenticated caller execution'
+  ),
+  issue_development_link: workerWrite(
+    'development_link.create.assigned',
+    'resolve args.ref to the authoritative issue id, then authorize the issue dimension'
+  ),
+  development_reconcile: workerWrite(
+    'run.reconcile.self',
+    'authorize args.projectId and args.input.runId against the grant'
+  ),
+
+  // ---- Orchestrator extras: reads ----
+  workspace_get: orchestratorRead('projects.read'),
+  projects_list: orchestratorRead('projects.read'),
+  project_get: orchestratorRead('projects.read'),
+  issues_list: orchestratorRead('issue.read'),
+  issue_dependencies_list: orchestratorRead('issue.read'),
+  phase_get: orchestratorRead('projects.read'),
+  phases_list: orchestratorRead('projects.read'),
+  plans_list: orchestratorRead('documentation.read'),
+  plan_get: orchestratorRead('documentation.read'),
+  delivery_live_scopes_list: orchestratorRead('run.read'),
+  development_reconciliation_candidates: orchestratorRead('run.read'),
+  implementation_runs_list: orchestratorRead('run.read'),
+  implementation_runs_get: orchestratorRead('run.read'),
+  implementation_briefs_list: orchestratorRead('run.read'),
+  implementation_briefs_get: orchestratorRead('run.read'),
+  implementation_decisions_get: orchestratorRead('run.read'),
+  agent_execution_report_get: orchestratorRead('run.read'),
+  issue_development_links: orchestratorRead('issue.read'),
+  acceptance_criteria_list: orchestratorRead('issue.read'),
+  acceptance_criteria_get: orchestratorRead('issue.read'),
+  repositories_list: orchestratorRead('projects.read'),
+  repositories_get: orchestratorRead('projects.read'),
+
+  // ---- Orchestrator extras: writes ----
+  issue_create: orchestratorWrite('issue.create'),
+  issue_update: orchestratorWrite(
+    'issue.update',
+    'args.issue identifies the mutated issue'
+  ),
+  issue_dependency_create: orchestratorWrite(
+    'issue.update',
+    'structural issue-graph mutation'
+  ),
+  phase_create: orchestratorWrite('phase.manage'),
+  phase_update: orchestratorWrite('phase.manage'),
+  plan_create: orchestratorWrite(
+    'documentation.manage',
+    'draft planning documents live over Wiki, not runs'
+  ),
+  plan_update: orchestratorWrite('documentation.manage'),
+  plan_links_update: orchestratorWrite('documentation.manage'),
+  development_work_prepare: orchestratorWrite(
+    'work.prepare',
+    'intake may create issues, phases, and runs'
+  ),
+  implementation_runs_create: orchestratorWrite('run.create'),
+  implementation_runs_update: orchestratorWrite(
+    'run.update',
+    'args.run identifies the mutated run'
+  ),
+  implementation_runs_complete: orchestratorWrite(
+    'run.complete',
+    'args.run identifies the completed run'
+  ),
+  implementation_plan_upsert: orchestratorWrite('run.update'),
+  implementation_steps_create: orchestratorWrite('run.update'),
+  implementation_briefs_create: orchestratorWrite(
+    'execution.delegate',
+    'briefs stage delegated work'
+  ),
+  implementation_briefs_update: orchestratorWrite('execution.delegate'),
+  implementation_decisions_update: orchestratorWrite(
+    'decision.manage',
+    'args.decision identifies the mutated decision'
+  ),
+  development_policy_update: orchestratorWrite('policy.manage'),
+  // Execution creation is orchestrator-only until Milestone 2 introduces
+  // grant-scoped worker delegation via execution.delegate.
+  agent_execution_create: orchestratorWrite('execution.create'),
+  // Canonical shared knowledge: workers report and propose; only the
+  // orchestrator rewrites durable documentation and software topology.
+  wiki_page_update: orchestratorWrite(
+    'documentation.manage',
+    'args.page identifies the mutated wiki page'
+  ),
+  software_entity_upsert: orchestratorWrite(
+    'software.manage',
+    'args Ref identifies the upserted software entity'
+  ),
+}
+
+/** Tools presented on the worker surface, derived from the registry. */
+export function workerPolicyTools(): string[] {
+  return Object.entries(MCP_TOOL_POLICY)
+    .filter(([, entry]) => entry.profiles.includes('worker'))
+    .map(([tool]) => tool)
+}
+
+/** Tools added by the orchestrator surface, derived from the registry. */
+export function orchestratorPolicyExtras(): string[] {
+  return Object.entries(MCP_TOOL_POLICY)
+    .filter(
+      ([, entry]) =>
+        entry.profiles.includes('orchestrator') &&
+        !entry.profiles.includes('worker')
+    )
+    .map(([tool]) => tool)
+}
