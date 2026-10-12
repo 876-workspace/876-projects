@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { ServiceCredential } from '@876/core/service-auth/client'
+
+import {
+  createLaunchProjectsClient,
+  resolveLaunchProjectsConfig,
+} from './projects.js'
+
+const CONFIG = {
+  baseUrl: 'https://projects.example',
+  organizationId: 'org_123',
+  secretKey: 'sk_test',
+  apiUrl: 'https://api.example',
+}
+
+function stubCredential(): ServiceCredential {
+  return {
+    headersFor: vi.fn(async () => ({
+      data: { authorization: 'Service test-token' },
+      error: null,
+    })),
+  } as unknown as ServiceCredential
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+  } as Response
+}
+
+describe('resolveLaunchProjectsConfig', () => {
+  it('resolves config from environment', () => {
+    const resolved = resolveLaunchProjectsConfig({
+      PROJECTS_API_URL: 'https://projects.example/',
+      PROJECTS_ORGANIZATION_ID: 'org_123',
+      API_876_SECRET_KEY: 'sk_test',
+      API_URL: 'https://api.example',
+    })
+    expect(resolved.error).toBeNull()
+    expect(resolved.data).toEqual(CONFIG)
+  })
+
+  it('fails closed when organization or secret is missing', () => {
+    expect(
+      resolveLaunchProjectsConfig({ API_876_SECRET_KEY: 'sk' }).error
+    ).toContain('PROJECTS_ORGANIZATION_ID')
+    expect(
+      resolveLaunchProjectsConfig({ PROJECTS_ORGANIZATION_ID: 'org' }).error
+    ).toContain('API_876_SECRET_KEY')
+  })
+})
+
+describe('createLaunchProjectsClient', () => {
+  it('creates executions with the service credential', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ data: { id: 'agex_1' } })
+    )
+    const credential = stubCredential()
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential,
+    })
+    const result = await client.createExecution('imprun_1', {
+      role: 'implementer',
+      parentExecutionId: 'agex_0',
+      harnessKey: 'codex',
+    })
+    expect(result).toEqual({ data: { id: 'agex_1' }, error: null })
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://projects.example/v1/organizations/org_123/delivery/runs/imprun_1/executions',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          authorization: 'Service test-token',
+        }),
+      })
+    )
+    expect(credential.headersFor).toHaveBeenCalledWith('projects')
+  })
+
+  it('updates executions and issues/revokes delegation tokens', async () => {
+    const calls: Array<{ url: string; method: string }> = []
+    const fetchImpl = vi.fn(async (url: string, init?: { method?: string }) => {
+      calls.push({ url, method: init?.method ?? 'GET' })
+      if (url.endsWith('/revoke'))
+        return jsonResponse({ data: { revoked: true } })
+      if (url.endsWith('/delegation-tokens'))
+        return jsonResponse({
+          data: { id: 'pjdt_1', token: 'pjdt_secret', expiresAt: 999 },
+        })
+      return jsonResponse({ data: { id: 'agex_1' } })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    await client.updateExecution('agex_1', { status: 'completed', exitCode: 0 })
+    const issued = await client.issueDelegationToken('agex_1', {
+      ttlSeconds: 3600,
+      createdByExecutionId: 'agex_0',
+    })
+    expect(issued.data).toEqual({
+      id: 'pjdt_1',
+      token: 'pjdt_secret',
+      expiresAt: 999,
+    })
+    const revoked = await client.revokeDelegationToken('pjdt_1')
+    expect(revoked).toEqual({ data: true, error: null })
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      'PATCH https://projects.example/v1/organizations/org_123/delivery/executions/agex_1',
+      'POST https://projects.example/v1/organizations/org_123/delivery/executions/agex_1/delegation-tokens',
+      'POST https://projects.example/v1/organizations/org_123/delivery/delegation-tokens/pjdt_1/revoke',
+    ])
+  })
+
+  it('maps transport, HTTP, and shape failures to errors', async () => {
+    const down = createLaunchProjectsClient(CONFIG, {
+      fetch: (async () => {
+        throw new Error('connection refused')
+      }) as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(
+      (
+        await down.createExecution('r', {
+          role: 'implementer',
+          parentExecutionId: 'p',
+          harnessKey: 'codex',
+        })
+      ).error
+    ).toContain('connection refused')
+
+    const denied = createLaunchProjectsClient(CONFIG, {
+      fetch: (async () =>
+        jsonResponse(
+          { error: { code: 'auth/forbidden' } },
+          403
+        )) as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(
+      (
+        await denied.createExecution('r', {
+          role: 'implementer',
+          parentExecutionId: 'p',
+          harnessKey: 'codex',
+        })
+      ).error
+    ).toContain('auth/forbidden')
+
+    const malformed = createLaunchProjectsClient(CONFIG, {
+      fetch: (async () =>
+        jsonResponse({ data: { nope: true } })) as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    expect(
+      (
+        await malformed.createExecution('r', {
+          role: 'implementer',
+          parentExecutionId: 'p',
+          harnessKey: 'codex',
+        })
+      ).error
+    ).toContain('execution id')
+  })
+})
