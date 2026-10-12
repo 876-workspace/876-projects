@@ -435,11 +435,25 @@ Create Implementation Steps only for real Run stages and update each Step at
 its boundary. Do not call them Project Phases. Submit verification and a
 concise partial report at each boundary for long/weaker-model work, then submit
 the final report before Run completion. Do not issue routine model heartbeat
-calls: meaningful development writes refresh presence, a harness adapter may
-touch presence outside the LLM turn, and stale presence is allowed to expire.
-`Live now` requires fresh execution/session evidence; a nonterminal Run alone
-never proves that an agent is executing. Presence expiry never rewrites
-historical Run or Execution status.
+calls: meaningful development writes establish activity, adapters renew observed
+leases outside the LLM turn, and stale leases are allowed to expire.
+`Live now` requires an observed, unexpired adapter lease and a running execution.
+Registration and development writes establish activity only (Recent). Resolve
+the canonical `prj_...` ID from `development_work_prepare.intent.projectId` or
+`project_get.id` before session start; never drop a rejected Project silently.
+Preserve intake warnings. Read `delivery_live_scopes_list` after registering
+execution and report the observed state instead of inferring live from a write.
+Presence expiry never rewrites historical Run or Execution status.
+
+Register the real root before dispatching workers and keep it running through
+integration and verification. Each child finishes independently. Live View
+groups those executions under the actual Project/Phase/Issue and Run; a child
+exit must not end the root's lease. Supported native companions observe Codex
+and Muse task start/end events and host exit. The MCP server attempts automatic
+attachment on execution updates when it is under the matching local harness,
+the session has its real externalSessionId, and its native log can be resolved.
+An attachment message is not proof of Live; verify the projection. Remote hosts
+must run the companion beside their own native harness or wrap the command.
 
 For local root or delegated CLI executions, use
 `pnpm --filter @876/projects-mcp presence -- <command>` to keep their existing
@@ -483,9 +497,9 @@ Never load unrelated report bodies or infer completion from expired presence.
   report for long/weaker-model Runs, and the Step transition.
 - Task progress comes from actual task-attempt transitions; never submit a
   guessed percentage.
-- Prefer harness lifecycle hooks or adapters for presence touches outside the
-  model reasoning turn. Add a minimal explicit touch only if existing writes do
-  not maintain fresh evidence.
+- Use harness adapters for observed leases outside the model turn. Model
+  activity cannot replace a lease. Never use an arbitrary PID or sleep/holder
+  command to manufacture presence. Missing adapters must be reported explicitly.
 - If no fresh evidence exists, let the execution stop appearing in Live Now;
   do not keep it live because its Run remains implementing.
 

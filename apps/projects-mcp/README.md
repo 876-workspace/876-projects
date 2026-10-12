@@ -91,7 +91,34 @@ ended. Both commands print aggregate counts only. Hook output contains no
 transcript text. Errors go to stderr as a safe operation code and never fail
 the coding session.
 
-### Keep delegated CLI work visible while it runs
+### Keep root and delegated work visible while it runs
+
+Register the root session with its canonical `prj_...` Project ID and real
+`externalSessionId`, then register a running root execution. Execution updates
+automatically attach a native companion for local Codex and Muse sessions when
+the MCP server is descended from that harness and the matching session log is
+available. The companion reads only lifecycle fields, observes the owning host,
+renews while native tasks are active, and stops when they end. It covers root
+integration and verification after workers finish. An idle MCP connection does
+not grant presence. Check `delivery_live_scopes_list`: only an observed lease
+proves Live; registration without an adapter remains Recent.
+
+For an already running native session whose MCP server is hosted separately,
+run the companion on the harness host with the actual owning host PID:
+
+```sh
+876-projects-presence --native-session codex /path/to/rollout.jsonl <host-pid>
+876-projects-presence --native-session muse /path/to/session.jsonl <host-pid>
+```
+
+Set `PROJECTS_EXTERNAL_SESSION_ID`, `PROJECTS_HARNESS_SESSION_ID`,
+`PROJECTS_EXECUTION_ID`, `PROJECTS_RUN_ID`, and `PROJECTS_PROJECT_ID` to the
+actual registered lineage. The native log identity must match the registered
+session. The PID must belong to that session's harness; never supply an idle
+MCP server, unrelated process, or artificial holder. Codex/Muse logs are read
+locally; prompts and tool payloads are never uploaded by this companion.
+Automatic discovery checks the registration day's native log directory; resumed
+sessions stored on earlier dates use the explicit path command above.
 
 Wrap a real child process with the package `presence` command to refresh its existing
 Projects harness session while the process is alive:
@@ -106,10 +133,14 @@ The wrapper needs the standard Projects operator configuration above plus
 `PROJECTS_RUN_ID` and `PROJECTS_PROJECT_ID` when known; they are checked against
 the linked execution. The wrapper verifies that the execution is running, is
 linked to the active session, and belongs to the same Project before refreshing
-session presence every 20 seconds. It does not create work records or change Run
-or execution status. It starts the command even if Projects is unavailable,
-reports only a short safe warning, forwards signals, and stops refreshing when
-the child exits.
+session presence every 25 seconds. It starts the command even if Projects is
+unavailable, forwards signals, and stops refreshing when the child exits.
+When supplied a Run and harness identity without session/execution IDs it
+registers the actual process before launch. Clean exit finishes that execution;
+it never completes the Run or Phase. Lease refusals are recorded in session
+metadata (`presenceFailure`) and are readable with `harness_sessions_get`.
+A live lease cannot be replaced by a second adapter. Track each worker with
+its own session and execution.
 
 Internal Projects should be configured explicitly with
 `transcriptCapture: "redacted"` and `traceCapture: "tool-metadata"`. The
