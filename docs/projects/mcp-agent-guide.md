@@ -386,6 +386,31 @@ tool presentation can never escalate a scoped credential. The legacy
 as a fallback when no token is configured. The canonical matrix lives in
 `@876/projects/agent-authority`.
 
+## Delegation and cross-harness bootstrap
+
+Workers report their own execution-scoped state directly to Projects
+(progress, blockers, evidence, Delivery, completion) instead of relaying
+telemetry through the orchestrator; the orchestrator governs shared
+workflow state (Issues, Runs, Phases, assignments, Delivery review).
+A worker finishing its assignment never marks the Issue or Run complete.
+
+A parent having Projects never implies the child has Projects: every
+harness is an independent MCP client. Before cross-harness delegation,
+run the preflight — identify the target harness, verify with
+`876 mcp discover` / `876 mcp doctor`, reconcile with `876 mcp sync` or
+`876 mcp ensure <harness>` when permitted, create the child execution,
+issue a short-lived scoped delegation credential, then launch. Each
+child performs its own tracking preflight in its own environment.
+Never hand-edit harness MCP configs; the `876 mcp` bootstrap validates
+schemas, preserves unrelated entries, backs up before writing, and
+refuses unsafe writes. Never propagate the orchestrator credential to a
+child — nested delegation mints a fresh scoped credential per level
+(`agent_execution_delegate`, depth below 4, child scope ⊆ parent scope).
+If the target cannot reach Projects, mark the execution degraded,
+notify the parent, implement anyway, and reconcile later. The full rule
+is `.agents/rules/agent-delegation.md`
+(`.claude/rules/agent-delegation.md` for Claude Code).
+
 ## Tool reference table
 
 <!-- prettier-ignore -->
