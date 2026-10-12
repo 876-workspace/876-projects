@@ -21,6 +21,7 @@ import {
   planArtifactVersionCreateSchema,
   planArtifactVersionSchema,
 } from '@876/projects/contracts'
+import { requireWriteCapability } from './authorization'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 
@@ -226,6 +227,8 @@ export function registerPlanningTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const planAuthz = requireWriteCapability(config, 'documentation.manage')
+      if (planAuthz) return planAuthz
       const result = await client.plans.create(
         config.organizationId,
         args.projectId,
@@ -254,6 +257,8 @@ export function registerPlanningTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const planAuthz = requireWriteCapability(config, 'documentation.manage')
+      if (planAuthz) return planAuthz
       const result = await client.plans.update(
         config.organizationId,
         args.projectId,
@@ -288,6 +293,8 @@ export function registerPlanningTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      const planAuthz = requireWriteCapability(config, 'documentation.manage')
+      if (planAuthz) return planAuthz
       const result = await client.plans.linksUpdate(
         config.organizationId,
         args.projectId,

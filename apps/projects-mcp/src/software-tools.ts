@@ -11,7 +11,7 @@ import {
 } from '@876/projects/contracts'
 
 import { hasWriteScope, type Config } from './config'
-import { requireCapability } from './authorization'
+import { requireWriteCapability } from './authorization'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 
 const projectId = z
@@ -261,7 +261,9 @@ export function registerSoftwareTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const softwareAuthz = requireCapability(config, 'evidence.create')
+      // Canonical shared knowledge: orchestrator-only. Workers report
+      // findings through execution reports and proposals instead.
+      const softwareAuthz = requireWriteCapability(config, 'software.manage')
       if (softwareAuthz) return softwareAuthz
       const result = await client.software.upsert(
         config.organizationId,
@@ -330,7 +332,13 @@ export function registerSoftwareTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const reconcileAuthz = requireCapability(config, 'issue.progress.write')
+      // Input is schema-parsed by registration; authorize the declared run
+      // against the grant before reconciling durable software relations.
+      const reconcileAuthz = requireWriteCapability(
+        config,
+        'run.reconcile.self',
+        { projectId: args.projectId, runId: args.input.runId }
+      )
       if (reconcileAuthz) return reconcileAuthz
       const result = await client.software.reconcile(
         config.organizationId,

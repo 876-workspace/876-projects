@@ -1,0 +1,454 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type {
+  AgentExecution,
+  ImplementationDecision,
+  ImplementationStep,
+  VerificationCheck,
+} from '@876/projects/contracts'
+
+import {
+  CALLER_EXECUTION_ENV,
+  WORKER_ISSUES_ENV,
+  WORKER_PROJECT_ENV,
+  WORKER_RUN_ENV,
+} from './authorization'
+import {
+  config,
+  createClient,
+  mockComment,
+  mockIssue,
+} from './handlers.test-fixtures'
+import {
+  handleAgentExecutionCreate,
+  handleAgentExecutionReportSubmit,
+  handleAgentExecutionUpdate,
+  handleImplementationDecisionsCreate,
+  handleImplementationStepsUpdate,
+  handleIssueComment,
+  handleIssueDevelopmentLink,
+  handleVerificationCheckCreate,
+  handleVerificationCheckUpdate,
+  handleWikiPageUpdate,
+} from './handlers'
+import { registerSoftwareTools } from './software-tools'
+
+const { client } = createClient()
+
+const workerConfig = {
+  ...config,
+  profile: 'worker' as const,
+  defaultUserId: 'usr_worker',
+}
+
+function grantEnv(overrides: Record<string, string> = {}) {
+  vi.stubEnv(CALLER_EXECUTION_ENV, 'exec_own')
+  vi.stubEnv(WORKER_PROJECT_ENV, 'prj_own')
+  vi.stubEnv(WORKER_RUN_ENV, 'run_own')
+  vi.stubEnv(WORKER_ISSUES_ENV, 'iss_123')
+  for (const [key, value] of Object.entries(overrides)) {
+    vi.stubEnv(key, value)
+  }
+}
+
+function errorCode(result: unknown): string {
+  return JSON.stringify(result)
+}
+
+function mockStep(overrides: Partial<ImplementationStep> = {}) {
+  return {
+    object: 'projects.implementation_step',
+    id: 'stp_1',
+    runId: 'run_own',
+    key: 's1',
+    title: 'Step one',
+    status: 'pending',
+    ...overrides,
+  } as ImplementationStep
+}
+
+function mockCheck(overrides: Partial<VerificationCheck> = {}) {
+  return {
+    object: 'projects.verification_check',
+    id: 'chk_1',
+    runId: 'run_own',
+    executionId: 'exec_own',
+    name: 'check',
+    status: 'pending',
+    ...overrides,
+  } as VerificationCheck
+}
+
+function mockExecution(overrides: Partial<AgentExecution> = {}) {
+  return {
+    object: 'projects.agent_execution',
+    id: 'exec_own',
+    status: 'running',
+    ...overrides,
+  } as AgentExecution
+}
+
+describe('worker resource scoping', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('lets a worker comment on an assigned issue but not elsewhere', async () => {
+    grantEnv()
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const create = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+
+    const allowed = await handleIssueComment(client, workerConfig, {
+      issue: 'CONSOLE-12',
+      body: 'progress note',
+    })
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, id: 'iss_other', identifier: 'OTHER-1' },
+      error: null,
+    })
+    const denied = await handleIssueComment(client, workerConfig, {
+      issue: 'OTHER-1',
+      body: 'off-assignment note',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts identifier-form issue grants', async () => {
+    grantEnv({ [WORKER_ISSUES_ENV]: 'CONSOLE-12' })
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const create = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+
+    const result = await handleIssueComment(client, workerConfig, {
+      issue: 'CONSOLE-12',
+      body: 'progress note',
+    })
+    expect(errorCode(result)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('scopes development links to assigned issues', async () => {
+    grantEnv()
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const create = vi
+      .spyOn(client.developmentLinks, 'create')
+      .mockResolvedValue({
+        data: { kind: 'branch', url: 'https://example.test/b' } as never,
+        error: null,
+      })
+
+    const allowed = await handleIssueDevelopmentLink(client, workerConfig, {
+      ref: 'iss_123',
+      kind: 'branch',
+      url: 'https://example.test/b',
+    })
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, id: 'iss_other', identifier: 'OTHER-1' },
+      error: null,
+    })
+    const denied = await handleIssueDevelopmentLink(client, workerConfig, {
+      ref: 'OTHER-1',
+      kind: 'branch',
+      url: 'https://example.test/b',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('scopes step updates to the granted run', async () => {
+    grantEnv()
+    vi.spyOn(client.delivery.steps, 'retrieve').mockResolvedValue({
+      data: mockStep(),
+      error: null,
+    })
+    const update = vi
+      .spyOn(client.delivery.steps, 'update')
+      .mockResolvedValue({ data: mockStep(), error: null })
+
+    const allowed = await handleImplementationStepsUpdate(
+      client,
+      workerConfig,
+      {
+        step: 'stp_1',
+        status: 'running',
+      }
+    )
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(update).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(client.delivery.steps, 'retrieve').mockResolvedValue({
+      data: mockStep({ runId: 'run_other' }),
+      error: null,
+    })
+    const denied = await handleImplementationStepsUpdate(client, workerConfig, {
+      step: 'stp_1',
+      status: 'running',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('scopes decision proposals to the granted run', async () => {
+    grantEnv()
+    const create = vi
+      .spyOn(client.delivery.decisions, 'create')
+      .mockResolvedValue({
+        data: { id: 'dec_1', title: 'd' } as ImplementationDecision,
+        error: null,
+      })
+
+    const allowed = await handleImplementationDecisionsCreate(
+      client,
+      workerConfig,
+      { run: 'run_own', title: 'chose X', decisionMarkdown: 'because' }
+    )
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+
+    const denied = await handleImplementationDecisionsCreate(
+      client,
+      workerConfig,
+      { run: 'run_other', title: 'chose Y', decisionMarkdown: 'because' }
+    )
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires workers to attribute verification checks to themselves', async () => {
+    grantEnv()
+    const create = vi
+      .spyOn(client.delivery.verificationChecks, 'create')
+      .mockResolvedValue({ data: mockCheck(), error: null })
+
+    const unattributed = await handleVerificationCheckCreate(
+      client,
+      workerConfig,
+      { run: 'run_own', name: 'n', kind: 'unit-test', level: 'worker' }
+    )
+    expect(errorCode(unattributed)).toContain('auth/missing-resource')
+
+    const foreign = await handleVerificationCheckCreate(client, workerConfig, {
+      run: 'run_own',
+      name: 'n',
+      kind: 'unit-test',
+      level: 'worker',
+      executionId: 'exec_other',
+    })
+    expect(errorCode(foreign)).toContain('auth/forbidden-capability')
+
+    const allowed = await handleVerificationCheckCreate(client, workerConfig, {
+      run: 'run_own',
+      name: 'n',
+      kind: 'unit-test',
+      level: 'worker',
+      executionId: 'exec_own',
+    })
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('scopes verification updates to owned checks in the granted run', async () => {
+    grantEnv()
+    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+      data: mockCheck(),
+      error: null,
+    })
+    const update = vi
+      .spyOn(client.delivery.verificationChecks, 'update')
+      .mockResolvedValue({ data: mockCheck(), error: null })
+
+    const allowed = await handleVerificationCheckUpdate(client, workerConfig, {
+      check: 'chk_1',
+      status: 'passed',
+    })
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(update).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+      data: mockCheck({ executionId: 'exec_other' }),
+      error: null,
+    })
+    const denied = await handleVerificationCheckUpdate(client, workerConfig, {
+      check: 'chk_1',
+      status: 'passed',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a worker update and report on its own execution only', async () => {
+    grantEnv()
+    const update = vi
+      .spyOn(client.delivery.executions, 'update')
+      .mockResolvedValue({ data: mockExecution(), error: null })
+    const report = vi
+      .spyOn(client.delivery.executions.reports, 'create')
+      .mockResolvedValue({ data: { id: 'rep_1' } as never, error: null })
+
+    const ownUpdate = await handleAgentExecutionUpdate(client, workerConfig, {
+      execution: 'exec_own',
+      status: 'running',
+    })
+    expect(errorCode(ownUpdate)).not.toContain('auth/')
+    expect(update).toHaveBeenCalledTimes(1)
+
+    const otherUpdate = await handleAgentExecutionUpdate(client, workerConfig, {
+      execution: 'exec_other',
+      status: 'running',
+    })
+    expect(errorCode(otherUpdate)).toContain('auth/forbidden-capability')
+    expect(update).toHaveBeenCalledTimes(1)
+
+    const ownReport = await handleAgentExecutionReportSubmit(
+      client,
+      workerConfig,
+      { execution: 'exec_own', bodyMarkdown: 'done' }
+    )
+    expect(errorCode(ownReport)).not.toContain('auth/')
+    expect(report).toHaveBeenCalledTimes(1)
+
+    const otherReport = await handleAgentExecutionReportSubmit(
+      client,
+      workerConfig,
+      { execution: 'exec_other', bodyMarkdown: 'done' }
+    )
+    expect(errorCode(otherReport)).toContain('auth/forbidden-capability')
+    expect(report).toHaveBeenCalledTimes(1)
+  })
+
+  it('denies execution writes for workers without caller identity', async () => {
+    vi.stubEnv(WORKER_RUN_ENV, 'run_own')
+    const update = vi.spyOn(client.delivery.executions, 'update')
+
+    const denied = await handleAgentExecutionUpdate(client, workerConfig, {
+      execution: 'exec_own',
+      status: 'running',
+    })
+    expect(errorCode(denied)).toContain('auth/missing-caller-identity')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('denies execution creation to workers', async () => {
+    grantEnv()
+    const create = vi.spyOn(client.delivery.executions, 'create')
+
+    const denied = await handleAgentExecutionCreate(client, workerConfig, {
+      run: 'run_own',
+      role: 'implementer',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('denies canonical knowledge mutations to workers', async () => {
+    grantEnv()
+    const wikiUpdate = vi.spyOn(client.wiki, 'update')
+
+    const denied = await handleWikiPageUpdate(client, workerConfig, {
+      projectId: 'prj_own',
+      page: 'Home',
+      body: '# hi',
+      expectedRevisionId: 'rev_1',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(wikiUpdate).not.toHaveBeenCalled()
+  })
+
+  it('scopes reconciliation to the granted project and run', async () => {
+    grantEnv()
+    const handlers = new Map<string, (args: never) => Promise<unknown>>()
+    registerSoftwareTools(
+      {
+        registerTool: (
+          name: string,
+          _definition: unknown,
+          handler: (args: never) => Promise<unknown>
+        ) => {
+          handlers.set(name, handler)
+        },
+      } as never,
+      client,
+      workerConfig
+    )
+    const reconcile = vi.spyOn(client.software, 'reconcile').mockResolvedValue({
+      data: {
+        runId: 'run_own',
+        docsStatus: 'ok',
+        staleBindings: 0,
+        warnings: [],
+      } as never,
+      error: null,
+    })
+    const upsert = vi.spyOn(client.software, 'upsert')
+
+    const reconcileHandler = handlers.get('development_reconcile')
+    expect(reconcileHandler).toBeDefined()
+    const allowed = await reconcileHandler?.({
+      projectId: 'prj_own',
+      input: { runId: 'run_own', sourceRef: 'test:1' },
+    } as never)
+    expect(errorCode(allowed)).not.toContain('auth/')
+    expect(reconcile).toHaveBeenCalledTimes(1)
+
+    const denied = await reconcileHandler?.({
+      projectId: 'prj_own',
+      input: { runId: 'run_other', sourceRef: 'test:2' },
+    } as never)
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(reconcile).toHaveBeenCalledTimes(1)
+
+    const upsertHandler = handlers.get('software_entity_upsert')
+    expect(upsertHandler).toBeDefined()
+    const upsertDenied = await upsertHandler?.({
+      projectId: 'prj_own',
+      entity: { key: 'svc', name: 'svc' },
+    } as never)
+    expect(errorCode(upsertDenied)).toContain('auth/forbidden-capability')
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('keeps the orchestrator unrestricted on scoped tools', async () => {
+    const orchestratorConfig = {
+      ...config,
+      profile: 'orchestrator' as const,
+      defaultUserId: 'usr_root',
+    }
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, id: 'iss_other', identifier: 'OTHER-1' },
+      error: null,
+    })
+    const create = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+
+    const result = await handleIssueComment(client, orchestratorConfig, {
+      issue: 'OTHER-1',
+      body: 'root note',
+    })
+    expect(errorCode(result)).not.toContain('auth/')
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+})

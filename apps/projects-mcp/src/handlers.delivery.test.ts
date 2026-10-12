@@ -886,6 +886,10 @@ describe('delivery handlers', () => {
   })
 
   it('verification_check_update forwards check results', async () => {
+    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+      data: mockCheck,
+      error: null,
+    })
     const updateSpy = vi
       .spyOn(client.delivery.verificationChecks, 'update')
       .mockResolvedValueOnce({ data: mockCheck, error: null })
@@ -958,6 +962,10 @@ describe('issue_development_link', () => {
 
   it('sends the issue ref in the path and never in the strict API body', async () => {
     const { handleIssueDevelopmentLink } = await import('./handlers')
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
     const createSpy = vi
       .spyOn(client.developmentLinks, 'create')
       .mockResolvedValueOnce({

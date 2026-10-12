@@ -10,6 +10,7 @@ import {
   workItemTypeSchema,
   issueSchema,
 } from '@876/projects/contracts'
+import { requireWriteCapability } from './authorization'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 import { humanTitleWarnings } from './planning-diagnostics'
@@ -302,6 +303,9 @@ export function registerDevelopmentWorkTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
+      // Intake may create phases, issues, and hierarchy: orchestrator-only.
+      const prepareAuthz = requireWriteCapability(config, 'work.prepare')
+      if (prepareAuthz) return prepareAuthz
 
       const resolved = await resolveProject(
         client,
@@ -814,13 +818,33 @@ export function registerDevelopmentWorkTools(
       const selected = preparedIssues.find((item) => item.implementNow)
       let contested = false
       if (selected) {
-        const observed = await client.delivery.active.list(config.organizationId, {
-          projectId: project.id, issue: selected.issue.id, liveOnly: true, limit: 1,
-        })
-        if (observed.error) trackingWarnings.push(warning('projects/presence-unconfirmed', 'Could not inspect related execution presence; verify ownership before taking over work.'))
+        const observed = await client.delivery.active.list(
+          config.organizationId,
+          {
+            projectId: project.id,
+            issue: selected.issue.id,
+            liveOnly: true,
+            limit: 1,
+          }
+        )
+        if (observed.error)
+          trackingWarnings.push(
+            warning(
+              'projects/presence-unconfirmed',
+              'Could not inspect related execution presence; verify ownership before taking over work.'
+            )
+          )
         else {
-          contested = observed.data.data.some((work) => work.presence?.state === 'live')
-          if (contested) trackingWarnings.push(warning('projects/contested-work', 'Another execution holds a live lease on the selected Issue. Do not take over; coordinate or choose unrelated work.'))
+          contested = observed.data.data.some(
+            (work) => work.presence?.state === 'live'
+          )
+          if (contested)
+            trackingWarnings.push(
+              warning(
+                'projects/contested-work',
+                'Another execution holds a live lease on the selected Issue. Do not take over; coordinate or choose unrelated work.'
+              )
+            )
         }
       }
       if (input.intent.shape !== 'exploration' && !selected)
