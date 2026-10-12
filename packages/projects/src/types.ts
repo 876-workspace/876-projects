@@ -4128,6 +4128,7 @@ export const agentExecutionSchema = z.object({
   briefId: z.string().nullable(),
   briefContentHash: z.string().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   sourceRef: z.string().nullable().default(null),
   modelProviderKey: z.string().nullable().default(null),

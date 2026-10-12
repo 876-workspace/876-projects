@@ -14,6 +14,14 @@ export const AGENT_AUTHORITY_ROLES = [
   'reader',
 ] as const
 
+/**
+ * Maximum delegation depth for execution trees. Roots sit at depth 0; each
+ * delegated child adds one. Enforced by the Projects API on creation and
+ * pre-checked by MCP delegation callers. Kept here (not in policy) until
+ * per-project delegation policy lands.
+ */
+export const MAX_DELEGATION_DEPTH = 4
+
 export type AgentAuthorityRole = (typeof AGENT_AUTHORITY_ROLES)[number]
 
 export const agentAuthorityRoleSchema = z.enum(AGENT_AUTHORITY_ROLES)
@@ -82,6 +90,7 @@ const WORKER_CAPABILITIES: readonly AgentCapability[] = [
   'issue.comment.write',
   'issue.transition.assigned',
   'execution.self.write',
+  'execution.delegate',
   'delivery.self.create',
   'delivery.self.update',
   'decision.propose',
@@ -104,7 +113,6 @@ const ORCHESTRATOR_CAPABILITIES: readonly AgentCapability[] = [
   'run.update',
   'run.complete',
   'execution.create',
-  'execution.delegate',
   'execution.cancel',
   'execution.manage',
   'phase.manage',

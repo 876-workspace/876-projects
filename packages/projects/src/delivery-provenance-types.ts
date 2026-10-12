@@ -166,6 +166,7 @@ export const DELIVERY_EVENT_TYPES = [
   'brief.created',
   'brief.dispatched',
   'execution.created',
+  'execution.delegated',
   'execution.runtime-attribution-changed',
   'execution.started',
   'execution.completed',
