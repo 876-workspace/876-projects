@@ -1,6 +1,45 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { HarnessSessionRow } from './harness-session.serializers.js'
+import {
+  LIVE_EXECUTION_TTL_SECONDS,
+  type PresenceFailureCode,
+} from '@876/projects/contracts'
+
+export async function claimPresence(
+  tenantId: string,
+  sessionId: string,
+  executionId: string,
+  tokenHash: string,
+  timestamp: bigint,
+  endedLeaseHash: string | null = null
+) {
+  return prisma.$executeRaw(Prisma.sql`
+    UPDATE projects_harness_sessions
+    SET last_seen_at = GREATEST(last_seen_at, ${timestamp}),
+      metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
+        'presenceMode', 'process-lease', 'leaseTokenHash', ${tokenHash}::text,
+        'leaseExecutionId', ${executionId}::text, 'leaseObservedAt', ${timestamp}::bigint)
+    WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
+      AND (metadata->>'leaseObservedAt' IS NULL
+        OR (metadata->>'leaseObservedAt')::bigint < ${timestamp} - ${LIVE_EXECUTION_TTL_SECONDS}
+        OR (${endedLeaseHash}::text IS NOT NULL AND metadata->>'leaseTokenHash' = ${endedLeaseHash}))
+  `)
+}
+
+export async function recordPresenceFailure(
+  tenantId: string,
+  sessionId: string,
+  code: PresenceFailureCode,
+  timestamp: bigint
+) {
+  return prisma.$executeRaw(Prisma.sql`
+    UPDATE projects_harness_sessions
+    SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{presenceFailure}',
+      jsonb_build_object('code', ${code}::text, 'at', ${timestamp}::bigint))
+    WHERE tenant_id = ${tenantId} AND id = ${sessionId}
+  `)
+}
 
 export async function renewPresence(
   tenantId: string,
@@ -10,11 +49,11 @@ export async function renewPresence(
 ) {
   return prisma.$executeRaw(Prisma.sql`
     UPDATE projects_harness_sessions
-    SET last_seen_at = ${timestamp},
+    SET last_seen_at = GREATEST(last_seen_at, ${timestamp}),
       metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{leaseObservedAt}', to_jsonb(${timestamp}::bigint))
     WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
       AND metadata->>'leaseTokenHash' = ${tokenHash}
-      AND last_seen_at <= ${timestamp} - 20
+      AND (metadata->>'leaseObservedAt')::bigint <= ${timestamp} - 20
   `)
 }
 

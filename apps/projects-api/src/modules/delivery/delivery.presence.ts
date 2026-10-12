@@ -3,9 +3,10 @@ import type {
   ActiveExecutionSummary,
   ExecutionPresence,
 } from '@876/projects/contracts'
+import { LIVE_EXECUTION_TTL_SECONDS } from '@876/projects/contracts'
+export { LIVE_EXECUTION_TTL_SECONDS } from '@876/projects/contracts'
 
 export const PRESENCE_HEARTBEAT_TARGET_SECONDS = 25
-export const LIVE_EXECUTION_TTL_SECONDS = 90
 export const RECENT_EXECUTION_TTL_SECONDS = 5 * 60
 export const IDLE_EXECUTION_TTL_SECONDS = 30 * 60
 

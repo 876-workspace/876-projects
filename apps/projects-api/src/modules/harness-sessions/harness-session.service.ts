@@ -32,10 +32,13 @@ function protectedMetadata(
   const metadata = { ...existing, ...input }
   delete metadata.leaseObservedAt
   delete metadata.leaseTokenHash
+  delete metadata.leaseExecutionId
   if (existing?.leaseObservedAt !== undefined)
     metadata.leaseObservedAt = existing.leaseObservedAt
   if (existing?.leaseTokenHash !== undefined)
     metadata.leaseTokenHash = existing.leaseTokenHash
+  if (existing?.leaseExecutionId !== undefined)
+    metadata.leaseExecutionId = existing.leaseExecutionId
   return Object.keys(metadata).length ? metadata : null
 }
 
@@ -71,8 +74,9 @@ export async function createOrResumeSession(
   const tenantId = tenantResolution.data.id
   if (body.projectId) {
     const project = await projects.resolveProject(tenantId, body.projectId)
-    if (!project || project.id !== body.projectId)
+    if (!project)
       return { data: null, error: getError('projects/project-not-found') }
+    body = { ...body, projectId: project.id }
   }
   if (body.repositoryId) {
     const repositoryResult = await retrieveRepository(

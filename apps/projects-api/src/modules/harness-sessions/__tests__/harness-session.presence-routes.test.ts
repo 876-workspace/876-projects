@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   begin: vi.fn(),
   renew: vi.fn(),
+  failure: vi.fn(),
 }))
 vi.mock('../../../http/scoped-auth.js', () => ({
   authorizeProjectsScope: mocks.authorize,
@@ -14,6 +15,7 @@ vi.mock('../../../http/scoped-auth.js', () => ({
 vi.mock('../harness-session.presence.js', () => ({
   beginPresence: mocks.begin,
   renewPresence: mocks.renew,
+  recordPresenceFailure: mocks.failure,
 }))
 vi.mock('../harness-session.service.js', () => ({}))
 vi.mock('../../agent-capture/agent-capture.auth.js', () => ({
@@ -39,6 +41,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.renew.mockResolvedValue({ data: { observedAt: 1000 }, error: null })
+  mocks.failure.mockResolvedValue({ data: { recorded: true }, error: null })
 })
 describe('harness presence routes', () => {
   it('requires platform authority before minting or renewing a lease', async () => {
@@ -59,6 +62,11 @@ describe('harness presence routes', () => {
     ).toBe(403)
     expect(mocks.begin).not.toHaveBeenCalled()
     expect(mocks.renew).not.toHaveBeenCalled()
+    expect(
+      (await request(app()).post(`${path}/failure`).send({ code: 'identity' }))
+        .status
+    ).toBe(403)
+    expect(mocks.failure).not.toHaveBeenCalled()
   })
   it('binds validated requests to the organization and session in the route', async () => {
     expect(
@@ -90,6 +98,28 @@ describe('harness presence routes', () => {
     expect(
       (await request(app()).post(path).send({ token: 'invalid' })).status
     ).toBe(400)
+    expect(mocks.renew).not.toHaveBeenCalled()
+  })
+  it('records only safe failure codes through the metadata-only endpoint', async () => {
+    const result = await request(app())
+      .post(`${path}/failure`)
+      .send({ code: 'native-observation' })
+    expect(result.status).toBe(200)
+    expect(result.body.data).toEqual({ recorded: true })
+    expect(mocks.failure).toHaveBeenCalledWith(
+      'org_1',
+      'session_1',
+      'native-observation'
+    )
+    expect(
+      (
+        await request(app())
+          .post(`${path}/failure`)
+          .send({ code: 'raw private failure' })
+      ).status
+    ).toBe(400)
+    expect(mocks.failure).toHaveBeenCalledOnce()
+    expect(mocks.begin).not.toHaveBeenCalled()
     expect(mocks.renew).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
 import { request } from '../request'
 import { z } from 'zod'
+import type { PresenceFailureCode } from '../delivery-enums'
 import {
   aiRuntimeOptionsResolutionSchema,
   aiModelObservationSchema,
@@ -1399,6 +1400,23 @@ export function createDeliveryResource(runtime: Runtime) {
     verificationChecks,
     acceptanceCriteria,
     sessions: {
+      recordPresenceFailure(
+        organizationId: string,
+        sessionId: string,
+        code: PresenceFailureCode,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/presence/failure`,
+            body: { code },
+            signal: options.signal,
+          },
+          z.object({ recorded: z.boolean() })
+        )
+      },
       beginPresence(
         organizationId: string,
         sessionId: string,

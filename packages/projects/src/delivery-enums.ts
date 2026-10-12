@@ -1,5 +1,21 @@
 import { z } from 'zod'
 
+export const LIVE_EXECUTION_TTL_SECONDS = 90
+
+export const presenceFailureCodeSchema = z.enum([
+  'config',
+  'identity',
+  'lookup',
+  'refresh',
+  'command',
+  'native-observation',
+  'project-mismatch',
+  'lease-owned',
+  'capability',
+  'execution-ended',
+])
+export type PresenceFailureCode = z.infer<typeof presenceFailureCodeSchema>
+
 export const RUN_STATUSES = [
   'proposed',
   'planning',
