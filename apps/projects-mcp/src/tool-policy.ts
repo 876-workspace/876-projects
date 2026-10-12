@@ -239,9 +239,14 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.decision identifies the mutated decision'
   ),
   development_policy_update: orchestratorWrite('policy.manage'),
-  // Execution creation is orchestrator-only until Milestone 2 introduces
-  // grant-scoped worker delegation via execution.delegate.
+  // Execution creation is orchestrator-only; workers delegate children of
+  // themselves via agent_execution_delegate instead.
   agent_execution_create: orchestratorWrite('execution.create'),
+  delegation_token_create: orchestratorWrite(
+    'execution.manage',
+    'args.execution identifies the credentialed execution'
+  ),
+  delegation_token_revoke: orchestratorWrite('execution.manage'),
   // Canonical shared knowledge: workers report and propose; only the
   // orchestrator rewrites durable documentation and software topology.
   wiki_page_update: orchestratorWrite(

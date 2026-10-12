@@ -31,6 +31,23 @@ function workerEnv(overrides: Record<string, string> = {}) {
   }
 }
 
+function principalConfig(
+  overrides: Partial<Config> = {},
+  principal: Config['principal'] = {
+    role: 'worker',
+    grant: {
+      projectId: 'prj_own',
+      runId: 'run_own',
+      issueIds: ['iss_own'],
+      executionId: 'exec_own',
+    },
+    capabilities: null,
+    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+  }
+): Config {
+  return config({ profile: 'full', ...overrides, principal })
+}
+
 describe('requireWriteCapability', () => {
   it('denies unscoped callers before evaluating the matrix', () => {
     const result = requireWriteCapability(
@@ -175,6 +192,93 @@ describe('requireWriteCapability', () => {
         workerEnv()
       )
     ).not.toBeNull()
+  })
+})
+
+describe('delegation principals', () => {
+  it('caps a credentialed caller at worker even on the full profile', () => {
+    expect(
+      requireWriteCapability(
+        principalConfig(),
+        'issue.comment.write',
+        { issueId: 'iss_own' },
+        {}
+      )
+    ).toBeNull()
+    const structural = requireWriteCapability(
+      principalConfig(),
+      'issue.update',
+      null,
+      {}
+    )
+    expect(structural).not.toBeNull()
+    expect(JSON.stringify(structural)).toContain('auth/forbidden-capability')
+  })
+
+  it('supersedes env grant channels with verified claims', () => {
+    // Env channels point elsewhere; the principal grant wins.
+    const result = requireWriteCapability(
+      principalConfig(),
+      'decision.propose',
+      { runId: 'run_own' },
+      workerEnv({ [WORKER_RUN_ENV]: 'run_other' })
+    )
+    expect(result).toBeNull()
+    const crossGrant = requireWriteCapability(
+      principalConfig(),
+      'decision.propose',
+      { runId: 'run_other' },
+      {}
+    )
+    expect(crossGrant).not.toBeNull()
+  })
+
+  it('enforces delegated capability subsets', () => {
+    const subset = principalConfig(
+      {},
+      {
+        role: 'worker',
+        grant: {
+          projectId: 'prj_own',
+          runId: 'run_own',
+          issueIds: ['iss_own'],
+          executionId: 'exec_own',
+        },
+        capabilities: ['issue.comment.write'],
+        expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      }
+    )
+    expect(
+      requireWriteCapability(subset, 'issue.comment.write', {
+        issueId: 'iss_own',
+      })
+    ).toBeNull()
+    const outside = requireWriteCapability(subset, 'decision.propose', {
+      runId: 'run_own',
+    })
+    expect(outside).not.toBeNull()
+    expect(JSON.stringify(outside)).toContain('delegated subset')
+  })
+
+  it('denies expired credentials', () => {
+    const expired = principalConfig(
+      {},
+      {
+        role: 'worker',
+        grant: { runId: 'run_own' },
+        capabilities: null,
+        expiresAt: Math.floor(Date.now() / 1000) - 10,
+      }
+    )
+    const result = requireWriteCapability(expired, 'followup.propose', null, {})
+    expect(result).not.toBeNull()
+    expect(JSON.stringify(result)).toContain('auth/credential-expired')
+  })
+
+  it('proves execution ownership from claims without env identity', () => {
+    expect(requireExecutionWrite(principalConfig(), 'exec_own', {})).toBeNull()
+    const other = requireExecutionWrite(principalConfig(), 'exec_other', {})
+    expect(other).not.toBeNull()
   })
 })
 

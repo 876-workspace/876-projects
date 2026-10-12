@@ -22,8 +22,8 @@ import {
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
 import {
-  callerExecutionId,
   callerIdentityError,
+  effectiveCallerExecutionId,
   notOwnParentError,
   requireReadCapability,
   requireWriteCapability,
@@ -169,6 +169,8 @@ import {
   agentExecutionCreateSchema,
   agentExecutionDelegateSchema,
   agentExecutionUpdateSchema,
+  delegationTokenCreateSchema,
+  delegationTokenRevokeSchema,
   aiCatalogAttributionResolveSchema,
   aiCatalogHarnessGetSchema,
   aiCatalogHarnessesListSchema,
@@ -2910,7 +2912,7 @@ export async function handleAgentExecutionDelegate(
   // Constrained delegation: the caller may only parent children to itself,
   // inside its own run and delegation depth. Orchestrators placing
   // arbitrary executions use agent_execution_create instead.
-  const caller = callerExecutionId()
+  const caller = effectiveCallerExecutionId(config)
   if (caller === null) return callerIdentityError()
   const { parentExecutionId, role, ...input } = parsed.data
   if (parentExecutionId !== caller) return notOwnParentError()
@@ -2977,7 +2979,7 @@ export async function handleAgentExecutionContext(
   // Self-scoped bootstrap: non-orchestrators may only load their own
   // execution; the target defaults to the authenticated caller.
   const role = mcpProfileToAuthorityRole(config.profile)
-  const caller = callerExecutionId()
+  const caller = effectiveCallerExecutionId(config)
   const target = parsed.data.execution ?? caller
   if (target === null) return callerIdentityError()
   if (role !== 'orchestrator' && target !== caller)
@@ -3053,6 +3055,59 @@ export async function handleAgentExecutionContext(
     `Capabilities: ${context.allowedCapabilities.length} granted`,
   ]
   return toolSuccess(lines.join('\n'), { context })
+}
+
+export async function handleDelegationTokenCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = delegationTokenCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const { execution, ...input } = parsed.data
+  const resolved = await client.delivery.executions.retrieve(
+    config.organizationId,
+    execution
+  )
+  if (resolved.error !== null) return toolError(resolved.error)
+  // Minting new authority is orchestrator-only: workers hold
+  // execution.delegate for child creation but never execution.manage, so
+  // even self-targeted issuance denies for credentialed workers.
+  const issueAuthz = requireWriteCapability(config, 'execution.manage', {
+    executionId: resolved.data.id,
+    runId: resolved.data.runId,
+  })
+  if (issueAuthz) return issueAuthz
+  const result = await client.delivery.delegation.issue(
+    config.organizationId,
+    resolved.data.id,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `Delegation token ${result.data.id} issued for execution ${result.data.executionId}; expires at ${result.data.expiresAt}. The raw token is shown once and never stored.`,
+    { token: result.data }
+  )
+}
+
+export async function handleDelegationTokenRevoke(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = delegationTokenRevokeSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const revokeAuthz = requireWriteCapability(config, 'execution.manage')
+  if (revokeAuthz) return revokeAuthz
+  const result = await client.delivery.delegation.revoke(
+    config.organizationId,
+    parsed.data.tokenId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `Delegation token ${parsed.data.tokenId} revoked: ${result.data.revoked}.`,
+    { revoked: result.data.revoked }
+  )
 }
 
 export async function handleAgentExecutionUpdate(

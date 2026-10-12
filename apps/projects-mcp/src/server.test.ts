@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 141 tools', async () => {
+  it('builds server with instructions and registers all 143 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(141)
+    expect(toolsRes.tools.length).toBe(143)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -43,6 +43,8 @@ describe('server', () => {
         'agent_execution_context',
         'agent_execution_create',
         'agent_execution_delegate',
+        'delegation_token_create',
+        'delegation_token_revoke',
         'agent_execution_report',
         'agent_execution_report_get',
         'agent_execution_report_submit',
@@ -382,8 +384,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(141)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(141)
+    expect(toolsRes.tools.length).toBe(143)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(143)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

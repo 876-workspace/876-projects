@@ -23,6 +23,8 @@ import {
   handleAgentExecutionContext,
   handleAgentExecutionCreate,
   handleAgentExecutionDelegate,
+  handleDelegationTokenCreate,
+  handleDelegationTokenRevoke,
   handleAgentExecutionReportSubmit,
   handleAgentExecutionUpdate,
   handleImplementationDecisionsCreate,
@@ -447,6 +449,30 @@ describe('worker resource scoping', () => {
     })
     expect(errorCode(wrongStep)).toContain('auth/forbidden-capability')
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('denies token minting to workers even when self-targeted', async () => {
+    grantEnv()
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: mockExecution({ runId: 'run_own', delegationDepth: 0 }),
+      error: null,
+    })
+    const issue = vi.spyOn(client.delivery.delegation, 'issue')
+    const revoke = vi.spyOn(client.delivery.delegation, 'revoke')
+
+    const denied = await handleDelegationTokenCreate(client, workerConfig, {
+      execution: 'exec_own',
+    })
+    expect(errorCode(denied)).toContain('auth/forbidden-capability')
+    expect(issue).not.toHaveBeenCalled()
+
+    const revokeDenied = await handleDelegationTokenRevoke(
+      client,
+      workerConfig,
+      { tokenId: 'delt_1' }
+    )
+    expect(errorCode(revokeDenied)).toContain('auth/forbidden-capability')
+    expect(revoke).not.toHaveBeenCalled()
   })
 
   it('denies execution creation to workers', async () => {

@@ -1,6 +1,7 @@
 import {
   authorizeCapability,
   mcpProfileToAuthorityRole,
+  type AgentAuthorityRole,
   type AgentCapability,
   type AgentResourceRef,
   type AgentResourceScope,
@@ -125,6 +126,60 @@ function missingResourceError(
   })
 }
 
+function expiredCredentialError(): ToolResult {
+  return toolError({
+    code: 'auth/credential-expired',
+    message: 'The delegation credential has expired; refusing to authorize.',
+  })
+}
+
+/**
+ * Effective authority: the credential intersects the profile. A delegation
+ * principal caps authority at worker even on the full surface, so a broad
+ * tool presentation can never escalate a scoped credential.
+ */
+export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
+  const profileRole = mcpProfileToAuthorityRole(config.profile)
+  if (!config.principal) return profileRole
+  if (profileRole === 'orchestrator') return 'worker'
+  return profileRole
+}
+
+/** Verified principal identity wins over the transitional env channel. */
+export function effectiveCallerExecutionId(
+  config: Config,
+  env: EnvLike = process.env
+): string | null {
+  return config.principal?.grant.executionId ?? callerExecutionId(env)
+}
+
+function effectiveGrant(
+  config: Config,
+  env: EnvLike
+): AgentResourceScope | null {
+  // A verified principal supersedes the transitional env grant channels.
+  if (config.principal) return config.principal.grant
+  return loadGrantScope(env)
+}
+
+function checkPrincipal(
+  config: Config,
+  capability: AgentCapability
+): ToolResult | null {
+  const principal = config.principal
+  if (!principal) return null
+  if (Math.floor(Date.now() / 1000) > principal.expiresAt)
+    return expiredCredentialError()
+  if (
+    principal.capabilities !== null &&
+    !principal.capabilities.includes(capability)
+  )
+    return forbiddenError(
+      `capability '${capability}' is outside the delegated subset`
+    )
+  return null
+}
+
 function checkBoundDimensions(
   capability: AgentCapability,
   resource: AgentResourceRef | null | undefined
@@ -152,7 +207,9 @@ export function requireWriteCapability(
   env: EnvLike = process.env
 ): ToolResult | null {
   if (!hasWriteScope(config)) return scopeError()
-  const role = mcpProfileToAuthorityRole(config.profile)
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
   if (role === 'orchestrator') {
     const decision = authorizeCapability({ role, capability })
     if (!decision.allowed) return forbiddenError(decision.reason)
@@ -163,7 +220,7 @@ export function requireWriteCapability(
   const decision = authorizeCapability({
     role,
     capability,
-    scope: loadGrantScope(env),
+    scope: effectiveGrant(config, env),
     resource,
   })
   if (!decision.allowed) return forbiddenError(decision.reason)
@@ -181,7 +238,9 @@ export function requireReadCapability(
   resource?: AgentResourceRef | null,
   env: EnvLike = process.env
 ): ToolResult | null {
-  const role = mcpProfileToAuthorityRole(config.profile)
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
   if (role === 'orchestrator') {
     const decision = authorizeCapability({ role, capability })
     if (!decision.allowed) return forbiddenError(decision.reason)
@@ -192,7 +251,7 @@ export function requireReadCapability(
   const decision = authorizeCapability({
     role,
     capability,
-    scope: loadGrantScope(env),
+    scope: effectiveGrant(config, env),
     resource,
   })
   if (!decision.allowed) return forbiddenError(decision.reason)
@@ -212,7 +271,9 @@ export function requireExecutionWrite(
   env: EnvLike = process.env
 ): ToolResult | null {
   if (!hasWriteScope(config)) return scopeError()
-  const role = mcpProfileToAuthorityRole(config.profile)
+  const principalCheck = checkPrincipal(config, 'execution.self.write')
+  if (principalCheck) return principalCheck
+  const role = effectiveAuthorityRole(config)
   if (role === 'orchestrator') {
     const decision = authorizeCapability({
       role,
@@ -226,12 +287,13 @@ export function requireExecutionWrite(
       "role 'reader' lacks capability 'execution.self.write'"
     )
   }
-  const caller = callerExecutionId(env)
+  // Verified claims supersede the transitional env identity channel.
+  const caller = effectiveCallerExecutionId(config, env)
   if (caller === null) return missingIdentityError()
   const decision = authorizeCapability({
     role,
     capability: 'execution.self.write',
-    scope: loadGrantScope(env),
+    scope: effectiveGrant(config, env),
     resource: { executionId },
   })
   if (!decision.allowed) return forbiddenError(decision.reason)

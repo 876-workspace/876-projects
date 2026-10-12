@@ -16,6 +16,12 @@ export interface Config {
   defaultUserId?: string
   scopes?: string[]
   profile?: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
+  /**
+   * Server-verified delegation principal, resolved once at startup when a
+   * delegation token is configured. Caps authority at worker and supersedes
+   * the transitional env grant channels.
+   */
+  principal?: import('./principal').DelegationPrincipal
 }
 
 export function hasWriteScope(config: Config): boolean {

@@ -62,6 +62,7 @@ import {
   developmentTrackingPolicySchema as developmentTrackingPolicyPayloadSchema,
   agentExecutionReportSummarySchema as agentExecutionReportSummaryPayloadSchema,
   agentExecutionSchema as agentExecutionPayloadSchema,
+  delegationTokenSchema as delegationTokenPayloadSchema,
   deletedSchema as deletedPayloadSchema,
   implementationBriefContextSchema as implementationBriefContextPayloadSchema,
   implementationBriefSchema as implementationBriefPayloadSchema,
@@ -3557,6 +3558,43 @@ export const agentExecutionContextSchema = z
     ).optional(),
   })
   .strict()
+export const delegationTokenCreateSchema = z
+  .object({
+    execution: deliveryRunRef('The worker execution to credential.'),
+    ttlSeconds: z
+      .number()
+      .int()
+      .min(60)
+      .max(86400)
+      .optional()
+      .describe('Token lifetime in seconds (default 4h, max 24h).'),
+    capabilities: z
+      .array(z.string().trim().min(1).max(120))
+      .max(60)
+      .optional()
+      .describe(
+        'Capability subset to grant. Must stay inside the worker set; omit for the full worker set.'
+      ),
+    createdByExecutionId: deliveryStepIdField(
+      'Issuing execution for audit, when known.'
+    ),
+  })
+  .strict()
+export const delegationTokenCreateOutputSchema = z.object({
+  token: delegationTokenPayloadSchema,
+})
+export const delegationTokenRevokeSchema = z
+  .object({
+    tokenId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('The delegation token ID (delt_...) to revoke.'),
+  })
+  .strict()
+export const delegationTokenRevokeOutputSchema = z.object({
+  revoked: z.boolean(),
+})
 export const agentExecutionContextOutputSchema = z.object({
   context: z.object({
     execution: agentExecutionPayloadSchema,

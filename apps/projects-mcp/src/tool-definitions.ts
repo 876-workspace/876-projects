@@ -24,6 +24,8 @@ import {
   handleAgentExecutionContext,
   handleAgentExecutionCreate,
   handleAgentExecutionDelegate,
+  handleDelegationTokenCreate,
+  handleDelegationTokenRevoke,
   handleAgentExecutionReport,
   handleAgentExecutionReportGet,
   handleAgentExecutionReportSubmit,
@@ -136,6 +138,10 @@ import {
   agentExecutionCreateSchema,
   agentExecutionDelegateSchema,
   agentExecutionOutputSchema,
+  delegationTokenCreateOutputSchema,
+  delegationTokenCreateSchema,
+  delegationTokenRevokeOutputSchema,
+  delegationTokenRevokeSchema,
   agentExecutionReportGetSchema,
   agentExecutionReportOutputSchema,
   agentExecutionReportSchema,
@@ -1595,6 +1601,34 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAgentExecutionDelegate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'delegation_token_create',
+    {
+      description:
+        'Issue a short-lived delegation token credentialing a worker execution. The token binds run/project/issue scope and an optional capability subset; the raw token is returned once and only its hash is stored. Requires the projects:write scope.',
+      inputSchema: delegationTokenCreateSchema,
+      outputSchema: delegationTokenCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDelegationTokenCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'delegation_token_revoke',
+    {
+      description:
+        'Revoke a delegation token by ID. Revoked tokens fail verification immediately. Requires the projects:write scope.',
+      inputSchema: delegationTokenRevokeSchema,
+      outputSchema: delegationTokenRevokeOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDelegationTokenRevoke(client, config, args)
     )
   )
 
