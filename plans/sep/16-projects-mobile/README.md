@@ -8,7 +8,7 @@ Read these files in this order before doing any implementation work:
 
 1. `../../../../CLAUDE.md`
 2. `../../../../.agents/rules/cli.md`
-3. `../../../../.agents/rules/implementation-tracker.md`
+3. `../../../../.agents/rules/876-projects-mcp.md`
 4. `00-local-environment-preflight.md`
 5. `01-react-native-expo-docs-and-ai-guardrails.md`
 6. `02-single-branch-execution.md`

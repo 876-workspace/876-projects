@@ -1,6 +1,6 @@
 # 876 Projects MCP technical reference
 
-Read [the mandatory agent guide](agent-rules/876-projects-mcp.md) before work.
+Read [the mandatory agent guide](../../.agents/rules/876-projects-mcp.md) before work.
 It is the single policy for intake, Live, documentation, delegation and recovery.
 This reference supplies API mechanics, examples and capability details.
 
@@ -147,7 +147,7 @@ where supported; it does not create an implementation Run solely for visibility.
 
 Continuation and replan describe changes to existing work, rather than new
 intake enum values. The canonical semantics live in
-`docs/projects/agent-protocol.md`; this table supplies concrete examples.
+`.agents/rules/876-projects-mcp.md`; this table supplies concrete examples.
 Harness evaluations should assert records actually created, including a case
 with Projects tools absent where coding proceeds and a truthful local note is
 saved. Phrase checks alone do not establish correct classification.
@@ -255,7 +255,7 @@ For a concrete change, search and reuse same-scope work or create one Issue when
 
 ### Tracking and recovery
 
-Follow [the canonical guide](agent-rules/876-projects-mcp.md#mandatory-recovery-without-blocking-authorized-work).
+Follow [the canonical guide](../../.agents/rules/876-projects-mcp.md#mandatory-recovery-without-blocking-authorized-work).
 
 Read `planning_capabilities_get` before acting on Software Entity, RichDoc, or HTML artifact guidance. Skip absent capabilities and never invent a Software Entity ID. When software context cannot be recorded, state that in the final report.
 
@@ -395,7 +395,7 @@ as a fallback when no token is configured. The canonical matrix lives in
 
 ## Delegation and cross-harness bootstrap
 
-Follow [the canonical delegation contract](agent-rules/876-projects-mcp.md#delegation-and-required-brief-fields)
+Follow [the canonical delegation contract](../../.agents/rules/876-projects-mcp.md#delegation-and-required-brief-fields)
 for required Brief fields, worker startup, scoped credentials and direct reporting.
 
 ## Tool reference table
@@ -704,7 +704,7 @@ PRs as Projects development links; an internal issue does not imply a GitHub
 closing reference.
 
 Projects owns Plans, Briefs and Reports. Follow the canonical guide's
-[documentation destinations](agent-rules/876-projects-mcp.md#documentation-tools-and-completion)
+[documentation destinations](../../.agents/rules/876-projects-mcp.md#documentation-tools-and-completion)
 for temporary projections, durable repository docs and historical archives.
 
 The formal domain standard is available at `@876/projects/formal-issue`.

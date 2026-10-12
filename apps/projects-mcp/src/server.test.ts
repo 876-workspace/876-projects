@@ -454,13 +454,13 @@ describe('server', () => {
     expect(workPrepare?.description).toContain('never creates a Run')
 
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Tracking never gates authorized implementation'
+      'MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'If the Project is unclear, file a Capture.'
+      'Create missing records automatically within authorized scope'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never invent IDs, executions, or live history'
+      'Never fabricate leases or bypass authorization'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')

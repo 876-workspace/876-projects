@@ -4,17 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 const root = resolve(import.meta.dirname, '../../..')
 
-const INTAKE_FILES = [
-  'AGENTS.md',
-  'CLAUDE.md',
-  '.agents/rules/implementation-tracker.md',
-  '.claude/rules/implementation-tracker.md',
-] as const
+const INTAKE_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 
 const REQUIRED_INVARIANT = [
-  'connected tracking',
-  'deferred reconciliation',
-  '.876/pending-tracking/',
+  'MANDATORY READ BEFORE EVERY TASK',
+  'rules/876-projects-mcp.md',
+  'mandatory Live View requirement',
 ] as const
 
 // Regression surface for the implementation-tracking preflight: these phrases
@@ -27,20 +22,16 @@ const BANNED_INTAKE_PHRASES = [
   'Use of 876 Projects is encouraged',
 ] as const
 
-const DELEGATION_FILES = [
-  'AGENTS.md',
-  'CLAUDE.md',
-  '.agents/rules/implementation-tracker.md',
-  '.claude/rules/implementation-tracker.md',
-  '.agents/rules/agent-delegation.md',
-  '.claude/rules/agent-delegation.md',
-] as const
+const DELEGATION_FILES = ['.agents/rules/876-projects-mcp.md'] as const
 
-const REQUIRED_DELEGATION = ['never hand-edit harness', '876 mcp sync'] as const
+const REQUIRED_DELEGATION = [
+  'never hand-edit harness',
+  'sync / ensure',
+] as const
 
 describe('implementation-tracking intake wording', () => {
   for (const file of INTAKE_FILES) {
-    it(`${file} keeps the two-path preflight invariant`, () => {
+    it(`${file} requires the shared rule before every task`, () => {
       const body = readFileSync(resolve(root, file), 'utf8')
       for (const phrase of REQUIRED_INVARIANT) expect(body).toContain(phrase)
     })

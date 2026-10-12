@@ -53,7 +53,7 @@ Minimum set for the first implementation phases:
 ```text
 CLAUDE.md
 .agents/rules/cli.md
-.agents/rules/implementation-tracker.md
+.agents/rules/876-projects-mcp.md
 .agents/rules/ai-code-quality.md
 .agents/rules/naming.md
 .agents/rules/types.md

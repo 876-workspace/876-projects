@@ -125,7 +125,7 @@ Automatic discovery checks the registration day's native log directory; resumed
 sessions stored on earlier dates use the explicit path command above.
 
 All AI harnesses share the intake and cleanup contract in
-[876 Projects guide](../../docs/projects/agent-rules/876-projects-mcp.md#intake-and-work-model).
+[876 Projects guide](../../.agents/rules/876-projects-mcp.md#intake-and-work-model).
 For interactive/IDE/remote roots without a supported native adapter or an
 actual command to wrap, the documented session-bounded fallback requires
 runtime-guaranteed session cleanup and explicit termination at task end.

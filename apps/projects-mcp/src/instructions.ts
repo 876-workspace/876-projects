@@ -1,7 +1,11 @@
-/** Generated from docs/projects/agent-protocol.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */
-export const PROJECTS_SERVER_INSTRUCTIONS = `876 Projects usage and verified Live presence are mandatory for all repository work, for every harness, solo agent, orchestrator and sub-agent. Installation enables this tracking contract; no per-task opt-in is needed. Preserve user/local planning, model, execution and delegation preferences. This contract governs recording and visibility, not how work is organized.
+/** Generated from .agents/rules/876-projects-mcp.md. Run pnpm --filter @876/projects-mcp instructions:check to verify drift. */
+export const PROJECTS_SERVER_INSTRUCTIONS = `## 🚨 **MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED**
 
-Before substantive work, read the complete guide at docs/projects/agent-rules/876-projects-mcp.md (portable URL: https://github.com/876-workspace/876/blob/main/docs/projects/agent-rules/876-projects-mcp.md). Every delegation Brief and launch message must include that read-first reference and assigned Project/Issue/Run/Brief/parent identifiers. Workers fetch their Brief and report directly to Projects.
+**Every actual root and worker execution MUST appear in the 876 Projects Live view with its own fresh, observed adapter lease. You MUST verify its exact execution ID and Live state at startup, at work boundaries and before handoff. Never skip this requirement or wait for the user to ask.**
+
+876 Projects usage and verified Live presence are mandatory for all repository work, for every harness, solo agent, orchestrator and sub-agent. Installation enables this tracking contract; no per-task opt-in is needed. Preserve user/local planning, model, execution and delegation preferences. This contract governs recording and visibility, not how work is organized.
+
+Before substantive work, read the complete guide at .agents/rules/876-projects-mcp.md (portable URL: https://github.com/876-workspace/876/blob/main/.agents/rules/876-projects-mcp.md). Every delegation Brief and launch message must include that read-first reference and assigned Project/Issue/Run/Brief/parent identifiers. Workers fetch their Brief and report directly to Projects.
 
 Search/reuse matching records. Create missing records automatically within authorized scope. Every task needs an Issue; exploration records findings in Capture/Plan without inventing an implementation Run. Use development_work_prepare for implementation, select one Issue, start/resume its real session and Run, then register and mark the actual execution running. Preserve trackingWarnings. Discover hidden tools with one focused lookup.
 

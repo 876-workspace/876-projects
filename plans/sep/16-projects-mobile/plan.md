@@ -50,7 +50,7 @@ Before implementation, the local driver must read the current versions of:
 
 - `CLAUDE.md`
 - `.claude/rules/cli.md`
-- `.claude/rules/implementation-tracker.md`
+- `.claude/rules/876-projects-mcp.md`
 - `.claude/rules/ai-code-quality.md`
 - `.claude/rules/naming.md`
 - `.claude/rules/types.md`
