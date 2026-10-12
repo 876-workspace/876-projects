@@ -38,6 +38,22 @@ describe('MCP client launch contract', () => {
     ])
   })
 
+  it('never maps API_876_SECRET_KEY from PROJECTS_INTERNAL_KEY', () => {
+    const config = JSON.parse(
+      readFileSync(join(repoRoot, '.mcp.json'), 'utf8')
+    ) as {
+      mcpServers: Record<string, { env?: Record<string, string> }>
+    }
+
+    // An 876_projects_internal_... value fails startup validation (only
+    // 876_sk_... platform keys can mint service tokens), and a host-set
+    // variable shadows the correct key in apps/projects-mcp/.env. The entry
+    // must omit the mapping so the package .env supplies the secret.
+    const secretMapping =
+      config.mcpServers['876-projects'].env?.['API_876_SECRET_KEY'] ?? ''
+    expect(secretMapping).not.toContain('PROJECTS_INTERNAL_KEY')
+  })
+
   it('boots the Codex server entry through the mcp script', () => {
     const toml = readFileSync(join(repoRoot, '.codex', 'config.toml'), 'utf8')
     const argsLine = toml.match(/^args = \[.*\]$/m)?.[0] ?? ''
