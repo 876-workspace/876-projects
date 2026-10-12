@@ -7,6 +7,7 @@ import type {
   ActiveDeliveryWork,
   ActiveDeliveryScope,
   ActiveDeliveryWorkList,
+  ActiveExecutionSummary,
   AgentExecutionReportSummary,
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
@@ -127,7 +128,11 @@ function SectionHeading({
 
 function ActivityAge({ at, now }: { at: number; now: number }) {
   return (
-    <span className="text-fg-muted text-[11px] tabular-nums">
+    <span
+      data-testid="agent-activity-age"
+      suppressHydrationWarning
+      className="text-fg-muted shrink-0 text-[11px] whitespace-nowrap tabular-nums"
+    >
       {relativeActivity(at, now)}
     </span>
   )
@@ -166,7 +171,31 @@ function ProgressMini({ item }: { item: ActiveDeliveryWork }) {
   )
 }
 
-function AgentIdentity({
+/**
+ * Runtime-first reasoning label for Home identity rows. Mirrors the Live
+ * view resolution order (runtime option → canonical → effective → raw →
+ * normalized) and returns null when nothing reliable was reported, so the
+ * collapsed row omits the segment instead of inventing a level.
+ */
+function resolveIdentityReasoning(execution: {
+  runtimeConfiguration: ActiveExecutionSummary['runtimeConfiguration']
+  rawReasoningEffort: ActiveExecutionSummary['rawReasoningEffort']
+  reasoningEffort: ActiveExecutionSummary['reasoningEffort']
+}): string | null {
+  const reasoning = execution.runtimeConfiguration?.options.find(
+    (option) => option.semanticKey === 'reasoning.effort'
+  )
+  const effort =
+    reasoning?.canonicalValue ??
+    reasoning?.effectiveValue ??
+    execution.rawReasoningEffort ??
+    execution.reasoningEffort
+  if (effort == null || String(effort).trim() === '') return null
+  const label = String(effort)
+  return `${label[0]?.toLocaleUpperCase()}${label.slice(1)}`
+}
+
+export function AgentIdentity({
   execution,
   now,
   primary = false,
@@ -178,9 +207,10 @@ function AgentIdentity({
   if (!execution) return null
   const attribution = resolveExecutionAttribution(execution)
   const { harness, model } = attribution
-  const reasoningEffort = attribution.reasoningEffort
-    ? `${attribution.reasoningEffort[0]?.toLocaleUpperCase()}${attribution.reasoningEffort.slice(1)}`
-    : null
+  const reasoning = resolveIdentityReasoning(execution)
+  const roleLabel = primary
+    ? 'Orchestrator'
+    : attribution.role.replace(/-/g, ' ')
   const live =
     execution.status === 'running' &&
     execution.presence?.state === 'live' &&
@@ -188,41 +218,106 @@ function AgentIdentity({
     execution.presence.expiresAt >= now
   const stateLabel =
     execution.status === 'queued' ? 'Queued' : live ? 'Live' : 'Last active'
+  const dot = (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'size-1.5 shrink-0 rounded-full',
+        live
+          ? 'bg-good'
+          : execution.status === 'queued'
+            ? 'bg-info'
+            : 'bg-fg-subtle'
+      )}
+    />
+  )
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span
-        aria-hidden="true"
-        className={cn(
-          'size-1.5 shrink-0 rounded-full',
-          live
-            ? 'bg-good'
-            : execution.status === 'queued'
-              ? 'bg-info'
-              : 'bg-fg-subtle'
-        )}
-      />
-      <AiMark iconKey={model.iconKey} name={model.name} className="size-4" />
-      <span
-        className="text-fg min-w-0 truncate text-xs font-medium"
-        title={model.name}
+    <div
+      data-testid="agent-identity"
+      role="group"
+      aria-label={`${model.name}, running via ${harness.name}${reasoning ? `, ${reasoning} reasoning` : ''}, ${roleLabel}, ${stateLabel}`}
+      className="min-w-0"
+    >
+      <div
+        data-testid="agent-identity-desktop"
+        className="hidden min-w-0 items-center gap-2 sm:flex"
       >
-        {model.name}
-      </span>
-      <span className="text-fg-muted min-w-0 truncate text-[11px]">
-        {reasoningEffort ? `${reasoningEffort} · ` : ''}
-        {harness.name} ·{' '}
-        {primary ? 'Orchestrator' : attribution.role.replace(/-/g, ' ')} ·{' '}
-        {stateLabel}
-      </span>
-      <ActivityAge at={execution.lastActivityAt} now={now} />
+        {dot}
+        <AiMark iconKey={model.iconKey} name={model.name} className="size-4" />
+        <span
+          className="text-fg min-w-0 truncate text-xs font-medium"
+          title={model.name}
+        >
+          {model.name}
+        </span>
+        <span className="text-fg-muted min-w-0 truncate text-[11px]">
+          {reasoning ? `${reasoning} · ` : ''}
+          {harness.name} · {roleLabel} · {stateLabel}
+        </span>
+        <ActivityAge at={execution.lastActivityAt} now={now} />
+      </div>
+      <div
+        data-testid="agent-identity-mobile"
+        className="flex min-w-0 flex-col gap-0.5 sm:hidden"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {dot}
+          <AiMark
+            iconKey={model.iconKey}
+            name={model.name}
+            className="size-4 shrink-0"
+          />
+          <span
+            data-testid="agent-model-name"
+            title={model.name}
+            className="text-fg line-clamp-2 min-w-0 flex-1 text-xs font-medium break-words"
+          >
+            {model.name}
+          </span>
+          <ActivityAge at={execution.lastActivityAt} now={now} />
+        </div>
+        <div className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+          <AiMark
+            iconKey={harness.iconKey}
+            name={harness.name}
+            className="size-3.5 shrink-0"
+          />
+          <span data-testid="agent-harness" className="shrink-0">
+            {harness.name}
+          </span>
+          {reasoning ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="agent-reasoning" className="shrink-0">
+                {reasoning}
+              </span>
+            </>
+          ) : null}
+          <span aria-hidden="true">·</span>
+          <span data-testid="agent-role" className="shrink-0">
+            {roleLabel}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="min-w-0 truncate">{stateLabel}</span>
+        </div>
+      </div>
     </div>
   )
 }
 
-function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
+export function LiveWorkRow({
+  item,
+  now,
+}: {
+  item: ActiveDeliveryWork
+  now: number
+}) {
   const presence = resolveHomePresence(item, now)
   const agents = subAgents(item)
   const pattern = item.run?.executionPattern
+  const agentCount = activeAgentCount(item, now)
+  const agentUnit = pattern === 'parallel' ? 'worker' : 'agent'
+  const agentNoun = agentCount === 1 ? agentUnit : `${agentUnit}s`
   const liveLead = item.activeExecutions.find(
     (execution) =>
       execution.status === 'running' && execution.presence?.state === 'live'
@@ -338,7 +433,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                 </>
               ) : null}
             </span>
-            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <span className="mt-1 flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
               {leadAgent ? (
                 <AgentIdentity
                   execution={leadAgent}
@@ -346,18 +441,20 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                   primary={leadAgent.id === item.orchestrator?.id}
                 />
               ) : null}
-              {activeAgentCount(item, now) > 0 ? (
-                <span className="text-fg-muted inline-flex items-center gap-1 text-[11px]">
+              {agentCount > 0 ? (
+                <span
+                  data-testid="agent-count"
+                  className="text-fg-muted inline-flex items-center gap-1 text-[11px]"
+                >
                   <Users className="size-3" aria-hidden="true" />
-                  {activeAgentCount(item, now)}{' '}
-                  {pattern === 'parallel' ? 'workers' : 'agents'} executing
+                  {agentCount} {agentNoun} executing
                 </span>
               ) : null}
             </span>
             {pattern !== 'direct' && agents.length ? (
               <span
                 aria-label="Subagents running"
-                className="text-fg-muted mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px]"
+                className="text-fg-muted mt-1 flex min-w-0 flex-col gap-y-0.5 text-[11px] sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1"
               >
                 <span className="font-medium">
                   Subagents ({agents.length}):
@@ -375,10 +472,11 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                       : isLive
                         ? 'live'
                         : 'last active'
+                  const subReasoning = resolveIdentityReasoning(agent)
                   return (
-                    <span key={agent.id} className="min-w-0 truncate">
-                      {attribution.model.name} · {attribution.harness.name} ·{' '}
-                      {state}
+                    <span key={agent.id} className="min-w-0 sm:truncate">
+                      {attribution.model.name} · {attribution.harness.name}
+                      {subReasoning ? ` · ${subReasoning}` : ''} · {state}
                     </span>
                   )
                 })}
