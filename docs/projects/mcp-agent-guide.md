@@ -360,7 +360,11 @@ write scope. The MCP profile selects the role: `full` and `orchestrator`
 hold structural authority (issues, runs, phases, policy, any execution),
 `worker` holds delegated authority over explicitly assigned resources only
 (own execution, own run, assigned issues, progress, proposals, comments),
-and `reader` is read-only. Workers cannot create arbitrary executions or
+`minimal` is the context-constrained worker subset (bootstrap, act, verify,
+minimal re-reads), and `reader` is read-only. Workers bootstrap with
+`agent_execution_context`, which returns the execution, run, issue,
+assigned brief/step, parent execution, granted capabilities, and reporting
+expectations in one call. Workers cannot create arbitrary executions or
 mutate canonical shared knowledge (wiki pages, software topology); they
 may delegate children of their own execution via
 `agent_execution_delegate`, which enforces caller-parent binding, run
