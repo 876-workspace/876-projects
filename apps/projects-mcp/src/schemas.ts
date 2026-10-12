@@ -2107,7 +2107,7 @@ export const implementationTasksSyncSchema = z
               .nullable()
               .optional(),
             position: z.number().int().min(0).optional(),
-            metadata: z.record(z.string(), z.json()).nullable().optional(),
+            metadata: z.record(z.string(), z.unknown()).nullable().optional(),
           })
           .strict()
       )
