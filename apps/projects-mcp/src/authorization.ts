@@ -168,7 +168,7 @@ function checkPrincipal(
 ): ToolResult | null {
   const principal = config.principal
   if (!principal) return null
-  if (Math.floor(Date.now() / 1000) > principal.expiresAt)
+  if (Math.floor(Date.now() / 1000) >= principal.expiresAt)
     return expiredCredentialError()
   if (
     principal.capabilities !== null &&
@@ -190,6 +190,22 @@ function checkBoundDimensions(
     }
   }
   return null
+}
+
+/** Tool-level authority; handlers additionally authorize resolved resources. */
+export function requireToolCapability(
+  config: Config,
+  capability: AgentCapability,
+  access: 'read' | 'write'
+): ToolResult | null {
+  if (access === 'write' && !hasWriteScope(config)) return scopeError()
+  const principalCheck = checkPrincipal(config, capability)
+  if (principalCheck) return principalCheck
+  const decision = authorizeCapability({
+    role: effectiveAuthorityRole(config),
+    capability,
+  })
+  return decision.allowed ? null : forbiddenError(decision.reason)
 }
 
 /**

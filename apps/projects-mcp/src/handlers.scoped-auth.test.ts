@@ -595,6 +595,24 @@ describe('worker resource scoping', () => {
     expect(errorCode(result)).not.toContain('auth/')
     expect(errorCode(result)).toContain('CONSOLE-12')
     expect(errorCode(result)).toContain('exec_parent')
+
+    const delegated = await handleAgentExecutionContext(
+      client,
+      {
+        ...config,
+        profile: 'full',
+        principal: {
+          role: 'worker',
+          grant: { executionId: 'exec_own' },
+          capabilities: ['execution.self.read'],
+          expiresAt: Math.floor(Date.now() / 1000) + 3600,
+        },
+      },
+      {}
+    )
+    expect(delegated.structuredContent).toMatchObject({
+      context: { allowedCapabilities: ['execution.self.read'] },
+    })
   })
 
   it('confines context loading to the caller for non-orchestrators', async () => {

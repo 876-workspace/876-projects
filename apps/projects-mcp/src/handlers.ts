@@ -16,7 +16,6 @@ import {
 } from '@876/projects/agent-brief'
 import {
   MAX_DELEGATION_DEPTH,
-  mcpProfileToAuthorityRole,
   ROLE_CAPABILITIES,
 } from '@876/projects/agent-authority'
 
@@ -24,6 +23,7 @@ import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
 import {
   callerIdentityError,
   effectiveCallerExecutionId,
+  effectiveAuthorityRole,
   notOwnParentError,
   requireReadCapability,
   requireWriteCapability,
@@ -2978,7 +2978,7 @@ export async function handleAgentExecutionContext(
   if (!parsed.success) return invalidArguments(parsed.error)
   // Self-scoped bootstrap: non-orchestrators may only load their own
   // execution; the target defaults to the authenticated caller.
-  const role = mcpProfileToAuthorityRole(config.profile)
+  const role = effectiveAuthorityRole(config)
   const caller = effectiveCallerExecutionId(config)
   const target = parsed.data.execution ?? caller
   if (target === null) return callerIdentityError()
@@ -3035,7 +3035,11 @@ export async function handleAgentExecutionContext(
     brief: brief?.data ?? null,
     step: step?.data ?? null,
     parentExecution: parent?.data ?? null,
-    allowedCapabilities: [...ROLE_CAPABILITIES[role]],
+    allowedCapabilities: ROLE_CAPABILITIES[role].filter(
+      (capability) =>
+        config.principal?.capabilities == null ||
+        config.principal.capabilities.includes(capability)
+    ),
     reportingExpectations: {
       progress:
         'Report progress with agent_execution_report_submit against your own execution; keep the run and assigned issue updated through scoped worker tools only.',

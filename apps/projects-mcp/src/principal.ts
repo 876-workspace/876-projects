@@ -8,7 +8,8 @@ import type { Config } from './config'
 
 /**
  * Server-verified delegated identity. Launchers mint a short-lived token for
- * each worker execution; the MCP server verifies it once at startup and
+ * each worker execution; the MCP server verifies it at startup and before
+ * every tool invocation, then
  * derives the worker role and grant from the verified claims. This
  * supersedes the transitional PROJECTS_WORKER_* env grant channels whenever
  * both are present.
@@ -39,7 +40,7 @@ export async function resolveDelegationPrincipal(
   config: Config,
   env: Record<string, string | undefined> = process.env
 ): Promise<DelegationPrincipal | null> {
-  const raw = env[DELEGATION_TOKEN_ENV]?.trim()
+  const raw = config.delegationToken ?? env[DELEGATION_TOKEN_ENV]?.trim()
   if (!raw) return null
   const result = await client.delivery.delegation.verify(
     config.organizationId,

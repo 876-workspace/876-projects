@@ -17,11 +17,12 @@ export interface Config {
   scopes?: string[]
   profile?: 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
   /**
-   * Server-verified delegation principal, resolved once at startup when a
-   * delegation token is configured. Caps authority at worker and supersedes
+   * Server-verified delegation principal, refreshed before every tool call.
+   * Caps authority at worker and supersedes
    * the transitional env grant channels.
    */
   principal?: import('./principal').DelegationPrincipal
+  delegationToken?: string
 }
 
 export function hasWriteScope(config: Config): boolean {
@@ -100,6 +101,9 @@ export function validateConfig(
     secretKey,
     organizationId,
     defaultUserId,
+    ...(env.PROJECTS_DELEGATION_TOKEN?.trim()
+      ? { delegationToken: env.PROJECTS_DELEGATION_TOKEN.trim() }
+      : {}),
     ...(scopes !== undefined ? { scopes } : {}),
     ...(rawProfile ? { profile: rawProfile as Config['profile'] } : {}),
   }
