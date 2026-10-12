@@ -244,11 +244,16 @@ interactive trust prompt). No `.mcp.json` change is needed: the existing
 `876-projects` stdio entry already suits Muse. Credentials stay in
 `apps/projects-mcp/.env` (loaded via `--env-file-if-exists=.env`); Muse does
 not forward every parent-shell variable to the stdio child, so do not rely
-on ambient exports. Use `/mcp` to confirm `876-projects` is `connected`; the
-model-facing tools appear under the `mcp__876_projects__` prefix. Do not mark
-the server `required`: a Projects outage must degrade tracking, never disable
-the harness. When the server is unreachable, agents continue immediately and
-leave `.876/pending-tracking/` reconciliation metadata.
+on ambient exports. For persistent credentials across worktrees and fan-out,
+prefer a user-level `~/.config/muse/settings.json` `876-projects` server
+entry with an `env` map: Muse merges user and project server definitions, so
+machine credentials survive fresh worktrees that lack the untracked package
+`.env`, while the repository keeps owning the portable command. Use `/mcp`
+to confirm `876-projects` is `connected`; the model-facing tools appear
+under the `mcp__876_projects__` prefix. Do not mark the server `required`: a
+Projects outage must degrade tracking, never disable the harness. When the
+server is unreachable, agents continue immediately and leave
+`.876/pending-tracking/` reconciliation metadata.
 
 ### Codex (`.codex/config.toml`)
 
