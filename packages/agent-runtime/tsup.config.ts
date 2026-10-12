@@ -8,6 +8,7 @@ export default defineConfig({
   platform: 'node',
   sourcemap: true,
   clean: true,
+  noExternal: ['@876/core'],
   banner: {
     js: '#!/usr/bin/env node',
   },

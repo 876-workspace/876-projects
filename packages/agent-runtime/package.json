@@ -23,6 +23,9 @@
     "lint": "eslint .",
     "clean": "rm -rf dist .turbo"
   },
+  "dependencies": {
+    "@876/core": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "26.2.0",
     "tsup": "8.5.1",
