@@ -110,4 +110,17 @@ describe('Run software reconciliation', () => {
     expect(result.error?.code).toBe('projects/software-reconciliation-conflict')
     expect(mocks.withTransaction).not.toHaveBeenCalled()
   })
+
+  it('rejects contradictory public-contract metadata without blocking Run completion', async () => {
+    const result = await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'report:run-1',
+      entities: [],
+      changes: [],
+      docsStatus: 'not-needed',
+      publicContractChanged: true,
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(mocks.withTransaction).not.toHaveBeenCalled()
+  })
 })

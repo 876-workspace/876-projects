@@ -13,6 +13,17 @@ export async function reconcile(
   projectRef: string,
   input: SoftwareReconcileInput
 ) {
+  // Tracking v2 hard invariant: contradictory contract metadata must not
+  // be recorded. This rejects the false write, never blocks Run completion;
+  // caller should use docsStatus pending instead.
+  if (input.publicContractChanged && input.docsStatus === 'not-needed')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description:
+          'publicContractChanged contradicts docsStatus not-needed; use pending.',
+      }),
+    }
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
