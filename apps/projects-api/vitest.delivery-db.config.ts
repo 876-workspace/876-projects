@@ -20,6 +20,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/harness-sessions/__tests__/harness-session.presence.integration.test.ts',
       'src/modules/ai-catalog/__tests__/ai-catalog.integrity.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.foundation.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.policy-migration.integration.test.ts',
