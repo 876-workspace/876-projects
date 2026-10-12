@@ -98,6 +98,7 @@ export {
   trackingPolicySnapshotSchema,
   type TrackingPolicySnapshot,
   runDocumentationEvidenceSchema,
+  type RunDocumentationEvidence,
   implementationRunListSchema,
   implementationRunPlanAdoptionSchema,
   implementationRunPlanAdoptionListSchema,
