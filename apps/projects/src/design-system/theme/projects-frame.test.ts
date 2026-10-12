@@ -20,6 +20,15 @@ function desktopCss(): string {
   return css.slice(css.indexOf('@media (min-width: 40rem)'))
 }
 
+function mobileCss(): string {
+  const css = readFrameCss()
+  return css.slice(0, css.indexOf('@media (min-width: 40rem)'))
+}
+
+function readGlobalsCss(): string {
+  return readFileSync(join(here, '..', '..', 'app', 'globals.css'), 'utf8')
+}
+
 describe('Projects shell contract', () => {
   it('renders no outer canvas or card on desktop', () => {
     const desktop = desktopCss()
@@ -46,12 +55,41 @@ describe('Projects shell contract', () => {
       /\.projects-main\s*{[^}]*padding:\s*20px 24px 32px/s
     )
     expect(desktop).toMatch(/\.projects-page\s*{[^}]*padding:\s*0/s)
+    expect(desktop).not.toContain('--projects-mobile-safe-top')
   })
 
   it('gives migrated pages gutters only on phones', () => {
-    const css = readFrameCss()
-    const mobile = css.slice(0, css.indexOf('@media (min-width: 40rem)'))
+    const mobile = mobileCss()
 
     expect(mobile).toMatch(/\.projects-page\s*{[^}]*padding:\s*16px 16px 0/s)
+  })
+
+  it('respects the iOS standalone top safe area on phones', () => {
+    const mobile = mobileCss()
+
+    expect(mobile).toMatch(
+      /\.projects-main\s*{[^}]*padding-top:\s*var\(--projects-mobile-safe-top\)/s
+    )
+  })
+
+  it('reserves one shared bottom clearance for the floating overlays', () => {
+    const mobile = mobileCss()
+
+    expect(mobile).toMatch(
+      /\.projects-main\s*{[^}]*padding-bottom:\s*var\(--projects-mobile-content-bottom-clearance\)/s
+    )
+  })
+
+  it('defines the mobile shell geometry tokens centrally', () => {
+    const globals = readGlobalsCss()
+
+    expect(globals).toContain(
+      '--projects-mobile-safe-top: env(safe-area-inset-top, 0px)'
+    )
+    expect(globals).toContain('--projects-mobile-tabbar-bottom: calc(')
+    expect(globals).toContain('--projects-mobile-fab-bottom: calc(')
+    expect(globals).toContain(
+      '--projects-mobile-content-bottom-clearance: calc('
+    )
   })
 })

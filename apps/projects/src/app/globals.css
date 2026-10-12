@@ -18,9 +18,32 @@
    and the Margin system above.
    ───────────────────────────────────────────────────────────────────────── */
 :root {
-  --projects-mobile-tabbar-height: 3.75rem;
+  /* Phone shell geometry: one token per measurement, one token per derived
+     overlay position, so the frame, tab bar, and FAB never copy calc()s. */
+  --projects-mobile-safe-top: env(safe-area-inset-top, 0px);
+  --projects-mobile-safe-right: env(safe-area-inset-right, 0px);
   --projects-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --projects-mobile-fab-clearance: 5rem;
+  --projects-mobile-safe-left: env(safe-area-inset-left, 0px);
+
+  --projects-mobile-tabbar-height: 3.75rem;
+  --projects-mobile-tabbar-inline-inset: 0.75rem;
+  --projects-mobile-tabbar-bottom-gap: 0.75rem;
+  --projects-mobile-tabbar-radius: 1.75rem;
+
+  --projects-mobile-fab-size: 3.5rem;
+  --projects-mobile-fab-gap: 0.75rem;
+
+  --projects-mobile-tabbar-bottom: calc(
+    var(--projects-mobile-safe-bottom) +
+      var(--projects-mobile-tabbar-bottom-gap)
+  );
+  --projects-mobile-fab-bottom: calc(
+    var(--projects-mobile-tabbar-bottom) +
+      var(--projects-mobile-tabbar-height) + var(--projects-mobile-fab-gap)
+  );
+  --projects-mobile-content-bottom-clearance: calc(
+    var(--projects-mobile-fab-bottom) + var(--projects-mobile-fab-size) + 1rem
+  );
   /* Soften Tailwind's blue-700/800 to the 876 brand blue — makes the "info"
      variant Add buttons match the shell accent (same as Console/Couriers). */
   --color-blue-700: var(--876-blue);
@@ -28,16 +51,20 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Phone (below `sm`): native app spacing, flat inset cards, an edge-to-edge
-   translucent bottom bar, and no web tap flashes.
+   Phone (below `sm`): native app spacing, flat inset cards, a floating
+   translucent bottom pill, and no web tap flashes.
    ───────────────────────────────────────────────────────────────────────── */
 .tab-bar {
   background-color: color-mix(in oklab, var(--876-chrome) 88%, transparent);
   border-color: color-mix(in oklab, var(--876-surface-border) 72%, transparent);
-  box-shadow: 0 -5px 24px oklch(0 0 0 / 7%);
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 0.14),
+    0 2px 8px rgb(0 0 0 / 0.06);
 }
 .dark .tab-bar {
-  box-shadow: 0 -5px 24px oklch(0 0 0 / 28%);
+  box-shadow:
+    0 16px 42px rgb(0 0 0 / 0.36),
+    0 2px 10px rgb(0 0 0 / 0.24);
 }
 
 @media (max-width: 39.99rem) {

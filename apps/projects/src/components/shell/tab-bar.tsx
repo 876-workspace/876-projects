@@ -31,9 +31,9 @@ export function TabBar({
   return (
     <nav
       aria-label="Tabs"
-      className="tab-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 border-t pb-[var(--projects-mobile-safe-bottom)] sm:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[var(--projects-mobile-tabbar-bottom)] z-30 px-[var(--projects-mobile-tabbar-inline-inset)] sm:hidden"
     >
-      <div className="pointer-events-auto flex min-h-[var(--projects-mobile-tabbar-height)] items-stretch px-2 pt-1 backdrop-blur-2xl backdrop-saturate-150">
+      <div className="tab-bar pointer-events-auto mx-auto flex min-h-[var(--projects-mobile-tabbar-height)] items-stretch rounded-[var(--projects-mobile-tabbar-radius)] border p-1 backdrop-blur-2xl backdrop-saturate-150">
         {tabs.map((tab) => {
           const active = isActiveProjectsPath(pathname, tab.href)
 
@@ -43,9 +43,9 @@ export function TabBar({
               href={tab.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.625rem] font-medium transition-colors focus-visible:outline-hidden',
+                'flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.35rem] text-[0.625rem] font-medium transition-[background-color,color,transform] focus-visible:outline-hidden active:scale-[0.98]',
                 active
-                  ? 'bg-foreground/[0.06] text-foreground dark:bg-white/10'
+                  ? 'bg-foreground/[0.07] text-foreground dark:bg-white/10'
                   : 'text-fg-muted active:text-fg'
               )}
             >

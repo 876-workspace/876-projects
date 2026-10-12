@@ -67,7 +67,7 @@ export function MobileNav({
     <ProjectsSheet open={open} onOpenChange={setOpen}>
       <ProjectsSheetTrigger
         aria-label="Open navigation"
-        className="text-fg-muted active:text-fg focus-visible:outline-info flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.625rem] font-medium focus-visible:outline-2"
+        className="text-fg-muted active:text-fg focus-visible:outline-info flex h-13 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.35rem] text-[0.625rem] font-medium transition-[color,background-color,transform] focus-visible:outline-2 active:scale-[0.98]"
       >
         <EllipsisHorizontalIcon aria-hidden="true" className="size-6" />
         More

@@ -14,6 +14,7 @@ For AI agent protocols, reading/writing guidelines, and system prompt snippets, 
 | `lint`      | `pnpm --filter @876/projects-mcp lint`      | Run ESLint on `src/`.                                             |
 | `dev`       | `pnpm --filter @876/projects-mcp dev`       | Run server with `tsx` under the `react-server` condition.         |
 | `start`     | `pnpm --filter @876/projects-mcp start`     | Run compiled bundle with Node under the `react-server` condition. |
+| `mcp`       | `pnpm --filter @876/projects-mcp mcp`       | Rebuild, then serve the compiled bundle: the MCP client entry.    |
 
 ## Environment
 
@@ -207,7 +208,9 @@ The update tools are intentionally not annotated as idempotent: the Projects API
 
 ### Claude Code / Generic MCP (`.mcp.json`)
 
-The `dev` command loads `apps/projects-mcp/.env` when present, so an `env`
+The `mcp` command rebuilds the bundle and then serves it from `dist`, so
+MCP clients always boot a fast, deterministic entry instead of a `tsx`
+cold start. It loads `apps/projects-mcp/.env` when present, so an `env`
 block is only needed to override those values. Never map
 `API_876_SECRET_KEY` from an `x-internal-key` value: service-token exchange
 requires an `876_sk_...` platform key, and a host-provided variable shadows
@@ -219,7 +222,7 @@ the package `.env`.
     "876-projects": {
       "type": "stdio",
       "command": "pnpm",
-      "args": ["--filter", "@876/projects-mcp", "--silent", "dev"],
+      "args": ["--filter", "@876/projects-mcp", "--silent", "mcp"],
       "env": {
         "API_876_SECRET_KEY": "876_sk_live_your_platform_key",
         "PROJECTS_ORGANIZATION_ID": "org_your_org_id",
@@ -235,7 +238,7 @@ the package `.env`.
 ```toml
 [mcp_servers.876-projects]
 command = "pnpm"
-args = ["--filter", "@876/projects-mcp", "--silent", "dev"]
+args = ["--filter", "@876/projects-mcp", "--silent", "mcp"]
 env_vars = [
   "PROJECTS_API_URL",
   "API_URL",
