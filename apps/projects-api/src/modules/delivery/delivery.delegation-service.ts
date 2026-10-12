@@ -14,6 +14,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { recordDeliveryEvent } from './delivery.event-write.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import {
   resolveEnabledTenant,
@@ -32,11 +33,13 @@ function issueInput(input: {
   ttlSeconds?: number | null
   capabilities?: string[] | null
   createdByExecutionId?: string | null
+  sourceRef?: string | null
 }) {
   return {
     ttlSeconds: input.ttlSeconds ?? DEFAULT_DELEGATION_TTL_SECONDS,
     capabilities: input.capabilities ?? null,
     createdByExecutionId: input.createdByExecutionId ?? null,
+    sourceRef: input.sourceRef ?? null,
   }
 }
 
@@ -47,6 +50,7 @@ export async function issueDelegationToken(
     ttlSeconds?: number | null
     capabilities?: string[] | null
     createdByExecutionId?: string | null
+    sourceRef?: string | null
   }
 ): Promise<ServiceResult<DelegationToken>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
@@ -82,21 +86,102 @@ export async function issueDelegationToken(
         error: getError('projects/agent-execution-not-found'),
       }
   }
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  // Retry safety: only the token hash is stored, so a lost issuance response
+  // can never be replayed with the same raw token. Instead a repeated
+  // sourceRef rotates — the previous token is revoked and a fresh one is
+  // minted — leaving no orphaned live credential behind.
+  let rotatedTokenId: string | null = null
+  if (input.sourceRef) {
+    const prior = await repository.retrieveDelegationTokenBySourceRef(
+      tenantId,
+      input.sourceRef
+    )
+    if (prior && prior.executionId !== execution.id) {
+      return {
+        data: null,
+        error: getError('projects/delegation-source-conflict'),
+      }
+    }
+    if (prior) {
+      if (prior.revokedAt === null) {
+        await repository.revokeDelegationToken(tenantId, prior.id, timestamp)
+        rotatedTokenId = prior.id
+      }
+      await repository.releaseDelegationTokenSourceRef(tenantId, prior.id)
+    }
+  }
   const rawToken =
     DELEGATION_TOKEN_PREFIX + randomBytes(32).toString('base64url')
-  const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const row = await repository.createDelegationToken({
-    id: generateId('delegationToken'),
-    tenantId,
-    executionId: execution.id,
-    runId: execution.runId,
+  let row: Awaited<ReturnType<typeof repository.createDelegationToken>>
+  try {
+    row = await repository.createDelegationToken({
+      id: generateId('delegationToken'),
+      tenantId,
+      executionId: execution.id,
+      runId: execution.runId,
+      projectId: run.data.projectId,
+      issueIds: [run.data.issueId],
+      capabilities: input.capabilities,
+      tokenHash: hashDelegationToken(rawToken),
+      createdByExecutionId: input.createdByExecutionId,
+      sourceRef: input.sourceRef,
+      expiresAt: timestamp + BigInt(input.ttlSeconds),
+      createdAt: timestamp,
+    })
+  } catch (error) {
+    // Lost race on the sourceRef unique key: the winner owns this reference.
+    // Revoke-then-retry once converges both callers onto a single live token.
+    if (!input.sourceRef || (error as { code?: unknown }).code !== 'P2002')
+      throw error
+    const winner = await repository.retrieveDelegationTokenBySourceRef(
+      tenantId,
+      input.sourceRef
+    )
+    if (!winner || winner.executionId !== execution.id) {
+      return {
+        data: null,
+        error: getError('projects/delegation-source-conflict'),
+      }
+    }
+    if (winner.revokedAt === null) {
+      await repository.revokeDelegationToken(tenantId, winner.id, timestamp)
+      rotatedTokenId = winner.id
+    }
+    await repository.releaseDelegationTokenSourceRef(tenantId, winner.id)
+    row = await repository.createDelegationToken({
+      id: generateId('delegationToken'),
+      tenantId,
+      executionId: execution.id,
+      runId: execution.runId,
+      projectId: run.data.projectId,
+      issueIds: [run.data.issueId],
+      capabilities: input.capabilities,
+      tokenHash: hashDelegationToken(rawToken),
+      createdByExecutionId: input.createdByExecutionId,
+      sourceRef: input.sourceRef,
+      expiresAt: timestamp + BigInt(input.ttlSeconds),
+      createdAt: timestamp,
+    })
+  }
+  await recordDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
-    issueIds: [run.data.issueId],
-    capabilities: input.capabilities,
-    tokenHash: hashDelegationToken(rawToken),
-    createdByExecutionId: input.createdByExecutionId,
-    expiresAt: timestamp + BigInt(input.ttlSeconds),
-    createdAt: timestamp,
+    issueId: run.data.issueId,
+    runId: execution.runId,
+    subjectType: 'delegation-token',
+    subjectId: row.id,
+    executionId: execution.id,
+    eventType: rotatedTokenId
+      ? 'delegation-token.rotated'
+      : 'delegation-token.issued',
+    actorType: input.createdByExecutionId ? 'execution' : 'system',
+    actorExecutionId: input.createdByExecutionId,
+    metadata: {
+      ...(rotatedTokenId ? { rotatedTokenId } : {}),
+      ...(input.capabilities
+        ? { capabilityCount: input.capabilities.length }
+        : {}),
+    },
   })
   return {
     data: {
@@ -156,8 +241,9 @@ export async function revokeDelegationToken(
 ): Promise<ServiceResult<{ revoked: boolean }>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) return tenantResolution
+  const tenantId = tenantResolution.data.id
   const row = await repository.revokeDelegationToken(
-    tenantResolution.data.id,
+    tenantId,
     tokenId,
     toDbUnixSeconds(nowUnixSeconds())
   )
@@ -166,5 +252,29 @@ export async function revokeDelegationToken(
       data: null,
       error: getError('projects/delegation-token-not-found'),
     }
+  const issueIds = (row.issueIds ?? []) as string[]
+  await recordDeliveryEvent(tenantId, {
+    projectId: row.projectId,
+    issueId: issueIds[0] ?? row.runId,
+    runId: row.runId,
+    subjectType: 'delegation-token',
+    subjectId: row.id,
+    executionId: row.executionId,
+    eventType: 'delegation-token.revoked',
+    actorType: 'system',
+  })
   return { data: { revoked: true }, error: null }
+}
+
+export async function purgeExpiredDelegationTokens(
+  organizationId: string,
+  nowSeconds: number = nowUnixSeconds()
+): Promise<ServiceResult<{ purged: number }>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) return tenantResolution
+  const purged = await repository.purgeExpiredDelegationTokens(
+    tenantResolution.data.id,
+    toDbUnixSeconds(nowSeconds)
+  )
+  return { data: { purged }, error: null }
 }

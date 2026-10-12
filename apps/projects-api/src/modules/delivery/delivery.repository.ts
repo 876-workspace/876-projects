@@ -903,6 +903,7 @@ export type DelegationTokenRow = {
   capabilities: unknown
   tokenHash: string
   createdByExecutionId: string | null
+  sourceRef: string | null
   expiresAt: bigint
   revokedAt: bigint | null
   createdAt: bigint
@@ -918,6 +919,7 @@ export async function createDelegationToken(params: {
   capabilities: string[] | null
   tokenHash: string
   createdByExecutionId: string | null
+  sourceRef: string | null
   expiresAt: bigint
   createdAt: bigint
 }): Promise<DelegationTokenRow> {
@@ -940,6 +942,36 @@ export async function retrieveDelegationTokenByHash(
     where: { tenantId, tokenHash },
   })
   return row as DelegationTokenRow | null
+}
+
+export async function retrieveDelegationTokenBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<DelegationTokenRow | null> {
+  const row = await prisma.delegationToken.findFirst({
+    where: { tenantId, sourceRef },
+  })
+  return row as DelegationTokenRow | null
+}
+
+export async function purgeExpiredDelegationTokens(
+  tenantId: string,
+  now: bigint
+): Promise<number> {
+  const result = await prisma.delegationToken.deleteMany({
+    where: { tenantId, expiresAt: { lte: now } },
+  })
+  return result.count
+}
+
+export async function releaseDelegationTokenSourceRef(
+  tenantId: string,
+  id: string
+): Promise<void> {
+  await prisma.delegationToken.updateMany({
+    where: { id, tenantId },
+    data: { sourceRef: null },
+  })
 }
 
 export async function revokeDelegationToken(
@@ -1128,7 +1160,8 @@ export async function updateExecutionIfStatus(
   id: string,
   expectedStatus: string,
   params: ExecutionUpdate,
-  event?: ExecutionMutationEvent | ExecutionMutationEvent[] | null
+  event?: ExecutionMutationEvent | ExecutionMutationEvent[] | null,
+  expectedUpdatedAt?: bigint | null
 ): Promise<AgentExecutionRow | null> {
   const execution = await prisma.agentExecution.findFirst({
     where: { tenantId, id },
@@ -1144,6 +1177,7 @@ export async function updateExecutionIfStatus(
         status: expectedStatus,
         ...(params.startedAt !== undefined ? { startedAt: null } : {}),
         ...(params.finishedAt !== undefined ? { finishedAt: null } : {}),
+        ...(expectedUpdatedAt != null ? { updatedAt: expectedUpdatedAt } : {}),
       },
       data: params,
     })
