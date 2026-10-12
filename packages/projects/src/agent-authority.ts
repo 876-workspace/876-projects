@@ -23,6 +23,8 @@ export const AGENT_CAPABILITIES = [
   'run.read',
   'issue.read',
   'execution.self.read',
+  'software.read',
+  'documentation.read',
   'session.start',
   'issue.progress.write',
   'issue.comment.write',
@@ -30,7 +32,13 @@ export const AGENT_CAPABILITIES = [
   'execution.self.write',
   'delivery.self.create',
   'delivery.self.update',
-  'evidence.create',
+  'decision.propose',
+  'verification.self.create',
+  'verification.self.update',
+  'development_link.create.assigned',
+  'documentation.propose',
+  'software_change.propose',
+  'run.reconcile.self',
   'followup.propose',
   'issue.create',
   'issue.update',
@@ -45,8 +53,13 @@ export const AGENT_CAPABILITIES = [
   'execution.manage',
   'phase.manage',
   'policy.manage',
+  'work.prepare',
   'delivery.review',
   'followup.create',
+  'decision.manage',
+  'verification.manage',
+  'documentation.manage',
+  'software.manage',
 ] as const
 
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number]
@@ -58,6 +71,8 @@ const READER_CAPABILITIES: readonly AgentCapability[] = [
   'run.read',
   'issue.read',
   'execution.self.read',
+  'software.read',
+  'documentation.read',
 ]
 
 const WORKER_CAPABILITIES: readonly AgentCapability[] = [
@@ -69,7 +84,13 @@ const WORKER_CAPABILITIES: readonly AgentCapability[] = [
   'execution.self.write',
   'delivery.self.create',
   'delivery.self.update',
-  'evidence.create',
+  'decision.propose',
+  'verification.self.create',
+  'verification.self.update',
+  'development_link.create.assigned',
+  'documentation.propose',
+  'software_change.propose',
+  'run.reconcile.self',
   'followup.propose',
 ]
 
@@ -88,8 +109,13 @@ const ORCHESTRATOR_CAPABILITIES: readonly AgentCapability[] = [
   'execution.manage',
   'phase.manage',
   'policy.manage',
+  'work.prepare',
   'delivery.review',
   'followup.create',
+  'decision.manage',
+  'verification.manage',
+  'documentation.manage',
+  'software.manage',
 ]
 
 /**
@@ -137,15 +163,21 @@ export function mcpProfileToAuthorityRole(
 }
 
 export const agentResourceScopeSchema = z.object({
+  projectId: z.string().min(1).nullable().optional(),
   runId: z.string().min(1).nullable().optional(),
   issueIds: z.array(z.string().min(1)).max(100).nullable().optional(),
   executionId: z.string().min(1).nullable().optional(),
 })
 
-/** Resource bindings that narrow a capability grant to one assignment. */
+/**
+ * Resource bindings that narrow a capability grant to one assignment.
+ * `undefined` means the grant carries no binding for that dimension;
+ * an empty `issueIds` array means no issues are authorized, never all.
+ */
 export type AgentResourceScope = z.infer<typeof agentResourceScopeSchema>
 
 export const agentResourceRefSchema = z.object({
+  projectId: z.string().min(1).nullable().optional(),
   runId: z.string().min(1).nullable().optional(),
   issueId: z.string().min(1).nullable().optional(),
   executionId: z.string().min(1).nullable().optional(),
@@ -156,11 +188,22 @@ export type AgentResourceRef = z.infer<typeof agentResourceRefSchema>
 export type AuthorizeCapabilityResult =
   { allowed: true } | { allowed: false; reason: string }
 
+function hasResourceRef(resource: AgentResourceRef): boolean {
+  return (
+    (resource.projectId ?? null) !== null ||
+    (resource.runId ?? null) !== null ||
+    (resource.issueId ?? null) !== null ||
+    (resource.executionId ?? null) !== null
+  )
+}
+
 /**
- * Pure capability check shared by every enforcement point. Missing scope
- * bindings are permissive: enforcement tightens as caller identity becomes
- * available (delegated worker credentials), and every grant is auditable
- * through the returned reason on denial.
+ * Pure capability check shared by every enforcement point. The orchestrator
+ * role is unrestricted once it holds the capability; worker and reader roles
+ * fail closed: touching a resource requires a grant that binds that exact
+ * resource, and a missing grant (or a missing binding for the resource's
+ * dimension) denies. Unscoped operations check the capability alone. Every
+ * denial carries an auditable reason.
  */
 export function authorizeCapability(input: {
   role: AgentAuthorityRole
@@ -175,14 +218,50 @@ export function authorizeCapability(input: {
     }
   }
 
-  const scope = input.scope ?? {}
+  if (input.role === 'orchestrator') return { allowed: true }
+
   const resource = input.resource ?? {}
-  const scopeExecutionId = scope.executionId ?? null
+  if (!hasResourceRef(resource)) return { allowed: true }
+
+  const scope = input.scope ?? null
+  if (scope === null) {
+    return {
+      allowed: false,
+      reason: `role '${input.role}' has no resource grant for this operation`,
+    }
+  }
+
+  const resourceProjectId = resource.projectId ?? null
+  if (resourceProjectId !== null && scope.projectId !== resourceProjectId) {
+    return {
+      allowed: false,
+      reason: 'project is outside the authorized scope',
+    }
+  }
+
+  const resourceRunId = resource.runId ?? null
+  if (resourceRunId !== null && scope.runId !== resourceRunId) {
+    return {
+      allowed: false,
+      reason: 'run is outside the authorized scope',
+    }
+  }
+
+  const resourceIssueId = resource.issueId ?? null
+  if (resourceIssueId !== null) {
+    const scopeIssueIds = scope.issueIds ?? null
+    if (scopeIssueIds === null || !scopeIssueIds.includes(resourceIssueId)) {
+      return {
+        allowed: false,
+        reason: 'issue is outside the authorized scope',
+      }
+    }
+  }
+
   const resourceExecutionId = resource.executionId ?? null
   if (
-    scopeExecutionId !== null &&
     resourceExecutionId !== null &&
-    scopeExecutionId !== resourceExecutionId
+    scope.executionId !== resourceExecutionId
   ) {
     return {
       allowed: false,
@@ -190,65 +269,5 @@ export function authorizeCapability(input: {
     }
   }
 
-  const scopeRunId = scope.runId ?? null
-  const resourceRunId = resource.runId ?? null
-  if (
-    scopeRunId !== null &&
-    resourceRunId !== null &&
-    scopeRunId !== resourceRunId
-  ) {
-    return {
-      allowed: false,
-      reason: 'run is outside the authorized scope',
-    }
-  }
-
-  const scopeIssueIds = scope.issueIds ?? null
-  const resourceIssueId = resource.issueId ?? null
-  if (
-    scopeIssueIds !== null &&
-    scopeIssueIds.length > 0 &&
-    resourceIssueId !== null &&
-    !scopeIssueIds.includes(resourceIssueId)
-  ) {
-    return {
-      allowed: false,
-      reason: 'issue is outside the authorized scope',
-    }
-  }
-
   return { allowed: true }
-}
-
-/**
- * Canonical MCP tool to capability mapping for enforced tools. Tools absent
- * from this map keep their existing scope-only behavior until they are
- * adopted; adding a tool here without a handler adoption is a no-op.
- */
-export const MCP_TOOL_CAPABILITIES: Record<string, AgentCapability> = {
-  development_session_start: 'session.start',
-  harness_sessions_create_or_resume: 'session.start',
-  issue_comment: 'issue.comment.write',
-  capture_create: 'followup.propose',
-  capture_promote: 'issue.create',
-  implementation_steps_update: 'issue.progress.write',
-  implementation_decisions_create: 'evidence.create',
-  verification_check_create: 'evidence.create',
-  verification_check_update: 'evidence.create',
-  agent_execution_update: 'execution.self.write',
-  agent_execution_report: 'execution.self.write',
-  agent_execution_report_submit: 'execution.self.write',
-  issue_development_link: 'evidence.create',
-  wiki_page_update: 'evidence.create',
-  software_entity_upsert: 'evidence.create',
-  development_reconcile: 'issue.progress.write',
-  implementation_runs_create: 'run.create',
-  implementation_runs_update: 'run.update',
-  implementation_runs_complete: 'run.complete',
-  issue_create: 'issue.create',
-  issue_update: 'issue.update',
-  development_policy_update: 'policy.manage',
-  development_policy_adopt_v2: 'policy.manage',
-  phase_create: 'phase.manage',
-  phase_update: 'phase.manage',
 }

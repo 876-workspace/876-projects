@@ -4,7 +4,6 @@ import {
   AGENT_CAPABILITIES,
   authorizeCapability,
   executionFunctionRoleToAuthority,
-  MCP_TOOL_CAPABILITIES,
   mcpProfileToAuthorityRole,
   ROLE_CAPABILITIES,
 } from './agent-authority'
@@ -21,12 +20,18 @@ describe('ROLE_CAPABILITIES', () => {
     for (const capability of [
       'run.read',
       'issue.read',
+      'software.read',
+      'documentation.read',
       'session.start',
       'issue.progress.write',
       'issue.comment.write',
       'execution.self.write',
       'delivery.self.create',
-      'evidence.create',
+      'decision.propose',
+      'verification.self.create',
+      'verification.self.update',
+      'development_link.create.assigned',
+      'run.reconcile.self',
       'followup.propose',
     ] as const) {
       expect(worker).toContain(capability)
@@ -39,10 +44,16 @@ describe('ROLE_CAPABILITIES', () => {
       'run.complete',
       'execution.create',
       'execution.manage',
+      'execution.delegate',
       'phase.manage',
       'policy.manage',
+      'work.prepare',
       'delivery.review',
       'followup.create',
+      'decision.manage',
+      'verification.manage',
+      'documentation.manage',
+      'software.manage',
     ] as const) {
       expect(worker).not.toContain(capability)
     }
@@ -54,6 +65,8 @@ describe('ROLE_CAPABILITIES', () => {
       'run.read',
       'issue.read',
       'execution.self.read',
+      'software.read',
+      'documentation.read',
     ])
   })
 })
@@ -85,9 +98,9 @@ describe('role mappings', () => {
 })
 
 describe('authorizeCapability', () => {
-  it('allows held capabilities without a scope', () => {
+  it('allows held capabilities for unscoped operations', () => {
     expect(
-      authorizeCapability({ role: 'worker', capability: 'evidence.create' })
+      authorizeCapability({ role: 'worker', capability: 'followup.propose' })
     ).toEqual({ allowed: true })
   })
 
@@ -149,51 +162,53 @@ describe('authorizeCapability', () => {
     ).toEqual({ allowed: true })
   })
 
-  it('stays permissive when no scope bindings are known', () => {
+  it('denies scoped operations when no grant is known', () => {
     expect(
       authorizeCapability({
         role: 'worker',
         capability: 'execution.self.write',
         resource: { executionId: 'exec_other' },
       })
+    ).toEqual({ allowed: false, reason: expect.stringContaining('grant') })
+  })
+
+  it('denies when the grant lacks the resource dimension', () => {
+    expect(
+      authorizeCapability({
+        role: 'worker',
+        capability: 'issue.comment.write',
+        scope: { runId: 'run_a' },
+        resource: { issueId: 'PROJ-1' },
+      }).allowed
+    ).toBe(false)
+    expect(
+      authorizeCapability({
+        role: 'worker',
+        capability: 'issue.progress.write',
+        scope: { issueIds: ['PROJ-1'] },
+        resource: { runId: 'run_a' },
+      }).allowed
+    ).toBe(false)
+  })
+
+  it('treats an empty issue grant as no issues authorized', () => {
+    expect(
+      authorizeCapability({
+        role: 'worker',
+        capability: 'issue.comment.write',
+        scope: { runId: 'run_a', issueIds: [] },
+        resource: { runId: 'run_a', issueId: 'PROJ-1' },
+      }).allowed
+    ).toBe(false)
+  })
+
+  it('keeps the orchestrator unrestricted once it holds the capability', () => {
+    expect(
+      authorizeCapability({
+        role: 'orchestrator',
+        capability: 'run.update',
+        resource: { runId: 'run_any' },
+      })
     ).toEqual({ allowed: true })
-  })
-})
-
-describe('MCP_TOOL_CAPABILITIES', () => {
-  it('maps enforced worker tools to worker-held capabilities', () => {
-    for (const tool of [
-      'issue_comment',
-      'capture_create',
-      'implementation_steps_update',
-      'verification_check_create',
-      'agent_execution_update',
-      'agent_execution_report_submit',
-      'wiki_page_update',
-      'software_entity_upsert',
-      'development_reconcile',
-    ]) {
-      const capability = MCP_TOOL_CAPABILITIES[tool]
-      expect(capability).toBeDefined()
-      expect(ROLE_CAPABILITIES.worker).toContain(capability)
-    }
-  })
-
-  it('maps structural tools to orchestrator-only capabilities', () => {
-    // agent_execution_create stays scope-only until Milestone 2 introduces
-    // grant-scoped worker delegation; the matrix already reserves
-    // execution.create for the orchestrator as the target policy.
-    for (const tool of [
-      'issue_create',
-      'issue_update',
-      'implementation_runs_create',
-      'implementation_runs_complete',
-      'development_policy_update',
-    ]) {
-      const capability = MCP_TOOL_CAPABILITIES[tool]
-      expect(capability).toBeDefined()
-      expect(ROLE_CAPABILITIES.worker).not.toContain(capability)
-      expect(ROLE_CAPABILITIES.orchestrator).toContain(capability)
-    }
   })
 })
