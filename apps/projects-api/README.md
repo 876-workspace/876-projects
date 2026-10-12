@@ -13,6 +13,11 @@ and renew through `/presence`. The active session, running execution and Run
 must share a Project. A lease belongs to one execution and cannot be replaced
 while fresh, except after that execution has definitively ended.
 
+Lease SQL casts Unix-second and TTL parameters to bigint before subtraction;
+untyped parameter arithmetic makes PostgreSQL reject lease creation with
+SQLSTATE 42725. The isolated `test:delivery-db` suite covers the real claim and
+renew queries, competing owners, expiration, tenant isolation and ended sessions.
+
 Adapters record bounded diagnostic codes through `POST .../:sessionId/presence/failure`.
 This internal-key route accepts `{ code }` from `presenceFailureCodeSchema` and
 returns `{ recorded }`. It updates only `metadata.presenceFailure`; even if a

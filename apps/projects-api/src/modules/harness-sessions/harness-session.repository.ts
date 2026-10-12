@@ -22,7 +22,7 @@ export async function claimPresence(
         'leaseExecutionId', ${executionId}::text, 'leaseObservedAt', ${timestamp}::bigint)
     WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'
       AND (metadata->>'leaseObservedAt' IS NULL
-        OR (metadata->>'leaseObservedAt')::bigint < ${timestamp} - ${LIVE_EXECUTION_TTL_SECONDS}
+        OR (metadata->>'leaseObservedAt')::bigint < ${timestamp}::bigint - ${LIVE_EXECUTION_TTL_SECONDS}::bigint
         OR (${endedLeaseHash}::text IS NOT NULL AND metadata->>'leaseTokenHash' = ${endedLeaseHash}))
   `)
 }

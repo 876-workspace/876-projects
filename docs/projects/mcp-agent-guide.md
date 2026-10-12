@@ -1,4 +1,8 @@
-# 876 Projects MCP Agent Guide
+# 876 Projects MCP technical reference
+
+Read [the mandatory agent guide](agent-rules/876-projects-mcp.md) before work.
+It is the single policy for intake, Live, documentation, delegation and recovery.
+This reference supplies API mechanics, examples and capability details.
 
 ## What the server is
 
@@ -75,8 +79,8 @@ registration without an observed lease is never reported as Live.
 
 - **Exploration** — read-only investigation, explanation, or orientation. The
   request may produce no repository change. An exploration never starts an
-  implementation Run by itself; record a Capture/Plan, or a tracking-only Issue
-  when the user wants it visible.
+  implementation Run by itself; record a tracking-only Issue plus a Capture/Plan
+  for every exploration task, as required by the canonical guide.
 - **Bug** — restore intended behavior that already exists. One coherent defect
   maps to one Issue; use the configured Bug work-item type when the workspace
   has one.
@@ -120,8 +124,9 @@ Map the returned `intent` to `workIntent` and forward `trackingWarnings` to
 `development_session_start`; then create/resume the selected Issue's Run and
 register the real execution and verify its observed Live lease. If the high-level
 tool is unavailable, use bounded individual tools. Failures require immediate
-disclosure, pending reconciliation and active repair alongside authorized work. Exploration does not manufacture an implementation Issue or
-Run.
+disclosure, pending reconciliation and active repair alongside authorized work.
+Exploration uses a Capture/Plan Issue and registers its real session/execution
+where supported; it does not create an implementation Run solely for visibility.
 
 ### Classification fixtures
 
@@ -248,26 +253,9 @@ unless migration is requested.
 
 For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and AgentExecution at the depth required by Project policy. A failed tracking write requires immediate disclosure and active repair alongside implementation; it never permits skipping tracking. Use Implementation Steps for real run stages; do not call them phases.
 
-### Mandatory tracking and recovery
+### Tracking and recovery
 
-876 Projects usage and verified Live presence are mandatory for every repository
-task. Search for matching Projects, Phases and Issues; reuse them or automatically
-create missing records within authorized scope. Never ask the user to create
-records the agent can create. Exploration uses Capture/Plan; do not manufacture
-an implementation Run solely for visibility.
-
-Register the real native session and execution, attach supported presence, and
-verify this exact execution's fresh observed lease and Live state in
-`delivery_live_scopes_list` before substantive work. Registration, attachment,
-Recent activity and another execution's lease are insufficient. Reverify at
-work boundaries.
-
-If tools, writes or presence fail, disclose the exact failure immediately,
-record known facts under gitignored `.876/pending-tracking/`, and actively
-diagnose and repair tracking while authorized work continues. Retry once per
-concrete repair attempt and reconcile at the next boundary. Pending metadata
-does not satisfy tracking or Live requirements. Never treat an outage as
-permission to abandon tracking. See `.agents/rules/implementation-tracker.md`.
+Follow [the canonical guide](agent-rules/876-projects-mcp.md#mandatory-recovery-without-blocking-authorized-work).
 
 Read `planning_capabilities_get` before acting on Software Entity, RichDoc, or HTML artifact guidance. Skip absent capabilities and never invent a Software Entity ID. When software context cannot be recorded, state that in the final report.
 
@@ -283,7 +271,7 @@ are Waves A–E, not Project Phases.
 
 ### Recording at implementation start
 
-The following tracking path is mandatory for all work. Automatically create missing records and verify Live presence; repair failures alongside authorized work. Follow the user's and repository's planning rules before Projects defaults.
+The following path applies to implementation. All work requires an Issue, real execution tracking and verified Live presence under the canonical guide; read-only exploration does not create an implementation Run solely for visibility. Automatically create missing records and repair failures alongside authorized work. Follow the user's and repository's planning rules before Projects defaults.
 
 1. Resolve the real Issue with `issues_list`/`issue_get`; inspect its comments and reuse matching work rather than creating a duplicate.
 2. Resolve Project Phase membership during planning. Reuse the Issue's current meaningful Project Phase, assign the applicable existing one, or leave it unassigned when no Project Phase is warranted. Do not create a Project Phase for every Issue or infer a Cycle from Implementation Steps.
@@ -407,28 +395,8 @@ as a fallback when no token is configured. The canonical matrix lives in
 
 ## Delegation and cross-harness bootstrap
 
-Workers report their own execution-scoped state directly to Projects
-(progress, blockers, evidence, Delivery, completion) instead of relaying
-telemetry through the orchestrator; the orchestrator governs shared
-workflow state (Issues, Runs, Phases, assignments, Delivery review).
-A worker finishing its assignment never marks the Issue or Run complete.
-
-A parent having Projects never implies the child has Projects: every
-harness is an independent MCP client. Before cross-harness delegation,
-run the preflight — identify the target harness, verify with
-`876 mcp discover` / `876 mcp doctor`, reconcile with `876 mcp sync` or
-`876 mcp ensure <harness>` when permitted, create the child execution,
-issue a short-lived scoped delegation credential, then launch. Each
-child performs its own tracking preflight in its own environment.
-Never hand-edit harness MCP configs; the `876 mcp` bootstrap validates
-schemas, preserves unrelated entries, backs up before writing, and
-refuses unsafe writes. Never propagate the orchestrator credential to a
-child — nested delegation mints a fresh scoped credential per level
-(`agent_execution_delegate`, depth below 4, child scope ⊆ parent scope).
-If the target cannot reach Projects, mark the execution degraded,
-notify the parent, implement anyway, and reconcile later. The full rule
-is `.agents/rules/agent-delegation.md`
-(`.claude/rules/agent-delegation.md` for Claude Code).
+Follow [the canonical delegation contract](agent-rules/876-projects-mcp.md#delegation-and-required-brief-fields)
+for required Brief fields, worker startup, scoped credentials and direct reporting.
 
 ## Tool reference table
 
@@ -735,34 +703,9 @@ use `Fixes #243` (or `Fixes owner/repository#243`). Partial/intermediate PRs use
 PRs as Projects development links; an internal issue does not imply a GitHub
 closing reference.
 
-The durable hierarchy is Projects work/Delivery records; gitignored
-`.876/delivery/` execution scratch; temporary `docs/delivery/<ISSUE-ID>-<slug>/` PR
-review projections; durable `docs/architecture/**`; selected formal GitHub
-Issues; and actual implementation review in GitHub PRs. `plans/**` is a
-read-only historical archive, not a destination for new planning.
-
-New review projections use an Issue-keyed folder and carry Projects identity
-metadata in every `plan.md`, `briefs/*.md`, and `reports/*.md` file:
-
-```yaml
----
-projects:
-  project: PROJ
-  project_phase: <phase-key-or-id-or-null>
-  issue: PROJ-512
-  run: imprun_...
-  implementation_step: impstp_... # omit for a Run-wide artifact
-software: # optional, only when known
-  primary: swent_...
-  affects:
-    - swent_...
----
-```
-
-Use `project_phase: null` when no Project Phase is assigned. Projects remains
-canonical; these files are temporary review projections. Preserve existing
-historical folder layouts and remove new `docs/delivery/**` projections before
-the final PR to `main`.
+Projects owns Plans, Briefs and Reports. Follow the canonical guide's
+[documentation destinations](agent-rules/876-projects-mcp.md#documentation-tools-and-completion)
+for temporary projections, durable repository docs and historical archives.
 
 The formal domain standard is available at `@876/projects/formal-issue`.
 The Projects MCP tool catalog includes the GitHub publication and relationship
