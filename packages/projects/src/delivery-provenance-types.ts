@@ -352,7 +352,17 @@ export const activeDeliveryWorkSchema = z.object({
       })
     )
     .default([]),
-  recentEvents: z.array(z.object({ id: z.string(), type: z.string(), at: z.number(), summary: z.string(), issueIdentifier: z.string() })).optional(),
+  recentEvents: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        at: z.number(),
+        summary: z.string(),
+        issueIdentifier: z.string(),
+      })
+    )
+    .optional(),
   presence: executionPresenceSchema.optional(),
   branch: z.string().nullable(),
   latestActivity: z.object({
@@ -689,6 +699,68 @@ export const completionBlockerSchema = z.object({
   ids: z.array(z.string()),
 })
 export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
+
+// Tracking v2 (non-blocking): implementation lifecycle and tracking
+// completeness are separate state machines. Hard blockers protect record
+// validity; tracking gaps never prevent truthful Run termination.
+export const trackingHealthSchema = z.enum([
+  'complete',
+  'attention-required',
+  'degraded',
+  'unavailable',
+])
+export type TrackingHealth = z.infer<typeof trackingHealthSchema>
+
+export const trackingGapKindSchema = z.enum([
+  'plan',
+  'report',
+  'verification',
+  'reconciliation',
+  'software-reconciliation',
+  'documentation',
+  'stale-reference',
+  'development-link',
+  'execution-record',
+  'steps',
+  'tasks',
+  'criteria',
+  'orchestrator',
+])
+export type TrackingGapKind = z.infer<typeof trackingGapKindSchema>
+
+export const trackingRequirementStateSchema = z.enum([
+  'satisfied',
+  'pending',
+  'missing',
+  'failed',
+  'not-required',
+  'unavailable',
+])
+export type TrackingRequirementState = z.infer<
+  typeof trackingRequirementStateSchema
+>
+
+export const trackingRequirementResultSchema = z.object({
+  kind: trackingGapKindSchema,
+  state: trackingRequirementStateSchema,
+  reason: z.string().optional(),
+  relatedIds: z.array(z.string()).optional(),
+})
+export type TrackingRequirementResult = z.infer<
+  typeof trackingRequirementResultSchema
+>
+
+export const trackingHealthResultSchema = z.object({
+  status: trackingHealthSchema,
+  requirements: z.array(trackingRequirementResultSchema),
+  summary: z.object({
+    satisfied: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    unavailable: z.number().int().nonnegative(),
+  }),
+})
+export type TrackingHealthResult = z.infer<typeof trackingHealthResultSchema>
 
 export type AcceptAgentExecutionInput = {
   acceptedByUserId?: string | null

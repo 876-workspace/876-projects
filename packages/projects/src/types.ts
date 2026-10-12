@@ -4296,6 +4296,7 @@ export const developmentTrackingPolicySchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
+  policyVersion: z.number().int().min(1).max(2).default(1),
   trackingMode: z.enum(['light', 'standard', 'strict']),
   planPolicy: z.enum(['off', 'on-demand', 'required']),
   nativeTaskSync: z.boolean(),
@@ -4303,6 +4304,12 @@ export const developmentTrackingPolicySchema = z.object({
   reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),
   verificationPolicy: z.enum(['off', 'recommended', 'required']),
   docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
+  reconciliationPolicy: z
+    .enum(['off', 'recommended', 'required'])
+    .default('recommended'),
+  developmentLinkPolicy: z
+    .enum(['off', 'when-known', 'required-for-health'])
+    .default('when-known'),
   childResultVisibility: z.enum(['status-only', 'summary', 'full-report']),
   repositoryBootstrapPolicy: z.enum([
     'manual',
@@ -4330,6 +4337,7 @@ export type DevelopmentTrackingPolicy = z.infer<
 >
 type MutableDevelopmentTrackingPolicyFields = Pick<
   DevelopmentTrackingPolicy,
+  | 'policyVersion'
   | 'trackingMode'
   | 'planPolicy'
   | 'nativeTaskSync'
@@ -4337,6 +4345,8 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'reportPolicy'
   | 'verificationPolicy'
   | 'docsImpactPolicy'
+  | 'reconciliationPolicy'
+  | 'developmentLinkPolicy'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
   | 'captureMainAgent'
