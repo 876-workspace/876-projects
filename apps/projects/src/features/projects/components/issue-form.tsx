@@ -1,16 +1,19 @@
 'use client'
 
-import type {
-  Cycle,
-  CustomField,
-  Issue,
-  Label,
-  Milestone,
-  Project,
-  TaskList,
-  WorkItemType,
-  WorkflowState,
+import {
+  WORK_KINDS,
+  type Cycle,
+  type CustomField,
+  type Issue,
+  type Label,
+  type Milestone,
+  type Project,
+  type TaskList,
+  type WorkItemType,
+  type WorkKind,
+  type WorkflowState,
 } from '@876/projects/contracts'
+import { WORK_ITEM_ICON_REGISTRY } from '@876/projects/work-item-icons'
 import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import { MarkdownEditor } from '@876/ui/markdown-editor'
@@ -153,6 +156,7 @@ function IssueForm({
   const [typeKey, setTypeKey] = useState(
     issue?.typeKey ?? workItemTypes.find((type) => type.isDefault)?.key ?? ''
   )
+  const [workKind, setWorkKind] = useState<WorkKind | ''>(issue?.workKind ?? '')
   const [status, setStatus] = useState(
     issue?.status ?? workflowStates.find((state) => state.isDefault)?.key ?? ''
   )
@@ -341,6 +345,7 @@ function IssueForm({
       title: formTitle,
       summary: summary.trim() || null,
       description: layoutTextOrNull(formValues.description),
+      workKind: workKind || null,
       status: layoutText(formValues.state) || undefined,
       priority: (layoutText(formValues.priority) || 'none') as
         'none' | 'low' | 'medium' | 'high' | 'urgent',
@@ -453,6 +458,7 @@ function IssueForm({
           projectId: projectId || issue.projectId,
           description: description.trim() || null,
           typeKey: typeKey || issue.typeKey,
+          workKind: workKind || null,
           status: status || issue.status,
           milestoneId: milestoneId || null,
           priority,
@@ -479,6 +485,7 @@ function IssueForm({
           projectId: projectId || undefined,
           description: description.trim() || null,
           typeKey: typeKey || undefined,
+          ...(workKind ? { workKind } : {}),
           status: status || undefined,
           ...(milestoneId ? { milestoneId } : {}),
           ...(taskListId ? { taskListId } : {}),
@@ -566,6 +573,25 @@ function IssueForm({
             {workItemTypes.map((type) => (
               <option key={type.id} value={type.key}>
                 {type.name}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+        <ProjectsFormRow label="Work kind" htmlFor="work-kind">
+          <ProjectsNativeSelect
+            id="work-kind"
+            value={workKind}
+            onChange={(event) =>
+              setWorkKind(event.target.value as WorkKind | '')
+            }
+            className="w-full"
+          >
+            <option value="">None</option>
+            {WORK_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {WORK_ITEM_ICON_REGISTRY[kind].emoji}{' '}
+                {WORK_ITEM_ICON_REGISTRY[kind].label} —{' '}
+                {WORK_ITEM_ICON_REGISTRY[kind].description}
               </option>
             ))}
           </ProjectsNativeSelect>
@@ -703,6 +729,23 @@ function IssueForm({
           {workItemTypes.map((type) => (
             <option key={type.id} value={type.key}>
               {type.name}
+            </option>
+          ))}
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+      <ProjectsFormRow label="Work kind" htmlFor="work-kind">
+        <ProjectsNativeSelect
+          id="work-kind"
+          value={workKind}
+          onChange={(event) => setWorkKind(event.target.value as WorkKind | '')}
+          className="w-full"
+        >
+          <option value="">None</option>
+          {WORK_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {WORK_ITEM_ICON_REGISTRY[kind].emoji}{' '}
+              {WORK_ITEM_ICON_REGISTRY[kind].label} —{' '}
+              {WORK_ITEM_ICON_REGISTRY[kind].description}
             </option>
           ))}
         </ProjectsNativeSelect>

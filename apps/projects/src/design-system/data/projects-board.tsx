@@ -7,6 +7,7 @@ import {
   StatusDot,
   toneForStateCategory,
 } from '@/design-system/data/status-dot'
+import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 
 /**
  * Projects-native board card: identifier, title, quiet status/priority
@@ -42,6 +43,7 @@ export function ProjectsBoardCard({
         title={issue.title}
         className="focus-visible:outline-info text-fg text-body mt-2 line-clamp-2 block rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
+        <WorkItemIcon typeKey={issue.typeKey} workKind={issue.workKind} />
         {issue.title}
       </Link>
       <div className="mt-1.5 flex items-center gap-2">

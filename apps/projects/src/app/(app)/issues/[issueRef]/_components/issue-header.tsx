@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 
 export type IssueHeaderProps = {
   issue: Issue
@@ -57,6 +58,7 @@ export function IssueHeader({
             title={issue.title}
             className="text-fg line-clamp-3 text-xl leading-7 font-medium tracking-[-0.02em]"
           >
+            <WorkItemIcon typeKey={issue.typeKey} workKind={issue.workKind} />
             {issue.title}
           </h1>
           <div className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">

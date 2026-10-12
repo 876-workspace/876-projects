@@ -175,6 +175,33 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(mocks.unassignIssue).not.toHaveBeenCalled()
     expect(mocks.retrieve).not.toHaveBeenCalled()
   })
+
+  it('passes a work kind set or clear straight to the owning update', async () => {
+    await PATCH(request({ workKind: 'security' }), context)
+
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      workKind: 'security',
+      actorUserId: 'user_1',
+    })
+
+    mocks.update.mockClear()
+    await PATCH(request({ workKind: null }), context)
+
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      workKind: null,
+      actorUserId: 'user_1',
+    })
+  })
+
+  it('rejects an unknown work kind', async () => {
+    const response = await PATCH(
+      request({ workKind: 'something-new' }),
+      context
+    )
+
+    expect(response.status).toBe(422)
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
 })
 
 describe('GET /api/issues/[issueRef]', () => {

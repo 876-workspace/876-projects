@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { apiJson } from '@876/core/api'
+import { workKindSchema } from '@876/projects/contracts'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
@@ -20,6 +21,7 @@ const createIssueSchema = z.strictObject({
     .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
     .optional(),
   typeKey: z.string().trim().min(1).max(100).optional(),
+  workKind: workKindSchema.nullable().optional(),
   milestoneId: z.string().trim().min(1).nullable().optional(),
   taskListId: z.string().trim().min(1).nullable().optional(),
   cycleId: z.string().trim().min(1).nullable().optional(),

@@ -33,7 +33,11 @@ const ISSUES = [
     priority: 'low',
     assigneeUserId: 'user_9',
     labels: [
-      { id: 'l1', name: 'cleanup', color: '#1e9e4a' } as Issue['labels'][number],
+      {
+        id: 'l1',
+        name: 'cleanup',
+        color: '#1e9e4a',
+      } as Issue['labels'][number],
     ],
   }),
 ]
@@ -70,5 +74,38 @@ describe('IssuesTable', () => {
     )
 
     expect(markup).toContain('No issues yet')
+  })
+
+  it('shows a type icon for bugs and a kind icon for classified tasks', () => {
+    const markup = renderToStaticMarkup(
+      <IssuesTable
+        issues={[
+          makeIssue({ id: 'bug', typeKey: 'bug', workKind: null }),
+          makeIssue({
+            id: 'task',
+            identifier: 'PROJ-9',
+            typeKey: 'task',
+            workKind: 'cleanup',
+          }),
+        ]}
+        issuesHref="/issues"
+      />
+    )
+
+    expect(markup).toContain('🐛')
+    expect(markup).toContain('aria-label="Bug"')
+    expect(markup).toContain('🧹')
+    expect(markup).toContain('aria-label="Cleanup"')
+  })
+
+  it('renders no icon for an unclassified task', () => {
+    const markup = renderToStaticMarkup(
+      <IssuesTable
+        issues={[makeIssue({ typeKey: 'task', workKind: null })]}
+        issuesHref="/issues"
+      />
+    )
+
+    expect(markup).not.toContain('role="img"')
   })
 })

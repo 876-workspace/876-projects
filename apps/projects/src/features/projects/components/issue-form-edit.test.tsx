@@ -294,6 +294,7 @@ describe('EditIssueForm', () => {
         projectId: project.id,
         description: 'Check the production build.',
         typeKey: workItemType.key,
+        workKind: null,
         status: workflowState.key,
         milestoneId: milestone.id,
         priority: 'high',
