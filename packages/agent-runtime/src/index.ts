@@ -1,0 +1,15 @@
+export {
+  CANONICAL_PROJECTS_MCP,
+  PROJECTS_MCP_SERVER_NAME,
+} from './canonical.js'
+export type { CanonicalMcpServer } from './canonical.js'
+export { hostEnvironmentFromProcess } from './env.js'
+export type { HostEnvironment } from './env.js'
+export type {
+  HarnessAdapter,
+  HarnessDetection,
+  HarnessId,
+  HarnessMcpState,
+} from './harness.js'
+export { discoverHarnesses } from './harnesses/index.js'
+export { HARNESS_ADAPTERS } from './harnesses/adapters.js'

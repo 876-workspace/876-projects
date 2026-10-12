@@ -1,0 +1,24 @@
+import type { HostEnvironment } from './env.js'
+
+export type HarnessId = 'claude' | 'codex' | 'opencode' | 'cline' | 'gemini'
+
+export type HarnessMcpState =
+  'registered' | 'missing' | 'unreadable' | 'not-installed'
+
+export interface HarnessDetection {
+  id: HarnessId
+  displayName: string
+  installed: boolean
+  /** Evidence: binary paths and config files that were found. */
+  evidence: string[]
+  /** Config files the adapter understands, whether present or not. */
+  configPaths: string[]
+  projectsMcp: HarnessMcpState
+  detail?: string
+}
+
+export interface HarnessAdapter {
+  id: HarnessId
+  displayName: string
+  detect(env: HostEnvironment): Promise<HarnessDetection> | HarnessDetection
+}
