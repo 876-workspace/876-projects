@@ -1,4 +1,4 @@
-import type { WorkKind } from './types'
+import { WORK_KINDS, type WorkKind } from './types'
 
 export type WorkItemIconKey = 'bug' | 'feature' | 'epic' | WorkKind
 
@@ -81,10 +81,6 @@ export const WORK_ITEM_ICON_REGISTRY: Record<WorkItemIconKey, WorkItemIcon> = {
   },
 }
 
-function isWorkItemIconKey(value: string): value is WorkItemIconKey {
-  return value in WORK_ITEM_ICON_REGISTRY
-}
-
 /**
  * Resolve the display icon for a work item. Structural types own their
  * icon regardless of work kind; tasks fall back to their work kind;
@@ -99,9 +95,9 @@ export function resolveWorkItemIcon(input: {
   if (typeKey === 'bug' || typeKey === 'feature' || typeKey === 'epic')
     return WORK_ITEM_ICON_REGISTRY[typeKey]
 
-  const workKind = input.workKind?.trim().toLowerCase()
-  if (workKind && isWorkItemIconKey(workKind))
-    return WORK_ITEM_ICON_REGISTRY[workKind]
+  const normalizedWorkKind = input.workKind?.trim().toLowerCase()
+  const workKind = WORK_KINDS.find((kind) => kind === normalizedWorkKind)
+  if (workKind) return WORK_ITEM_ICON_REGISTRY[workKind]
 
   return null
 }

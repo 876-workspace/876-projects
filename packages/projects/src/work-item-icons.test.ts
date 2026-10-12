@@ -42,6 +42,13 @@ describe('resolveWorkItemIcon', () => {
     ).toBeNull()
   })
 
+  it.each(['constructor', '__proto__', 'toString', 'bug', 'feature', 'epic'])(
+    'rejects %s as a work kind',
+    (workKind) => {
+      expect(resolveWorkItemIcon({ typeKey: 'task', workKind })).toBeNull()
+    }
+  )
+
   it('exposes a label and description for every registry entry', () => {
     for (const entry of Object.values(WORK_ITEM_ICON_REGISTRY)) {
       expect(entry.emoji.length).toBeGreaterThan(0)
