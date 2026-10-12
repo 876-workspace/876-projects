@@ -135,6 +135,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'execution.self.write',
     'args.execution must equal the authenticated caller execution'
   ),
+  agent_execution_delegate: workerWrite(
+    'execution.delegate',
+    'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope'
+  ),
   agent_execution_report_submit: workerWrite(
     'execution.self.write',
     'args.execution must equal the authenticated caller execution'

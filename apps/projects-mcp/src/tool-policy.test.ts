@@ -7,6 +7,7 @@ import {
 } from '@876/projects/agent-authority'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
+import { resourceBoundDimensions } from './authorization'
 import type { Config } from './config'
 import {
   forToolProfile,
@@ -105,7 +106,15 @@ describe('MCP_TOOL_POLICY structure', () => {
         continue
       }
       expect(ROLE_CAPABILITIES.orchestrator, tool).toContain(entry.capability)
-      expect(ROLE_CAPABILITIES.worker, tool).not.toContain(entry.capability)
+      if (ROLE_CAPABILITIES.worker.includes(entry.capability)) {
+        // Dual-use capabilities (e.g. execution.delegate, also exercised by
+        // the worker-visible delegate tool) must be resource-bound so the
+        // handler denies workers that supply no grant-backed target.
+        expect(
+          resourceBoundDimensions(entry.capability).length,
+          `${tool} uses a worker-held but unbound capability`
+        ).toBeGreaterThan(0)
+      }
     }
   })
 

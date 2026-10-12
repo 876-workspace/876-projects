@@ -2956,6 +2956,36 @@ export const agentExecutionCreateSchema = z
     startedAt: timestampSchema.describe('Execution start time.'),
   })
   .strict()
+export const agentExecutionDelegateSchema = z
+  .object({
+    parentExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The calling execution, which becomes the parent. Must equal the authenticated caller; the child inherits the parent run.'
+      ),
+    role: deliveryExecutionRoles.describe(
+      'Agent role for the child execution.'
+    ),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .optional()
+      .describe(
+        'Idempotency reference for this delegation. Repeating a delegate with the same sourceRef returns the existing execution.'
+      ),
+    stepId: deliveryStepIdField('Step the child execution works on.'),
+    briefId: deliveryStepIdField('Brief the child execution implements.'),
+    harnessSessionId: deliveryStepIdField(
+      'Harness session the child execution runs in.'
+    ),
+    harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
+    harnessVersion: deliveryHarnessField('Harness version.'),
+  })
+  .strict()
 export const agentExecutionUpdateSchema = z
   .object({
     execution: deliveryRunRef('The agent execution ID.'),

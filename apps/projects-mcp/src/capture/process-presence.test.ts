@@ -50,6 +50,7 @@ const execution: AgentExecution = {
   stepId: null,
   briefId: null,
   parentExecutionId: null,
+  delegationDepth: 0,
   harnessSessionId: 'hses_1',
   sourceRef: null,
   modelProviderKey: null,

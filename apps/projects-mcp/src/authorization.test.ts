@@ -60,7 +60,6 @@ describe('requireWriteCapability', () => {
       'phase.manage',
       'policy.manage',
       'execution.create',
-      'execution.delegate',
       'documentation.manage',
       'software.manage',
       'decision.manage',

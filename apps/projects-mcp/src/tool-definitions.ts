@@ -22,6 +22,7 @@ import {
   handleDevelopmentPolicyUpdate,
   handleDevelopmentSessionStart,
   handleAgentExecutionCreate,
+  handleAgentExecutionDelegate,
   handleAgentExecutionReport,
   handleAgentExecutionReportGet,
   handleAgentExecutionReportSubmit,
@@ -130,6 +131,7 @@ import {
   activityListOutputSchema,
   activityListSchema,
   agentExecutionCreateSchema,
+  agentExecutionDelegateSchema,
   agentExecutionOutputSchema,
   agentExecutionReportGetSchema,
   agentExecutionReportOutputSchema,
@@ -1562,6 +1564,20 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAgentExecutionCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'agent_execution_delegate',
+    {
+      description:
+        'Delegate a child execution of the calling execution. The child inherits the parent run; the parent must equal the authenticated caller, delegation depth is bounded, and assigned step/brief must belong to the granted run. Requires the projects:write scope.',
+      inputSchema: agentExecutionDelegateSchema,
+      outputSchema: agentExecutionOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionDelegate(client, config, args)
     )
   )
 

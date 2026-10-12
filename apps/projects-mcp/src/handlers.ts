@@ -14,9 +14,16 @@ import {
   formatAgentBrief,
   type AgentBriefLink,
 } from '@876/projects/agent-brief'
+import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
-import { requireWriteCapability, requireExecutionWrite } from './authorization'
+import {
+  callerExecutionId,
+  callerIdentityError,
+  notOwnParentError,
+  requireWriteCapability,
+  requireExecutionWrite,
+} from './authorization'
 import { attachNativePresence } from './capture/native-companion'
 import {
   getTimeOperatorClient,
@@ -154,6 +161,7 @@ import {
   implementationDecisionsGetSchema,
   implementationDecisionsUpdateSchema,
   agentExecutionCreateSchema,
+  agentExecutionDelegateSchema,
   agentExecutionUpdateSchema,
   aiCatalogAttributionResolveSchema,
   aiCatalogHarnessGetSchema,
@@ -2873,14 +2881,79 @@ export async function handleAgentExecutionCreate(
   const parsed = agentExecutionCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
-  // Orchestrator-only until Milestone 2 introduces grant-scoped delegation
-  // via execution.delegate; the matrix reserves execution.create.
   const createAuthz = requireWriteCapability(config, 'execution.create')
   if (createAuthz) return createAuthz
   const result = await client.delivery.executions.create(
     config.organizationId,
     run,
     input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatAgentExecution(result.data), {
+    execution: result.data,
+  })
+}
+
+export async function handleAgentExecutionDelegate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionDelegateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  // Constrained delegation: the caller may only parent children to itself,
+  // inside its own run and delegation depth. Orchestrators placing
+  // arbitrary executions use agent_execution_create instead.
+  const caller = callerExecutionId()
+  if (caller === null) return callerIdentityError()
+  const { parentExecutionId, role, ...input } = parsed.data
+  if (parentExecutionId !== caller) return notOwnParentError()
+  const parent = await client.delivery.executions.retrieve(
+    config.organizationId,
+    caller
+  )
+  if (parent.error !== null) return toolError(parent.error)
+  const childDepth = parent.data.delegationDepth + 1
+  if (childDepth > MAX_DELEGATION_DEPTH)
+    return toolError({
+      code: 'projects/execution-max-depth',
+      message: `Delegating from depth ${parent.data.delegationDepth} would exceed the maximum delegation depth of ${MAX_DELEGATION_DEPTH}.`,
+    })
+  const delegateAuthz = requireWriteCapability(config, 'execution.delegate', {
+    executionId: caller,
+    runId: parent.data.runId,
+  })
+  if (delegateAuthz) return delegateAuthz
+  // The child scope is subset of the grant: assigned step/brief must belong
+  // to the granted run.
+  if (input.stepId) {
+    const step = await client.delivery.steps.retrieve(
+      config.organizationId,
+      input.stepId
+    )
+    if (step.error !== null) return toolError(step.error)
+    const stepAuthz = requireWriteCapability(config, 'execution.delegate', {
+      executionId: caller,
+      runId: step.data.runId,
+    })
+    if (stepAuthz) return stepAuthz
+  }
+  if (input.briefId) {
+    const brief = await client.delivery.briefs.retrieve(
+      config.organizationId,
+      input.briefId
+    )
+    if (brief.error !== null) return toolError(brief.error)
+    const briefAuthz = requireWriteCapability(config, 'execution.delegate', {
+      executionId: caller,
+      runId: brief.data.runId,
+    })
+    if (briefAuthz) return briefAuthz
+  }
+  const result = await client.delivery.executions.create(
+    config.organizationId,
+    parent.data.runId,
+    { ...input, parentExecutionId: caller, role }
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatAgentExecution(result.data), {

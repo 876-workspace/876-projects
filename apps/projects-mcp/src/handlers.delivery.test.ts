@@ -275,6 +275,7 @@ describe('delivery handlers', () => {
     stepId: null,
     briefId: 'impbrf_1',
     parentExecutionId: null,
+    delegationDepth: 0,
     harnessSessionId: null,
     sourceRef: null,
     modelProviderKey: null,

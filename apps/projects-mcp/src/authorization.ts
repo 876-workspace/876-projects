@@ -69,6 +69,7 @@ const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
   'development_link.create.assigned': ['issueId'],
   'run.reconcile.self': ['projectId', 'runId'],
   'execution.self.write': ['executionId'],
+  'execution.delegate': ['executionId', 'runId'],
 }
 
 export function resourceBoundDimensions(
@@ -91,11 +92,25 @@ function forbiddenError(reason: string): ToolResult {
 }
 
 function missingIdentityError(): ToolResult {
+  return callerIdentityError()
+}
+
+/** Denies operations that require a proven caller execution identity. */
+export function callerIdentityError(): ToolResult {
   return toolError({
     code: 'auth/missing-caller-identity',
     message:
       'This operation requires an authenticated caller execution identity ' +
       `(${CALLER_EXECUTION_ENV}). Unidentified callers cannot prove ownership.`,
+  })
+}
+
+/** Denies delegation where the claimed parent is not the caller itself. */
+export function notOwnParentError(): ToolResult {
+  return toolError({
+    code: 'auth/forbidden-capability',
+    message:
+      'parentExecutionId must equal the calling execution: delegation may only create children of the caller itself.',
   })
 }
 
