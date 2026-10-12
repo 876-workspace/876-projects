@@ -213,6 +213,7 @@ export const issueDelegationTokenBodySchema = z.strictObject({
     .nullable()
     .optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
 })
 
 export const verifyDelegationTokenBodySchema = z.strictObject({
@@ -723,6 +724,7 @@ export const createExecutionBodySchema = z.strictObject({
 export const updateExecutionBodySchema = z
   .strictObject({
     status: executionStatusSchema.optional(),
+    expectedUpdatedAt: z.number().int().nonnegative().nullable().optional(),
     harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
     harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
     controllerHarnessKey: z

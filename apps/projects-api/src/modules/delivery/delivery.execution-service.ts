@@ -597,12 +597,19 @@ export async function updateExecution(
             },
           ]
         : []),
-    ]
+    ],
+    body.expectedUpdatedAt != null
+      ? toDbUnixSeconds(body.expectedUpdatedAt)
+      : null
   )
   if (!row)
     return {
       data: null,
-      error: getError('projects/invalid-execution-transition'),
+      error: getError(
+        body.expectedUpdatedAt != null
+          ? 'projects/execution-update-conflict'
+          : 'projects/invalid-execution-transition'
+      ),
     }
   await applyUsage(tenantId, row.id, body.usage)
   return { data: serializeAgentExecution(row), error: null }
