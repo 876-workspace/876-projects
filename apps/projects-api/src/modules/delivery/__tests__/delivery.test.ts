@@ -363,25 +363,78 @@ describe('implementation runs', () => {
     expect(result.error?.code).toBe('projects/completion-blocked')
   })
 
-  it('blocks completion while checks are pending', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow())
+  // Tracking v2: pending checks/criteria are tracking gaps, never hard
+  // blockers. A verifying Run completes truthfully with attention-required.
+  it('completes with tracking gaps while checks are pending', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([
       checkRow({ status: 'pending' }),
     ])
     repository.listCriteriaByIssue.mockResolvedValue([criterionRow()])
+    repository.completeLockedRun.mockResolvedValue(
+      runRow({ status: 'completed' })
+    )
     const result = await service.completeRun('org_1', 'imprun_1')
-    expect(result.error?.code).toBe('projects/completion-blocked')
-    expect(repository.updateRun).not.toHaveBeenCalled()
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('completed')
   })
 
-  it('blocks completion while criteria are unverified', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow())
+  it('completes with tracking gaps while criteria are unverified', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([checkRow()])
     repository.listCriteriaByIssue.mockResolvedValue([
       criterionRow({ status: 'pending' }),
     ])
+    repository.completeLockedRun.mockResolvedValue(
+      runRow({ status: 'completed' })
+    )
     const result = await service.completeRun('org_1', 'imprun_1')
-    expect(result.error?.code).toBe('projects/completion-blocked')
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('completed')
+  })
+
+  // Strict mode makes gaps highly visible but must never trap truthful
+  // termination: a verifying Run under strict policy with no plan and no
+  // final report still completes.
+  it('completes under strict policy with missing plan and reports', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
+    repository.withRunCompletionWrite.mockImplementationOnce(
+      async (_tenant, _run, operation) =>
+        operation({
+          run: await repository.retrieveRun(),
+          state: async () => ({
+            run: await repository.retrieveRun(),
+            policy: {
+              trackingMode: 'strict',
+              planPolicy: 'required',
+              reportPolicy: 'all-executions',
+              verificationPolicy: 'required',
+              docsImpactPolicy: 'required',
+              reconciliationPolicy: 'required',
+              developmentLinkPolicy: 'when-known',
+              policyVersion: 2,
+            },
+            checks: [],
+            criteria: [],
+            executions: [
+              {
+                id: 'agex_1',
+                status: 'completed',
+                role: 'implementer',
+                parentExecutionId: null,
+              },
+            ],
+            reports: [],
+          }),
+          complete: repository.completeLockedRun,
+        })
+    )
+    repository.completeLockedRun.mockResolvedValueOnce(
+      runRow({ status: 'completed' })
+    )
+    const result = await service.completeRun('org_1', 'imprun_1')
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('completed')
   })
 
   it('completes when checks pass and criteria are satisfied', async () => {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   resolveCompletionBlockers,
+  resolveHardCompletionBlockers,
+  resolveTrackingHealth,
+  resolveTrackingRequirements,
   type RunCompletionState,
 } from '../delivery.completion.js'
 
@@ -22,287 +25,147 @@ const worker = {
   role: 'implementer',
   parentExecutionId: null,
 }
-const orchestrator = {
-  id: 'orchestrator',
-  status: 'completed',
-  role: 'orchestrator',
-  parentExecutionId: null,
-}
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
-describe('run completion blockers', () => {
-  it('requires a declared documentation outcome only under required policy, and permits pending', () => {
+describe('tracking v2 non-blocking completion', () => {
+  it('never blocks on missing documentation; reports attention-required', () => {
     const policy = {
-      trackingMode: 'light',
+      trackingMode: 'standard',
       planPolicy: 'on-demand',
       reportPolicy: 'delegated-only',
       docsImpactPolicy: 'required',
     }
-    expect(resolveCompletionBlockers(state({ policy }))).toContainEqual({
-      kind: 'documentation',
-      ids: ['run'],
-    })
+    const s = state({ policy })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveCompletionBlockers(s)).toEqual([])
+    const health = resolveTrackingHealth(s)
+    expect(health.status).toBe('attention-required')
     expect(
-      resolveCompletionBlockers(
-        state({
-          policy,
-          run: { id: 'run', strategy: 'direct', docsStatus: 'pending' },
-        })
-      )
-    ).toEqual([])
-    expect(
-      resolveCompletionBlockers(
-        state({ policy: { ...policy, docsImpactPolicy: 'ask-on-change' } })
-      )
-    ).toEqual([])
+      health.requirements.find((r) => r.kind === 'documentation')?.state
+    ).toBe('missing')
   })
-  it('honors configured plan, verification and report requirements', () => {
+  it('permits pending docs as valid terminal tracking state', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+    }
+    const s = state({
+      policy,
+      run: { id: 'run', strategy: 'direct', docsStatus: 'pending' },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveTrackingHealth(s).status).toBe('attention-required')
+  })
+  it('never blocks on missing plan, verification, reports, steps, tasks, criteria', () => {
     const policy = {
       trackingMode: 'standard',
       planPolicy: 'required',
-      reportPolicy: 'delegated-only',
+      reportPolicy: 'all-executions',
       verificationPolicy: 'required',
     }
-    expect(
-      resolveCompletionBlockers(state({ policy, executions: [worker] }))
-    ).toEqual([
-      { kind: 'plan', ids: ['run'] },
-      { kind: 'checks', ids: ['run'] },
-    ])
-    expect(
-      resolveCompletionBlockers(
-        state({
-          policy: { ...policy, reportPolicy: 'all-executions' },
-          executions: [worker],
-        })
-      )
-    ).toEqual([
-      { kind: 'plan', ids: ['run'] },
-      { kind: 'checks', ids: ['run'] },
-      { kind: 'reports', ids: ['worker'] },
-    ])
+    const s = state({
+      policy,
+      steps: [{ id: 'running', status: 'running' }],
+      taskAttempts: [{ id: 'active', status: 'in-progress' }],
+      checks: [],
+      criteria: [{ id: 'c', status: 'pending' }],
+      executions: [worker],
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    const health = resolveTrackingHealth(s)
+    expect(health.status).toBe('attention-required')
+    const kinds = new Map(health.requirements.map((r) => [r.kind, r.state]))
+    expect(kinds.get('plan')).toBe('missing')
+    expect(kinds.get('verification')).toBe('missing')
+    expect(kinds.get('report')).toBe('missing')
+    expect(kinds.get('steps')).toBe('pending')
+    expect(kinds.get('tasks')).toBe('pending')
+    expect(kinds.get('criteria')).toBe('pending')
   })
-  it('blocks active phases and attempts in standard mode, while canceled/skipped are terminal', () => {
+  it('marks failed verification as tracking failed without blocking', () => {
+    const s = state({
+      checks: [{ id: 'f', status: 'failed' }],
+      executions: [worker],
+      reports: [final],
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    const health = resolveTrackingHealth(s)
+    expect(health.status).toBe('attention-required')
     expect(
-      resolveCompletionBlockers(
-        state({
-          steps: [
-            { id: 'running', status: 'running' },
-            { id: 'canceled', status: 'canceled' },
-          ],
-          taskAttempts: [
-            { id: 'active', status: 'in-progress' },
-            { id: 'skipped', status: 'skipped' },
-          ],
-        })
-      )
-    ).toEqual([
-      { kind: 'steps', ids: ['running'] },
-      { kind: 'tasks', ids: ['active'] },
-    ])
+      health.requirements.find((r) => r.kind === 'verification')?.state
+    ).toBe('failed')
+    expect(health.summary.failed).toBeGreaterThan(0)
   })
-  it('allows light runs without plans/tasks/reports but still rejects active executions and failed checks', () => {
-    const policy = {
-      trackingMode: 'light',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-    }
+  it('blocks only active executions', () => {
+    const running = { ...worker, id: 'active', status: 'running' }
     expect(
-      resolveCompletionBlockers(state({ policy, executions: [worker] }))
+      resolveHardCompletionBlockers(state({ executions: [running] }))
+    ).toEqual([{ kind: 'executions', ids: ['active'] }])
+    expect(
+      resolveHardCompletionBlockers(
+        state({ executions: [{ ...worker, status: 'queued' }] })
+      )
+    ).toHaveLength(1)
+    expect(
+      resolveHardCompletionBlockers(
+        state({ executions: [worker], reports: [final] })
+      )
     ).toEqual([])
-    expect(
-      resolveCompletionBlockers(
-        state({
-          policy,
-          checks: [{ id: 'failed', status: 'failed' }],
-          executions: [{ ...worker, status: 'running' }],
-        })
-      )
-    ).toEqual([
-      { kind: 'checks', ids: ['failed'] },
-      { kind: 'executions', ids: ['worker'] },
-    ])
   })
-  it('requires a pinned plan in strict mode', () => {
+  it('strict mode surfaces more requirements but never blocks truthful termination', () => {
     const policy = {
       trackingMode: 'strict',
       planPolicy: 'on-demand',
       reportPolicy: 'delegated-only',
     }
-    expect(resolveCompletionBlockers(state({ policy }))).toEqual([
-      { kind: 'plan', ids: ['run'] },
-    ])
-    expect(
-      resolveCompletionBlockers(
-        state({
-          policy,
-          run: {
-            id: 'run',
-            strategy: 'direct',
-            planPageId: 'page',
-            planRevisionId: 'revision',
-          },
-        })
-      )
-    ).toEqual([])
+    const s = state({ policy, executions: [worker] })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    const health = resolveTrackingHealth(s)
+    expect(health.requirements.find((r) => r.kind === 'plan')?.state).toBe(
+      'missing'
+    )
+    expect(health.status).toBe('attention-required')
   })
-  it('collects all independent blocker categories together', () => {
+  it('light mode treats missing reports as not-required', () => {
+    const policy = {
+      trackingMode: 'light',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+    }
+    const s = state({ policy, executions: [worker] })
     expect(
-      resolveCompletionBlockers(
-        state({
-          run: { id: 'run', strategy: 'delegated' },
-          checks: [{ id: 'check', status: 'failed' }],
-          criteria: [{ id: 'criterion', status: 'pending' }],
-          executions: [worker, { ...worker, id: 'active', status: 'running' }],
-        })
-      )
-    ).toEqual([
-      { kind: 'checks', ids: ['check'] },
-      { kind: 'criteria', ids: ['criterion'] },
-      { kind: 'executions', ids: ['active'] },
-      { kind: 'reports', ids: ['worker'] },
-      { kind: 'orchestrator', ids: ['run'] },
-    ])
+      resolveTrackingRequirements(s).find((r) => r.kind === 'report')?.state
+    ).toBe('satisfied')
   })
-  it.each(['completed', 'failed'])(
-    'requires a final report for %s execution',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({ executions: [{ ...worker, status }] })
-        )
-      ).toEqual([{ kind: 'reports', ids: ['worker'] }])
+  it('tracking health is recalculable to complete after gaps resolved', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
     }
-  )
-  it.each(['completed', 'failed'])(
-    'accepts a final report for %s execution',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({ executions: [{ ...worker, status }], reports: [final] })
-        )
-      ).toEqual([])
-    }
-  )
-  it.each(['partial', 'superseded'])(
-    'does not treat %s as a final report',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({ executions: [worker], reports: [{ ...final, status }] })
-        )
-      ).toEqual([{ kind: 'reports', ids: ['worker'] }])
-    }
-  )
-  it.each(['canceled', 'killed', 'quota-exhausted'])(
-    'permits unreported %s executions',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({ executions: [{ ...worker, status }] })
-        )
-      ).toEqual([])
-    }
-  )
-  it.each(['queued', 'running'])(
-    'blocks %s even when a report exists',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({ executions: [{ ...worker, status }], reports: [final] })
-        )
-      ).toEqual([{ kind: 'executions', ids: ['worker'] }])
-    }
-  )
-  it('accepts passed/skipped verification and passed/waived criteria', () => {
-    expect(
-      resolveCompletionBlockers(
-        state({
-          checks: [
-            { id: 'a', status: 'passed' },
-            { id: 'b', status: 'skipped' },
-          ],
-          criteria: [
-            { id: 'c', status: 'passed' },
-            { id: 'd', status: 'waived' },
-          ],
-        })
-      )
-    ).toEqual([])
-  })
-  it.each(['pending', 'failed'])(
-    'blocks %s verification and criteria',
-    (status) => {
-      expect(
-        resolveCompletionBlockers(
-          state({
-            checks: [{ id: 'check', status }],
-            criteria: [{ id: 'criterion', status }],
-          })
-        )
-      ).toEqual([
-        { kind: 'checks', ids: ['check'] },
-        { kind: 'criteria', ids: ['criterion'] },
-      ])
-    }
-  )
-  it('requires an orchestration-kind final report from a recorded orchestrator', () => {
-    expect(
-      resolveCompletionBlockers(
-        state({
-          run: { id: 'run', strategy: 'delegated' },
-          executions: [orchestrator],
-          reports: [
-            { executionId: 'orchestrator', kind: 'general', status: 'final' },
-          ],
-        })
-      )
-    ).toEqual([{ kind: 'orchestrator', ids: ['orchestrator'] }])
-  })
-  it('accepts orchestration synthesis with a failed worker final report', () => {
-    expect(
-      resolveCompletionBlockers(
-        state({
-          run: { id: 'run', strategy: 'mixed' },
-          executions: [
-            orchestrator,
-            { ...worker, status: 'failed', parentExecutionId: 'orchestrator' },
-          ],
-          reports: [
-            final,
-            {
-              executionId: 'orchestrator',
-              kind: 'orchestration',
-              status: 'final',
-            },
-          ],
-        })
-      )
-    ).toEqual([])
-  })
-  it('does not infer an orchestrator requirement from independent mixed roots', () => {
-    expect(
-      resolveCompletionBlockers(
-        state({
-          run: { id: 'run', strategy: 'mixed' },
-          executions: [worker],
-          reports: [final],
-        })
-      )
-    ).toEqual([])
-  })
-  it('does not accept a worker report as orchestrator synthesis', () => {
-    expect(
-      resolveCompletionBlockers(
-        state({
-          run: { id: 'run', strategy: 'delegated' },
-          executions: [orchestrator, worker],
-          reports: [
-            { ...final, kind: 'orchestration' },
-            { executionId: 'orchestrator', kind: 'general', status: 'final' },
-          ],
-        })
-      )
-    ).toEqual([{ kind: 'orchestrator', ids: ['orchestrator'] }])
+    const incomplete = state({ policy, executions: [worker] })
+    expect(resolveTrackingHealth(incomplete).status).toBe('attention-required')
+    const complete = state({
+      policy,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        planPageId: 'p',
+        planRevisionId: 'r',
+        docsStatus: 'updated',
+      },
+      checks: [{ id: 'v', status: 'passed' }],
+      criteria: [{ id: 'c', status: 'passed' }],
+      executions: [worker],
+      reports: [final],
+    })
+    const health = resolveTrackingHealth(complete)
+    expect(health.status).toBe('complete')
+    expect(health.summary.failed).toBe(0)
+    expect(health.summary.pending).toBe(0)
   })
 })

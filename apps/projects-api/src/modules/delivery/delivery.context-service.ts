@@ -36,7 +36,10 @@ import {
 } from './delivery.serializers.js'
 import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
 import type { SerializedIssue } from '../issues/issues.serializers.js'
-import { resolveCompletionBlockers } from './delivery.completion.js'
+import {
+  resolveHardCompletionBlockers,
+  resolveTrackingHealth,
+} from './delivery.completion.js'
 import type {
   CompactImplementationContext,
   CompletionBlocker,
@@ -181,7 +184,8 @@ export async function getCompactRunContext(
       if (key !== 'total') taskCounts[key] += 1
     }
   }
-  const blockers = resolveCompletionBlockers({
+  // Tracking v2: completion gating uses hard blockers only.
+  const blockers = resolveHardCompletionBlockers({
     run,
     steps,
     ...requirements,
@@ -353,7 +357,8 @@ export async function getRunContext(
   ])
 
   const serializedSteps = steps.map(serializeImplementationStep)
-  const blockers = resolveCompletionBlockers({
+  // Tracking v2: completion gating uses hard blockers only.
+  const blockers = resolveHardCompletionBlockers({
     run,
     steps,
     ...requirements,

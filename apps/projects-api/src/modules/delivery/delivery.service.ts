@@ -14,7 +14,10 @@ import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
-import { resolveCompletionBlockers } from './delivery.completion.js'
+import {
+  resolveHardCompletionBlockers,
+  resolveTrackingHealth,
+} from './delivery.completion.js'
 import { DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
 export type { CompletionBlocker } from '@876/projects/contracts'
 
@@ -649,7 +652,10 @@ export async function completeRun(
     async (store) => {
       const immutable = assertRunMutable(store.run)
       if (immutable) return { data: null, error: immutable }
-      const blockers = resolveCompletionBlockers(await store.state())
+      // Tracking v2: only hard invariants (active executions) may reject
+      // completion. Tracking gaps are returned as health findings.
+      const completionState = await store.state()
+      const blockers = resolveHardCompletionBlockers(completionState)
       if (blockers.length)
         return {
           data: null,

@@ -19,7 +19,16 @@ const mocks = vi.hoisted(() => ({
   developmentLinks: { list: vi.fn() },
   implementationTasks: { listRunTasks: vi.fn() },
   wiki: { getPlan: vi.fn() },
-  completion: { resolveCompletionBlockers: vi.fn() },
+  completion: {
+    resolveCompletionBlockers: vi.fn(),
+    resolveHardCompletionBlockers: vi.fn(),
+    resolveTrackingHealth: vi.fn(() => ({
+      status: 'complete',
+      requirements: [],
+      summary: { satisfied: 0, pending: 0, failed: 0, unavailable: 0 },
+    })),
+    resolveTrackingRequirements: vi.fn(() => []),
+  },
   serializers: { serializeAgentExecution: vi.fn((row: unknown) => row) },
 }))
 
@@ -136,6 +145,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.completion.resolveCompletionBlockers.mockReturnValue([])
+  mocks.completion.resolveHardCompletionBlockers.mockReturnValue([])
   mocks.serializers.serializeAgentExecution.mockImplementation((row) => row)
 })
 
