@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TrackingHealthResult } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
@@ -22,10 +23,17 @@ const mocks = vi.hoisted(() => ({
   completion: {
     resolveCompletionBlockers: vi.fn(),
     resolveHardCompletionBlockers: vi.fn(),
-    resolveTrackingHealth: vi.fn(() => ({
+    resolveTrackingHealth: vi.fn((): TrackingHealthResult => ({
       status: 'complete',
       requirements: [],
-      summary: { satisfied: 0, pending: 0, failed: 0, unavailable: 0 },
+      summary: {
+        satisfied: 0,
+        notRequired: 0,
+        pending: 0,
+        missing: 0,
+        failed: 0,
+        unavailable: 0,
+      },
     })),
     resolveTrackingRequirements: vi.fn(() => []),
   },
@@ -316,7 +324,7 @@ describe('compact run context', () => {
       kind: 'implementation',
       webUrl: expect.stringContaining('/plans/'),
     })
-    expect(compactBytes).toBeLessThan(1800)
+    expect(compactBytes).toBeLessThan(2400)
     process.stdout.write(
       JSON.stringify({
         benchmark: 'compact-implementation-context',
@@ -324,5 +332,59 @@ describe('compact run context', () => {
         fullBytes,
       }) + '\n'
     )
+  })
+
+  it('exposes lifecycle termination and tracking health separately from verification facts', async () => {
+    // The resolver result must actually appear in serialized output; mocks
+    // alone are not coverage. This fails if the context drops trackingHealth.
+    mocks.completion.resolveHardCompletionBlockers.mockReturnValue([
+      { kind: 'executions', ids: ['agex_1'] },
+    ])
+    mocks.completion.resolveTrackingHealth.mockReturnValue({
+      status: 'attention-required',
+      requirements: [
+        {
+          kind: 'documentation',
+          state: 'pending',
+          reason: 'Documentation pending',
+          relatedIds: ['imprun_1'],
+        },
+      ],
+      summary: {
+        satisfied: 1,
+        notRequired: 0,
+        pending: 1,
+        missing: 0,
+        failed: 0,
+        unavailable: 0,
+      },
+    })
+    mocks.repository.listChecksByRun.mockResolvedValue([
+      { id: 'chk_fail', status: 'failed' },
+      { id: 'chk_pend', status: 'pending' },
+      { id: 'chk_pass', status: 'passed' },
+    ])
+    mocks.repository.listCriteriaByIssue.mockResolvedValue([
+      { id: 'crit_open', status: 'pending' },
+      { id: 'crit_done', status: 'passed' },
+    ])
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+    expect(result.error).toBeNull()
+    expect(result.data?.lifecycle).toEqual({
+      canTerminate: false,
+      hardBlockers: [{ kind: 'executions', ids: ['agex_1'] }],
+    })
+    expect(result.data?.trackingHealth.status).toBe('attention-required')
+    expect(result.data?.trackingHealth.requirements).toHaveLength(1)
+    expect(result.data?.trackingHealth.summary).toMatchObject({ pending: 1 })
+    expect(result.data?.verification).toMatchObject({
+      openChecks: expect.arrayContaining(['chk_fail', 'chk_pend']),
+      failedChecks: ['chk_fail'],
+      pendingChecks: ['chk_pend'],
+      openCriteria: ['crit_open'],
+    })
+    // Deprecated compat stays defined as termination truth, not
+    // verification readiness.
+    expect(result.data?.verification.canComplete).toBe(false)
   })
 })

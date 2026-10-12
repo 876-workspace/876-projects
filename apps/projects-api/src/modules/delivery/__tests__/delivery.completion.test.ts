@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildRunPolicySnapshot,
   resolveCompletionBlockers,
   resolveHardCompletionBlockers,
   resolveTrackingHealth,
@@ -11,12 +12,25 @@ function state(
   overrides: Partial<RunCompletionState> = {}
 ): RunCompletionState {
   return {
-    run: { id: 'run', strategy: 'direct' },
     checks: [],
     criteria: [],
     executions: [],
     reports: [],
     ...overrides,
+    run: {
+      id: 'run',
+      strategy: 'direct',
+      trackingPolicySnapshot: JSON.stringify(
+        buildRunPolicySnapshot({
+          trackingMode: 'standard',
+          planPolicy: 'on-demand',
+          reportPolicy: 'delegated-only',
+          reconciliationPolicy: 'off',
+          ...overrides.policy,
+        })
+      ),
+      ...overrides.run,
+    },
   }
 }
 const worker = {
@@ -157,6 +171,7 @@ describe('tracking v2 non-blocking completion', () => {
         planPageId: 'p',
         planRevisionId: 'r',
         docsStatus: 'updated',
+        documentationEvidence: [{ wikiPageId: 'docs', revisionId: 'revision' }],
       },
       checks: [{ id: 'v', status: 'passed' }],
       criteria: [{ id: 'c', status: 'passed' }],
@@ -167,5 +182,412 @@ describe('tracking v2 non-blocking completion', () => {
     expect(health.status).toBe('complete')
     expect(health.summary.failed).toBe(0)
     expect(health.summary.pending).toBe(0)
+  })
+})
+
+describe('tracking v2 requirement evaluation', () => {
+  // Quiet baseline: every optional policy off so each test isolates one
+  // requirement. A completed direct execution keeps execution-record
+  // satisfied unless the test removes it.
+  const quiet = {
+    trackingMode: 'standard',
+    planPolicy: 'off',
+    reportPolicy: 'none',
+    verificationPolicy: 'off',
+    docsImpactPolicy: 'off',
+    reconciliationPolicy: 'off',
+    developmentLinkPolicy: 'off',
+  }
+  const kinds = (s: RunCompletionState) =>
+    new Map(resolveTrackingRequirements(s).map((r) => [r.kind, r.state]))
+
+  it('counts satisfied and not-required separately in the summary', () => {
+    const health = resolveTrackingHealth(
+      state({ policy: quiet, executions: [worker] })
+    )
+    const { satisfied, notRequired, pending, missing, failed, unavailable } =
+      health.summary
+    expect(health.status).toBe('complete')
+    expect(pending).toBe(0)
+    expect(missing).toBe(0)
+    expect(failed).toBe(0)
+    expect(unavailable).toBe(0)
+    expect(satisfied + notRequired).toBe(health.requirements.length)
+    expect(satisfied).toBeGreaterThan(0)
+    expect(notRequired).toBeGreaterThan(0)
+  })
+
+  it('treats every execution terminal state as terminable', () => {
+    for (const status of [
+      'completed',
+      'failed',
+      'canceled',
+      'killed',
+      'quota-exhausted',
+    ]) {
+      const s = state({
+        policy: quiet,
+        executions: [{ ...worker, id: status, status }],
+      })
+      expect(resolveHardCompletionBlockers(s)).toEqual([])
+    }
+  })
+
+  it('maps report states to tracking states without blocking', () => {
+    const policy = { ...quiet, reportPolicy: 'all-executions' }
+    expect(
+      kinds(state({ policy, executions: [worker], reports: [final] })).get(
+        'report'
+      )
+    ).toBe('satisfied')
+    for (const status of ['partial', 'superseded']) {
+      expect(
+        kinds(
+          state({
+            policy,
+            executions: [worker],
+            reports: [
+              { executionId: 'worker', kind: 'implementation', status },
+            ],
+          })
+        ).get('report')
+      ).toBe('missing')
+    }
+    expect(
+      kinds(state({ policy, executions: [worker], reports: [] })).get('report')
+    ).toBe('missing')
+  })
+
+  it('maps verification states to tracking states without blocking', () => {
+    const required = { ...quiet, verificationPolicy: 'required' }
+    expect(
+      kinds(
+        state({ policy: required, checks: [{ id: 'v', status: 'passed' }] })
+      ).get('verification')
+    ).toBe('satisfied')
+    expect(
+      kinds(
+        state({ policy: required, checks: [{ id: 'v', status: 'pending' }] })
+      ).get('verification')
+    ).toBe('pending')
+    expect(
+      kinds(
+        state({ policy: required, checks: [{ id: 'v', status: 'failed' }] })
+      ).get('verification')
+    ).toBe('failed')
+    // Skipped is not evidence of passing verification.
+    expect(
+      kinds(
+        state({ policy: required, checks: [{ id: 'v', status: 'skipped' }] })
+      ).get('verification')
+    ).toBe('missing')
+    expect(
+      kinds(state({ policy: required, checks: [] })).get('verification')
+    ).toBe('missing')
+    const recommended = { ...quiet, verificationPolicy: 'recommended' }
+    expect(
+      kinds(state({ policy: recommended, checks: [] })).get('verification')
+    ).toBe('pending')
+  })
+
+  it('maps criteria, steps, and task attempts to tracking states', () => {
+    const s = state({
+      policy: quiet,
+      executions: [worker],
+      criteria: [
+        { id: 'passed', status: 'passed' },
+        { id: 'waived', status: 'waived' },
+      ],
+      steps: [
+        { id: 'done', status: 'completed' },
+        { id: 'cancelled', status: 'canceled' },
+        { id: 'skipped', status: 'skipped' },
+      ],
+      taskAttempts: [
+        { id: 't1', status: 'completed' },
+        { id: 't2', status: 'canceled' },
+        { id: 't3', status: 'skipped' },
+      ],
+    })
+    expect(kinds(s).get('criteria')).toBe('satisfied')
+    expect(kinds(s).get('steps')).toBe('satisfied')
+    expect(kinds(s).get('tasks')).toBe('satisfied')
+    const open = state({
+      policy: quiet,
+      executions: [worker],
+      criteria: [{ id: 'c', status: 'pending' }],
+      steps: [
+        { id: 'r', status: 'running' },
+        { id: 'b', status: 'blocked' },
+        { id: 'p', status: 'pending' },
+        { id: 'f', status: 'failed' },
+      ],
+      taskAttempts: [
+        { id: 'p', status: 'pending' },
+        { id: 'i', status: 'in-progress' },
+        { id: 'b', status: 'blocked' },
+        { id: 'f', status: 'failed' },
+      ],
+    })
+    expect(resolveHardCompletionBlockers(open)).toEqual([])
+    expect(kinds(open).get('criteria')).toBe('pending')
+    expect(kinds(open).get('steps')).toBe('pending')
+    expect(kinds(open).get('tasks')).toBe('pending')
+  })
+
+  it('requires reconciliation for health without blocking termination', () => {
+    const required = { ...quiet, reconciliationPolicy: 'required' }
+    const missing = state({ policy: required, executions: [worker] })
+    expect(resolveHardCompletionBlockers(missing)).toEqual([])
+    expect(kinds(missing).get('reconciliation')).toBe('missing')
+    expect(resolveTrackingHealth(missing).status).toBe('attention-required')
+    const done = state({
+      policy: required,
+      executions: [worker],
+      reconciliation: { performed: true },
+    })
+    expect(kinds(done).get('reconciliation')).toBe('satisfied')
+    const off = state({ policy: quiet, executions: [worker] })
+    expect(kinds(off).get('reconciliation')).toBe('not-required')
+  })
+
+  it('derives software reconciliation from touched entities only', () => {
+    const policy = { ...quiet, reconciliationPolicy: 'required' }
+    const touched = [{ entityId: 'swent_1' }]
+    // No touched entity is applicable; the missing reconciliation itself is
+    // reported separately, never as a project-catalog scan.
+    expect(
+      kinds(state({ policy, executions: [worker] })).get(
+        'software-reconciliation'
+      )
+    ).toBe('not-required')
+    // Touched entities with pending docs stay visible as a gap.
+    expect(
+      kinds(
+        state({
+          policy,
+          executions: [worker],
+          touchedEntities: [{ ...touched[0], docsStatus: 'pending' }],
+          reconciliation: { performed: true },
+        })
+      ).get('software-reconciliation')
+    ).toBe('pending')
+    // Touched entities reconciled with docs resolved: healthy.
+    expect(
+      kinds(
+        state({
+          policy,
+          executions: [worker],
+          run: {
+            id: 'run',
+            strategy: 'direct',
+            docsStatus: 'updated',
+            documentationEvidence: [{ wikiPageId: 'wiki', revisionId: 'rev' }],
+          },
+          touchedEntities: [{ ...touched[0], docsStatus: 'updated' }],
+          reconciliation: { performed: true },
+        })
+      ).get('software-reconciliation')
+    ).toBe('satisfied')
+  })
+
+  it('surfaces stale touched bindings as attention without blocking', () => {
+    const policy = { ...quiet, reconciliationPolicy: 'required' }
+    const touched = [{ entityId: 'swent_1' }]
+    expect(
+      kinds(
+        state({
+          policy,
+          executions: [worker],
+          touchedEntities: touched,
+          reconciliation: { performed: true },
+          staleBindings: { possiblyStale: 0, needsReview: 2 },
+        })
+      ).get('stale-reference')
+    ).toBe('pending')
+    expect(
+      kinds(
+        state({
+          policy,
+          executions: [worker],
+          touchedEntities: touched,
+          reconciliation: { performed: true },
+          staleBindings: { possiblyStale: 1, needsReview: 0 },
+        })
+      ).get('stale-reference')
+    ).toBe('pending')
+    const clean = state({
+      policy,
+      executions: [worker],
+      touchedEntities: touched,
+      reconciliation: { performed: true },
+      staleBindings: { possiblyStale: 0, needsReview: 0 },
+    })
+    expect(kinds(clean).get('stale-reference')).toBe('satisfied')
+    // Untouched scope never reports stale references.
+    expect(
+      kinds(
+        state({
+          policy,
+          executions: [worker],
+          reconciliation: { performed: true },
+        })
+      ).get('stale-reference')
+    ).toBe('not-required')
+  })
+
+  it('expects only known development artifacts, never a PR', () => {
+    const policy = { ...quiet, developmentLinkPolicy: 'when-known' }
+    // No known branch or commit: nothing expected.
+    expect(
+      kinds(state({ policy, executions: [worker] })).get('development-link')
+    ).toBe('satisfied')
+    // Known branch without a link: gap, not a blocker.
+    const branch = state({
+      policy,
+      executions: [worker],
+      run: { id: 'run', strategy: 'direct', workingBranch: 'feature/x' },
+    })
+    expect(resolveHardCompletionBlockers(branch)).toEqual([])
+    expect(kinds(branch).get('development-link')).toBe('missing')
+    // Known commit without a link: gap.
+    const commit = state({
+      policy,
+      executions: [worker],
+      run: { id: 'run', strategy: 'direct', headRevision: 'abc' },
+    })
+    expect(kinds(commit).get('development-link')).toBe('missing')
+    // Links preserve known artifacts.
+    const linked = state({
+      policy,
+      executions: [worker],
+      run: { id: 'run', strategy: 'direct', workingBranch: 'feature/x' },
+      developmentLinks: [{ kind: 'branch', implementationRunId: 'run' }],
+    })
+    expect(kinds(linked).get('development-link')).toBe('satisfied')
+    const anotherRunsBranch = state({
+      policy,
+      executions: [worker],
+      run: { id: 'run', strategy: 'direct', workingBranch: 'feature/x' },
+      developmentLinks: [
+        { kind: 'branch', implementationRunId: 'another-run' },
+      ],
+    })
+    expect(kinds(anotherRunsBranch).get('development-link')).toBe('missing')
+  })
+
+  it('flags a terminal run with no execution history as a gap', () => {
+    const terminal = state({
+      policy: quiet,
+      run: { id: 'run', strategy: 'direct', status: 'completed' },
+      executions: [],
+    })
+    expect(kinds(terminal).get('execution-record')).toBe('missing')
+    const s = state({ policy: quiet, executions: [] })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(kinds(s).get('execution-record')).toBe('pending')
+    expect(resolveTrackingHealth(s).status).toBe('attention-required')
+    const light = state({
+      policy: { ...quiet, trackingMode: 'light' },
+      executions: [],
+    })
+    expect(kinds(light).get('execution-record')).toBe('not-required')
+  })
+
+  it('resolves tracking expectations from the run snapshot, not current policy', () => {
+    const lightSnapshot = {
+      version: 2,
+      trackingMode: 'light',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      verificationPolicy: 'recommended',
+      docsImpactPolicy: 'ask-on-change',
+      reconciliationPolicy: 'recommended',
+      developmentLinkPolicy: 'when-known',
+    }
+    const strictProject = {
+      trackingMode: 'strict',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+      policyVersion: 2,
+    }
+    // Run started under light: still evaluated as light after the project
+    // moves to strict.
+    const old = state({
+      policy: strictProject,
+      executions: [worker],
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        trackingPolicySnapshot: JSON.stringify(lightSnapshot),
+      },
+    })
+    expect(kinds(old).get('plan')).toBe('not-required')
+    // New run after the change snapshots strict expectations.
+    const fresh = state({
+      policy: strictProject,
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        trackingPolicySnapshot: JSON.stringify(
+          buildRunPolicySnapshot(strictProject)
+        ),
+      },
+      executions: [worker],
+    })
+    expect(kinds(fresh).get('plan')).toBe('missing')
+    // A legacy Run without a snapshot remains under v1 compatibility even
+    // after its Project adopts v2.
+    const legacy = state({
+      policy: strictProject,
+      executions: [worker],
+      run: { id: 'run', strategy: 'direct', trackingPolicySnapshot: null },
+    })
+    expect(kinds(legacy).get('plan')).toBe('not-required')
+  })
+
+  it('preserves v1 policy choices and legacy defaults in run snapshots', () => {
+    const legacyProject = {
+      trackingMode: 'strict',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+      policyVersion: 1,
+    }
+    const s = state({ policy: legacyProject, executions: [worker] })
+    // Existing configurable preferences remain intact. New v2 fields use
+    // their genuine v1 defaults, independent of migration backfills.
+    expect(kinds(s).get('plan')).toBe('missing')
+    expect(kinds(s).get('reconciliation')).toBe('pending')
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    const snapshot = buildRunPolicySnapshot(legacyProject)
+    expect(snapshot).toEqual({
+      version: 1,
+      trackingMode: 'strict',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
+      reconciliationPolicy: 'recommended',
+      developmentLinkPolicy: 'when-known',
+    })
+    const pinned = state({
+      policy: { ...legacyProject, policyVersion: 2, trackingMode: 'light' },
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        trackingPolicySnapshot: JSON.stringify(snapshot),
+      },
+      executions: [worker],
+    })
+    expect(kinds(pinned).get('plan')).toBe('missing')
+    expect(kinds(pinned).get('reconciliation')).toBe('pending')
   })
 })

@@ -202,6 +202,7 @@ export async function createNumberedRun(params: {
   baseRevision: string | null
   outcome: string | null
   completionSummary: string | null
+  trackingPolicySnapshot?: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<ImplementationRunRow> {
@@ -333,18 +334,61 @@ export function listCompletionReportsByRun(tenantId: string, runId: string) {
 export async function getCompletionRequirements(
   tenantId: string,
   runId: string,
-  projectId: string
+  projectId: string,
+  run: ImplementationRunRow
 ) {
-  const [taskAttempts, policy] = await Promise.all([
-    prisma.implementationTaskAttempt.findMany({
-      where: { tenantId, runId },
-      select: { id: true, status: true },
-    }),
-    prisma.projectDevelopmentPolicy.findFirst({
-      where: { tenantId, projectId },
-    }),
-  ])
-  return { taskAttempts, policy }
+  const [taskAttempts, policy, repositoryChangeCount, entityLinks] =
+    await Promise.all([
+      prisma.implementationTaskAttempt.findMany({
+        where: { tenantId, runId },
+        select: { id: true, status: true },
+      }),
+      prisma.projectDevelopmentPolicy.findFirst({
+        where: { tenantId, projectId },
+      }),
+      prisma.repositoryChange.count({ where: { tenantId, runId } }),
+      prisma.softwareEntityLink.findMany({
+        where: { tenantId, subjectType: 'run', subjectId: runId },
+        select: { entityId: true, docsStatus: true, docsReason: true },
+      }),
+    ])
+  const entityIds = entityLinks.map((link) => link.entityId)
+  const staleLinks =
+    entityIds.length === 0
+      ? []
+      : await prisma.softwareBindingLink.findMany({
+          where: {
+            tenantId,
+            projectId,
+            ownerType: 'software-entity',
+            ownerId: { in: entityIds },
+            freshness: { in: ['possibly-stale', 'needs-review'] },
+          },
+          select: { freshness: true },
+        })
+  const staleBindings = {
+    possiblyStale: staleLinks.filter((l) => l.freshness === 'possibly-stale')
+      .length,
+    needsReview: staleLinks.filter((l) => l.freshness === 'needs-review')
+      .length,
+  }
+  const reconciliation = {
+    performed:
+      (run?.reconciledAt ?? null) !== null ||
+      (!run.trackingPolicySnapshot && repositoryChangeCount > 0),
+  }
+  return {
+    taskAttempts,
+    policy,
+    run,
+    reconciliation,
+    touchedEntities: entityLinks.map((link) => ({
+      entityId: link.entityId,
+      docsStatus: link.docsStatus,
+      docsReason: link.docsReason,
+    })),
+    staleBindings,
+  }
 }
 
 export function withRunCompletionWrite<T>(
@@ -352,14 +396,30 @@ export function withRunCompletionWrite<T>(
   runId: string,
   operation: (store: {
     run: ImplementationRunRow
-    state(): Promise<RunCompletionState>
-    complete(timestamp: bigint): Promise<ImplementationRunRow>
+    state(scope?: 'lifecycle' | 'tracking'): Promise<RunCompletionState>
+    complete(
+      timestamp: bigint,
+      patch?: { outcome?: string | null; completionSummary?: string | null }
+    ): Promise<ImplementationRunRow>
   }) => Promise<T>
 ) {
   return withRunTransaction(tenantId, runId, async (tx, run) =>
     operation({
       run,
-      state: async () => {
+      state: async (scope = 'tracking') => {
+        if (scope === 'lifecycle') {
+          // Tracking capabilities must not be dependencies of termination.
+          const executions = await tx.agentExecution.findMany({
+            where: { tenantId, runId },
+            select: {
+              id: true,
+              status: true,
+              role: true,
+              parentExecutionId: true,
+            },
+          })
+          return { run, executions, checks: [], criteria: [], reports: [] }
+        }
         await tx.$queryRaw(Prisma.sql`
           SELECT id FROM projects_issues
           WHERE tenant_id = ${tenantId} AND id = ${run.issueId} FOR SHARE
@@ -372,6 +432,9 @@ export function withRunCompletionWrite<T>(
           steps,
           taskAttempts,
           policy,
+          repositoryChangeCount,
+          entityLinks,
+          developmentLinks,
         ] = await Promise.all([
           tx.verificationCheck.findMany({
             where: { tenantId, runId },
@@ -408,7 +471,33 @@ export function withRunCompletionWrite<T>(
           tx.projectDevelopmentPolicy.findFirst({
             where: { tenantId, projectId: run.projectId },
           }),
+          tx.repositoryChange.count({ where: { tenantId, runId } }),
+          tx.softwareEntityLink.findMany({
+            where: { tenantId, subjectType: 'run', subjectId: runId },
+            select: { entityId: true, docsStatus: true, docsReason: true },
+          }),
+          tx.workItemDevelopmentLink.findMany({
+            where: { tenantId, workItemId: run.issueId },
+            select: { kind: true, implementationRunId: true },
+          }),
         ])
+        const entityIds = entityLinks.map((link) => link.entityId)
+        const staleLinks =
+          entityIds.length === 0
+            ? []
+            : await tx.softwareBindingLink.findMany({
+                where: {
+                  tenantId,
+                  projectId: run.projectId,
+                  ownerType: 'software-entity',
+                  ownerId: { in: entityIds },
+                  freshness: { in: ['possibly-stale', 'needs-review'] },
+                },
+                select: { freshness: true },
+              })
+        // Use the explicit marker for current reconciliations. Legacy Runs
+        // fall back to durable repository changes; entity links and editable
+        // docs/head fields alone do not prove reconciliation.
         return {
           run,
           checks,
@@ -418,14 +507,38 @@ export function withRunCompletionWrite<T>(
           steps,
           taskAttempts,
           policy,
+          reconciliation: {
+            performed:
+              (run.reconciledAt ?? null) !== null ||
+              (!run.trackingPolicySnapshot && repositoryChangeCount > 0),
+          },
+          touchedEntities: entityLinks.map((link) => ({
+            entityId: link.entityId,
+            docsStatus: link.docsStatus,
+            docsReason: link.docsReason,
+          })),
+          staleBindings: {
+            possiblyStale: staleLinks.filter(
+              (l) => l.freshness === 'possibly-stale'
+            ).length,
+            needsReview: staleLinks.filter(
+              (l) => l.freshness === 'needs-review'
+            ).length,
+          },
+          developmentLinks,
         }
       },
-      complete: (timestamp) =>
+      complete: (
+        timestamp,
+        patch?: { outcome?: string | null; completionSummary?: string | null }
+      ) =>
         tx.implementationRun.update({
           where: { id: runId, tenantId },
           data: {
             status: 'completed',
-            outcome: run.outcome ?? 'completed',
+            outcome: patch?.outcome ?? run.outcome ?? null,
+            completionSummary:
+              patch?.completionSummary ?? run.completionSummary ?? null,
             completedAt: timestamp,
             updatedAt: timestamp,
           },
@@ -1005,9 +1118,18 @@ export async function touchExecutionPresence(
   await prisma.$transaction(async (tx) => {
     const execution = await tx.agentExecution.findFirst({
       where: { tenantId, id: executionId },
-      select: { harnessSessionId: true },
+      select: {
+        harnessSessionId: true,
+        status: true,
+        run: { select: { status: true } },
+      },
     })
-    if (!execution) return
+    if (
+      !execution ||
+      execution.status !== 'running' ||
+      isTerminalRunStatus(execution.run.status)
+    )
+      return
     await tx.$executeRaw(Prisma.sql`
       UPDATE projects_agent_executions
       SET updated_at = GREATEST(updated_at, ${timestamp})
@@ -1146,10 +1268,9 @@ export async function createCheck(params: {
   createdAt: bigint
   updatedAt: bigint
 }): Promise<VerificationCheckRow | null> {
-  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
-    if (isTerminalRunStatus(run.status)) return null
-    return tx.verificationCheck.create({ data: params })
-  })
+  return withRunTransaction(params.tenantId, params.runId, async (tx) =>
+    tx.verificationCheck.create({ data: params })
+  )
 }
 
 export async function updateCheck(
@@ -1173,8 +1294,7 @@ export async function updateCheck(
     select: { runId: true },
   })
   if (!check) return null
-  return withRunTransaction(tenantId, check.runId, async (tx, run) => {
-    if (isTerminalRunStatus(run.status)) return null
+  return withRunTransaction(tenantId, check.runId, async (tx) => {
     const { summary, command, ...rest } = params
     return tx.verificationCheck.update({
       where: { tenantId, id },

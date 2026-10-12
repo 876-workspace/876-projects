@@ -67,8 +67,13 @@ model ImplementationRun {
   docsStatus      String?  @map("docs_status")
   docsNote        String?  @map("docs_note")
   publicContractChanged Boolean @default(false) @map("public_contract_changed")
+  reconciledAt    BigInt?  @map("reconciled_at")
+  reconciledByExecutionId String? @map("reconciled_by_execution_id")
+  reconciliationSourceRef String? @map("reconciliation_source_ref")
+  documentationEvidence Json? @map("documentation_evidence")
   outcome         String?
   completionSummary String? @map("completion_summary")
+  trackingPolicySnapshot String? @map("tracking_policy_snapshot")
   waitReason        String? @map("wait_reason")
   waitExpectedUntil BigInt? @map("wait_expected_until")
   summary           String? // one-line outcome for the run picker and run card
@@ -627,7 +632,7 @@ model ProjectDevelopmentPolicy {
   id                       String @id
   tenantId                 String @map("tenant_id")
   projectId                String @unique @map("project_id")
-  policyVersion            Int @default(1) @map("policy_version")
+  policyVersion            Int @default(2) @map("policy_version")
   trackingMode             String @default("standard") @map("tracking_mode")
   planPolicy               String @default("on-demand") @map("plan_policy")
   nativeTaskSync           Boolean @default(false) @map("native_task_sync")

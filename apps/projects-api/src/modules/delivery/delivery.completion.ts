@@ -11,24 +11,40 @@ import type {
 } from './delivery.serializers.js'
 import type { ExecutionReportRow } from './delivery.report-repository.js'
 
+import {
+  resolveEffectiveRunTrackingPolicy,
+  type TrackingPolicyLike,
+  type TrackingPolicySnapshotLike,
+} from './delivery.policy-snapshot.js'
+import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  runStatusSchema,
+  runDocumentationEvidenceSchema,
+} from '@876/projects/contracts'
+
+export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
+export {
+  buildRunPolicySnapshot,
+  LEGACY_V1_TRACKING_POLICY,
+  parseTrackingPolicySnapshot,
+  resolveEffectiveRunTrackingPolicy,
+} from './delivery.policy-snapshot.js'
+
 export type RunCompletionState = {
   run: Pick<ImplementationRunRow, 'id' | 'strategy'> & {
+    status?: string
     planPageId?: string | null
     planRevisionId?: string | null
     docsStatus?: string | null
+    documentationEvidence?: unknown
+    reconciledAt?: bigint | number | null
+    workingBranch?: string | null
+    headRevision?: string | null
+    trackingPolicySnapshot?: string | Record<string, unknown> | null
   }
   steps?: readonly { id: string; status: string }[]
   taskAttempts?: readonly { id: string; status: string }[]
-  policy?: {
-    trackingMode: string
-    planPolicy: string
-    reportPolicy: string
-    verificationPolicy?: string
-    docsImpactPolicy?: string
-    reconciliationPolicy?: string
-    developmentLinkPolicy?: string
-    policyVersion?: number
-  } | null
+  policy?: TrackingPolicyLike | null
   checks: readonly Pick<VerificationCheckRow, 'id' | 'status'>[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
   executions: readonly Pick<
@@ -39,6 +55,37 @@ export type RunCompletionState = {
     ExecutionReportRow,
     'executionId' | 'kind' | 'status'
   >[]
+  // Reconciliation evidence. The repository layer derives `performed` from
+  // the explicit marker (or stored legacy repository changes), so
+  // legacy reconciliations made before explicit markers still count.
+  reconciliation?: { performed: boolean }
+  // Durable software concepts linked to this Run (touched scope only; never
+  // a scan of the project catalog).
+  touchedEntities?: readonly {
+    entityId: string
+    docsStatus?: string | null
+    docsReason?: string | null
+  }[]
+  // Stale bindings scoped to touched entities only.
+  staleBindings?: { possiblyStale: number; needsReview: number }
+  // Development links known on the owning issue.
+  developmentLinks?: readonly {
+    kind: string
+    implementationRunId?: string | null
+  }[]
+}
+
+// Maps an unmet expectation to a requirement state. `required` surfaces as
+// missing (pending under light, which never reports missing); `recommended`
+// surfaces as pending (suppressed under light, where it is informational at
+// most); `off` is always not-required.
+function absence(
+  level: 'required' | 'recommended' | 'off',
+  mode: string
+): 'missing' | 'pending' | 'not-required' {
+  if (level === 'off') return 'not-required'
+  if (level === 'required') return mode === 'light' ? 'pending' : 'missing'
+  return mode === 'light' ? 'not-required' : 'pending'
 }
 
 // Tracking v2: hard invariants protect record validity and may reject
@@ -51,43 +98,87 @@ export function resolveHardCompletionBlockers(
     (execution) =>
       execution.status === 'queued' || execution.status === 'running'
   )
+  const blockers: CompletionBlocker[] = []
   if (active.length)
-    return [{ kind: 'executions', ids: active.map((e) => e.id) }]
-  return []
+    blockers.push({ kind: 'executions', ids: active.map((e) => e.id) })
+  if (
+    state.run.status &&
+    (!runStatusSchema.safeParse(state.run.status).success ||
+      !canTransitionRun(runStatusSchema.parse(state.run.status), 'completed'))
+  )
+    blockers.push({ kind: 'run-transition', ids: [state.run.id] })
+  return blockers
 }
 
 export function resolveTrackingRequirements(
   state: RunCompletionState
 ): TrackingRequirementResult[] {
-  const mode = state.policy?.trackingMode ?? 'standard'
+  const effective = resolveEffectiveRunTrackingPolicy(
+    state.run,
+    state.policy ?? null
+  )
+  const mode = effective.trackingMode
   const requirements: TrackingRequirementResult[] = []
   const planMissing = !state.run.planPageId || !state.run.planRevisionId
   if (planMissing) {
-    const required =
-      mode === 'strict' || state.policy?.planPolicy === 'required'
+    const level =
+      mode === 'strict' || effective.planPolicy === 'required'
+        ? 'required'
+        : effective.planPolicy === 'off'
+          ? 'off'
+          : 'recommended'
+    const result = absence(level, mode)
     requirements.push({
       kind: 'plan',
-      state: required ? 'missing' : 'not-required',
-      reason: required ? 'Plan required for healthy tracking' : undefined,
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'Plan required for healthy tracking',
       relatedIds: [state.run.id],
     })
   } else {
     requirements.push({ kind: 'plan', state: 'satisfied' })
   }
   const docsStatus = state.run.docsStatus ?? null
+  const docsLevel =
+    effective.docsImpactPolicy === 'required'
+      ? 'required'
+      : effective.docsImpactPolicy === 'off'
+        ? 'off'
+        : 'recommended'
   if (!docsStatus) {
-    const required = state.policy?.docsImpactPolicy === 'required'
+    const result = absence(docsLevel, mode)
     requirements.push({
       kind: 'documentation',
-      state: required ? 'missing' : 'not-required',
-      reason: required ? 'Documentation outcome not declared' : undefined,
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'Documentation outcome not declared',
       relatedIds: [state.run.id],
     })
   } else if (docsStatus === 'pending' || docsStatus === 'skipped') {
+    // pending (and skipped, until waivers exist) is a valid final
+    // implementation state: the Run is terminal, tracking stays
+    // attention-required until documentation is reconciled or waived.
     requirements.push({
       kind: 'documentation',
       state: 'pending',
       reason: `Documentation ${docsStatus}`,
+      relatedIds: [state.run.id],
+    })
+  } else if (
+    docsStatus === 'updated' &&
+    (!Array.isArray(state.run.documentationEvidence) ||
+      !state.run.documentationEvidence.some(
+        (item) => runDocumentationEvidenceSchema.safeParse(item).success
+      ))
+  ) {
+    requirements.push({
+      kind: 'documentation',
+      state: 'missing',
+      reason: 'Documentation is marked updated without durable Wiki evidence',
       relatedIds: [state.run.id],
     })
   } else {
@@ -103,16 +194,17 @@ export function resolveTrackingRequirements(
     relatedIds: openSteps.map((s) => s.id),
   })
   const openTasks = (state.taskAttempts ?? []).filter((task) =>
-    ['pending', 'in-progress', 'blocked'].includes(task.status)
+    ['pending', 'in-progress', 'blocked', 'failed'].includes(task.status)
   )
   requirements.push({
     kind: 'tasks',
     state: openTasks.length ? 'pending' : 'satisfied',
-    reason: openTasks.length ? 'Task attempts not terminal' : undefined,
+    reason: openTasks.length ? 'Task attempts unresolved' : undefined,
     relatedIds: openTasks.map((t) => t.id),
   })
   const failedChecks = state.checks.filter((c) => c.status === 'failed')
   const pendingChecks = state.checks.filter((c) => c.status === 'pending')
+  const passedChecks = state.checks.filter((c) => c.status === 'passed')
   if (failedChecks.length) {
     requirements.push({
       kind: 'verification',
@@ -127,18 +219,25 @@ export function resolveTrackingRequirements(
       reason: 'Verification pending',
       relatedIds: pendingChecks.map((c) => c.id),
     })
-  } else if (
-    state.policy?.verificationPolicy === 'required' &&
-    !state.checks.some((c) => c.status === 'passed')
-  ) {
+  } else if (passedChecks.length) {
+    requirements.push({ kind: 'verification', state: 'satisfied' })
+  } else {
+    const level =
+      effective.verificationPolicy === 'required'
+        ? 'required'
+        : effective.verificationPolicy === 'off'
+          ? 'off'
+          : 'recommended'
+    const result = absence(level, mode)
     requirements.push({
       kind: 'verification',
-      state: 'missing',
-      reason: 'Passing verification required for healthy tracking',
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'Passing verification required for healthy tracking',
       relatedIds: [state.run.id],
     })
-  } else {
-    requirements.push({ kind: 'verification', state: 'satisfied' })
   }
   const openCriteria = state.criteria.filter(
     (c) => c.status !== 'passed' && c.status !== 'waived'
@@ -149,27 +248,33 @@ export function resolveTrackingRequirements(
     reason: openCriteria.length ? 'Acceptance criteria open' : undefined,
     relatedIds: openCriteria.map((c) => c.id),
   })
-  const finalReports = state.reports.filter((r) => r.status === 'final')
-  const reported = new Set(finalReports.map((r) => r.executionId))
-  const missingReports = state.executions.filter(
-    (e) =>
-      (e.status === 'completed' || e.status === 'failed') &&
-      (mode === 'strict' ||
-        !state.policy ||
-        state.policy.reportPolicy === 'all-executions' ||
-        (state.policy.reportPolicy === 'delegated-only' &&
-          e.parentExecutionId !== null)) &&
-      !reported.has(e.id)
-  )
-  if (missingReports.length && mode !== 'light') {
-    requirements.push({
-      kind: 'report',
-      state: 'missing',
-      reason: 'Final reports missing',
-      relatedIds: missingReports.map((e) => e.id),
-    })
+  if (effective.reportPolicy === 'none') {
+    requirements.push({ kind: 'report', state: 'not-required' })
   } else {
-    requirements.push({ kind: 'report', state: 'satisfied' })
+    const finalReports = state.reports.filter((r) => r.status === 'final')
+    const reported = new Set(finalReports.map((r) => r.executionId))
+    const missingReports = state.executions.filter(
+      (e) =>
+        (e.status === 'completed' || e.status === 'failed') &&
+        (mode === 'strict' ||
+          effective.reportPolicy === 'all-executions' ||
+          (effective.reportPolicy === 'delegated-only' &&
+            e.parentExecutionId !== null)) &&
+        !reported.has(e.id)
+    )
+    if (!missingReports.length) {
+      requirements.push({ kind: 'report', state: 'satisfied' })
+    } else if (mode === 'light') {
+      // Light mode suppresses report findings to informational at most.
+      requirements.push({ kind: 'report', state: 'not-required' })
+    } else {
+      requirements.push({
+        kind: 'report',
+        state: 'missing',
+        reason: 'Final reports missing',
+        relatedIds: missingReports.map((e) => e.id),
+      })
+    }
   }
   const orchestrated =
     state.run.strategy === 'delegated' ||
@@ -180,8 +285,11 @@ export function resolveTrackingRequirements(
       (e) => e.role === 'orchestrator'
     )
     const ids = new Set(orchestrators.map((e) => e.id))
-    const hasOrchestration = finalReports.some(
-      (r) => r.kind === 'orchestration' && ids.has(r.executionId)
+    const hasOrchestration = state.reports.some(
+      (r) =>
+        r.kind === 'orchestration' &&
+        r.status === 'final' &&
+        ids.has(r.executionId)
     )
     if (!orchestrators.length || !hasOrchestration) {
       requirements.push({
@@ -196,6 +304,135 @@ export function resolveTrackingRequirements(
   } else {
     requirements.push({ kind: 'orchestrator', state: 'not-required' })
   }
+  const reconciliationLevel =
+    effective.reconciliationPolicy === 'required'
+      ? 'required'
+      : effective.reconciliationPolicy === 'off'
+        ? 'off'
+        : 'recommended'
+  const reconciled =
+    state.reconciliation?.performed ?? state.run.reconciledAt != null
+  if (reconciliationLevel === 'off') {
+    requirements.push({ kind: 'reconciliation', state: 'not-required' })
+  } else if (reconciled) {
+    requirements.push({ kind: 'reconciliation', state: 'satisfied' })
+  } else {
+    const result = absence(reconciliationLevel, mode)
+    requirements.push({
+      kind: 'reconciliation',
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'Repository reconciliation not performed',
+      relatedIds: [state.run.id],
+    })
+  }
+  const touched = state.touchedEntities ?? []
+  if (reconciliationLevel === 'off') {
+    requirements.push({
+      kind: 'software-reconciliation',
+      state: 'not-required',
+    })
+  } else if (
+    touched.length &&
+    touched.some(
+      (entity) => entity.docsStatus == null || entity.docsStatus === 'pending'
+    )
+  ) {
+    // Reconciliation linked durable concepts but their documentation
+    // follow-up remains: still a tracking gap, never a blocker.
+    requirements.push({
+      kind: 'software-reconciliation',
+      state: 'pending',
+      reason:
+        'Touched software concepts have unresolved documentation assessment',
+      relatedIds: touched.map((t) => t.entityId),
+    })
+  } else if (touched.length) {
+    requirements.push({ kind: 'software-reconciliation', state: 'satisfied' })
+  } else if (reconciled) {
+    // Reconciliation explicitly assessed the run and linked no durable
+    // concepts: nothing further is expected.
+    requirements.push({
+      kind: 'software-reconciliation',
+      state: 'not-required',
+    })
+  } else {
+    // No linked durable concept applies to this Run. A missing repository
+    // assessment is reported independently by the reconciliation requirement.
+    requirements.push({
+      kind: 'software-reconciliation',
+      state: 'not-required',
+    })
+  }
+  const stale = state.staleBindings ?? { possiblyStale: 0, needsReview: 0 }
+  if (reconciliationLevel === 'off' || !touched.length) {
+    requirements.push({ kind: 'stale-reference', state: 'not-required' })
+  } else if (stale.needsReview > 0) {
+    requirements.push({
+      kind: 'stale-reference',
+      state: 'pending',
+      reason: `${stale.needsReview} touched reference(s) need review`,
+      relatedIds: touched.map((t) => t.entityId),
+    })
+  } else if (stale.possiblyStale > 0) {
+    requirements.push({
+      kind: 'stale-reference',
+      state: 'pending',
+      reason: `${stale.possiblyStale} touched reference(s) possibly stale`,
+      relatedIds: touched.map((t) => t.entityId),
+    })
+  } else {
+    requirements.push({ kind: 'stale-reference', state: 'satisfied' })
+  }
+  if (effective.developmentLinkPolicy === 'off') {
+    requirements.push({ kind: 'development-link', state: 'not-required' })
+  } else {
+    // when-known / required-for-health: only known artifacts are expected.
+    // A missing PR is never required; manufacturing one would falsify
+    // tracking. Branch and commit links are expected when the run already
+    // knows the branch or an observed commit.
+    const links = (state.developmentLinks ?? []).filter(
+      (link) =>
+        link.implementationRunId == null ||
+        link.implementationRunId === state.run.id
+    )
+    const kinds = new Set(links.map((l) => l.kind))
+    const missing: string[] = []
+    if (state.run.workingBranch && !kinds.has('branch')) missing.push('branch')
+    if (state.run.headRevision && !kinds.has('commit')) missing.push('commit')
+    if (!missing.length) {
+      requirements.push({ kind: 'development-link', state: 'satisfied' })
+    } else {
+      const result = absence('required', mode)
+      requirements.push({
+        kind: 'development-link',
+        state: result,
+        reason:
+          result === 'not-required'
+            ? undefined
+            : `Known development artifact(s) not linked: ${missing.join(', ')}`,
+        relatedIds: [state.run.id],
+      })
+    }
+  }
+  if (state.executions.length) {
+    requirements.push({ kind: 'execution-record', state: 'satisfied' })
+  } else {
+    const result = isTerminalRunStatus(state.run.status ?? '')
+      ? 'missing'
+      : absence('recommended', mode)
+    requirements.push({
+      kind: 'execution-record',
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'No execution history recorded for this run',
+      relatedIds: [state.run.id],
+    })
+  }
   return requirements
 }
 
@@ -204,12 +441,15 @@ export function resolveTrackingHealth(
 ): TrackingHealthResult {
   const requirements = resolveTrackingRequirements(state)
   let satisfied = 0
+  let notRequired = 0
   let pending = 0
+  let missing = 0
   let failed = 0
   let unavailable = 0
   for (const item of requirements) {
-    if (item.state === 'satisfied' || item.state === 'not-required')
-      satisfied += 1
+    if (item.state === 'satisfied') satisfied += 1
+    else if (item.state === 'not-required') notRequired += 1
+    else if (item.state === 'missing') missing += 1
     else if (item.state === 'failed') failed += 1
     else if (item.state === 'unavailable') unavailable += 1
     else pending += 1
@@ -217,13 +457,13 @@ export function resolveTrackingHealth(
   const status =
     unavailable > 0
       ? 'degraded'
-      : failed > 0 || pending > 0
+      : failed > 0 || pending > 0 || missing > 0
         ? 'attention-required'
         : 'complete'
   return {
     status,
     requirements,
-    summary: { satisfied, pending, failed, unavailable },
+    summary: { satisfied, notRequired, pending, missing, failed, unavailable },
   }
 }
 

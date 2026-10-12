@@ -421,7 +421,6 @@ export const projectDevelopmentPolicyParamsSchema = z.strictObject({
 
 export const updateDevelopmentPolicyBodySchema = z
   .strictObject({
-    policyVersion: z.number().int().min(1).max(2).optional(),
     trackingMode: z.enum(['light', 'standard', 'strict']).optional(),
     planPolicy: z.enum(['off', 'on-demand', 'required']).optional(),
     nativeTaskSync: z.boolean().optional(),
@@ -463,6 +462,24 @@ export const updateDevelopmentPolicyBodySchema = z
 export type UpdateDevelopmentPolicyBody = z.infer<
   typeof updateDevelopmentPolicyBodySchema
 >
+
+// Version transitions are explicit and server-managed; normal preference
+// edits cannot move v1->v2 or v2->v1.
+export const adoptTrackingPolicyVersionBodySchema = z.strictObject({
+  policyVersion: z.literal(2),
+})
+export type AdoptTrackingPolicyVersionBody = z.infer<
+  typeof adoptTrackingPolicyVersionBodySchema
+>
+
+// Truthful terminal declaration: what actually happened, kept distinct
+// from tracking completeness. Legacy Runs may omit it; the service requires
+// both fields for v2 Runs. Tracking outages never gate the agent's own exit.
+export const completeRunBodySchema = z.strictObject({
+  outcome: runOutcomeSchema.nullable().optional(),
+  completionSummary: z.string().max(5000).nullable().optional(),
+})
+export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
 
 export const createStepBodySchema = z.strictObject({
   key: z

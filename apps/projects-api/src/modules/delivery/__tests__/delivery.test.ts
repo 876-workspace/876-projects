@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
 
 const {
   tenantsMod,
   projectsMod,
   issuesMod,
   repository,
+  policyRepository,
   eventWrite,
   sessionsMod,
 } = vi.hoisted(() => ({
@@ -39,6 +41,7 @@ const {
     upsertExecutionUsage: vi.fn(),
     updateExecutionIfStatus: vi.fn(),
   },
+  policyRepository: { ensurePolicy: vi.fn() },
   eventWrite: {
     emitDeliveryEvent: vi.fn(),
     resolveEventActor: vi.fn(
@@ -79,6 +82,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
 vi.mock('../../harness-sessions/index.js', () => sessionsMod)
 
@@ -230,6 +234,16 @@ function executionRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  policyRepository.ensurePolicy.mockResolvedValue({
+    trackingMode: 'standard',
+    planPolicy: 'on-demand',
+    reportPolicy: 'all-executions',
+    verificationPolicy: 'recommended',
+    docsImpactPolicy: 'required',
+    reconciliationPolicy: 'required',
+    developmentLinkPolicy: 'when-known',
+    policyVersion: 2,
+  })
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
   repository.getModuleState.mockResolvedValue(null)
@@ -250,13 +264,16 @@ beforeEach(() => {
     async (_tenant, _run, operation) =>
       operation({
         run: await repository.retrieveRun(),
-        state: async () => ({
-          run: await repository.retrieveRun(),
-          checks: await repository.listChecksByRun(),
-          criteria: await repository.listCriteriaByIssue(),
-          executions: [],
-          reports: [],
-        }),
+        state: async (scope: string) => {
+          expect(scope).toBe('lifecycle')
+          return {
+            run: await repository.retrieveRun(),
+            checks: [],
+            criteria: [],
+            executions: [],
+            reports: [],
+          }
+        },
         complete: repository.completeLockedRun,
       })
   )
@@ -309,7 +326,20 @@ describe('implementation runs', () => {
     expect(result.data?.run.number).toBe(2)
     expect(result.data?.created).toBe(true)
     expect(repository.createNumberedRun).toHaveBeenCalledWith(
-      expect.objectContaining({ issueId: issue.id, projectId: issue.projectId })
+      expect.objectContaining({
+        issueId: issue.id,
+        projectId: issue.projectId,
+        trackingPolicySnapshot: JSON.stringify({
+          version: 2,
+          trackingMode: 'standard',
+          planPolicy: 'on-demand',
+          reportPolicy: 'all-executions',
+          verificationPolicy: 'recommended',
+          docsImpactPolicy: 'required',
+          reconciliationPolicy: 'required',
+          developmentLinkPolicy: 'when-known',
+        }),
+      })
     )
     expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
       tenant.id,
@@ -453,13 +483,72 @@ describe('implementation runs', () => {
     const result = await service.completeRun('org_1', 'imprun_1')
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
-      expect.any(BigInt)
+      expect.any(BigInt),
+      { outcome: undefined, completionSummary: undefined }
     )
     expect(result.data?.status).toBe('completed')
     expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
       tenant.id,
       expect.objectContaining({ eventType: 'run.completed' })
     )
+  })
+
+  it('records the declared outcome distinctly from tracking health', async () => {
+    repository.retrieveRun.mockResolvedValue(
+      runRow({
+        status: 'verifying',
+        trackingPolicySnapshot: JSON.stringify(
+          buildRunPolicySnapshot({
+            trackingMode: 'standard',
+            planPolicy: 'on-demand',
+            reportPolicy: 'all-executions',
+          })
+        ),
+      })
+    )
+    repository.listChecksByRun.mockResolvedValue([checkRow()])
+    repository.listCriteriaByIssue.mockResolvedValue([criterionRow()])
+    repository.completeLockedRun.mockResolvedValue(
+      runRow({ status: 'completed' })
+    )
+    const result = await service.completeRun('org_1', 'imprun_1', {
+      outcome: 'partial',
+      completionSummary: 'Shipped behind a flag; docs pending.',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.completeLockedRun).toHaveBeenCalledWith(
+      expect.any(BigInt),
+      {
+        outcome: 'partial',
+        completionSummary: 'Shipped behind a flag; docs pending.',
+      }
+    )
+  })
+
+  it('requires an outcome and summary for newly snapshotted v2 Runs', async () => {
+    repository.retrieveRun.mockResolvedValue(
+      runRow({
+        status: 'verifying',
+        trackingPolicySnapshot: JSON.stringify(
+          buildRunPolicySnapshot({
+            trackingMode: 'standard',
+            planPolicy: 'on-demand',
+            reportPolicy: 'all-executions',
+          })
+        ),
+      })
+    )
+    repository.listChecksByRun.mockResolvedValue([])
+    repository.listCriteriaByIssue.mockResolvedValue([])
+    for (const declaration of [
+      {},
+      { outcome: 'completed' },
+      { outcome: 'partial', completionSummary: '  ' },
+    ]) {
+      const result = await service.completeRun('org_1', 'imprun_1', declaration)
+      expect(result.error?.code).toBe('projects/invalid-request')
+    }
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
   it('returns delivery-disabled when the module is off', async () => {

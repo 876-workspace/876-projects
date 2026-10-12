@@ -1,18 +1,29 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
+import {
+  implementationContextSchema,
+  compactImplementationContextSchema,
+} from '@876/projects/contracts'
 import { createApp } from '../../../application.js'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import * as plans from '../delivery.plan-doc-service.js'
 import * as runs from '../delivery.service.js'
-import { updateDevelopmentPolicy } from '../delivery.policy-service.js'
+import {
+  updateDevelopmentPolicy,
+  adoptTrackingPolicyVersion,
+} from '../delivery.policy-service.js'
 import * as executions from '../delivery.execution-service.js'
 import * as reports from '../delivery.report-service.js'
 import * as phases from '../delivery.plan-service.js'
 import * as tasks from '../../implementation-tasks/index.js'
 import * as sessions from '../../harness-sessions/index.js'
-import { getCompactRunContext } from '../delivery.context-service.js'
+import {
+  getCompactRunContext,
+  getRunContext,
+} from '../delivery.context-service.js'
+import { reconcile } from '../../software/software.reconcile.js'
 import { taskLifecycleTimestamps } from '../../implementation-tasks/implementation-task.lifecycle.js'
 
 function data<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
@@ -83,6 +94,335 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await prisma.tenant.delete({ where: { id: tenantId } })
     })
     afterAll(disconnectDb)
+
+    it('explicitly adopts v2 without changing legacy preferences or old Run snapshots', async () => {
+      await prisma.projectDevelopmentPolicy.update({
+        where: { projectId },
+        data: {
+          policyVersion: 1,
+          trackingMode: 'light',
+          reportPolicy: 'delegated-only',
+          docsImpactPolicy: 'ask-on-change',
+          reconciliationPolicy: 'recommended',
+        },
+      })
+      const legacy = data(
+        await runs.createRun(organizationId, issueId, {
+          title: 'Legacy policy attempt',
+        })
+      ).run
+      const adopted = data(
+        await adoptTrackingPolicyVersion(organizationId, projectId, 2)
+      )
+      expect(adopted).toMatchObject({
+        policyVersion: 2,
+        trackingMode: 'light',
+        reportPolicy: 'delegated-only',
+        docsImpactPolicy: 'ask-on-change',
+        reconciliationPolicy: 'required',
+      })
+      const fresh = data(
+        await runs.createRun(organizationId, issueId, {
+          title: 'Adopted policy attempt',
+        })
+      ).run
+      expect(fresh.trackingPolicySnapshot?.version).toBe(2)
+      expect(fresh.trackingPolicySnapshot?.reconciliationPolicy).toBe(
+        'required'
+      )
+      expect(
+        data(await runs.retrieveRun(organizationId, legacy.id))
+          .trackingPolicySnapshot?.version
+      ).toBe(1)
+    })
+
+    it('freezes each Run policy while project preferences change', async () => {
+      data(
+        await updateDevelopmentPolicy(organizationId, projectId, {
+          trackingMode: 'light',
+          planPolicy: 'on-demand',
+          reportPolicy: 'delegated-only',
+          docsImpactPolicy: 'ask-on-change',
+          reconciliationPolicy: 'recommended',
+        })
+      )
+      const light = data(
+        await runs.createRun(organizationId, issueId, {
+          title: 'Light policy attempt',
+        })
+      ).run
+      data(
+        await updateDevelopmentPolicy(organizationId, projectId, {
+          trackingMode: 'strict',
+          planPolicy: 'required',
+          reportPolicy: 'all-executions',
+          verificationPolicy: 'required',
+          docsImpactPolicy: 'required',
+          reconciliationPolicy: 'required',
+        })
+      )
+      const strict = data(
+        await runs.createRun(organizationId, issueId, {
+          title: 'Strict policy attempt',
+        })
+      ).run
+      expect(
+        data(await runs.retrieveRun(organizationId, light.id))
+          .trackingPolicySnapshot
+      ).toEqual(light.trackingPolicySnapshot)
+      expect(light.trackingPolicySnapshot?.trackingMode).toBe('light')
+      expect(strict.trackingPolicySnapshot?.trackingMode).toBe('strict')
+      const lightContext = data(
+        await getCompactRunContext(organizationId, light.id)
+      )
+      expect(
+        lightContext.trackingHealth.requirements.find(
+          (item) => item.kind === 'plan'
+        )?.state
+      ).toBe('not-required')
+      const strictContext = data(
+        await getCompactRunContext(organizationId, strict.id)
+      )
+      expect(
+        strictContext.trackingHealth.requirements.find(
+          (item) => item.kind === 'plan'
+        )?.state
+      ).toBe('missing')
+    })
+
+    it('repairs tracking after terminal completion without reopening the Run', async () => {
+      data(
+        await plans.upsertPlan(organizationId, runId, {
+          bodyMarkdown:
+            'Assess the requested change locally; reconcile repository state when available.',
+        })
+      )
+      // Simulate reconciliation being unavailable: no reconciliation write
+      // occurs until after the implementation has ended.
+      const session = data(
+        await sessions.createOrResumeSession(organizationId, {
+          projectId,
+          harnessKey: 'codex',
+        })
+      ).session
+      const execution = data(
+        await executions.createExecution(organizationId, runId, {
+          role: 'implementer',
+          harnessSessionId: session.id,
+          rawModelIdentifier: 'local-pilot',
+        })
+      )
+      data(
+        await executions.updateExecution(organizationId, execution.id, {
+          status: 'running',
+        })
+      )
+      data(
+        await executions.updateExecution(organizationId, execution.id, {
+          status: 'completed',
+        })
+      )
+      data(
+        await reports.createExecutionReport(organizationId, execution.id, {
+          kind: 'implementation',
+          status: 'final',
+          outcome: 'completed',
+          bodyMarkdown: 'No source changes required.',
+          title: 'Local pilot',
+        })
+      )
+      data(
+        await executions.createCheck(organizationId, runId, {
+          name: 'Local assessment',
+          kind: 'manual-review',
+          status: 'passed',
+        })
+      )
+      data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
+      const completed = data(
+        await runs.completeRun(organizationId, runId, {
+          outcome: 'completed',
+          completionSummary: 'No repository changes; reconciliation deferred.',
+        })
+      )
+      const sessionBefore = await prisma.harnessSession.findUniqueOrThrow({
+        where: { id: session.id },
+      })
+      data(
+        await executions.createCheck(organizationId, runId, {
+          name: 'Delayed verification',
+          kind: 'manual-review',
+          status: 'passed',
+          agentExecutionId: execution.id,
+        })
+      )
+      const sessionAfter = await prisma.harnessSession.findUniqueOrThrow({
+        where: { id: session.id },
+      })
+      expect(sessionAfter.lastSeenAt).toBe(sessionBefore.lastSeenAt)
+      const before = data(await getCompactRunContext(organizationId, runId))
+      expect(before.trackingHealth.status).toBe('attention-required')
+      expect(
+        before.trackingHealth.requirements.find(
+          (item) => item.kind === 'reconciliation'
+        )?.state
+      ).toBe('missing')
+      expect(
+        before.executions.filter(
+          (item) => item.status === 'running' || item.status === 'queued'
+        )
+      ).toHaveLength(0)
+      data(
+        await reconcile(organizationId, projectId, {
+          runId,
+          executionId: execution.id,
+          sourceRef: `local-pilot:${runId}`,
+          changes: [],
+          entities: [],
+          docsStatus: 'not-needed',
+          publicContractChanged: false,
+        })
+      )
+      const after = data(await getCompactRunContext(organizationId, runId))
+      expect(after.run.status).toBe('completed')
+      expect(
+        Number(
+          (
+            await prisma.implementationRun.findUniqueOrThrow({
+              where: { id: runId },
+            })
+          ).completedAt
+        )
+      ).toBe(completed.completedAt)
+      expect(
+        after.trackingHealth.requirements.filter(
+          (item) => item.state !== 'satisfied' && item.state !== 'not-required'
+        )
+      ).toEqual([])
+      expect(after.trackingHealth.status).toBe('complete')
+      const page = await prisma.wikiPage.create({
+        data: {
+          id: generateId('wikiPage'),
+          tenantId,
+          projectId,
+          slug: 'pilot-docs',
+          title: 'Pilot documentation',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const entity = await prisma.softwareEntity.create({
+        data: {
+          id: generateId('softwareEntity'),
+          tenantId,
+          projectId,
+          key: 'pilot-feature',
+          name: 'Pilot feature',
+          kind: 'feature',
+          docPageId: page.id,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const assessment = {
+        runId,
+        executionId: execution.id,
+        changes: [],
+        publicContractChanged: false,
+        entities: [
+          {
+            entityRef: entity.id,
+            relation: 'touched' as const,
+            docs: 'pending' as const,
+            rereadPaths: [],
+          },
+        ],
+      }
+      data(
+        await reconcile(organizationId, projectId, {
+          ...assessment,
+          sourceRef: `pilot-pending:${runId}`,
+          docsStatus: 'pending',
+        })
+      )
+      expect(
+        data(await getCompactRunContext(organizationId, runId)).trackingHealth
+          .status
+      ).toBe('attention-required')
+      const updated = {
+        ...assessment,
+        entities: [{ ...assessment.entities[0], docs: 'updated' as const }],
+        docsStatus: 'updated' as const,
+        sourceRef: `pilot-updated:${runId}`,
+      }
+      expect(
+        (await reconcile(organizationId, projectId, updated)).error?.code
+      ).toBe('projects/invalid-request')
+      const revision = await prisma.wikiRevision.create({
+        data: {
+          id: generateId('wikiRevision'),
+          tenantId,
+          pageId: page.id,
+          title: 'Pilot documentation',
+          body: 'Documentation repaired after implementation ended.',
+          authorExecutionId: execution.id,
+          createdAt: BigInt(completed.completedAt!) + 1n,
+        },
+      })
+      data(await reconcile(organizationId, projectId, updated))
+      // Standalone architecture evidence uses the same exact revision checks.
+      expect(
+        (
+          await reconcile(organizationId, projectId, {
+            ...updated,
+            entities: [],
+            sourceRef: `pilot-invalid-evidence:${runId}`,
+            documentationEvidence: [
+              { wikiPageId: page.id, revisionId: 'missing-revision' },
+            ],
+          })
+        ).error?.code
+      ).toBe('projects/invalid-request')
+      data(
+        await reconcile(organizationId, projectId, {
+          ...updated,
+          entities: [],
+          sourceRef: `pilot-architecture:${runId}`,
+          documentationEvidence: [
+            { wikiPageId: page.id, revisionId: revision.id },
+          ],
+        })
+      )
+      const repaired = data(await runs.retrieveRun(organizationId, runId))
+      expect(repaired.documentationEvidence).toEqual([
+        { wikiPageId: page.id, revisionId: revision.id, entityId: entity.id },
+      ])
+      expect(repaired.completedAt).toBe(completed.completedAt)
+      const fullContext = implementationContextSchema.parse(
+        data(await getRunContext(organizationId, runId))
+      )
+      expect(fullContext.trackingHealth.status).toBe('complete')
+      expect(fullContext.verification.failedChecks).toEqual([])
+      expect(
+        compactImplementationContextSchema.parse(
+          data(await getCompactRunContext(organizationId, runId))
+        ).trackingHealth.status
+      ).toBe('complete')
+      expect(
+        data(await getCompactRunContext(organizationId, runId)).trackingHealth
+          .status
+      ).toBe('complete')
+      expect(
+        after.trackingHealth.requirements.find(
+          (item) => item.kind === 'reconciliation'
+        )?.state
+      ).toBe('satisfied')
+      expect(
+        after.executions.filter(
+          (item) => item.status === 'running' || item.status === 'queued'
+        )
+      ).toHaveLength(0)
+    })
 
     it('pins immutable plan body/title/summary/version and returns completed plans', async () => {
       const one = data(
@@ -726,13 +1066,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     })
 
-    it('completes direct execution only after phases/tasks/report/checks are terminal', async () => {
+    it('terminates truthful work while unfinished Steps and Tasks remain visible', async () => {
       data(
         await plans.upsertPlan(organizationId, runId, {
           bodyMarkdown: 'Direct plan',
         })
       )
-      const phase = data(
+      data(
         await phases.createStep(organizationId, runId, {
           key: 'build',
           title: 'Build',
@@ -786,27 +1126,27 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
-      const blocked = await runs.completeRun(organizationId, runId)
-      expect(blocked.error?.blockers).toEqual(
-        expect.arrayContaining([
-          { kind: 'steps', ids: [phase.id] },
-          { kind: 'tasks', ids: [task.runAttempt!.id] },
-        ])
-      )
-      data(
-        await phases.updateStep(organizationId, phase.id, {
-          status: 'completed',
+      const completed = data(
+        await runs.completeRun(organizationId, runId, {
+          outcome: 'partial',
+          completionSummary:
+            'Implementation attempt finished; Step and Task follow-up remains.',
         })
       )
-      data(
-        await tasks.updateTask(organizationId, task.id, {
-          runId,
-          status: 'completed',
-        })
-      )
-      expect(data(await runs.completeRun(organizationId, runId)).status).toBe(
-        'completed'
-      )
+      expect(completed.status).toBe('completed')
+      expect(completed.outcome).toBe('partial')
+      const context = data(await getCompactRunContext(organizationId, runId))
+      expect(context.lifecycle.canTerminate).toBe(false)
+      expect(
+        context.trackingHealth.requirements.find(
+          (item) => item.kind === 'steps'
+        )?.state
+      ).toBe('pending')
+      expect(
+        context.trackingHealth.requirements.find(
+          (item) => item.kind === 'tasks'
+        )?.state
+      ).toBe('pending')
       expect(
         (
           await tasks.updateTask(organizationId, task.id, {
@@ -897,9 +1237,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
-      expect(data(await runs.completeRun(organizationId, runId)).status).toBe(
-        'completed'
-      )
+      expect(
+        data(
+          await runs.completeRun(organizationId, runId, {
+            outcome: 'completed',
+            completionSummary:
+              'Delegated implementation completed and verified.',
+          })
+        ).status
+      ).toBe('completed')
       expect(
         data(await phases.retrieveBrief(organizationId, brief.id)).status
       ).toBe('completed')
@@ -963,7 +1309,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('serializes phase creation against completion without terminal-run active phases', async () => {
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const [completion, phase] = await Promise.all([
-        runs.completeRun(organizationId, runId),
+        runs.completeRun(organizationId, runId, {
+          outcome: 'partial',
+          completionSummary: 'Run completion raced with step creation.',
+        }),
         phases.createStep(organizationId, runId, {
           key: 'concurrent',
           title: 'Concurrent phase',
@@ -971,13 +1320,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           status: 'running',
         }),
       ])
-      expect((completion.data !== null) !== (phase.data !== null)).toBe(true)
-      if (completion.data)
-        expect(phase.error?.code).toBe('projects/run-immutable')
-      else
-        expect(completion.error?.blockers).toEqual([
-          { kind: 'steps', ids: [phase.data?.id] },
-        ])
+      expect(completion.data).not.toBeNull()
+      if (phase.error) expect(phase.error?.code).toBe('projects/run-immutable')
     })
   }
 )

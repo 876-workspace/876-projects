@@ -1,4 +1,7 @@
 import { externalTrackingReferenceSchema } from './types/external-work-item'
+import { runDocumentationEvidenceSchema } from './documentation-evidence'
+export { runDocumentationEvidenceSchema } from './documentation-evidence'
+export type { RunDocumentationEvidence } from './documentation-evidence'
 import type { ServiceCredential } from '@876/core/service-auth/client'
 import { z } from 'zod'
 import {
@@ -37,6 +40,7 @@ import {
 } from './ai-runtime'
 import {
   completionBlockerSchema,
+  trackingHealthResultSchema,
   type CompletionBlocker,
 } from './delivery-provenance-types'
 
@@ -3566,6 +3570,20 @@ export const resolvedAiAttributionSchema = z.object({
 })
 export type ResolvedAiAttribution = z.infer<typeof resolvedAiAttributionSchema>
 
+export const trackingPolicySnapshotSchema = z.object({
+  version: z.number().int().min(1).max(2),
+  trackingMode: z.enum(['light', 'standard', 'strict']),
+  planPolicy: z.enum(['off', 'on-demand', 'required']),
+  reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),
+  verificationPolicy: z.enum(['off', 'recommended', 'required']),
+  docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
+  reconciliationPolicy: z.enum(['off', 'recommended', 'required']),
+  developmentLinkPolicy: z.enum(['off', 'when-known', 'required-for-health']),
+})
+export type TrackingPolicySnapshot = z.infer<
+  typeof trackingPolicySnapshotSchema
+>
+
 export const implementationRunSchema = z.object({
   object: z.literal('projects.implementation-run'),
   id: z.string(),
@@ -3594,6 +3612,14 @@ export const implementationRunSchema = z.object({
   baseRevision: z.string().nullable().default(null),
   outcome: runOutcomeSchema.nullable().default(null),
   completionSummary: z.string().nullable().default(null),
+  trackingPolicySnapshot: trackingPolicySnapshotSchema.nullable().default(null),
+  reconciledAt: z.number().nullable().optional(),
+  reconciledByExecutionId: z.string().nullable().optional(),
+  reconciliationSourceRef: z.string().nullable().optional(),
+  documentationEvidence: z
+    .array(runDocumentationEvidenceSchema)
+    .max(100)
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -3662,6 +3688,10 @@ export type UpdateImplementationRunInput = {
   outcome?: z.infer<typeof runOutcomeSchema> | null
   completionSummary?: string | null
   agentExecutionId?: string | null
+}
+export type CompleteImplementationRunInput = {
+  outcome: NonNullable<UpdateImplementationRunInput['outcome']>
+  completionSummary: string
 }
 
 export const implementationStepSchema = z.object({
@@ -4337,7 +4367,6 @@ export type DevelopmentTrackingPolicy = z.infer<
 >
 type MutableDevelopmentTrackingPolicyFields = Pick<
   DevelopmentTrackingPolicy,
-  | 'policyVersion'
   | 'trackingMode'
   | 'planPolicy'
   | 'nativeTaskSync'
@@ -4655,9 +4684,18 @@ export const implementationContextSchema = z.object({
   verification: z.object({
     openChecks: z.array(z.string()),
     openCriteria: z.array(z.string()),
-    canComplete: z.boolean(),
+    failedChecks: z.array(z.string()).default([]),
+    pendingChecks: z.array(z.string()).default([]),
+    /** @deprecated Use `lifecycle.canTerminate`; retained for compatibility. */
+    canComplete: z.boolean().optional(),
+    /** @deprecated Use `trackingHealth.requirements`; retained for compatibility. */
     blockers: z.array(completionBlockerSchema).optional(),
   }),
+  lifecycle: z.object({
+    canTerminate: z.boolean(),
+    hardBlockers: z.array(completionBlockerSchema),
+  }),
+  trackingHealth: trackingHealthResultSchema,
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   markdown: z.string(),
 })

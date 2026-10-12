@@ -253,11 +253,12 @@ describe('execution report domain', () => {
   })
 
   it.each(['completed', 'canceled', 'failed'])(
-    'blocks new reports on a %s run',
+    'repairs report tracking on a %s run without reopening it',
     async (status) => {
       store.run.status = status
-      expect((await create()).error?.code).toBe('projects/run-immutable')
-      expect(store.create).not.toHaveBeenCalled()
+      expect((await create()).error).toBeNull()
+      expect(store.create).toHaveBeenCalledOnce()
+      expect(store.run.status).toBe(status)
     }
   )
 

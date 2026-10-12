@@ -66,6 +66,8 @@ model SoftwareEntityLink {
   subjectType          String @map("subject_type")
   subjectId            String @map("subject_id")
   relation             String
+  docsStatus           String? @map("docs_status")
+  docsReason           String? @map("docs_reason")
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
   createdAt            BigInt @map("created_at")

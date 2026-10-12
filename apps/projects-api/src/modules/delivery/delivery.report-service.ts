@@ -9,7 +9,6 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as repository from './delivery.report-repository.js'
 import * as delivery from './delivery.repository.js'
 import {
-  assertRunMutable,
   resolveEnabledTenant,
   resolveRun,
   type ServiceResult,
@@ -181,8 +180,6 @@ export async function createExecutionReport(
                 error: getError('projects/execution-report-source-conflict'),
               }
       }
-      const immutable = assertRunMutable(store.run)
-      if (immutable) return { data: null, error: immutable }
       let superseded: repository.ExecutionReportRow | null = null
       if (body.supersedesReportId) {
         superseded = await store.report(body.supersedesReportId)
@@ -332,8 +329,6 @@ export async function finalizeExecutionReport(
           data: null,
           error: getError('projects/execution-report-final'),
         }
-      const immutable = assertRunMutable(store.run)
-      if (immutable) return { data: null, error: immutable }
       const timestamp = toDbUnixSeconds(nowUnixSeconds())
       const final = await store.update(reportId, {
         ...body,

@@ -727,8 +727,6 @@ export async function createCheck(
   const tenantId = tenantResolution.data.id
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
   if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
     const execution = await repository.retrieveExecution(
       tenantId,
@@ -832,8 +830,6 @@ export async function updateCheck(
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
   if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
     const execution = await repository.retrieveExecution(
       tenantId,

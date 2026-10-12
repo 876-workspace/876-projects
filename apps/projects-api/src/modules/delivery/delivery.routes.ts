@@ -23,6 +23,11 @@ export function createDeliveryRouter(): Router {
     requireInternalKey,
     controller.updateDevelopmentPolicy
   )
+  router.post(
+    '/delivery/projects/:projectId/development-policy/adopt-version',
+    requireInternalKey,
+    controller.adoptTrackingPolicyVersion
+  )
 
   router.get(
     '/delivery/module-state',
