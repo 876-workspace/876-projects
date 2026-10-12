@@ -56,6 +56,9 @@ import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reco
 import {
   attributeExecutionRuntime,
   isKnownHarnessRoute,
+  listHarnesses,
+  listModels,
+  resolveExecutionDisplayAttribution,
 } from '../ai-catalog/index.js'
 
 function now() {
@@ -201,6 +204,39 @@ async function resolveScopedBrief(
   return null
 }
 
+async function decorateExecutionAttribution(
+  organizationId: string,
+  executions: SerializedAgentExecution[]
+): Promise<void> {
+  if (executions.length === 0) return
+  // Catalogue gaps must not block execution reads; unattributed fields keep
+  // their null/unknown defaults and the UI falls back to raw identifiers.
+  let models: Parameters<typeof resolveExecutionDisplayAttribution>[1] = []
+  let harnesses: Parameters<typeof resolveExecutionDisplayAttribution>[2] = []
+  try {
+    const [modelsResult, harnessesResult] = await Promise.all([
+      listModels(organizationId),
+      listHarnesses(organizationId),
+    ])
+    models = modelsResult.data ?? []
+    harnesses = harnessesResult.data ?? []
+  } catch (error) {
+    log.warn({ err: error }, 'execution_display_attribution_failed')
+  }
+  for (const execution of executions) {
+    const display = resolveExecutionDisplayAttribution(
+      execution,
+      models,
+      harnesses
+    )
+    execution.modelName = display.modelName
+    execution.harnessName = display.harnessName
+    execution.modelIconKey = display.modelIconKey
+    execution.harnessIconKey = display.harnessIconKey
+    execution.attributionResolution = display.attributionResolution
+  }
+}
+
 export async function listExecutions(
   organizationId: string,
   runId: string
@@ -212,7 +248,9 @@ export async function listExecutions(
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
   const rows = await repository.listExecutionsByRun(tenantId, run.data.id)
-  return { data: rows.map(serializeAgentExecution), error: null }
+  const executions = rows.map(serializeAgentExecution)
+  await decorateExecutionAttribution(organizationId, executions)
+  return { data: executions, error: null }
 }
 
 export async function createExecution(
@@ -419,7 +457,9 @@ export async function retrieveExecution(
       data: null,
       error: getError('projects/agent-execution-not-found'),
     }
-  return { data: serializeAgentExecution(row), error: null }
+  const execution = serializeAgentExecution(row)
+  await decorateExecutionAttribution(organizationId, [execution])
+  return { data: execution, error: null }
 }
 
 export async function updateExecution(

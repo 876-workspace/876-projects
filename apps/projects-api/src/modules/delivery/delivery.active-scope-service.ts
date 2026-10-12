@@ -10,7 +10,11 @@ import * as repository from './delivery.active-repository.js'
 import { addExecutionPresence } from './delivery.presence.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import { decorateScope } from './delivery.live-projection.js'
-import { listModels, listHarnesses } from '../ai-catalog/index.js'
+import {
+  listModels,
+  listHarnesses,
+  resolveExecutionDisplayAttribution,
+} from '../ai-catalog/index.js'
 
 type PhaseRollup = Awaited<
   ReturnType<typeof repository.listActivePhaseRollups>
@@ -210,29 +214,16 @@ export async function listActiveDeliveryScopes(
       ...item.activeExecutions,
       ...(item.orchestrator ? [item.orchestrator] : []),
     ]) {
-      const config = execution.runtimeConfiguration
-      const key = config?.model.modelKey ?? execution.modelKey
-      const raw = config?.model.rawIdentifier ?? execution.rawModelIdentifier
-      const model =
-        modelsResult.data!.find((model) => model.key === key) ??
-        modelsResult.data!.find((model) =>
-          model.aliases.some((alias) => alias === raw || alias === key)
-        )
-      const harnessKey = config?.harness.harnessKey ?? execution.harnessKey
-      const harness = harnessesResult.data!.find(
-        (harness) => harness.key === harnessKey
+      const display = resolveExecutionDisplayAttribution(
+        execution,
+        modelsResult.data!,
+        harnessesResult.data!
       )
-      execution.modelName = model?.name ?? raw ?? key ?? null
-      execution.harnessName = harness?.name ?? harnessKey ?? null
-      execution.modelIconKey = model?.iconKey ?? null
-      execution.harnessIconKey = harness?.iconKey ?? null
-      execution.attributionResolution = model
-        ? config?.model.modelKey === model.key
-          ? 'snapshot'
-          : 'catalogue'
-        : raw || key
-          ? 'raw'
-          : 'unknown'
+      execution.modelName = display.modelName
+      execution.harnessName = display.harnessName
+      execution.modelIconKey = display.modelIconKey
+      execution.harnessIconKey = display.harnessIconKey
+      execution.attributionResolution = display.attributionResolution
     }
     return item
   }

@@ -5,6 +5,11 @@ import {
   type RuntimeSelectionInput,
 } from '@876/projects/ai-execution-runtime'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
+import type {
+  AiHarness,
+  AiModel,
+  ExecutionAttributionResolution,
+} from '@876/projects/contracts'
 import { getLogger } from '../../platform/logger.js'
 import {
   findDeliveryModel,
@@ -144,5 +149,54 @@ export async function attributeExecutionRuntime(
     modelDeveloperOrgKey,
     harnessOrgKey,
     runtimeConfiguration,
+  }
+}
+
+export type ExecutionDisplayInput = {
+  modelKey: string | null
+  rawModelIdentifier: string | null
+  harnessKey: string | null
+  runtimeConfiguration?: ExecutionConfiguration | null
+}
+
+export type ExecutionDisplayAttribution = {
+  modelName: string | null
+  harnessName: string | null
+  modelIconKey: string | null
+  harnessIconKey: string | null
+  attributionResolution: ExecutionAttributionResolution
+}
+
+// Read-path display attribution over the database catalogue. Shared by Live
+// View scopes and execution reads so every surface resolves names and brand
+// keys from the same source. Unknown identities return nulls (the UI falls
+// back to raw identifiers and initials); catalogue gaps never throw.
+export function resolveExecutionDisplayAttribution(
+  execution: ExecutionDisplayInput,
+  models: readonly AiModel[],
+  harnesses: readonly AiHarness[]
+): ExecutionDisplayAttribution {
+  const config = execution.runtimeConfiguration ?? null
+  const key = config?.model.modelKey ?? execution.modelKey
+  const raw = config?.model.rawIdentifier ?? execution.rawModelIdentifier
+  const model =
+    models.find((candidate) => candidate.key === key) ??
+    models.find((candidate) =>
+      candidate.aliases.some((alias) => alias === raw || alias === key)
+    )
+  const harnessKey = config?.harness.harnessKey ?? execution.harnessKey
+  const harness = harnesses.find((candidate) => candidate.key === harnessKey)
+  return {
+    modelName: model?.name ?? raw ?? key ?? null,
+    harnessName: harness?.name ?? harnessKey ?? null,
+    modelIconKey: model?.iconKey ?? null,
+    harnessIconKey: harness?.iconKey ?? null,
+    attributionResolution: model
+      ? config?.model.modelKey === model.key
+        ? 'snapshot'
+        : 'catalogue'
+      : raw || key
+        ? 'raw'
+        : 'unknown',
   }
 }

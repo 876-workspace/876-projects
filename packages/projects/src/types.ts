@@ -40,6 +40,7 @@ import {
 } from './ai-runtime'
 import {
   completionBlockerSchema,
+  executionAttributionResolutionSchema,
   trackingHealthResultSchema,
   type CompletionBlocker,
 } from './delivery-provenance-types'
@@ -4148,6 +4149,12 @@ export const agentExecutionSchema = z.object({
   modelDeveloperOrgKey: z.string().nullable().optional(),
   harnessOrgKey: z.string().nullable().optional(),
   controllerHarnessKey: z.string().nullable().optional(),
+  modelName: z.string().nullable().default(null),
+  harnessName: z.string().nullable().default(null),
+  modelIconKey: z.string().nullable().default(null),
+  harnessIconKey: z.string().nullable().default(null),
+  attributionResolution:
+    executionAttributionResolutionSchema.default('unknown'),
   runtimeConfiguration: executionConfigurationSchema.nullable().optional(),
   status: executionStatusSchema,
   startedAt: z.number().nullable(),

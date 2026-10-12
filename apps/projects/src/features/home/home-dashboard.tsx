@@ -201,19 +201,16 @@ function AgentIdentity({
               : 'bg-fg-subtle'
         )}
       />
-      <AiMark
-        iconKey={harness.iconKey}
-        name={harness.name}
-        className="size-4"
-      />
+      <AiMark iconKey={model.iconKey} name={model.name} className="size-4" />
       <span
         className="text-fg min-w-0 truncate text-xs font-medium"
-        title={harness.name}
+        title={model.name}
       >
-        {harness.name}
+        {model.name}
       </span>
       <span className="text-fg-muted min-w-0 truncate text-[11px]">
-        {model.name} {reasoningEffort ? `· ${reasoningEffort} ` : ''}·{' '}
+        {reasoningEffort ? `${reasoningEffort} · ` : ''}
+        {harness.name} ·{' '}
         {primary ? 'Orchestrator' : attribution.role.replace(/-/g, ' ')} ·{' '}
         {stateLabel}
       </span>
@@ -380,7 +377,7 @@ function LiveWorkRow({ item, now }: { item: ActiveDeliveryWork; now: number }) {
                         : 'last active'
                   return (
                     <span key={agent.id} className="min-w-0 truncate">
-                      {attribution.harness.name} · {attribution.model.name} ·{' '}
+                      {attribution.model.name} · {attribution.harness.name} ·{' '}
                       {state}
                     </span>
                   )

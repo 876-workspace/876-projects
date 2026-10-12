@@ -242,6 +242,16 @@ export const executionPresenceSchema = z.object({
 })
 export type ExecutionPresence = z.infer<typeof executionPresenceSchema>
 
+export const executionAttributionResolutionSchema = z.enum([
+  'snapshot',
+  'catalogue',
+  'raw',
+  'unknown',
+])
+export type ExecutionAttributionResolution = z.infer<
+  typeof executionAttributionResolutionSchema
+>
+
 export const activeExecutionSummarySchema = z.object({
   id: z.string(),
   parentExecutionId: z.string().nullable().default(null),
@@ -256,9 +266,8 @@ export const activeExecutionSummarySchema = z.object({
   harnessName: z.string().nullable().default(null),
   modelIconKey: z.string().nullable().default(null),
   harnessIconKey: z.string().nullable().default(null),
-  attributionResolution: z
-    .enum(['snapshot', 'catalogue', 'raw', 'unknown'])
-    .default('unknown'),
+  attributionResolution:
+    executionAttributionResolutionSchema.default('unknown'),
   role: executionRoleSchema,
   status: executionStatusSchema,
   modelProviderKey: z.string().nullable().default(null),
