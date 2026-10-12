@@ -535,9 +535,9 @@ function LiveNow({
             description={result.error.message}
           />
         ) : null}
-        {refreshFailed && liveItems.length ? (
+        {refreshFailed ? (
           <p role="status" className="text-fg-muted mb-2 text-[11px]">
-            Could not refresh. Showing the latest available activity.
+            Could not refresh live work. Showing the latest available state.
           </p>
         ) : null}
         {!canViewDelivery ? (
@@ -825,6 +825,8 @@ export function HomeDashboard({
   const [now, setNow] = useState(initialNow)
   const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
   const live = liveHomeWork(active, now)
+  // Idle polling stays relaxed; focus, visibility, and online events still
+  // trigger an immediate refresh.
   const interval = live.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   useEffect(() => {
@@ -890,22 +892,10 @@ export function HomeDashboard({
   const workingRuns = new Set(
     live.flatMap((item) => (item.run ? [item.run.id] : []))
   ).size
-  const runningAgents = new Set(
-    live.flatMap((item) => [
-      ...(item.orchestrator?.presence?.state === 'live'
-        ? [item.orchestrator.id]
-        : []),
-      ...item.activeExecutions
-        .filter(
-          (execution) =>
-            execution.status === 'running' &&
-            execution.presence?.state === 'live' &&
-            execution.presence.expiresAt !== null &&
-            execution.presence.expiresAt >= now
-        )
-        .map((execution) => execution.id),
-    ])
-  ).size
+  const runningAgents = live.reduce(
+    (count, item) => count + activeAgentCount(item, now),
+    0
+  )
   const visibleScopes = homeLiveScopes(liveDelivery.scopes)
   const effectiveSummary = {
     ...summary,

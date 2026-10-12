@@ -254,6 +254,52 @@ describe('Home live delivery', () => {
     expect(deliveryClient.active).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a refresh warning visible after the last observed live item expires', async () => {
+    const livePresence = {
+      state: 'live' as const,
+      lastActivityAt: 990,
+      ageSeconds: 10,
+      expiresAt: 1006,
+    }
+    const attempt = {
+      id: 'run-1',
+      number: 1,
+      title: 'Current attempt',
+      status: 'implementing' as const,
+      strategy: 'direct' as const,
+      startedAt: 900,
+      harnessSessionId: null,
+      executionPattern: 'direct' as const,
+      baseRevision: null,
+      outcome: null,
+      completionSummary: null,
+      completedAt: null,
+    }
+    vi.mocked(deliveryClient.active).mockResolvedValue({
+      data: null,
+      error: { code: 'projects/unavailable', message: 'Try again later.' },
+    })
+    renderHome([work(livePresence, attempt)])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+
+    expect(deliveryClient.active).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+
+    expect(
+      screen.queryByText('Started issue without live execution')
+    ).toBeNull()
+    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain(
+      'Could not refresh live work.'
+    )
+  })
+
   it('hides queued-only work without live presence', () => {
     const offline = {
       state: 'offline' as const,
