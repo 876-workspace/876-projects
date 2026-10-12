@@ -20,3 +20,29 @@ export type {
   SyncOptions,
   SyncSummary,
 } from './sync.js'
+export {
+  buildChildEnv,
+  defaultSpawn,
+  launchAgent,
+  runLaunchPreflight,
+} from './launch.js'
+export type {
+  LaunchOutcome,
+  LaunchRequest,
+  PreflightResult,
+  PreflightStep,
+  SpawnFn,
+  SpawnResult,
+  TrackedLaunch,
+} from './launch.js'
+export {
+  createLaunchProjectsClient,
+  resolveLaunchProjectsConfig,
+} from './projects.js'
+export type {
+  LaunchExecutionInput,
+  LaunchExecutionUpdate,
+  LaunchProjectsClient,
+  LaunchProjectsConfig,
+  LaunchTokenInput,
+} from './projects.js'

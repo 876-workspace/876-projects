@@ -2,6 +2,11 @@ import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
+import { launchAgent, type LaunchRequest } from './launch.js'
+import {
+  createLaunchProjectsClient,
+  resolveLaunchProjectsConfig,
+} from './projects.js'
 import {
   syncAllHarnesses,
   syncHarness,
@@ -236,7 +241,156 @@ function usage(out: CliOutput): number {
   out.log(
     'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
   )
+  out.log(
+    '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
+  )
   return 2
+}
+
+function agentUsage(out: CliOutput): number {
+  out.log(
+    'Usage: 876 agent run <harness> --run <id> --parent-execution <id> [options] -- <command> [args...]'
+  )
+  out.log('  <harness>: claude|codex|opencode|cline|gemini')
+  out.log('  --issue <id> --brief <id> --role <role> (default implementer)')
+  out.log('  --capability <cap> (repeatable) --ttl <sec> (default 7200)')
+  out.log(
+    '  --ensure (reconcile MCP when missing) --degraded (launch untracked)'
+  )
+  out.log('  --dry-run (preflight only) --json --timeout <ms> --cwd <dir>')
+  out.log('  --env K=V (repeatable; reserved PROJECTS_* keys rejected)')
+  return 2
+}
+
+function flagValue(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag)
+  return index >= 0 ? args[index + 1] : undefined
+}
+
+function flagValues(args: string[], flag: string): string[] {
+  const values: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === flag && args[i + 1] !== undefined)
+      values.push(args[i + 1] as string)
+  }
+  return values
+}
+
+async function commandAgentRun(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const separator = args.indexOf('--')
+  const flags = separator >= 0 ? args.slice(0, separator) : args
+  const command = separator >= 0 ? args.slice(separator + 1) : []
+  const [harnessRaw] = flags
+  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini']
+  if (!harnessRaw || !valid.includes(harnessRaw)) return agentUsage(out)
+  const json = flags.includes('--json')
+  const degraded = flags.includes('--degraded')
+  const dryRun = flags.includes('--dry-run')
+  const runId = flagValue(flags, '--run')
+  const parentExecutionId = flagValue(flags, '--parent-execution')
+  if (!degraded && (!runId || !parentExecutionId)) {
+    out.log('agent run requires --run and --parent-execution (or --degraded)')
+    return 2
+  }
+  if (command.length === 0 && !dryRun) {
+    out.log('agent run requires a command after --')
+    return 2
+  }
+  const timeoutRaw = flagValue(flags, '--timeout')
+  const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
+  if (timeoutRaw && (!timeoutMs || timeoutMs <= 0)) {
+    out.log('--timeout must be a positive number of milliseconds')
+    return 2
+  }
+  const ttlRaw = flagValue(flags, '--ttl')
+  const ttlSeconds = ttlRaw ? Number(ttlRaw) : undefined
+  if (ttlRaw && (!ttlSeconds || ttlSeconds < 60 || ttlSeconds > 86400)) {
+    out.log('--ttl must be between 60 and 86400 seconds')
+    return 2
+  }
+  const extraEnv: Record<string, string> = {}
+  for (const entry of flagValues(flags, '--env')) {
+    const equals = entry.indexOf('=')
+    if (equals <= 0) {
+      out.log(`--env must look like KEY=value (got ${entry})`)
+      return 2
+    }
+    extraEnv[entry.slice(0, equals)] = entry.slice(equals + 1)
+  }
+
+  let projects: ReturnType<typeof createLaunchProjectsClient> | undefined
+  if (!degraded) {
+    const resolved = resolveLaunchProjectsConfig()
+    if (resolved.data === null) {
+      out.log(`tracked launch unavailable: ${resolved.error}`)
+      return 1
+    }
+    projects = createLaunchProjectsClient(resolved.data)
+  }
+
+  const request: LaunchRequest = {
+    harnessId: harnessRaw as HarnessId,
+    command,
+    cwd: flagValue(flags, '--cwd'),
+    timeoutMs,
+    extraEnv,
+    ensure: flags.includes('--ensure'),
+    dryRun,
+    tracked:
+      degraded || !runId || !parentExecutionId
+        ? null
+        : {
+            runId,
+            parentExecutionId,
+            issueId: flagValue(flags, '--issue'),
+            briefId: flagValue(flags, '--brief'),
+            role: flagValue(flags, '--role'),
+            capabilities: flagValues(flags, '--capability'),
+            ttlSeconds,
+          },
+  }
+  if (request.tracked && request.tracked.capabilities?.length === 0)
+    delete request.tracked.capabilities
+
+  const outcome = await launchAgent(env, request, { projects })
+  if (json) {
+    out.log(
+      JSON.stringify(
+        {
+          ok: outcome.ok,
+          executionId: outcome.executionId,
+          degraded: outcome.degraded,
+          dryRun: outcome.dryRun,
+          exitCode: outcome.exitCode,
+          signal: outcome.signal,
+          timedOut: outcome.timedOut,
+          durationMs: outcome.durationMs,
+          preflight: outcome.preflight.steps,
+          warnings: outcome.warnings,
+          error: outcome.error,
+        },
+        null,
+        2
+      )
+    )
+  } else {
+    for (const step of outcome.preflight.steps)
+      out.log(
+        `${step.ok ? '✓' : '✕'} ${step.name}${step.detail ? ` — ${step.detail}` : ''}`
+      )
+    if (outcome.executionId) out.log(`execution: ${outcome.executionId}`)
+    for (const warning of outcome.warnings) out.log(`warning: ${warning}`)
+    if (outcome.error) out.log(`error: ${outcome.error}`)
+    else if (!outcome.dryRun)
+      out.log(`exit code: ${outcome.exitCode ?? 'unknown'}`)
+  }
+  if (outcome.dryRun) return outcome.ok ? 0 : 1
+  if (outcome.exitCode !== null) return outcome.exitCode
+  return outcome.ok ? 0 : 1
 }
 
 export async function runCli(
@@ -245,6 +399,8 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  if (group === 'agent' && command === 'run')
+    return commandAgentRun(env, out, rest)
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')
   switch (command) {
@@ -271,7 +427,7 @@ if (isMain) {
       process.exitCode = code
     },
     (error) => {
-      console.error('876 mcp failed:', error)
+      console.error('876 failed:', error)
       process.exitCode = 1
     }
   )

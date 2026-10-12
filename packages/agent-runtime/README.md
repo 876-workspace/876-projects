@@ -18,8 +18,27 @@ All commands accept `--json` for agent consumption. `discover`/`status`/
 `doctor` are read-only. `sync`/`ensure` merge the canonical registration
 into each harness's native config, back up before the first write, refuse
 unparseable configs, and support `--dry-run` and `--force` (rewrite
-mismatched entries). `876 agent run` (delegation launcher) arrives in a
-later milestone.
+mismatched entries).
+
+## Delegated launch
+
+```bash
+876 agent run codex --run <runId> --parent-execution <execId> \
+  --issue <issueId> --ensure -- node -e "console.log('hi')"
+```
+
+`agent run` executes the delegation preflight (installed + Projects MCP,
+optionally `--ensure` to reconcile), creates the child execution, issues
+a short-lived scoped delegation token, launches the command with only
+child-scoped credentials in its environment (orchestrator secrets are
+stripped, stale tokens never inherited), observes termination, then
+reconciles the execution to completed/failed and revokes the token.
+`--degraded` launches explicitly untracked; `--dry-run` runs the
+preflight only. The launcher exits with the child's exit code.
+
+Tracked launches need the same environment as the Projects MCP:
+`PROJECTS_API_URL`, `PROJECTS_ORGANIZATION_ID`, `API_876_SECRET_KEY`
+(or `PROJECTS_INTERNAL_KEY`), and `API_URL` for service-token exchange.
 
 ## Library
 
