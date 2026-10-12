@@ -2014,9 +2014,15 @@ export async function handleDevelopmentSessionStart(
   const projectRef = sessionInput.projectId ?? workIntent?.projectId
   let projectId: string | undefined
   if (projectRef) {
-    const project = await client.projects.retrieve(
+    const resolved = await resolveProjectId(
+      client,
       config.organizationId,
       projectRef
+    )
+    if (resolved.error) return toolError(resolved.error)
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      resolved.id
     )
     if (project.error) return toolError(project.error)
     projectId = project.data.id
