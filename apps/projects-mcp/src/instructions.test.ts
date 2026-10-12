@@ -23,6 +23,25 @@ describe('generated Projects guidance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Tracking never gates authorized implementation'
     )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('or rich artifacts')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'silence never implies completion or failure'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('ten related candidates')
+  })
+
+  it('protects the two-path tracking preflight invariant', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'connected tracking or deferred reconciliation'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'one bounded availability/discovery check'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('one focused lookup')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'not that the preflight may be silently skipped'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('.876/pending-tracking/')
   })
 
   it('matches the single protocol source and stays inside the token budgets', () => {

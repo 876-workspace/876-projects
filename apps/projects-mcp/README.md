@@ -6,15 +6,17 @@ For AI agent protocols, reading/writing guidelines, and system prompt snippets, 
 
 ## Scripts
 
-| Script      | Command                                     | Purpose                                                           |
-| ----------- | ------------------------------------------- | ----------------------------------------------------------------- |
-| `build`     | `pnpm --filter @876/projects-mcp build`     | Compile TypeScript bundle to `dist/index.js` via `tsup`.          |
-| `test`      | `pnpm --filter @876/projects-mcp test`      | Run unit and handler tests via Vitest.                            |
-| `typecheck` | `pnpm --filter @876/projects-mcp typecheck` | Run type checking via `tsc --noEmit`.                             |
-| `lint`      | `pnpm --filter @876/projects-mcp lint`      | Run ESLint on `src/`.                                             |
-| `dev`       | `pnpm --filter @876/projects-mcp dev`       | Run server with `tsx` under the `react-server` condition.         |
-| `start`     | `pnpm --filter @876/projects-mcp start`     | Run compiled bundle with Node under the `react-server` condition. |
-| `mcp`       | `pnpm --filter @876/projects-mcp mcp`       | Rebuild, then serve the compiled bundle: the MCP client entry.    |
+| Script           | Command                                                             | Purpose                                                                                        |
+| ---------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `build`          | `pnpm --filter @876/projects-mcp build`                             | Compile TypeScript bundle to `dist/index.js` via `tsup`.                                       |
+| `test`           | `pnpm --filter @876/projects-mcp test`                              | Run unit and handler tests via Vitest.                                                         |
+| `typecheck`      | `pnpm --filter @876/projects-mcp typecheck`                         | Run type checking via `tsc --noEmit`.                                                          |
+| `lint`           | `pnpm --filter @876/projects-mcp lint`                              | Run ESLint on `src/`.                                                                          |
+| `dev`            | `pnpm --filter @876/projects-mcp dev`                               | Run server with `tsx` under the `react-server` condition.                                      |
+| `start`          | `pnpm --filter @876/projects-mcp start`                             | Run compiled bundle with Node under the `react-server` condition.                              |
+| `mcp`            | `pnpm --filter @876/projects-mcp mcp`                               | Rebuild, then serve the compiled bundle: the MCP client entry.                                 |
+| `doctor`         | `pnpm --filter @876/projects-mcp doctor`                            | Non-secret diagnostics: config presence plus remote reachability.                              |
+| `tracking:defer` | `pnpm --filter @876/projects-mcp tracking:defer -- --summary "..."` | Write a gitignored `.876/pending-tracking/` note when Projects is unreachable. No network use. |
 
 ## Environment
 
@@ -232,6 +234,26 @@ the package `.env`.
   }
 }
 ```
+
+### Muse Code (repository `.mcp.json`)
+
+Muse Code reads the repository `.mcp.json` when the process starts, so start
+a new Muse process after changing MCP configuration. The workspace must be
+trusted (`muse exec --trust-workspace ...` for headless runs, or accept the
+interactive trust prompt). No `.mcp.json` change is needed: the existing
+`876-projects` stdio entry already suits Muse. Credentials stay in
+`apps/projects-mcp/.env` (loaded via `--env-file-if-exists=.env`); Muse does
+not forward every parent-shell variable to the stdio child, so do not rely
+on ambient exports. For persistent credentials across worktrees and fan-out,
+prefer a user-level `~/.config/muse/settings.json` `876-projects` server
+entry with an `env` map: Muse merges user and project server definitions, so
+machine credentials survive fresh worktrees that lack the untracked package
+`.env`, while the repository keeps owning the portable command. Use `/mcp`
+to confirm `876-projects` is `connected`; the model-facing tools appear
+under the `mcp__876_projects__` prefix. Do not mark the server `required`: a
+Projects outage must degrade tracking, never disable the harness. When the
+server is unreachable, agents continue immediately and leave
+`.876/pending-tracking/` reconciliation metadata.
 
 ### Codex (`.codex/config.toml`)
 
