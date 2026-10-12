@@ -13,3 +13,10 @@ export type {
 } from './harness.js'
 export { discoverHarnesses } from './harnesses/index.js'
 export { HARNESS_ADAPTERS } from './harnesses/adapters.js'
+export { registryPath, syncAllHarnesses, syncHarness } from './sync.js'
+export type {
+  HarnessSyncResult,
+  SyncAction,
+  SyncOptions,
+  SyncSummary,
+} from './sync.js'

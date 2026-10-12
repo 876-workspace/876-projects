@@ -1,7 +1,13 @@
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
-import type { HarnessDetection, HarnessMcpState } from './harness.js'
+import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
+import {
+  syncAllHarnesses,
+  syncHarness,
+  type HarnessSyncResult,
+  type SyncAction,
+} from './sync.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -156,8 +162,80 @@ async function commandDoctor(
   return 0
 }
 
+function syncLabel(action: SyncAction): string {
+  switch (action) {
+    case 'configured':
+      return 'configured'
+    case 'already-configured':
+      return 'already configured'
+    case 'skipped-not-installed':
+      return 'skipped (not installed)'
+    case 'misconfigured':
+      return 'misconfigured (rerun with --force)'
+    case 'failed':
+      return 'failed'
+    case 'dry-run':
+      return 'would configure (dry-run)'
+  }
+}
+
+async function commandSync(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const json = args.includes('--json')
+  const options = {
+    dryRun: args.includes('--dry-run'),
+    force: args.includes('--force'),
+  }
+  const summary = await syncAllHarnesses(env, options)
+  if (json) {
+    out.log(JSON.stringify(summary, null, 2))
+  } else {
+    for (const result of summary.harnesses) {
+      const detail = result.detail ? ` — ${result.detail}` : ''
+      out.log(`${result.displayName}: ${syncLabel(result.action)}${detail}`)
+    }
+  }
+  const failed = summary.harnesses.some(
+    (result: HarnessSyncResult) =>
+      result.action === 'failed' || result.action === 'misconfigured'
+  )
+  return failed ? 1 : 0
+}
+
+async function commandEnsure(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const [target, ...flags] = args
+  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini']
+  if (!target || !valid.includes(target)) {
+    out.log(
+      `Usage: 876 mcp ensure <${valid.join('|')}> [--dry-run] [--force] [--json]`
+    )
+    return 2
+  }
+  const json = flags.includes('--json')
+  const result = await syncHarness(env, target as HarnessId, {
+    dryRun: flags.includes('--dry-run'),
+    force: flags.includes('--force'),
+  })
+  if (json) {
+    out.log(JSON.stringify(result, null, 2))
+  } else {
+    const detail = result.detail ? ` — ${result.detail}` : ''
+    out.log(`${result.displayName}: ${syncLabel(result.action)}${detail}`)
+  }
+  return result.action === 'failed' || result.action === 'misconfigured' ? 1 : 0
+}
+
 function usage(out: CliOutput): number {
-  out.log('Usage: 876 mcp <discover|status|doctor> [--json]')
+  out.log(
+    'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
+  )
   return 2
 }
 
@@ -176,6 +254,10 @@ export async function runCli(
       return commandStatus(env, out, json)
     case 'doctor':
       return commandDoctor(env, out, json)
+    case 'sync':
+      return commandSync(env, out, rest)
+    case 'ensure':
+      return commandEnsure(env, out, rest)
     default:
       return usage(out)
   }

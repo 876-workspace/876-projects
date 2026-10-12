@@ -9,9 +9,7 @@ import {
   readTextFile,
 } from './shared.js'
 
-async function jsonStatus(
-  configPaths: string[]
-): Promise<{
+async function jsonStatus(configPaths: string[]): Promise<{
   state: 'registered' | 'missing' | 'unreadable'
   detail?: string
 }> {
@@ -49,11 +47,30 @@ async function textStatus(
   return { state: 'missing' }
 }
 
+export function claudeConfigPaths(env: HostEnvironment): string[] {
+  return [join(env.homeDir, '.claude.json')]
+}
+
+export function codexConfigPaths(env: HostEnvironment): string[] {
+  return [join(env.homeDir, '.codex', 'config.toml')]
+}
+
+export function opencodeConfigPaths(env: HostEnvironment): string[] {
+  return [
+    join(env.homeDir, '.config', 'opencode', 'opencode.json'),
+    join(env.homeDir, '.config', 'opencode', 'opencode.jsonc'),
+  ]
+}
+
+export function geminiConfigPaths(env: HostEnvironment): string[] {
+  return [join(env.homeDir, '.gemini', 'settings.json')]
+}
+
 export const claudeAdapter: HarnessAdapter = {
   id: 'claude',
   displayName: 'Claude Code',
   async detect(env: HostEnvironment): Promise<HarnessDetection> {
-    const configPaths = [join(env.homeDir, '.claude.json')]
+    const configPaths = claudeConfigPaths(env)
     const evidence: string[] = []
     const binary = await findBinary(env, ['claude'])
     if (binary) evidence.push(binary)
@@ -80,7 +97,7 @@ export const codexAdapter: HarnessAdapter = {
   id: 'codex',
   displayName: 'Codex',
   async detect(env: HostEnvironment): Promise<HarnessDetection> {
-    const configPaths = [join(env.homeDir, '.codex', 'config.toml')]
+    const configPaths = codexConfigPaths(env)
     const evidence: string[] = []
     const binary = await findBinary(env, ['codex'])
     if (binary) evidence.push(binary)
@@ -107,10 +124,7 @@ export const opencodeAdapter: HarnessAdapter = {
   id: 'opencode',
   displayName: 'OpenCode',
   async detect(env: HostEnvironment): Promise<HarnessDetection> {
-    const configPaths = [
-      join(env.homeDir, '.config', 'opencode', 'opencode.json'),
-      join(env.homeDir, '.config', 'opencode', 'opencode.jsonc'),
-    ]
+    const configPaths = opencodeConfigPaths(env)
     const evidence: string[] = []
     const binary = await findBinary(env, ['opencode'])
     if (binary) evidence.push(binary)
@@ -133,7 +147,7 @@ export const opencodeAdapter: HarnessAdapter = {
   },
 }
 
-function clineConfigPaths(env: HostEnvironment): string[] {
+export function clineConfigPaths(env: HostEnvironment): string[] {
   if (env.platform === 'darwin')
     return [
       join(
@@ -207,7 +221,7 @@ export const geminiAdapter: HarnessAdapter = {
   id: 'gemini',
   displayName: 'Gemini CLI',
   async detect(env: HostEnvironment): Promise<HarnessDetection> {
-    const configPaths = [join(env.homeDir, '.gemini', 'settings.json')]
+    const configPaths = geminiConfigPaths(env)
     const evidence: string[] = []
     const binary = await findBinary(env, ['gemini'])
     if (binary) evidence.push(binary)

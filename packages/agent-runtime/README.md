@@ -10,11 +10,16 @@ directly; they invoke this trusted layer instead.
 876 mcp discover   # installed harnesses + Projects MCP registration table
 876 mcp status     # compact per-harness registration state
 876 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
+876 mcp sync       # reconcile installed harnesses with the canonical server
+876 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini)
 ```
 
-All three accept `--json` for agent consumption. `discover`/`status`/`doctor`
-are read-only; `876 mcp sync` (reconciliation) and `876 agent run`
-(delegation launcher) arrive in later milestones.
+All commands accept `--json` for agent consumption. `discover`/`status`/
+`doctor` are read-only. `sync`/`ensure` merge the canonical registration
+into each harness's native config, back up before the first write, refuse
+unparseable configs, and support `--dry-run` and `--force` (rewrite
+mismatched entries). `876 agent run` (delegation launcher) arrives in a
+later milestone.
 
 ## Library
 
