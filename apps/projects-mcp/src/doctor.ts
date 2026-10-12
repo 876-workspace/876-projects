@@ -3,10 +3,27 @@ import { execFile } from 'node:child_process'
 import { create876ProjectsOperatorClient } from '@876/projects/operator'
 import { createServiceCredential } from '@876/core/service-auth/client'
 
-import { ConfigError, validateConfig } from './config.js'
+import { ConfigError, hasWriteScope, validateConfig } from './config.js'
 
 export type DoctorStatus =
-  'ok' | 'configured' | 'missing' | 'failed' | 'skipped'
+  | 'ok'
+  | 'configured'
+  | 'missing'
+  | 'failed'
+  | 'skipped'
+  | 'tracking-ready'
+  | 'connected-worker'
+  | 'connected-read-only'
+
+/**
+ * What this MCP configuration can actually do. A reachable tenant is not
+ * enough for implementation tracking: establishing Project/Issue/Run/
+ * Execution lineage needs write scope plus a profile that exposes the intake
+ * tools (full or orchestrator). Worker profiles can only continue delegated
+ * briefs; reader profiles and missing write scope are read-only.
+ */
+export type DoctorCapability =
+  'tracking-ready' | 'connected-worker' | 'connected-read-only'
 
 export type DoctorCheck = {
   name: string
@@ -157,7 +174,34 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       checks.push({ name: 'token exchange', status: 'ok' })
       checks.push({ name: 'Projects API', status: 'ok' })
       checks.push({ name: 'tenant', status: 'ok' })
-      return { checks, ready: true, summary: 'ready' }
+
+      const profile = config.profile ?? 'full'
+      const writeScope = hasWriteScope(config)
+      checks.push({
+        name: 'write scope',
+        status: writeScope ? 'ok' : 'failed',
+        ...(!writeScope ? { detail: 'projects:write' } : {}),
+      })
+      const capability: DoctorCapability =
+        !writeScope || profile === 'reader'
+          ? 'connected-read-only'
+          : profile === 'worker'
+            ? 'connected-worker'
+            : 'tracking-ready'
+      checks.push({ name: 'capability', status: capability })
+      if (capability === 'tracking-ready')
+        return { checks, ready: true, summary: 'ready (tracking-ready)' }
+      const reason =
+        capability === 'connected-worker'
+          ? 'worker profile cannot create Issues/Runs; root implementation needs full or orchestrator'
+          : profile === 'reader'
+            ? 'reader profile exposes read-only tools'
+            : 'projects:write scope is missing'
+      return {
+        checks,
+        ready: false,
+        summary: `connected (${capability}): ${reason}`,
+      }
     }
     if (remote.authFailed) {
       checks.push({

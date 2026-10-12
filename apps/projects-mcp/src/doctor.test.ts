@@ -16,8 +16,52 @@ describe('runDoctor', () => {
     })
 
     expect(result.ready).toBe(true)
-    expect(result.summary).toBe('ready')
+    expect(result.summary).toBe('ready (tracking-ready)')
     expect(result.checks.map((check) => check.name)).toContain('tenant')
+    expect(
+      result.checks.find((check) => check.name === 'capability')?.status
+    ).toBe('tracking-ready')
+  })
+
+  it('reports connected-read-only for a reader profile', async () => {
+    const result = await runDoctor({
+      env: { ...configuredEnv, PROJECTS_MCP_PROFILE: 'reader' },
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+    })
+
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('connected-read-only')
+    expect(
+      result.checks.find((check) => check.name === 'capability')?.status
+    ).toBe('connected-read-only')
+  })
+
+  it('reports connected-read-only when write scope is missing', async () => {
+    const result = await runDoctor({
+      env: { ...configuredEnv, PROJECTS_SCOPES: 'projects:read' },
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+    })
+
+    expect(result.ready).toBe(false)
+    expect(
+      result.checks.find((check) => check.name === 'capability')?.status
+    ).toBe('connected-read-only')
+    expect(
+      result.checks.find((check) => check.name === 'write scope')?.status
+    ).toBe('failed')
+  })
+
+  it('reports connected-worker for a worker profile with write scope', async () => {
+    const result = await runDoctor({
+      env: { ...configuredEnv, PROJECTS_MCP_PROFILE: 'worker' },
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+    })
+
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('connected-worker')
   })
 
   it('reports missing credentials without printing values', async () => {
