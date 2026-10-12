@@ -1,13 +1,13 @@
 # Install the 876 Projects guide
 
-Add a read-first pointer to the full [876 Projects guide](https://github.com/876-workspace/876/blob/main/docs/projects/agent-rules/876-projects-mcp.md)
+Add a read-first pointer to the full [876 Projects guide](https://github.com/876-workspace/876/blob/main/.agents/rules/876-projects-mcp.md)
 in each harness's native instructions. In this repository the path is
-`docs/projects/agent-rules/876-projects-mcp.md`.
+`.agents/rules/876-projects-mcp.md`.
 
 Use `AGENTS.md` for harnesses that consume it, `CLAUDE.md` for Claude Code,
 `.cursor/rules/` for Cursor, and `.github/copilot-instructions.md` for Copilot.
 Use the native equivalent for Muse, OpenCode and other harnesses. Where the
-harness cannot fetch a guide, install the current generated portable guide and
+harness cannot fetch a guide, install the current canonical full rule and
 refresh it when the source changes. Do not maintain a separate paraphrased policy.
 
 The pointer must say: read the guide before every task and when joining delegated

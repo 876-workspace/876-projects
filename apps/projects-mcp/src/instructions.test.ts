@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
 
 const root = resolve(import.meta.dirname, '../../..')
 const source = readFileSync(
-  resolve(root, 'docs/projects/agent-protocol.md'),
+  resolve(root, '.agents/rules/876-projects-mcp.md'),
   'utf8'
 ).trimEnd()
 
@@ -78,12 +78,15 @@ describe('generated Projects guidance', () => {
   it('matches the single protocol source and stays inside the token budgets', () => {
     const [runtime, guide] = source.split('\n<!-- detailed-guide -->\n')
     const portable = readFileSync(
-      resolve(root, 'docs/projects/agent-rules/876-projects-mcp.md'),
+      resolve(root, '.claude/rules/876-projects-mcp.md'),
       'utf8'
     )
     expect(guide.trim()).not.toBe('')
     expect(PROJECTS_SERVER_INSTRUCTIONS.trim()).toBe(runtime.trim())
-    expect(portable).toContain(source)
+    expect(portable.trimEnd()).toBe(source)
+    expect(
+      realpathSync(resolve(root, '.claude/rules/876-projects-mcp.md'))
+    ).toBe(realpathSync(resolve(root, '.agents/rules/876-projects-mcp.md')))
     expect(runtime.trim().split(/\s+/).length).toBeLessThanOrEqual(450)
     expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(3500)
   })
