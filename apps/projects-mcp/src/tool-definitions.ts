@@ -1145,7 +1145,7 @@ export function registerProjectTools(
     'implementation_runs_complete',
     {
       description:
-        'Complete an implementation run. Fails while required verification checks are pending or failed, or acceptance criteria are unverified. Requires the projects:write scope.',
+        'Complete an implementation run when the implementation attempt is truthfully finished. Only active executions and invalid transitions reject completion; missing plans, reports, verification, documentation, or reconciliation are returned as tracking health findings, never as blockers. Requires the projects:write scope.',
       inputSchema: implementationRunsCompleteSchema,
       outputSchema: implementationRunOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
