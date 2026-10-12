@@ -19,6 +19,7 @@ function serializePolicy(row: {
   id: string
   tenantId: string
   projectId: string
+  policyVersion?: number | null
   trackingMode: string
   planPolicy: string
   nativeTaskSync: boolean
@@ -26,6 +27,8 @@ function serializePolicy(row: {
   reportPolicy: string
   verificationPolicy: string
   docsImpactPolicy: string
+  reconciliationPolicy?: string | null
+  developmentLinkPolicy?: string | null
   childResultVisibility: string
   repositoryBootstrapPolicy: string
   transcriptCapture: string
@@ -42,6 +45,10 @@ function serializePolicy(row: {
   return developmentTrackingPolicySchema.parse({
     ...row,
     object: 'projects.development-tracking-policy',
+    // Legacy rows pre-date v2 columns; defaults preserve v1 semantics.
+    policyVersion: row.policyVersion ?? 1,
+    reconciliationPolicy: row.reconciliationPolicy ?? 'recommended',
+    developmentLinkPolicy: row.developmentLinkPolicy ?? 'when-known',
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
