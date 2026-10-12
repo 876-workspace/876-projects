@@ -19,6 +19,10 @@
       "types": "./src/issue-state.ts",
       "default": "./src/issue-state.ts"
     },
+    "./work-item-icons": {
+      "types": "./src/work-item-icons.ts",
+      "default": "./src/work-item-icons.ts"
+    },
     "./richdoc": {
       "types": "./src/richdoc/index.ts",
       "default": "./src/richdoc/index.ts"

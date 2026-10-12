@@ -113,6 +113,21 @@ export const ISSUE_ORDERS = [
 export const issueOrderSchema = z.enum(ISSUE_ORDERS)
 export type IssueOrder = z.infer<typeof issueOrderSchema>
 
+export const WORK_KINDS = [
+  'cleanup',
+  'refactor',
+  'documentation',
+  'testing',
+  'performance',
+  'security',
+  'infrastructure',
+  'migration',
+  'design',
+  'investigation',
+] as const
+export const workKindSchema = z.enum(WORK_KINDS)
+export type WorkKind = z.infer<typeof workKindSchema>
+
 export const PROJECT_STATUSES = [
   'planned',
   'active',
@@ -519,6 +534,7 @@ export const issueSchema = z.object({
   description: z.string().nullable(),
   status: workflowStateKeySchema,
   typeKey: z.string(),
+  workKind: workKindSchema.nullable().optional(),
   type: workItemTypeSchema.nullable(),
   state: workflowStateSchema.nullable(),
   milestone: milestoneSchema.nullable(),
@@ -1116,6 +1132,7 @@ export interface ListIssuesQuery {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   milestoneId?: string
+  workKind?: WorkKind | WorkKind[]
   status?: WorkflowStateKey | WorkflowStateKey[]
   priority?: IssuePriority | IssuePriority[] | string | string[]
   assignee?: string
@@ -1137,6 +1154,7 @@ export interface CreateIssueInput {
   description?: string | null
   status?: WorkflowStateKey
   typeKey?: string
+  workKind?: WorkKind | null
   milestoneId?: string | null
   taskListId?: string | null
   cycleId?: string | null
@@ -1161,6 +1179,7 @@ export interface UpdateIssueInput {
   description?: string | null
   status?: WorkflowStateKey
   typeKey?: string
+  workKind?: WorkKind | null
   milestoneId?: string | null
   taskListId?: string | null
   cycleId?: string | null
