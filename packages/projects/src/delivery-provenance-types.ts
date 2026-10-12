@@ -149,6 +149,7 @@ export const DELIVERY_EVENT_SUBJECT_TYPES = [
   'verification',
   'development-link',
   'task',
+  'delegation-token',
 ] as const
 export const deliveryEventSubjectTypeSchema = z.enum(
   DELIVERY_EVENT_SUBJECT_TYPES
@@ -191,6 +192,9 @@ export const DELIVERY_EVENT_TYPES = [
   'task.status-changed',
   'tasks.synced',
   'archive.accessed',
+  'delegation-token.issued',
+  'delegation-token.rotated',
+  'delegation-token.revoked',
 ] as const
 export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
 export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>

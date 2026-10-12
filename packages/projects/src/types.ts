@@ -4171,6 +4171,7 @@ export const delegationTokenIssueSchema = z.strictObject({
   ttlSeconds: z.number().int().min(60).max(86400).optional(),
   capabilities: z.array(z.string().min(1)).max(60).optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),
+  sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
 })
 export type DelegationTokenIssueInput = z.infer<
   typeof delegationTokenIssueSchema
@@ -4220,6 +4221,7 @@ export type CreateAgentExecutionInput = {
   startedAt?: number | null
 }
 export type UpdateAgentExecutionInput = {
+  expectedUpdatedAt?: number | null
   status?: z.infer<typeof executionStatusSchema>
   harnessSessionId?: string | null
   harnessVersion?: string | null

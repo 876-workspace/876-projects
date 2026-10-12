@@ -429,6 +429,7 @@ model DelegationToken {
   capabilities         Json?   @map("capabilities")
   tokenHash            String  @map("token_hash")
   createdByExecutionId String? @map("created_by_execution_id")
+  sourceRef            String? @map("source_ref")
   expiresAt            BigInt  @map("expires_at")
   revokedAt            BigInt? @map("revoked_at")
   createdAt            BigInt  @map("created_at")
@@ -437,6 +438,7 @@ model DelegationToken {
   execution AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, tokenHash])
+  @@unique([tenantId, sourceRef])
   @@index([tenantId, executionId])
   @@map("projects_delegation_tokens")
 }
