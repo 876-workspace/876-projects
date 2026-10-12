@@ -860,6 +860,24 @@ describe('executions', () => {
     expect(resolved).toEqual({ depth: 3 })
   })
 
+  it('does not undercount migrated ancestry with default stored depths', async () => {
+    const ancestors = ['a', 'b', 'c', 'd', 'e']
+    repository.retrieveExecution.mockImplementation(async (_tenant, id) =>
+      executionRow({
+        id,
+        delegationDepth: 0,
+        parentExecutionId: ancestors[ancestors.indexOf(id) + 1] ?? null,
+      })
+    )
+    const resolved = await executionService.resolveDelegationDepth(
+      tenant.id,
+      'imprun_1',
+      'child',
+      'a'
+    )
+    expect(resolved).toEqual({ depth: 5 })
+  })
+
   it('stores delegation depth and emits execution.delegated for children', async () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.retrieveExecution.mockResolvedValue(

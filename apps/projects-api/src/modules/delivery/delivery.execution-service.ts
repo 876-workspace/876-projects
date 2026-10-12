@@ -133,8 +133,8 @@ export async function validateExecutionParent(
 /**
  * Walks the parent chain to validate ancestry (cycle-free, same run) and to
  * compute the delegation depth the child would occupy: roots sit at 0, each
- * delegated level adds one. Trusts the stored parent depth when present and
- * falls back to the walked ancestor count for pre-delegation rows.
+ * delegated level adds one. The walked ancestry is a lower bound because
+ * migrated executions may still carry the default stored depth of zero.
  */
 export async function resolveDelegationDepth(
   tenantId: string,
@@ -160,7 +160,7 @@ export async function resolveDelegationDepth(
     walked += 1
     ancestorId = ancestor.parentExecutionId
   }
-  return { depth: (parentDepth ?? walked - 1) + 1 }
+  return { depth: Math.max((parentDepth ?? 0) + 1, walked) }
 }
 
 async function resolveScopedStep(
