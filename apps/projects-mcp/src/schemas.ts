@@ -2339,7 +2339,9 @@ export const harnessSessionsCreateSchema = z
       .min(1)
       .max(200)
       .optional()
-      .describe('Project this session works in, when known.'),
+      .describe(
+        'Project ID or key. Prefer development_work_prepare.intent.projectId (prj_...) or project_get.id; required for live presence.'
+      ),
     repositoryId: z
       .string()
       .trim()
@@ -3441,6 +3443,8 @@ export const developmentSessionStartOutputSchema = z.object({
   sessionId: z.string(),
   harnessKey: z.string().nullable(),
   status: z.string(),
+  projectId: z.string().nullable(),
+  trackingWarnings: z.array(trackingWarningSchema),
 })
 export const implementationContextOutputSchema = z.object({
   context: implementationContextPayloadSchema,
