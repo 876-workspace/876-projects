@@ -224,6 +224,44 @@ describe('schemas', () => {
         issueUpdateSchema.safeParse({ issue: 'iss_1', foo: 'bar' }).success
       ).toBe(false)
     })
+
+    it('issueCreate and issueUpdate accept known work kinds and reject new ones', () => {
+      expect(
+        issueCreateSchema.safeParse({ title: 'Task', workKind: 'cleanup' })
+          .success
+      ).toBe(true)
+      expect(
+        issueCreateSchema.safeParse({
+          title: 'Task',
+          workKind: 'something-new',
+        }).success
+      ).toBe(false)
+      expect(
+        issueUpdateSchema.safeParse({ issue: 'iss_1', workKind: 'security' })
+          .success
+      ).toBe(true)
+      expect(
+        issueUpdateSchema.safeParse({ issue: 'iss_1', workKind: null }).success
+      ).toBe(true)
+      expect(
+        issueUpdateSchema.safeParse({
+          issue: 'iss_1',
+          workKind: 'something-new',
+        }).success
+      ).toBe(false)
+    })
+
+    it('issuesList accepts a single work kind or an array', () => {
+      expect(
+        issuesListSchema.safeParse({ workKind: 'migration' }).success
+      ).toBe(true)
+      expect(
+        issuesListSchema.safeParse({ workKind: ['testing', 'design'] }).success
+      ).toBe(true)
+      expect(issuesListSchema.safeParse({ workKind: 'nope' }).success).toBe(
+        false
+      )
+    })
   })
 
   describe('rich content wiki schemas', () => {

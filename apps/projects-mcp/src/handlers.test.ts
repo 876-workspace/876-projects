@@ -458,6 +458,55 @@ describe('handlers', () => {
     })
   })
 
+  it('issue_create and issue_update forward workKind', async () => {
+    const createSpy = vi.spyOn(client.issues, 'create').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const updateSpy = vi.spyOn(client.issues, 'update').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+
+    await handleIssueCreate(client, config, {
+      title: 'Cleanup task',
+      workKind: 'cleanup',
+    })
+    expect(createSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({ workKind: 'cleanup' })
+    )
+
+    await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      workKind: 'refactor',
+    })
+    expect(updateSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'CONSOLE-12',
+      expect.objectContaining({ workKind: 'refactor' })
+    )
+  })
+
+  it('issues_list forwards the workKind filter', async () => {
+    const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/v1/organizations/org_test_123/issues',
+      },
+      error: null,
+    })
+
+    await handleIssuesList(client, config, { workKind: ['security'] })
+
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      workKind: ['security'],
+    })
+  })
+
   it('issue_update forwards configured structure changes', async () => {
     const updated = {
       ...mockIssue,

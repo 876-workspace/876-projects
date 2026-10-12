@@ -121,6 +121,9 @@ export function formatIssue(issue: Issue): string {
   if (issue.parentIssueId) {
     lines.push(`Parent: ${issue.parentIssueId}`)
   }
+  if (issue.workKind) {
+    lines.push(`Work kind: ${issue.workKind}`)
+  }
   if (issue.labels && issue.labels.length > 0) {
     lines.push(`Labels: ${issue.labels.map((l) => l.name).join(', ')}`)
   }
