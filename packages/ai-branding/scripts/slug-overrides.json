@@ -1,0 +1,23 @@
+{
+  "_comment": "Pinned upstream sources and catalogue-key to source-slug mappings for scripts/sync.mjs. Default slug is the key basename; list only keys that differ. Bump versions deliberately and re-verify fetched bytes before committing.",
+  "versions": {
+    "lobe-icons": "1.95.1",
+    "simple-icons": "16.35.0"
+  },
+  "licenses": {
+    "lobe-icons": "MIT",
+    "simple-icons": "CC0-1.0"
+  },
+  "overrides": {
+    "harnesses/command-code": { "lobe": "commandcode" },
+    "harnesses/cody": { "lobe": null, "simpleIcons": "sourcegraph" },
+    "harnesses/gemini-cli": { "lobe": "geminicli" },
+    "harnesses/grok-build": { "lobe": "grok" },
+    "harnesses/kimi-code": { "lobe": "kimi" },
+    "harnesses/minimax-code": { "lobe": "minimax" },
+    "harnesses/replit-agent": { "lobe": "replit" },
+    "harnesses/roo-code": { "lobe": "roocode" },
+    "harnesses/warp-agent": { "lobe": null, "simpleIcons": "warp" },
+    "harnesses/zed-agent": { "lobe": null, "simpleIcons": "zedindustries" }
+  }
+}

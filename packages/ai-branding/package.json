@@ -1,0 +1,49 @@
+{
+  "name": "@876/ai-branding",
+  "version": "0.1.0",
+  "description": "Canonical AI/model/harness visual identity: generated brand manifest, fallback resolver, and React mark.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./react": {
+      "types": "./src/react/ai-brand-icon.tsx",
+      "default": "./src/react/ai-brand-icon.tsx"
+    }
+  },
+  "scripts": {
+    "manifest:generate": "node scripts/generate-manifest.mjs",
+    "manifest:check": "node scripts/generate-manifest.mjs --check",
+    "sync:public": "node scripts/sync-public.mjs",
+    "audit": "node scripts/audit.mjs",
+    "sync": "node scripts/sync.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "clean": "rm -rf .turbo"
+  },
+  "peerDependencies": {
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.2",
+    "@types/node": "26.2.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "jsdom": "30.0.1",
+    "prettier": "3.9.6",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  }
+}

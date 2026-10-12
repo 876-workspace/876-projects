@@ -8,6 +8,7 @@
 
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';
+@source '../../../../packages/ai-branding/src/**/*.{ts,tsx}';
 /* Shared product-UI packages. */
 @source '../../../../packages/access-ui/src/**/*.{ts,tsx}';
 @source '../../../../packages/projects-ui/src/**/*.{ts,tsx}';

@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm build:sw && next dev --turbopack --port 3008",
+    "dev": "pnpm brand-assets && pnpm build:sw && next dev --turbopack --port 3008",
+    "brand-assets": "node ../../packages/ai-branding/scripts/sync-public.mjs ./public",
     "build:sw": "node ../../scripts/build-serwist.mjs",
     "build": "pnpm build:next",
-    "build:next": "pnpm build:sw && NEXT_TELEMETRY_DISABLED=1 next build --webpack",
+    "build:next": "pnpm brand-assets && pnpm build:sw && NEXT_TELEMETRY_DISABLED=1 next build --webpack",
     "start": "next start --port ${PORT:-3008}",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -20,6 +21,7 @@
   "dependencies": {
     "@876/access-ui": "workspace:*",
     "@876/account": "workspace:*",
+    "@876/ai-branding": "workspace:*",
     "@876/billing": "workspace:*",
     "@876/core": "workspace:*",
     "@876/editor": "workspace:*",
