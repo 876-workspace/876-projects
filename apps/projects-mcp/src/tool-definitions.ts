@@ -21,6 +21,7 @@ import {
   handleDevelopmentPolicyAdoptV2,
   handleDevelopmentPolicyUpdate,
   handleDevelopmentSessionStart,
+  handleAgentExecutionContext,
   handleAgentExecutionCreate,
   handleAgentExecutionDelegate,
   handleAgentExecutionReport,
@@ -130,6 +131,8 @@ import {
   acceptanceCriterionOutputSchema,
   activityListOutputSchema,
   activityListSchema,
+  agentExecutionContextOutputSchema,
+  agentExecutionContextSchema,
   agentExecutionCreateSchema,
   agentExecutionDelegateSchema,
   agentExecutionOutputSchema,
@@ -1564,6 +1567,20 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAgentExecutionCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'agent_execution_context',
+    {
+      description:
+        'Load the deterministic work context for an execution: the execution, its run, issue, assigned brief/step, parent execution, granted capabilities, and reporting expectations. Defaults to the calling execution.',
+      inputSchema: agentExecutionContextSchema,
+      outputSchema: agentExecutionContextOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAgentExecutionContext(client, config, args)
     )
   )
 

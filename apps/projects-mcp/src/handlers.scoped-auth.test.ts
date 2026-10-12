@@ -20,6 +20,7 @@ import {
   mockIssue,
 } from './handlers.test-fixtures'
 import {
+  handleAgentExecutionContext,
   handleAgentExecutionCreate,
   handleAgentExecutionDelegate,
   handleAgentExecutionReportSubmit,
@@ -525,6 +526,60 @@ describe('worker resource scoping', () => {
     } as never)
     expect(errorCode(upsertDenied)).toContain('auth/forbidden-capability')
     expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('bootstraps a worker with its full assignment context', async () => {
+    grantEnv()
+    vi.spyOn(client.delivery.executions, 'retrieve').mockImplementation(
+      async (_org, id) => ({
+        data: mockExecution({
+          id,
+          runId: 'run_own',
+          delegationDepth: 1,
+          briefId: id === 'exec_own' ? 'brf_1' : null,
+          stepId: id === 'exec_own' ? 'stp_1' : null,
+          parentExecutionId: id === 'exec_own' ? 'exec_parent' : null,
+        }),
+        error: null,
+      })
+    )
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'run_own',
+        number: 1,
+        title: 'M3',
+        issueId: 'iss_123',
+      } as never,
+      error: null,
+    })
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    vi.spyOn(client.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: { id: 'brf_1', title: 'Build it' } as never,
+      error: null,
+    })
+    vi.spyOn(client.delivery.steps, 'retrieve').mockResolvedValue({
+      data: mockStep(),
+      error: null,
+    })
+
+    const result = await handleAgentExecutionContext(client, workerConfig, {})
+    expect(errorCode(result)).not.toContain('auth/')
+    expect(errorCode(result)).toContain('CONSOLE-12')
+    expect(errorCode(result)).toContain('exec_parent')
+  })
+
+  it('confines context loading to the caller for non-orchestrators', async () => {
+    grantEnv()
+    const retrieve = vi.spyOn(client.delivery.executions, 'retrieve')
+
+    const foreign = await handleAgentExecutionContext(client, workerConfig, {
+      execution: 'exec_other',
+    })
+    expect(errorCode(foreign)).toContain('auth/forbidden-capability')
+    expect(retrieve).not.toHaveBeenCalled()
   })
 
   it('keeps the orchestrator unrestricted on scoped tools', async () => {

@@ -14,13 +14,18 @@ import {
   formatAgentBrief,
   type AgentBriefLink,
 } from '@876/projects/agent-brief'
-import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
+import {
+  MAX_DELEGATION_DEPTH,
+  mcpProfileToAuthorityRole,
+  ROLE_CAPABILITIES,
+} from '@876/projects/agent-authority'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
 import {
   callerExecutionId,
   callerIdentityError,
   notOwnParentError,
+  requireReadCapability,
   requireWriteCapability,
   requireExecutionWrite,
 } from './authorization'
@@ -160,6 +165,7 @@ import {
   implementationDecisionsCreateSchema,
   implementationDecisionsGetSchema,
   implementationDecisionsUpdateSchema,
+  agentExecutionContextSchema,
   agentExecutionCreateSchema,
   agentExecutionDelegateSchema,
   agentExecutionUpdateSchema,
@@ -2959,6 +2965,94 @@ export async function handleAgentExecutionDelegate(
   return toolSuccess(formatAgentExecution(result.data), {
     execution: result.data,
   })
+}
+
+export async function handleAgentExecutionContext(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = agentExecutionContextSchema.safeParse(args ?? {})
+  if (!parsed.success) return invalidArguments(parsed.error)
+  // Self-scoped bootstrap: non-orchestrators may only load their own
+  // execution; the target defaults to the authenticated caller.
+  const role = mcpProfileToAuthorityRole(config.profile)
+  const caller = callerExecutionId()
+  const target = parsed.data.execution ?? caller
+  if (target === null) return callerIdentityError()
+  if (role !== 'orchestrator' && target !== caller)
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message:
+        'Non-orchestrator roles may only load their own execution context.',
+    })
+  const readAuthz = requireReadCapability(config, 'execution.self.read', {
+    executionId: target,
+  })
+  if (readAuthz) return readAuthz
+  const execution = await client.delivery.executions.retrieve(
+    config.organizationId,
+    target
+  )
+  if (execution.error !== null) return toolError(execution.error)
+  const run = await client.delivery.runs.retrieve(
+    config.organizationId,
+    execution.data.runId
+  )
+  if (run.error !== null) return toolError(run.error)
+  const issue = await client.issues.retrieve(
+    config.organizationId,
+    run.data.issueId
+  )
+  if (issue.error !== null) return toolError(issue.error)
+  const brief = execution.data.briefId
+    ? await client.delivery.briefs.retrieve(
+        config.organizationId,
+        execution.data.briefId
+      )
+    : null
+  if (brief?.error) return toolError(brief.error)
+  const step = execution.data.stepId
+    ? await client.delivery.steps.retrieve(
+        config.organizationId,
+        execution.data.stepId
+      )
+    : null
+  if (step?.error) return toolError(step.error)
+  const parent = execution.data.parentExecutionId
+    ? await client.delivery.executions.retrieve(
+        config.organizationId,
+        execution.data.parentExecutionId
+      )
+    : null
+  if (parent?.error) return toolError(parent.error)
+  const context = {
+    execution: execution.data,
+    run: run.data,
+    issue: issue.data,
+    brief: brief?.data ?? null,
+    step: step?.data ?? null,
+    parentExecution: parent?.data ?? null,
+    allowedCapabilities: [...ROLE_CAPABILITIES[role]],
+    reportingExpectations: {
+      progress:
+        'Report progress with agent_execution_report_submit against your own execution; keep the run and assigned issue updated through scoped worker tools only.',
+      completion:
+        'Submit a final report, then mark your own execution completed with agent_execution_update. Never complete the run or close the issue; the orchestrator reconciles shared state.',
+    },
+  }
+  const lines = [
+    `${issue.data.identifier} · ${issue.data.title}`,
+    `Run ${run.data.number}: ${run.data.title}`,
+    `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
+    brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
+    step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',
+    parent?.data
+      ? `Parent: ${parent.data.id} (${parent.data.role})`
+      : 'Parent: none (root execution)',
+    `Capabilities: ${context.allowedCapabilities.length} granted`,
+  ]
+  return toolSuccess(lines.join('\n'), { context })
 }
 
 export async function handleAgentExecutionUpdate(

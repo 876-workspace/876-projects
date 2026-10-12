@@ -3550,6 +3550,28 @@ export const implementationDecisionOutputSchema = z.object({
 export const agentExecutionOutputSchema = z.object({
   execution: agentExecutionPayloadSchema,
 })
+export const agentExecutionContextSchema = z
+  .object({
+    execution: deliveryRunRef(
+      'The execution ID to load context for. Defaults to the calling execution; non-orchestrators may only load their own.'
+    ).optional(),
+  })
+  .strict()
+export const agentExecutionContextOutputSchema = z.object({
+  context: z.object({
+    execution: agentExecutionPayloadSchema,
+    run: implementationRunPayloadSchema,
+    issue: issueSchema,
+    brief: implementationBriefPayloadSchema.nullable(),
+    step: implementationStepPayloadSchema.nullable(),
+    parentExecution: agentExecutionPayloadSchema.nullable(),
+    allowedCapabilities: z.array(z.string()),
+    reportingExpectations: z.object({
+      progress: z.string(),
+      completion: z.string(),
+    }),
+  }),
+})
 export const agentExecutionReportOutputSchema = z.object({
   report: agentExecutionReportPayloadSchema,
 })
