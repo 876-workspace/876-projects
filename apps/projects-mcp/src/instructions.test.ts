@@ -23,6 +23,11 @@ describe('generated Projects guidance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Tracking never gates authorized implementation'
     )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('or rich artifacts')
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'silence never implies completion or failure'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('ten related candidates')
   })
 
   it('protects the two-path tracking preflight invariant', () => {
