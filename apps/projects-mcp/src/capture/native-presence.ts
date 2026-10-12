@@ -22,6 +22,31 @@ export function observeNativePresence(
 ) {
   const row = record(value)
   if (!row) return
+  if (harness === 'muse' && 'retained_frame' in row) {
+    if (!Array.isArray(row.children)) throw new Error('native-frame-invalid')
+    // A retained transaction contains serialized records in committed order.
+    // Parse the whole transaction before changing lifecycle state.
+    const children = row.children.map((value) => {
+      const child = record(value)
+      if (typeof child?.record_json !== 'string')
+        throw new Error('native-frame-invalid')
+      return JSON.parse(child.record_json) as unknown
+    })
+    for (const child of children)
+      observeNativeRecord(state, child, harness, expectedSessionId)
+    return
+  }
+  observeNativeRecord(state, row, harness, expectedSessionId)
+}
+
+function observeNativeRecord(
+  state: NativePresenceState,
+  value: unknown,
+  harness: 'codex' | 'muse',
+  expectedSessionId: string
+) {
+  const row = record(value)
+  if (!row) return
   const payload = record(row.payload)
   if (!payload) return
   if (harness === 'codex') {
