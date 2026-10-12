@@ -3,6 +3,7 @@ import {
   agentExecutionReportSummarySchema,
   implementationRunPlanAdoptionSchema,
   agentExecutionSchema,
+  runDocumentationEvidenceSchema,
   type AgentExecution,
   type AgentExecutionReport,
   type AgentExecutionReportSummary,
@@ -11,6 +12,10 @@ import type {
   ExecutionReportRow,
   ExecutionReportSummaryRow,
 } from './delivery.report-repository.js'
+import {
+  parseTrackingPolicySnapshot,
+  type TrackingPolicySnapshotLike,
+} from './delivery.policy-snapshot.js'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -106,6 +111,11 @@ export type ImplementationRunRow = {
   baseRevision: string | null
   outcome: string | null
   completionSummary: string | null
+  trackingPolicySnapshot?: string | null
+  reconciledAt?: DbTime | null
+  reconciledByExecutionId?: string | null
+  reconciliationSourceRef?: string | null
+  documentationEvidence?: unknown
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -319,6 +329,15 @@ export type SerializedImplementationRun = {
   baseRevision: string | null
   outcome: string | null
   completionSummary: string | null
+  trackingPolicySnapshot: TrackingPolicySnapshotLike | null
+  reconciledAt: number | null
+  reconciledByExecutionId: string | null
+  reconciliationSourceRef: string | null
+  documentationEvidence: Array<{
+    wikiPageId: string
+    revisionId: string
+    entityId?: string
+  }>
   createdAt: number
   updatedAt: number
 }
@@ -534,6 +553,18 @@ export function serializeImplementationRun(
     baseRevision: row.baseRevision,
     outcome: row.outcome,
     completionSummary: row.completionSummary,
+    trackingPolicySnapshot: parseTrackingPolicySnapshot(
+      row.trackingPolicySnapshot ?? null
+    ),
+    reconciledAt: nullableFromDbUnixSeconds(row.reconciledAt ?? null),
+    reconciledByExecutionId: row.reconciledByExecutionId ?? null,
+    reconciliationSourceRef: row.reconciliationSourceRef ?? null,
+    documentationEvidence: Array.isArray(row.documentationEvidence)
+      ? row.documentationEvidence.flatMap((item) => {
+          const result = runDocumentationEvidenceSchema.safeParse(item)
+          return result.success ? [result.data] : []
+        })
+      : [],
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

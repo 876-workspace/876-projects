@@ -2,9 +2,18 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
-import { updateExecutionIfStatus } from '../delivery.repository.js'
+import {
+  updateExecutionIfStatus,
+  withRunCompletionWrite,
+} from '../delivery.repository.js'
 import { completeRun } from '../delivery.service.js'
-import { acceptExecution, createCheck } from '../delivery.execution-service.js'
+import { resolveTrackingHealth } from '../delivery.completion.js'
+import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
+import {
+  acceptExecution,
+  createCheck,
+  updateCheck,
+} from '../delivery.execution-service.js'
 import {
   createExecutionReport,
   finalizeExecutionReport,
@@ -220,7 +229,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await prisma.implementationBrief.deleteMany({ where: { tenantId } })
       await prisma.implementationRun.update({
         where: { id: runId },
-        data: { status: 'implementing', strategy: 'direct', completedAt: null },
+        data: {
+          status: 'implementing',
+          strategy: 'direct',
+          completedAt: null,
+          outcome: null,
+          completionSummary: null,
+          trackingPolicySnapshot: null,
+        },
       })
       await prisma.agentExecution.update({
         where: { id: executionId },
@@ -259,19 +275,43 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
     }
 
-    it('blocks completion without final evidence and completes a final failed worker', async () => {
+    it('completes a failed worker attempt and repairs missing report tracking later', async () => {
       await prisma.implementationRun.update({
         where: { id: runId },
-        data: { status: 'verifying' },
+        data: {
+          status: 'verifying',
+          trackingPolicySnapshot: JSON.stringify(
+            buildRunPolicySnapshot({
+              trackingMode: 'standard',
+              planPolicy: 'off',
+              reportPolicy: 'all-executions',
+              verificationPolicy: 'off',
+              docsImpactPolicy: 'off',
+              reconciliationPolicy: 'off',
+              developmentLinkPolicy: 'off',
+            })
+          ),
+        },
       })
       await prisma.agentExecution.update({
         where: { id: executionId },
         data: { status: 'failed' },
       })
-      const blocked = await completeRun(organizationId, runId)
-      expect(blocked.error?.blockers).toEqual([
-        { kind: 'reports', ids: [executionId] },
-      ])
+      const completed = await completeRun(organizationId, runId, {
+        outcome: 'failed',
+        completionSummary: 'Worker failed; report follow-up remains.',
+      })
+      expect(completed.error).toBeNull()
+      expect(completed.data?.status).toBe('completed')
+      expect(completed.data?.outcome).toBe('failed')
+      const before = await withRunCompletionWrite(
+        tenantId,
+        runId,
+        async (store) => resolveTrackingHealth(await store.state())
+      )
+      expect(
+        before?.requirements.find((item) => item.kind === 'report')?.state
+      ).toBe('missing')
       await createExecutionReport(
         organizationId,
         executionId,
@@ -281,9 +321,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           bodyMarkdown: 'Work failed honestly.',
         })
       )
-      const result = await completeRun(organizationId, runId)
-      expect(result.error).toBeNull()
-      expect(result.data?.status).toBe('completed')
+      const after = await withRunCompletionWrite(
+        tenantId,
+        runId,
+        async (store) => resolveTrackingHealth(await store.state())
+      )
+      expect(
+        after?.requirements.find((item) => item.kind === 'report')?.state
+      ).toBe('satisfied')
       expect(
         (
           await prisma.agentExecution.findUniqueOrThrow({
@@ -352,16 +397,31 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           status: 'pending',
         }),
       ])
-      expect((completion.data !== null) !== (check.data !== null)).toBe(true)
-      if (completion.data) {
-        expect(check.error?.code).toBe('projects/run-immutable')
+      expect(completion.error).toBeNull()
+      expect(completion.data?.status).toBe('completed')
+      expect(check.error).toBeNull()
+      if (check.data) {
+        expect(check.data?.status).toBe('pending')
+        const health = await withRunCompletionWrite(
+          tenantId,
+          runId,
+          async (store) => resolveTrackingHealth(await store.state())
+        )
         expect(
-          await prisma.verificationCheck.count({ where: { tenantId } })
-        ).toBe(0)
-      } else {
-        expect(completion.error?.blockers).toEqual([
-          { kind: 'checks', ids: [check.data?.id] },
-        ])
+          health?.requirements.find((item) => item.kind === 'verification')
+            ?.state
+        ).toBe('pending')
+        const repaired = await updateCheck(organizationId, check.data.id, {
+          status: 'passed',
+          summary: 'Follow-up verification passed.',
+        })
+        expect(repaired.error).toBeNull()
+        expect(repaired.data?.status).toBe('passed')
+        const after = await prisma.implementationRun.findUniqueOrThrow({
+          where: { id: runId },
+        })
+        expect(after.status).toBe('completed')
+        expect(Number(after.completedAt)).toBe(completion.data?.completedAt)
       }
     })
 

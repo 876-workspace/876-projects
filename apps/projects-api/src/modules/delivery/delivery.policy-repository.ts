@@ -1,24 +1,6 @@
 import { prisma } from '../../db/index.js'
 
-export const DEVELOPMENT_POLICY_DEFAULTS = {
-  trackingMode: 'light',
-  planPolicy: 'on-demand',
-  nativeTaskSync: false,
-  briefPolicy: 'delegated-only',
-  reportPolicy: 'delegated-only',
-  verificationPolicy: 'recommended',
-  docsImpactPolicy: 'ask-on-change',
-  childResultVisibility: 'summary',
-  repositoryBootstrapPolicy: 'link-if-known',
-  transcriptCapture: 'off',
-  traceCapture: 'off',
-  captureMainAgent: true,
-  captureSubagents: true,
-  transcriptRetentionDays: 30,
-  traceRetentionDays: 30,
-  captureToolPayloads: false,
-  workItemRoles: {},
-} as const
+import { DEVELOPMENT_POLICY_DEFAULTS } from './delivery.policy-defaults.js'
 
 export async function ensurePolicy(params: {
   id: string

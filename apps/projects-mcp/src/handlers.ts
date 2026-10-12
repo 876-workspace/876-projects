@@ -176,6 +176,7 @@ import {
   acceptanceCriteriaDeleteSchema,
   developmentContextCompactSchema,
   developmentPolicyGetSchema,
+  developmentPolicyAdoptV2Schema,
   developmentPolicyUpdateSchema,
   implementationTasksSyncSchema,
   implementationTasksCreateSchema,
@@ -2177,7 +2178,12 @@ export async function handleImplementationRunsComplete(
   if (!parsed.success) return invalidArguments(parsed.error)
   const result = await client.delivery.runs.complete(
     config.organizationId,
-    parsed.data.run
+    parsed.data.run,
+    {},
+    {
+      outcome: parsed.data.outcome,
+      completionSummary: parsed.data.completionSummary,
+    }
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatImplementationRun(result.data), {
@@ -2239,7 +2245,16 @@ export async function handleDevelopmentContextCompact(
       : []),
     `Tasks: ${context.taskCounts.completed}/${context.taskCounts.total} completed; ${context.taskCounts.pending} pending; ${context.taskCounts.inProgress} in progress; ${context.taskCounts.blocked} blocked.`,
     `Executions: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
-    `Completion: ${context.verification.canComplete ? 'ready' : context.verification.blockers.join(', ') || 'not in verifying state'}`,
+    `Lifecycle termination: ${context.lifecycle.canTerminate ? 'ready' : context.lifecycle.hardBlockers.map((blocker) => `${blocker.kind}:${blocker.ids.length}`).join(', ')}`,
+    `Tracking health: ${context.trackingHealth.status}`,
+    ...context.trackingHealth.requirements
+      .filter(
+        (item) => item.state !== 'satisfied' && item.state !== 'not-required'
+      )
+      .map(
+        (item) =>
+          `Tracking ${item.kind}: ${item.state}${item.reason ? ` — ${item.reason}` : ''}`
+      ),
     ...context.developmentLinks
       .slice(0, 5)
       .map((link) => `${link.kind}: ${link.label ?? link.url} ${link.url}`),
@@ -2429,6 +2444,25 @@ export async function handleDevelopmentPolicyUpdate(
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
     `${result.data.projectId} development policy updated [${result.data.trackingMode}].`,
+    { policy: result.data }
+  )
+}
+
+export async function handleDevelopmentPolicyAdoptV2(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  if (!hasWriteScope(config)) return writeScopeError()
+  const parsed = developmentPolicyAdoptV2Schema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.policy.adoptV2(
+    config.organizationId,
+    parsed.data.project
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    `${result.data.projectId} adopted tracking policy v2 [${result.data.trackingMode}].`,
     { policy: result.data }
   )
 }

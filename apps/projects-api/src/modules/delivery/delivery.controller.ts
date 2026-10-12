@@ -60,6 +60,8 @@ import {
   updateRepositoryBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
+  adoptTrackingPolicyVersionBodySchema,
+  completeRunBodySchema,
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
@@ -83,6 +85,19 @@ export async function updateDevelopmentPolicy(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       updateDevelopmentPolicyBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function adoptTrackingPolicyVersion(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  const body = adoptTrackingPolicyVersionBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await policyService.adoptTrackingPolicyVersion(
+      params.organizationId,
+      params.projectId,
+      body.policyVersion
     )
   )
 }
@@ -250,9 +265,13 @@ export async function updateRun(req: Request, res: Response) {
 
 export async function completeRun(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
+  const body =
+    req.body === undefined || req.body === null
+      ? {}
+      : completeRunBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.completeRun(params.organizationId, params.runId)
+    await service.completeRun(params.organizationId, params.runId, body)
   )
 }
 

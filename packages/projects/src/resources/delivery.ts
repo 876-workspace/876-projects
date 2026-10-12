@@ -95,6 +95,7 @@ import {
   type CreateImplementationDependencyInput,
   type CreateImplementationPlanInput,
   type CreateImplementationRunInput,
+  type CompleteImplementationRunInput,
   type CreateImplementationStepInput,
   type CreateImplementationTaskInput,
   type CreateRepositoryInput,
@@ -401,13 +402,15 @@ export function createDeliveryResource(runtime: Runtime) {
     complete(
       organizationId: string,
       runId: string,
-      options: RequestOptions = {}
+      options: RequestOptions = {},
+      input?: CompleteImplementationRunInput
     ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/complete`,
+          body: input ?? {},
           signal: options.signal,
         },
         implementationRunSchema
@@ -1137,6 +1140,22 @@ export function createDeliveryResource(runtime: Runtime) {
             method: 'PATCH',
             path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy`,
             body: input,
+            signal: options.signal,
+          },
+          developmentTrackingPolicySchema
+        )
+      },
+      adoptV2(
+        organizationId: string,
+        projectId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy/adopt-version`,
+            body: { policyVersion: 2 },
             signal: options.signal,
           },
           developmentTrackingPolicySchema

@@ -39,4 +39,5 @@ export type DeliveryRunSources = {
   transcripts: Promise<Response<AgentArtifacts['listTranscriptsForRun']>>
   traces: Promise<Response<AgentArtifacts['listTracesForRun']>>
   capturePolicy: Promise<Response<Delivery['policy']['retrieve']> | null>
+  trackingContext: Promise<Response<Delivery['runs']['compactContext']> | null>
 }

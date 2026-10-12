@@ -17,6 +17,8 @@ describe('development execution compatibility', () => {
     })
     expect(schema.required).toContain('steps')
     expect(schema.required).toContain('phases')
+    expect(schema.required).toContain('lifecycle')
+    expect(schema.required).toContain('trackingHealth')
     expect(schema.properties).toHaveProperty('projectPhase')
   })
   it('normalizes legacy compact phases to canonical steps and keeps the deprecated alias', () => {
@@ -64,6 +66,19 @@ describe('development execution compatibility', () => {
       executions: [],
       developmentLinks: [],
       verification: { canComplete: false, blockers: [] },
+      lifecycle: { canTerminate: false, hardBlockers: [] },
+      trackingHealth: {
+        status: 'attention-required',
+        requirements: [],
+        summary: {
+          satisfied: 0,
+          notRequired: 0,
+          pending: 0,
+          missing: 0,
+          failed: 0,
+          unavailable: 0,
+        },
+      },
     })
 
     expect(context.steps).toEqual([legacyStep])

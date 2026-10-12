@@ -430,6 +430,10 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     verificationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']).optional(),
+    reconciliationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
+    developmentLinkPolicy: z
+      .enum(['off', 'when-known', 'required-for-health'])
+      .optional(),
     childResultVisibility: z
       .enum(['status-only', 'summary', 'full-report'])
       .optional(),
@@ -458,6 +462,24 @@ export const updateDevelopmentPolicyBodySchema = z
 export type UpdateDevelopmentPolicyBody = z.infer<
   typeof updateDevelopmentPolicyBodySchema
 >
+
+// Version transitions are explicit and server-managed; normal preference
+// edits cannot move v1->v2 or v2->v1.
+export const adoptTrackingPolicyVersionBodySchema = z.strictObject({
+  policyVersion: z.literal(2),
+})
+export type AdoptTrackingPolicyVersionBody = z.infer<
+  typeof adoptTrackingPolicyVersionBodySchema
+>
+
+// Truthful terminal declaration: what actually happened, kept distinct
+// from tracking completeness. Legacy Runs may omit it; the service requires
+// both fields for v2 Runs. Tracking outages never gate the agent's own exit.
+export const completeRunBodySchema = z.strictObject({
+  outcome: runOutcomeSchema.nullable().optional(),
+  completionSummary: z.string().max(5000).nullable().optional(),
+})
+export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
 
 export const createStepBodySchema = z.strictObject({
   key: z
@@ -826,7 +848,13 @@ export type ListActiveWorkQuery = z.input<typeof listActiveWorkQuerySchema>
 export const listActiveDeliveryScopesQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
-  includeAttention: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
-  liveDelivery: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  includeAttention: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  liveDelivery: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
 export type { ListActiveDeliveryScopesQuery }

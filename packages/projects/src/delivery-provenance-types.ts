@@ -352,7 +352,17 @@ export const activeDeliveryWorkSchema = z.object({
       })
     )
     .default([]),
-  recentEvents: z.array(z.object({ id: z.string(), type: z.string(), at: z.number(), summary: z.string(), issueIdentifier: z.string() })).optional(),
+  recentEvents: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        at: z.number(),
+        summary: z.string(),
+        issueIdentifier: z.string(),
+      })
+    )
+    .optional(),
   presence: executionPresenceSchema.optional(),
   branch: z.string().nullable(),
   latestActivity: z.object({
@@ -421,6 +431,98 @@ export const activeDeliveryWorkListSchema = createListSchema(
 export type ActiveDeliveryWorkList = z.infer<
   typeof activeDeliveryWorkListSchema
 >
+
+export const completionBlockerSchema = z.object({
+  kind: z.enum([
+    'checks',
+    'criteria',
+    'executions',
+    'run-transition',
+    'reports',
+    'orchestrator',
+    'steps',
+    'tasks',
+    'plan',
+    'documentation',
+  ]),
+  ids: z.array(z.string()),
+})
+export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
+
+// Tracking v2 (non-blocking): implementation lifecycle and tracking
+// completeness are separate state machines. Hard blockers protect record
+// validity; tracking gaps never prevent truthful Run termination.
+//
+// Top-level status semantics:
+// - complete: every required tracking fact is resolved.
+// - attention-required: Projects is reachable and tracking gaps exist.
+// - degraded: Projects is reachable but a subordinate capability
+//   (Wiki, reconciliation, presence) was unavailable while evaluating.
+// - unavailable: the caller could not obtain tracking health at all. This is
+//   a client/harness projection, never a server-computed state: when Projects
+//   cannot load Run state the resolver never runs, so callers synthesize
+//   `unavailable` locally (for example from a failed development_context
+//   read) instead of expecting it from the API.
+export const trackingHealthSchema = z.enum([
+  'complete',
+  'attention-required',
+  'degraded',
+  'unavailable',
+])
+export type TrackingHealth = z.infer<typeof trackingHealthSchema>
+
+export const trackingGapKindSchema = z.enum([
+  'plan',
+  'report',
+  'verification',
+  'reconciliation',
+  'software-reconciliation',
+  'documentation',
+  'stale-reference',
+  'development-link',
+  'execution-record',
+  'steps',
+  'tasks',
+  'criteria',
+  'orchestrator',
+])
+export type TrackingGapKind = z.infer<typeof trackingGapKindSchema>
+
+export const trackingRequirementStateSchema = z.enum([
+  'satisfied',
+  'pending',
+  'missing',
+  'failed',
+  'not-required',
+  'unavailable',
+])
+export type TrackingRequirementState = z.infer<
+  typeof trackingRequirementStateSchema
+>
+
+export const trackingRequirementResultSchema = z.object({
+  kind: trackingGapKindSchema,
+  state: trackingRequirementStateSchema,
+  reason: z.string().optional(),
+  relatedIds: z.array(z.string()).optional(),
+})
+export type TrackingRequirementResult = z.infer<
+  typeof trackingRequirementResultSchema
+>
+
+export const trackingHealthResultSchema = z.object({
+  status: trackingHealthSchema,
+  requirements: z.array(trackingRequirementResultSchema),
+  summary: z.object({
+    satisfied: z.number().int().nonnegative(),
+    notRequired: z.number().int().nonnegative().default(0),
+    pending: z.number().int().nonnegative(),
+    missing: z.number().int().nonnegative().default(0),
+    failed: z.number().int().nonnegative(),
+    unavailable: z.number().int().nonnegative(),
+  }),
+})
+export type TrackingHealthResult = z.infer<typeof trackingHealthResultSchema>
 
 const compactImplementationStepSchema = z.object({
   id: z.string(),
@@ -514,9 +616,20 @@ const compactImplementationContextInputSchema = z.object({
     })
   ),
   verification: z.object({
-    canComplete: z.boolean(),
-    blockers: z.array(z.string()),
+    openChecks: z.array(z.string()).default([]),
+    openCriteria: z.array(z.string()).default([]),
+    failedChecks: z.array(z.string()).default([]),
+    pendingChecks: z.array(z.string()).default([]),
+    /** @deprecated Use `lifecycle.canTerminate`; retained for compatibility. */
+    canComplete: z.boolean().optional(),
+    /** @deprecated Use `trackingHealth.requirements`; retained for compatibility. */
+    blockers: z.array(z.string()).optional(),
   }),
+  lifecycle: z.object({
+    canTerminate: z.boolean(),
+    hardBlockers: z.array(completionBlockerSchema),
+  }),
+  trackingHealth: trackingHealthResultSchema,
 })
 
 // MCP advertises serialized output; it cannot describe a runtime transform.
@@ -673,22 +786,6 @@ export const aiDeliveryOutcomeReportSchema = z.object({
 export type AiDeliveryOutcomeReport = z.infer<
   typeof aiDeliveryOutcomeReportSchema
 >
-
-export const completionBlockerSchema = z.object({
-  kind: z.enum([
-    'checks',
-    'criteria',
-    'executions',
-    'reports',
-    'orchestrator',
-    'steps',
-    'tasks',
-    'plan',
-    'documentation',
-  ]),
-  ids: z.array(z.string()),
-})
-export type CompletionBlocker = z.infer<typeof completionBlockerSchema>
 
 export type AcceptAgentExecutionInput = {
   acceptedByUserId?: string | null

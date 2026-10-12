@@ -29,10 +29,77 @@ describe('client / runtime', () => {
       credential: testCredential().credential,
       fetch: mockFetch,
     })
-    expect(await client.delivery.runs.complete('org', 'run')).toEqual({
+    const signal = new AbortController().signal
+    expect(
+      await client.delivery.runs.complete(
+        'org',
+        'run',
+        { signal },
+        {
+          outcome: 'partial',
+          completionSummary: 'Tracking gaps remain visible.',
+        }
+      )
+    ).toEqual({
       data: null,
       error,
     })
+    const [, init] = mockFetch.mock.calls[0] ?? []
+    expect(init?.signal).toBe(signal)
+    expect(JSON.parse(String(init?.body))).toEqual({
+      outcome: 'partial',
+      completionSummary: 'Tracking gaps remain visible.',
+    })
+  })
+
+  it('adopts tracking policy v2 only through the explicit migration operation', async () => {
+    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            object: 'projects.development-tracking-policy',
+            id: 'policy',
+            tenantId: 'tenant',
+            projectId: 'project',
+            policyVersion: 2,
+            trackingMode: 'strict',
+            planPolicy: 'required',
+            nativeTaskSync: false,
+            briefPolicy: 'delegated-only',
+            reportPolicy: 'all-executions',
+            verificationPolicy: 'required',
+            docsImpactPolicy: 'required',
+            reconciliationPolicy: 'required',
+            developmentLinkPolicy: 'when-known',
+            childResultVisibility: 'summary',
+            repositoryBootstrapPolicy: 'link-if-known',
+            transcriptCapture: 'off',
+            traceCapture: 'off',
+            captureMainAgent: true,
+            captureSubagents: true,
+            transcriptRetentionDays: 30,
+            traceRetentionDays: 30,
+            captureToolPayloads: false,
+            workItemRoles: {},
+            createdAt: 1,
+            updatedAt: 2,
+          },
+          error: null,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    const client = create876ProjectsClient({
+      baseUrl: 'https://projects.test',
+      credential: testCredential().credential,
+      fetch: mockFetch,
+    })
+    const result = await client.delivery.policy.adoptV2('org', 'project')
+    expect(result.error).toBeNull()
+    const [url, init] = mockFetch.mock.calls[0] ?? []
+    expect(String(url)).toContain('/development-policy/adopt-version')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ policyVersion: 2 })
   })
   const originalEnv = process.env
 

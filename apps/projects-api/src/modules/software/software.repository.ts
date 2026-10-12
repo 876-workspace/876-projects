@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
 export async function moduleEnabled(tenantId: string) {
@@ -488,6 +488,18 @@ export function findReconcileRun(
   })
 }
 
+export async function lockReconcileRun(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string
+) {
+  await tx.$queryRaw(Prisma.sql`
+    SELECT id FROM projects_implementation_runs
+    WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE
+  `)
+  return tx.implementationRun.findFirst({ where: { tenantId, id: runId } })
+}
+
 export function findReconcileExecution(
   tenantId: string,
   runId: string,
@@ -543,6 +555,8 @@ export function upsertRunEntityLink(
     entityId: string
     runId: string
     relation: string
+    docsStatus: string
+    docsReason: string | null
     executionId: string | null
     createdAt: bigint
   }
@@ -563,10 +577,15 @@ export function upsertRunEntityLink(
       subjectType: 'run',
       subjectId: input.runId,
       relation: input.relation,
+      docsStatus: input.docsStatus,
+      docsReason: input.docsReason,
       createdByExecutionId: input.executionId,
       createdAt: input.createdAt,
     },
-    update: {},
+    update: {
+      docsStatus: input.docsStatus,
+      docsReason: input.docsReason,
+    },
   })
 }
 
@@ -577,12 +596,16 @@ export function findAuthoredWikiRevision(
     pageId: string
     executionId: string
     since: bigint
+    projectId: string
+    revisionId?: string
   }
 ) {
   return tx.wikiRevision.findFirst({
     where: {
       tenantId: input.tenantId,
       pageId: input.pageId,
+      id: input.revisionId,
+      page: { projectId: input.projectId, tenantId: input.tenantId },
       authorExecutionId: input.executionId,
       createdAt: { gte: input.since },
     },
@@ -729,6 +752,14 @@ export function updateRunDocs(
     docsNote: string | null
     publicContractChanged: boolean
     headRevision: string | null
+    reconciledAt: bigint
+    reconciledByExecutionId: string | null
+    reconciliationSourceRef: string
+    documentationEvidence: Array<{
+      wikiPageId: string
+      revisionId: string
+      entityId?: string
+    }>
     updatedAt: bigint
   }
 ) {
@@ -739,6 +770,10 @@ export function updateRunDocs(
       docsNote: input.docsNote,
       publicContractChanged: input.publicContractChanged,
       headRevision: input.headRevision,
+      reconciledAt: input.reconciledAt,
+      reconciledByExecutionId: input.reconciledByExecutionId,
+      reconciliationSourceRef: input.reconciliationSourceRef,
+      documentationEvidence: input.documentationEvidence,
       updatedAt: input.updatedAt,
     },
   })

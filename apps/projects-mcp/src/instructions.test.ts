@@ -15,10 +15,10 @@ describe('generated Projects guidance', () => {
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('immutable Wiki revisions')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'continuation, follow-up or replacement lineage'
+      'continuation, follow-up, or replacement lineage'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Never inherit child identity'
+      'never inherit child identity'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Tracking never gates authorized implementation'

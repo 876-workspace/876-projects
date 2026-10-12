@@ -8,7 +8,11 @@ import type {
   Result,
 } from '@876/projects'
 import type { Config } from '../config'
-import { registerProcessExecution, finishProcessExecution, type ProcessRegistrationClient } from './process-registration'
+import {
+  registerProcessExecution,
+  finishProcessExecution,
+  type ProcessRegistrationClient,
+} from './process-registration'
 import {
   runChildCommand,
   startProcessPresence,
@@ -99,6 +103,7 @@ const run: ImplementationRun = {
   baseRevision: null,
   outcome: null,
   completionSummary: null,
+  trackingPolicySnapshot: null,
   createdAt: 100,
   updatedAt: 100,
 }
@@ -225,13 +230,35 @@ describe('process-owned Projects session presence', () => {
   it('auto-registers a real execution when the host supplies its Run and runtime identity', async () => {
     const { client, sessions, executions } = createClient()
     const registered = await registerProcessExecution(client, config, {
-      PROJECTS_RUN_ID: run.id, PROJECTS_HARNESS_KEY: 'cline', PROJECTS_MODEL_IDENTIFIER: 'reported-model',
+      PROJECTS_RUN_ID: run.id,
+      PROJECTS_HARNESS_KEY: 'cline',
+      PROJECTS_MODEL_IDENTIFIER: 'reported-model',
     })
-    expect(sessions.createOrResume).toHaveBeenCalledWith(config.organizationId, expect.objectContaining({ projectId: run.projectId, harnessKey: 'cline' }), expect.anything())
-    expect(executions.create).toHaveBeenCalledWith(config.organizationId, run.id, expect.objectContaining({ harnessSessionId: session.id, rawModelIdentifier: 'reported-model' }), expect.anything())
+    expect(sessions.createOrResume).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({
+        projectId: run.projectId,
+        harnessKey: 'cline',
+      }),
+      expect.anything()
+    )
+    expect(executions.create).toHaveBeenCalledWith(
+      config.organizationId,
+      run.id,
+      expect.objectContaining({
+        harnessSessionId: session.id,
+        rawModelIdentifier: 'reported-model',
+      }),
+      expect.anything()
+    )
     expect(registered.PROJECTS_EXECUTION_ID).toBe(execution.id)
     await finishProcessExecution(client, config, registered, 7)
-    expect(executions.update).toHaveBeenCalledWith(config.organizationId, execution.id, expect.objectContaining({ status: 'failed', exitCode: 7 }), expect.anything())
+    expect(executions.update).toHaveBeenCalledWith(
+      config.organizationId,
+      execution.id,
+      expect.objectContaining({ status: 'failed', exitCode: 7 }),
+      expect.anything()
+    )
   })
   it('refreshes the existing active session while the command runs and stops on exit', async () => {
     vi.useFakeTimers()

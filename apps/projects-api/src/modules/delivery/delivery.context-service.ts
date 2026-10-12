@@ -36,10 +36,14 @@ import {
 } from './delivery.serializers.js'
 import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
 import type { SerializedIssue } from '../issues/issues.serializers.js'
-import { resolveCompletionBlockers } from './delivery.completion.js'
+import {
+  resolveHardCompletionBlockers,
+  resolveTrackingHealth,
+} from './delivery.completion.js'
 import type {
   CompactImplementationContext,
   CompletionBlocker,
+  TrackingHealthResult,
 } from '@876/projects/contracts'
 import {
   compactImplementationContextSchema,
@@ -67,9 +71,16 @@ export type RunContextPayload = {
   verification: {
     openChecks: string[]
     openCriteria: string[]
+    failedChecks: string[]
+    pendingChecks: string[]
     canComplete: boolean
     blockers: CompletionBlocker[]
   }
+  lifecycle: {
+    canTerminate: boolean
+    hardBlockers: CompletionBlocker[]
+  }
+  trackingHealth: TrackingHealthResult
   markdown: string
 }
 
@@ -148,7 +159,7 @@ export async function getCompactRunContext(
     repository.listCompletionReportsByRun(tenant.id, run.id),
     developmentLinks.list(organizationId, run.issueId),
     getPlan(organizationId, run.id, { include_body: false }),
-    repository.getCompletionRequirements(tenant.id, run.id, run.projectId),
+    repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
     run.harnessSessionId
       ? repository.getHarnessSessionMetadata(tenant.id, run.harnessSessionId)
       : Promise.resolve(null),
@@ -181,15 +192,39 @@ export async function getCompactRunContext(
       if (key !== 'total') taskCounts[key] += 1
     }
   }
-  const blockers = resolveCompletionBlockers({
+  // Tracking v2: completion gating uses hard blockers only.
+  // Tracking v2: implementation lifecycle and tracking completeness are
+  // separate. Hard blockers decide whether the Run may terminate;
+  // trackingHealth reports record completeness without gating termination.
+  const completionState = {
     run,
     steps,
-    ...requirements,
+    taskAttempts: requirements.taskAttempts,
+    policy: requirements.policy,
+    reconciliation: requirements.reconciliation,
+    touchedEntities: requirements.touchedEntities,
+    staleBindings: requirements.staleBindings,
+    developmentLinks: links.data,
     checks,
     criteria,
     executions,
     reports,
-  })
+  }
+  const blockers = resolveHardCompletionBlockers(completionState)
+  const trackingHealth = resolveTrackingHealth(completionState)
+  const canTerminate = blockers.length === 0
+  const pendingChecks = checks
+    .filter((check) => check.status === 'pending')
+    .map((check) => check.id)
+  const failedChecks = checks
+    .filter((check) => check.status === 'failed')
+    .map((check) => check.id)
+  const openCriteria = criteria
+    .filter(
+      (criterion) =>
+        criterion.status !== 'passed' && criterion.status !== 'waived'
+    )
+    .map((criterion) => criterion.id)
   const plan = planResult.data
   const sessionRecord =
     sessionMetadata &&
@@ -289,11 +324,22 @@ export async function getCompactRunContext(
         executionId: link.agentExecutionId,
       })),
       verification: {
-        canComplete: run.status === 'verifying' && blockers.length === 0,
+        openChecks: [...pendingChecks, ...failedChecks],
+        openCriteria,
+        failedChecks,
+        pendingChecks,
+        // Deprecated: lifecycle termination truth, not verification
+        // readiness. Use lifecycle.canTerminate instead.
+        canComplete: canTerminate,
         blockers: blockers.map(
           (blocker) => `${blocker.kind}:${blocker.ids.length}`
         ),
       },
+      lifecycle: {
+        canTerminate,
+        hardBlockers: blockers,
+      },
+      trackingHealth,
     }),
     error: null,
   }
@@ -349,19 +395,31 @@ export async function getRunContext(
     repository.listExecutionsByRun(tenant.id, run.id),
     developmentLinks.list(organizationId, run.issueId),
     repository.listCompletionReportsByRun(tenant.id, run.id),
-    repository.getCompletionRequirements(tenant.id, run.id, run.projectId),
+    repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
   ])
 
   const serializedSteps = steps.map(serializeImplementationStep)
-  const blockers = resolveCompletionBlockers({
+  // Tracking v2: completion gating uses hard blockers only.
+  // Tracking v2: implementation lifecycle and tracking completeness are
+  // separate. Hard blockers decide whether the Run may terminate;
+  // trackingHealth reports record completeness without gating termination.
+  const completionState = {
     run,
     steps,
-    ...requirements,
+    taskAttempts: requirements.taskAttempts,
+    policy: requirements.policy,
+    reconciliation: requirements.reconciliation,
+    touchedEntities: requirements.touchedEntities,
+    staleBindings: requirements.staleBindings,
+    developmentLinks: links.error === null ? links.data : [],
     checks,
     criteria,
     executions,
     reports,
-  })
+  }
+  const blockers = resolveHardCompletionBlockers(completionState)
+  const trackingHealth = resolveTrackingHealth(completionState)
+  const canTerminate = blockers.length === 0
   const serializedBriefs = briefs.map(serializeImplementationBrief)
   const serializedDecisions = decisions.map(serializeImplementationDecision)
   const serializedDependencies = dependencies.map(
@@ -374,6 +432,12 @@ export async function getRunContext(
 
   const openChecks = serializedChecks
     .filter((check) => check.status === 'pending' || check.status === 'failed')
+    .map((check) => check.id)
+  const failedChecks = serializedChecks
+    .filter((check) => check.status === 'failed')
+    .map((check) => check.id)
+  const pendingChecks = serializedChecks
+    .filter((check) => check.status === 'pending')
     .map((check) => check.id)
   const openCriteria = serializedCriteria
     .filter(
@@ -456,11 +520,24 @@ export async function getRunContext(
       verification: {
         openChecks,
         openCriteria,
-        canComplete: run.status === 'verifying' && blockers.length === 0,
+        failedChecks,
+        pendingChecks,
+        // Deprecated: lifecycle termination truth, not verification
+        // readiness. Use lifecycle.canTerminate instead.
+        canComplete: canTerminate,
         blockers,
       },
+      lifecycle: {
+        canTerminate,
+        hardBlockers: blockers,
+      },
+      trackingHealth,
       externalWorkItems: tracking,
-      markdown: [markdown, formatExternalTracking(tracking)]
+      markdown: [
+        markdown,
+        `Tracking health: ${trackingHealth.status}`,
+        formatExternalTracking(tracking),
+      ]
         .filter(Boolean)
         .join('\n\n'),
     },

@@ -19,6 +19,7 @@ function serializePolicy(row: {
   id: string
   tenantId: string
   projectId: string
+  policyVersion?: number | null
   trackingMode: string
   planPolicy: string
   nativeTaskSync: boolean
@@ -26,6 +27,8 @@ function serializePolicy(row: {
   reportPolicy: string
   verificationPolicy: string
   docsImpactPolicy: string
+  reconciliationPolicy?: string | null
+  developmentLinkPolicy?: string | null
   childResultVisibility: string
   repositoryBootstrapPolicy: string
   transcriptCapture: string
@@ -39,9 +42,19 @@ function serializePolicy(row: {
   createdAt: bigint
   updatedAt: bigint
 }): DevelopmentTrackingPolicy {
+  const version = row.policyVersion ?? 1
   return developmentTrackingPolicySchema.parse({
     ...row,
     object: 'projects.development-tracking-policy',
+    // Legacy rows pre-date v2 columns. Version 1 always means genuine v1
+    // semantics: the initial v2 migration backfilled 'required' onto rows
+    // that never chose it, so reconciliation is forced back to
+    // 'recommended' here (and by the corrections migration) instead of
+    // trusting the stored value.
+    policyVersion: version,
+    reconciliationPolicy:
+      version === 1 ? 'recommended' : (row.reconciliationPolicy ?? 'required'),
+    developmentLinkPolicy: row.developmentLinkPolicy ?? 'when-known',
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -70,6 +83,27 @@ export async function getDevelopmentPolicy(
     tenantId: resolved.data.tenantId,
     projectId: resolved.data.projectId,
     timestamp,
+  })
+  return { data: serializePolicy(row), error: null }
+}
+
+export async function adoptTrackingPolicyVersion(
+  organizationId: string,
+  projectRef: string,
+  policyVersion: 2
+): Promise<ServiceResult<DevelopmentTrackingPolicy>> {
+  const current = await getDevelopmentPolicy(organizationId, projectRef)
+  if (current.error !== null) return current
+  if (current.data.policyVersion === policyVersion) return current
+  const resolved = await resolveProject(organizationId, projectRef)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  // Adoption applies the v2 contract to the new fields while preserving
+  // every other preference the project already chose.
+  const row = await repository.updatePolicy(resolved.data.projectId, {
+    policyVersion,
+    reconciliationPolicy: 'required',
+    developmentLinkPolicy: current.data.developmentLinkPolicy,
+    updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
   return { data: serializePolicy(row), error: null }
 }

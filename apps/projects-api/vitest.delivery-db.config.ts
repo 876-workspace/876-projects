@@ -22,6 +22,7 @@ export default defineConfig({
     include: [
       'src/modules/ai-catalog/__tests__/ai-catalog.integrity.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.foundation.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.policy-migration.integration.test.ts',
       'src/modules/reports/__tests__/reports-ai.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.reports.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.active.integration.test.ts',

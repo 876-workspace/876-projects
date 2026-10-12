@@ -14,7 +14,12 @@ import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
-import { resolveCompletionBlockers } from './delivery.completion.js'
+import { resolveHardCompletionBlockers } from './delivery.completion.js'
+import {
+  buildRunPolicySnapshot,
+  parseTrackingPolicySnapshot,
+} from './delivery.policy-snapshot.js'
+import { ensurePolicy } from './delivery.policy-repository.js'
 import { DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
 export type { CompletionBlocker } from '@876/projects/contracts'
 
@@ -419,6 +424,26 @@ export async function createRun(
     body.planRevisionId
   )
   if (pinError !== null) return { data: null, error: pinError }
+  // New Runs always pin their expectations. If policy state cannot be read,
+  // do not create a v2 Run that would later be misclassified as legacy.
+  const policyRow = await ensurePolicy({
+    id: generateId('developmentTrackingPolicy'),
+    tenantId: resolved.data.id,
+    projectId: issue.projectId,
+    timestamp,
+  })
+  const trackingPolicySnapshot = JSON.stringify(
+    buildRunPolicySnapshot({
+      trackingMode: policyRow.trackingMode,
+      planPolicy: policyRow.planPolicy,
+      reportPolicy: policyRow.reportPolicy,
+      verificationPolicy: policyRow.verificationPolicy,
+      docsImpactPolicy: policyRow.docsImpactPolicy,
+      reconciliationPolicy: policyRow.reconciliationPolicy ?? undefined,
+      developmentLinkPolicy: policyRow.developmentLinkPolicy ?? undefined,
+      policyVersion: policyRow.policyVersion ?? undefined,
+    })
+  )
   const row = await repository.createNumberedRun({
     id: generateId('implementationRun'),
     tenantId: resolved.data.id,
@@ -438,6 +463,7 @@ export async function createRun(
     baseRevision: body.baseRevision ?? null,
     outcome: body.outcome ?? null,
     completionSummary: body.completionSummary ?? null,
+    trackingPolicySnapshot,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -637,7 +663,8 @@ export async function updateRun(
 
 export async function completeRun(
   organizationId: string,
-  runId: string
+  runId: string,
+  body: { outcome?: string | null; completionSummary?: string | null } = {}
 ): Promise<ServiceResult<SerializedImplementationRun>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -649,12 +676,6 @@ export async function completeRun(
     async (store) => {
       const immutable = assertRunMutable(store.run)
       if (immutable) return { data: null, error: immutable }
-      const blockers = resolveCompletionBlockers(await store.state())
-      if (blockers.length)
-        return {
-          data: null,
-          error: getError('projects/completion-blocked', { blockers }),
-        }
       if (
         !canTransitionRun(runStatusSchema.parse(store.run.status), 'completed')
       )
@@ -662,7 +683,34 @@ export async function completeRun(
           data: null,
           error: getError('projects/invalid-run-transition'),
         }
-      const row = await store.complete(now())
+      // Tracking v2: only hard invariants (active executions) may reject
+      // completion. Inspect tracking gaps separately via development_context.
+      const completionState = await store.state('lifecycle')
+      const blockers = resolveHardCompletionBlockers(completionState)
+      if (blockers.length)
+        return {
+          data: null,
+          error: getError('projects/completion-blocked', { blockers }),
+        }
+      if (
+        parseTrackingPolicySnapshot(store.run.trackingPolicySnapshot)
+          ?.version === 2 &&
+        (!body.outcome || !body.completionSummary?.trim())
+      )
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            description:
+              'Tracking-v2 Runs require a truthful outcome and completionSummary before termination.',
+          }),
+        }
+      // Terminal status and implementation outcome stay distinct: the
+      // caller declares what actually happened (completed/partial/failed);
+      // tracking gaps never alter that truth.
+      const row = await store.complete(now(), {
+        outcome: body.outcome ?? undefined,
+        completionSummary: body.completionSummary ?? undefined,
+      })
       return { data: serializeImplementationRun(row), error: null }
     }
   )

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { runDocumentationEvidenceSchema } from '../documentation-evidence'
 
 export const SOFTWARE_ENTITY_KINDS = [
   'application',
@@ -299,6 +300,10 @@ export type SoftwareBindingReviewInput = z.infer<
 >
 
 export const softwareReconcileInputSchema = z.strictObject({
+  documentationEvidence: z
+    .array(runDocumentationEvidenceSchema)
+    .max(100)
+    .optional(),
   runId: z.string().min(1),
   sourceRef: z.string().min(1).max(200),
   executionId: z.string().min(1).optional(),

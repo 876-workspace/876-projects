@@ -1256,6 +1256,7 @@ describe('issues module', () => {
             labels: [],
             commentCount: 0,
             subIssueCount: 0,
+            summary: null,
             startedAt: null,
             completedAt: null,
             canceledAt: null,

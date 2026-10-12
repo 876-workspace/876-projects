@@ -4,6 +4,7 @@ import { implementationRunSchema } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn(),
+  compactContext: vi.fn(),
   plan: vi.fn(),
   steps: vi.fn(),
   tasks: vi.fn(),
@@ -21,7 +22,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     delivery: {
-      runs: { retrieve: mocks.run, activity: mocks.activity },
+      runs: {
+        retrieve: mocks.run,
+        activity: mocks.activity,
+        compactContext: mocks.compactContext,
+      },
       plans: { getForRun: mocks.plan },
       steps: { list: mocks.steps },
       tasks: { list: mocks.tasks },
