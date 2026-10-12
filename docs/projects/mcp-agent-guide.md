@@ -445,6 +445,32 @@ Preserve intake warnings. Read `delivery_live_scopes_list` after registering
 execution and report the observed state instead of inferring live from a write.
 Presence expiry never rewrites historical Run or Execution status.
 
+Every harness follows the same intake contract, including interactive roots,
+IDE agents, remote hosts, and CLI workers: bind the real session and Project,
+attach a running execution with its own runtime identity, select a lifecycle
+adapter, verify that execution's observed lease, and stop renewal at task end.
+`development_session_start` accepts Project keys and resolves the canonical ID
+before writing the session. A root without a CLI child uses a supported native
+or host integration, not a worker-only launch recipe.
+
+When no native adapter supports the current task format and there is no actual
+command to wrap, a session-bounded holder through the existing wrapper is a
+temporary fallback for any harness. It requires runtime-guaranteed termination
+with the owning session, an explicit termination handle, and only that root's
+validated session/execution/Run/Project IDs. Never auto-register the holder as
+an AI worker. Disclose the fallback, verify the projection, and stop it at task
+end, cancellation, handoff, or idle waiting. A timeout or detached shell job
+alone does not establish session ownership. If the runtime cannot guarantee
+cleanup, report unconfirmed presence and continue work. Prefer the native
+integration whenever supported; Run completion does not terminate a holder.
+
+Record known catalog model/harness keys separately from the raw identifier for
+every harness; do not guess missing provider, route, or reasoning fields. For
+Muse Spark running through Muse Code, the accurate convention is
+`harnessKey: muse-code` and
+`rawModelIdentifier: Muse Spark (muse-spark) via Muse Code`. Other runtimes
+report their own identities rather than inheriting that example.
+
 Register the real root before dispatching workers and keep it running through
 integration and verification. Each child finishes independently. Live View
 groups those executions under the actual Project/Phase/Issue and Run; a child
@@ -499,7 +525,8 @@ Never load unrelated report bodies or infer completion from expired presence.
   guessed percentage.
 - Use harness adapters for observed leases outside the model turn. Model
   activity cannot replace a lease. Never use an arbitrary PID or sleep/holder
-  command to manufacture presence. Missing adapters must be reported explicitly.
+  command to manufacture presence. The session-bounded fallback above requires
+  runtime cleanup guarantees and disclosure. Missing adapters must be reported explicitly.
 - If no fresh evidence exists, let the execution stop appearing in Live Now;
   do not keep it live because its Run remains implementing.
 

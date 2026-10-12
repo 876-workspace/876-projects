@@ -117,8 +117,20 @@ actual registered lineage. The native log identity must match the registered
 session. The PID must belong to that session's harness; never supply an idle
 MCP server, unrelated process, or artificial holder. Codex/Muse logs are read
 locally; prompts and tool payloads are never uploaded by this companion.
+Muse observation accepts bare lifecycle records and retained-frame transactions
+whose `children[].record_json` contain serialized lifecycle records. Malformed
+transactions fail observation; they never partially activate a lease. The
+regression fixture is synthetic and contains lifecycle metadata only.
 Automatic discovery checks the registration day's native log directory; resumed
 sessions stored on earlier dates use the explicit path command above.
+
+All AI harnesses share the intake and cleanup contract in
+[`implementation-tracker.md`](../../.agents/rules/implementation-tracker.md#intake-checklist-for-every-ai-harness).
+For interactive/IDE/remote roots without a supported native adapter or an
+actual command to wrap, the documented session-bounded fallback requires
+runtime-guaranteed session cleanup and explicit termination at task end.
+Disclose which adapter was used and verify the execution's observed state;
+registration alone never proves Live.
 
 Wrap a real child process with the package `presence` command to refresh its existing
 Projects harness session while the process is alive:
