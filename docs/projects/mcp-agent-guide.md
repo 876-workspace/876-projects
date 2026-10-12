@@ -542,6 +542,13 @@ block can be omitted entirely when that file holds the values. Never map
 shadows the package `.env`, and only `876_sk_...` platform keys can mint
 service tokens.
 
+Muse Code uses the repository `.mcp.json` unchanged: it reads MCP
+configuration at process start in a trusted workspace, serves the same
+`876-projects` stdio command, and exposes tools under the
+`mcp__876_projects__` prefix. Diagnose with `/mcp`, keep credentials in
+`apps/projects-mcp/.env`, and never mark the server `required` — a Projects
+outage degrades tracking instead of disabling the harness.
+
 Codex configuration (`.codex/config.toml`):
 
 ```toml
