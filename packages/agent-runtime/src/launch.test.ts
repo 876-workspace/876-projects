@@ -1,20 +1,30 @@
 import { mkdir, mkdtemp, rm, writeFile, chmod } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from './env.js'
 import {
   buildChildEnv,
+  CHILD_SCOPED_VARS,
+  defaultSpawn,
   launchAgent,
   runLaunchPreflight,
   type SpawnFn,
 } from './launch.js'
 import type { LaunchProjectsClient } from './projects.js'
+import { canonicalEntry } from './registration.js'
 
 let fixtureDirs: string[] = []
 
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  spawn: vi.fn(),
+}))
+
 afterEach(async () => {
+  vi.useRealTimers()
   await Promise.all(
     fixtureDirs.map((dir) => rm(dir, { recursive: true, force: true }))
   )
@@ -75,7 +85,7 @@ describe('runLaunchPreflight', () => {
     await installBinary(binDir, 'claude')
     await writeFile(
       join(homeDir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'x' } } })
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
     )
     const preflight = await runLaunchPreflight(env, 'claude')
     expect(preflight.ok).toBe(true)
@@ -101,6 +111,19 @@ describe('runLaunchPreflight', () => {
 })
 
 describe('buildChildEnv', () => {
+  it('removes every inherited execution identity and grant in degraded mode', () => {
+    const inherited = Object.fromEntries(
+      CHILD_SCOPED_VARS.map((key) => [key, 'parent'])
+    )
+    expect(buildChildEnv({ ...inherited, PATH: '/bin' }, {})).toEqual({
+      env: { PATH: '/bin' },
+      error: null,
+    })
+    for (const key of CHILD_SCOPED_VARS)
+      expect(buildChildEnv({}, {}, { [key]: 'parent' }).error).toContain(
+        `reserved ${key}`
+      )
+  })
   it('strips orchestrator secrets and stale child vars, injects fresh ones', () => {
     const { env, error } = buildChildEnv(
       {
@@ -139,13 +162,58 @@ describe('buildChildEnv', () => {
 })
 
 describe('launchAgent', () => {
+  it.each(['invalid-env', 'spawn-throws'])(
+    'cleans up a tracked launch when %s',
+    async (failure) => {
+      const { homeDir, env } = await fixtureHome()
+      await writeFile(
+        join(homeDir, '.claude.json'),
+        JSON.stringify({
+          mcpServers: { '876-projects': canonicalEntry(false) },
+        })
+      )
+      const projects = stubProjects()
+      const spawn = vi.fn(async () => {
+        throw new Error('spawn rejected')
+      })
+      const outcome = await launchAgent(
+        env,
+        {
+          harnessId: 'claude',
+          command: ['true'],
+          tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+          extraEnv:
+            failure === 'invalid-env'
+              ? { PROJECTS_EXECUTION_ID: 'override' }
+              : {},
+        },
+        { projects, spawn }
+      )
+      expect(outcome.ok).toBe(false)
+      if (failure === 'invalid-env') {
+        expect(outcome.error).toContain('reserved PROJECTS_EXECUTION_ID')
+        expect(projects.calls).toEqual([])
+        expect(spawn).not.toHaveBeenCalled()
+      } else {
+        expect(outcome.error).toBe('spawn rejected')
+        expect(projects.updateExecution).toHaveBeenLastCalledWith(
+          'agex_child',
+          expect.objectContaining({
+            status: 'failed',
+            terminationReason: 'spawn rejected',
+          })
+        )
+        expect(projects.revokeDelegationToken).toHaveBeenCalledWith('pjdt_1')
+      }
+    }
+  )
   it('runs the tracked flow: create, running, token, spawn, completed, revoke', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'codex')
     await mkdir(join(homeDir, '.codex'), { recursive: true })
     await writeFile(
       join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers."876-projects"]\ncommand = "x"\n'
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
     )
     const projects = stubProjects()
     let seenEnv: Record<string, string> = {}
@@ -186,7 +254,7 @@ describe('launchAgent', () => {
     await mkdir(join(homeDir, '.codex'), { recursive: true })
     await writeFile(
       join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers."876-projects"]\ncommand = "x"\n'
+      '[mcp_servers."876-projects"]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
     )
     const projects = stubProjects()
     const outcome = await launchAgent(
@@ -230,7 +298,7 @@ describe('launchAgent', () => {
     await installBinary(binDir, 'claude')
     await writeFile(
       join(homeDir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'x' } } })
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
     )
     const degraded = await launchAgent(
       env,
@@ -262,7 +330,7 @@ describe('launchAgent', () => {
     await installBinary(binDir, 'claude')
     await writeFile(
       join(homeDir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'x' } } })
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
     )
     const projects = stubProjects()
     projects.issueDelegationToken = vi.fn(async () => {
@@ -290,7 +358,7 @@ describe('launchAgent', () => {
     await installBinary(binDir, 'claude')
     await writeFile(
       join(homeDir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'x' } } })
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
     )
     const projects = stubProjects()
     projects.updateExecution = vi.fn(async () => {
@@ -311,5 +379,28 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.warnings.join('\n')).toContain('reconcile')
+  })
+})
+
+describe('defaultSpawn', () => {
+  it('clears timeout escalation and signal listeners after an exiting child', async () => {
+    vi.useFakeTimers()
+    const child = new ChildProcess()
+    const kill = vi.spyOn(child, 'kill').mockReturnValue(true)
+    vi.mocked(nodeSpawn).mockReturnValue(child)
+    const sigintListeners = process.listenerCount('SIGINT')
+    const result = defaultSpawn(['worker'], { env: {}, timeoutMs: 100 })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(kill).toHaveBeenCalledWith('SIGTERM')
+    child.emit('exit', 0, null)
+    await expect(result).resolves.toEqual({
+      exitCode: 0,
+      signal: null,
+      timedOut: true,
+    })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(kill).toHaveBeenCalledTimes(1)
+    expect(process.listenerCount('SIGINT')).toBe(sigintListeners)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

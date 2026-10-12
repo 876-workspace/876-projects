@@ -90,6 +90,15 @@ export const CHILD_SCOPED_VARS = [
   'PROJECTS_RUN_ID',
   'PROJECTS_ISSUE_ID',
   'PROJECTS_BRIEF_ID',
+  'PROJECTS_CALLER_EXECUTION_ID',
+  'PROJECTS_WORKER_PROJECT_ID',
+  'PROJECTS_WORKER_RUN_ID',
+  'PROJECTS_WORKER_ISSUE_IDS',
+  'PROJECTS_HARNESS_SESSION_ID',
+  'PROJECTS_EXTERNAL_SESSION_ID',
+  'PROJECTS_SCOPES',
+  'CODEX_SESSION_ID',
+  'CODEX_THREAD_ID',
 ] as const
 
 const RESERVED_CHILD_VARS = new Set<string>([
@@ -178,12 +187,14 @@ export function defaultSpawn(
       stdio: 'inherit',
     })
     let timedOut = false
+    let escalationTimer: ReturnType<typeof setTimeout> | null = null
     const timer =
       options.timeoutMs && options.timeoutMs > 0
         ? setTimeout(() => {
             timedOut = true
             child.kill('SIGTERM')
-            setTimeout(() => child.kill('SIGKILL'), 5000).unref()
+            escalationTimer = setTimeout(() => child.kill('SIGKILL'), 5000)
+            escalationTimer.unref()
           }, options.timeoutMs)
         : null
     const forward = (signal: NodeJS.Signals) => child.kill(signal)
@@ -191,16 +202,18 @@ export function defaultSpawn(
     const onSigterm = () => forward('SIGTERM')
     process.on('SIGINT', onSigint)
     process.on('SIGTERM', onSigterm)
-    child.on('error', () => {
+    const cleanup = () => {
       if (timer) clearTimeout(timer)
+      if (escalationTimer) clearTimeout(escalationTimer)
       process.off('SIGINT', onSigint)
       process.off('SIGTERM', onSigterm)
+    }
+    child.on('error', () => {
+      cleanup()
       resolve({ exitCode: null, signal: null, timedOut })
     })
     child.on('exit', (exitCode, signal) => {
-      if (timer) clearTimeout(timer)
-      process.off('SIGINT', onSigint)
-      process.off('SIGTERM', onSigterm)
+      cleanup()
       resolve({ exitCode, signal, timedOut })
     })
   })
@@ -245,6 +258,10 @@ export async function launchAgent(
   if (request.dryRun) return finish({ ...base, ok: true, error: null })
   if (request.command.length === 0)
     return finish({ ...base, ok: false, error: 'no command to launch' })
+
+  const childEnv = buildChildEnv(process.env, {}, request.extraEnv)
+  if (childEnv.error)
+    return finish({ ...base, ok: false, error: childEnv.error })
 
   let executionId: string | null = null
   let tokenId: string | null = null
@@ -314,38 +331,31 @@ export async function launchAgent(
             : {}),
         }
       : {}
-  const childEnv = buildChildEnv(process.env, injection, request.extraEnv)
-  if (childEnv.error) {
-    if (projects && executionId)
-      await projects.updateExecution(executionId, {
-        status: 'failed',
-        terminationReason: childEnv.error,
-        finishedAt: nowSeconds(),
-      })
-    return finish({
-      ...base,
-      executionId,
-      ok: false,
-      error: childEnv.error,
+  let result: SpawnResult
+  let spawnError: string | null = null
+  try {
+    result = await spawn(request.command, {
+      cwd: request.cwd,
+      env: { ...childEnv.env, ...injection },
+      timeoutMs: request.timeoutMs,
     })
+  } catch (error) {
+    spawnError = error instanceof Error ? error.message : String(error)
+    result = { exitCode: null, signal: null, timedOut: false }
   }
-
-  const result = await spawn(request.command, {
-    cwd: request.cwd,
-    env: childEnv.env,
-    timeoutMs: request.timeoutMs,
-  })
 
   const status =
     result.exitCode === 0 && !result.timedOut ? 'completed' : 'failed'
   if (projects && executionId) {
-    const terminationReason = result.timedOut
-      ? `launch timeout after ${request.timeoutMs}ms`
-      : result.signal
-        ? `terminated by ${result.signal}`
-        : result.exitCode === null
-          ? 'process failed to start'
-          : null
+    const terminationReason =
+      spawnError ??
+      (result.timedOut
+        ? `launch timeout after ${request.timeoutMs}ms`
+        : result.signal
+          ? `terminated by ${result.signal}`
+          : result.exitCode === null
+            ? 'process failed to start'
+            : null)
     const reconciled = await projects.updateExecution(executionId, {
       status,
       exitCode: result.exitCode,
@@ -371,12 +381,13 @@ export async function launchAgent(
     signal: result.signal,
     timedOut: result.timedOut,
     error:
-      status === 'completed'
+      spawnError ??
+      (status === 'completed'
         ? null
         : result.timedOut
           ? `command timed out after ${request.timeoutMs}ms`
           : result.exitCode !== null
             ? `command exited with code ${result.exitCode}`
-            : 'command failed to start',
+            : 'command failed to start'),
   })
 }
