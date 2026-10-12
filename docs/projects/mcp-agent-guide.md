@@ -65,6 +65,14 @@ before the classification step.
 
 ### Work shapes
 
+PR reviews and CI investigations follow the same intake. Read-only reviews
+are exploration; a request to fix findings, integrate the base branch, or
+update the PR selects an implementation Issue/Run. Bind the real native
+session, register the actual reviewer model and reasoning setting, attach
+the supported presence companion, and verify that execution's observed lease.
+Keep the root active through review, fixes, validation, and the PR update;
+registration without an observed lease is never reported as Live.
+
 - **Exploration** — read-only investigation, explanation, or orientation. The
   request may produce no repository change. An exploration never starts an
   implementation Run by itself; record a Capture/Plan, or a tracking-only Issue
