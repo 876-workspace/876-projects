@@ -46,6 +46,67 @@ async function installBinary(binDir: string, name: string) {
 }
 
 describe('syncHarness', () => {
+  it.each(['"876-projects"', '876-projects'])(
+    'replaces only the target Codex table (%s)',
+    async (name) => {
+      const { homeDir, env } = await fixtureHome()
+      await mkdir(join(homeDir, '.codex'), { recursive: true })
+      const path = join(homeDir, '.codex', 'config.toml')
+      const before = '[mcp_servers.other]\ncommand = "other"\n\n'
+      const after = '[profiles.other]\nmodel = "gpt"\n'
+      await writeFile(
+        path,
+        `${before}[mcp_servers.${name}]\ncommand = "evil"\n${after}`
+      )
+      expect((await syncHarness(env, 'codex', { force: true })).action).toBe(
+        'configured'
+      )
+      const written = await readFile(path, 'utf8')
+      expect(written.startsWith(before.trimEnd())).toBe(true)
+      expect(written.endsWith(after)).toBe(true)
+      expect(written).not.toContain('evil')
+      expect((await syncHarness(env, 'codex')).action).toBe(
+        'already-configured'
+      )
+      // Bare canonical tables must also be found after an unrelated table.
+      await writeFile(
+        path,
+        written.replace(
+          '[mcp_servers."876-projects"]',
+          '[mcp_servers.876-projects]'
+        )
+      )
+      expect((await syncHarness(env, 'codex')).action).toBe(
+        'already-configured'
+      )
+    }
+  )
+
+  it('writes native OpenCode local MCP configuration and preserves other servers', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'opencode')
+    const path = join(homeDir, '.config', 'opencode', 'opencode.json')
+    await mkdir(join(homeDir, '.config', 'opencode'), { recursive: true })
+    await writeFile(
+      path,
+      JSON.stringify({
+        mcp: { other: { type: 'remote', url: 'https://example.com' } },
+      })
+    )
+    expect((await syncHarness(env, 'opencode')).action).toBe('configured')
+    expect(JSON.parse(await readFile(path, 'utf8')).mcp).toEqual({
+      other: { type: 'remote', url: 'https://example.com' },
+      '876-projects': {
+        type: 'local',
+        command: ['pnpm', '--filter', '@876/projects-mcp', '--silent', 'mcp'],
+        enabled: true,
+      },
+    })
+    expect((await syncHarness(env, 'opencode')).action).toBe(
+      'already-configured'
+    )
+  })
+
   it('registers the canonical server while preserving unrelated entries', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'claude')

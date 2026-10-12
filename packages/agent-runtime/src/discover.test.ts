@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { discoverHarnesses } from './harnesses/index.js'
 import type { HostEnvironment } from './env.js'
+import { canonicalEntry } from './registration.js'
 
 let fixtureDirs: string[] = []
 
@@ -59,7 +60,7 @@ describe('discoverHarnesses', () => {
     await installBinary(binDir, 'claude')
     await writeFile(
       join(homeDir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'pnpm' } } })
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
     )
     const detections = await discoverHarnesses(env)
     const claude = detections.find((detection) => detection.id === 'claude')
@@ -83,7 +84,7 @@ describe('discoverHarnesses', () => {
     await mkdir(join(homeDir, '.codex'), { recursive: true })
     await writeFile(
       join(homeDir, '.codex', 'config.toml'),
-      '[mcp_servers.876-projects]\ncommand = "pnpm"\n'
+      '[mcp_servers.876-projects]\ncommand = "pnpm"\nargs = ["--filter", "@876/projects-mcp", "--silent", "mcp"]\n'
     )
     const detections = await discoverHarnesses(env)
     const codex = detections.find((detection) => detection.id === 'codex')
@@ -128,7 +129,7 @@ describe('discoverHarnesses', () => {
     await mkdir(join(homeDir, '.config', 'opencode'), { recursive: true })
     await writeFile(
       join(homeDir, '.config', 'opencode', 'opencode.jsonc'),
-      '// comment\n{"mcp":{"876-projects":{}}}\n'
+      `// comment\n${JSON.stringify({ mcp: { '876-projects': canonicalEntry(true) } })}\n`
     )
     const detections = await discoverHarnesses(env)
     const opencode = detections.find((detection) => detection.id === 'opencode')

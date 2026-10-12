@@ -17,6 +17,11 @@ import {
 } from './harnesses/adapters.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import { fileExists, readTextFile } from './harnesses/shared.js'
+import {
+  canonicalEntry,
+  entryMatchesCanonical,
+  registrationStatus,
+} from './registration.js'
 
 export interface SyncOptions {
   dryRun?: boolean
@@ -41,25 +46,6 @@ export interface HarnessSyncResult {
 
 export function registryPath(env: HostEnvironment): string {
   return join(env.homeDir, '.config', '876', 'mcp.json')
-}
-
-function canonicalEntry(): { command: string; args: string[] } {
-  return {
-    command: CANONICAL_PROJECTS_MCP.command,
-    args: [...CANONICAL_PROJECTS_MCP.args],
-  }
-}
-
-function entryMatchesCanonical(entry: unknown): boolean {
-  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-    return false
-  }
-  const record = entry as Record<string, unknown>
-  return (
-    record.command === CANONICAL_PROJECTS_MCP.command &&
-    JSON.stringify(record.args ?? null) ===
-      JSON.stringify(CANONICAL_PROJECTS_MCP.args)
-  )
 }
 
 async function backupFile(path: string): Promise<void> {
@@ -102,7 +88,8 @@ async function writeJsonConfig(
       : {}
   const current = servers[PROJECTS_MCP_SERVER_NAME]
   if (current !== undefined) {
-    if (entryMatchesCanonical(current)) return { action: 'already-configured' }
+    if (entryMatchesCanonical(current, serversKey === 'mcp'))
+      return { action: 'already-configured' }
     if (!options.force)
       return {
         action: 'misconfigured',
@@ -110,7 +97,7 @@ async function writeJsonConfig(
       }
   }
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
-  servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry()
+  servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry(serversKey === 'mcp')
   parsed[serversKey] = servers
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)
@@ -120,21 +107,24 @@ async function writeJsonConfig(
 
 const CODEX_SECTION = `[mcp_servers."${PROJECTS_MCP_SERVER_NAME}"]`
 
+function codexSection(text: string): { start: number; end: number } | null {
+  const header =
+    /^[ \t]*\[mcp_servers\.(?:"876-projects"|876-projects)\][ \t]*(?:#.*)?$/m.exec(
+      text
+    )
+  if (!header) return null
+  const start = header.index
+  const bodyStart = start + header[0].length
+  const nextHeader = /^[ \t]*\[/m.exec(text.slice(bodyStart))
+  return { start, end: nextHeader ? bodyStart + nextHeader.index : text.length }
+}
+
 function codexSectionStatus(text: string): 'match' | 'mismatch' | 'absent' {
-  const start = text.indexOf(CODEX_SECTION)
-  if (start < 0) {
-    // Also accept the bare-table form some versions emit.
-    const bare = `[mcp_servers.${PROJECTS_MCP_SERVER_NAME}]`
-    if (!text.includes(bare)) return 'absent'
-  }
-  const sectionStart = start >= 0 ? start : text.indexOf('[mcp_servers.')
-  const rest = text.slice(sectionStart)
-  const nextHeader = rest.indexOf('\n[', 1)
-  const section = nextHeader >= 0 ? rest.slice(0, nextHeader) : rest
-  const matches =
-    section.includes(`command = "${CANONICAL_PROJECTS_MCP.command}"`) &&
-    section.includes('@876/projects-mcp')
-  return matches ? 'match' : 'mismatch'
+  const bounds = codexSection(text)
+  if (!bounds) return 'absent'
+  return registrationStatus(text, 'codex') === 'registered'
+    ? 'match'
+    : 'mismatch'
 }
 
 function codexDesiredSection(): string {
@@ -152,6 +142,11 @@ async function writeCodexConfig(
   const exists = await fileExists(path)
   const text = exists ? await readTextFile(path) : ''
   if (text === null) return { action: 'failed', detail: `${path}: unreadable` }
+  if (registrationStatus(text, 'codex') === 'unreadable')
+    return {
+      action: 'failed',
+      detail: `${path}: unparseable; refusing to overwrite`,
+    }
   const status = codexSectionStatus(text)
   if (status === 'match') return { action: 'already-configured' }
   if (status === 'mismatch' && !options.force)
@@ -166,10 +161,7 @@ async function writeCodexConfig(
     const gap = text.length > 0 ? '\n' : ''
     next = `${text}${separator}${gap}${codexDesiredSection()}`
   } else {
-    const start = text.indexOf('[mcp_servers.')
-    const rest = text.slice(start)
-    const nextHeader = rest.indexOf('\n[', 1)
-    const end = nextHeader >= 0 ? start + nextHeader + 1 : text.length
+    const { start, end } = codexSection(text)!
     next = `${text.slice(0, start)}${codexDesiredSection()}${text.slice(end)}`
   }
   await mkdir(dirname(path), { recursive: true })

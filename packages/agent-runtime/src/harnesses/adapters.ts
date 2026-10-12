@@ -1,38 +1,13 @@
 import { join } from 'node:path'
 
 import type { HostEnvironment } from '../env.js'
-import type { HarnessAdapter, HarnessDetection } from '../harness.js'
-import {
-  fileExists,
-  findBinary,
-  jsonContainsServerName,
-  readTextFile,
-} from './shared.js'
+import type { HarnessAdapter, HarnessDetection, HarnessId } from '../harness.js'
+import { registrationStatus } from '../registration.js'
+import { fileExists, findBinary, readTextFile } from './shared.js'
 
-async function jsonStatus(configPaths: string[]): Promise<{
-  state: 'registered' | 'missing' | 'unreadable'
-  detail?: string
-}> {
-  let sawConfig = false
-  for (const path of configPaths) {
-    if (!(await fileExists(path))) continue
-    sawConfig = true
-    const text = await readTextFile(path)
-    if (text === null) return { state: 'unreadable', detail: path }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      return { state: 'unreadable', detail: path }
-    }
-    if (jsonContainsServerName(parsed)) return { state: 'registered' }
-  }
-  return sawConfig ? { state: 'missing' } : { state: 'missing' }
-}
-
-async function textStatus(
+async function configStatus(
   configPaths: string[],
-  needles: string[]
+  harness: HarnessId
 ): Promise<{
   state: 'registered' | 'missing' | 'unreadable'
   detail?: string
@@ -41,8 +16,9 @@ async function textStatus(
     if (!(await fileExists(path))) continue
     const text = await readTextFile(path)
     if (text === null) return { state: 'unreadable', detail: path }
-    if (needles.some((needle) => text.includes(needle)))
-      return { state: 'registered' }
+    const state = registrationStatus(text, harness)
+    if (state !== 'missing')
+      return { state, detail: state === 'unreadable' ? path : undefined }
   }
   return { state: 'missing' }
 }
@@ -79,7 +55,7 @@ export const claudeAdapter: HarnessAdapter = {
     }
     const installed = evidence.length > 0
     const status = installed
-      ? await jsonStatus(configPaths)
+      ? await configStatus(configPaths, 'claude')
       : { state: 'not-installed' as const, detail: undefined }
     return {
       id: 'claude',
@@ -106,7 +82,7 @@ export const codexAdapter: HarnessAdapter = {
     }
     const installed = evidence.length > 0
     const status = installed
-      ? await textStatus(configPaths, ['876-projects', '876_projects'])
+      ? await configStatus(configPaths, 'codex')
       : { state: 'not-installed' as const, detail: undefined }
     return {
       id: 'codex',
@@ -133,7 +109,7 @@ export const opencodeAdapter: HarnessAdapter = {
     }
     const installed = evidence.length > 0
     const status = installed
-      ? await textStatus(configPaths, ['876-projects'])
+      ? await configStatus(configPaths, 'opencode')
       : { state: 'not-installed' as const, detail: undefined }
     return {
       id: 'opencode',
@@ -203,7 +179,7 @@ export const clineAdapter: HarnessAdapter = {
     }
     const installed = evidence.length > 0
     const status = installed
-      ? await jsonStatus(configPaths)
+      ? await configStatus(configPaths, 'cline')
       : { state: 'not-installed' as const, detail: undefined }
     return {
       id: 'cline',
@@ -230,7 +206,7 @@ export const geminiAdapter: HarnessAdapter = {
     }
     const installed = evidence.length > 0
     const status = installed
-      ? await jsonStatus(configPaths)
+      ? await configStatus(configPaths, 'gemini')
       : { state: 'not-installed' as const, detail: undefined }
     return {
       id: 'gemini',

@@ -2,7 +2,6 @@ import { constants } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { PROJECTS_MCP_SERVER_NAME } from '../canonical.js'
 import type { HostEnvironment } from '../env.js'
 
 export async function fileExists(path: string): Promise<boolean> {
@@ -41,17 +40,4 @@ export async function readTextFile(path: string): Promise<string | null> {
   } catch {
     return null
   }
-}
-
-/** Recursively searches parsed JSON for a key matching the server name. */
-export function jsonContainsServerName(value: unknown): boolean {
-  if (typeof value === 'string') return value === PROJECTS_MCP_SERVER_NAME
-  if (Array.isArray(value)) return value.some(jsonContainsServerName)
-  if (value !== null && typeof value === 'object') {
-    return Object.entries(value).some(
-      ([key, entry]) =>
-        key === PROJECTS_MCP_SERVER_NAME || jsonContainsServerName(entry)
-    )
-  }
-  return false
 }
