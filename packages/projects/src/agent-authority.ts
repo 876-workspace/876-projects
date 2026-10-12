@@ -153,7 +153,8 @@ export function executionFunctionRoleToAuthority(
   return role === 'orchestrator' ? 'orchestrator' : 'worker'
 }
 
-export type McpToolProfile = 'full' | 'orchestrator' | 'worker' | 'reader'
+export type McpToolProfile =
+  'full' | 'orchestrator' | 'worker' | 'minimal' | 'reader'
 
 /**
  * Maps an MCP tool profile to the authority role enforced at the handler
@@ -163,7 +164,7 @@ export type McpToolProfile = 'full' | 'orchestrator' | 'worker' | 'reader'
 export function mcpProfileToAuthorityRole(
   profile: string | null | undefined
 ): AgentAuthorityRole {
-  if (profile === 'worker') return 'worker'
+  if (profile === 'worker' || profile === 'minimal') return 'worker'
   if (profile === 'reader') return 'reader'
   if (profile === 'orchestrator' || profile === 'full' || !profile)
     return 'orchestrator'

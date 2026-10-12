@@ -92,6 +92,7 @@ describe('role mappings', () => {
     expect(mcpProfileToAuthorityRole('orchestrator')).toBe('orchestrator')
     expect(mcpProfileToAuthorityRole(undefined)).toBe('orchestrator')
     expect(mcpProfileToAuthorityRole('worker')).toBe('worker')
+    expect(mcpProfileToAuthorityRole('minimal')).toBe('worker')
     expect(mcpProfileToAuthorityRole('reader')).toBe('reader')
     expect(mcpProfileToAuthorityRole('unknown-profile')).toBe('reader')
   })
