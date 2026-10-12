@@ -6,6 +6,7 @@ import {
   planWorkSchema,
   planSummarySchema,
   planningCapabilities,
+  normalizePlanTitle,
 } from './plans'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
 
@@ -165,6 +166,22 @@ describe('planning contracts', () => {
     })
   })
 
+  it('accepts user and execution co-attribution on plan writes', () => {
+    const created = planCreateSchema.safeParse({
+      title: 'Plan',
+      body: 'Intent',
+      authorUserId: 'usr_owner',
+      authorExecutionId: 'agex_author',
+    })
+    expect(created.success).toBe(true)
+    const updated = planUpdateSchema.safeParse({
+      body: 'Revised intent',
+      authorUserId: 'usr_owner',
+      authorExecutionId: 'agex_author',
+    })
+    expect(updated.success).toBe(true)
+  })
+
   it('requires explicit Plan work item rows and supports Phase and parent links', () => {
     expect(
       planWorkSchema.parse({
@@ -184,5 +201,28 @@ describe('planning contracts', () => {
         titles: ['Legacy title'],
       }).success
     ).toBe(false)
+  })
+
+  it.each([
+    ['Implementation Plan — Attribution', 'Attribution'],
+    ['Implementation Plan: Attribution', 'Attribution'],
+    ['Implementation Plan - Attribution', 'Attribution'],
+    ['implementation plan | Attribution', 'Attribution'],
+    ['Attribution — Implementation Plan', 'Attribution'],
+    ['Attribution: Implementation Plans', 'Attribution'],
+    ['  Implementation Plan — Attribution  ', 'Attribution'],
+    ['Implementation plan: Implementation Plan: Attribution', 'Attribution'],
+  ])('strips redundant affixes from %s', (title, subject) => {
+    expect(normalizePlanTitle(title)).toBe(subject)
+  })
+
+  it.each([
+    'Attribution',
+    'Implementation Planner rollout',
+    'Planning the release',
+    'Implementation Plan',
+    'Plan',
+  ])('preserves genuine title %s', (title) => {
+    expect(normalizePlanTitle(title)).toBe(title)
   })
 })

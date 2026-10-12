@@ -12,15 +12,11 @@ import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { projectParamsSchema, pageParamsSchema } from './wiki.schemas.js'
 import * as service from './wiki.plans.service.js'
 
-const linksBodySchema = z
-  .strictObject({
-    associations: planLinksSchema,
-    authorUserId: z.string().min(1).optional(),
-    authorExecutionId: z.string().min(1).optional(),
-  })
-  .refine((body) => !(body.authorUserId && body.authorExecutionId), {
-    message: 'Choose one author.',
-  })
+const linksBodySchema = z.strictObject({
+  associations: planLinksSchema,
+  authorUserId: z.string().min(1).optional(),
+  authorExecutionId: z.string().min(1).optional(),
+})
 
 export function createPlansRouter() {
   const router = Router({ mergeParams: true })

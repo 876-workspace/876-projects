@@ -58,34 +58,30 @@ const concurrencyFields = {
   expectedRevisionId: z.string().trim().min(1).optional(),
 }
 
-export const createPageBodySchema = z
-  .strictObject({
-    title: z.string().trim().min(1).max(300),
-    body: z.string().trim().min(1).max(100000).optional(),
-    slug: slugSchema.optional(),
-    parentPageId: z.string().trim().min(1).nullable().optional(),
-    issueId: z.string().trim().min(1).nullable().optional(),
-    implementationRunId: z.string().trim().min(1).nullable().optional(),
-    implementationPlanStatus: z
-      .enum(['draft', 'active', 'superseded', 'completed'])
-      .nullable()
-      .optional(),
-    implementationPlanSourceRef: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .nullable()
-      .optional(),
-    implementationPlanSummary: z.string().max(5000).nullable().optional(),
-    kind: wikiPageKindSchema.nullable().optional(),
-    authorUserId: z.string().trim().min(1).optional(),
-    authorExecutionId: z.string().trim().min(1).optional(),
-    ...richContentFields,
-  })
-  .refine((body) => !(body.authorExecutionId && body.authorUserId), {
-    message: 'Choose one revision author.',
-  })
+export const createPageBodySchema = z.strictObject({
+  title: z.string().trim().min(1).max(300),
+  body: z.string().trim().min(1).max(100000).optional(),
+  slug: slugSchema.optional(),
+  parentPageId: z.string().trim().min(1).nullable().optional(),
+  issueId: z.string().trim().min(1).nullable().optional(),
+  implementationRunId: z.string().trim().min(1).nullable().optional(),
+  implementationPlanStatus: z
+    .enum(['draft', 'active', 'superseded', 'completed'])
+    .nullable()
+    .optional(),
+  implementationPlanSourceRef: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .nullable()
+    .optional(),
+  implementationPlanSummary: z.string().max(5000).nullable().optional(),
+  kind: wikiPageKindSchema.nullable().optional(),
+  authorUserId: z.string().trim().min(1).optional(),
+  authorExecutionId: z.string().trim().min(1).optional(),
+  ...richContentFields,
+})
 
 export const updatePageBodySchema = z
   .strictObject({
@@ -112,9 +108,6 @@ export const updatePageBodySchema = z
     authorUserId: z.string().trim().min(1).optional(),
     authorExecutionId: z.string().trim().min(1).optional(),
   })
-  .refine((body) => !(body.authorExecutionId && body.authorUserId), {
-    message: 'Choose one revision author.',
-  })
   .refine(
     (body) =>
       Object.keys(body).filter((key) => key !== 'expectedRevisionId').length >
@@ -124,16 +117,12 @@ export const updatePageBodySchema = z
     }
   )
 
-export const restoreRevisionBodySchema = z
-  .strictObject({
-    revisionId: z.string().trim().min(1),
-    authorUserId: z.string().trim().min(1).optional(),
-    authorExecutionId: z.string().trim().min(1).optional(),
-    ...concurrencyFields,
-  })
-  .refine((body) => !(body.authorExecutionId && body.authorUserId), {
-    message: 'Choose one revision author.',
-  })
+export const restoreRevisionBodySchema = z.strictObject({
+  revisionId: z.string().trim().min(1),
+  authorUserId: z.string().trim().min(1).optional(),
+  authorExecutionId: z.string().trim().min(1).optional(),
+  ...concurrencyFields,
+})
 
 export type ListPagesQuery = z.infer<typeof listPagesQuerySchema>
 export type CreatePageBody = z.infer<typeof createPageBodySchema>

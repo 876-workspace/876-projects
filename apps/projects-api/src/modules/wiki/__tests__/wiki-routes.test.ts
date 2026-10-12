@@ -522,14 +522,22 @@ describe('run artifact summary reads', () => {
     expect(status).toBe(401)
     expect(repository.listPages).not.toHaveBeenCalled()
   })
-  it('rejects ambiguous revision author writes before persistence', async () => {
+  it('records user and execution co-attribution on revision writes', async () => {
+    repository.createPage.mockResolvedValue(pageRow())
+    repository.createRevision.mockResolvedValue(revisionRow())
+
     const { status } = await requestJson('POST', BASE, {
       title: 'Plan',
       body: 'Plan content',
       authorUserId: 'human',
       authorExecutionId: 'execution',
     })
-    expect(status).toBe(400)
-    expect(repository.createRevision).not.toHaveBeenCalled()
+    expect(status).toBe(201)
+    expect(repository.createRevision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorUserId: 'human',
+        authorExecutionId: 'execution',
+      })
+    )
   })
 })

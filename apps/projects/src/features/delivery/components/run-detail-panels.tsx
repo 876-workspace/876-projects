@@ -96,6 +96,7 @@ export function RunOverviewPanel({
   detail,
   trackingHealth = null,
   now,
+  userLabels = {},
 }: {
   detail: Pick<
     DeliveryRunDetail,
@@ -109,6 +110,7 @@ export function RunOverviewPanel({
   >
   trackingHealth?: TrackingHealthResult | null
   now: number
+  userLabels?: Readonly<Record<string, string>>
 }) {
   const { run, issue, project, executions, checks, criteria, reports } = detail
   return (
@@ -141,6 +143,9 @@ export function RunOverviewPanel({
         reportCount={reports.data?.data.length ?? null}
         reportsHaveMore={reports.data?.has_more ?? false}
         now={now}
+        ownerLabel={
+          run.createdByUserId ? (userLabels[run.createdByUserId] ?? null) : null
+        }
       />
       <RunTrackingHealthPanel trackingHealth={trackingHealth} />
       {[executions.error, checks.error, criteria.error, reports.error].map(

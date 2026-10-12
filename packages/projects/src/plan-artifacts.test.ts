@@ -66,7 +66,7 @@ describe('plan artifact contracts', () => {
     ).toBe(false)
   })
 
-  it('requires exactly one author on create and version calls', () => {
+  it('accepts user and execution co-attribution on create and version calls', () => {
     expect(planArtifactCreateSchema.safeParse({ title: 'T' }).success).toBe(
       true
     )
@@ -76,7 +76,7 @@ describe('plan artifact contracts', () => {
         authorUserId: 'usr_1',
         authorExecutionId: 'exe_1',
       }).success
-    ).toBe(false)
+    ).toBe(true)
     expect(
       planArtifactVersionCreateSchema.safeParse({
         uploadSessionId: 'upl_1',
@@ -85,7 +85,7 @@ describe('plan artifact contracts', () => {
         authorUserId: 'usr_1',
         authorExecutionId: 'exe_1',
       }).success
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('opens uploads only for text/html inside the source bound', () => {

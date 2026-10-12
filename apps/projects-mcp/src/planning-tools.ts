@@ -20,6 +20,7 @@ import {
   planArtifactUploadSessionSchema,
   planArtifactVersionCreateSchema,
   planArtifactVersionSchema,
+  normalizePlanTitle,
 } from '@876/projects/contracts'
 import { requireWriteCapability } from './authorization'
 import { hasWriteScope, type Config } from './config'
@@ -77,6 +78,16 @@ const planMcpUpdateSchema = z
       ),
     { message: 'Provide a plan change.' }
   )
+
+// Agent plan writes enforce subject-only titles at the MCP boundary: the UI
+// already renders kind badges, so an "Implementation Plan" affix is stripped
+// before the write. Human web writes bypass MCP and are never rewritten.
+export function withSubjectOnlyTitle<T extends object>(
+  input: T & { title?: string }
+): T {
+  if (input.title === undefined) return input
+  return { ...input, title: normalizePlanTitle(input.title) }
+}
 
 export function registerPlanningTools(
   server: McpServer,
@@ -211,7 +222,7 @@ export function registerPlanningTools(
     'plan_create',
     {
       description:
-        'Create a draft planning document over Wiki without creating Issues or starting a Run. Use implementation_plan_upsert for canonical Issue plans.',
+        'Create a draft planning document over Wiki without creating Issues or starting a Run. Supply a subject-only title (no "Implementation Plan" prefix or suffix; kind badges render separately). Use implementation_plan_upsert for canonical Issue plans.',
       inputSchema: z.strictObject({
         projectId: project,
         input: planMcpCreateSchema.describe(
@@ -232,7 +243,7 @@ export function registerPlanningTools(
       const result = await client.plans.create(
         config.organizationId,
         args.projectId,
-        args.input
+        withSubjectOnlyTitle(args.input)
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(`Plan: ${result.data.webUrl}`, { plan: result.data })
@@ -242,7 +253,7 @@ export function registerPlanningTools(
     'plan_update',
     {
       description:
-        'Revise a generic Plan with human or AgentExecution authorship. Requires the current revision ID from plan_get; stale writes are rejected. Accepts Markdown bodies or RichDoc content (not both). No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
+        'Revise a generic Plan with human or AgentExecution authorship. Requires the current revision ID from plan_get; stale writes are rejected. Accepts Markdown bodies or RichDoc content (not both). Titles stay subject-only (no "Implementation Plan" affix). No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
       inputSchema: item.extend({
         input: planMcpUpdateSchema.describe(
           'Changed content or lifecycle fields, revision author, and the required concurrency token.'
@@ -263,7 +274,7 @@ export function registerPlanningTools(
         config.organizationId,
         args.projectId,
         args.planRef,
-        args.input
+        withSubjectOnlyTitle(args.input)
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(`Plan: ${result.data.webUrl}`, { plan: result.data })

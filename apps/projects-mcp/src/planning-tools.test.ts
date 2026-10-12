@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { config, createClient } from './handlers.test-fixtures'
 import { buildProjectsMcpServer } from './server'
+import { withSubjectOnlyTitle } from './planning-tools'
 
 const mockPage = {
   object: 'projects.wiki-page' as const,
@@ -509,5 +510,21 @@ describe('planning tools', () => {
       1
     )
     expect(textOf(result)).toContain('stored fallback')
+  })
+})
+
+describe('withSubjectOnlyTitle', () => {
+  it('strips redundant plan affixes and preserves other fields', () => {
+    expect(
+      withSubjectOnlyTitle({
+        title: 'Attribution — Implementation Plan',
+        body: 'content',
+      })
+    ).toEqual({ title: 'Attribution', body: 'content' })
+  })
+
+  it('passes inputs without titles through untouched', () => {
+    const input = { body: 'content' }
+    expect(withSubjectOnlyTitle(input)).toBe(input)
   })
 })

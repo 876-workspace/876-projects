@@ -71,19 +71,15 @@ export const planArtifactVersionSchema = z.strictObject({
 })
 export type PlanArtifactVersion = z.infer<typeof planArtifactVersionSchema>
 
-export const planArtifactCreateSchema = z
-  .strictObject({
-    title: z.string().trim().min(1).max(PLAN_ARTIFACT_MAX_TITLE_CHARS),
-    description: z
-      .string()
-      .trim()
-      .max(PLAN_ARTIFACT_MAX_DESCRIPTION_CHARS)
-      .default(''),
-    ...artifactAuthorFields,
-  })
-  .refine((value) => !(value.authorUserId && value.authorExecutionId), {
-    message: 'Choose one artifact author.',
-  })
+export const planArtifactCreateSchema = z.strictObject({
+  title: z.string().trim().min(1).max(PLAN_ARTIFACT_MAX_TITLE_CHARS),
+  description: z
+    .string()
+    .trim()
+    .max(PLAN_ARTIFACT_MAX_DESCRIPTION_CHARS)
+    .default(''),
+  ...artifactAuthorFields,
+})
 export type PlanArtifactCreate = z.infer<typeof planArtifactCreateSchema>
 export type PlanArtifactCreateInput = z.input<typeof planArtifactCreateSchema>
 
@@ -96,25 +92,17 @@ export type PlanArtifactUploadOpen = z.infer<
   typeof planArtifactUploadOpenSchema
 >
 
-export const planArtifactVersionCreateSchema = z
-  .strictObject({
-    uploadSessionId: z.string().trim().min(1).max(128),
-    fallbackText: z
-      .string()
-      .trim()
-      .min(1)
-      .max(PLAN_ARTIFACT_MAX_FALLBACK_BYTES),
-    searchableSummary: z
-      .string()
-      .trim()
-      .min(1)
-      .max(PLAN_ARTIFACT_MAX_SUMMARY_CHARS),
-    expectedVersion: z.number().int().min(1).optional(),
-    ...artifactAuthorFields,
-  })
-  .refine((value) => !(value.authorUserId && value.authorExecutionId), {
-    message: 'Choose one artifact author.',
-  })
+export const planArtifactVersionCreateSchema = z.strictObject({
+  uploadSessionId: z.string().trim().min(1).max(128),
+  fallbackText: z.string().trim().min(1).max(PLAN_ARTIFACT_MAX_FALLBACK_BYTES),
+  searchableSummary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(PLAN_ARTIFACT_MAX_SUMMARY_CHARS),
+  expectedVersion: z.number().int().min(1).optional(),
+  ...artifactAuthorFields,
+})
 export type PlanArtifactVersionCreate = z.infer<
   typeof planArtifactVersionCreateSchema
 >

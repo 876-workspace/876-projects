@@ -9,6 +9,7 @@ const {
   policyRepository,
   eventWrite,
   sessionsMod,
+  wikiWrites,
 } = vi.hoisted(() => ({
   tenantsMod: { resolveTenant: vi.fn() },
   projectsMod: { resolveProject: vi.fn() },
@@ -42,6 +43,17 @@ const {
     updateExecutionIfStatus: vi.fn(),
   },
   policyRepository: { ensurePolicy: vi.fn() },
+  wikiWrites: {
+    writeImplementationPlan: vi.fn(),
+    createPage: vi.fn(),
+    updatePage: vi.fn(),
+    removePage: vi.fn(),
+    restoreRevision: vi.fn(),
+    plansCreate: vi.fn(),
+    plansUpdate: vi.fn(),
+    plansLinksUpdate: vi.fn(),
+    plansCreateWork: vi.fn(),
+  },
   eventWrite: {
     emitDeliveryEvent: vi.fn(),
     resolveEventActor: vi.fn(
@@ -85,6 +97,24 @@ vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
 vi.mock('../../harness-sessions/index.js', () => sessionsMod)
+vi.mock('../../wiki/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../wiki/index.js')>()
+  return {
+    ...actual,
+    writeImplementationPlan: wikiWrites.writeImplementationPlan,
+    createPage: wikiWrites.createPage,
+    updatePage: wikiWrites.updatePage,
+    removePage: wikiWrites.removePage,
+    restoreRevision: wikiWrites.restoreRevision,
+    plans: {
+      ...actual.plans,
+      create: wikiWrites.plansCreate,
+      update: wikiWrites.plansUpdate,
+      linksUpdate: wikiWrites.plansLinksUpdate,
+      createWork: wikiWrites.plansCreateWork,
+    },
+  }
+})
 
 const service = await import('../delivery.service.js')
 const planService = await import('../delivery.plan-service.js')
@@ -364,6 +394,29 @@ describe('implementation runs', () => {
         metadata: { fromStatus: 'ready', toStatus: 'implementing' },
       })
     )
+  })
+
+  it('never writes plan state while transitioning run lifecycle', async () => {
+    const wiki = await import('../../wiki/index.js')
+    expect(vi.isMockFunction(wiki.writeImplementationPlan)).toBe(true)
+    const transitions = [
+      ['ready', 'implementing'],
+      ['implementing', 'verifying'],
+      ['verifying', 'blocked'],
+      ['blocked', 'verifying'],
+    ] as const
+    for (const [from, to] of transitions) {
+      repository.retrieveRun.mockResolvedValue(runRow({ status: from }))
+      repository.updateRun.mockResolvedValue(runRow({ status: to }))
+      const result = await service.updateRun('org_1', 'imprun_1', {
+        status: to,
+      })
+      expect(result.error).toBeNull()
+    }
+    expect(repository.updateRun).toHaveBeenCalledTimes(transitions.length)
+    for (const spy of Object.values(wikiWrites)) {
+      expect(spy).not.toHaveBeenCalled()
+    }
   })
 
   it('returns the existing run for a repeated sourceRef', async () => {

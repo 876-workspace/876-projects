@@ -17,9 +17,11 @@ import { wikiClient } from '@/lib/client/collaboration'
 function ArtifactReader({
   page,
   executions,
+  userLabels,
 }: {
   page: WikiPageSummary
   executions: readonly AgentExecution[]
+  userLabels: Readonly<Record<string, string>>
 }) {
   const [detail, setDetail] = useState<WikiPage | null>(null)
   const [error, setError] = useState<{ code?: string; message: string } | null>(
@@ -90,6 +92,7 @@ function ArtifactReader({
             }
             executionId={detail.authorExecutionId}
             userId={detail.authorUserId}
+            userLabels={userLabels}
           />
         </div>
       ) : null}
@@ -116,6 +119,7 @@ export function DeliveryArtifactStrip({
   issueId,
   runId,
   executions = [],
+  userLabels = {},
 }: {
   pages: readonly WikiPageSummary[]
   hasMore?: boolean
@@ -123,6 +127,7 @@ export function DeliveryArtifactStrip({
   issueId?: string
   runId?: string
   executions?: readonly AgentExecution[]
+  userLabels?: Readonly<Record<string, string>>
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [documents, setDocuments] = useState([...pages])
@@ -207,7 +212,12 @@ export function DeliveryArtifactStrip({
                 Collapse document
               </ProjectsButton>
             </div>
-            <ArtifactReader key={page.id} page={page} executions={executions} />
+            <ArtifactReader
+              key={page.id}
+              page={page}
+              executions={executions}
+              userLabels={userLabels}
+            />
           </>
         ) : null}
       </div>
