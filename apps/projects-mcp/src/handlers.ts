@@ -7,6 +7,7 @@ import type {
   UpdateIssueInput,
   UpdateProjectInput,
 } from '@876/projects/contracts'
+import { normalizePlanTitle } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -2419,7 +2420,9 @@ export async function handleImplementationPlansUpsert(
   const result = await client.delivery.plans.upsert(
     config.organizationId,
     issue,
-    input
+    input.title === undefined
+      ? input
+      : { ...input, title: normalizePlanTitle(input.title) }
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(

@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { projects } from '@/lib/clients/projects'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryArtifactStrip } from './delivery-artifact-strip'
 
@@ -15,11 +16,17 @@ export async function LinkedDocumentsData({
   issueId?: string
   runId?: string
 }) {
-  const result = await projects.wiki.summaries(orgId, projectId, {
-    issueId,
-    implementationRunId: runId,
-    limit: 25,
-  })
+  const [result, members, executions] = await Promise.all([
+    projects.wiki.summaries(orgId, projectId, {
+      issueId,
+      implementationRunId: runId,
+      limit: 25,
+    }),
+    loadMemberLabels(orgId),
+    runId
+      ? projects.delivery.executions.list(orgId, runId)
+      : Promise.resolve(null),
+  ])
   if (result.error)
     return (
       <ProjectsNotice
@@ -35,6 +42,8 @@ export async function LinkedDocumentsData({
       runId={runId}
       pages={result.data.data}
       hasMore={result.data.has_more}
+      executions={executions?.data?.data ?? []}
+      userLabels={members.labels}
     />
   )
 }

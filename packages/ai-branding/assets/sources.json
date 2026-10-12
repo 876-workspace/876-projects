@@ -1,0 +1,251 @@
+{
+  "_comment": "Provenance metadata for bundled brand assets. Every assets/<category>/*.svg must have an entry here or manifest generation fails. Migrated assets start as unverified manual entries; the P5 audit surfaces them for verification against the source precedence chain (official vendor asset, Lobe Icons, Simple Icons, trusted ecosystem source, fallback initials).",
+  "harnesses/amp": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/amp.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/antigravity": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/antigravity.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/chatgpt-web": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "harnesses/claude-code": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "harnesses/cline": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cline.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/codex-cli": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "harnesses/command-code": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/commandcode.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/cursor": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cursor.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/devin": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/devin.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/gemini-cli": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/geminicli.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/github-copilot": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "harnesses/goose": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/goose.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/grok-build": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/grok.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/junie": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/junie.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/kilo-code": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "harnesses/kimi-code": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/kimi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/kiro": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/kiro.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/minimax-code": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/minimax.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/muse-code": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "harnesses/openclaw": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/openclaw.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/opencode": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "harnesses/openhands": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/openhands.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/replit-agent": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/replit.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/roo-code": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/roocode.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/vscode": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "harnesses/warp-agent": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/warp.svg",
+    "license": "CC0-1.0",
+    "monochrome": false,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/windsurf": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/windsurf.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "harnesses/zed-agent": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/zedindustries.svg",
+    "license": "CC0-1.0",
+    "monochrome": false,
+    "verifiedAt": "2026-10-12"
+  },
+  "models/gemini": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/anthropic": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/cohere": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cohere.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "providers/deepseek": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/google": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/meta": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/microsoft": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/minimax": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/minimax.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  },
+  "providers/mistral": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/moonshot": {
+    "source": "manual",
+    "monochrome": false
+  },
+  "providers/openai": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "providers/openrouter": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "providers/qwen": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "providers/xai": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "providers/xiaomi": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/xiaomi.svg",
+    "license": "CC0-1.0",
+    "monochrome": false,
+    "verifiedAt": "2026-10-12"
+  },
+  "providers/zhipu": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/zhipu.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-10-12"
+  }
+}

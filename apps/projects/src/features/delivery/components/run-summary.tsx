@@ -47,6 +47,7 @@ export function RunSummary({
   reportCount,
   reportsHaveMore,
   now,
+  ownerLabel = null,
 }: {
   run: ImplementationRun
   issue: { identifier: string; title: string } | null
@@ -56,6 +57,7 @@ export function RunSummary({
   reportCount: number | null
   reportsHaveMore: boolean
   now: number
+  ownerLabel?: string | null
 }) {
   const orchestrators =
     executions?.filter((e) => e.role === 'orchestrator') ?? []
@@ -87,6 +89,12 @@ export function RunSummary({
         ) : null}
       </div>
       <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt className="text-fg-muted">Owner</dt>
+          <dd className="text-fg [overflow-wrap:anywhere] break-words">
+            {ownerLabel ?? run.createdByUserId ?? 'Not recorded'}
+          </dd>
+        </div>
         <div>
           <dt className="text-fg-muted">Executions</dt>
           <dd className="text-fg">{executions?.length ?? 'Unavailable'}</dd>

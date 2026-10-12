@@ -8,6 +8,8 @@ function subjectHref(event: DeliveryEvent) {
   if (event.subjectType === 'report')
     return `/reports/delivery/${event.subjectId}`
   if (event.subjectType === 'run') return `/delivery/runs/${event.runId}`
+  if (event.subjectType === 'delegation-token')
+    return `/delivery/runs/${event.runId}?section=executions#executions`
   const sections = {
     step: 'steps',
     task: 'tasks',

@@ -2910,7 +2910,9 @@ export const agentExecutionCreateSchema = z
     harnessSessionId: deliveryStepIdField(
       'Harness session this execution runs in. Resume one with harness_sessions_create_or_resume.'
     ),
-    harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
+    harnessKey: deliveryHarnessField(
+      'Harness key, such as codex-cli. Report the harness that actually ran; never infer it from the model.'
+    ),
     harnessVersion: deliveryHarnessField('Harness version.'),
     controllerHarnessKey: deliveryHarnessField(
       'Control surface driving the execution harness, such as t3-code.'

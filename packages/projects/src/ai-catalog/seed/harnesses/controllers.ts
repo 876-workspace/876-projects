@@ -39,6 +39,7 @@ export const CONTROLLER_HARNESSES: SeedHarness[] = [
     kind: 'coding-agent',
     status: 'observed',
     capabilities: {},
+    iconKey: 'harnesses/openclaw',
     verificationStatus: 'unverified',
     sourceKey: 'runtime-observation',
     lastVerifiedAt: V,

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   retrieve: vi.fn(),
   history: vi.fn(),
+  executionRetrieve: vi.fn(),
   labels: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('not-found')
@@ -18,6 +19,11 @@ vi.mock('@/lib/clients/projects', () => ({
       list: mocks.list,
       retrieve: mocks.retrieve,
       history: mocks.history,
+    },
+    delivery: {
+      executions: {
+        retrieve: mocks.executionRetrieve,
+      },
     },
   },
 }))
@@ -289,8 +295,10 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getByText('Ada')).toBeInTheDocument()
-    expect(screen.getByText('AgentExecution agex_1')).toBeInTheDocument()
+    expect(screen.getAllByText('Ada')).toHaveLength(2)
+    expect(
+      screen.getByRole('link', { name: 'Agent execution' })
+    ).toHaveAttribute('href', '/delivery/executions/agex_1')
     expect(screen.getByText('Unknown editor')).toBeInTheDocument()
     const hrefs = Array.from(container.querySelectorAll('a')).map(
       (anchor) => anchor.getAttribute('href') ?? ''
@@ -299,6 +307,38 @@ describe('PlanData reader', () => {
     expect(hrefs).not.toContainEqual(expect.stringContaining('rev_ai'))
     expect(hrefs).not.toContainEqual(expect.stringContaining('revision'))
     expect(hrefs).toContain('/projects/prj_1/wiki/wpg_1')
+  })
+
+  it('shows kind metadata with combined AI and user plan authorship', async () => {
+    const plan = makePlan()
+    plan.page.authorExecutionId = 'agex_1'
+    mocks.retrieve.mockResolvedValue({ data: plan, error: null })
+    mocks.history.mockResolvedValue(listEnvelope([], false))
+    mocks.executionRetrieve.mockResolvedValue({
+      data: {
+        modelKey: null,
+        rawModelIdentifier: 'Test Model',
+        modelProviderKey: null,
+        harnessKey: null,
+        routeKey: null,
+        role: 'implementer',
+      },
+      error: null,
+    })
+    render(
+      await PlanData({
+        orgId: 'org_1',
+        projectId: 'prj_1',
+        planRef: 'wpg_1',
+        canEdit: false,
+      })
+    )
+    expect(screen.getByText('exploration')).toBeInTheDocument()
+    expect(screen.getByText('Written by')).toBeInTheDocument()
+    expect(screen.getByText('Test Model')).toBeInTheDocument()
+    expect(screen.getByText('Ada')).toBeInTheDocument()
+    expect(screen.getByText(/Updated/)).toBeInTheDocument()
+    expect(mocks.executionRetrieve).toHaveBeenCalledWith('org_1', 'agex_1')
   })
 
   it('links real Phase/Issue targets and pinned Run revisions', async () => {

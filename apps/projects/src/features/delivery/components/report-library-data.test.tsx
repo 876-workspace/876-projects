@@ -1,6 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 const mocks = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { delivery: { reports: { list: mocks.list } } },
 }))
@@ -72,9 +75,7 @@ it('distinguishes empty results from API failure', async () => {
   const view = render(
     await ReportLibraryData({ orgId: 'org', searchParams: Promise.resolve({}) })
   )
-  expect(
-    screen.getByText('No reports match these filters.')
-  ).toBeInTheDocument()
+  expect(screen.getByText('No reports match these filters')).toBeInTheDocument()
   view.unmount()
   mocks.list.mockResolvedValue({
     data: null,
@@ -85,6 +86,6 @@ it('distinguishes empty results from API failure', async () => {
   )
   expect(screen.getByText('Delivery reports unavailable')).toBeInTheDocument()
   expect(
-    screen.queryByText('No reports match these filters.')
+    screen.queryByText('No reports match these filters')
   ).not.toBeInTheDocument()
 })

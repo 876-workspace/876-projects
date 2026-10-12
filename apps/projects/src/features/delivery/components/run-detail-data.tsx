@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import type {
@@ -51,16 +52,25 @@ async function RunPanelData({
 }) {
   switch (section) {
     case 'overview': {
-      const [issue, project, executions, checks, criteria, reports, tracking] =
-        await Promise.all([
-          sources.issue,
-          sources.project,
-          sources.executions,
-          sources.checks,
-          sources.criteria,
-          sources.reports,
-          sources.trackingContext,
-        ])
+      const [
+        issue,
+        project,
+        executions,
+        checks,
+        criteria,
+        reports,
+        tracking,
+        members,
+      ] = await Promise.all([
+        sources.issue,
+        sources.project,
+        sources.executions,
+        sources.checks,
+        sources.criteria,
+        sources.reports,
+        sources.trackingContext,
+        loadMemberLabels(orgId),
+      ])
       return (
         <RunOverviewPanel
           detail={{
@@ -76,6 +86,7 @@ async function RunPanelData({
             tracking && !tracking.error ? tracking.data.trackingHealth : null
           }
           now={now}
+          userLabels={members.labels}
         />
       )
     }

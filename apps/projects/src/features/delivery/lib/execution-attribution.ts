@@ -24,6 +24,10 @@ export function resolveExecutionAttribution(
         | 'rawProfile'
         | 'reasoningEffort'
         | 'rawReasoningEffort'
+        | 'modelName'
+        | 'harnessName'
+        | 'modelIconKey'
+        | 'harnessIconKey'
       >
     >
 ): ExecutionAttributionDisplay {
@@ -37,7 +41,10 @@ export function resolveExecutionAttribution(
     ? findDeliveryRoute(execution.routeKey)
     : undefined
   const rawModelIdentifier = execution.rawModelIdentifier?.trim()
-  const catalogName = model?.name
+  const catalogName = execution.modelName ?? model?.name
+  const rawIsCatalogKey =
+    rawModelIdentifier?.toLocaleLowerCase() ===
+    execution.modelKey?.toLocaleLowerCase()
   const rawIsBroaderThanCatalog =
     rawModelIdentifier &&
     catalogName &&
@@ -49,19 +56,25 @@ export function resolveExecutionAttribution(
     model: {
       key: execution.modelKey,
       name:
-        rawModelIdentifier && !rawIsBroaderThanCatalog
+        rawModelIdentifier && !rawIsCatalogKey && !rawIsBroaderThanCatalog
           ? rawModelIdentifier
           : (catalogName ??
             rawModelIdentifier ??
             execution.modelKey ??
             'Unknown model'),
-      iconKey: model ? resolveDeliveryModelIconKey(model) : undefined,
+      iconKey:
+        execution.modelIconKey ??
+        (model ? resolveDeliveryModelIconKey(model) : undefined),
       providerKey: execution.modelProviderKey ?? model?.providerKey ?? null,
     },
     harness: {
       key: execution.harnessKey,
-      name: harness?.name ?? execution.harnessKey ?? 'Unknown harness',
-      iconKey: harness?.iconKey,
+      name:
+        execution.harnessName ??
+        harness?.name ??
+        execution.harnessKey ??
+        'Unknown harness',
+      iconKey: execution.harnessIconKey ?? harness?.iconKey,
     },
     route: {
       key: execution.routeKey,

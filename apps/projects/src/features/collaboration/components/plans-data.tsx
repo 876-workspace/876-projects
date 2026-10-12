@@ -12,6 +12,7 @@ import {
 } from '@/design-system/data/projects-table'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form'
 import { PlanActions } from './plan-actions'
 import { RichDocView } from './richdoc-view'
@@ -210,9 +211,15 @@ export async function PlanData({
       />
     )
   }
-  const [history, members] = await Promise.all([
+  const [history, members, authorExecution] = await Promise.all([
     projects.plans.history(orgId, projectId, plan.id, { limit: 25 }),
     loadMemberLabels(orgId),
+    plan.page.authorExecutionId
+      ? projects.delivery.executions.retrieve(
+          orgId,
+          plan.page.authorExecutionId
+        )
+      : Promise.resolve(null),
   ])
   const richdoc =
     plan.page.contentFormat === 'richdoc'
@@ -221,7 +228,27 @@ export async function PlanData({
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
-        <h1 className="projects-page-title mb-6">{plan.title}</h1>
+        <p className="text-fg-muted mb-2 text-[11px] tracking-wide uppercase">
+          {planKindLabel(plan.kind)}
+        </p>
+        <h1 className="projects-page-title mb-3">{plan.title}</h1>
+        <div className="mb-6 flex flex-col gap-2 text-[12.5px]">
+          <div className="text-fg-muted">
+            <span>Written by </span>
+            <DeliveryAuthor
+              execution={authorExecution?.data ?? null}
+              executionId={plan.page.authorExecutionId}
+              userId={plan.page.authorUserId}
+              userLabels={members.labels}
+            />
+          </div>
+          <p className="text-fg-muted">
+            Updated{' '}
+            {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
+              timeZone: 'UTC',
+            })}
+          </p>
+        </div>
         {richdoc ? (
           <RichDocView
             value={richdoc}
@@ -325,9 +352,21 @@ export async function PlanData({
                     {revision.authorUserId
                       ? (members.labels[revision.authorUserId] ??
                         revision.authorUserId)
-                      : revision.authorExecutionId
-                        ? `AgentExecution ${revision.authorExecutionId}`
-                        : 'Unknown editor'}
+                      : null}
+                    {revision.authorUserId && revision.authorExecutionId
+                      ? ' · '
+                      : null}
+                    {revision.authorExecutionId ? (
+                      <Link
+                        className={linkClass}
+                        href={`/delivery/executions/${encodeURIComponent(revision.authorExecutionId)}`}
+                      >
+                        Agent execution
+                      </Link>
+                    ) : null}
+                    {!revision.authorUserId && !revision.authorExecutionId
+                      ? 'Unknown editor'
+                      : null}
                   </p>
                   <p className="text-fg-muted text-[11.5px]">
                     {new Date(revision.createdAt * 1000).toLocaleString(

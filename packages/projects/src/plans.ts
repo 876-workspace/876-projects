@@ -83,20 +83,16 @@ const editableFields = {
   status: planStatusSchema,
   summary: z.string().max(5000).nullable(),
 }
-export const planCreateSchema = z
-  .strictObject({
-    ...editableFields,
-    body: editableFields.body.optional(),
-    kind: editableFields.kind.default('exploration'),
-    status: planStatusSchema.default('draft'),
-    summary: editableFields.summary.optional(),
-    associations: planLinksSchema.default([]),
-    ...authorFields,
-    ...richContentFields,
-  })
-  .refine((value) => !(value.authorUserId && value.authorExecutionId), {
-    message: 'Choose one revision author.',
-  })
+export const planCreateSchema = z.strictObject({
+  ...editableFields,
+  body: editableFields.body.optional(),
+  kind: editableFields.kind.default('exploration'),
+  status: planStatusSchema.default('draft'),
+  summary: editableFields.summary.optional(),
+  associations: planLinksSchema.default([]),
+  ...authorFields,
+  ...richContentFields,
+})
 export const planUpdateSchema = z
   .strictObject({
     title: editableFields.title.optional(),
@@ -107,9 +103,6 @@ export const planUpdateSchema = z
     ...authorFields,
     ...richContentFields,
     ...concurrencyFields,
-  })
-  .refine((value) => !(value.authorUserId && value.authorExecutionId), {
-    message: 'Choose one revision author.',
   })
   .refine(
     (value) =>
@@ -308,4 +301,25 @@ export function planWebUrl(
   origin = 'https://876-projects.vercel.app'
 ) {
   return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(pageId)}`
+}
+
+const REDUNDANT_PLAN_PREFIX = /^implementation plans?\s*[-–—:.|]\s+/i
+const REDUNDANT_PLAN_SUFFIX = /\s*[-–—:.|]\s*implementation plans?$/i
+
+// Agent-facing plan writes carry subject-only titles: the UI already renders
+// kind badges and section headers, so an "Implementation Plan" affix is
+// definitionally redundant. Only the exact affix with a separator is stripped;
+// genuine subject words, bare kind names, and empty results are preserved.
+export function normalizePlanTitle(title: string): string {
+  const trimmed = title.trim()
+  let normalized = trimmed
+  for (let round = 0; round < 3; round += 1) {
+    const next = normalized
+      .replace(REDUNDANT_PLAN_PREFIX, '')
+      .replace(REDUNDANT_PLAN_SUFFIX, '')
+      .trim()
+    if (next === normalized) break
+    normalized = next
+  }
+  return normalized.length > 0 ? normalized : trimmed
 }

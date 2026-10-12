@@ -1,3 +1,12 @@
+/**
+ * Compatibility fallback for delivery identity display data.
+ *
+ * @deprecated Canonical icon truth lives in `@876/ai-branding` (generated
+ * manifest + resolvers). This module stays importable with a frozen API for
+ * display names, routes, and filter tables until PROJ-621 (A1) ships the
+ * static registry. Do not add new keys here; resolve new icons in
+ * `@876/ai-branding` instead.
+ */
 export type DeliveryProvider = {
   key: string
   name: string
@@ -83,20 +92,90 @@ export const DELIVERY_HARNESSES: readonly DeliveryHarness[] = [
 ]
 
 export const DELIVERY_MODELS: readonly DeliveryModel[] = [
-  { key: 'gpt-6-sol', name: 'GPT-6 Sol', providerKey: 'openai', iconKey: 'providers/openai' },
-  { key: 'gpt-6-luna', name: 'GPT-6 Luna', providerKey: 'openai', iconKey: 'providers/openai' },
-  { key: 'gpt-6-astra', name: 'GPT-6 Astra', providerKey: 'openai', iconKey: 'providers/openai' },
-  { key: 'claude-opus-5-5', name: 'Claude Opus 5.5', providerKey: 'anthropic', iconKey: 'providers/anthropic' },
-  { key: 'claude-sonnet-5', name: 'Claude Sonnet 5', providerKey: 'anthropic', iconKey: 'providers/anthropic' },
-  { key: 'claude-fable-5-1', name: 'Claude Fable 5.1', providerKey: 'anthropic', iconKey: 'providers/anthropic' },
-  { key: 'muse-spark-1.3-contributor', name: 'Muse Spark 1.3 Contributor', providerKey: 'meta', iconKey: 'providers/meta' },
-  { key: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', providerKey: 'deepseek', iconKey: 'providers/deepseek' },
-  { key: 'gemini-3.1-pro', name: 'Gemini 3.1 Pro', providerKey: 'google', iconKey: 'models/gemini' },
-  { key: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', providerKey: 'google', iconKey: 'models/gemini' },
-  { key: 'nex-agi/nex-n2.5-pro', name: 'Nex N2.5 Pro', providerKey: 'openrouter', iconKey: 'providers/openrouter' },
-  { key: 'kimi-k3', name: 'Kimi K3', providerKey: 'moonshot', iconKey: 'providers/moonshot' },
-  { key: 'glm-5.3', name: 'GLM 5.3', providerKey: 'zhipu', iconKey: 'providers/zhipu' },
-  { key: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', providerKey: 'deepseek', iconKey: 'providers/deepseek' },
+  {
+    key: 'gpt-6-sol',
+    name: 'GPT-6 Sol',
+    providerKey: 'openai',
+    iconKey: 'providers/openai',
+  },
+  {
+    key: 'gpt-6-luna',
+    name: 'GPT-6 Luna',
+    providerKey: 'openai',
+    iconKey: 'providers/openai',
+  },
+  {
+    key: 'gpt-6-astra',
+    name: 'GPT-6 Astra',
+    providerKey: 'openai',
+    iconKey: 'providers/openai',
+  },
+  {
+    key: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
+    providerKey: 'anthropic',
+    iconKey: 'providers/anthropic',
+  },
+  {
+    key: 'claude-sonnet-5',
+    name: 'Claude Sonnet 5',
+    providerKey: 'anthropic',
+    iconKey: 'providers/anthropic',
+  },
+  {
+    key: 'claude-fable-5-1',
+    name: 'Claude Fable 5.1',
+    providerKey: 'anthropic',
+    iconKey: 'providers/anthropic',
+  },
+  {
+    key: 'muse-spark-1.3-contributor',
+    name: 'Muse Spark 1.3 Contributor',
+    providerKey: 'meta',
+    iconKey: 'providers/meta',
+  },
+  {
+    key: 'deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash',
+    providerKey: 'deepseek',
+    iconKey: 'providers/deepseek',
+  },
+  {
+    key: 'gemini-3.1-pro',
+    name: 'Gemini 3.1 Pro',
+    providerKey: 'google',
+    iconKey: 'models/gemini',
+  },
+  {
+    key: 'gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
+    providerKey: 'google',
+    iconKey: 'models/gemini',
+  },
+  {
+    key: 'nex-agi/nex-n2.5-pro',
+    name: 'Nex N2.5 Pro',
+    providerKey: 'openrouter',
+    iconKey: 'providers/openrouter',
+  },
+  {
+    key: 'kimi-k3',
+    name: 'Kimi K3',
+    providerKey: 'moonshot',
+    iconKey: 'providers/moonshot',
+  },
+  {
+    key: 'glm-5.3',
+    name: 'GLM 5.3',
+    providerKey: 'zhipu',
+    iconKey: 'providers/zhipu',
+  },
+  {
+    key: 'deepseek-v4-pro',
+    name: 'DeepSeek V4 Pro',
+    providerKey: 'deepseek',
+    iconKey: 'providers/deepseek',
+  },
 ]
 
 export const DELIVERY_ROUTES: readonly DeliveryRoute[] = [
@@ -132,7 +211,8 @@ export const DELIVERY_MODULE_KEY = 'delivery'
 export const DELIVERY_MODULE_DEFINITION = {
   key: DELIVERY_MODULE_KEY,
   label: 'Delivery',
-  description: 'Plan implementation runs, dispatch agent briefs, and verify delivery work.',
+  description:
+    'Plan implementation runs, dispatch agent briefs, and verify delivery work.',
   optional: true,
   enabledByDefault: true,
 } as const
@@ -140,9 +220,7 @@ export const DELIVERY_MODULE_DEFINITION = {
 const KNOWN_ICON_KEYS = new Set<string>([
   ...DELIVERY_PROVIDERS.map((provider) => provider.iconKey),
   ...DELIVERY_HARNESSES.map((harness) => harness.iconKey),
-  ...DELIVERY_MODELS.flatMap((model) =>
-    model.iconKey ? [model.iconKey] : []
-  ),
+  ...DELIVERY_MODELS.flatMap((model) => (model.iconKey ? [model.iconKey] : [])),
 ])
 
 export function isKnownDeliveryIcon(iconKey: string): boolean {
@@ -150,8 +228,13 @@ export function isKnownDeliveryIcon(iconKey: string): boolean {
 }
 
 export function fallbackInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((word) => word.length > 0)
-  const letters = words.slice(0, 2).map((word) => word.slice(0, 1).toUpperCase())
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0)
+  const letters = words
+    .slice(0, 2)
+    .map((word) => word.slice(0, 1).toUpperCase())
   return letters.length > 0 ? letters.join('') : '?'
 }
 

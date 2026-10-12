@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
   },
   transpilePackages: sharedTranspilePackages([
     '@876/account',
+    '@876/ai-branding',
     '@876/core',
     '@876/crm',
     '@876/workspace',

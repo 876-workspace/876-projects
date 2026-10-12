@@ -17,8 +17,10 @@ export function ExecutionIdentity({
       config?.model.rawIdentifier ?? execution.rawModelIdentifier,
     harnessKey: config?.harness.harnessKey ?? execution.harnessKey,
   })
-  const model = execution.modelName ?? fallback.model.name
+  const model = fallback.model.name
   const harness = execution.harnessName ?? fallback.harness.name
+  const modelIconKey = execution.modelIconKey ?? fallback.model.iconKey
+  const harnessIconKey = execution.harnessIconKey ?? fallback.harness.iconKey
   const reasoning = config?.options.find(
     (option) => option.semanticKey === 'reasoning.effort'
   )
@@ -36,15 +38,20 @@ export function ExecutionIdentity({
   return (
     <div className="flex min-w-0 items-start gap-2 text-[13px] leading-[18px]">
       <AiMark
-        iconKey={execution.harnessIconKey ?? fallback.harness.iconKey}
-        name={harness}
+        iconKey={modelIconKey}
+        name={model}
         className="mt-0.5 size-4 shrink-0"
       />
       <div className="min-w-0 break-words">
         <p className="text-fg font-medium">
           {model} <span className="text-fg-muted font-normal">· {label}</span>
         </p>
-        <p className="text-fg-muted">
+        <p className="text-fg-muted flex items-center gap-1.5">
+          <AiMark
+            iconKey={harnessIconKey}
+            name={harness}
+            className="size-3.5"
+          />
           {harness}, {execution.role}
         </p>
         {detailed ? (
