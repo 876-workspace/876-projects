@@ -114,13 +114,13 @@ reuse or create. Use semantic `typeRole` values for new work items, and set
 `implementNow: true` on exactly one Issue. The tool resolves configured type
 roles, performs bounded same-Project discovery, validates ownership, prepares
 the requested hierarchy, and returns resolved IDs plus `WorkIntent` and
-non-blocking tracking warnings. It does not start a session or Run.
+tracking warnings requiring resolution. It does not start a session or Run.
 
 Map the returned `intent` to `workIntent` and forward `trackingWarnings` to
 `development_session_start`; then create/resume the selected Issue's Run and
-register the real execution when tracking is available. If the high-level tool is
-unavailable, use the bounded individual tools. A Projects outage never blocks
-requested coding. Exploration does not manufacture an implementation Issue or
+register the real execution and verify its observed Live lease. If the high-level
+tool is unavailable, use bounded individual tools. Failures require immediate
+disclosure, pending reconciliation and active repair alongside authorized work. Exploration does not manufacture an implementation Issue or
 Run.
 
 ### Classification fixtures
@@ -246,17 +246,28 @@ historical Issues when introducing Projects. Route new work to the correct
 Project, review open work selectively, and leave completed history in place
 unless migration is requested.
 
-For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and AgentExecution at the depth required by Project policy. A failed tracking write never delays authorized implementation. Use Implementation Steps for real run stages; do not call them phases.
+For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and AgentExecution at the depth required by Project policy. A failed tracking write requires immediate disclosure and active repair alongside implementation; it never permits skipping tracking. Use Implementation Steps for real run stages; do not call them phases.
 
-### Non-blocking tracking ladder
+### Mandatory tracking and recovery
 
-1. **Projects unavailable:** continue the requested work. Save known facts and a stable source reference in a gitignored `.876/pending-tracking/` note; replay once Projects is reachable.
-2. **Project unclear:** file a Capture without a Project hint. Continue unless the user's own rules require an owner decision.
-3. **Project known, no Issue:** search for same-scope work and create one small Issue. If creation fails, file a Capture when possible and continue.
-4. **Issue exists:** record the session, Run, execution, report, verification, and development links according to `development_policy_get`. Do not invent IDs for missing records.
-5. **Work already happened:** reconcile afterward. Search and reuse records first, using stable source references so replay is idempotent.
+876 Projects usage and verified Live presence are mandatory for every repository
+task. Search for matching Projects, Phases and Issues; reuse them or automatically
+create missing records within authorized scope. Never ask the user to create
+records the agent can create. Exploration uses Capture/Plan; do not manufacture
+an implementation Run solely for visibility.
 
-Light tracking asks for an Issue or Capture, a final report, and a development link. Standard adds session, Run, execution, a plan for non-trivial work, verification, and completion reconciliation when supported. Strict adds Steps, delegated briefs, and partial reports at meaningful boundaries. A Run remains Issue-scoped; if the Issue cannot be created, the code work proceeds and the Run is recorded later. Retry a failed tracking write once at most and mention unresolved tracking in one handoff line.
+Register the real native session and execution, attach supported presence, and
+verify this exact execution's fresh observed lease and Live state in
+`delivery_live_scopes_list` before substantive work. Registration, attachment,
+Recent activity and another execution's lease are insufficient. Reverify at
+work boundaries.
+
+If tools, writes or presence fail, disclose the exact failure immediately,
+record known facts under gitignored `.876/pending-tracking/`, and actively
+diagnose and repair tracking while authorized work continues. Retry once per
+concrete repair attempt and reconcile at the next boundary. Pending metadata
+does not satisfy tracking or Live requirements. Never treat an outage as
+permission to abandon tracking. See `.agents/rules/implementation-tracker.md`.
 
 Read `planning_capabilities_get` before acting on Software Entity, RichDoc, or HTML artifact guidance. Skip absent capabilities and never invent a Software Entity ID. When software context cannot be recorded, state that in the final report.
 
@@ -272,7 +283,7 @@ are Waves A–E, not Project Phases.
 
 ### Recording at implementation start
 
-The following is the tracked path when its tools and records are available. It is not an editing gate. Follow the user's and repository's planning rules before Projects defaults.
+The following tracking path is mandatory for all work. Automatically create missing records and verify Live presence; repair failures alongside authorized work. Follow the user's and repository's planning rules before Projects defaults.
 
 1. Resolve the real Issue with `issues_list`/`issue_get`; inspect its comments and reuse matching work rather than creating a duplicate.
 2. Resolve Project Phase membership during planning. Reuse the Issue's current meaningful Project Phase, assign the applicable existing one, or leave it unassigned when no Project Phase is warranted. Do not create a Project Phase for every Issue or infer a Cycle from Implementation Steps.
@@ -479,12 +490,11 @@ Markdown descriptions.
 
 ### Before implementation
 
-Every coherent codebase change should eventually resolve to one 876 Projects
-Issue. Search first; reuse same-scope work or create a small Issue. Projects
-tracking is a side effect, not a precondition: if a Project, Issue, Run, or tool
-is unavailable, continue the authorized change and reconcile later. When
-available and policy calls for it, start/resume the session, Issue-scoped Run,
-and actual AgentExecution. Never fabricate an ID.
+Every coherent codebase change must resolve to one 876 Projects Issue at intake.
+Search first, then reuse matching records or automatically create missing ones.
+Register the actual session, Issue-scoped Run and execution and verify its Live
+lease. If tools or presence fail, disclose and actively repair tracking alongside
+authorized work; preserve pending reconciliation. Never fabricate an ID.
 
 Choose the real topology: `direct` for one implementer, `orchestrated` for a
 coordinator with delegated children, `parallel` for peer workers, `continued`
@@ -527,7 +537,7 @@ validated session/execution/Run/Project IDs. Never auto-register the holder as
 an AI worker. Disclose the fallback, verify the projection, and stop it at task
 end, cancellation, handoff, or idle waiting. A timeout or detached shell job
 alone does not establish session ownership. If the runtime cannot guarantee
-cleanup, report unconfirmed presence and continue work. Prefer the native
+cleanup, report the exact presence failure and actively repair it alongside work; pending reconciliation does not satisfy Live presence. Prefer the native
 integration whenever supported; Run completion does not terminate a holder.
 
 Record known catalog model/harness keys separately from the raw identifier for
@@ -552,7 +562,7 @@ For local root or delegated CLI executions, use
 harness session fresh while the actual child process runs. Pass the registered
 session and execution IDs (and known Run/Project IDs); the command loads the
 Projects MCP package `.env` when present, validates the links, and never creates
-replacement delivery records when those IDs are supplied. Tracking failure remains non-blocking.
+replacement delivery records when those IDs are supplied. Tracking failure requires immediate disclosure and active repair alongside authorized work.
 
 The process adapter renews a session-bound token every 25 seconds; renewal is
 coalesced on the server and writes no DeliveryEvent. Activity-only integrations
@@ -567,7 +577,7 @@ Supply `PROJECTS_MODEL_IDENTIFIER`, `PROJECTS_HARNESS_VERSION`,
 `PROJECTS_ROUTE_KEY` and `PROJECTS_RUNTIME_SELECTION` (validated runtime-selection
 JSON) only when the host knows them. A missing Run cannot be invented: resolve
 the owning Issue/Run at intake, then link the host session. Unsupported hosts
-continue with presence unconfirmed.
+must disclose unconfirmed presence and actively repair the integration alongside work.
 
 Before silent CI or human review, update the Run with `declaredWait: { reason,
 expectedUntil }`; the server permits at most four hours, renewable, or null to
@@ -676,7 +686,7 @@ default_tools_approval_mode = "writes"
 
 ## Selective formal GitHub publication
 
-Using Projects for meaningful implementation changes is encouraged. When available, record useful Issues, Runs, reports and durable software context. Never let an unavailable tracker or missing record delay the requested work.
+876 Projects usage and verified Live presence are mandatory for all repository work. Reuse matching records or automatically create missing ones. If tracking or presence fails, disclose the failure immediately and repair it alongside authorized work; never silently bypass tracking.
 GitHub Issues are a selected formal repository-facing subset, never a required
 Delivery stage. Not every Projects work item should have a GitHub issue.
 
@@ -767,7 +777,7 @@ or initiative. For authorized implementation, prefer
 `development_work_prepare` to resolve configured roles and bounded-search
 same-Project records. Mark exactly one concrete Issue for implementation and
 map its returned `intent` to session `workIntent`. If unavailable, use bounded
-individual tools and continue coding through tracking outages. Reuse matching
+individual tools. Tracking outages require immediate disclosure and active repair alongside coding, with pending reconciliation. Reuse matching
 records; create only missing deliverables and retain IDs for the session.
 
 A substantial feature/improvement spanning independently deliverable changes
@@ -780,7 +790,7 @@ normalized dependencies for actual blockers. Create a Cycle only when the user
 or existing schedule supplies a real time box. Loose ideas stay Captures/Plans.
 No extra approval is needed to structure work already authorized by the user.
 
-When Projects tracking is available, create/resume the Issue Run and transition it through
+Create/resume the Issue Run and transition it through
 `planning` → `ready` → `implementing`; register the execution and explicitly
 transition `queued` → `running` with its actual start time. Attach the harness
 session and current Step. A proposed Run and queued execution do not represent
@@ -793,7 +803,7 @@ the model turn while work is active and stop on exit/completion. Tracking writes
 refresh the linked session; neither an open Run nor an idle MCP server proves
 that work is happening. Do not send model heartbeat spam or extend presence to
 hide stale agents. On handoff/end, submit a Report and transition the execution
-truthfully. Tracking outages never gate normal coding; continue and reconcile.
+truthfully. Tracking outages require active repair and pending reconciliation alongside work; they never excuse omitting tracking.
 
 Planning presentation follows explicit user instructions, repository/harness/
 organization rules, project conventions, linked Plans/docs, optional Projects

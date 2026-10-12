@@ -23,7 +23,7 @@ describe('generated Projects guidance', () => {
       'never infer live from writes'
     )
   })
-  it('preserves the planning boundary and non-blocking execution rules', () => {
+  it('preserves planning boundaries and mandatory tracking', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Before any code change, read'
     )
@@ -38,7 +38,7 @@ describe('generated Projects guidance', () => {
       'Never inherit child identity'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Tracking never gates authorized implementation'
+      '876 Projects usage and verified Live presence are mandatory for all repository work'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('or rich artifacts')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
@@ -47,16 +47,16 @@ describe('generated Projects guidance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('ten related candidates')
   })
 
-  it('protects the two-path tracking preflight invariant', () => {
+  it('requires automatic record creation and active recovery without bypass', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'connected tracking or deferred reconciliation'
+      'Create missing records automatically within authorized scope'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'one bounded availability/discovery check'
+      'active repair while authorized work continues'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('one focused lookup')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'not that the preflight may be silently skipped'
+      'Deferred metadata never satisfies tracking or Live requirements'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('.876/pending-tracking/')
   })
