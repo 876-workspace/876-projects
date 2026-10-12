@@ -7,6 +7,8 @@ import {
 import {
   activeAgentCount,
   executionTopologyLabel,
+  isLiveHomeWork,
+  liveHomeWork,
   resolveHomePresence,
   sortHomeActiveWork,
   subAgents,
@@ -86,6 +88,47 @@ function work(overrides: Partial<ActiveDeliveryWork> = {}) {
 }
 
 describe('Home live presence', () => {
+  it('includes only work with a Run and a fresh running execution', () => {
+    const live = work()
+
+    expect(isLiveHomeWork(live, 1000)).toBe(true)
+    expect(liveHomeWork([live], 1000)).toEqual([live])
+  })
+
+  it('excludes an item whose published live presence has expired', () => {
+    const expired = work({
+      presence: { ...work().presence!, expiresAt: 999 },
+    })
+
+    expect(isLiveHomeWork(expired, 1000)).toBe(false)
+    expect(liveHomeWork([expired], 1000)).toEqual([])
+  })
+
+  it.each(['recent', 'idle', 'stale', 'offline'] as const)(
+    'excludes %s presence from Home live work',
+    (state) => {
+      const item = work({
+        presence: { ...work().presence!, state, expiresAt: null },
+      })
+
+      expect(isLiveHomeWork(item, 1000)).toBe(false)
+      expect(liveHomeWork([item], 1000)).toEqual([])
+    }
+  )
+
+  it('excludes an inconsistent live marker without a live execution', () => {
+    const item = work({ activeExecutions: [] })
+
+    expect(resolveHomePresence(item, 1000)).toBe('live')
+    expect(isLiveHomeWork(item, 1000)).toBe(false)
+  })
+
+  it('excludes a runless item even when presence and execution look live', () => {
+    const item = work({ run: null })
+
+    expect(isLiveHomeWork(item, 1000)).toBe(false)
+  })
+
   it('uses the server presence and stops showing a row at its published expiry', () => {
     expect(resolveHomePresence(work(), 1000)).toBe('live')
     expect(

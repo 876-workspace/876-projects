@@ -25,6 +25,24 @@ export function resolveHomePresence(
   return presence.state
 }
 
+export function isLiveHomeWork(
+  item: ActiveDeliveryWork,
+  nowSeconds: number
+): boolean {
+  return (
+    item.run !== null &&
+    resolveHomePresence(item, nowSeconds) === 'live' &&
+    activeAgentCount(item, nowSeconds) > 0
+  )
+}
+
+export function liveHomeWork(
+  items: ActiveDeliveryWork[],
+  nowSeconds: number
+): ActiveDeliveryWork[] {
+  return items.filter((item) => isLiveHomeWork(item, nowSeconds))
+}
+
 const PRESENCE_ORDER: Record<HomePresence, number> = {
   live: 0,
   recent: 1,

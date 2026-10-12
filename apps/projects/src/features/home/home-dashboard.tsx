@@ -31,6 +31,7 @@ import { homeLiveScopes } from '@/features/live/visible-scopes'
 import {
   activeAgentCount,
   executionTopologyLabel,
+  liveHomeWork,
   relativeActivity,
   resolveHomePresence,
   sortHomeActiveWork,
@@ -504,18 +505,17 @@ function LiveNow({
   refreshFailed: boolean
 }) {
   const items = result.data?.data ?? EMPTY_ACTIVE_WORK
-  const liveItems = items.filter(
-    (item) => resolveHomePresence(item, now) === 'live'
-  )
-  const sorted = sortHomeActiveWork(items, now)
+  const liveItems = liveHomeWork(items, now)
+  const sorted = sortHomeActiveWork(liveItems, now)
   const activeRunCount = new Set(
-    items.flatMap((item) => (item.run ? [item.run.id] : []))
+    liveItems.flatMap((item) => (item.run ? [item.run.id] : []))
   ).size
   const agentCount = liveItems.reduce(
     (count, item) => count + activeAgentCount(item, now),
     0
   )
-  const interval = items.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
+  const interval =
+    liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
     <section id="live-now" className="min-w-0 lg:col-span-7">
@@ -525,7 +525,7 @@ function LiveNow({
           href={canViewDelivery ? '/delivery' : undefined}
           detail={
             canViewDelivery
-              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
+              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
               : undefined
           }
         />
@@ -535,9 +535,9 @@ function LiveNow({
             description={result.error.message}
           />
         ) : null}
-        {refreshFailed && items.length ? (
+        {refreshFailed ? (
           <p role="status" className="text-fg-muted mb-2 text-[11px]">
-            Could not refresh. Showing the latest available activity.
+            Could not refresh live work. Showing the latest available state.
           </p>
         ) : null}
         {!canViewDelivery ? (
@@ -823,9 +823,11 @@ export function HomeDashboard({
   const [activeResult, setActiveResult] = useState(initialActive)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [now, setNow] = useState(initialNow)
-  const interval = activeResult.data?.data.length
-    ? HOME_POLL_ACTIVE_MS
-    : HOME_POLL_IDLE_MS
+  const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
+  const live = liveHomeWork(active, now)
+  // Idle polling stays relaxed; focus, visibility, and online events still
+  // trigger an immediate refresh.
+  const interval = live.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   useEffect(() => {
     let disposed = false
@@ -843,7 +845,8 @@ export function HomeDashboard({
       pending = true
       controller = new AbortController()
       try {
-        const next = await deliveryClient.active(100, controller.signal, false)
+        // Home's Live surface must not consume broad Started/offline work.
+        const next = await deliveryClient.active(100, controller.signal, true)
         if (disposed) return
         if (next.error) setRefreshFailed(true)
         else {
@@ -886,29 +889,13 @@ export function HomeDashboard({
     return () => window.clearInterval(timer)
   }, [initialScopes])
 
-  const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
-  const live = active.filter(
-    (item) => resolveHomePresence(item, now) === 'live'
-  )
   const workingRuns = new Set(
     live.flatMap((item) => (item.run ? [item.run.id] : []))
   ).size
-  const runningAgents = new Set(
-    live.flatMap((item) => [
-      ...(item.orchestrator?.presence?.state === 'live'
-        ? [item.orchestrator.id]
-        : []),
-      ...item.activeExecutions
-        .filter(
-          (execution) =>
-            execution.status === 'running' &&
-            execution.presence?.state === 'live' &&
-            execution.presence.expiresAt !== null &&
-            execution.presence.expiresAt >= now
-        )
-        .map((execution) => execution.id),
-    ])
-  ).size
+  const runningAgents = live.reduce(
+    (count, item) => count + activeAgentCount(item, now),
+    0
+  )
   const visibleScopes = homeLiveScopes(liveDelivery.scopes)
   const effectiveSummary = {
     ...summary,
