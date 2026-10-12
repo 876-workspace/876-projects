@@ -30,12 +30,26 @@ export const issueOrderSchema = z.enum([
   'priority',
 ])
 
+export const issueWorkKindSchema = z.enum([
+  'cleanup',
+  'refactor',
+  'documentation',
+  'testing',
+  'performance',
+  'security',
+  'infrastructure',
+  'migration',
+  'design',
+  'investigation',
+])
+
 export const listIssuesQuerySchema = z
   .strictObject({
     github: z.enum(['linked', 'not-linked', 'open', 'closed']).optional(),
     project: z.string().trim().min(1).optional(),
     milestoneId: z.string().trim().min(1).optional(),
     typeKey: z.string().trim().min(1).optional(),
+    workKind: z.string().trim().min(1).optional(),
     status: z.string().trim().min(1).optional(),
     priority: z.string().trim().min(1).optional(),
     assignee: z.string().trim().min(1).optional(),
@@ -60,6 +74,7 @@ export const createIssueBodySchema = z.strictObject({
   description: z.string().trim().nullable().optional(),
   status: issueStatusSchema.optional(),
   typeKey: z.string().trim().min(1).optional(),
+  workKind: issueWorkKindSchema.nullable().optional(),
   milestoneId: z.string().trim().nullable().optional(),
   taskListId: z.string().trim().nullable().optional(),
   cycleId: z.string().trim().nullable().optional(),
@@ -91,6 +106,7 @@ export const updateIssueBodySchema = z
     description: z.string().trim().nullable().optional(),
     status: issueStatusSchema.optional(),
     typeKey: z.string().trim().min(1).optional(),
+    workKind: issueWorkKindSchema.nullable().optional(),
     milestoneId: z.string().trim().nullable().optional(),
     taskListId: z.string().trim().nullable().optional(),
     cycleId: z.string().trim().nullable().optional(),
@@ -116,6 +132,7 @@ export const updateIssueBodySchema = z
 export type IssueStatus = z.infer<typeof issueStatusSchema>
 export type IssuePriority = z.infer<typeof issuePrioritySchema>
 export type IssueOrder = z.infer<typeof issueOrderSchema>
+export type IssueWorkKind = z.infer<typeof issueWorkKindSchema>
 export type ListIssuesQuery = z.infer<typeof listIssuesQuerySchema>
 export type CreateIssueBody = z.infer<typeof createIssueBodySchema>
 export type UpdateIssueBody = z.infer<typeof updateIssueBodySchema>

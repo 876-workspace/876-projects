@@ -210,6 +210,12 @@ export async function list(
         .map((value) => value.trim())
         .filter(Boolean)
     : undefined
+  const workKind = query.workKind
+    ? query.workKind
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : undefined
   const label = query.label
     ? (Array.isArray(query.label) ? query.label : [query.label])
         .flatMap((value) => value.split(','))
@@ -221,6 +227,7 @@ export async function list(
     project: query.project,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
+    workKind,
     github: query.github,
     status,
     priority,
@@ -243,6 +250,7 @@ export async function list(
     project: query.project,
     milestoneId: query.milestoneId,
     typeKey: query.typeKey,
+    workKind,
     github: query.github,
     status,
     priority,
@@ -411,6 +419,7 @@ export async function create(
         workflowStateId: state.id,
         typeKey,
         workItemTypeId: workItemType.id,
+        workKind: body.workKind ?? null,
         milestoneId: milestone?.id ?? null,
         taskListId: taskList?.id ?? null,
         cycleId: cycle?.id ?? null,
@@ -808,6 +817,17 @@ export async function update(
   }
 
   if (
+    body.workKind !== undefined &&
+    body.workKind !== (existing.workKind ?? null)
+  ) {
+    eventsToWrite.push({
+      type: 'work-kind-changed',
+      fromValue: existing.workKind ?? null,
+      toValue: body.workKind,
+    })
+  }
+
+  if (
     body.assigneeUserId !== undefined &&
     body.assigneeUserId !== existing.assigneeUserId
   ) {
@@ -897,6 +917,7 @@ export async function update(
     updateParams.typeKey = body.typeKey
     updateParams.workItemTypeId = targetType?.id ?? null
   }
+  if (body.workKind !== undefined) updateParams.workKind = body.workKind
   if (body.milestoneId !== undefined)
     updateParams.milestoneId = targetMilestone?.id ?? null
   if (body.taskListId !== undefined)
