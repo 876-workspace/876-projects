@@ -6,6 +6,23 @@ import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
 const root = resolve(import.meta.dirname, '../../..')
 
 describe('generated Projects guidance', () => {
+  it('requires observed root presence through delegation and verification', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Register the root before delegation'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'keep it running through integration and verification'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'an observed adapter lease is required'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'After registration read delivery_live_scopes_list'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'never infer live from writes'
+    )
+  })
   it('preserves the planning boundary and non-blocking execution rules', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Before any code change, read'
@@ -18,7 +35,7 @@ describe('generated Projects guidance', () => {
       'continuation, follow-up, or replacement lineage'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never inherit child identity'
+      'Never inherit child identity'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Tracking never gates authorized implementation'

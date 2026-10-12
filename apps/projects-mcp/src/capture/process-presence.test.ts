@@ -183,6 +183,7 @@ function createClient(
   } = {}
 ) {
   const sessions = {
+    recordPresenceFailure: vi.fn(async () => success({ recorded: true })),
     createOrResume: vi.fn(async () => success(session)),
     retrieve: vi.fn(async () => overrides.sessionResult ?? success(session)),
     beginPresence: vi.fn(async () => success({ token: 'session-bound-token' })),

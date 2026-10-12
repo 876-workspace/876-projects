@@ -7,7 +7,7 @@ import type {
   UpdateIssueInput,
   UpdateProjectInput,
 } from '@876/projects/contracts'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -16,6 +16,7 @@ import {
 } from '@876/projects/agent-brief'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config'
+import { attachNativePresence } from './capture/native-companion'
 import {
   getTimeOperatorClient,
   toTimeContext,
@@ -2009,17 +2010,47 @@ export async function handleDevelopmentSessionStart(
   const parsed = developmentSessionStartSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { workIntent, trackingWarnings, ...sessionInput } = parsed.data
+  const warnings = [...(trackingWarnings ?? [])]
+  const projectRef = sessionInput.projectId ?? workIntent?.projectId
+  let projectId: string | undefined
+  if (projectRef) {
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      projectRef
+    )
+    if (project.error) return toolError(project.error)
+    projectId = project.data.id
+    if (workIntent?.projectId && workIntent.projectId !== projectId)
+      return invalidArguments(
+        new z.ZodError([
+          {
+            code: 'custom',
+            path: ['workIntent', 'projectId'],
+            message: 'Work intent and session must belong to the same Project.',
+          },
+        ])
+      )
+  } else {
+    warnings.push({
+      code: 'projects/presence-project-missing',
+      message:
+        'Session has no resolved Project and cannot hold live presence. Resolve development_work_prepare.intent.projectId or project_get.id; reconcile tracking without delaying implementation.',
+    })
+  }
   const metadata = { ...(sessionInput.metadata ?? {}) }
   delete metadata.workIntent
   delete metadata.trackingWarnings
   if (workIntent) metadata.workIntent = workIntent
-  if (trackingWarnings) metadata.trackingWarnings = trackingWarnings
+  metadata.trackingWarnings = warnings
   const hasWorkMetadata =
-    workIntent !== undefined || trackingWarnings !== undefined
+    workIntent !== undefined ||
+    warnings.length > 0 ||
+    trackingWarnings !== undefined
   const result = await client.delivery.sessions.createOrResume(
     config.organizationId,
     {
       ...sessionInput,
+      ...(projectId ? { projectId } : {}),
       ...(sessionInput.metadata !== undefined || hasWorkMetadata
         ? { metadata }
         : {}),
@@ -2028,11 +2059,13 @@ export async function handleDevelopmentSessionStart(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `Session ${result.data.id} [${result.data.status}] (${result.data.harnessKey ?? 'unknown harness'})`,
+    `Session ${result.data.id} [${result.data.status}] (${result.data.harnessKey ?? 'unknown harness'}). Presence requires an observed adapter lease; registration alone is not live.${warnings.length ? ` Tracking warnings: ${warnings.map((warning) => warning.message).join(' ')}` : ''}`,
     {
       sessionId: result.data.id,
       harnessKey: result.data.harnessKey,
       status: result.data.status,
+      projectId: result.data.projectId,
+      trackingWarnings: warnings,
     }
   )
 }
@@ -2796,9 +2829,13 @@ export async function handleAgentExecutionUpdate(
     input
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatAgentExecution(result.data), {
-    execution: result.data,
-  })
+  const presenceNote = await attachNativePresence(client, config, result.data)
+  return toolSuccess(
+    `${formatAgentExecution(result.data)}${presenceNote ? `\n${presenceNote}` : ''}`,
+    {
+      execution: result.data,
+    }
+  )
 }
 
 function formatCatalogEntries(

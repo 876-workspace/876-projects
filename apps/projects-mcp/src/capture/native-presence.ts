@@ -1,0 +1,157 @@
+import { readFile, stat } from 'node:fs/promises'
+import type { NativePresenceState } from '../types/native-presence'
+import { readTranscriptChunk } from './transcript-reader'
+import {
+  startProcessPresence,
+  type ProcessPresenceClient,
+} from './process-presence'
+import type { Config } from '../config'
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+/** Consume lifecycle fields only; native prompts and tool payloads never leave this process. */
+export function observeNativePresence(
+  state: NativePresenceState,
+  value: unknown,
+  harness: 'codex' | 'muse',
+  expectedSessionId: string
+) {
+  const row = record(value)
+  if (!row) return
+  const payload = record(row.payload)
+  if (!payload) return
+  if (harness === 'codex') {
+    if (row.type === 'session_meta') {
+      if (payload.id !== expectedSessionId)
+        throw new Error('native-session-mismatch')
+      state.sessionId = expectedSessionId
+    }
+    if (state.sessionId === null || row.type !== 'event_msg') return
+    const task = typeof payload.turn_id === 'string' ? payload.turn_id : null
+    if (payload.type === 'task_started' && task) state.activeTasks.add(task)
+    if (payload.type === 'task_complete' || payload.type === 'turn_aborted') {
+      if (task) state.activeTasks.delete(task)
+      else state.activeTasks.clear()
+    }
+    return
+  }
+  const stream = record(row.stream)
+  if (stream?.kind !== 'session' || stream.id !== expectedSessionId) return
+  state.sessionId = expectedSessionId
+  if (row.payload_type === 'session.end') {
+    state.ended = true
+    state.activeTasks.clear()
+  }
+  if (row.payload_type !== 'runtime.session.task') return
+  const event = record(payload.event)
+  if (!event) return
+  const task = event?.task_id
+  if (typeof task !== 'string') return
+  if (event.kind === 'started') {
+    state.ended = false
+    state.activeTasks.add(task)
+  }
+  if (
+    ['completed', 'failed', 'canceled', 'cancelled'].includes(
+      String(event.kind)
+    )
+  )
+    state.activeTasks.delete(task)
+}
+
+/** Observe one native session and its host, never an arbitrary long-lived MCP process. */
+export async function runNativePresence(
+  client: ProcessPresenceClient,
+  config: Config,
+  env: NodeJS.ProcessEnv,
+  path: string,
+  harness: 'codex' | 'muse',
+  hostPid: number,
+  signal: AbortSignal,
+  warn: (message: string) => void
+) {
+  const nativeSessionId = env.PROJECTS_EXTERNAL_SESSION_ID
+  if (!nativeSessionId || !Number.isSafeInteger(hostPid) || hostPid <= 1)
+    throw new Error('native-identity-required')
+  const session = await client.delivery.sessions.retrieve(
+    config.organizationId,
+    env.PROJECTS_HARNESS_SESSION_ID ?? '',
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
+  )
+  if (
+    session.error ||
+    session.data.externalSessionId !== nativeSessionId ||
+    !(
+      harness === 'codex' ? ['codex', 'codex-cli'] : ['muse', 'muse-code']
+    ).includes(session.data.harnessKey ?? '')
+  )
+    throw new Error('native-session-mismatch')
+
+  const state: NativePresenceState = {
+    sessionId: null,
+    activeTasks: new Set(),
+    ended: false,
+  }
+  const hostIdentity = async () => {
+    process.kill(hostPid, 0)
+    if (process.platform !== 'linux') return null
+    const host = await readFile(`/proc/${hostPid}/stat`, 'utf8')
+    return host.slice(host.lastIndexOf(')') + 2).split(' ')[19]
+  }
+  const originalHost = await hostIdentity()
+  let offset = 0
+  let skippingOversizedRecord = false
+  let started = false
+  let stop: (() => void) | undefined
+  try {
+    while (!signal.aborted) {
+      // The PID must be supplied by the harness that owns this exact native session.
+      if ((await hostIdentity()) !== originalHost)
+        throw new Error('native-host-replaced')
+      const size = (await stat(path)).size
+      if (size < offset) throw new Error('native-session-truncated')
+      if (size > offset) {
+        const chunk = await readTranscriptChunk(path, offset, 8 * 1024 * 1024)
+        if (chunk.byteSize > 0) {
+          const lines = chunk.bytes.toString('utf8').split('\n')
+          if (skippingOversizedRecord) lines.shift()
+          skippingOversizedRecord =
+            chunk.bytes.length > 0 && chunk.bytes.at(-1) !== 0x0a
+          if (skippingOversizedRecord) lines.pop()
+          for (const line of lines) {
+            if (line.trim())
+              observeNativePresence(
+                state,
+                JSON.parse(line),
+                harness,
+                nativeSessionId
+              )
+          }
+          offset = chunk.nextOffset
+          if (offset < size && chunk.byteSize > 0) continue
+        }
+      }
+      if (state.ended || (state.sessionId && state.activeTasks.size === 0))
+        return
+      if (state.sessionId && state.activeTasks.size && !started) {
+        started = true
+        stop = startProcessPresence(client, config, env, signal, warn)
+      }
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', done)
+          resolve()
+        }
+        const timer = setTimeout(done, 1000)
+        signal.addEventListener('abort', done, { once: true })
+      })
+    }
+  } finally {
+    stop?.()
+  }
+}

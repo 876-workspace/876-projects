@@ -3,7 +3,12 @@ export * from './types/execution-metadata'
 export * from './types/software'
 export * from './ai-runtime'
 export * from './ai-execution-runtime'
-export { canonicalReasoningEffortSchema } from './delivery-enums'
+export {
+  canonicalReasoningEffortSchema,
+  LIVE_EXECUTION_TTL_SECONDS,
+  presenceFailureCodeSchema,
+  type PresenceFailureCode,
+} from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
 export * from './delivery-provenance-types'

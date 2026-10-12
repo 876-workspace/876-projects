@@ -7,7 +7,9 @@ import type {
   Result,
 } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { presenceFailureCodeSchema } from '@876/projects/contracts'
 import type { Config } from '../config'
+import { recordSessionPresenceFailure } from './session-presence'
 import {
   registerProcessExecution,
   finishProcessExecution,
@@ -26,7 +28,7 @@ const PRIVATE_PROJECTS_ENV_KEYS = [
 
 type SessionResource = Pick<
   ProjectsOperatorClient['delivery']['sessions'],
-  'retrieve' | 'beginPresence' | 'renewPresence'
+  'retrieve' | 'beginPresence' | 'renewPresence' | 'recordPresenceFailure'
 >
 type ExecutionResource = Pick<
   ProjectsOperatorClient['delivery']['executions'],
@@ -180,6 +182,30 @@ export function startProcessPresence(
   let refreshing = false
   let warnedRefresh = false
   let interval: ReturnType<typeof setInterval> | undefined
+  let recordedFailure = false
+  const reportWarning = (message: string) => {
+    warn(message)
+    if (recordedFailure || lifetime.aborted) return
+    recordedFailure = true
+    // Persist one safe diagnostic even when validation failed before lease creation.
+    void (async () => {
+      const sessionId = readId(env, 'PROJECTS_HARNESS_SESSION_ID')
+      if (!sessionId) return
+      const recorded = await recordSessionPresenceFailure(
+        client.delivery.sessions,
+        config.organizationId,
+        sessionId,
+        presenceFailureCodeSchema.parse(message.split('] ')[1]?.split(';')[0]),
+        requestSignal(lifetime)
+      )
+      if (!recorded)
+        warn(
+          '[876 Projects presence] diagnostic unavailable; command continues.'
+        )
+    })().catch(() =>
+      warn('[876 Projects presence] diagnostic unavailable; command continues.')
+    )
+  }
 
   const stop = () => {
     stopped = true
@@ -190,7 +216,7 @@ export function startProcessPresence(
   const warnRefreshOnce = () => {
     if (warnedRefresh) return
     warnedRefresh = true
-    safeWarning(warn, 'refresh')
+    safeWarning(reportWarning, 'refresh')
   }
 
   const initialize = async () => {
@@ -199,7 +225,7 @@ export function startProcessPresence(
       config,
       env,
       lifetime,
-      warn
+      reportWarning
     )
     if (!session || stopped || lifetime.aborted) return
 
@@ -241,7 +267,7 @@ export function startProcessPresence(
   }
 
   void initialize().catch(() => {
-    if (!stopped && !lifetime.aborted) safeWarning(warn, 'lookup')
+    if (!stopped && !lifetime.aborted) safeWarning(reportWarning, 'lookup')
   })
   return stop
 }

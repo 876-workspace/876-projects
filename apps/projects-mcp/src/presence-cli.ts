@@ -1,6 +1,7 @@
 import { createProjectsOperatorClient } from './server.js'
 import { validateConfig } from './config.js'
 import { runChildCommand } from './capture/process-presence.js'
+import { runNativePresence } from './capture/native-presence.js'
 
 function warn(message: string) {
   process.stderr.write(`${message}\n`)
@@ -8,6 +9,43 @@ function warn(message: string) {
 
 async function main() {
   const argv = process.argv.slice(2)
+  if (argv[0] === '--native-session') {
+    const [, harness, path, rawHostPid] = argv
+    if (
+      (harness !== 'codex' && harness !== 'muse') ||
+      !path ||
+      !rawHostPid ||
+      argv.length !== 4
+    ) {
+      warn(
+        'Usage: 876-projects-presence --native-session <codex|muse> <session-log> <host-pid>'
+      )
+      process.exitCode = 2
+      return
+    }
+    const config = validateConfig(process.env)
+    const lifetime = new AbortController()
+    const shutdown = () => lifetime.abort()
+    process.once('SIGINT', shutdown)
+    process.once('SIGTERM', shutdown)
+    try {
+      await runNativePresence(
+        createProjectsOperatorClient(config),
+        config,
+        process.env,
+        path,
+        harness,
+        Number(rawHostPid),
+        lifetime.signal,
+        warn
+      )
+    } finally {
+      lifetime.abort()
+      process.off('SIGINT', shutdown)
+      process.off('SIGTERM', shutdown)
+    }
+    return
+  }
   const separator = argv.indexOf('--')
   const commandArgs = separator >= 0 ? argv.slice(separator + 1) : []
   const [command, ...args] = commandArgs

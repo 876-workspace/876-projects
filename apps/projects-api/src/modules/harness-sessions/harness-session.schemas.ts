@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   harnessSessionStatusSchema,
   executionMetadataSchema,
+  presenceFailureCodeSchema,
 } from '@876/projects/contracts'
 
 export const sessionParamsSchema = z.strictObject({
@@ -30,7 +31,14 @@ export const createSessionBodySchema = z.strictObject({
 })
 
 export const sessionStatusSchema = harnessSessionStatusSchema
-export const beginPresenceBodySchema = z.strictObject({ executionId: z.string().min(1) })
-export const renewPresenceBodySchema = z.strictObject({ token: z.string().regex(/^[a-f0-9]{64}$/) })
+export const presenceFailureBodySchema = z.strictObject({
+  code: presenceFailureCodeSchema,
+})
+export const beginPresenceBodySchema = z.strictObject({
+  executionId: z.string().min(1),
+})
+export const renewPresenceBodySchema = z.strictObject({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+})
 
 export type CreateSessionBody = z.infer<typeof createSessionBodySchema>

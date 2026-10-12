@@ -10,7 +10,21 @@ import {
   createSessionBodySchema,
   organizationSessionParamsSchema,
   sessionParamsSchema,
+  presenceFailureBodySchema,
 } from './harness-session.schemas.js'
+
+export async function recordPresenceFailure(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  const body = presenceFailureBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await presence.recordPresenceFailure(
+      params.organizationId,
+      params.sessionId,
+      body.code
+    )
+  )
+}
 
 export async function beginPresence(req: Request, res: Response) {
   const params = sessionParamsSchema.parse(req.params)

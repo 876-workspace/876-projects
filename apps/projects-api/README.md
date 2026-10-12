@@ -5,6 +5,20 @@ and controllers adapt transport; services own policy; repositories alone own
 database queries and transactions. Shared wire contracts live in
 `@876/projects/contracts`.
 
+## Harness presence
+
+Native harness companions and child-process wrappers acquire an exclusive lease
+through `POST /v1/organizations/:organizationId/delivery/harness-sessions/:sessionId/presence/start`
+and renew through `/presence`. The active session, running execution and Run
+must share a Project. A lease belongs to one execution and cannot be replaced
+while fresh, except after that execution has definitively ended.
+
+Adapters record bounded diagnostic codes through `POST .../:sessionId/presence/failure`.
+This internal-key route accepts `{ code }` from `presenceFailureCodeSchema` and
+returns `{ recorded }`. It updates only `metadata.presenceFailure`; even if a
+session ends concurrently, diagnostics cannot revive it, refresh activity, or
+extend its lease. Read diagnostics through the normal harness-session GET.
+
 ## Delivery reports
 
 `delivery.report-service.ts` owns report submission, finalization, supersession

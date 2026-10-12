@@ -2,7 +2,12 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ListActiveDeliveryWorkQuery } from '@876/projects/contracts'
 import { LIVE_EXECUTION_TTL_SECONDS } from './delivery.presence.js'
-import { HOME_VISIBILITY_HORIZON_SECONDS, COMPLETED_GRACE_SECONDS, HANDOFF_GRACE_SECONDS, DECLARED_WAIT_MAX_SECONDS } from './delivery.live-state.js'
+import {
+  HOME_VISIBILITY_HORIZON_SECONDS,
+  COMPLETED_GRACE_SECONDS,
+  HANDOFF_GRACE_SECONDS,
+  DECLARED_WAIT_MAX_SECONDS,
+} from './delivery.live-state.js'
 
 // Select the page before loading its executions. Ranking stays in Postgres;
 // completed history and report bodies never cross this boundary.
@@ -166,7 +171,7 @@ export function buildActiveWorkQuery(
           'finishedAt', e.finished_at, 'harnessVersion', e.harness_version,
           'controllerHarnessKey', e.controller_harness_key,
           'runtimeConfiguration', e.runtime_configuration,
-          'leaseObservedAt', CASE WHEN session.status = 'active' AND jsonb_typeof(session.metadata->'leaseObservedAt') = 'number' THEN (session.metadata->>'leaseObservedAt')::bigint ELSE NULL END,
+          'leaseObservedAt', CASE WHEN session.status = 'active' AND session.metadata->>'leaseExecutionId' = e.id AND jsonb_typeof(session.metadata->'leaseObservedAt') = 'number' THEN (session.metadata->>'leaseObservedAt')::bigint ELSE NULL END,
           'modelProviderKey', e.model_provider_key,
           'modelKey', COALESCE(e.canonical_model_key, e.model_key), 'rawModelIdentifier', e.raw_model_identifier,
           'reasoningEffort', e.reasoning_effort,

@@ -40,6 +40,10 @@ describe('handlers', () => {
   beforeEach(() => {
     fetchMock.mockReset()
     vi.restoreAllMocks()
+    vi.spyOn(client.projects, 'retrieve').mockResolvedValue({
+      data: mockProject,
+      error: null,
+    })
   })
 
   it.each([handleHarnessSessionsCreateOrResume, handleDevelopmentSessionStart])(
@@ -83,7 +87,7 @@ describe('handlers', () => {
     const workIntent = {
       shape: 'feature' as const,
       summary: 'Add Plan Workspace filters.',
-      projectId: 'prj_console',
+      projectId: mockProject.id,
       issueId: 'iss_123',
     }
     const trackingWarnings = [
@@ -94,7 +98,7 @@ describe('handlers', () => {
     ]
 
     await handleDevelopmentSessionStart(client, config, {
-      projectId: 'prj_console',
+      projectId: mockProject.id,
       harnessKey: 'codex-cli',
       metadata: {
         source: 'test',
@@ -110,6 +114,73 @@ describe('handlers', () => {
       expect.objectContaining({
         metadata: { source: 'test', workIntent, trackingWarnings },
       })
+    )
+  })
+
+  it('binds the session to the canonical Project from work preparation when the caller omits projectId', async () => {
+    const create = vi
+      .spyOn(client.delivery.sessions, 'createOrResume')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/invalid-request', message: 'Test response' },
+      })
+    await handleDevelopmentSessionStart(client, config, {
+      harnessKey: 'codex',
+      workIntent: {
+        shape: 'bug',
+        summary: 'Repair presence',
+        projectId: mockProject.id,
+      },
+    })
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({ projectId: mockProject.id })
+    )
+  })
+
+  it('records a missing Project as a presence degradation even when the caller supplies no warnings', async () => {
+    const create = vi
+      .spyOn(client.delivery.sessions, 'createOrResume')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/invalid-request', message: 'Test response' },
+      })
+    await handleDevelopmentSessionStart(client, config, {
+      harnessKey: 'codex',
+      trackingWarnings: [],
+    })
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({
+        metadata: {
+          trackingWarnings: [
+            expect.objectContaining({
+              code: 'projects/presence-project-missing',
+            }),
+          ],
+        },
+      })
+    )
+  })
+
+  it('resolves a Project key before writing the canonical session identity', async () => {
+    const create = vi
+      .spyOn(client.delivery.sessions, 'createOrResume')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/invalid-request', message: 'Test response' },
+      })
+    await handleDevelopmentSessionStart(client, config, {
+      harnessKey: 'codex',
+      projectId: mockProject.key,
+    })
+    expect(client.projects.retrieve).toHaveBeenCalledWith(
+      config.organizationId,
+      mockProject.key
+    )
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({ projectId: mockProject.id })
     )
   })
 
