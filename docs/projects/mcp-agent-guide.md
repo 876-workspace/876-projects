@@ -288,9 +288,51 @@ Do not use Issue comments for mechanical Step progress such as “started UI” 
 ### At completion and handoff
 
 - Submit a `final` execution report summarizing scope, key decisions, meaningful files/areas, migration notes, verification, known limitations, documentation, and follow-up Issues.
-- Record required verification and development links, including the PR when available. Complete the Run only after its gates pass; a completed Run does not complete its Project Phase.
+- Record required verification and development links, including the PR when available. Finish the implementation and terminate real executions truthfully, then complete the Run; a completed Run does not complete its Project Phase. Tracking gaps never block termination: missing Plans, Reports, verification, docs, or reconciliation stay visible through `trackingHealth` and may be repaired later. Read `development_context` after completion to inspect `trackingHealth`.
 - Reconcile durable documentation and Software Entity context when the change warrants it.
 - Before ending, ask whether a fresh session can resume or review from `implementation_context`, the plan, Reports, verification, and development links without the original conversation. If not, bring Projects current.
+
+### Implementation lifecycle vs tracking health
+
+Run status describes the lifecycle of the development attempt. Its `outcome` and `completionSummary` record what actually happened (`completed`, `partial`, `failed`, `blocked`, or `canceled`); tracking health describes how completely Projects recorded and reconciled it (`complete`, `attention-required`, or `degraded`). A terminal Run with gaps is valid; gaps never keep the agent active, and later reconciliation can move tracking to `complete` without changing the Run's completion time. Tracking `unavailable` means the caller could not reach Projects at all; it is a client-side projection, never a server-computed state. Tracking-v2 completion calls require an outcome and a non-empty completion summary.
+
+Example A — fully healthy:
+
+```text
+Run completed
+Verification passed
+Docs updated
+Tracking complete
+```
+
+Example B — documentation follow-up remains:
+
+```text
+Run completed
+Verification passed
+Docs pending
+Tracking attention-required
+```
+
+`development_reconcile` accepts bounded `documentationEvidence` entries with `wikiPageId`, `revisionId`, and optional `entityId`. Use this for architecture documents even when no Software Entity applies. Each supplied revision must belong to this Project and have been authored by the reconciling execution during the Run. Entity evidence must match that entity's canonical Wiki page. Unsupported `updated` claims are rejected; use `pending` for unfinished documentation. Reconciliation also accepts empty `changes` and `entities` with `docsStatus: 'not-needed'` when nothing changed.
+
+Example C — Projects capability unavailable during reconciliation:
+
+```text
+Run completed
+Projects reconciliation unavailable
+Tracking degraded
+```
+
+Example D — failed attempt, fully recorded:
+
+```text
+Run failed
+Reports and verification recorded
+Tracking complete
+```
+
+Tracking completeness must not be confused with implementation success.
 
 ### Keep reads bounded
 
