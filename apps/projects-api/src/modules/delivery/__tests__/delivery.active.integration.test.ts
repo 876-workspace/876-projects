@@ -505,7 +505,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect((await listActiveWork(org, {})).data?.items).toMatchObject([
         { issue: { id: started.id }, run: null, orchestrator: null },
       ])
+      expect(
+        (await listActiveWork(org, { liveOnly: true })).data?.items
+      ).toEqual([])
     })
+    it.each(['completed', 'canceled'])(
+      'keeps a Started Issue with a %s historical Run broad-only',
+      async (status) => {
+        const started = await issue(true)
+        await run(started.id, status)
+
+        expect((await listActiveWork(org, {})).data?.items).toMatchObject([
+          { issue: { id: started.id }, run: null, orchestrator: null },
+        ])
+        expect(
+          (await listActiveWork(org, { liveOnly: true })).data?.items
+        ).toEqual([])
+      }
+    )
     it('chooses one best run per issue rather than duplicating issue rows', async () => {
       const parent = await issue()
       await run(parent.id, 'implementing', 1)

@@ -1,0 +1,299 @@
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  activeDeliveryWorkListSchema,
+  activeDeliveryWorkSchema,
+  type ActiveDeliveryWork,
+} from '@876/projects/contracts'
+import { deliveryClient } from '@/lib/client/delivery'
+import { HomeDashboard } from './home-dashboard'
+
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}))
+
+vi.mock('@/design-system/primitives/projects-card', () => ({
+  ProjectsCard: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+}))
+
+vi.mock('@/design-system/surfaces/projects-notice', () => ({
+  ProjectsNotice: () => null,
+}))
+
+vi.mock('@/features/delivery/components/ai-mark', () => ({
+  AiMark: () => null,
+}))
+
+vi.mock('@/features/delivery/lib/execution-attribution', () => ({
+  resolveExecutionAttribution: () => ({
+    harness: { iconKey: null, name: 'Codex' },
+    model: { name: 'Model' },
+    reasoningEffort: null,
+    role: 'implementer',
+  }),
+}))
+
+vi.mock('@/features/live/components/live-delivery-section', () => ({
+  LiveDeliverySection: () => null,
+}))
+
+vi.mock('@/features/live/hooks/use-live-delivery', () => ({
+  useLiveDelivery: () => ({ scopes: [], now: 1000, failed: false }),
+}))
+
+vi.mock('@/lib/client/delivery', () => ({
+  deliveryClient: { active: vi.fn() },
+}))
+
+function work(
+  presence: ActiveDeliveryWork['presence'] = {
+    state: 'offline',
+    lastActivityAt: 990,
+    ageSeconds: 10,
+    expiresAt: null,
+  },
+  run: ActiveDeliveryWork['run'] = null,
+  executionStatus: 'running' | 'queued' | null = null
+) {
+  const activeExecutions =
+    executionStatus || presence?.state === 'live'
+      ? [
+          {
+            id: 'execution-1',
+            role: 'implementer' as const,
+            status: executionStatus ?? ('running' as const),
+            modelKey: 'gpt-6-sol',
+            rawModelIdentifier: null,
+            harnessKey: 'codex-cli',
+            routeKey: null,
+            startedAt: 900,
+            lastActivityAt: 990,
+            sessionLastSeenAt: null,
+            presence:
+              executionStatus === 'queued'
+                ? {
+                    state: 'offline' as const,
+                    lastActivityAt: 990,
+                    ageSeconds: 10,
+                    expiresAt: null,
+                  }
+                : presence,
+            reportStatus: null,
+            harnessSessionId: null,
+          },
+        ]
+      : []
+
+  return activeDeliveryWorkSchema.parse({
+    object: 'projects.active-delivery-work',
+    issue: {
+      id: 'issue-1',
+      identifier: 'PROJ-546',
+      title: 'Started issue without live execution',
+      status: 'in-progress',
+      assigneeUserId: null,
+    },
+    project: { id: 'project-1', key: 'PROJ', name: 'Projects' },
+    phase: null,
+    cycle: null,
+    run,
+    currentStep: null,
+    orchestrator: null,
+    activeExecutions,
+    branch: null,
+    latestActivity: { type: null, at: 990 },
+    presence,
+    taskCounts: {
+      total: 0,
+      pending: 0,
+      inProgress: 0,
+      blocked: 0,
+      completed: 0,
+      canceled: 0,
+      skipped: 0,
+      failed: 0,
+    },
+    verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
+    harnessSession: null,
+    developmentLinks: [],
+    blocked: false,
+  })
+}
+
+function list(items: ActiveDeliveryWork[]) {
+  return activeDeliveryWorkListSchema.parse({
+    object: 'list',
+    data: items,
+    has_more: false,
+    url: '/v1/delivery/active',
+    total_count: items.length,
+  })
+}
+
+function renderHome(items: ActiveDeliveryWork[] = []) {
+  return render(
+    <HomeDashboard
+      canViewDelivery
+      initialActive={{ data: list(items), error: null }}
+      initialNow={1000}
+      summary={{
+        mine: 0,
+        open: 0,
+        activeRuns: 0,
+        activeExecutions: 0,
+        dueSoon: 0,
+      }}
+      issues={[]}
+      projects={[]}
+      outcomes={[]}
+    />
+  )
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(1_000_000)
+  vi.mocked(deliveryClient.active).mockReset()
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('Home live delivery', () => {
+  it('does not render an offline Started Issue with no Run', () => {
+    renderHome([work()])
+
+    expect(
+      screen.queryByText('Started issue without live execution')
+    ).toBeNull()
+    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+  })
+
+  it.each([
+    ['recent', 950, null],
+    ['idle', 800, null],
+    ['stale', 990, null],
+    ['offline', 990, null],
+    ['offline nonterminal Run', 990, 'implementing'],
+  ] as const)(
+    'hides %s work from the Home live rows',
+    (name, activityAt, runStatus) => {
+      const presence = {
+        state:
+          name === 'offline nonterminal Run'
+            ? 'offline'
+            : name === 'stale'
+              ? 'stale'
+              : name,
+        lastActivityAt: activityAt,
+        ageSeconds: 1000 - activityAt,
+        expiresAt: null,
+      } as const
+      const attempt = runStatus
+        ? {
+            id: 'run-1',
+            number: 1,
+            title: 'Older attempt',
+            status: runStatus,
+            strategy: 'direct' as const,
+            startedAt: 900,
+            harnessSessionId: null,
+            executionPattern: 'direct' as const,
+            baseRevision: null,
+            outcome: null,
+            completionSummary: null,
+            completedAt: null,
+          }
+        : null
+      renderHome([work(presence, attempt)])
+
+      expect(
+        screen.queryByText('Started issue without live execution')
+      ).toBeNull()
+    }
+  )
+
+  it('requests strict-live work on refresh and keeps a broad offline response hidden', async () => {
+    vi.mocked(deliveryClient.active).mockResolvedValue({
+      data: list([work()]),
+      error: null,
+    })
+    renderHome()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25_000)
+    })
+
+    expect(deliveryClient.active).toHaveBeenCalledWith(
+      100,
+      expect.any(AbortSignal),
+      true
+    )
+    expect(
+      screen.queryByText('Started issue without live execution')
+    ).toBeNull()
+    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+    expect(deliveryClient.active).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides queued-only work without live presence', () => {
+    const offline = {
+      state: 'offline' as const,
+      lastActivityAt: 990,
+      ageSeconds: 10,
+      expiresAt: null,
+    }
+    renderHome([work(offline, null, 'queued')])
+
+    expect(
+      screen.queryByText('Started issue without live execution')
+    ).toBeNull()
+  })
+
+  it('keeps genuinely live work and derives its row and Run count together', () => {
+    const livePresence = {
+      state: 'live' as const,
+      lastActivityAt: 990,
+      ageSeconds: 10,
+      expiresAt: 1100,
+    }
+    const attempt = {
+      id: 'run-1',
+      number: 1,
+      title: 'Current attempt',
+      status: 'implementing' as const,
+      strategy: 'direct' as const,
+      startedAt: 900,
+      harnessSessionId: null,
+      executionPattern: 'direct' as const,
+      baseRevision: null,
+      outcome: null,
+      completionSummary: null,
+      completedAt: null,
+    }
+    renderHome([work(livePresence, attempt)])
+
+    expect(
+      screen.getByText('Started issue without live execution')
+    ).toBeTruthy()
+    expect(screen.getByText('1 live agent · 1 active Run')).toBeTruthy()
+  })
+})

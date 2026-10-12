@@ -25,6 +25,15 @@ export function resolveHomePresence(
   return presence.state
 }
 
+export function liveHomeWork(
+  items: ActiveDeliveryWork[],
+  nowSeconds: number
+): ActiveDeliveryWork[] {
+  return items.filter(
+    (item) => resolveHomePresence(item, nowSeconds) === 'live'
+  )
+}
+
 const PRESENCE_ORDER: Record<HomePresence, number> = {
   live: 0,
   recent: 1,
