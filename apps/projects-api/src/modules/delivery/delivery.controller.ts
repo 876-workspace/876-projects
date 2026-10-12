@@ -657,6 +657,17 @@ export async function revokeDelegationToken(req: Request, res: Response) {
   )
 }
 
+export async function purgeExpiredDelegationTokens(
+  req: Request,
+  res: Response
+) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await delegationService.purgeExpiredDelegationTokens(params.organizationId)
+  )
+}
+
 export async function submitExecutionReport(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
