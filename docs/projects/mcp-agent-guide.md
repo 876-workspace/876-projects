@@ -353,6 +353,19 @@ At start, read the Issue/comments, compact implementation context, and Project P
 - Comment and description bodies are **markdown**.
 - Do not close or re-status an issue unless you were asked to.
 
+## Agent authority
+
+Write tools enforce a role/capability matrix on top of the write scope. The
+MCP profile selects the role: `full` and `orchestrator` hold structural
+authority (issues, runs, phases, policy, any execution), `worker` holds
+delegated authority (own execution, progress, evidence, comments, assigned
+work), and `reader` is read-only. Denials return
+`auth/forbidden-capability` naming the missing capability. Workers may only
+touch their own execution once caller identity
+(`PROJECTS_CALLER_EXECUTION_ID`) is available; runners without it stay on
+capability checks until delegated worker credentials arrive. The canonical
+matrix lives in `@876/projects/agent-authority`.
+
 ## Tool reference table
 
 <!-- prettier-ignore -->
