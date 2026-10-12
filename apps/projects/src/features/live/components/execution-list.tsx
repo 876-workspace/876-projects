@@ -42,9 +42,9 @@ export function ExecutionList({
               <summary className="min-h-11 cursor-pointer text-xs">
                 <ExecutionIdentity execution={execution} />
                 <span className="text-fg-muted">
-                  {execution.status}, {execution.presence?.state}
+                  {execution.status}, {execution.presence?.state ?? 'offline'}
                   {execution.startedAt
-                    ? `, ${execution.finishedAt ? 'ran' : 'running'} for ${formatDuration((execution.finishedAt ?? now) - execution.startedAt)}`
+                    ? `, ${execution.finishedAt ? 'ran' : execution.presence?.state === 'live' ? 'live' : 'open'} for ${formatDuration((execution.finishedAt ?? now) - execution.startedAt)}`
                     : ''}
                 </span>
               </summary>

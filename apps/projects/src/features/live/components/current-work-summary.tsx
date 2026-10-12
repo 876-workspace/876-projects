@@ -1,13 +1,16 @@
 import type { ActiveDeliveryWork } from '@876/projects/contracts'
+import { mostLiveExecution } from '../execution-liveness'
 
 export function CurrentWorkSummary({ work }: { work: ActiveDeliveryWork }) {
+  const liveExecution = mostLiveExecution(
+    work.activeExecutions.filter(
+      (execution) => execution.presence?.state === 'live'
+    )
+  )
   const currentBrief =
-    work.briefs.find((brief) =>
-      work.activeExecutions.some(
-        (execution) =>
-          execution.briefId === brief.id && execution.status === 'running'
-      )
-    ) ??
+    (liveExecution?.briefId
+      ? work.briefs.find((brief) => brief.id === liveExecution.briefId)
+      : undefined) ??
     work.briefs.find((brief) => ['dispatched', 'ready'].includes(brief.status))
   const index = currentBrief
     ? work.briefs.findIndex((brief) => brief.id === currentBrief.id) + 1
