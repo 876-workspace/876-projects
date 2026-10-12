@@ -3045,6 +3045,15 @@ export const agentExecutionUpdateSchema = z
       .nullable()
       .optional()
       .describe('Why the execution stopped, or null to clear it.'),
+    expectedUpdatedAt: z
+      .number()
+      .int()
+      .nonnegative()
+      .nullable()
+      .optional()
+      .describe(
+        'Optimistic-concurrency guard: the update fails with 409 when the execution changed since this timestamp.'
+      ),
   })
   .strict()
 
@@ -3578,6 +3587,16 @@ export const delegationTokenCreateSchema = z
     createdByExecutionId: deliveryStepIdField(
       'Issuing execution for audit, when known.'
     ),
+    sourceRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe(
+        'Idempotency reference. A repeated reference rotates the previous token instead of minting a duplicate.'
+      ),
   })
   .strict()
 export const delegationTokenCreateOutputSchema = z.object({

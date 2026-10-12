@@ -40,6 +40,7 @@ import {
   handleAiCatalogRuntimeOptionsGet,
   handleImplementationBriefContext,
   handleImplementationBriefsCreate,
+  handleDelegationTokenCreate,
   handleDevelopmentContextCompact,
   handleImplementationContext,
   handleImplementationDecisionsCreate,
@@ -788,6 +789,52 @@ describe('delivery handlers', () => {
     expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
       routeKey: 'muse',
       rawProfile: 'muse',
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('agent_execution_update passes the concurrency guard through', async () => {
+    const updateSpy = vi
+      .spyOn(client.delivery.executions, 'update')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleAgentExecutionUpdate(client, config, {
+      execution: 'agex_1',
+      status: 'completed',
+      expectedUpdatedAt: 1791824000,
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      status: 'completed',
+      expectedUpdatedAt: 1791824000,
+    })
+    expect(result.isError).toBeUndefined()
+  })
+
+  it('delegation_token_create passes the idempotency reference through', async () => {
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValueOnce({
+      data: { ...mockExecution, id: 'agex_1', runId: 'imprun_1' },
+      error: null,
+    })
+    const issueSpy = vi
+      .spyOn(client.delivery.delegation, 'issue')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.delegation-token',
+          id: 'delt_1',
+          tenantId: 'ten_1',
+          executionId: 'agex_1',
+          runId: 'imprun_1',
+          token: 'pjdt_raw',
+          expiresAt: 1791828000,
+          createdAt: 1791824000,
+        },
+        error: null,
+      })
+    const result = await handleDelegationTokenCreate(client, config, {
+      execution: 'agex_1',
+      sourceRef: 'launch:unique',
+    })
+    expect(issueSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
+      sourceRef: 'launch:unique',
     })
     expect(result.isError).toBeUndefined()
   })

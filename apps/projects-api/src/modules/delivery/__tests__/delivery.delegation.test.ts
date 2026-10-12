@@ -1,20 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { repository, service } = vi.hoisted(() => ({
+const { repository, service, eventWrite } = vi.hoisted(() => ({
   repository: {
     retrieveExecution: vi.fn(),
     createDelegationToken: vi.fn(),
     retrieveDelegationTokenByHash: vi.fn(),
+    retrieveDelegationTokenBySourceRef: vi.fn(),
+    releaseDelegationTokenSourceRef: vi.fn(),
     revokeDelegationToken: vi.fn(),
+    purgeExpiredDelegationTokens: vi.fn(),
   },
   service: {
     resolveEnabledTenant: vi.fn(),
     resolveRun: vi.fn(),
   },
+  eventWrite: {
+    recordDeliveryEvent: vi.fn(),
+  },
 }))
 
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
+vi.mock('../delivery.event-write.js', () => eventWrite)
 
 const delegationService = await import('../delivery.delegation-service.js')
 
@@ -188,11 +195,137 @@ describe('delegation tokens', () => {
       'delt_1'
     )
     expect(revoked).toEqual({ data: { revoked: true }, error: null })
+    expect(eventWrite.recordDeliveryEvent).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        subjectType: 'delegation-token',
+        subjectId: 'delt_1',
+        eventType: 'delegation-token.revoked',
+      })
+    )
     const missing = await delegationService.revokeDelegationToken(
       'org_1',
       'delt_missing'
     )
     expect(missing.data).toBeNull()
     expect(missing.error?.code).toBe('projects/delegation-token-not-found')
+  })
+
+  it('emits an audit event on issuance', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error).toBeNull()
+    expect(eventWrite.recordDeliveryEvent).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        subjectType: 'delegation-token',
+        eventType: 'delegation-token.issued',
+        actorType: 'execution',
+        actorExecutionId: 'agex_parent',
+      })
+    )
+  })
+
+  it('rotates the previous token on a repeated sourceRef', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveDelegationTokenBySourceRef.mockResolvedValue(
+      tokenRow({ id: 'delt_old' })
+    )
+    repository.revokeDelegationToken.mockResolvedValue(
+      tokenRow({ id: 'delt_old', revokedAt: CREATED_AT })
+    )
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+      id: 'delt_new',
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { sourceRef: 'launch:unique' }
+    )
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe('delt_new')
+    expect(repository.revokeDelegationToken).toHaveBeenCalledWith(
+      'ten_1',
+      'delt_old',
+      expect.any(BigInt)
+    )
+    expect(repository.releaseDelegationTokenSourceRef).toHaveBeenCalledWith(
+      'ten_1',
+      'delt_old'
+    )
+    expect(eventWrite.recordDeliveryEvent).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        eventType: 'delegation-token.rotated',
+        metadata: expect.objectContaining({ rotatedTokenId: 'delt_old' }),
+      })
+    )
+  })
+
+  it('rejects a sourceRef owned by another execution', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveDelegationTokenBySourceRef.mockResolvedValue(
+      tokenRow({ executionId: 'agex_other' })
+    )
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { sourceRef: 'launch:unique' }
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-source-conflict')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
+  it('converges a lost sourceRef race onto one live token', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveDelegationTokenBySourceRef
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(tokenRow({ id: 'delt_winner' }))
+    repository.revokeDelegationToken.mockResolvedValue(
+      tokenRow({ id: 'delt_winner', revokedAt: CREATED_AT })
+    )
+    const raceError = Object.assign(new Error('unique'), { code: 'P2002' })
+    repository.createDelegationToken
+      .mockRejectedValueOnce(raceError)
+      .mockImplementationOnce(async (params) => ({
+        ...tokenRow(),
+        ...params,
+        id: 'delt_retry',
+      }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { sourceRef: 'launch:race' }
+    )
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe('delt_retry')
+    expect(repository.createDelegationToken).toHaveBeenCalledTimes(2)
+    expect(repository.createDelegationToken.mock.calls[1]?.[0]).toMatchObject({
+      sourceRef: 'launch:race',
+    })
+  })
+
+  it('purges expired tokens for retention', async () => {
+    repository.purgeExpiredDelegationTokens.mockResolvedValue(3)
+    const result = await delegationService.purgeExpiredDelegationTokens(
+      'org_1',
+      1791825000
+    )
+    expect(result).toEqual({ data: { purged: 3 }, error: null })
+    expect(repository.purgeExpiredDelegationTokens).toHaveBeenCalledWith(
+      'ten_1',
+      expect.any(BigInt)
+    )
   })
 })

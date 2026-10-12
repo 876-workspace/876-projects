@@ -954,7 +954,8 @@ describe('executions', () => {
       }),
       expect.arrayContaining([
         expect.objectContaining({ eventType: 'execution.started' }),
-      ])
+      ]),
+      null
     )
   })
 
@@ -985,6 +986,25 @@ describe('executions', () => {
       status: 'completed',
     })
     expect(result.error?.code).toBe('projects/invalid-execution-transition')
+  })
+
+  it('fails guarded updates with 409 when the execution moved', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.updateExecutionIfStatus.mockResolvedValue(null)
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+      expectedUpdatedAt: 1791824000,
+    })
+    expect(result.error?.code).toBe('projects/execution-update-conflict')
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      'ten_1',
+      'agex_1',
+      expect.any(String),
+      expect.objectContaining({ status: 'completed' }),
+      expect.anything(),
+      expect.any(BigInt)
+    )
   })
 
   it('preserves queued final-report convenience behavior with an implicit start', async () => {
@@ -1261,7 +1281,8 @@ describe('executions', () => {
         expect.objectContaining({
           eventType: 'execution.runtime-attribution-changed',
         }),
-      ])
+      ]),
+      null
     )
     expect(result.data?.routeKey).toBe('future-route')
   })
@@ -1287,7 +1308,8 @@ describe('executions', () => {
         expect.objectContaining({
           eventType: 'execution.runtime-attribution-changed',
         }),
-      ])
+      ]),
+      null
     )
   })
 
