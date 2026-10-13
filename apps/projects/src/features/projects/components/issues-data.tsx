@@ -5,6 +5,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssuesTable } from '@/design-system/data/issues-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
 
@@ -34,7 +35,10 @@ export async function IssuesData({
         />
       ) : null}
       {groupBy === 'none' ? (
-        <div className="min-w-0 overflow-x-auto">
+        <ProjectsTableCard
+          title="Issues"
+          footer={`${rows.length} issues in this view`}
+        >
           <IssuesTable
             issues={rows}
             issuesHref="/issues"
@@ -42,9 +46,9 @@ export async function IssuesData({
             emptyTitle="No issues found"
             emptyDescription="Try adjusting the filters, or create a new issue."
           />
-        </div>
+        </ProjectsTableCard>
       ) : groups.length === 0 ? (
-        <div className="min-w-0 overflow-x-auto">
+        <ProjectsTableCard title="Issues" footer="0 issues in this view">
           <IssuesTable
             issues={[]}
             issuesHref="/issues"
@@ -52,27 +56,21 @@ export async function IssuesData({
             emptyTitle="No issues found"
             emptyDescription="Try adjusting the filters, or create a new issue."
           />
-        </div>
+        </ProjectsTableCard>
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
-            <section key={group.key}>
-              <div className="mb-2 flex items-center gap-2 px-1">
-                <h3 className="text-fg text-[12.5px] font-medium">
-                  {group.label}
-                </h3>
-                <span className="text-fg-muted text-[11.5px] tabular-nums">
-                  {group.issues.length}
-                </span>
-              </div>
-              <div className="min-w-0 overflow-x-auto">
-                <IssuesTable
-                  issues={group.issues}
-                  issuesHref="/issues"
-                  showProject
-                />
-              </div>
-            </section>
+            <ProjectsTableCard
+              key={group.key}
+              title={group.label}
+              description={`${group.issues.length} issues`}
+            >
+              <IssuesTable
+                issues={group.issues}
+                issuesHref="/issues"
+                showProject
+              />
+            </ProjectsTableCard>
           ))}
         </div>
       )}

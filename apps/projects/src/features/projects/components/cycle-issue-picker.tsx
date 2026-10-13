@@ -6,6 +6,8 @@ import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 export function CycleIssuePicker({
@@ -35,29 +37,28 @@ export function CycleIssuePicker({
   }
 
   return (
-    <section
-      aria-label="Add work items"
-      className="border-line flex flex-col gap-3 border-t pt-6"
-    >
-      <h2 className="text-fg text-[13.5px] font-medium">Add work items</h2>
-      <div className="flex flex-wrap gap-2">
-        <ProjectsNativeSelect
-          aria-label="Unassigned work items"
-          value={selected}
-          onChange={(event) => setSelected(event.target.value)}
-          className="max-w-md flex-1"
-        >
-          <option value="">Select a work item</option>
-          {unassignedIssues.map((issue) => (
-            <option key={issue.id} value={issue.id}>
-              {issue.identifier} · {issue.title}
-            </option>
-          ))}
-        </ProjectsNativeSelect>
-        <ProjectsButton onClick={addSelected} disabled={!selected || pending}>
-          Add
-        </ProjectsButton>
-      </div>
+    <section aria-label="Add work items">
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Add work items" />
+        <div className="flex flex-wrap gap-2">
+          <ProjectsNativeSelect
+            aria-label="Unassigned work items"
+            value={selected}
+            onChange={(event) => setSelected(event.target.value)}
+            className="max-w-md flex-1"
+          >
+            <option value="">Select a work item</option>
+            {unassignedIssues.map((issue) => (
+              <option key={issue.id} value={issue.id}>
+                {issue.identifier} · {issue.title}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
+          <ProjectsButton onClick={addSelected} disabled={!selected || pending}>
+            Add
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </section>
   )
 }
