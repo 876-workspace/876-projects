@@ -192,7 +192,8 @@ export async function linkProjectRepository(req: Request, res: Response) {
     await service.linkProjectRepository(
       params.organizationId,
       params.repositoryId,
-      body.projectId
+      body.projectId,
+      body.rootPath
     ),
     201
   )

@@ -1,4 +1,5 @@
 import { fallbackInitials, resolveBrandIcon } from '../resolver'
+import { resolveAiIdentity } from '../identity'
 
 export function AiBrandIcon({
   iconKey,
@@ -41,5 +42,72 @@ export function AiBrandIcon({
     <span aria-hidden className={classes}>
       {fallbackInitials(name)}
     </span>
+  )
+}
+
+export function HarnessMark({
+  harness,
+  className,
+}: {
+  harness?: string | null
+  className?: string
+}) {
+  const { harness: identity } = resolveAiIdentity({ harness })
+  return (
+    <AiBrandIcon
+      iconKey={identity.iconKey}
+      name={identity.name}
+      className={className}
+    />
+  )
+}
+
+export function ModelMark({
+  model,
+  className,
+}: {
+  model?: string | null
+  className?: string
+}) {
+  const { model: identity } = resolveAiIdentity({ model })
+  return (
+    <AiBrandIcon
+      iconKey={identity.iconKey}
+      name={identity.name}
+      className={className}
+    />
+  )
+}
+
+export function AiExecutionIdentity({
+  harness,
+  model,
+  role,
+  className,
+}: {
+  harness?: string | null
+  model?: string | null
+  role?: string | null
+  className?: string
+}) {
+  const identity = resolveAiIdentity({ harness, model, role })
+  return (
+    <div
+      className={`flex min-w-0 items-center gap-2 text-xs ${className ?? ''}`}
+      aria-label={`${identity.harness.name}, ${identity.model.name}${role ? `, ${role}` : ''}`}
+    >
+      <HarnessMark harness={harness} />
+      <span
+        className="max-w-[40%] shrink-0 truncate font-medium"
+        title={identity.harness.name}
+      >
+        {identity.harness.name}
+      </span>
+      <ModelMark model={model} />
+      <span className="min-w-0 truncate" title={identity.model.name}>
+        {identity.model.name}
+      </span>
+      {role ? <span className="text-fg-muted shrink-0">{role}</span> : null}
+    </div>
   )
 }

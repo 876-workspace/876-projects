@@ -30,8 +30,8 @@ vi.mock('@/design-system/surfaces/projects-notice', () => ({
   ProjectsNotice: () => null,
 }))
 
-vi.mock('@/features/delivery/components/ai-mark', () => ({
-  AiMark: () => null,
+vi.mock('@876/ai-branding/react', () => ({
+  AiBrandIcon: () => null,
 }))
 
 vi.mock('@/features/delivery/lib/execution-attribution', () => ({
@@ -159,6 +159,29 @@ function renderHome(items: ActiveDeliveryWork[] = []) {
     />
   )
 }
+
+it('keeps the server stats strip unchanged when the canonical Live path is selected', () => {
+  render(
+    <HomeDashboard
+      canViewDelivery
+      initialActive={{ data: list([]), error: null }}
+      initialScopes={[]}
+      initialNow={1000}
+      summary={{
+        mine: 11,
+        open: 23,
+        activeRuns: 17,
+        activeExecutions: 18,
+        dueSoon: 9,
+      }}
+      issues={[]}
+      projects={[]}
+      reports={[]}
+    />
+  )
+  const active = screen.getByRole('link', { name: 'Live17' })
+  expect(active.textContent).toContain('17')
+})
 
 beforeEach(() => {
   vi.useFakeTimers()

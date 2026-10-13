@@ -1,5 +1,11 @@
 import { prisma } from '../../db/index.js'
 import type { ProjectMemberRow, ProjectRow } from './projects.serializers.js'
+import type {
+  ManualProjectIdentity,
+  ProjectIdentity,
+  ProjectIdentityObservation,
+} from '@876/projects/project-identity'
+import { Prisma } from '../../db/generated/prisma/client.js'
 
 export type ListProjectsOptions = {
   status?: string
@@ -122,6 +128,7 @@ export async function retrieveBySlug(
 }
 
 export async function create(params: {
+  manualIdentity?: ManualProjectIdentity
   id: string
   tenantId: string
   name: string
@@ -160,6 +167,9 @@ export async function update(
     key?: string
     slug?: string
     description?: string | null
+    manualIdentity?: ManualProjectIdentity | null
+    detectedIdentity?: ProjectIdentity
+    identityObservation?: ProjectIdentityObservation
     leadUserId?: string | null
     status?: string
     health?: string
@@ -173,7 +183,11 @@ export async function update(
 ): Promise<ProjectRow> {
   const row = await prisma.project.update({
     where: { id },
-    data: params,
+    data: {
+      ...params,
+      manualIdentity:
+        params.manualIdentity === null ? Prisma.DbNull : params.manualIdentity,
+    },
     include: {
       _count: {
         select: { members: true },

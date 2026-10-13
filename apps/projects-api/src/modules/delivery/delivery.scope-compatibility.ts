@@ -5,7 +5,11 @@ export function legacyDeliveryScope(scope: ActiveDeliveryScope) {
   return {
     object: scope.object,
     scope: scope.scope,
-    project: scope.project,
+    project: {
+      id: scope.project.id,
+      key: scope.project.key,
+      name: scope.project.name,
+    },
     deliveryState: scope.deliveryState,
     presence: {
       state: scope.presence.state,

@@ -1,4 +1,8 @@
 import { request } from '../request'
+import {
+  projectIdentityBackfillResultSchema,
+  type ProjectIdentityBackfillInput,
+} from '../project-identity'
 import type { Runtime } from '../runtime'
 import {
   deletedSchema,
@@ -40,6 +44,22 @@ function toQueryString(params?: ListProjectsQuery): string {
 
 export function createProjectsResource(runtime: Runtime) {
   return {
+    backfillIdentities(
+      organizationId: string,
+      input: ProjectIdentityBackfillInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/identity-backfill`,
+          body: input,
+          signal: options.signal,
+        },
+        projectIdentityBackfillResultSchema
+      )
+    },
     list(
       organizationId: string,
       query: ListProjectsQuery & RequestOptions = {}

@@ -13,5 +13,5 @@ Bind actual native identity and the exact runtime model and reasoning for this E
 
 Failures require immediate disclosure and active repair while authorized work continues. Record known facts in gitignored .876/pending-tracking/. Use 876 mcp discover / doctor / sync / ensure; never hand-edit harness configs. Retry once per concrete repair attempt and reconcile at the next boundary. Deferred metadata never satisfies tracking or Live requirements. Never fabricate leases or bypass authorization.
 
-Record Plans, Reports, verification and development links throughout work. A solo agent needs no delegation Brief, but must record its result. Finish executions truthfully, stop presence and preserve unresolved tracking gaps. Read the full guide for intake, tool names, delegation fields, reporting and recovery.
+Reconcile Tasks and Steps at work boundaries and before progress replies; read back counts and current work. Record Plans, Reports, verification and links. Finish executions truthfully, stop presence and preserve tracking gaps. Read the full guide for lifecycle, reporting and recovery.
 `

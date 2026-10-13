@@ -4,13 +4,21 @@ export function homeLiveScopes(scopes: ActiveDeliveryScope[]) {
   const primary = scopes.filter(
     (scope) => scope.lifecycle?.state !== 'needs-attention'
   )
-  const completed = primary.find(
-    (scope) => scope.lifecycle?.state === 'completed-recently'
-  )
-  return [
-    ...primary
-      .filter((scope) => scope.lifecycle?.state !== 'completed-recently')
-      .slice(0, 4),
-    ...(completed ? [completed] : []),
-  ]
+  const order: Record<string, number> = {
+    blocked: 0,
+    'failed-recently': 1,
+    verifying: 2,
+    handoff: 3,
+    waiting: 4,
+    live: 5,
+    paused: 6,
+    'completed-recently': 7,
+  }
+  return [...primary]
+    .sort(
+      (a, b) =>
+        (order[a.lifecycle?.state ?? 'waiting'] ?? 8) -
+        (order[b.lifecycle?.state ?? 'waiting'] ?? 8)
+    )
+    .slice(0, 3)
 }

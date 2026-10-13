@@ -14,7 +14,7 @@ describe('resolveExecutionAttribution', () => {
         routeKey: null,
         role: 'implementer',
       }).model.name
-    ).toBe('GPT-6 Sol')
+    ).toBe('GPT 6 Sol')
   })
 
   it('preserves a reported variant when the API supplies a broader catalogue name', () => {
@@ -28,7 +28,7 @@ describe('resolveExecutionAttribution', () => {
         routeKey: null,
         role: 'implementer',
       }).model.name
-    ).toBe('GPT-6.1 Luna')
+    ).toBe('GPT 6.1 Luna')
   })
 
   it('prefers API-projected database attribution over static lookup', () => {
@@ -46,7 +46,7 @@ describe('resolveExecutionAttribution', () => {
         harnessIconKey: 'harnesses/codex-cli',
       })
     ).toMatchObject({
-      model: { name: 'GPT-6 Sol (DB)', iconKey: 'providers/openai' },
+      model: { name: 'GPT 6 Sol (DB)', iconKey: 'providers/openai' },
       harness: { name: 'Codex CLI (DB)', iconKey: 'harnesses/codex-cli' },
     })
   })
@@ -66,8 +66,8 @@ describe('resolveExecutionAttribution', () => {
         harnessIconKey: null,
       })
     ).toMatchObject({
-      model: { name: 'GPT-6 Sol', iconKey: 'providers/openai' },
-      harness: { name: 'Codex CLI', iconKey: 'harnesses/codex-cli' },
+      model: { name: 'GPT 6 Sol', iconKey: 'providers/openai' },
+      harness: { name: 'Codex', iconKey: 'harnesses/codex-cli' },
     })
   })
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type SyncState = {
+  runId: string
   id: string
   revision: number
   snapshotHash: string
@@ -71,6 +72,16 @@ const tx = {
   execution: { updateMany: vi.fn(async () => ({ count: 1 })) },
   $queryRaw: vi.fn(async () => [{ status: 'implementing' }]),
   runTaskSyncState: {
+    update: vi.fn(
+      async (args: { where: { id: string }; data: Partial<SyncState> }) => {
+        const state = [...memory.states.values()].find(
+          (state) => state.id === args.where.id
+        )
+        if (!state) throw new Error('Sync state was not found.')
+        Object.assign(state, args.data)
+        return state
+      }
+    ),
     findUnique: vi.fn(async (args: { where: Record<string, unknown> }) => {
       const key = args.where.harnessSessionId_harnessKey_externalListId as {
         harnessSessionId: string
@@ -287,6 +298,11 @@ describe('native implementation task snapshots', () => {
     })
     expect(memory.taskCreates).toBe(1)
     expect(memory.taskUpdates).toBe(0)
+    expect(tx.harnessSession.updateMany).toHaveBeenCalledTimes(1)
+    expect(tx.execution.updateMany).toHaveBeenCalledTimes(1)
+    expect(tx.runTaskSyncState.upsert).toHaveBeenCalledTimes(1)
+    expect(tx.runTaskSyncLink.update).not.toHaveBeenCalled()
+    expect(tx.runTaskAttempt.createMany).toHaveBeenCalledTimes(1)
 
     expect(
       await snapshot({
@@ -317,6 +333,29 @@ describe('native implementation task snapshots', () => {
     })
 
     expect(memory.tasks.get('itask_child')?.parentTaskId).toBe('itask_parent')
+  })
+
+  it('advances only the revision fence for identical content so delayed writes stay rejected', async () => {
+    await snapshot({ revision: 1, snapshotHash: 'same', rows: [row()] })
+    expect(
+      await snapshot({ revision: 3, snapshotHash: 'same', rows: [row()] })
+    ).toMatchObject({ revision: 3, updated: [] })
+    expect(tx.runTaskSyncState.update).toHaveBeenCalledWith({
+      where: { id: 'sync_default' },
+      data: { revision: 3 },
+    })
+    expect(tx.runTaskSyncLink.update).not.toHaveBeenCalled()
+    expect(tx.harnessSession.updateMany).toHaveBeenCalledTimes(1)
+    expect(tx.execution.updateMany).toHaveBeenCalledTimes(1)
+    expect(tx.runTaskAttempt.createMany).toHaveBeenCalledTimes(1)
+    expect(
+      await snapshot({
+        revision: 2,
+        snapshotHash: 'delayed',
+        rows: [row({ title: 'Delayed' })],
+      })
+    ).toEqual({ stale: true, revision: 3 })
+    expect(memory.taskUpdates).toBe(0)
   })
 
   it('rejects older and same-revision conflicting snapshots before applying rows', async () => {

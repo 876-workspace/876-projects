@@ -5,6 +5,24 @@ and controllers adapt transport; services own policy; repositories alone own
 database queries and transactions. Shared wire contracts live in
 `@876/projects/contracts`.
 
+## Project identity and Live projection
+
+`20261013060000_project_identity` adds separate manual/detected identity and
+metadata observation JSON plus a repository-relative root path. It fill-seeds
+the explicit 876 Projects icon without overwriting a manual choice. No images
+are stored or discovered. Identity selection/classification contracts are owned
+by `@876/projects/project-identity`; API serializers normalize stored values.
+
+`POST /projects/identity-backfill` is operator-only, capped at 100 rows, dry-run
+by default and skips manual choices. Repeated detection with identical inputs
+preserves timestamps. Software Entity signals are batched by Project.
+
+Active Delivery adds bounded task previews (two current, two pending, one recent)
+and separate work clocks/signal diagnostics. SQL excludes heartbeat events;
+presence lease renewal cannot advance meaningful activity or current-work start.
+Explicit Issue/Milestone summaries are projected without description fallback.
+Legacy projections omit additive fields until the separate B5 retirement gate.
+
 ## Harness presence
 
 Native harness companions and child-process wrappers acquire an exclusive lease

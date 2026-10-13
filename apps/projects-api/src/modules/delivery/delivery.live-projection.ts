@@ -31,9 +31,9 @@ export function decorateScope(
     Math.max(
       milestoneCompletedAt ?? 0,
       scope.lastCompletedIssue?.completedAt ?? 0,
-      ...work.map((item) => item.latestActivity.at),
+      ...work.map((item) => item.meaningfulActivityAt ?? 0),
       ...work.map((item) => item.untrackedActivityAt ?? 0),
-      ...executions.map((execution) => execution.presence?.lastActivityAt ?? 0)
+      ...executions.map((execution) => execution.lastActivityAt ?? 0)
     ) || null
   const nonterminal =
     (scope.scope.kind === 'milestone' &&
@@ -66,6 +66,39 @@ export function decorateScope(
     (execution) => execution.presence?.state === 'live'
   )
   const primary = work[0]
+  const lastSeenAt =
+    Math.max(
+      0,
+      ...executions.map((execution) => execution.leaseObservedAt ?? 0)
+    ) || null
+  const rootStarts = executions
+    .filter((execution) => execution.parentExecutionId === null)
+    .flatMap((execution) =>
+      execution.startedAt == null ? [] : [execution.startedAt]
+    )
+  const currentStarts = (primary?.taskPreview?.current ?? []).flatMap((task) =>
+    task.startedAt == null ? [] : [task.startedAt]
+  )
+  scope.clocks = {
+    liveSince: rootStarts.length ? Math.min(...rootStarts) : null,
+    currentWorkStartedAt: currentStarts.length
+      ? Math.min(...currentStarts)
+      : (primary?.currentStep?.startedAt ??
+        primary?.run?.startedAt ??
+        (rootStarts.length ? Math.min(...rootStarts) : null)),
+    lastMeaningfulActivityAt: lastActivityAt,
+  }
+  scope.signal = {
+    state: live.length
+      ? 'live'
+      : lastSeenAt != null && now - lastSeenAt <= 150
+        ? 'stale'
+        : 'lost',
+    lastSeenAt,
+  }
+  scope.progress.current = primary?.taskPreview?.current ?? []
+  scope.progress.upcoming = primary?.taskPreview?.upcoming ?? []
+  scope.progress.recent = primary?.taskPreview?.recent ?? []
   const briefs = primary?.briefs ?? []
   const currentBriefIndex = briefs.findIndex((brief) =>
     executions.some(

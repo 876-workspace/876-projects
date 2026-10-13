@@ -118,7 +118,7 @@ describe('execution read attribution', () => {
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject([
       {
-        modelName: 'GPT-6 Sol',
+        modelName: 'GPT 6 Sol',
         harnessName: 'Codex CLI',
         modelIconKey: 'providers/openai',
         harnessIconKey: 'harnesses/codex-cli',
@@ -136,7 +136,7 @@ describe('execution read attribution', () => {
 
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({
-      modelName: 'GPT-6 Sol',
+      modelName: 'GPT 6 Sol',
       modelIconKey: 'providers/openai',
       attributionResolution: 'catalogue',
     })
@@ -157,7 +157,7 @@ describe('execution read attribution', () => {
     expect(result.data).toMatchObject([
       {
         modelName: 'Future X',
-        harnessName: 'new-cli',
+        harnessName: 'New Cli',
         modelIconKey: null,
         harnessIconKey: null,
         attributionResolution: 'raw',
@@ -174,9 +174,9 @@ describe('execution read attribution', () => {
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject([
       {
-        modelName: 'gpt-6-sol',
-        modelIconKey: null,
-        harnessIconKey: null,
+        modelName: 'GPT 6 Sol',
+        modelIconKey: 'providers/openai',
+        harnessIconKey: 'harnesses/codex-cli',
       },
     ])
   })

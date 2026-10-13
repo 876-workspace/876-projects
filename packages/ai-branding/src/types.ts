@@ -29,6 +29,34 @@ export interface AiBrandAssetMeta {
 
 export type AiBrandManifest = Record<string, AiBrandAssetMeta>
 
+export interface ProviderEntry {
+  key: string
+  name: string
+  iconKey: string
+}
+export interface HarnessEntry {
+  key: string
+  name: string
+  iconKey: string | null
+}
+export interface ModelFamily {
+  key: string
+  name: string
+  providerKey: string
+  pattern: RegExp
+}
+export interface AiIdentity {
+  harness: HarnessEntry
+  model: {
+    key: string
+    name: string
+    iconKey: string | null
+    providerKey: string | null
+  }
+  role: string | null
+  unresolved: boolean
+}
+
 export type BrandResolution =
   | {
       kind: 'asset'

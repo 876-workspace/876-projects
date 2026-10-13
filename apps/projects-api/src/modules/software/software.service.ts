@@ -16,10 +16,23 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+
 import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './software.repository.js'
+
+export async function projectIdentityKinds(
+  tenantId: string,
+  projectIds: string[]
+) {
+  if (!projectIds.length) return new Map<string, string[]>()
+  const rows = await repository.projectIdentityKinds(tenantId, projectIds)
+  const kinds = new Map<string, string[]>()
+  for (const row of rows)
+    kinds.set(row.projectId, [...(kinds.get(row.projectId) ?? []), row.kind])
+  return kinds
+}
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -167,8 +180,7 @@ export async function upsert(
     }
 
   const attributes = (input.attributes ?? undefined) as
-    | Prisma.InputJsonValue
-    | undefined
+    Prisma.InputJsonValue | undefined
   if (
     input.docPageId &&
     !(await repository.subjectBelongsToProject(

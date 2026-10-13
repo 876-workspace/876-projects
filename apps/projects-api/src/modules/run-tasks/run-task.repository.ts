@@ -335,6 +335,30 @@ export async function applyNativeTaskSnapshot(params: {
       )
       if (links.some((link) => link.task.issueId !== params.issueId))
         return { conflict: true as const }
+      if (
+        locked &&
+        locked.runId === params.runId &&
+        locked.snapshotHash === params.snapshotHash
+      ) {
+        // Advance the ordering fence without changing any activity or sync clocks.
+        const revision = params.revision ?? locked.revision
+        if (revision > locked.revision)
+          await tx.runTaskSyncState.update({
+            where: { id: locked.id },
+            data: { revision },
+          })
+        return {
+          stale: false as const,
+          revision,
+          created: [],
+          updated: [],
+          removed: [],
+          unchanged: params.rows.flatMap((row) => {
+            const link = byExternalId.get(row.externalTaskId)
+            return link ? [link.task.id] : []
+          }),
+        }
+      }
       const idByExternalId = new Map<string, string>()
       const taskByExternalId = new Map<string, TaskRow>()
       for (const row of params.rows) {

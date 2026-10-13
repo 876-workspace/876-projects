@@ -15,6 +15,7 @@ import type {
   MilestoneCustomFieldValue,
   MilestoneDetail,
   Project,
+  UpdateProjectInput,
   SetCustomFieldValueInput,
   UpdateCustomFieldInput,
   UpdateIssueInput,
@@ -48,6 +49,13 @@ type UpdateMilestoneParams = UpdateMilestoneInput & {
 }
 
 export const projectsClient = {
+  update(projectId: string, params: UpdateProjectInput) {
+    return request<Project>(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params),
+    })
+  },
   create(params: { name: string; key?: string; description?: string | null }) {
     return request<Project>('/api/projects', {
       method: 'POST',

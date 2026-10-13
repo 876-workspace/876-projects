@@ -1,4 +1,7 @@
 import {
+  manualProjectIdentitySchema,
+  projectIdentityObservationSchema,
+  repositoryRootPathSchema,
   budgetVarianceReportSchema,
   commentSchema,
   customModuleSchema,
@@ -274,6 +277,36 @@ export const projectCreateSchema = z
 
 export const projectUpdateSchema = z
   .object({
+    detectFromDirectory: z
+      .strictObject({
+        directory: z
+          .string()
+          .min(1)
+          .describe(
+            'Local repository directory; reads bounded conventional manifest metadata only.'
+          ),
+        rootPath: repositoryRootPathSchema.default(''),
+        observedRevision: z.string().max(200).nullable().default(null),
+      })
+      .optional()
+      .describe(
+        'Discover identity from bounded local repository manifest metadata before updating the Project.'
+      ),
+    identity: manualProjectIdentitySchema
+      .nullable()
+      .optional()
+      .describe('Manual Project appearance; null resets to detected identity.'),
+    identityObservation: projectIdentityObservationSchema
+      .optional()
+      .describe(
+        'Bounded manifest and Software Entity metadata for deterministic Project classification.'
+      ),
+    refreshIdentity: z
+      .literal(true)
+      .optional()
+      .describe(
+        'Reclassify stored metadata while preserving manual appearance.'
+      ),
     project: z
       .string()
       .trim()
@@ -2130,8 +2163,15 @@ export const runTasksSyncSchema = z
           })
           .strict()
       )
-      .max(200)
-      .describe('Complete or partial native task snapshot, up to 200 rows.'),
+      .max(100)
+      .refine(
+        (tasks) =>
+          tasks.filter((task) => task.status === 'in-progress').length <= 2,
+        { message: 'At most two native tasks may be in progress.' }
+      )
+      .describe(
+        'Complete or partial native task snapshot, up to 100 plain-text task titles.'
+      ),
     revision: z
       .number()
       .int()

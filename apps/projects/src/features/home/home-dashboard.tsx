@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ProjectMark } from '@876/projects-ui/project-mark'
 import { useEffect, useState } from 'react'
 import type { Result } from '@876/projects'
 import type {
@@ -23,13 +24,13 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
-import { AiMark } from '@/features/delivery/components/ai-mark'
+import { AiBrandIcon as AiMark } from '@876/ai-branding/react'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 import { deliveryClient } from '@/lib/client/delivery'
 import { LiveDeliverySection } from '@/features/live/components/live-delivery-section'
 import { useLiveDelivery } from '@/features/live/hooks/use-live-delivery'
-import { homeLiveScopes } from '@/features/live/visible-scopes'
+import { useNow } from '@/features/live/hooks/use-now'
 import {
   activeAgentCount,
   executionTopologyLabel,
@@ -779,9 +780,10 @@ function ActiveProjects({
                     href={`/projects/${project.id}`}
                     className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    <span className="bg-surface-2 text-fg-muted flex size-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold">
-                      {project.key.slice(0, 3)}
-                    </span>
+                    <ProjectMark
+                      name={project.name}
+                      identity={project.identity}
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="text-fg block truncate text-[12.5px] font-medium">
                         {project.name}
@@ -888,7 +890,7 @@ export function HomeDashboard({
   )
   const [activeResult, setActiveResult] = useState(initialActive)
   const [refreshFailed, setRefreshFailed] = useState(false)
-  const [now, setNow] = useState(initialNow)
+  const [now, setNow] = useNow(initialNow, initialScopes === undefined)
   const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
   const live = liveHomeWork(active, now)
   // Idle polling stays relaxed; focus, visibility, and online events still
@@ -945,15 +947,7 @@ export function HomeDashboard({
       window.removeEventListener('online', onOnline)
       window.removeEventListener('focus', onFocus)
     }
-  }, [canViewDelivery, interval, initialScopes])
-
-  useEffect(() => {
-    const timer = window.setInterval(
-      () => setNow(Math.floor(Date.now() / 1000)),
-      initialScopes === undefined ? 1_000 : 30_000
-    )
-    return () => window.clearInterval(timer)
-  }, [initialScopes])
+  }, [canViewDelivery, interval, initialScopes, setNow])
 
   const workingRuns = new Set(
     live.flatMap((item) => (item.run ? [item.run.id] : []))
@@ -962,21 +956,11 @@ export function HomeDashboard({
     (count, item) => count + activeAgentCount(item, now),
     0
   )
-  const visibleScopes = homeLiveScopes(liveDelivery.scopes)
   const effectiveSummary = {
     ...summary,
-    activeRuns:
-      initialScopes === undefined
-        ? workingRuns
-        : visibleScopes.filter((scope) => scope.lifecycle?.state === 'live')
-            .length,
+    activeRuns: initialScopes === undefined ? workingRuns : summary.activeRuns,
     activeExecutions:
-      initialScopes === undefined
-        ? runningAgents
-        : visibleScopes.reduce(
-            (count, scope) => count + scope.presence.liveAgentCount,
-            0
-          ),
+      initialScopes === undefined ? runningAgents : summary.activeExecutions,
   }
 
   return (

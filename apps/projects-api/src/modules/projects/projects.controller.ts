@@ -11,6 +11,16 @@ import {
   updateProjectBodySchema,
 } from './projects.schemas.js'
 import * as service from './projects.service.js'
+import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
+
+export async function backfillIdentities(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = projectIdentityBackfillInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.backfillIdentities(params.organizationId, body)
+  )
+}
 
 export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)

@@ -1,4 +1,12 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { isDeepStrictEqual } from 'node:util'
+import {
+  classifyProjectIdentity,
+  projectIdentitySchema,
+  projectIdentityObservationSchema,
+  projectIdentityBackfillInputSchema,
+  type ProjectIdentityBackfillInput,
+} from '@876/projects/project-identity'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -234,6 +242,78 @@ export async function list(
   }
 }
 
+export async function backfillIdentities(
+  organizationId: string,
+  input: ProjectIdentityBackfillInput
+) {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const body = projectIdentityBackfillInputSchema.parse(input)
+  const rows = await repository.list(resolved.tenant.id, {
+    limit: body.limit,
+    startingAfter: body.startingAfter,
+  })
+  const page = rows.slice(0, body.limit)
+  const automatic = page.filter((row) => row.manualIdentity == null)
+  // Software also consumes Projects; load its public boundary after initialization.
+  const software = await import('../software/index.js')
+  const kinds = await software.projectIdentityKinds(
+    resolved.tenant.id,
+    automatic.map((row) => row.id)
+  )
+  let updated = 0
+  let wouldUpdate = 0
+  let unchanged = 0
+  for (const row of automatic) {
+    const previous =
+      row.detectedIdentity == null
+        ? null
+        : projectIdentitySchema.parse(row.detectedIdentity)
+    const stored =
+      row.identityObservation == null
+        ? {
+            rootPath: '',
+            observedRevision: null,
+            manifests: [],
+            entityKinds: [],
+          }
+        : projectIdentityObservationSchema.parse(row.identityObservation)
+    const observation = {
+      ...stored,
+      entityKinds: [
+        ...new Set([...stored.entityKinds, ...(kinds.get(row.id) ?? [])]),
+      ].sort(),
+    }
+    const detected = classifyProjectIdentity(
+      observation,
+      previous?.detectedAt ?? nowUnixSeconds()
+    )
+    if (isDeepStrictEqual(previous, detected)) {
+      unchanged++
+      continue
+    }
+    wouldUpdate++
+    if (body.apply) {
+      await repository.update(resolved.tenant.id, row.id, {
+        detectedIdentity: { ...detected, detectedAt: nowUnixSeconds() },
+        updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+      })
+      updated++
+    }
+  }
+  return {
+    data: {
+      object: 'project-identity-backfill' as const,
+      updated,
+      wouldUpdate,
+      unchanged,
+      skipped: page.length - automatic.length,
+      nextCursor: rows.length > body.limit ? page.at(-1)!.id : null,
+    },
+    error: null,
+  }
+}
+
 export async function create(
   organizationId: string,
   body: CreateProjectBody
@@ -272,6 +352,7 @@ export async function create(
   const now = toDbUnixSeconds(nowUnixSeconds())
 
   const created = await repository.create({
+    ...(body.identity ? { manualIdentity: body.identity } : {}),
     id: generateId('project'),
     tenantId: tenant.id,
     name: body.name,
@@ -301,8 +382,7 @@ export async function retrieve(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const row = await repository.retrieve(resolved.tenant.id, projectId)
-  if (!row)
-    return { data: null, error: getError('projects/project-not-found') }
+  if (!row) return { data: null, error: getError('projects/project-not-found') }
   const values = await customFields.listCustomFieldValuesForTenant(
     resolved.tenant.id,
     row.id
@@ -352,6 +432,63 @@ export async function update(
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   }
   if (body.name !== undefined) updatedParams.name = body.name
+  if (body.identity !== undefined) updatedParams.manualIdentity = body.identity
+  if (body.identityObservation || body.refreshIdentity) {
+    const previous =
+      existing.detectedIdentity == null
+        ? null
+        : projectIdentitySchema.parse(existing.detectedIdentity)
+    const storedObservation =
+      body.identityObservation ??
+      (existing.identityObservation == null
+        ? {
+            rootPath: '',
+            observedRevision: null,
+            manifests: [],
+            entityKinds: [],
+          }
+        : projectIdentityObservationSchema.parse(existing.identityObservation))
+    const software = await import('../software/index.js')
+    const kinds = await software.projectIdentityKinds(tenant.id, [projectId])
+    const observation = {
+      ...storedObservation,
+      entityKinds: [
+        ...new Set([
+          ...storedObservation.entityKinds,
+          ...(kinds.get(projectId) ?? []),
+        ]),
+      ].sort(),
+    }
+    const detected = classifyProjectIdentity(
+      observation,
+      previous?.detectedAt ?? nowUnixSeconds()
+    )
+    if (
+      body.identityObservation &&
+      !isDeepStrictEqual(existing.identityObservation, observation)
+    )
+      updatedParams.identityObservation = observation
+    if (!isDeepStrictEqual(previous, detected))
+      updatedParams.detectedIdentity = {
+        ...detected,
+        detectedAt: nowUnixSeconds(),
+      }
+    else if (
+      Object.keys(updatedParams).length === 1 &&
+      Object.keys(body).length === 1
+    )
+      return {
+        data: serializeProject(
+          existing,
+          undefined,
+          await customFields.listCustomFieldValuesForTenant(
+            tenant.id,
+            projectId
+          )
+        ),
+        error: null,
+      }
+  }
   if (body.key !== undefined) updatedParams.key = body.key
   if (body.description !== undefined)
     updatedParams.description = body.description

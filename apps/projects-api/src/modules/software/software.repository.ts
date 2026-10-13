@@ -1,6 +1,18 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
+export function projectIdentityKinds(tenantId: string, projectIds: string[]) {
+  return prisma.softwareEntity.groupBy({
+    by: ['projectId', 'kind'],
+    where: {
+      tenantId,
+      projectId: { in: projectIds },
+      archivedAt: null,
+      reviewState: 'accepted',
+    },
+  })
+}
+
 export async function moduleEnabled(tenantId: string) {
   const record = await prisma.organizationModule.findUnique({
     where: { tenantId_module: { tenantId, module: 'software' } },

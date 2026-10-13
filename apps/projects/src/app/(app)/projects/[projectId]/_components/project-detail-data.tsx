@@ -31,6 +31,7 @@ import {
 } from '@/design-system/primitives/projects-menu'
 
 import { ProjectTabsData } from './project-tabs'
+import { ProjectIdentityControls } from '@/features/projects/components/project-identity-controls'
 
 function statusTone(status: Project['status']): StatusTone {
   switch (status) {
@@ -117,6 +118,7 @@ export async function ProjectDetailData({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {canEdit ? <ProjectIdentityControls project={project} /> : null}
       {enrichmentError ? (
         <ProjectsNotice
           title="Some project details could not be loaded"

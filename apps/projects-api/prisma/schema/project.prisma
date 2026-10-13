@@ -5,6 +5,9 @@ model Project {
   key             String                       // issue prefix, e.g. "CONSOLE"
   slug            String
   description     String?
+  manualIdentity  Json? @map("manual_identity")
+  detectedIdentity Json? @map("detected_identity")
+  identityObservation Json? @map("identity_observation")
   leadUserId      String? @map("lead_user_id")
   status          String  @default("planned")  // planned|active|paused|completed|canceled
   health          String  @default("on-track") // on-track|at-risk|off-track

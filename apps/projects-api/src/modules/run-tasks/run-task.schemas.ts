@@ -105,7 +105,14 @@ export const syncTasksBodySchema = z.strictObject({
     sessionId: z.string().trim().min(1).max(200),
     listId: z.string().trim().min(1).max(300).nullable().optional(),
   }),
-  tasks: z.array(syncTaskInputSchema).max(200),
+  tasks: z
+    .array(syncTaskInputSchema)
+    .max(100)
+    .refine(
+      (tasks) =>
+        tasks.filter((task) => task.status === 'in-progress').length <= 2,
+      { message: 'At most two native tasks may be in progress.' }
+    ),
   revision: z.number().int().positive().nullable().optional(),
   authoritative: z.boolean().optional(),
 })

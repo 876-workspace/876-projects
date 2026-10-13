@@ -9,8 +9,20 @@ import * as controller from './projects.controller.js'
 export function createProjectsRouter(): Router {
   const router = Router({ mergeParams: true })
 
-  router.get('/', requireInternalKeyOrSession({ module: 'projects', permission: 'projects.view' }), controller.list)
+  router.get(
+    '/',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.list
+  )
   router.post('/', requireInternalKey, controller.create)
+  router.post(
+    '/identity-backfill',
+    requireInternalKey,
+    controller.backfillIdentities
+  )
   router.get(
     '/baselines/:baselineId',
     requireInternalKey,
@@ -21,7 +33,14 @@ export function createProjectsRouter(): Router {
     requireInternalKey,
     baselinesController.removeBaseline
   )
-  router.get('/:projectId', requireInternalKeyOrSession({ module: 'projects', permission: 'projects.view' }), controller.retrieve)
+  router.get(
+    '/:projectId',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    controller.retrieve
+  )
   router.patch('/:projectId', requireInternalKey, controller.update)
   router.delete('/:projectId', requireInternalKey, controller.remove)
   router.get('/:projectId/members', requireInternalKey, controller.listMembers)

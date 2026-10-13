@@ -78,6 +78,7 @@ export type RepositoryRow = {
 }
 
 export type ProjectRepositoryRow = {
+  rootPath?: string
   id: string
   tenantId: string
   projectId: string
@@ -296,6 +297,7 @@ export type SerializedRepository = {
 }
 
 export type SerializedProjectRepository = {
+  rootPath?: string
   object: 'projects.project-repository'
   id: string
   tenantId: string
@@ -511,6 +513,7 @@ export function serializeProjectRepository(
 ): SerializedProjectRepository {
   return {
     object: 'projects.project-repository',
+    rootPath: row.rootPath ?? '',
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,

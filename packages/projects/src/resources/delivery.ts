@@ -277,14 +277,19 @@ export function createDeliveryResource(runtime: Runtime) {
       organizationId: string,
       repositoryId: string,
       projectId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { rootPath?: string } = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: `${base(organizationId)}/repositories/${encodeURIComponent(repositoryId)}/projects`,
-          body: { projectId },
+          body: {
+            projectId,
+            ...(options.rootPath !== undefined
+              ? { rootPath: options.rootPath }
+              : {}),
+          },
           signal: options.signal,
         },
         projectRepositorySchema

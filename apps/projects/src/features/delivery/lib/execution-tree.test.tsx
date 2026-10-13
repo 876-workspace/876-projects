@@ -142,7 +142,7 @@ describe('shared Delivery presentation', () => {
         routeKey: 'openrouter',
       })
     )
-    expect(result.model.name).toBe('GPT-6 Sol')
+    expect(result.model.name).toBe('GPT 6 Sol')
     expect(
       resolveExecutionAttribution(
         execution('variant', {
@@ -153,7 +153,7 @@ describe('shared Delivery presentation', () => {
         })
       )
     ).toMatchObject({
-      model: { name: 'GPT-6.1 Luna' },
+      model: { name: 'GPT 6.1 Luna' },
       reasoningEffort: 'low',
     })
     expect(
@@ -165,11 +165,11 @@ describe('shared Delivery presentation', () => {
         })
       )
     ).toMatchObject({
-      model: { name: 'GPT-6 Luna' },
+      model: { name: 'GPT 6 Luna' },
       reasoningEffort: 'low',
     })
     expect(result.model.providerKey).toBe('historical')
-    expect(result.harness.name).toBe('Codex CLI')
+    expect(result.harness.name).toBe('Codex')
     expect(result.route.gatewayProviderKey).toBe('openrouter')
   })
   it('renders historical unknown identities using raw identifiers then stored keys', () => {
@@ -182,7 +182,7 @@ describe('shared Delivery presentation', () => {
       })
     )
     expect(result.model.name).toBe('Raw model')
-    expect(result.harness.name).toBe('old-harness')
+    expect(result.harness.name).toBe('Old Harness')
     expect(result.route.name).toBe('old-route')
     expect(resolveExecutionAttribution(execution('b')).model.name).toBe(
       'Unknown model'

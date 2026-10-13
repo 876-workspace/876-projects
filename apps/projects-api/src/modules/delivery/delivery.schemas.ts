@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import {
   executionMetadataSchema,
   executionReportKindSchema,
@@ -373,6 +374,7 @@ export const updateRepositoryBodySchema = z
 
 export const linkRepositoryBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
+  rootPath: repositoryRootPathSchema.optional(),
 })
 
 export const createRunBodySchema = z.strictObject({
