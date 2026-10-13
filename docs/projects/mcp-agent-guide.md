@@ -14,9 +14,9 @@ For implementation work, keep the issue as the durable unit of work and the run 
 
 1. Call `development_session_start` to create or resume the harness session. Include the authenticated user, harness key, client version, and a stable source reference when available. Session IDs identify the harness session; they do not contain transcript bodies.
 2. Read `development_policy_get` for the project's tracking defaults. Record the implementation work in a run attached to the issue and session. Runs retain the Delivery lifecycle and can describe direct, delegated, parallel, continued, or mixed execution.
-3. Use `development_context` for compact run context. It returns bounded Issue, plan, Project Phase (`projectPhase`), Implementation Step (`steps`), task-count, execution, and development-link summaries. The deprecated `phases` compatibility alias also contains Implementation Steps; never present it as Project Phase data. Retrieve full issue comments, plan bodies, or evidence only when the task needs them.
-4. Use `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history` for the durable issue plan. A run may pin a plan page and revision; that reference does not make the plan run-owned. The plan body remains backed by the existing Wiki revision history.
-5. Keep work breakdown concepts distinct: Project Phases and Task Lists are planning; Implementation Steps are run-local execution stages; Implementation Tasks are durable Issue work; task attempts record progress on a particular Run.
+3. Use `development_context` for compact run context. It returns bounded Issue, plan, Milestone (`milestone`), Run Step (`steps`), task-count, execution, and development-link summaries. Retrieve full issue comments, plan bodies, or evidence only when the task needs them.
+4. Use `issue_plan_get`, `issue_plan_upsert`, and `issue_plan_history` for the durable issue plan. A run may pin a plan page and revision; that reference does not make the plan run-owned. The plan body remains backed by the existing Wiki revision history.
+5. Keep work breakdown concepts distinct: Milestones and Task Lists are planning; Run Steps are run-local execution stages; Implementation Tasks are durable Issue work; task attempts record progress on a particular Run.
 6. For native todo synchronization, check that `nativeTaskSync` is enabled in the project policy. Pass the harness session/key and native list identity. Supplied revisions must increase; older/conflicting revisions are rejected. Without source revisions, the server orders snapshots by commit and allocates revisions. Unchanged snapshots are idempotent. Set `authoritative: true` only for a complete list snapshot. Omission marks its link stale and can cancel the current attempt; canonical cancellation requires sole harness ownership without another active source/run. Projects/manual tasks remain under Projects ownership. Native identity links remain stored so a task can reappear without duplicating its Projects record.
 7. Record delegated workers as child executions with parent lineage and actor attribution. Submit reports and verification evidence through Projects. Harness transcript and trace archival is handled out of band by the policy-controlled capture integration, not by model-driven MCP calls.
 
@@ -48,14 +48,14 @@ Use these meanings when selecting Projects tools and recording work:
 - **Project** — durable workspace for an application, product, service, program, or other body of managed work.
 - **Software Entity** — durable knowledge describing an application, such as a Feature, Subsystem, Component, Service, API Resource, Data Model, or Workflow.
 - **Software Feature** — durable application capability that remains after the work that creates or changes it. This is different from an Issue with WorkItemType `Feature`.
-- **Project Phase** — bounded, outcome-oriented planning stage in a Project. The durable model is `Milestone`; the product vocabulary is Project Phase. It can contain many Issues, while one Software Feature may span several Project Phases.
-- **Cycle** — recurring scheduling time box. A Project Phase answers what delivery outcome work contributes to; a Cycle answers when the work is scheduled. Phase groups work by outcome; Cycle groups work by time.
+- **Milestone** — bounded, milestone-oriented planning stage in a Project. The durable model is `Milestone`; the product vocabulary is Milestone. It can contain many Issues, while one Software Feature may span several Milestones.
+- **Cycle** — recurring scheduling time box. A Milestone answers what delivery milestone work contributes to; a Cycle answers when the work is scheduled. Milestone groups work by milestone; Cycle groups work by time.
 - **Issue** — concrete schedulable unit of work. A coherent requested change maps to one Issue.
-- **Epic** — configured Issue WorkItemType that contains a substantial work hierarchy. It remains an Issue and is not a Project Phase.
+- **Goal** — configured Issue WorkItemType that contains a substantial work hierarchy. It remains an Issue and is not a Milestone.
 - **Run** — one implementation attempt for one Issue. One Issue can have multiple Runs over time.
-- **Implementation Step** — a run-local execution stage inside one Run. It is never a Project Phase.
+- **Run Step** — a run-local execution stage inside one Run. It is never a Milestone.
 - **Brief** — bounded instruction for delegated work or another bounded execution.
-- **Execution Report** — durable report from one AgentExecution; reports may be partial or final.
+- **Execution Report** — durable report from one Execution; reports may be partial or final.
 - **Verification** — structured evidence that required checks passed, failed, were skipped, or remain pending.
 
 ## Work-shape intake — classify before Issue/Run setup
@@ -64,7 +64,7 @@ Mandatory ordering for every implementation request: resolve **Project
 context**, **classify** the work shape, **resolve configured types**, run
 **bounded discovery**, **prepare or reuse hierarchy**, **select the Issue**,
 start the **session**, create the **Run**, register the **execution**, and only
-then begin **implementation**. Never start Issue, session, Run, or Phase setup
+then begin **implementation**. Never start Issue, session, Run, or Milestone setup
 before the classification step.
 
 ### Work shapes
@@ -79,19 +79,19 @@ registration without an observed lease is never reported as Live.
 
 - **Exploration** — read-only investigation, explanation, or orientation. The
   request may produce no repository change. An exploration never starts an
-  implementation Run by itself; record a tracking-only Issue plus a Capture/Plan
+  Run by itself; record a tracking-only Issue plus a Capture/Plan
   for every exploration task, as required by the canonical guide.
 - **Bug** — restore intended behavior that already exists. One coherent defect
   maps to one Issue; use the configured Bug work-item type when the workspace
   has one.
 - **Single-change** — one coherent, bounded change with an obvious completion
   condition, however many files it touches. One Issue, one Run (usually
-  `direct`); no new Project Phase.
+  `direct`); no new Milestone.
 - **Feature** — add or change a user-visible or API-visible capability whose
   parts can be delivered and verified independently. Substantial feature work
-  may earn an Epic, child Issues, and a Project Phase.
-- **Initiative** — a multi-Issue program steered toward one outcome over time.
-  It is structure — Epic, child Issues, Project Phases, dependencies — never
+  may earn an Goal, child Issues, and a Milestone.
+- **Multi-issue work** — a multi-Issue program steered toward one milestone over time.
+  It is structure — Goal, child Issues, Milestones, dependencies — never
   one giant Issue.
 
 Shapes classify the request, not the diff size: a one-file change that opens a
@@ -104,16 +104,16 @@ single-change.
   schedulable Issue. It carries no durability.
 - **Software Feature / Software Entity** — durable knowledge of what an
   application is or can do. It outlives the work that changed it and can span
-  several Project Phases.
-- **Feature-set initiative** — an initiative framed as a set of features to
-  deliver together. It is planning structure (Epic, Phases, child Issues), not
+  several Milestones.
+- **Feature set** — multi-issue work framed as a set of features to
+  deliver together. It is planning structure (Goal, Milestones, child Issues), not
   a Feature-typed Issue and not a Software Feature.
 
 ### Use the work-intake tool when available
 
 For authorized implementation, call `development_work_prepare` after resolving
 the Project and classifying the request. Give it the short work summary, the
-chosen Phase/parent reuse or creation modes, and the concrete Issue records to
+chosen Milestone/parent reuse or creation modes, and the concrete Issue records to
 reuse or create. Use semantic `typeRole` values for new work items, and set
 `implementNow: true` on exactly one Issue. The tool resolves configured type
 roles, performs bounded same-Project discovery, validates ownership, prepares
@@ -126,24 +126,24 @@ register the real execution and verify its observed Live lease. If the high-leve
 tool is unavailable, use bounded individual tools. Failures require immediate
 disclosure, pending reconciliation and active repair alongside authorized work.
 Exploration uses a Capture/Plan Issue and registers its real session/execution
-where supported; it does not create an implementation Run solely for visibility.
+where supported; it does not create a Run solely for visibility.
 
 ### Classification fixtures
 
-| Request as heard                                                                                      | Work shape    | Projects structure                                                                                                           |
-| ----------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| "Fix Plan context rail overflow on mobile."                                                           | Bug           | One Bug Issue and Run; no new Phase.                                                                                         |
-| "Add Shopify-style customer segments."                                                                | Feature       | Configured Feature Issue; reuse a Phase only when its outcome fits.                                                          |
-| "Build Human-in-the-Loop work across the three major plans."                                          | Initiative    | One outcome Phase, optional Epic, and three Feature areas.                                                                   |
-| "Investigate Editor.js versus Tiptap; do not implement."                                              | Exploration   | Capture/Plan or investigation; no implementation Run.                                                                        |
-| "Upgrade Zod in one package."                                                                         | Single-change | One Task Issue and Run; no new Project Phase.                                                                                |
-| "Add rich editor, persistence, HTML artifacts, mobile editing, and comments."                         | Feature       | Feature parent with bounded child work and a suitable Phase when warranted.                                                  |
-| "Fix the Phase title clipping on iPhone PWA."                                                         | Bug           | Bug Issue + Plan + Run; no new Phase.                                                                                        |
-| "Add Issue preview from Phase."                                                                       | Feature       | One Feature/Task Issue + Plan + Run; reuse an outcome Phase if applicable.                                                   |
-| "Turn Phase into a planning workspace with issue progress, plan sections, preview and runtime state." | Initiative    | One outcome Phase with independently verifiable Issues; each implementation Issue has a current Plan.                        |
-| "Continue the previous worker's unfinished API brief."                                                | Continuation  | Same Issue and normally same Run/Step; continuation Brief + new real execution with independently resolved runtime identity. |
-| "Change the approach from client joins to a server read model."                                       | Replan        | New revision of the same Issue plan; append Run adoption history when supported, preserving the original pin. No new Phase.  |
-| "Research rich-text editors; do not implement."                                                       | Exploration   | Capture/Plan; no Run or planned execution.                                                                                   |
+| Request as heard                                                                                          | Work shape       | Projects structure                                                                                                              |
+| --------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| "Fix Plan context rail overflow on mobile."                                                               | Bug              | One Bug Issue and Run; no new Milestone.                                                                                        |
+| "Add Shopify-style customer segments."                                                                    | Feature          | Configured Feature Issue; reuse a Milestone only when its milestone fits.                                                       |
+| "Build Human-in-the-Loop work across the three major plans."                                              | Multi-issue work | One milestone Milestone, optional Goal, and three Feature areas.                                                                |
+| "Investigate Editor.js versus Tiptap; do not implement."                                                  | Exploration      | Capture/Plan or investigation; no Run.                                                                                          |
+| "Upgrade Zod in one package."                                                                             | Single-change    | One Task Issue and Run; no new Milestone.                                                                                       |
+| "Add rich editor, persistence, HTML artifacts, mobile editing, and comments."                             | Feature          | Feature parent with bounded child work and a suitable Milestone when warranted.                                                 |
+| "Fix the Milestone title clipping on iPhone PWA."                                                         | Bug              | Bug Issue + Plan + Run; no new Milestone.                                                                                       |
+| "Add Issue preview from Milestone."                                                                       | Feature          | One Feature/Task Issue + Plan + Run; reuse a milestone Milestone if applicable.                                                 |
+| "Turn Milestone into a planning workspace with issue progress, plan sections, preview and runtime state." | Multi-issue work | One milestone Milestone with independently verifiable Issues; each implementation Issue has a current Plan.                     |
+| "Continue the previous worker's unfinished API brief."                                                    | Continuation     | Same Issue and normally same Run/Step; continuation Brief + new real execution with independently resolved runtime identity.    |
+| "Change the approach from client joins to a server read model."                                           | Replan           | New revision of the same Issue plan; append Run adoption history when supported, preserving the original pin. No new Milestone. |
+| "Research rich-text editors; do not implement."                                                           | Exploration      | Capture/Plan; no Run or planned execution.                                                                                      |
 
 Continuation and replan describe changes to existing work, rather than new
 intake enum values. The canonical semantics live in
@@ -171,7 +171,7 @@ Consider a separate Project when several of these apply:
 - it can be deployed or released independently;
 - it needs substantial standalone documentation;
 - it has distinct reliability or security concerns;
-- its work recurs across initiatives, or people ask for its status separately.
+- its work recurs across multi-issue efforts, or people ask for its status separately.
 
 Applications, products, shared services, SDK platforms, MCP servers, CLIs,
 developer tools, shared APIs and protocols, integration platforms, design
@@ -193,7 +193,7 @@ When one request changes multiple Projects, create or reuse Issues in each
 Project that owns changed work and connect the Issues with normalized
 dependencies. Keep one coherent Issue per Project-level change; do not force all
 work into the initiating Project or duplicate the same implementation Issue.
-For V1 cross-Project initiatives, use a primary parent Epic, related Issues,
+For V1 cross-Project efforts, use a primary parent Goal, related Issues,
 dependencies, and shared Software Entity relationships rather than introducing
 a Program object by default.
 
@@ -251,7 +251,7 @@ historical Issues when introducing Projects. Route new work to the correct
 Project, review open work selectively, and leave completed history in place
 unless migration is requested.
 
-For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Project Phase membership during planning: reuse an existing meaningful outcome stage, create/reuse a Project Phase only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and AgentExecution at the depth required by Project policy. A failed tracking write requires immediate disclosure and active repair alongside implementation; it never permits skipping tracking. Use Implementation Steps for real run stages; do not call them phases.
+For a concrete change, search and reuse same-scope work or create one Issue when Projects is available. Resolve its Milestone membership during planning: reuse an existing meaningful milestone stage, create/reuse a Milestone only when the request defines a meaningful stage spanning work items, and do not create one for every Issue. Use a Cycle only when work is scheduled into an actual time box. Resolve durable Software Entities only when that capability exists and the work changes lasting application concepts. Record a session, Issue-scoped Run, real execution topology, and Execution at the depth required by Project policy. A failed tracking write requires immediate disclosure and active repair alongside implementation; it never permits skipping tracking. Use Run Steps for real run stages; do not call them milestones.
 
 ### Tracking and recovery
 
@@ -259,11 +259,11 @@ Follow [the canonical guide](../../.agents/rules/876-projects-mcp.md#mandatory-r
 
 Read `planning_capabilities_get` before acting on Software Entity, RichDoc, or HTML artifact guidance. Skip absent capabilities and never invent a Software Entity ID. When software context cannot be recorded, state that in the final report.
 
-The Phase Workspace & Progressive Software Planning V1 initiative uses Project
-`PROJ`, parent Epic `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its
-existing Project Phase is **Phase Workspace & Progressive Software Planning
+The Milestone Workspace & Progressive Software Planning V1 effort uses Project
+`PROJ`, parent Goal `PROJ-489`, and child Issues `PROJ-490`–`PROJ-503`. Its
+existing Milestone is **Milestone Workspace & Progressive Software Planning
 V1**; reuse it and assign contributing Issues to it. The delivery groupings
-are Waves A–E, not Project Phases.
+are Waves A–E, not Milestones.
 
 ## Live implementation tracking
 
@@ -271,37 +271,37 @@ are Waves A–E, not Project Phases.
 
 ### Recording at implementation start
 
-The following path applies to implementation. All work requires an Issue, real execution tracking and verified Live presence under the canonical guide; read-only exploration does not create an implementation Run solely for visibility. Automatically create missing records and repair failures alongside authorized work. Follow the user's and repository's planning rules before Projects defaults.
+The following path applies to implementation. All work requires an Issue, real execution tracking and verified Live presence under the canonical guide; read-only exploration does not create a Run solely for visibility. Automatically create missing records and repair failures alongside authorized work. Follow the user's and repository's planning rules before Projects defaults.
 
 1. Resolve the real Issue with `issues_list`/`issue_get`; inspect its comments and reuse matching work rather than creating a duplicate.
-2. Resolve Project Phase membership during planning. Reuse the Issue's current meaningful Project Phase, assign the applicable existing one, or leave it unassigned when no Project Phase is warranted. Do not create a Project Phase for every Issue or infer a Cycle from Implementation Steps.
+2. Resolve Milestone membership during planning. Reuse the Issue's current meaningful Milestone, assign the applicable existing one, or leave it unassigned when no Milestone is warranted. Do not create a Milestone for every Issue or infer a Cycle from Run Steps.
 3. Start or resume the harness session with `development_session_start` and a stable source reference when available.
-4. Create or resume the Issue-scoped Run when the Issue exists. Set `executionPattern` to the real topology (`direct` for one implementer, even when the Run has several Implementation Steps).
-5. Persist the durable Issue plan for non-trivial work in standard mode and as required by strict mode, using `implementation_plan_get`, `implementation_plan_upsert`, and `implementation_plan_history`. Reference only real Project, Phase, Issue, Run, entity, and Step IDs.
-6. Create Implementation Steps for real execution stages when strict policy or the work warrants them. They are not Project Phases.
-7. Register the executing `AgentExecution` when the tracker accepts the Run. Direct work is role `implementer`; do not invent an orchestrator.
+4. Create or resume the Issue-scoped Run when the Issue exists. Set `executionPattern` to the real topology (`direct` for one implementer, even when the Run has several Run Steps).
+5. Persist the durable Issue plan for non-trivial work in standard mode and as required by strict mode, using `issue_plan_get`, `issue_plan_upsert`, and `issue_plan_history`. Reference only real Project, Milestone, Issue, Run, entity, and Step IDs.
+6. Create Run Steps for real execution stages when strict policy or the work warrants them. They are not Milestones.
+7. Register the executing `Execution` when the tracker accepts the Run. Direct work is role `implementer`; do not invent an orchestrator.
 8. Link the working branch when it exists; add the PR when opened and commits when useful.
 
-### At Implementation Step boundaries
+### At Run Step boundaries
 
-For long-running work or weaker models, each completed Implementation Step must leave a resume-ready checkpoint:
+For long-running work or weaker models, each completed Run Step must leave a resume-ready checkpoint:
 
-1. Run the Step-specific verification and record the result with `verification_check_create`.
-2. Submit a concise `partial` AgentExecution report with `agent_execution_report_submit`. Include Step, Issue, Project Phase context, Run, completed scope, files/areas, decisions, verification, known gaps, and next Step. Do not paste full logs, diffs, or transcripts.
-3. Mark the current Implementation Step completed and the next Step running. Update the durable plan only when its scope or sequence actually changes.
+1. Run the Step-specific verification and record the result with `verification_create`.
+2. Submit a concise `partial` Execution report with `execution_report_submit`. Include Step, Issue, Milestone context, Run, completed scope, files/areas, decisions, verification, known gaps, and next Step. Do not paste full logs, diffs, or transcripts.
+3. Mark the current Run Step completed and the next Step running. Update the durable plan only when its scope or sequence actually changes.
 
 Do not use Issue comments for mechanical Step progress such as “started UI” or “tests passed”. Comments remain for questions, human-facing findings, scope clarification, important blockers, or decisions not captured in a structured record. Do not send model-driven heartbeat writes.
 
 ### At completion and handoff
 
 - Submit a `final` execution report summarizing scope, key decisions, meaningful files/areas, migration notes, verification, known limitations, documentation, and follow-up Issues.
-- Record required verification and development links, including the PR when available. Finish the implementation and terminate real executions truthfully, then complete the Run; a completed Run does not complete its Project Phase. Tracking gaps never block termination: missing Plans, Reports, verification, docs, or reconciliation stay visible through `trackingHealth` and may be repaired later. Read `development_context` after completion to inspect `trackingHealth`.
+- Record required verification and development links, including the PR when available. Finish the implementation and terminate real executions truthfully, then complete the Run; a completed Run does not complete its Milestone. Tracking gaps never block termination: missing Plans, Reports, verification, docs, or reconciliation stay visible through `trackingHealth` and may be repaired later. Read `development_context` after completion to inspect `trackingHealth`.
 - Reconcile durable documentation and Software Entity context when the change warrants it.
-- Before ending, ask whether a fresh session can resume or review from `implementation_context`, the plan, Reports, verification, and development links without the original conversation. If not, bring Projects current.
+- Before ending, ask whether a fresh session can resume or review from `run_context`, the plan, Reports, verification, and development links without the original conversation. If not, bring Projects current.
 
 ### Implementation lifecycle vs tracking health
 
-Run status describes the lifecycle of the development attempt. Its `outcome` and `completionSummary` record what actually happened (`completed`, `partial`, `failed`, `blocked`, or `canceled`); tracking health describes how completely Projects recorded and reconciled it (`complete`, `attention-required`, or `degraded`). A terminal Run with gaps is valid; gaps never keep the agent active, and later reconciliation can move tracking to `complete` without changing the Run's completion time. Tracking `unavailable` means the caller could not reach Projects at all; it is a client-side projection, never a server-computed state. Tracking-v2 completion calls require an outcome and a non-empty completion summary.
+Run status describes the lifecycle of the development attempt. Its `result` and `completionSummary` record what actually happened (`completed`, `partial`, `failed`, `blocked`, or `canceled`); tracking health describes how completely Projects recorded and reconciled it (`complete`, `attention-required`, or `degraded`). A terminal Run with gaps is valid; gaps never keep the agent active, and later reconciliation can move tracking to `complete` without changing the Run's completion time. Tracking `unavailable` means the caller could not reach Projects at all; it is a client-side projection, never a server-computed state. Tracking-v2 completion calls require a result and a non-empty completion summary.
 
 Example A — fully healthy:
 
@@ -343,7 +343,7 @@ Tracking completeness must not be confused with implementation success.
 
 ### Keep reads bounded
 
-At start, read the Issue/comments, compact implementation context, and Project Phase summary only when Phase context is not already present. Read bounded software context when available. Retain returned IDs and reuse them through the Run. Re-read full context only after an external state change, handoff, conflict, or lost context. At a Step boundary, write verification, the partial report, and the Step transition; do not repeat full-context reads.
+At start, read the Issue/comments, compact implementation context, and Milestone summary only when Milestone context is not already present. Read bounded software context when available. Retain returned IDs and reuse them through the Run. Re-read full context only after an external state change, handoff, conflict, or lost context. At a Step boundary, write verification, the partial report, and the Step transition; do not repeat full-context reads.
 
 ## The reading protocol
 
@@ -364,17 +364,17 @@ At start, read the Issue/comments, compact implementation context, and Project P
 
 Write tools enforce a fail-closed role/capability matrix on top of the
 write scope. The MCP profile selects the role: `full` and `orchestrator`
-hold structural authority (issues, runs, phases, policy, any execution),
+hold structural authority (issues, runs, milestones, policy, any execution),
 `worker` holds delegated authority over explicitly assigned resources only
 (own execution, own run, assigned issues, progress, proposals, comments),
 `minimal` is the context-constrained worker subset (bootstrap, act, verify,
 minimal re-reads), and `reader` is read-only. Workers bootstrap with
-`agent_execution_context`, which returns the execution, run, issue,
+`execution_context`, which returns the execution, run, issue,
 assigned brief/step, parent execution, granted capabilities, and reporting
 expectations in one call. Workers cannot create arbitrary executions or
 mutate canonical shared knowledge (wiki pages, software topology); they
 may delegate children of their own execution via
-`agent_execution_delegate`, which enforces caller-parent binding, run
+`execution_delegate`, which enforces caller-parent binding, run
 scope, and the maximum delegation depth of 4. Every tool on
 the worker/orchestrator surfaces is declared once in the canonical
 `MCP_TOOL_POLICY` registry (`apps/projects-mcp/src/tool-policy.ts`), which
@@ -431,26 +431,25 @@ For authorized implementation, prefer `development_work_prepare`; it resolves
 configured semantic WorkItemType roles and workflow states during creation.
 When using the low-level `issue_create` or `issue_update` tools instead, call
 `work_item_types_list` and `workflow_states_list` once for the intake, then
-reuse the resolved keys for child Issues. To inspect phases manually, call
-`phases_list` with the Project ID; `milestones_list` remains a compatibility
-alias.
+reuse the resolved keys for child Issues. To inspect milestones manually, call
+`milestones_list` with the Project ID.
 
 ## Issue hierarchy and dependencies
 
-An Epic is a configured `WorkItemType` on a normal Issue. Keep hierarchy in
-`parentIssue` relationships and use Milestones as the product-facing Phase
-grouping. Do not create a separate Epic or Phase model for presentation needs.
+A Goal is a configured `WorkItemType` on a normal Issue. Keep hierarchy in
+`parentIssue` relationships and use Milestones as the product-facing Milestone
+grouping. Do not create a separate Goal or Milestone model for presentation needs.
 
 `IssueDependency` edges are the canonical dependency graph. Keep prose for
 objective, scope, rationale, constraints and decisions. When converting a plan
 such as `A: 01 → 02 → 03` into structured work, resolve each sequence label to
 an existing child Issue first, then create real edges with
 `issue_dependency_create`; never guess identifiers from the labels. Set a
-Milestone only when the child belongs to a real planning Phase. Use
+Milestone only when the child belongs to a real planning Milestone. Use
 `issue_dependencies_list` to inspect the resulting predecessor/successor edges.
 
 Use the normalized issue fields and relationships for type, status, priority,
-parent/children, Phase, assignee and dependencies. Avoid duplicating those
+parent/children, Milestone, assignee and dependencies. Avoid duplicating those
 values in description text. Rich narrative belongs in Issue sections or
 Markdown descriptions.
 
@@ -475,8 +474,8 @@ orchestrators before dispatch and child executions before dispatch with their
 parent, current Step, and Brief. Keep `strategy` for compatibility; topology UI
 uses `executionPattern`.
 
-Create Implementation Steps only for real Run stages and update each Step at
-its boundary. Do not call them Project Phases. Submit verification and a
+Create Run Steps only for real Run stages and update each Step at
+its boundary. Do not call them Milestones. Submit verification and a
 concise partial report at each boundary for long/weaker-model work, then submit
 the final report before Run completion. Do not issue routine model heartbeat
 calls: meaningful development writes establish activity, adapters renew observed
@@ -517,7 +516,7 @@ report their own identities rather than inheriting that example.
 
 Register the real root before dispatching workers and keep it running through
 integration and verification. Each child finishes independently. Live View
-groups those executions under the actual Project/Phase/Issue and Run; a child
+groups those executions under the actual Project/Milestone/Issue and Run; a child
 exit must not end the root's lease. Supported native companions observe Codex
 and Muse task start/end events and host exit. The MCP server attempts automatic
 attachment on execution updates when it is under the matching local harness,
@@ -551,7 +550,7 @@ Before silent CI or human review, update the Run with `declaredWait: { reason,
 expectedUntil }`; the server permits at most four hours, renewable, or null to
 clear it. Intake reports `contested` when another live lease exists; do not take
 over that Issue. `development_reconciliation_candidates` requires a known
-Issue or Phase and returns at most ten metadata-only candidates. Use at most two
+Issue or Milestone and returns at most ten metadata-only candidates. Use at most two
 reads at intake. Reuse matching work; reconcile only verified process exits or
 explicitly linked merged PRs with completed report and verification evidence.
 Never load unrelated report bodies or infer completion from expired presence.
@@ -560,7 +559,7 @@ Never load unrelated report bodies or infer completion from expired presence.
 
 - Reuse Issue, Run, session, execution, and current Step IDs after the initial
   bounded context read.
-- Resolve Project Phase membership before implementation when applicable.
+- Resolve Milestone membership before implementation when applicable.
 - Update Projects at real lifecycle transitions, not with Issue-comment or
   model-heartbeat spam.
 - At each real Step boundary, write Step-specific verification, a partial
@@ -671,7 +670,7 @@ An internal type alone does not imply publication. Tiny fixes, typos, lint,
 formatting, imports, generated updates, small tests/refactors, incidental indexes,
 routine dependency updates, implementation steps, briefs, agent assignments,
 verification follow-ups and internal orchestration normally remain 876-only.
-Only promote initiative children with standalone formal value.
+Only promote multi-issue-work children with standalone formal value.
 
 Default publication policy is `suggest`: recommend separately from creation.
 `manual` requires explicit user action; `disabled` prevents publication;
@@ -716,7 +715,7 @@ raw GitHub API calls.
 
 Before editing, resolve the owning Project from known context or one focused
 lookup, then classify the work shape — exploration, bug, single-change, feature,
-or initiative. For authorized implementation, prefer
+or multi-issue work. For authorized implementation, prefer
 `development_work_prepare` to resolve configured roles and bounded-search
 same-Project records. Mark exactly one concrete Issue for implementation and
 map its returned `intent` to session `workIntent`. If unavailable, use bounded
@@ -724,10 +723,10 @@ individual tools. Tracking outages require immediate disclosure and active repai
 records; create only missing deliverables and retain IDs for the session.
 
 A substantial feature/improvement spanning independently deliverable changes
-warrants one outcome-oriented Project Phase: describe what becomes possible and
-its exit criteria, search `phases_list` once, then reuse or `phase_create`. Assign
-contributing Issues with `milestoneId`. An Epic groups Issue hierarchy and can
-coexist with that Phase. Split Issues by independently verifiable outcomes, not
+warrants one result-oriented Milestone: describe what becomes possible and
+its exit criteria, search `milestones_list` once, then reuse or `milestone_create`. Assign
+contributing Issues with `milestoneId`. A Goal groups Issue hierarchy and can
+coexist with that Milestone. Split Issues by independently verifiable results, not
 files or tool calls. Create sub-issues for genuinely subordinate work and
 normalized dependencies for actual blockers. Create a Cycle only when the user
 or existing schedule supplies a real time box. Loose ideas stay Captures/Plans.
@@ -739,7 +738,7 @@ transition `queued` → `running` with its actual start time. Attach the harness
 session and current Step. A proposed Run and queued execution do not represent
 active work. Record all genuinely active workers; planned Issues need no fake
 executions. Verify one bounded active-work read after registration so the real
-Project/Phase/Issue/Run lineage is visible in Builder.
+Project/Milestone/Issue/Run lineage is visible in Builder.
 
 Presence is fresh harness/execution evidence. Harness adapters refresh it outside
 the model turn while work is active and stop on exit/completion. Tracking writes

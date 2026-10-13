@@ -208,5 +208,5 @@ remote harness control, or a broad Delivery UI redesign.
 - Typed resources: `packages/projects/src/resources/delivery.ts`.
 - MCP tools and protocol: `apps/projects-mcp/src/handlers.ts`,
   `tool-definitions.ts`, and `docs/projects/mcp-agent-guide.md`.
-- Canonical initiative: PROJ-354; correction/final verification: PROJ-388.
+- Canonical multi-issue work: PROJ-354; correction/final verification: PROJ-388.
   Historical Muse/OpenCode and Codex/GPT-6 records remain separately attributed.

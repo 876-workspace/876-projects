@@ -20,7 +20,7 @@ Run plan page/revision columns remain permanently authoritative for exact pins.
 ## Reconciliation with Phase Workspace
 
 The live PROJ-489 epic and PROJ-490–503 children were inspected on 2026-10-09.
-They remain the initiative: vocabulary (490), Steps (491), software relationships
+They remain the multi-issue work: vocabulary (490), Steps (491), software relationships
 (492), Phase structure (493), bounded read model (494), Work (495), mobile/desktop
 (496–497), Delivery/Docs (498), Phase context (499), tracking (500), artifacts
 (501), portable guidance (502), and conformance/dogfood (503). Several contracts
