@@ -1,9 +1,12 @@
 import type { LiveDeliveryState } from '@876/projects/contracts'
 
 export const HANDOFF_GRACE_SECONDS = 5 * 60
-export const HOME_VISIBILITY_HORIZON_SECONDS = 30 * 60
-export const COMPLETED_GRACE_SECONDS = 10 * 60
-export const FAILED_GRACE_SECONDS = 30 * 60
+export const HOME_VISIBILITY_HORIZON_SECONDS = 5 * 3600
+// Recently completed/failed runs stay visible for five hours so finished
+// work remains findable without lingering in actionable views.
+export const TERMINAL_RECENT_GRACE_SECONDS = 5 * 3600
+export const COMPLETED_GRACE_SECONDS = TERMINAL_RECENT_GRACE_SECONDS
+export const FAILED_GRACE_SECONDS = TERMINAL_RECENT_GRACE_SECONDS
 export const DECLARED_WAIT_MAX_SECONDS = 4 * 60 * 60
 export const QUIET_HINT_AFTER_SECONDS = 20 * 60
 
@@ -41,7 +44,7 @@ export function classifyLiveDelivery(input: LiveStateEvidence): {
     state,
     reason,
     homeVisible,
-    attentionVisible: state === 'needs-attention',
+    attentionVisible: state === 'needs-attention' && input.nonterminal,
   })
   if (input.nonterminal && input.liveAgents > 0) {
     if (input.verifying || age(input.verificationAt) <= HANDOFF_GRACE_SECONDS)
@@ -69,11 +72,13 @@ export function classifyLiveDelivery(input: LiveStateEvidence): {
     if (input.blocked)
       return result('blocked', 'Delivery is explicitly blocked')
     if (input.paused) return result('paused', 'Delivery is explicitly paused')
-    if (input.verifying && age(input.verificationAt) <= HANDOFF_GRACE_SECONDS)
-      return result('verifying', 'Recent verification activity')
     return result('waiting', 'Recent delivery activity; presence unconfirmed')
   }
-  if (!input.nonterminal && age(input.completedAt) <= COMPLETED_GRACE_SECONDS)
+  if (
+    !input.nonterminal &&
+    age(input.completedAt) <= COMPLETED_GRACE_SECONDS &&
+    (input.failedAt == null || (input.completedAt ?? 0) >= input.failedAt)
+  )
     return result('completed-recently', 'Delivery completed recently')
   if (!input.nonterminal && age(input.failedAt) <= FAILED_GRACE_SECONDS)
     return result('failed-recently', 'Delivery reported failure')

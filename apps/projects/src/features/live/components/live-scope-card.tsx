@@ -2,16 +2,24 @@
 
 import Link from 'next/link'
 import { useId, useState } from 'react'
-import type { ActiveDeliveryScope } from '@876/projects/contracts'
-import { ProjectMark } from '@876/projects-ui/project-mark'
-import { CheckCircle, ChevronDown } from '@876/ui/icons'
+import type {
+  ActiveDeliveryScope,
+  ActiveDeliveryWork,
+} from '@876/projects/contracts'
+import { ChevronDown, Sparkles } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
-import { ExecutionIdentity } from './execution-identity'
+import { AgentRow, ExecutionHarnessChip } from './agent-row'
 import { ExecutionList } from './execution-list'
 import { TaskProgress } from './task-progress'
-import { DevelopmentLink } from './development-link'
-import { mostLiveExecution } from '../execution-liveness'
-import { formatDuration, formatRelativeTime } from '../relative-time'
+import { LiveChecklist } from './live-checklist'
+import {
+  executionChildren,
+  isExecutionLive,
+  leadExecution,
+  runPhase,
+  workExecutions,
+} from '../execution-liveness'
+import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
 import { nowLine } from '../now-line'
 import '../live-delivery.css'
 
@@ -19,175 +27,247 @@ export function LiveScopeCard({
   scope,
   now,
   activityLimit = 5,
+  work: assignedWork,
 }: {
   scope: ActiveDeliveryScope
   now: number
   activityLimit?: number
+  work?: ActiveDeliveryWork
 }) {
-  const work = scope.currentWork[0]
-  const runKey = scope.currentWork
-    .map((item) => item.run?.id ?? item.issue.id)
-    .join(':')
+  const work = assignedWork ?? scope.currentWork[0]
+  const runKey = work?.run?.id ?? scope.scope.id
   const [expansion, setExpansion] = useState({ runKey, expanded: false })
   const expanded = expansion.runKey === runKey && expansion.expanded
   const id = useId()
-  const executions =
-    scope.executions ??
-    scope.currentWork
-      .flatMap((item) => [
-        ...(item.orchestrator ? [item.orchestrator] : []),
-        ...item.activeExecutions,
-      ])
-      .filter(
-        (execution, index, all) =>
-          all.findIndex((item) => item.id === execution.id) === index
-      )
-  const lead =
-    executions.find(
-      (execution) =>
-        execution.parentExecutionId === null &&
-        execution.presence?.state === 'live'
-    ) ?? mostLiveExecution(executions)
+  const executions = work ? workExecutions(work) : (scope.executions ?? [])
+  const lead = leadExecution(executions, now)
+  const children = executionChildren(executions)
+  const live = executions.filter((execution) => isExecutionLive(execution, now))
   const state = scope.lifecycle?.state ?? 'waiting'
-  const terminal = state === 'completed-recently' || state === 'failed-recently'
-  const degraded = !terminal && scope.signal && scope.signal.state !== 'live'
-  const liveSince = scope.clocks?.liveSince
-  const started = scope.clocks?.currentWorkStartedAt
-  const links = [
-    { label: 'Project', href: `/projects/${scope.project.id}` },
-    ...(scope.scope.kind === 'milestone'
-      ? [{ label: 'Milestone', href: `/milestones/${scope.scope.id}` }]
-      : []),
-    ...(work
-      ? [{ label: 'Issue', href: `/issues/${work.issue.identifier}` }]
-      : []),
-    ...(work?.run
-      ? [{ label: 'Run', href: `/delivery/runs/${work.run.id}` }]
-      : []),
-  ]
+  const terminal =
+    work?.run?.status === 'completed' ||
+    work?.run?.status === 'failed' ||
+    state === 'completed-recently' ||
+    state === 'failed-recently'
+  const status = terminal
+    ? work?.run?.status === 'completed' || state === 'completed-recently'
+      ? 'Completed'
+      : 'Failed'
+    : live.length
+      ? 'Live'
+      : state === 'paused'
+        ? 'Paused'
+        : state === 'blocked'
+          ? 'Blocked'
+          : 'Idle'
+  const phase = runPhase(
+    !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
+  )
+  const projectName = scope.project.name.trim() || scope.project.key
+  const title = assignedWork ? assignedWork.issue.title : scope.scope.title
+  const description =
+    work?.run?.status === 'verifying' ||
+    (!assignedWork && state === 'verifying')
+      ? (work?.currentStep?.title ?? nowLine(scope))
+      : (work?.taskPreview?.current?.[0]?.title ??
+        (!assignedWork ? scope.progress.current?.[0]?.title : undefined) ??
+        work?.currentStep?.title ??
+        (assignedWork ? 'Working' : nowLine(scope)))
+  const lastActivity =
+    work?.meaningfulActivityAt ??
+    (assignedWork
+      ? assignedWork.latestActivity.at
+      : scope.clocks?.lastMeaningfulActivityAt) ??
+    scope.lifecycle?.lastActivityAt
+  const destination = assignedWork
+    ? `/issues/${assignedWork.issue.identifier}`
+    : scope.scope.kind === 'milestone'
+      ? `/milestones/${scope.scope.id}`
+      : scope.scope.kind === 'cycle'
+        ? `/cycles/${scope.scope.id}`
+        : `/issues/${work?.issue.identifier ?? scope.scope.identifier}`
   return (
-    <article className="live-delivery border-line bg-surface min-w-0 rounded-xl border p-4">
+    <article className="live-delivery border-line bg-surface min-w-0 rounded-[20px] border p-5">
       <header>
-        <div className="flex min-w-0 items-center gap-2">
-          <ProjectMark
-            name={scope.project.name}
-            identity={scope.project.identity}
-          />
-          <span
-            className="text-fg min-w-0 flex-1 truncate text-sm font-semibold"
-            title={scope.project.name}
-          >
-            {scope.project.name}
+        <div className="flex min-w-0 items-center gap-1 text-xs sm:flex-wrap sm:gap-x-2 sm:gap-y-1">
+          <span className="text-fg-muted min-w-0 truncate" title={projectName}>
+            {projectName}
           </span>
+          {work ? (
+            <>
+              <span aria-hidden className="text-fg-subtle">
+                ·
+              </span>
+              <span className="text-fg shrink-0 font-mono">
+                {work.issue.identifier}
+              </span>
+            </>
+          ) : null}
+          {scope.cycle ? (
+            <Link
+              href={`/cycles/${scope.cycle.id}`}
+              className="border-line text-fg-muted max-w-32 truncate rounded-full border px-2 py-0.5"
+              title={scope.cycle.name}
+            >
+              {scope.cycle.name}
+            </Link>
+          ) : null}
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <span
+              aria-hidden
+              className={cn(
+                'size-1.5 rounded-full',
+                live.length && !terminal
+                  ? 'bg-good motion-safe:animate-pulse motion-reduce:animate-none'
+                  : 'bg-fg-subtle'
+              )}
+            />
+            <span
+              className={
+                live.length && !terminal ? 'text-good' : 'text-fg-muted'
+              }
+            >
+              {status}
+            </span>
+            {lastActivity != null ? (
+              <time
+                suppressHydrationWarning
+                className="text-fg-muted tabular-nums"
+                dateTime={new Date(lastActivity * 1000).toISOString()}
+                title={`Last updated ${formatRelativeTime(lastActivity, now)}`}
+              >
+                <span className="sr-only sm:not-sr-only">Last updated </span>
+                {formatCompactRelativeTime(lastActivity, now)}
+              </time>
+            ) : null}
+          </span>
+          <button
+            type="button"
+            onClick={() => setExpansion({ runKey, expanded: !expanded })}
+            aria-expanded={expanded}
+            aria-controls={expanded ? id : undefined}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
+            className="focus-visible:outline-info flex h-11 w-7 shrink-0 items-center justify-center rounded focus-visible:outline-2 sm:w-11"
+          >
+            <ChevronDown
+              className={cn(
+                'size-4 transition-transform motion-reduce:transition-none',
+                expanded && 'rotate-180'
+              )}
+            />
+          </button>
+        </div>
+        <h3
+          className="text-fg mt-2 line-clamp-2 text-lg leading-6 font-semibold"
+          title={title}
+        >
+          <Link href={destination} className="hover:underline">
+            {title}
+          </Link>
+        </h3>
+      </header>
+      <div
+        className="mt-3 flex min-w-0 items-center gap-2"
+        aria-label={
+          state === 'verifying' ? 'Current verification stage' : 'Current work'
+        }
+      >
+        {work?.run ? (
           <span
             className={cn(
-              'inline-flex shrink-0 items-center gap-1 text-xs',
-              terminal ? 'text-fg-muted' : degraded ? 'text-warn' : 'text-good'
+              'shrink-0 rounded-full px-2 py-1 text-xs',
+              phase.tone === 'good'
+                ? 'bg-good-soft text-fg'
+                : phase.tone === 'bad'
+                  ? 'bg-bad-soft text-fg'
+                  : 'bg-surface-2 text-fg-muted'
             )}
           >
-            {state === 'verifying' ? (
-              <CheckCircle aria-hidden className="size-4" />
-            ) : null}
-            {terminal
-              ? state === 'completed-recently'
-                ? 'Completed'
-                : 'Failed'
-              : degraded
-                ? 'No signal'
-                : state === 'live'
-                  ? 'Live'
-                  : state.replaceAll('-', ' ')}
-            {!terminal && !degraded && liveSince != null
-              ? ` · ${formatDuration(Math.max(0, now - liveSince))}`
-              : ''}
+            {phase.label}
           </span>
-        </div>
-        {scope.milestoneBreadcrumb || scope.cycle ? (
-          <p className="text-fg-muted mt-2 text-xs">
-            {[scope.milestoneBreadcrumb?.title, scope.cycle?.name]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
         ) : null}
-        <h3 className="text-fg mt-3 line-clamp-2 text-lg leading-6 font-semibold">
-          {scope.scope.title}
-        </h3>
-        {scope.summary?.trim() ? (
-          <p className="text-fg-muted mt-1 line-clamp-2 text-sm">
-            {scope.summary}
-          </p>
-        ) : null}
-        {work ? (
-          <p className="text-fg-muted mt-2 flex flex-wrap gap-x-2 text-xs">
-            <span>{work.issue.identifier}</span>
-            {work.run ? (
-              <>
-                <span aria-hidden>·</span>
-                <span className="capitalize">
-                  {work.run.executionPattern ?? work.run.strategy}
-                </span>
-                <span aria-hidden>·</span>
-                <span>Run #{work.run.number}</span>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-      </header>
-      {state === 'verifying' && work?.currentStep ? (
-        <p
-          className="text-fg-muted mt-3 flex items-start gap-1 text-xs"
-          aria-label="Current verification stage"
+        <span
+          className={cn(
+            'text-fg-muted min-w-0 text-sm',
+            expanded ? 'break-words whitespace-normal' : 'truncate'
+          )}
+          title={description}
         >
-          <CheckCircle aria-hidden className="size-4 shrink-0" />
-          {work.currentStep.title}
-        </p>
-      ) : null}
-      <div
-        className={cn(
-          'mt-3 flex min-w-0 items-start gap-2 text-sm',
-          degraded && 'text-fg-muted opacity-60'
-        )}
-      >
-        <span className="min-w-0 flex-1 break-words">{nowLine(scope)}</span>
-        {!terminal && started != null ? (
-          <time
-            dateTime={new Date(started * 1000).toISOString()}
-            className="text-fg-muted shrink-0 text-xs tabular-nums"
+          {description}
+        </span>
+      </div>
+      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+        {lead ? (
+          <div className="min-w-0 flex-1 basis-52">
+            <AgentRow execution={lead} now={now} />
+          </div>
+        ) : null}
+        {!terminal && live.length ? (
+          <span
+            data-testid="agent-count"
+            aria-label={`${live.length} executing`}
+            title={`${live.length} executing`}
+            className="text-fg-muted inline-flex items-center gap-1 text-xs"
           >
-            {formatDuration(Math.max(0, now - started))}
-          </time>
+            <Sparkles aria-hidden className="size-3.5" />
+            {live.length}
+          </span>
         ) : null}
       </div>
-      {degraded && scope.signal?.lastSeenAt != null ? (
-        <p className="text-warn mt-1 text-xs">
-          Last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
-        </p>
-      ) : null}
-      {lead && !(expanded && executions.length > 1) ? (
-        <div className="mt-3">
-          <ExecutionIdentity execution={lead} />
+      {children.length ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-fg-muted text-xs">
+            Subagents {children.length} ·{' '}
+            {
+              children.filter((execution) => isExecutionLive(execution, now))
+                .length
+            }{' '}
+            live
+          </span>
+          {children.slice(0, 4).map((execution) => (
+            <ExecutionHarnessChip
+              key={execution.id}
+              execution={execution}
+              now={now}
+            />
+          ))}
+          {children.length > 4 ? (
+            <span className="text-fg-muted text-xs">
+              +{children.length - 4}
+            </span>
+          ) : null}
         </div>
       ) : null}
-      <TaskProgress scope={scope} expanded={expanded} />
-      {work ? <DevelopmentLink work={work} expanded={expanded} /> : null}
-      {scope.lifecycle?.contested ? (
-        <p className="text-warn mt-2 text-xs">Multiple agents on this Issue</p>
+      {!terminal &&
+      scope.signal?.state !== 'live' &&
+      scope.signal?.lastSeenAt != null ? (
+        <p className="text-fg-muted mt-2 text-xs">
+          No signal · last seen{' '}
+          {formatRelativeTime(scope.signal.lastSeenAt, now)}
+        </p>
       ) : null}
       {expanded ? (
-        <div id={id} className="border-line mt-3 space-y-4 border-t pt-3">
-          {scope.progress.verification &&
-          scope.progress.verification.passed +
-            scope.progress.verification.failed +
-            scope.progress.verification.pending >
-            0 ? (
-            <section>
-              <h4 className="text-fg text-sm font-medium">Verification</h4>
-              <p className="text-fg-muted mt-1 text-xs">
-                {scope.progress.verification.passed} passed,{' '}
-                {scope.progress.verification.pending} pending,{' '}
-                {scope.progress.verification.failed} failed
-              </p>
-            </section>
+        <div id={id} className="border-line mt-3 space-y-3 border-t pt-3">
+          {scope.summary?.trim() ? (
+            <p className="text-fg-muted text-sm">{scope.summary}</p>
+          ) : null}
+          {children.length ||
+          work?.run?.executionPattern === 'orchestrated' ||
+          work?.run?.executionPattern === 'parallel' ? (
+            <ExecutionList executions={executions} now={now} />
+          ) : work?.run ? (
+            <LiveChecklist
+              key={work.run.id}
+              runId={work.run.id}
+              updatedAt={lastActivity ?? null}
+            />
+          ) : null}
+          {scope.progress.verification ? (
+            <p className="text-fg-muted text-xs">
+              Verification: {scope.progress.verification.passed} passed,{' '}
+              {scope.progress.verification.failed} failed,{' '}
+              {scope.progress.verification.pending} pending
+            </p>
           ) : null}
           {scope.recentEvents?.length ? (
             <section>
@@ -204,43 +284,18 @@ export function LiveScopeCard({
               </ul>
             </section>
           ) : null}
-          {executions.length > 1 ? (
-            <ExecutionList executions={executions} now={now} />
-          ) : null}
         </div>
       ) : null}
-      <footer className="border-line mt-3 flex min-w-0 items-center justify-between gap-1 border-t pt-1">
-        <nav
-          aria-label="Delivery links"
-          className="flex min-w-0 items-center gap-1"
-        >
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-label={`Open ${link.label === 'Issue' ? 'current Issue' : link.label}`}
-              className="text-fg-muted flex min-h-11 min-w-11 items-center justify-center rounded px-1 text-xs hover:underline"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <button
-          type="button"
-          onClick={() => setExpansion({ runKey, expanded: !expanded })}
-          aria-expanded={expanded}
-          aria-controls={expanded ? id : undefined}
-          aria-label={`${expanded ? 'Collapse' : 'Expand'} ${scope.scope.title}`}
-          className="focus-visible:outline-info flex size-11 shrink-0 items-center justify-center rounded focus-visible:outline-2"
-        >
-          <ChevronDown
-            className={cn(
-              'size-4 transition-transform motion-reduce:transition-none',
-              expanded && 'rotate-180'
-            )}
-          />
-        </button>
-      </footer>
+      <TaskProgress
+        scope={
+          assignedWork
+            ? {
+                ...scope,
+                progress: { ...scope.progress, tasks: assignedWork.taskCounts },
+              }
+            : scope
+        }
+      />
     </article>
   )
 }

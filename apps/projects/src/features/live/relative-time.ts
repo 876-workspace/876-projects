@@ -57,12 +57,12 @@ export function formatCompactRelativeTime(
   const seconds = Math.max(0, Math.floor(now - then))
   let label: string
   if (seconds < 15) label = 'just now'
-  else if (seconds < 60) label = `${Math.floor(seconds)} sec ago`
-  else if (seconds < 3600) label = `${Math.floor(seconds / 60)} min ago`
-  else if (seconds < 86400) label = `${Math.floor(seconds / 3600)} hr ago`
+  else if (seconds < 60) label = `${Math.floor(seconds)}s ago`
+  else if (seconds < 3600) label = `${Math.floor(seconds / 60)}m ago`
+  else if (seconds < 86400) label = `${Math.floor(seconds / 3600)}h ago`
   else if (seconds < 172800) {
     const hours = Math.floor((seconds % 86400) / 3600)
-    label = hours === 0 ? '1 day ago' : `1 day, ${hours} hr ago`
+    label = hours === 0 ? '1 day ago' : `1 day, ${hours}h ago`
   } else if (seconds < 604800) {
     const days = Math.floor(seconds / 86400)
     label = `${days} day${days === 1 ? '' : 's'} ago`

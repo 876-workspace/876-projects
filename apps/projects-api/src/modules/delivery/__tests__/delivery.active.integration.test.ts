@@ -727,7 +727,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
       await prisma.run.update({
         where: { id: attempt.id },
-        data: { completedAt: current - 601n, updatedAt: current - 601n },
+        data: { completedAt: current - 18001n, updatedAt: current - 18001n },
       })
       expect((await listActiveDeliveryScopes(org)).data?.items).toEqual([])
     })

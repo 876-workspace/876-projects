@@ -8,38 +8,31 @@ import type {
   ActiveDeliveryWork,
   ActiveDeliveryScope,
   ActiveDeliveryWorkList,
-  ActiveExecutionSummary,
   ExecutionReportSummary,
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import {
-  ArrowRight,
-  CheckCircle,
-  ChevronDown,
-  Users,
-  XCircle,
-} from '@876/ui/icons'
+import { CheckCircle, XCircle } from '@876/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
-import { AiBrandIcon as AiMark } from '@876/ai-branding/react'
-import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 import { deliveryClient } from '@/lib/client/delivery'
 import { LiveDeliverySection } from '@/features/live/components/live-delivery-section'
+import { LiveScopeCard } from '@/features/live/components/live-scope-card'
+import {
+  isExecutionLive,
+  workExecutions,
+} from '@/features/live/execution-liveness'
 import { useLiveDelivery } from '@/features/live/hooks/use-live-delivery'
 import { useNow } from '@/features/live/hooks/use-now'
 import {
   activeAgentCount,
-  executionTopologyLabel,
   liveHomeWork,
+  mergeLiveWork,
   relativeActivity,
-  resolveHomePresence,
   sortHomeActiveWork,
-  subAgents,
-  type HomePresence,
 } from './live-presence'
 
 const HOME_POLL_ACTIVE_MS = 5_000
@@ -48,22 +41,6 @@ const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
 const REPORTS_LIMIT = 6
 const EMPTY_ACTIVE_WORK: ActiveDeliveryWork[] = []
-
-const PRESENCE_LABEL: Record<HomePresence, string> = {
-  live: 'Live',
-  recent: 'Recent',
-  idle: 'Idle',
-  stale: 'Stale',
-  offline: 'Offline',
-}
-
-const PRESENCE_DOT: Record<HomePresence, string> = {
-  live: 'bg-good motion-safe:animate-pulse motion-reduce:animate-none',
-  recent: 'bg-info',
-  idle: 'bg-fg-subtle',
-  stale: 'bg-warn',
-  offline: 'bg-fg-subtle',
-}
 
 type HomeSummary = {
   mine: number
@@ -97,185 +74,6 @@ function issueOrder(
   return active || blocked || due || priority || b.updatedAt - a.updatedAt
 }
 
-function ActivityAge({ at, now }: { at: number; now: number }) {
-  return (
-    <span
-      data-testid="agent-activity-age"
-      suppressHydrationWarning
-      className="text-fg-muted shrink-0 text-[11px] whitespace-nowrap tabular-nums"
-    >
-      {relativeActivity(at, now)}
-    </span>
-  )
-}
-
-function ProgressMini({ item }: { item: ActiveDeliveryWork }) {
-  const { total, completed, inProgress, blocked } = {
-    total: item.taskCounts.total,
-    completed: item.taskCounts.completed,
-    inProgress: item.taskCounts.inProgress,
-    blocked: item.taskCounts.blocked,
-  }
-  if (total === 0) return null
-  const percentage = Math.min(100, Math.round((completed / total) * 100))
-  return (
-    <div className="mt-2 flex min-w-0 items-center gap-2">
-      <div
-        className="bg-fg/[0.08] h-1.5 min-w-12 flex-1 overflow-hidden rounded-full"
-        role="progressbar"
-        aria-label={`${completed} of ${total} tasks complete`}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={completed}
-      >
-        <div
-          className="bg-good h-full rounded-full transition-[width]"
-          style={{ width: `${percentage}%` }}
-        />
-      </div>
-      <span className="text-fg-muted shrink-0 text-[11px] tabular-nums">
-        {completed}/{total}
-        {inProgress ? ` · ${inProgress} active` : ''}
-        {blocked ? ` · ${blocked} blocked` : ''}
-      </span>
-    </div>
-  )
-}
-
-/**
- * Runtime-first reasoning label for Home identity rows. Mirrors the Live
- * view resolution order (runtime option → canonical → effective → raw →
- * normalized) and returns null when nothing reliable was reported, so the
- * collapsed row omits the segment instead of inventing a level.
- */
-function resolveIdentityReasoning(execution: {
-  runtimeConfiguration: ActiveExecutionSummary['runtimeConfiguration']
-  rawReasoningEffort?: ActiveExecutionSummary['rawReasoningEffort']
-  reasoningEffort?: ActiveExecutionSummary['reasoningEffort']
-}): string | null {
-  const reasoning = execution.runtimeConfiguration?.options.find(
-    (option) => option.semanticKey === 'reasoning.effort'
-  )
-  const effort =
-    reasoning?.canonicalValue ??
-    reasoning?.effectiveValue ??
-    execution.rawReasoningEffort ??
-    execution.reasoningEffort
-  if (effort == null || String(effort).trim() === '') return null
-  const label = String(effort)
-  return `${label[0]?.toLocaleUpperCase()}${label.slice(1)}`
-}
-
-export function AgentIdentity({
-  execution,
-  now,
-  primary = false,
-}: {
-  execution: ActiveDeliveryWork['orchestrator']
-  now: number
-  primary?: boolean
-}) {
-  if (!execution) return null
-  const attribution = resolveExecutionAttribution(execution)
-  const { harness, model } = attribution
-  const reasoning = resolveIdentityReasoning(execution)
-  const roleLabel = primary
-    ? 'Orchestrator'
-    : attribution.role.replace(/-/g, ' ')
-  const live =
-    execution.status === 'running' &&
-    execution.presence?.state === 'live' &&
-    execution.presence.expiresAt !== null &&
-    execution.presence.expiresAt >= now
-  const stateLabel =
-    execution.status === 'queued' ? 'Queued' : live ? 'Live' : 'Last active'
-  const dot = (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'size-1.5 shrink-0 rounded-full',
-        live
-          ? 'bg-good'
-          : execution.status === 'queued'
-            ? 'bg-info'
-            : 'bg-fg-subtle'
-      )}
-    />
-  )
-  return (
-    <div
-      data-testid="agent-identity"
-      role="group"
-      aria-label={`${model.name}, running via ${harness.name}${reasoning ? `, ${reasoning} reasoning` : ''}, ${roleLabel}, ${stateLabel}`}
-      className="min-w-0"
-    >
-      <div
-        data-testid="agent-identity-desktop"
-        className="hidden min-w-0 items-center gap-2 sm:flex"
-      >
-        {dot}
-        <AiMark iconKey={model.iconKey} name={model.name} className="size-4" />
-        <span
-          className="text-fg min-w-0 truncate text-xs font-medium"
-          title={model.name}
-        >
-          {model.name}
-        </span>
-        <span className="text-fg-muted min-w-0 truncate text-[11px]">
-          {reasoning ? `${reasoning} · ` : ''}
-          {harness.name} · {roleLabel} · {stateLabel}
-        </span>
-        <ActivityAge at={execution.lastActivityAt} now={now} />
-      </div>
-      <div
-        data-testid="agent-identity-mobile"
-        className="flex min-w-0 flex-col gap-0.5 sm:hidden"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {dot}
-          <AiMark
-            iconKey={model.iconKey}
-            name={model.name}
-            className="size-4 shrink-0"
-          />
-          <span
-            data-testid="agent-model-name"
-            title={model.name}
-            className="text-fg line-clamp-2 min-w-0 flex-1 text-xs font-medium break-words"
-          >
-            {model.name}
-          </span>
-          <ActivityAge at={execution.lastActivityAt} now={now} />
-        </div>
-        <div className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
-          <AiMark
-            iconKey={harness.iconKey}
-            name={harness.name}
-            className="size-3.5 shrink-0"
-          />
-          <span data-testid="agent-harness" className="shrink-0">
-            {harness.name}
-          </span>
-          {reasoning ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span data-testid="agent-reasoning" className="shrink-0">
-                {reasoning}
-              </span>
-            </>
-          ) : null}
-          <span aria-hidden="true">·</span>
-          <span data-testid="agent-role" className="shrink-0">
-            {roleLabel}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="min-w-0 truncate">{stateLabel}</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function LiveWorkRow({
   item,
   now,
@@ -283,280 +81,79 @@ export function LiveWorkRow({
   item: ActiveDeliveryWork
   now: number
 }) {
-  const presence = resolveHomePresence(item, now)
-  const agents = subAgents(item)
-  const pattern = item.run?.executionPattern
-  const agentCount = activeAgentCount(item, now)
-  const agentUnit = pattern === 'parallel' ? 'worker' : 'agent'
-  const agentNoun = agentCount === 1 ? agentUnit : `${agentUnit}s`
-  const liveLead = item.activeExecutions.find(
-    (execution) =>
-      execution.status === 'running' && execution.presence?.state === 'live'
-  )
-  const liveOrchestrator =
-    item.orchestrator?.status === 'running' &&
-    item.orchestrator.presence?.state === 'live'
-      ? item.orchestrator
-      : null
-  const runningOrchestrator =
-    item.orchestrator?.status === 'running' ||
-    item.orchestrator?.status === 'queued'
-      ? item.orchestrator
-      : null
-  const runningExecution = item.activeExecutions.find(
-    (execution) => execution.status === 'running'
-  )
-  const queuedExecution = item.activeExecutions.find(
-    (execution) => execution.status === 'queued'
-  )
-  const leadAgent =
-    pattern === 'orchestrated'
-      ? (liveOrchestrator ??
-        runningOrchestrator ??
-        liveLead ??
-        runningExecution ??
-        queuedExecution)
-      : (liveLead ?? runningExecution ?? queuedExecution)
-  const topologyLabel = executionTopologyLabel(item, now)
-  const lastActivity = item.presence?.lastActivityAt ?? item.latestActivity.at
+  const executions = workExecutions(item)
+  const live = executions.some((execution) => isExecutionLive(execution, now))
+  const lastUpdate = item.meaningfulActivityAt ?? item.latestActivity.at
+  const scope: ActiveDeliveryScope = {
+    object: 'active-delivery-scope',
+    scope: {
+      kind: 'issue',
+      id: item.issue.id,
+      identifier: item.issue.identifier,
+      title: item.issue.title,
+    },
+    project: item.project,
+    summary: item.issue.summary,
+    deliveryState: item.run?.status === 'verifying' ? 'verifying' : 'active',
+    lifecycle: {
+      state:
+        item.run?.status === 'verifying' && live
+          ? 'verifying'
+          : live
+            ? 'live'
+            : 'waiting',
+      reason: null,
+      startedAt: item.run?.startedAt ?? null,
+      lastActivityAt: lastUpdate,
+      completedAt: null,
+      failedAt: null,
+      contested: false,
+    },
+    signal: {
+      state: live ? 'live' : 'lost',
+      lastSeenAt:
+        Math.max(
+          0,
+          ...executions.map((execution) => execution.leaseObservedAt ?? 0)
+        ) || null,
+    },
+    clocks: {
+      liveSince: item.run?.startedAt ?? null,
+      currentWorkStartedAt: item.currentStep?.startedAt ?? null,
+      lastMeaningfulActivityAt: lastUpdate,
+    },
+    presence: {
+      state: live ? 'live' : 'offline',
+      liveAgentCount: activeAgentCount(item, now),
+      liveRunCount: live ? 1 : 0,
+      lastActivityAt: lastUpdate,
+    },
+    progress: {
+      issueTotal: 1,
+      issueCompleted: 0,
+      issueActive: 1,
+      issueBlocked: item.blocked ? 1 : 0,
+      percent: 0,
+      tasks: item.taskCounts,
+      current: item.taskPreview?.current,
+      upcoming: item.taskPreview?.upcoming,
+      recent: item.taskPreview?.recent,
+      verification: item.verification,
+    },
+    currentWork: [item],
+    executions,
+    recentEvents: item.recentEvents,
+    currentWorkHasMore: false,
+    lastCompletedIssue: null,
+    nextIssue: null,
+    cycle: item.cycle
+      ? { id: item.cycle.id, number: item.cycle.number, name: item.cycle.name }
+      : null,
+    latestActivityAt: lastUpdate,
+  }
   return (
-    <li className="border-line border-b last:border-b-0">
-      <details className="group">
-        <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 py-3 [&::-webkit-details-marker]:hidden">
-          <span
-            aria-label={PRESENCE_LABEL[presence]}
-            role="img"
-            className={cn(
-              'mt-1.5 size-2 shrink-0 rounded-full',
-              PRESENCE_DOT[presence]
-            )}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-fg-muted text-[11px] font-semibold">
-                {item.project.key}
-              </span>
-              {item.milestone ? (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="text-fg-subtle text-[11px]"
-                  >
-                    ·
-                  </span>
-                  <Link
-                    href={`/milestones/${item.milestone.id}`}
-                    className="text-fg min-w-0 truncate text-[11px] font-medium hover:underline"
-                    title={item.milestone.name}
-                  >
-                    {item.milestone.name}
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="text-fg-subtle text-[11px]"
-                  >
-                    ·
-                  </span>
-                  <span className="text-fg-muted text-[11px]">
-                    No Milestone
-                  </span>
-                </>
-              )}
-              <span aria-hidden="true" className="text-fg-subtle text-[11px]">
-                ·
-              </span>
-              {item.cycle ? (
-                <Link
-                  href={`/cycles/${item.cycle.id}`}
-                  className="text-fg min-w-0 truncate text-[11px] hover:underline"
-                  title={item.cycle.name}
-                >
-                  {item.cycle.name}
-                </Link>
-              ) : (
-                <span className="text-fg-muted min-w-0 truncate text-[11px]">
-                  No cycle assigned
-                </span>
-              )}
-              <span aria-hidden="true" className="text-fg-subtle text-[11px]">
-                ·
-              </span>
-              <span className="text-fg text-[11px] font-semibold">
-                {item.issue.identifier}
-              </span>
-              <span className="text-fg-muted text-[11px]">
-                {PRESENCE_LABEL[presence]}
-              </span>
-              <ActivityAge at={lastActivity} now={now} />
-            </span>
-            <span className="text-fg mt-1 line-clamp-2 block text-[13px] leading-5 font-medium break-words">
-              {item.issue.title}
-            </span>
-            <span className="text-fg-muted mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-              <span className="min-w-0 break-words">{topologyLabel}</span>
-              {item.currentStep && (item.stepProgress?.total ?? 0) <= 1 ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="min-w-0 break-words">
-                    {item.currentStep.title}
-                  </span>
-                </>
-              ) : null}
-            </span>
-            <span className="mt-1 flex min-w-0 flex-col gap-1 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
-              {leadAgent ? (
-                <AgentIdentity
-                  execution={leadAgent}
-                  now={now}
-                  primary={leadAgent.id === item.orchestrator?.id}
-                />
-              ) : null}
-              {agentCount > 0 ? (
-                <span
-                  data-testid="agent-count"
-                  className="text-fg-muted inline-flex items-center gap-1 text-[11px]"
-                >
-                  <Users className="size-3" aria-hidden="true" />
-                  {agentCount} {agentNoun} executing
-                </span>
-              ) : null}
-            </span>
-            {pattern !== 'direct' && agents.length ? (
-              <span
-                aria-label="Subagents running"
-                className="text-fg-muted mt-1 flex min-w-0 flex-col gap-y-0.5 text-[11px] sm:flex-row sm:flex-wrap sm:gap-x-3 sm:gap-y-1"
-              >
-                <span className="font-medium">
-                  Subagents ({agents.length}):
-                </span>
-                {agents.map((agent) => {
-                  const attribution = resolveExecutionAttribution(agent)
-                  const isLive =
-                    agent.status === 'running' &&
-                    agent.presence?.state === 'live' &&
-                    agent.presence.expiresAt !== null &&
-                    agent.presence.expiresAt >= now
-                  const state =
-                    agent.status === 'queued'
-                      ? 'queued'
-                      : isLive
-                        ? 'live'
-                        : 'last active'
-                  const subReasoning = resolveIdentityReasoning(agent)
-                  return (
-                    <span key={agent.id} className="min-w-0 sm:truncate">
-                      {attribution.model.name} · {attribution.harness.name}
-                      {subReasoning ? ` · ${subReasoning}` : ''} · {state}
-                    </span>
-                  )
-                })}
-              </span>
-            ) : null}
-            <ProgressMini item={item} />
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="text-fg-muted mt-1 size-4 shrink-0 transition-transform group-open:rotate-180"
-          />
-        </summary>
-        <div className="ml-5 space-y-3 pb-4 pl-3">
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            <Link
-              href={`/issues/${item.issue.identifier}`}
-              className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
-            >
-              View Issue <ArrowRight className="ml-1 size-3.5" />
-            </Link>
-            {item.run ? (
-              <Link
-                href={`/delivery/runs/${item.run.id}`}
-                className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
-              >
-                View Run <ArrowRight className="ml-1 size-3.5" />
-              </Link>
-            ) : null}
-            {item.milestone ? (
-              <Link
-                href={`/milestones/${item.milestone.id}`}
-                className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
-              >
-                View Milestone <ArrowRight className="ml-1 size-3.5" />
-              </Link>
-            ) : null}
-            <Link
-              href={`/projects/${item.project.id}`}
-              className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
-            >
-              View Project <ArrowRight className="ml-1 size-3.5" />
-            </Link>
-          </div>
-          {pattern === 'orchestrated' && item.orchestrator ? (
-            <div>
-              <p className="text-fg-muted mb-1 text-[11px] font-medium">
-                Orchestrator
-              </p>
-              <AgentIdentity execution={item.orchestrator} now={now} primary />
-            </div>
-          ) : null}
-          {pattern === 'direct' && leadAgent ? (
-            <div>
-              <p className="text-fg-muted mb-1 text-[11px] font-medium">
-                Agent
-              </p>
-              <AgentIdentity execution={leadAgent} now={now} />
-            </div>
-          ) : null}
-          {pattern !== 'direct' && agents.length ? (
-            <div>
-              <p className="text-fg-muted mb-1 text-[11px] font-medium">
-                {pattern === 'parallel' ? 'Parallel workers' : 'Agents'}
-              </p>
-              <ul className="space-y-1.5">
-                {agents.map((agent) => (
-                  <li key={agent.id}>
-                    <AgentIdentity execution={agent} now={now} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {item.run?.baseRevision || item.branch ? (
-            <div className="grid min-w-0 gap-2 text-[11px] sm:grid-cols-2">
-              {item.run?.baseRevision ? (
-                <p className="text-fg min-w-0 break-all">
-                  <span className="text-fg-muted">Base: </span>
-                  {item.run.baseRevision}
-                </p>
-              ) : null}
-              {item.branch ? (
-                <p className="text-fg min-w-0 break-all">
-                  <span className="text-fg-muted">Branch: </span>
-                  {item.branch}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          {item.developmentLinks.length ? (
-            <ul className="flex flex-wrap gap-x-4 gap-y-2">
-              {item.developmentLinks.map((link) => (
-                <li key={link.id}>
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-fg inline-flex min-h-8 max-w-full items-center text-[11.5px] font-medium break-all underline-offset-4 hover:underline"
-                  >
-                    {link.label ?? link.kind}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      </details>
+    <li>
+      <LiveScopeCard scope={scope} now={now} />
     </li>
   )
 }
@@ -593,7 +190,7 @@ function LiveNow({
           href={canViewDelivery ? '/delivery' : undefined}
           detail={
             canViewDelivery
-              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} active ${activeRunCount === 1 ? 'Run' : 'Runs'}`
+              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} run${activeRunCount === 1 ? '' : 's'}`
               : undefined
           }
         />
@@ -617,7 +214,7 @@ function LiveNow({
             No active Runs or agents right now.
           </p>
         ) : (
-          <ul className="divide-line divide-y">
+          <ul className="space-y-5">
             {sorted.map((item) => (
               <LiveWorkRow
                 key={item.run?.id ?? item.issue.id}
@@ -816,7 +413,13 @@ function ActiveProjects({
   )
 }
 
-function RecentReports({ reports }: { reports: ExecutionReportSummary[] }) {
+function RecentReports({
+  reports,
+  now,
+}: {
+  reports: ExecutionReportSummary[]
+  now: number
+}) {
   return (
     <section className="min-w-0 lg:col-span-5">
       <ProjectsCard>
@@ -853,12 +456,14 @@ function RecentReports({ reports }: { reports: ExecutionReportSummary[] }) {
                       {report.result ? ` · ${report.result}` : ''}
                     </span>
                   </span>
-                  <span className="text-fg-muted shrink-0 text-[11px] tabular-nums">
-                    {new Date(report.submittedAt * 1000).toLocaleTimeString(
-                      undefined,
-                      { hour: 'numeric', minute: '2-digit' }
-                    )}
-                  </span>
+                  <time
+                    suppressHydrationWarning
+                    dateTime={new Date(report.submittedAt * 1000).toISOString()}
+                    title={new Date(report.submittedAt * 1000).toISOString()}
+                    className="text-fg-muted shrink-0 text-[11px] tabular-nums"
+                  >
+                    {relativeActivity(report.submittedAt, now)}
+                  </time>
                 </Link>
               </li>
             ))}
@@ -917,10 +522,23 @@ export function HomeDashboard({
         const next = await deliveryClient.active(100, controller.signal, true)
         if (disposed) return
         if (next.error) setRefreshFailed(true)
+        else if (!next.data) setRefreshFailed(true)
         else {
-          setActiveResult({ data: next.data, error: null })
+          const payload = next.data
+          const nowSeconds = Math.floor(Date.now() / 1000)
+          setActiveResult((previous) => ({
+            data: {
+              ...payload,
+              data: mergeLiveWork(
+                previous.data?.data ?? EMPTY_ACTIVE_WORK,
+                payload.data,
+                nowSeconds
+              ),
+            },
+            error: null,
+          }))
           setRefreshFailed(false)
-          setNow(Math.floor(Date.now() / 1000))
+          setNow(nowSeconds)
         }
       } catch {
         if (!disposed) setRefreshFailed(true)
@@ -980,7 +598,10 @@ export function HomeDashboard({
       )}
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={live} />
-      <RecentReports reports={reports} />
+      <RecentReports
+        reports={reports}
+        now={initialScopes === undefined ? now : liveDelivery.now}
+      />
     </div>
   )
 }

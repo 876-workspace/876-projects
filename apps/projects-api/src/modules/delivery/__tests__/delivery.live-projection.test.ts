@@ -103,6 +103,24 @@ function fixture() {
   return { work, scope }
 }
 
+it('shows a finished Run inside an open Milestone as recently completed', () => {
+  const { work, scope } = fixture()
+  scope.scope = {
+    kind: 'milestone',
+    id: 'milestone',
+    key: 'release',
+    title: 'Release',
+    status: 'open',
+  }
+  work.run!.status = 'completed'
+  work.run!.completedAt = 900
+  work.activeExecutions[0]!.status = 'completed'
+  const result = decorateScope(scope, [work], 1000)
+  expect(result.scope.lifecycle!.state).toBe('completed-recently')
+  expect(result.scope.scope).toMatchObject({ status: 'open' })
+  expect(result.scope.presence.liveAgentCount).toBe(0)
+})
+
 it('lease renewals do not reset work, execution or meaningful-activity clocks', () => {
   const { work, scope } = fixture()
   const first = decorateScope(

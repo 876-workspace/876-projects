@@ -171,9 +171,16 @@ export async function runNativePresence(
         }
       }
       if (state.ended) return
+      if (started && state.activeTasks.size === 0) {
+        // An open Run is durable work, not proof that its native session is
+        // currently executing. Let the lease expire while awaiting input.
+        stop?.()
+        stop = undefined
+        started = false
+      }
       if (
         state.sessionId &&
-        state.hasObservedWork &&
+        state.activeTasks.size > 0 &&
         !started &&
         Date.now() >= retryPresenceAt
       ) {
@@ -185,10 +192,9 @@ export async function runNativePresence(
           retryPresenceAt = Date.now() + PRESENCE_RETRY_MS
         })
       }
-      // A completed assistant turn is not the end of a Projects Run. Keep the
-      // root Execution visible until both durable records are terminal. Run
-      // completion and root Execution completion are deliberately separate.
-      if (started && Date.now() - lastLifecycleCheckAt >= 5_000) {
+      // Native idle and canonical completion are separate: do not complete a
+      // Run on silence, but stop the companion after finalization even idle.
+      if (Date.now() - lastLifecycleCheckAt >= 5_000) {
         lastLifecycleCheckAt = Date.now()
         try {
           const [execution, run] = await Promise.all([

@@ -13,6 +13,7 @@ import {
   COMPLETED_GRACE_SECONDS,
   HANDOFF_GRACE_SECONDS,
   DECLARED_WAIT_MAX_SECONDS,
+  TERMINAL_RECENT_GRACE_SECONDS,
 } from './delivery.live-state.js'
 
 // Select the page before loading its executions. Ranking stays in Postgres;
@@ -67,6 +68,10 @@ export function buildActiveWorkQuery(
       UNION
       SELECT run_id FROM projects_delivery_events
         WHERE tenant_id = ${tenantId} AND occurred_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS} AND run_id IS NOT NULL
+      UNION
+      SELECT id FROM projects_runs
+        WHERE tenant_id = ${tenantId} AND status IN ('completed', 'failed')
+          AND COALESCE(completed_at, updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS}
     ), selected_runs AS MATERIALIZED (
       SELECT * FROM projects_runs
       WHERE tenant_id = ${tenantId}
@@ -106,13 +111,14 @@ export function buildActiveWorkQuery(
       WHERE ${
         query.liveView
           ? Prisma.sql`(r.status NOT IN ('completed', 'failed', 'canceled') OR
-        (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}))`
+        (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS}))`
           : Prisma.sql`r.status NOT IN ('completed', 'failed', 'canceled')`
       }
         AND ${
           query.liveView && !query.includeAttention
             ? Prisma.sql`(GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(e.observed_at, 0), COALESCE(a.occurred_at, 0)) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
-          OR r.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS})`
+          OR r.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS}
+          OR (r.status IN ('completed', 'failed') AND COALESCE(r.completed_at, r.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS}))`
             : Prisma.sql`TRUE`
         }
         AND ${query.liveView && !query.includeAttention ? Prisma.sql`r.id IN (SELECT run_id FROM fresh_runs)` : Prisma.sql`TRUE`}
@@ -570,6 +576,7 @@ export async function listActiveMilestoneRollups(
         WHERE candidate_issue.milestone_id = m.id AND candidate_issue.tenant_id = ${tenantId}
           AND candidate_run.status <> 'canceled'
           AND (candidate_run.updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+            OR (candidate_run.status IN ('completed', 'failed') AND COALESCE(candidate_run.completed_at, candidate_run.updated_at) >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${TERMINAL_RECENT_GRACE_SECONDS})
             OR candidate_run.wait_expected_until BETWEEN FLOOR(EXTRACT(EPOCH FROM NOW())) AND FLOOR(EXTRACT(EPOCH FROM NOW())) + ${DECLARED_WAIT_MAX_SECONDS} OR EXISTS (
             SELECT 1 FROM projects_executions candidate_execution
             LEFT JOIN projects_harness_sessions candidate_session

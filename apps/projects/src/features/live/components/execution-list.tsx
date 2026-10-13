@@ -2,6 +2,7 @@ import type { ActiveExecutionSummary } from '@876/projects/contracts'
 import Link from 'next/link'
 import { ExecutionIdentity } from './execution-identity'
 import { formatDuration, formatRelativeTime } from '../relative-time'
+import { isExecutionLive } from '../execution-liveness'
 
 export function executionTree(executions: ActiveExecutionSummary[]) {
   const byId = new Map(executions.map((execution) => [execution.id, execution]))
@@ -37,12 +38,12 @@ export function ExecutionList({
           <li
             key={execution.id}
             data-depth={depth}
-            style={{ marginInlineStart: Math.min(depth, 4) * 12 }}
+            style={{ marginInlineStart: Math.min(depth, 2) * 8 }}
           >
             <div className="border-line border-b py-2 last:border-0">
               <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
-                  <ExecutionIdentity execution={execution} />
+                  <ExecutionIdentity execution={execution} now={now} />
                   <span className="text-fg-muted">
                     {execution.status}
                     {execution.startedAt
@@ -50,7 +51,7 @@ export function ExecutionList({
                       : ''}
                   </span>
                   {execution.status === 'running' &&
-                  execution.presence?.state !== 'live' ? (
+                  !isExecutionLive(execution, now) ? (
                     <p className="text-warn mt-1 text-xs">
                       No signal
                       {execution.leaseObservedAt != null

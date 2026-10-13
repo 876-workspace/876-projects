@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { ActiveExecutionSummary } from '@876/projects/contracts'
 import { liveWork } from '../../live/live-fixtures'
-import { AgentIdentity, LiveWorkRow } from '../home-dashboard'
+import { AgentRow } from '../../live/components/agent-row'
+import { LiveWorkRow } from '../home-dashboard'
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
@@ -32,63 +33,36 @@ function execution(
   } as ActiveExecutionSummary
 }
 
-describe('AgentIdentity responsive contract', () => {
-  it('keeps both desktop and mobile branches with responsive classes', () => {
-    render(<AgentIdentity execution={execution()} now={NOW} />)
-    const desktop = screen.getByTestId('agent-identity-desktop')
-    expect(desktop).toHaveClass('hidden')
-    expect(desktop).toHaveClass('sm:flex')
-    const mobile = screen.getByTestId('agent-identity-mobile')
-    expect(mobile).toHaveClass('flex')
-    expect(mobile).toHaveClass('sm:hidden')
+describe('AgentRow identity contract', () => {
+  it('shows the harness logo with the name in the tooltip, never as text', () => {
+    render(<AgentRow execution={execution()} now={NOW} />)
+    const chip = screen.getByRole('img', { name: 'Muse Code · Live' })
+    expect(chip).toHaveAttribute('title', 'Muse Code · Live')
+    expect(chip.querySelector('[aria-hidden]')).not.toBeNull()
+    expect(screen.queryByText('Muse Code')).not.toBeInTheDocument()
   })
 
-  it('shows the full model name on mobile without single-line truncate', () => {
+  it('formats raw model keys and keeps the full name in a tooltip', () => {
     render(
-      <AgentIdentity
-        execution={execution({ modelName: 'gpt-6.1-sol' })}
-        now={NOW}
-      />
+      <AgentRow execution={execution({ modelName: 'gpt-6.1-sol' })} now={NOW} />
     )
-    const mobile = screen.getByTestId('agent-identity-mobile')
-    const name = within(mobile).getByTestId('agent-model-name')
+    const name = screen.getByTestId('agent-model-name')
     expect(name).toHaveTextContent('GPT 6.1 Sol')
-    expect(name).toHaveClass('line-clamp-2')
-    expect(name.className.split(/\s+/)).not.toContain('truncate')
     expect(name).toHaveAttribute('title', 'GPT 6.1 Sol')
-  })
-
-  it('keeps harness name and icon visible on mobile', () => {
-    render(<AgentIdentity execution={execution()} now={NOW} />)
-    const mobile = screen.getByTestId('agent-identity-mobile')
-    expect(within(mobile).getByTestId('agent-harness')).toHaveTextContent(
-      'Muse Code'
-    )
-    const harnessRow = within(mobile).getByTestId('agent-harness').parentElement
-    expect(harnessRow?.querySelector('[aria-hidden]')).not.toBeNull()
+    expect(screen.queryByText('gpt-6.1-sol')).not.toBeInTheDocument()
   })
 
   it('shows reasoning only when reported, runtime value first', () => {
-    const { rerender } = render(
-      <AgentIdentity execution={execution()} now={NOW} />
-    )
-    const mobile = () => screen.getByTestId('agent-identity-mobile')
-    expect(
-      within(mobile()).queryByTestId('agent-reasoning')
-    ).not.toBeInTheDocument()
+    const { rerender } = render(<AgentRow execution={execution()} now={NOW} />)
+    expect(screen.queryByTestId('agent-reasoning')).not.toBeInTheDocument()
 
     rerender(
-      <AgentIdentity
-        execution={execution({ reasoningEffort: 'high' })}
-        now={NOW}
-      />
+      <AgentRow execution={execution({ reasoningEffort: 'high' })} now={NOW} />
     )
-    expect(within(mobile()).getByTestId('agent-reasoning')).toHaveTextContent(
-      'High'
-    )
+    expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('High')
 
     rerender(
-      <AgentIdentity
+      <AgentRow
         execution={execution({
           reasoningEffort: 'low',
           runtimeConfiguration: {
@@ -107,52 +81,166 @@ describe('AgentIdentity responsive contract', () => {
         now={NOW}
       />
     )
-    expect(within(mobile()).getByTestId('agent-reasoning')).toHaveTextContent(
-      'Max'
-    )
+    expect(screen.getByTestId('agent-reasoning')).toHaveTextContent('Max')
   })
 
-  it('keeps role visible and labels the primary orchestrator', () => {
-    const { rerender } = render(
-      <AgentIdentity execution={execution()} now={NOW} />
+  it('capitalizes the role from the execution record', () => {
+    const { rerender } = render(<AgentRow execution={execution()} now={NOW} />)
+    expect(screen.getByTestId('agent-identity')).toHaveTextContent(
+      'Implementer'
     )
-    const mobile = () => screen.getByTestId('agent-identity-mobile')
-    expect(within(mobile()).getByTestId('agent-role')).toHaveTextContent(
-      'implementer'
+    expect(screen.queryByText('implementer')).not.toBeInTheDocument()
+
+    rerender(
+      <AgentRow execution={execution({ role: 'orchestrator' })} now={NOW} />
     )
-    rerender(<AgentIdentity execution={execution()} now={NOW} primary />)
-    expect(within(mobile()).getByTestId('agent-role')).toHaveTextContent(
+    expect(screen.getByTestId('agent-identity')).toHaveTextContent(
       'Orchestrator'
     )
   })
 
   it('shows queued state without a live label', () => {
-    render(
-      <AgentIdentity execution={execution({ status: 'queued' })} now={NOW} />
-    )
-    const mobile = screen.getByTestId('agent-identity-mobile')
-    expect(within(mobile).getByText('Queued')).toBeInTheDocument()
-    expect(within(mobile).queryByText('Live')).not.toBeInTheDocument()
+    render(<AgentRow execution={execution({ status: 'queued' })} now={NOW} />)
+    expect(screen.getByTestId('agent-identity')).toHaveTextContent('Queued')
+    expect(screen.queryByText('Live')).not.toBeInTheDocument()
   })
 
   it('keeps the activity age compact and non-wrapping', () => {
-    render(<AgentIdentity execution={execution()} now={NOW} />)
-    const mobile = screen.getByTestId('agent-identity-mobile')
-    const age = within(mobile).getByTestId('agent-activity-age')
-    expect(age).toHaveClass('whitespace-nowrap')
-    expect(age).toHaveTextContent('30 sec ago')
+    render(<AgentRow execution={execution()} now={NOW} />)
+    const age = screen.getByTestId('agent-activity-age')
+    expect(age).toHaveTextContent('30s ago')
+    expect(age.parentElement?.className).toContain('whitespace-nowrap')
   })
 })
 
-describe('LiveWorkRow agent count', () => {
-  it('stacks the agent count below the identity on mobile', () => {
+describe('LiveWorkRow redesign contract', () => {
+  it('removes run counters, placeholders, duplicate titles and harness text', () => {
+    render(
+      <ul>
+        <LiveWorkRow item={liveWork()} now={NOW} />
+      </ul>
+    )
+    expect(screen.queryByText(/Run #/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Step \d+ of \d+/)).not.toBeInTheDocument()
+    expect(screen.queryByText('No cycle assigned')).not.toBeInTheDocument()
+    expect(screen.queryByText('No Milestone')).not.toBeInTheDocument()
+    expect(screen.queryByText('Codex')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Dashboard work')).toHaveLength(1)
+    expect(screen.getByText('Projects')).toBeInTheDocument()
+    expect(screen.queryByText('PROJ', { exact: true })).not.toBeInTheDocument()
+    expect(screen.getByText('Implementing')).toBeInTheDocument()
+    expect(screen.getByText('PROJ-1')).toBeInTheDocument()
+  })
+
+  it('shows a cycle chip only when a cycle is assigned', () => {
+    const { rerender } = render(
+      <ul>
+        <LiveWorkRow item={liveWork()} now={NOW} />
+      </ul>
+    )
+    expect(screen.queryByText('Sprint 12')).not.toBeInTheDocument()
+
+    rerender(
+      <ul>
+        <LiveWorkRow
+          item={liveWork({
+            cycle: {
+              id: 'cycle-1',
+              number: 12,
+              name: 'Sprint 12',
+              startsAt: 1,
+              endsAt: 2,
+            },
+          })}
+          now={NOW}
+        />
+      </ul>
+    )
+    expect(screen.getByText('Sprint 12')).toBeInTheDocument()
+  })
+
+  it('renders countable rectangular blocks as the only progress indicator', () => {
+    render(
+      <ul>
+        <LiveWorkRow
+          item={liveWork({
+            taskCounts: {
+              total: 9,
+              pending: 0,
+              inProgress: 1,
+              blocked: 0,
+              completed: 8,
+              canceled: 0,
+              skipped: 0,
+              failed: 0,
+            },
+          })}
+          now={NOW}
+        />
+      </ul>
+    )
+    const bar = screen.getByRole('progressbar')
+    expect(bar).toHaveAttribute('aria-valuemax', '9')
+    expect(bar).toHaveAttribute('aria-valuenow', '8')
+    expect(bar.querySelectorAll('[aria-hidden="true"]')).toHaveLength(9)
+    expect(screen.getByText('8/9 · 1 active')).toBeInTheDocument()
+  })
+
+  it('summarizes true subagents as chips with live counts and overflow', () => {
+    const orchestrator = {
+      ...execution(),
+      id: 'orchestrator-1',
+      role: 'orchestrator' as const,
+    }
+    const children = Array.from({ length: 6 }, (_, index) => ({
+      ...execution(),
+      id: `child-${index}`,
+      parentExecutionId: 'orchestrator-1',
+    }))
+    render(
+      <ul>
+        <LiveWorkRow
+          item={liveWork({
+            run: { ...liveWork().run!, executionPattern: 'orchestrated' },
+            orchestrator,
+            activeExecutions: [orchestrator, ...children],
+          })}
+          now={NOW}
+        />
+      </ul>
+    )
+    expect(screen.getByText('Subagents 6 · 6 live')).toBeInTheDocument()
+    expect(screen.getByText('+2')).toBeInTheDocument()
+    expect(screen.queryByText(/Subagents \(\d+\)/)).not.toBeInTheDocument()
+  })
+
+  it('hides the subagent summary for resumed replacement roots', () => {
+    render(
+      <ul>
+        <LiveWorkRow
+          item={liveWork({
+            run: { ...liveWork().run!, executionPattern: 'continued' },
+            activeExecutions: [
+              { ...execution(), id: 'root-old', parentExecutionId: null },
+              { ...execution(), id: 'root-new', parentExecutionId: null },
+            ],
+          })}
+          now={NOW}
+        />
+      </ul>
+    )
+    expect(screen.queryByText(/Subagents/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the executing count beside the identity and wraps on narrow rows', () => {
     render(
       <ul>
         <LiveWorkRow item={liveWork()} now={NOW} />
       </ul>
     )
     const count = screen.getByTestId('agent-count')
-    expect(count).toHaveTextContent('1 agent executing')
-    expect(count.parentElement?.className.split(/\s+/)).toContain('flex-col')
+    expect(count).toHaveTextContent('1')
+    expect(count).toHaveAttribute('aria-label', '1 executing')
+    expect(count.parentElement?.className.split(/\s+/)).toContain('flex-wrap')
   })
 })

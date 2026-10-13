@@ -65,7 +65,7 @@ export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
     key: 'gpt',
     name: 'GPT',
     providerKey: 'openai',
-    pattern: /^(?:openai\/)?(gpt)[-\s]?(\d+(?:\.\d+)?)(.*)$/i,
+    pattern: /^(?:openai\/)?(gpt)(?:[-\s]?(\d+(?:\.\d+)?))?(.*)$/i,
   },
   {
     key: 'claude',
@@ -94,6 +94,26 @@ export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
   },
   { key: 'grok', name: 'Grok', providerKey: 'xai', pattern: /^(grok)(.*)$/i },
 ]
+
+// Raw runtime identifiers often carry routing qualifiers ("Muse Spark
+// (muse-spark) via Muse Code"). Strip them before display formatting.
+// Apply only to raw identifier inputs — server display names such as
+// "GPT 6 Sol (DB)" keep their parenthetical qualifiers.
+export function cleanRawModelIdentifier(identifier: string): string {
+  const model = identifier.replace(/\s+via\s+.+$/i, '').trim()
+  const stem = normalize(model.replace(/\s*\([^)]*\)/g, ''))
+  return model
+    .replace(/\s*\(([^)]*)\)/g, (match, qualifier: string) => {
+      const key = normalize(qualifier)
+      const isHarness = AI_HARNESSES.some(
+        (harness) =>
+          harness.key === (aliases[key] ?? key) ||
+          normalize(harness.name) === key
+      )
+      return isHarness || key === stem ? '' : match
+    })
+    .trim()
+}
 
 export function resolveAiIdentity({
   harness,

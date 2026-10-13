@@ -277,7 +277,7 @@ describe('Home live delivery', () => {
     expect(deliveryClient.active).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps a refresh warning visible after the last observed live item expires', async () => {
+  it('retains the last observed row through a failed refresh until the grace window passes', async () => {
     const livePresence = {
       state: 'live' as const,
       lastActivityAt: 990,
@@ -315,12 +315,20 @@ describe('Home live delivery', () => {
     })
 
     expect(
-      screen.queryByText('Started issue without live execution')
-    ).toBeNull()
-    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+      screen.getByText('Started issue without live execution')
+    ).toBeTruthy()
     expect(screen.getByRole('status').textContent).toContain(
       'Could not refresh live work.'
     )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(301_000)
+    })
+
+    expect(
+      screen.queryByText('Started issue without live execution')
+    ).toBeNull()
+    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
   })
 
   it('hides queued-only work without live presence', () => {
@@ -363,6 +371,6 @@ describe('Home live delivery', () => {
     expect(
       screen.getByText('Started issue without live execution')
     ).toBeTruthy()
-    expect(screen.getByText('1 live agent · 1 active Run')).toBeTruthy()
+    expect(screen.getByText('1 live agent · 1 run')).toBeTruthy()
   })
 })

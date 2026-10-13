@@ -27,7 +27,7 @@ const muse = (kind: string, task = 'root', session = 'native-1') => ({
 
 describe('native root presence lifecycle', () => {
   it.each(['codex', 'muse'] as const)(
-    'keeps the %s lease across turn completion until the Projects Run completes',
+    'pauses %s renewal while idle, resumes actual work and stops after finalization',
     async (harness) => {
       const directory = await mkdtemp(join(tmpdir(), '876-native-presence-'))
       const path = join(directory, 'session.jsonl')
@@ -105,7 +105,7 @@ describe('native root presence lifecycle', () => {
         await appendFile(
           path,
           harness === 'muse'
-            ? `${JSON.stringify(muse('completed', 'root', nativeSessionId))}\n`
+            ? `${JSON.stringify(muse('completed', 'child', nativeSessionId))}\n`
             : `${JSON.stringify(codex('task_complete', 'child'))}\n`
         )
         await new Promise((resolve) => setTimeout(resolve, 1100))
@@ -113,15 +113,30 @@ describe('native root presence lifecycle', () => {
         await appendFile(
           path,
           harness === 'muse'
-            ? `${JSON.stringify(muse('started', 'next-turn', nativeSessionId))}\n${JSON.stringify(muse('completed', 'next-turn', nativeSessionId))}\n`
+            ? `${JSON.stringify(muse('completed', 'root', nativeSessionId))}\n`
             : `${JSON.stringify(codex('task_complete'))}\n`
         )
-        expect(presence.stop).not.toHaveBeenCalled()
-        const onLeaseLost = presence.start.mock.calls[0]?.[5]
+        await vi.waitFor(() => expect(presence.stop).toHaveBeenCalledOnce(), {
+          timeout: 3000,
+        })
+        await appendFile(
+          path,
+          harness === 'muse'
+            ? `${JSON.stringify(muse('started', 'next-turn', nativeSessionId))}\n`
+            : `${JSON.stringify(codex('task_started', 'next-turn'))}\n`
+        )
+        await vi.waitFor(
+          () => expect(presence.start).toHaveBeenCalledTimes(2),
+          { timeout: 3000 }
+        )
+        const onLeaseLost = presence.start.mock.calls[1]?.[5]
         expect(onLeaseLost).toBeTypeOf('function')
         onLeaseLost?.('renewal')
         now += 25_000
-        await vi.waitFor(() => expect(presence.start).toHaveBeenCalledTimes(2))
+        await vi.waitFor(
+          () => expect(presence.start).toHaveBeenCalledTimes(3),
+          { timeout: 3000 }
+        )
         presence.stop.mockClear()
         runStatus = 'completed'
         now += 6_000
@@ -139,7 +154,7 @@ describe('native root presence lifecycle', () => {
         await rm(directory, { recursive: true, force: true })
       }
     },
-    12000
+    18000
   )
   it('keeps Codex root work active when a delegate finishes, then stops on root completion', () => {
     const current = state()

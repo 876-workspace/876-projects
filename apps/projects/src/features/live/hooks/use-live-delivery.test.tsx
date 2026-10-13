@@ -15,6 +15,32 @@ afterEach(() => {
 })
 
 describe('Live delivery polling', () => {
+  it('refreshes on focus and adopts a newer navigation snapshot', async () => {
+    const scope = liveScope()
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 304 }))
+    vi.stubGlobal('fetch', fetcher)
+    const { result, rerender } = renderHook(
+      ({ scopes, at }) => useLiveDelivery(scopes, at),
+      { initialProps: { scopes: [scope], at: 1000 } }
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    const next = structuredClone(scope)
+    next.currentWork[0]!.activeExecutions[0]!.rawModelIdentifier = 'gpt-6.1-sol'
+    rerender({ scopes: [next], at: 1010 })
+    expect(
+      result.current.scopes[0]!.currentWork[0]!.activeExecutions[0]!
+        .rawModelIdentifier
+    ).toBe('gpt-6.1-sol')
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
   it('uses adaptive intervals for server-derived lifecycle states', () => {
     const scope = liveScope()
     expect(livePollInterval([scope])).toBe(5000)
@@ -51,7 +77,7 @@ describe('Live delivery polling', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
     const { result } = renderHook(() => useLiveDelivery([scope], 1000))
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000)
+      await vi.advanceTimersByTimeAsync(0)
     })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)

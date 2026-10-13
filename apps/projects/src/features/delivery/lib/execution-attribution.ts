@@ -1,5 +1,5 @@
 import type { Execution } from '@876/projects/contracts'
-import { resolveAiIdentity } from '@876/ai-branding'
+import { cleanRawModelIdentifier, resolveAiIdentity } from '@876/ai-branding'
 import {
   findDeliveryModel,
   findDeliveryHarness,
@@ -29,9 +29,21 @@ export function resolveExecutionAttribution(
         | 'harnessName'
         | 'modelIconKey'
         | 'harnessIconKey'
+        | 'runtimeConfiguration'
       >
     >
 ): ExecutionAttributionDisplay {
+  execution = {
+    ...execution,
+    harnessKey:
+      execution.runtimeConfiguration?.harness.harnessKey ??
+      execution.harnessKey,
+    rawModelIdentifier:
+      execution.runtimeConfiguration?.model.rawIdentifier ??
+      execution.rawModelIdentifier,
+    modelKey:
+      execution.runtimeConfiguration?.model.modelKey ?? execution.modelKey,
+  }
   const model = execution.modelKey
     ? findDeliveryModel(execution.modelKey)
     : undefined
@@ -52,10 +64,13 @@ export function resolveExecutionAttribution(
     catalogName
       .toLocaleLowerCase()
       .startsWith(`${rawModelIdentifier.toLocaleLowerCase()} `)
+  const cleanedRaw = rawModelIdentifier
+    ? cleanRawModelIdentifier(rawModelIdentifier)
+    : undefined
   const modelName =
     rawModelIdentifier && !rawIsCatalogKey && !rawIsBroaderThanCatalog
-      ? rawModelIdentifier
-      : (catalogName ?? rawModelIdentifier ?? execution.modelKey)
+      ? cleanedRaw
+      : (catalogName ?? cleanedRaw ?? execution.modelKey)
   const identity = resolveAiIdentity({
     harness: execution.harnessKey,
     model: modelName,

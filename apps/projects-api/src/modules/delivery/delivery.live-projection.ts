@@ -36,7 +36,8 @@ export function decorateScope(
       ...executions.map((execution) => execution.lastActivityAt ?? 0)
     ) || null
   const nonterminal =
-    (scope.scope.kind === 'milestone' &&
+    (!work.length &&
+      scope.scope.kind === 'milestone' &&
       !['completed', 'canceled'].includes(scope.scope.status)) ||
     work.some(
       (item) =>
@@ -63,7 +64,11 @@ export function decorateScope(
       ) || null
     : null
   const live = executions.filter(
-    (execution) => execution.presence?.state === 'live'
+    (execution) =>
+      execution.status === 'running' &&
+      execution.presence?.state === 'live' &&
+      execution.presence.expiresAt != null &&
+      execution.presence.expiresAt >= now
   )
   const primary = work[0]
   const lastSeenAt =

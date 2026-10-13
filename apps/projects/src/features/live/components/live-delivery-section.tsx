@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { ActiveDeliveryScope } from '@876/projects/contracts'
 import { LiveScopeCard } from './live-scope-card'
 import { homeLiveScopes } from '../visible-scopes'
+import { isExecutionLive, workExecutions } from '../execution-liveness'
 
 export function LiveDeliverySection({
   scopes,
@@ -25,16 +26,47 @@ export function LiveDeliverySection({
   const attention = includeAttention
     ? scopes.filter((scope) => scope.lifecycle?.state === 'needs-attention')
     : []
+  const liveExecutions = new Set(
+    scopes
+      .flatMap((scope) => scope.currentWork.flatMap(workExecutions))
+      .filter((execution) => isExecutionLive(execution, now))
+      .map((execution) => execution.id)
+  )
+  const liveRuns = new Set(
+    scopes.flatMap((scope) =>
+      scope.currentWork
+        .filter(
+          (work) =>
+            work.run &&
+            workExecutions(work).some((execution) =>
+              isExecutionLive(execution, now)
+            )
+        )
+        .map((work) => work.run!.id)
+    )
+  )
   const render = (items: ActiveDeliveryScope[]) => (
-    <div className="space-y-3">
-      {items.map((scope) => (
-        <LiveScopeCard
-          key={`${scope.scope.kind}:${scope.scope.id}`}
-          scope={scope}
-          now={now}
-          activityLimit={includeAttention ? 5 : 3}
-        />
-      ))}
+    <div className="space-y-5">
+      {items.flatMap((scope) =>
+        scope.currentWork.length > 1
+          ? scope.currentWork.map((work) => (
+              <LiveScopeCard
+                key={`${scope.scope.kind}:${scope.scope.id}:${work.run?.id ?? work.issue.id}`}
+                scope={scope}
+                work={work}
+                now={now}
+                activityLimit={includeAttention ? 5 : 3}
+              />
+            ))
+          : [
+              <LiveScopeCard
+                key={`${scope.scope.kind}:${scope.scope.id}`}
+                scope={scope}
+                now={now}
+                activityLimit={includeAttention ? 5 : 3}
+              />,
+            ]
+      )}
     </div>
   )
   return (
@@ -43,7 +75,14 @@ export function LiveDeliverySection({
         {announcement}
       </p>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-fg text-[15px] font-medium">Live delivery</h2>
+        <h2 className="text-fg text-[15px] font-semibold">
+          Live &amp; active work
+        </h2>
+        <span className="text-fg-muted text-xs">
+          {liveExecutions.size} live{' '}
+          {liveExecutions.size === 1 ? 'agent' : 'agents'} · {liveRuns.size}{' '}
+          {liveRuns.size === 1 ? 'run' : 'runs'}
+        </span>
         {!includeAttention ? (
           <Link
             className="text-fg-muted flex min-h-11 items-center text-xs"
@@ -64,7 +103,7 @@ export function LiveDeliverySection({
             {[
               { title: 'Live now', states: ['live'] },
               { title: 'Verifying', states: ['verifying'] },
-              { title: 'Handoff and waiting', states: ['handoff', 'waiting'] },
+              { title: 'Idle and waiting', states: ['handoff', 'waiting'] },
               { title: 'Blocked and paused', states: ['blocked', 'paused'] },
               {
                 title: 'Recently completed and failed',
@@ -90,7 +129,7 @@ export function LiveDeliverySection({
           <p className="text-fg text-sm">Nothing is running right now.</p>
           <p className="text-fg-muted mt-2 text-xs leading-5">
             Delivery work appears here when an agent starts, and stays for a few
-            minutes after it finishes.
+            hours after it finishes.
           </p>
           <Link
             className="text-fg flex min-h-11 items-center text-sm"
@@ -101,7 +140,10 @@ export function LiveDeliverySection({
         </div>
       )}
       {includeAttention ? (
-        <section className="mt-6 space-y-4" aria-label="Needs attention">
+        <details className="mt-6 space-y-4" aria-label="Needs attention">
+          <summary className="text-fg-muted min-h-11 cursor-pointer py-3 text-sm">
+            Older work needing attention ({attention.length})
+          </summary>
           <h2 className="text-fg text-base font-medium">Needs attention</h2>
           {[
             { title: 'Recently stalled', min: 0, max: 86400 },
@@ -133,7 +175,7 @@ export function LiveDeliverySection({
           {!attention.length ? (
             <p className="text-fg-muted text-sm">No stalled delivery work.</p>
           ) : null}
-        </section>
+        </details>
       ) : null}
     </section>
   )

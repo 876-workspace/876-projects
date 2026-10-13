@@ -34,13 +34,16 @@ describe('generated Projects guidance', () => {
       'verify its observed lease in delivery_live_scopes_list'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'the root lease must stay Live across turn boundaries'
+      'renew leases while native work continues across turns; idle sessions are not Live'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'never infer Live from writes'
     )
   })
   it('preserves planning boundaries and mandatory tracking', () => {
+    expect(source).toContain('Live cards have one progress denominator')
+    expect(source).toContain('A root must never appear as its own subagent')
+    expect(source).toContain("reconcile only the current Run's task attempts")
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Before substantive work, read the complete guide'
     )

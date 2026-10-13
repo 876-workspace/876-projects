@@ -9,7 +9,14 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   external: ['@prisma/client', '.prisma/client'],
-  noExternal: ['@876/core', '@876/billing', '@876/work', '@876/projects', '@876/storage'],
+  noExternal: [
+    '@876/core',
+    '@876/billing',
+    '@876/work',
+    '@876/projects',
+    '@876/storage',
+    '@876/ai-branding',
+  ],
   esbuildOptions(options) {
     options.conditions = [...(options.conditions ?? []), 'react-server']
   },
