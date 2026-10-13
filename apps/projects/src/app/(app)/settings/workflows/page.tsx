@@ -5,6 +5,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -28,29 +29,35 @@ export default async function WorkflowsPage() {
           description={result.error.message}
         />
       ) : null}
-      <ul className="border-line divide-line divide-y border-y">
-        {types.map((type) => (
-          <li
-            key={type.id}
-            className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-          >
-            <span className="text-fg text-[12.5px] font-medium">
-              {type.name}
-            </span>
-            <Link
-              href={`/settings/workflows/${encodeURIComponent(type.id)}`}
-              className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              Edit blueprint
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {types.length === 0 && !result.error ? (
-        <p className="text-fg-muted py-12 text-center text-[12.5px]">
-          No work item types yet
-        </p>
-      ) : null}
+      <ProjectsTableCard
+        title="Workflows"
+        footer={`${types.length} types in this view`}
+      >
+        {types.length === 0 && !result.error ? (
+          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+            No work item types yet
+          </p>
+        ) : (
+          <ul className="divide-line divide-y">
+            {types.map((type) => (
+              <li
+                key={type.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
+                <span className="text-fg text-[12.5px] font-medium">
+                  {type.name}
+                </span>
+                <Link
+                  href={`/settings/workflows/${encodeURIComponent(type.id)}`}
+                  className="focus-visible:outline-info rounded-sm text-[12px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  Edit blueprint
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ProjectsTableCard>
     </div>
   )
 }
