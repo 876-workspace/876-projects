@@ -4,6 +4,35 @@ import { LiveDeliverySection } from './live-delivery-section'
 import { liveScope } from '../live-fixtures'
 
 afterEach(cleanup)
+it('separates two Runs in one Milestone into cards with their own progress', () => {
+  const scope = liveScope()
+  const second = structuredClone(scope.currentWork[0]!)
+  second.issue.id = 'second'
+  second.issue.identifier = 'PROJ-2'
+  second.issue.title = 'Second live run'
+  second.run!.id = 'run-2'
+  second.activeExecutions[0]!.id = 'execution-2'
+  second.taskCounts = {
+    total: 5,
+    completed: 2,
+    inProgress: 1,
+    pending: 2,
+    blocked: 0,
+    failed: 0,
+    canceled: 0,
+    skipped: 0,
+  }
+  scope.currentWork.push(second)
+  const { container } = render(
+    <LiveDeliverySection scopes={[scope]} now={1000} includeAttention />
+  )
+  expect(container.querySelectorAll('article')).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'Second live run' })).toHaveAttribute(
+    'href',
+    '/issues/PROJ-2'
+  )
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '5')
+})
 function scopes() {
   return Array.from({ length: 5 }, (_, index) => {
     const scope = liveScope()

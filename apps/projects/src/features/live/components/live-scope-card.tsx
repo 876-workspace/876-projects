@@ -2,7 +2,10 @@
 
 import Link from 'next/link'
 import { useId, useState } from 'react'
-import type { ActiveDeliveryScope } from '@876/projects/contracts'
+import type {
+  ActiveDeliveryScope,
+  ActiveDeliveryWork,
+} from '@876/projects/contracts'
 import { ChevronDown, Sparkles } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 import { AgentRow, ExecutionHarnessChip } from './agent-row'
@@ -24,12 +27,14 @@ export function LiveScopeCard({
   scope,
   now,
   activityLimit = 5,
+  work: assignedWork,
 }: {
   scope: ActiveDeliveryScope
   now: number
   activityLimit?: number
+  work?: ActiveDeliveryWork
 }) {
-  const work = scope.currentWork[0]
+  const work = assignedWork ?? scope.currentWork[0]
   const runKey = work?.run?.id ?? scope.scope.id
   const [expansion, setExpansion] = useState({ runKey, expanded: false })
   const expanded = expansion.runKey === runKey && expansion.expanded
@@ -39,9 +44,13 @@ export function LiveScopeCard({
   const children = executionChildren(executions)
   const live = executions.filter((execution) => isExecutionLive(execution, now))
   const state = scope.lifecycle?.state ?? 'waiting'
-  const terminal = state === 'completed-recently' || state === 'failed-recently'
+  const terminal =
+    work?.run?.status === 'completed' ||
+    work?.run?.status === 'failed' ||
+    state === 'completed-recently' ||
+    state === 'failed-recently'
   const status = terminal
-    ? state === 'completed-recently'
+    ? work?.run?.status === 'completed' || state === 'completed-recently'
       ? 'Completed'
       : 'Failed'
     : live.length
@@ -52,20 +61,27 @@ export function LiveScopeCard({
           ? 'Blocked'
           : 'Idle'
   const phase = runPhase(
-    state === 'verifying' ? 'verifying' : work?.run?.status
+    !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
   )
   const projectName = scope.project.name.trim() || scope.project.key
-  const title = scope.scope.title
+  const title = assignedWork ? assignedWork.issue.title : scope.scope.title
   const description =
-    state === 'verifying'
+    work?.run?.status === 'verifying' ||
+    (!assignedWork && state === 'verifying')
       ? (work?.currentStep?.title ?? nowLine(scope))
-      : (scope.progress.current?.[0]?.title ??
+      : (work?.taskPreview?.current?.[0]?.title ??
+        (!assignedWork ? scope.progress.current?.[0]?.title : undefined) ??
         work?.currentStep?.title ??
-        nowLine(scope))
+        (assignedWork ? 'Working' : nowLine(scope)))
   const lastActivity =
-    scope.clocks?.lastMeaningfulActivityAt ?? scope.lifecycle?.lastActivityAt
-  const destination =
-    scope.scope.kind === 'milestone'
+    work?.meaningfulActivityAt ??
+    (assignedWork
+      ? assignedWork.latestActivity.at
+      : scope.clocks?.lastMeaningfulActivityAt) ??
+    scope.lifecycle?.lastActivityAt
+  const destination = assignedWork
+    ? `/issues/${assignedWork.issue.identifier}`
+    : scope.scope.kind === 'milestone'
       ? `/milestones/${scope.scope.id}`
       : scope.scope.kind === 'cycle'
         ? `/cycles/${scope.scope.id}`
@@ -266,7 +282,16 @@ export function LiveScopeCard({
           ) : null}
         </div>
       ) : null}
-      <TaskProgress scope={scope} />
+      <TaskProgress
+        scope={
+          assignedWork
+            ? {
+                ...scope,
+                progress: { ...scope.progress, tasks: assignedWork.taskCounts },
+              }
+            : scope
+        }
+      />
     </article>
   )
 }

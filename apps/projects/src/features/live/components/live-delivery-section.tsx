@@ -47,14 +47,26 @@ export function LiveDeliverySection({
   )
   const render = (items: ActiveDeliveryScope[]) => (
     <div className="space-y-5">
-      {items.map((scope) => (
-        <LiveScopeCard
-          key={`${scope.scope.kind}:${scope.scope.id}`}
-          scope={scope}
-          now={now}
-          activityLimit={includeAttention ? 5 : 3}
-        />
-      ))}
+      {items.flatMap((scope) =>
+        scope.currentWork.length > 1
+          ? scope.currentWork.map((work) => (
+              <LiveScopeCard
+                key={`${scope.scope.kind}:${scope.scope.id}:${work.run?.id ?? work.issue.id}`}
+                scope={scope}
+                work={work}
+                now={now}
+                activityLimit={includeAttention ? 5 : 3}
+              />
+            ))
+          : [
+              <LiveScopeCard
+                key={`${scope.scope.kind}:${scope.scope.id}`}
+                scope={scope}
+                now={now}
+                activityLimit={includeAttention ? 5 : 3}
+              />,
+            ]
+      )}
     </div>
   )
   return (
