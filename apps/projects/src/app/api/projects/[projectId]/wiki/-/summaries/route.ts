@@ -8,7 +8,7 @@ import { serviceFailure } from '@/app/api/_lib/reporting-api'
 
 const querySchema = z.strictObject({
   issueId: z.string().min(1).optional(),
-  implementationRunId: z.string().min(1).optional(),
+  runId: z.string().min(1).optional(),
   startingAfter: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })

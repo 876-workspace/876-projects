@@ -76,7 +76,7 @@ describe('InstantiateOptions', () => {
     render(<InstantiateOptions />)
 
     expect(
-      screen.getByText('Phases, task lists, and work items')
+      screen.getByText('Milestones, task lists, and work items')
     ).toBeInTheDocument()
     expect(
       screen.getByText('Links between the new work items')

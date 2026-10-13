@@ -2,11 +2,11 @@
  * Audit every file under plans/** and reports/** against 876 Projects.
  *
  * Categories mirror apps/projects-api/scripts/import-legacy-plans.ts:
- * - plan.md (exact) -> WikiPage kind implementation-plan, slug from run dir
+ * - plan.md (exact) -> WikiPage kind issue-plan, slug from run dir
  * - HANDOFF.md (exact) -> WikiPage kind handoff
- * - briefs/** text in a run dir (non-README, .md/.markdown/.txt) -> ImplementationBrief key from basename
- * - reports/** text in a run dir (non-README, .md/.markdown/.txt) -> AgentExecution fingerprint
- * - top-level reports/** (.md) -> AgentExecution fingerprint on matched or legacy run
+ * - briefs/** text in a run dir (non-README, .md/.markdown/.txt) -> Brief key from basename
+ * - reports/** text in a run dir (non-README, .md/.markdown/.txt) -> Execution fingerprint
+ * - top-level reports/** (.md) -> Execution fingerprint on matched or legacy run
  * - extra text inside a run dir -> WikiPage kind document, slug from relative path
  * - outside-run text -> WikiPage kind document on the PROJ-241 run, slug from relative path
  * - binary (png/jpg/etc.) -> skipped, listed with size; never stored
@@ -189,10 +189,10 @@ async function main(): Promise<void> {
     rows.push({ abs, rel, size, category })
   }
 
-  const runs = await prisma.implementationRun.findMany({
+  const runs = await prisma.run.findMany({
     where: { tenantId: TENANT_ID },
   })
-  const runBySourceRef = new Map<string, any>()
+  const runBySourceRef = new Map<string, (typeof runs)[number]>()
   for (const r of runs) {
     if (r.sourceRef) runBySourceRef.set(r.sourceRef, r)
   }
@@ -203,7 +203,7 @@ async function main(): Promise<void> {
   const wikiSlugs = new Set<string>()
   for (const p of wikiPages) wikiSlugs.add(p.slug as string)
 
-  const briefs = await prisma.implementationBrief.findMany({
+  const briefs = await prisma.brief.findMany({
     where: { tenantId: TENANT_ID },
   })
   const briefKeysByRun = new Map<string, Set<string>>()
@@ -213,7 +213,7 @@ async function main(): Promise<void> {
     briefKeysByRun.set(b.runId, set)
   }
 
-  const execs = await prisma.agentExecution.findMany({
+  const execs = await prisma.execution.findMany({
     where: { tenantId: TENANT_ID },
   })
   const fpByRun = new Map<string, Set<string>>()

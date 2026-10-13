@@ -234,12 +234,12 @@ async function SoftwareEntityData({
                   >
                     Open Issue
                   </Link>
-                ) : link.subjectType === 'phase' ? (
+                ) : link.subjectType === 'milestone' ? (
                   <Link
                     className={linkClass}
-                    href={`/phases/${encodeURIComponent(link.subjectId)}`}
+                    href={`/milestones/${encodeURIComponent(link.subjectId)}`}
                   >
-                    Open Phase
+                    Open Milestone
                   </Link>
                 ) : link.subjectType === 'run' ? (
                   <Link

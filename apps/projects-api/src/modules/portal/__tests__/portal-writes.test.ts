@@ -111,9 +111,9 @@ function visibleMilestone() {
     id: 'mls_1',
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
-    key: 'phase-1',
-    name: 'Phase 1',
-    description: 'First phase',
+    key: 'milestone-1',
+    name: 'Milestone 1',
+    description: 'First milestone',
     status: 'active',
     ownerUserId: 'usr_owner',
     startDate: 1787767200n,
@@ -192,11 +192,10 @@ describe('portal issue comment writes', () => {
       'prj_alpha',
       'ALPHA-7'
     )
-    expect(commentsMod.create).toHaveBeenCalledWith(
-      'org_alpha',
-      'ALPHA-7',
-      { body: 'Hello from portal', authorUserId: 'usr_client' }
-    )
+    expect(commentsMod.create).toHaveBeenCalledWith('org_alpha', 'ALPHA-7', {
+      body: 'Hello from portal',
+      authorUserId: 'usr_client',
+    })
     expect(result.data?.authorUserId).toBe('usr_client')
   })
 
@@ -322,7 +321,7 @@ describe('portal milestone comment writes', () => {
         id: 'mcm_1',
         milestoneId: 'mls_1',
         authorUserId: 'usr_client',
-        body: 'Phase note',
+        body: 'Milestone note',
         createdAt: 1787767400,
         updatedAt: 1787767400,
       },
@@ -344,17 +343,19 @@ describe('portal milestone comment writes', () => {
     arrangeMilestoneSuccess()
 
     const result = await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(result.error).toBeNull()
-    expect(
-      workStructureMod.retrieveVisibleMilestone
-    ).toHaveBeenCalledWith('org_alpha', 'prj_alpha', 'mls_1')
+    expect(workStructureMod.retrieveVisibleMilestone).toHaveBeenCalledWith(
+      'org_alpha',
+      'prj_alpha',
+      'mls_1'
+    )
     expect(
       workStructureMod.milestoneDetails.createComment
     ).toHaveBeenCalledWith('org_alpha', 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
       authorUserId: 'usr_client',
     })
     expect(result.data?.authorUserId).toBe('usr_client')
@@ -364,7 +365,7 @@ describe('portal milestone comment writes', () => {
     arrangeMilestoneSuccess()
 
     await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(
@@ -376,7 +377,7 @@ describe('portal milestone comment writes', () => {
     arrangeMilestoneSuccess()
 
     const result = await service.createMilestoneComment(scope, 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(result.error).toBeNull()
@@ -396,7 +397,7 @@ describe('portal milestone comment writes', () => {
       id: 'mcm_1',
       milestoneId: 'mls_1',
       authorUserId: 'usr_client',
-      body: 'Phase note',
+      body: 'Milestone note',
       createdAt: 1787767400,
       updatedAt: 1787767400,
     })
@@ -409,7 +410,7 @@ describe('portal milestone comment writes', () => {
     })
 
     const result = await service.createMilestoneComment(scope, 'mls_hidden', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(result.data).toBeNull()
@@ -427,12 +428,14 @@ describe('portal milestone comment writes', () => {
     })
 
     const result = await service.createMilestoneComment(scope, 'mls_other', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
-    expect(
-      workStructureMod.retrieveVisibleMilestone
-    ).toHaveBeenCalledWith('org_alpha', 'prj_alpha', 'mls_other')
+    expect(workStructureMod.retrieveVisibleMilestone).toHaveBeenCalledWith(
+      'org_alpha',
+      'prj_alpha',
+      'mls_other'
+    )
     expect(result.error?.code).toBe('projects/milestone-not-found')
     expect(
       workStructureMod.milestoneDetails.createComment
@@ -443,14 +446,12 @@ describe('portal milestone comment writes', () => {
     const revoked = makeScope({ revokedAt: 1787767500n })
 
     const result = await service.createMilestoneComment(revoked, 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/client-grant-not-found')
-    expect(
-      workStructureMod.retrieveVisibleMilestone
-    ).not.toHaveBeenCalled()
+    expect(workStructureMod.retrieveVisibleMilestone).not.toHaveBeenCalled()
     expect(
       workStructureMod.milestoneDetails.createComment
     ).not.toHaveBeenCalled()
@@ -460,7 +461,7 @@ describe('portal milestone comment writes', () => {
     const denied = makeScope({ allowComments: false })
 
     const result = await service.createMilestoneComment(denied, 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(result.data).toBeNull()

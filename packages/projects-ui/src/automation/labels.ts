@@ -4,7 +4,7 @@ export const TRIGGER_LABELS: Record<AutomationTrigger, string> = {
   'work-item.created': 'Work item created',
   'work-item.updated': 'Work item updated',
   'work-item.state-changed': 'Work item state changed',
-  'phase.completed': 'Phase completed',
+  'milestone.completed': 'Milestone completed',
   'due-date.approaching': 'Due date approaching',
   'time-entry.submitted': 'Time entry submitted',
   'budget.threshold-reached': 'Budget threshold reached',

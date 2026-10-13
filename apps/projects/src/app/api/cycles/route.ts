@@ -14,7 +14,7 @@ const createCycleSchema = z
     projectId: z.string().trim().min(1).nullable().optional(),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().nullable().optional(),
-    goal: z.string().trim().nullable().optional(),
+    focus: z.string().trim().nullable().optional(),
     startsAt: z.number().int(),
     endsAt: z.number().int(),
   })

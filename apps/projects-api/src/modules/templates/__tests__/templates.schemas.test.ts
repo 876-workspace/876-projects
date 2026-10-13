@@ -14,14 +14,14 @@ const MINIMAL_DEFINITION = { schemaVersion: 1 } as const
 
 describe('templateDefinitionSchema', () => {
   it('accepts a minimal definition', () => {
-    expect(
-      templateDefinitionSchema.safeParse(MINIMAL_DEFINITION).success,
-    ).toBe(true)
+    expect(templateDefinitionSchema.safeParse(MINIMAL_DEFINITION).success).toBe(
+      true
+    )
   })
 
   it('rejects an unknown schema version', () => {
     expect(
-      templateDefinitionSchema.safeParse({ schemaVersion: 2 }).success,
+      templateDefinitionSchema.safeParse({ schemaVersion: 2 }).success
     ).toBe(false)
   })
 
@@ -32,7 +32,7 @@ describe('templateDefinitionSchema', () => {
         workItems: [
           { ref: 'a', title: 'A', typeKey: 'NotAKebab', stateKey: 'todo' },
         ],
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -49,7 +49,7 @@ describe('templateDefinitionSchema', () => {
             priority: 'whenever',
           },
         ],
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -59,36 +59,36 @@ describe('templateDefinitionSchema', () => {
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [{ ...scope }],
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [{ ...scope, amountMinor: 10, hours: 2 }],
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [{ ...scope, hours: 2 }],
-      }).success,
+      }).success
     ).toBe(true)
   })
 
-  it('requires phaseRef exactly for milestone budgets', () => {
+  it('requires milestoneRef exactly for milestone budgets', () => {
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [{ scope: 'milestone', hours: 2 }],
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         budgetDefaults: [
-          { scope: 'project', hours: 2, phaseRef: 'phase-a' },
+          { scope: 'project', hours: 2, milestoneRef: 'milestone-a' },
         ],
-      }).success,
+      }).success
     ).toBe(false)
   })
 
@@ -97,13 +97,13 @@ describe('templateDefinitionSchema', () => {
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         project: { billingMethod: 'fixed-fee' },
-      }).success,
+      }).success
     ).toBe(false)
     expect(
       templateDefinitionSchema.safeParse({
         schemaVersion: 1,
         project: { billingMethod: 'fixed-fee', fixedFeeAmount: 1000 },
-      }).success,
+      }).success
     ).toBe(true)
   })
 })
@@ -124,24 +124,24 @@ describe('template request schemas', () => {
 
   it('requires a start date for preview and instantiate', () => {
     expect(
-      previewTemplateBodySchema.safeParse({ startDate: 100 }).success,
+      previewTemplateBodySchema.safeParse({ startDate: 100 }).success
     ).toBe(true)
     expect(
       instantiateTemplateBodySchema.safeParse({ name: 'X', startDate: 100 })
-        .success,
+        .success
     ).toBe(true)
-    expect(
-      instantiateTemplateBodySchema.safeParse({ name: 'X' }).success,
-    ).toBe(false)
+    expect(instantiateTemplateBodySchema.safeParse({ name: 'X' }).success).toBe(
+      false
+    )
   })
 
   it('allows clones without a start date and templates without a name', () => {
     expect(
       cloneProjectBodySchema.safeParse({ name: 'Copy', startDate: null })
-        .success,
+        .success
     ).toBe(true)
     expect(
-      saveAsTemplateBodySchema.safeParse({ key: 'copy-pack' }).success,
+      saveAsTemplateBodySchema.safeParse({ key: 'copy-pack' }).success
     ).toBe(true)
   })
 })

@@ -27,6 +27,21 @@ describe('human title suggestions', () => {
     expect(humanTitleWarnings('Support PostgreSQL connection pooling')).toEqual(
       []
     )
-    expect(humanTitleWarnings('Make phase issues easy to inspect')).toEqual([])
+    expect(humanTitleWarnings('Make milestone issues easy to inspect')).toEqual(
+      []
+    )
+  })
+
+  it('uses human milestone wording with no truncated huma typo', () => {
+    for (const title of ['Superseded draft', 'plan-preview']) {
+      const warnings =
+        title === 'plan-preview'
+          ? humanTitleWarnings(title, title)
+          : humanTitleWarnings(title)
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0].message).toContain('human milestone')
+      expect(warnings[0].message).not.toContain('huma milestone')
+      expect(warnings[0].message).not.toMatch(/\bhuma\b/)
+    }
   })
 })

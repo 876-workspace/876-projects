@@ -41,7 +41,7 @@ describe('wiki resource', () => {
   it('reads bounded metadata for the selected canonical run', async () => {
     const controller = new AbortController()
     await resource.summaries('org_1', 'prj_1', {
-      implementationRunId: 'imprun_1',
+      runId: 'imprun_1',
       issueId: 'iss_1',
       limit: 30,
       signal: controller.signal,
@@ -50,7 +50,7 @@ describe('wiki resource', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org_1/projects/prj_1/wiki/-/summaries?limit=30&issueId=iss_1&implementationRunId=imprun_1',
+        path: '/v1/organizations/org_1/projects/prj_1/wiki/-/summaries?limit=30&issueId=iss_1&runId=imprun_1',
         signal: controller.signal,
       },
       wikiPageSummaryListSchema

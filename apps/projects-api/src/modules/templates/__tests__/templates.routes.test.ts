@@ -30,7 +30,7 @@ const template = {
   description: null,
   currentVersion: 1,
   sourceProjectId: null,
-  counts: { phases: 1, taskLists: 0, workItems: 1, dependencies: 0 },
+  counts: { milestones: 1, taskLists: 0, workItems: 1, dependencies: 0 },
   createdAt: 1000,
   updatedAt: 2000,
 }
@@ -46,7 +46,7 @@ async function requestRaw(
   method: string,
   path: string,
   body?: unknown,
-  headers: Record<string, string> = {},
+  headers: Record<string, string> = {}
 ) {
   const app = express()
   app.use(express.json())
@@ -83,7 +83,11 @@ beforeEach(() => {
   service.retrieveTemplate.mockResolvedValue({ data: template, error: null })
   service.updateTemplate.mockResolvedValue({ data: template, error: null })
   service.removeTemplate.mockResolvedValue({
-    data: { object: 'projects.project-template', id: 'prjtpl_1', deleted: true },
+    data: {
+      object: 'projects.project-template',
+      id: 'prjtpl_1',
+      deleted: true,
+    },
     error: null,
   })
   service.listTemplateVersions.mockResolvedValue({
@@ -95,7 +99,7 @@ beforeEach(() => {
     data: {
       object: 'projects.template-preview',
       startDate: 100,
-      phases: [],
+      milestones: [],
       workItems: [],
       missing: { workItemTypes: [], workflowStates: [], labels: [] },
     },
@@ -117,7 +121,7 @@ describe('templates routes', () => {
       'GET',
       '/v1/organizations/org_1/project-templates',
       undefined,
-      { 'x-876-service-token': 'wrong' },
+      { 'x-876-service-token': 'wrong' }
     )
     expect(response.status).toBe(401)
   })
@@ -125,7 +129,7 @@ describe('templates routes', () => {
   it('lists templates as a list envelope', async () => {
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_1/project-templates',
+      '/v1/organizations/org_1/project-templates'
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text)).toEqual({
@@ -144,7 +148,11 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/project-templates',
-      { key: 'sprint-pack', name: 'Sprint pack', definition: { schemaVersion: 1 } },
+      {
+        key: 'sprint-pack',
+        name: 'Sprint pack',
+        definition: { schemaVersion: 1 },
+      }
     )
     expect(response.status).toBe(201)
     expect(JSON.parse(response.text).data).toEqual(template)
@@ -154,7 +162,7 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/project-templates',
-      { name: 'Missing key' },
+      { name: 'Missing key' }
     )
     expect(response.status).toBe(400)
     expect(service.createTemplate).not.toHaveBeenCalled()
@@ -163,7 +171,7 @@ describe('templates routes', () => {
   it('retrieves a template', async () => {
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_1/project-templates/prjtpl_1',
+      '/v1/organizations/org_1/project-templates/prjtpl_1'
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text).data).toEqual(template)
@@ -173,7 +181,7 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'PATCH',
       '/v1/organizations/org_1/project-templates/prjtpl_1',
-      { name: 'Renamed' },
+      { name: 'Renamed' }
     )
     expect(response.status).toBe(200)
     expect(service.updateTemplate).toHaveBeenCalledOnce()
@@ -182,7 +190,7 @@ describe('templates routes', () => {
   it('deletes a template with a tombstone', async () => {
     const response = await requestRaw(
       'DELETE',
-      '/v1/organizations/org_1/project-templates/prjtpl_1',
+      '/v1/organizations/org_1/project-templates/prjtpl_1'
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text).data).toEqual({
@@ -195,7 +203,7 @@ describe('templates routes', () => {
   it('lists versions as a list envelope', async () => {
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_1/project-templates/prjtpl_1/versions',
+      '/v1/organizations/org_1/project-templates/prjtpl_1/versions'
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text).data.object).toBe('list')
@@ -205,11 +213,11 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/project-templates/prjtpl_1/preview',
-      { startDate: 100 },
+      { startDate: 100 }
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text).data.object).toBe(
-      'projects.template-preview',
+      'projects.template-preview'
     )
   })
 
@@ -217,7 +225,7 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/project-templates/prjtpl_1/instantiate',
-      { name: 'New project', startDate: 100 },
+      { name: 'New project', startDate: 100 }
     )
     expect(response.status).toBe(201)
     expect(JSON.parse(response.text).data).toEqual(project)
@@ -231,7 +239,7 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/project-templates/prjtpl_1/instantiate',
-      { name: 'New project', startDate: 100, idempotencyKey: 'key-1' },
+      { name: 'New project', startDate: 100, idempotencyKey: 'key-1' }
     )
     expect(response.status).toBe(200)
     expect(JSON.parse(response.text).data).toEqual(project)
@@ -241,7 +249,7 @@ describe('templates routes', () => {
     const response = await requestRaw(
       'POST',
       '/v1/organizations/org_1/projects/prj_src/clone',
-      { name: 'Copy' },
+      { name: 'Copy' }
     )
     expect(response.status).toBe(201)
     expect(service.cloneProject).toHaveBeenCalledOnce()

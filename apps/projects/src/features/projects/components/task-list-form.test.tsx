@@ -122,7 +122,7 @@ describe('TaskListForm', () => {
     )
 
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Phase')).toBeInTheDocument()
+    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
     expect(screen.getByLabelText('Description')).toBeInTheDocument()
     expect(screen.getByLabelText('Owner')).toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('TaskListForm', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
   })
 
-  it('offers only the phases of the selected project', () => {
+  it('offers only the milestones of the selected project', () => {
     render(
       <TaskListForm
         mode="create"
@@ -160,12 +160,12 @@ describe('TaskListForm', () => {
       />
     )
 
-    const phaseSelect = screen.getByLabelText('Phase')
+    const milestoneSelect = screen.getByLabelText('Milestone')
     expect(
-      within(phaseSelect).getByRole('option', { name: 'Release one' })
+      within(milestoneSelect).getByRole('option', { name: 'Release one' })
     ).toBeInTheDocument()
     expect(
-      within(phaseSelect).queryByRole('option', { name: 'Widget parity' })
+      within(milestoneSelect).queryByRole('option', { name: 'Widget parity' })
     ).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Project'), {
@@ -173,10 +173,10 @@ describe('TaskListForm', () => {
     })
 
     expect(
-      within(phaseSelect).getByRole('option', { name: 'Widget parity' })
+      within(milestoneSelect).getByRole('option', { name: 'Widget parity' })
     ).toBeInTheDocument()
     expect(
-      within(phaseSelect).queryByRole('option', { name: 'Release one' })
+      within(milestoneSelect).queryByRole('option', { name: 'Release one' })
     ).not.toBeInTheDocument()
   })
 
@@ -193,7 +193,7 @@ describe('TaskListForm', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: '  Backend groundwork  ' },
     })
-    fireEvent.change(screen.getByLabelText('Phase'), {
+    fireEvent.change(screen.getByLabelText('Milestone'), {
       target: { value: 'ms_1' },
     })
     fireEvent.change(screen.getByLabelText('Owner'), {

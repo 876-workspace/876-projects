@@ -176,7 +176,7 @@ describe('markdown import', () => {
 
   it('imports portable reference and dependency links', () => {
     const { doc, losses } = importMarkdown(
-      '[Login bug](876:issue/iss_1 "OAuth loop.")\n\nBlocked by: [Auth](876:phase/ms_1)\n',
+      '[Login bug](876:issue/iss_1 "OAuth loop.")\n\nBlocked by: [Auth](876:milestone/ms_1)\n',
       { createId: createSequentialId() }
     )
     expect(losses).toEqual([])
@@ -190,7 +190,7 @@ describe('markdown import', () => {
       fallback: { title: 'Login bug', summary: 'OAuth loop.' },
     })
     expect(doc.blocks[1]?.data).toMatchObject({
-      targetType: 'phase',
+      targetType: 'milestone',
       kind: 'blocked-by',
       fallbackTitle: 'Auth',
     })

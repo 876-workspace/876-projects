@@ -21,7 +21,7 @@ import type {
   AiDeliveryUsageReport,
   AiOrchestrationReport,
   AiDeliveryRetryReport,
-  AiDeliveryOutcomeReport,
+  AiDeliveryResultReport,
 } from '@876/projects/contracts'
 import {
   findDeliveryModel,
@@ -71,15 +71,15 @@ import {
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
-export function getAiOutcomes(
+export function getAiResults(
   organizationId: string,
   query: AiDeliveryReportQuery
-): Promise<ServiceResult<AiDeliveryOutcomeReport>> {
+): Promise<ServiceResult<AiDeliveryResultReport>> {
   return resolveAiReport(organizationId, query, async (tenantId) => ({
-    object: 'projects.ai-delivery-outcome-report',
+    object: 'projects.ai-delivery-result-report',
     from: query.from,
     to: query.to,
-    ...(await aiRepository.retrieveAiOutcomes(tenantId, query)),
+    ...(await aiRepository.retrieveAiResults(tenantId, query)),
   }))
 }
 

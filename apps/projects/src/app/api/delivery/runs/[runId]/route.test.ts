@@ -15,7 +15,7 @@ beforeEach(() => {
     response: null,
   })
   mocks.retrieve.mockResolvedValue({
-    data: { object: 'projects.implementation-run', id: 'run_1' },
+    data: { object: 'projects.run', id: 'run_1' },
     error: null,
   })
 })
@@ -33,7 +33,7 @@ describe('GET /api/delivery/runs/[runId]', () => {
     mocks.retrieve.mockResolvedValue({
       data: null,
       error: {
-        code: 'projects/implementation-run-not-found',
+        code: 'projects/run-not-found',
         message: 'Missing.',
       },
     })

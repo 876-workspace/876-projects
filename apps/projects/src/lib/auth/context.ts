@@ -45,7 +45,7 @@ export const getProjectsContextResult = cache(
     if (membershipsResult.error) {
       Sentry.captureMessage('Projects context: routing memberships failed', {
         level: 'error',
-        tags: { category: 'platform-client', phase: 'crm-context' },
+        tags: { category: 'platform-client', stage: 'crm-context' },
         extra: {
           errorCode: membershipsResult.error.code ?? null,
           userId: session.user.id,

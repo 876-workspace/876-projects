@@ -5,9 +5,9 @@ import type {
 } from '@876/projects/contracts'
 import type {
   AcceptanceCriterionRow,
-  AgentExecutionRow,
-  ImplementationRunRow,
-  VerificationCheckRow,
+  ExecutionRow,
+  RunRow,
+  VerificationRow,
 } from './delivery.serializers.js'
 import type { ExecutionReportRow } from './delivery.report-repository.js'
 
@@ -31,7 +31,7 @@ export {
 } from './delivery.policy-snapshot.js'
 
 export type RunCompletionState = {
-  run: Pick<ImplementationRunRow, 'id' | 'strategy'> & {
+  run: Pick<RunRow, 'id' | 'strategy'> & {
     status?: string
     planPageId?: string | null
     planRevisionId?: string | null
@@ -45,10 +45,10 @@ export type RunCompletionState = {
   steps?: readonly { id: string; status: string }[]
   taskAttempts?: readonly { id: string; status: string }[]
   policy?: TrackingPolicyLike | null
-  checks: readonly Pick<VerificationCheckRow, 'id' | 'status'>[]
+  checks: readonly Pick<VerificationRow, 'id' | 'status'>[]
   criteria: readonly Pick<AcceptanceCriterionRow, 'id' | 'status'>[]
   executions: readonly Pick<
-    AgentExecutionRow,
+    ExecutionRow,
     'id' | 'status' | 'role' | 'parentExecutionId'
   >[]
   reports: readonly Pick<
@@ -71,7 +71,7 @@ export type RunCompletionState = {
   // Development links known on the owning issue.
   developmentLinks?: readonly {
     kind: string
-    implementationRunId?: string | null
+    runId?: string | null
   }[]
 }
 
@@ -155,7 +155,7 @@ export function resolveTrackingRequirements(
       reason:
         result === 'not-required'
           ? undefined
-          : 'Documentation outcome not declared',
+          : 'Documentation result not declared',
       relatedIds: [state.run.id],
     })
   } else if (docsStatus === 'pending' || docsStatus === 'skipped') {
@@ -394,9 +394,7 @@ export function resolveTrackingRequirements(
     // tracking. Branch and commit links are expected when the run already
     // knows the branch or an observed commit.
     const links = (state.developmentLinks ?? []).filter(
-      (link) =>
-        link.implementationRunId == null ||
-        link.implementationRunId === state.run.id
+      (link) => link.runId == null || link.runId === state.run.id
     )
     const kinds = new Set(links.map((l) => l.kind))
     const missing: string[] = []
@@ -465,12 +463,4 @@ export function resolveTrackingHealth(
     requirements,
     summary: { satisfied, notRequired, pending, missing, failed, unavailable },
   }
-}
-
-// Legacy name retained for compatibility. Now returns hard blockers only;
-// tracking gaps are exposed via resolveTrackingHealth and never block.
-export function resolveCompletionBlockers(
-  state: RunCompletionState
-): CompletionBlocker[] {
-  return resolveHardCompletionBlockers(state)
 }

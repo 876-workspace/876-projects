@@ -8,7 +8,7 @@ import type {
   ActiveDeliveryScope,
   ActiveDeliveryWorkList,
   ActiveExecutionSummary,
-  AgentExecutionReportSummary,
+  ExecutionReportSummary,
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
@@ -44,7 +44,7 @@ const HOME_POLL_ACTIVE_MS = 5_000
 const HOME_POLL_IDLE_MS = 25_000
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
-const OUTCOME_LIMIT = 6
+const REPORTS_LIMIT = 6
 const EMPTY_ACTIVE_WORK: ActiveDeliveryWork[] = []
 
 const PRESENCE_LABEL: Record<HomePresence, string> = {
@@ -79,7 +79,7 @@ export type HomeDashboardProps = {
   summary: HomeSummary
   issues: HomeDashboardIssueSummary[]
   projects: HomeDashboardProjectSummary[]
-  outcomes: AgentExecutionReportSummary[]
+  reports: ExecutionReportSummary[]
 }
 
 function issueOrder(
@@ -179,8 +179,8 @@ function ProgressMini({ item }: { item: ActiveDeliveryWork }) {
  */
 function resolveIdentityReasoning(execution: {
   runtimeConfiguration: ActiveExecutionSummary['runtimeConfiguration']
-  rawReasoningEffort: ActiveExecutionSummary['rawReasoningEffort']
-  reasoningEffort: ActiveExecutionSummary['reasoningEffort']
+  rawReasoningEffort?: ActiveExecutionSummary['rawReasoningEffort']
+  reasoningEffort?: ActiveExecutionSummary['reasoningEffort']
 }): string | null {
   const reasoning = execution.runtimeConfiguration?.options.find(
     (option) => option.semanticKey === 'reasoning.effort'
@@ -365,7 +365,7 @@ export function LiveWorkRow({
               <span className="text-fg-muted text-[11px] font-semibold">
                 {item.project.key}
               </span>
-              {item.phase ? (
+              {item.milestone ? (
                 <>
                   <span
                     aria-hidden="true"
@@ -374,11 +374,11 @@ export function LiveWorkRow({
                     ·
                   </span>
                   <Link
-                    href={`/phases/${item.phase.id}`}
+                    href={`/milestones/${item.milestone.id}`}
                     className="text-fg min-w-0 truncate text-[11px] font-medium hover:underline"
-                    title={item.phase.name}
+                    title={item.milestone.name}
                   >
-                    {item.phase.name}
+                    {item.milestone.name}
                   </Link>
                 </>
               ) : (
@@ -389,7 +389,9 @@ export function LiveWorkRow({
                   >
                     ·
                   </span>
-                  <span className="text-fg-muted text-[11px]">No Phase</span>
+                  <span className="text-fg-muted text-[11px]">
+                    No Milestone
+                  </span>
                 </>
               )}
               <span aria-hidden="true" className="text-fg-subtle text-[11px]">
@@ -505,12 +507,12 @@ export function LiveWorkRow({
                 View Run <ArrowRight className="ml-1 size-3.5" />
               </Link>
             ) : null}
-            {item.phase ? (
+            {item.milestone ? (
               <Link
-                href={`/phases/${item.phase.id}`}
+                href={`/milestones/${item.milestone.id}`}
                 className="text-fg inline-flex min-h-8 items-center text-[12.5px] font-medium underline-offset-4 hover:underline"
               >
-                View Phase <ArrowRight className="ml-1 size-3.5" />
+                View Milestone <ArrowRight className="ml-1 size-3.5" />
               </Link>
             ) : null}
             <Link
@@ -842,24 +844,20 @@ function ActiveProjects({
   )
 }
 
-function RecentOutcomes({
-  outcomes,
-}: {
-  outcomes: AgentExecutionReportSummary[]
-}) {
+function RecentReports({ reports }: { reports: ExecutionReportSummary[] }) {
   return (
     <section className="min-w-0 lg:col-span-5">
       <ProjectsCard>
         <SectionHeading title="Recently completed" href="/reports/delivery" />
-        {outcomes.length ? (
+        {reports.length ? (
           <ul className="divide-line min-w-0 divide-y">
-            {outcomes.slice(0, OUTCOME_LIMIT).map((report) => (
+            {reports.slice(0, REPORTS_LIMIT).map((report) => (
               <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
                 <Link
                   href={`/reports/delivery/${report.id}`}
                   className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  {report.outcome === 'failed' ? (
+                  {report.result === 'failed' ? (
                     <XCircle
                       className="text-bad mt-0.5 size-4 shrink-0"
                       aria-hidden="true"
@@ -877,7 +875,7 @@ function RecentOutcomes({
                     </span>
                     <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[11.5px] break-words">
                       {report.summary || report.title}
-                      {report.outcome ? ` · ${report.outcome}` : ''}
+                      {report.result ? ` · ${report.result}` : ''}
                     </span>
                   </span>
                   <span className="text-fg-muted shrink-0 text-[11px] tabular-nums">
@@ -908,7 +906,7 @@ export function HomeDashboard({
   summary,
   issues,
   projects,
-  outcomes,
+  reports,
 }: HomeDashboardProps) {
   const liveDelivery = useLiveDelivery(
     initialScopes ?? [],
@@ -1025,7 +1023,7 @@ export function HomeDashboard({
       )}
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={live} />
-      <RecentOutcomes outcomes={outcomes} />
+      <RecentReports reports={reports} />
     </div>
   )
 }

@@ -27,7 +27,7 @@ export default async function Page() {
     <div className="projects-page pb-[calc(env(safe-area-inset-bottom)+8rem)]">
       <ProjectsPageHeader
         title="Live delivery"
-        description="Delivery outcomes, observed execution and work that needs attention."
+        description="Delivery results, observed execution and work that needs attention."
       />
       {result.error ? (
         <ProjectsNotice

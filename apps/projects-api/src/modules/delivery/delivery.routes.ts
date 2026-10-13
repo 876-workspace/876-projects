@@ -345,22 +345,22 @@ export function createDeliveryRouter(): Router {
   )
 
   router.get(
-    '/delivery/runs/:runId/verification-checks',
+    '/delivery/runs/:runId/verifications',
     requireInternalKey,
     controller.listChecks
   )
   router.post(
-    '/delivery/runs/:runId/verification-checks',
+    '/delivery/runs/:runId/verifications',
     requireInternalKey,
     controller.createCheck
   )
   router.get(
-    '/delivery/verification-checks/:checkId',
+    '/delivery/verifications/:checkId',
     requireInternalKey,
     controller.retrieveCheck
   )
   router.patch(
-    '/delivery/verification-checks/:checkId',
+    '/delivery/verifications/:checkId',
     requireInternalKey,
     controller.updateCheck
   )

@@ -36,7 +36,7 @@ describe('client / runtime', () => {
         'run',
         { signal },
         {
-          outcome: 'partial',
+          result: 'partial',
           completionSummary: 'Tracking gaps remain visible.',
         }
       )
@@ -47,7 +47,7 @@ describe('client / runtime', () => {
     const [, init] = mockFetch.mock.calls[0] ?? []
     expect(init?.signal).toBe(signal)
     expect(JSON.parse(String(init?.body))).toEqual({
-      outcome: 'partial',
+      result: 'partial',
       completionSummary: 'Tracking gaps remain visible.',
     })
   })

@@ -71,7 +71,7 @@ export type VersionCreateInput = {
   expectedVersion?: number
 }
 
-export type VersionAppendOutcome =
+export type VersionAppendResult =
   { ok: true; version: number } | { ok: false; currentVersion: number }
 
 /**
@@ -82,7 +82,7 @@ export type VersionAppendOutcome =
 export async function appendVersion(
   artifactId: string,
   input: VersionCreateInput
-): Promise<VersionAppendOutcome> {
+): Promise<VersionAppendResult> {
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ current_version: number }[]>`
       SELECT current_version FROM projects_plan_artifacts

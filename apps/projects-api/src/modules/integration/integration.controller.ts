@@ -1,9 +1,6 @@
 import type { Request, Response } from 'express'
 
-import {
-  sendProjectsList,
-  sendProjectsResult,
-} from '../../http/result.js'
+import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as time from '../time/index.js'
@@ -29,7 +26,7 @@ import {
   milestoneListQuerySchema,
   updateMilestoneBodySchema,
 } from '../work-structure/work-structure.schemas.js'
-import { phaseParamsSchema } from './integration.phases.js'
+import { milestoneParamsSchema } from './integration.milestones.js'
 import {
   createWebhookEndpointBodySchema,
   listDeliveriesQuerySchema,
@@ -130,17 +127,17 @@ export async function updateWorkItem(req: Request, res: Response) {
   )
 }
 
-export async function listPhases(req: Request, res: Response) {
+export async function listMilestones(req: Request, res: Response) {
   const query = milestoneListQuerySchema.parse(req.query)
   const result = await workStructure.listMilestones(
     organizationId(req),
     query.projectId,
     query.status
   )
-  return sendProjectsList(res, result, '/v1/integration/phases')
+  return sendProjectsList(res, result, '/v1/integration/milestones')
 }
 
-export async function createPhase(req: Request, res: Response) {
+export async function createMilestone(req: Request, res: Response) {
   const body = createMilestoneBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
@@ -149,25 +146,25 @@ export async function createPhase(req: Request, res: Response) {
   )
 }
 
-export async function retrievePhase(req: Request, res: Response) {
-  const params = phaseParamsSchema.parse(req.params)
+export async function retrieveMilestone(req: Request, res: Response) {
+  const params = milestoneParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
     await workStructure.retrieveMilestone(
       organizationId(req),
-      params.phaseId
+      params.milestoneId
     )
   )
 }
 
-export async function updatePhase(req: Request, res: Response) {
-  const params = phaseParamsSchema.parse(req.params)
+export async function updateMilestone(req: Request, res: Response) {
+  const params = milestoneParamsSchema.parse(req.params)
   const body = updateMilestoneBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
     await workStructure.updateMilestone(
       organizationId(req),
-      params.phaseId,
+      params.milestoneId,
       body
     )
   )
@@ -221,20 +218,13 @@ export async function updateWebhookEndpoint(req: Request, res: Response) {
   const body = updateWebhookEndpointBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await webhooks.updateEndpoint(
-      organizationId(req),
-      params.endpointId,
-      body
-    )
+    await webhooks.updateEndpoint(organizationId(req), params.endpointId, body)
   )
 }
 
 export async function listWebhookDeliveries(req: Request, res: Response) {
   const query = listDeliveriesQuerySchema.parse(req.query)
-  const result = await webhooks.listDeliveries(
-    organizationId(req),
-    query
-  )
+  const result = await webhooks.listDeliveries(organizationId(req), query)
   if (result.error !== null) return sendProjectsResult(res, result)
   return res.json({
     data: {
@@ -262,8 +252,7 @@ export async function exportWorkItemsCsv(req: Request, res: Response) {
     organizationId(req),
     query
   )
-  if ('error' in result)
-    return sendProjectsError(res, result.error.code)
+  if ('error' in result) return sendProjectsError(res, result.error.code)
   return res.status(200).type('text/csv').send(result.csv)
 }
 
@@ -273,7 +262,6 @@ export async function exportTimeEntriesCsv(req: Request, res: Response) {
     organizationId(req),
     query
   )
-  if ('error' in result)
-    return sendProjectsError(res, result.error.code)
+  if ('error' in result) return sendProjectsError(res, result.error.code)
   return res.status(200).type('text/csv').send(result.csv)
 }

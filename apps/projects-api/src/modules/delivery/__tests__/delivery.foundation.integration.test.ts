@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import {
-  implementationContextSchema,
-  compactImplementationContextSchema,
+  runContextSchema,
+  compactRunContextSchema,
 } from '@876/projects/contracts'
 import { createApp } from '../../../application.js'
 import { prisma, disconnectDb } from '../../../db/index.js'
@@ -16,15 +16,15 @@ import {
 } from '../delivery.policy-service.js'
 import * as executions from '../delivery.execution-service.js'
 import * as reports from '../delivery.report-service.js'
-import * as phases from '../delivery.plan-service.js'
-import * as tasks from '../../implementation-tasks/index.js'
+import * as milestones from '../delivery.plan-service.js'
+import * as tasks from '../../run-tasks/index.js'
 import * as sessions from '../../harness-sessions/index.js'
 import {
   getCompactRunContext,
   getRunContext,
 } from '../delivery.context-service.js'
 import { reconcile } from '../../software/software.reconcile.js'
-import { taskLifecycleTimestamps } from '../../implementation-tasks/implementation-task.lifecycle.js'
+import { taskLifecycleTimestamps } from '../../run-tasks/run-task.lifecycle.js'
 
 function data<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
   expect(result.error).toBeNull()
@@ -226,7 +226,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await reports.createExecutionReport(organizationId, execution.id, {
           kind: 'implementation',
           status: 'final',
-          outcome: 'completed',
+          result: 'completed',
           bodyMarkdown: 'No source changes required.',
           title: 'Local pilot',
         })
@@ -241,7 +241,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const completed = data(
         await runs.completeRun(organizationId, runId, {
-          outcome: 'completed',
+          result: 'completed',
           completionSummary: 'No repository changes; reconciliation deferred.',
         })
       )
@@ -253,7 +253,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           name: 'Delayed verification',
           kind: 'manual-review',
           status: 'passed',
-          agentExecutionId: execution.id,
+          executionId: execution.id,
         })
       )
       const sessionAfter = await prisma.harnessSession.findUniqueOrThrow({
@@ -288,7 +288,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         Number(
           (
-            await prisma.implementationRun.findUniqueOrThrow({
+            await prisma.run.findUniqueOrThrow({
               where: { id: runId },
             })
           ).completedAt
@@ -398,13 +398,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         { wikiPageId: page.id, revisionId: revision.id, entityId: entity.id },
       ])
       expect(repaired.completedAt).toBe(completed.completedAt)
-      const fullContext = implementationContextSchema.parse(
+      const fullContext = runContextSchema.parse(
         data(await getRunContext(organizationId, runId))
       )
       expect(fullContext.trackingHealth.status).toBe('complete')
       expect(fullContext.verification.failedChecks).toEqual([])
       expect(
-        compactImplementationContextSchema.parse(
+        compactRunContextSchema.parse(
           data(await getCompactRunContext(organizationId, runId))
         ).trackingHealth.status
       ).toBe('complete')
@@ -529,7 +529,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(losers[0]?.error?.code).toBe('projects/wiki-revision-conflict')
       expect(
         await prisma.wikiPage.count({
-          where: { tenantId, implementationPlanStatus: 'active' },
+          where: { tenantId, planStatus: 'active' },
         })
       ).toBe(1)
       expect(await prisma.wikiRevision.count({ where: { tenantId } })).toBe(1)
@@ -802,9 +802,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         tasks.syncTasks(organizationId, runId, input),
       ])
       results.forEach(data)
-      expect(
-        await prisma.implementationTask.count({ where: { tenantId } })
-      ).toBe(2)
+      expect(await prisma.runTask.count({ where: { tenantId } })).toBe(2)
       const current = data(await tasks.listRunTasks(organizationId, runId))
       expect(current.every((row) => row.runAttempt !== null)).toBe(true)
       expect(current.find((row) => row.title === 'Child')?.parentTaskId).toBe(
@@ -821,7 +819,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await tasks.syncTasks(organizationId, runId, { ...input, revision: 3 })
       )
       expect(
-        await prisma.implementationTaskAttempt.count({
+        await prisma.runTaskAttempt.count({
           where: { tenantId, attemptNumber: 2 },
         })
       ).toBe(2)
@@ -870,13 +868,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       expect(
-        await prisma.implementationTaskAttempt.count({
+        await prisma.runTaskAttempt.count({
           where: { tenantId, runId, status: 'completed' },
         })
       ).toBe(200)
-      expect(
-        await prisma.implementationTask.count({ where: { tenantId } })
-      ).toBe(200)
+      expect(await prisma.runTask.count({ where: { tenantId } })).toBe(200)
     })
 
     it('does not cancel manual or multi-source canonical tasks on authoritative omission', async () => {
@@ -915,11 +911,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const current = data(await tasks.listRunTasks(organizationId, runId))
       const manual = current.find((row) => row.title === 'Manual promoted')!,
         multi = current.find((row) => row.title === 'Multi-source')!
-      await prisma.implementationTask.update({
+      await prisma.runTask.update({
         where: { id: manual.id },
         data: { origin: 'projects' },
       })
-      await prisma.implementationTaskSyncLink.create({
+      await prisma.runTaskSyncLink.create({
         data: {
           id: randomUUID(),
           tenantId,
@@ -1073,10 +1069,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       data(
-        await phases.createStep(organizationId, runId, {
+        await milestones.createStep(organizationId, runId, {
           key: 'build',
           title: 'Build',
-          kind: 'phase',
+          kind: 'gate',
           status: 'running',
         })
       )
@@ -1113,8 +1109,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await reports.createExecutionReport(organizationId, execution.id, {
           kind: 'implementation',
           status: 'final',
-          outcome: 'completed',
-          bodyMarkdown: 'Direct outcome',
+          result: 'completed',
+          bodyMarkdown: 'Direct result',
           title: 'Done',
         })
       )
@@ -1128,13 +1124,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const completed = data(
         await runs.completeRun(organizationId, runId, {
-          outcome: 'partial',
+          result: 'partial',
           completionSummary:
             'Implementation attempt finished; Step and Task follow-up remains.',
         })
       )
       expect(completed.status).toBe('completed')
-      expect(completed.outcome).toBe('partial')
+      expect(completed.result).toBe('partial')
       const context = data(await getCompactRunContext(organizationId, runId))
       expect(context.lifecycle.canTerminate).toBe(false)
       expect(
@@ -1170,7 +1166,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       const brief = data(
-        await phases.createBrief(organizationId, runId, {
+        await milestones.createBrief(organizationId, runId, {
           key: 'child',
           title: 'Child task',
           bodyMarkdown: 'Implement the scoped child task',
@@ -1219,8 +1215,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             kind:
               execution.id === parent.id ? 'orchestration' : 'implementation',
             status: 'final',
-            outcome: 'completed',
-            bodyMarkdown: 'Scoped outcome',
+            result: 'completed',
+            bodyMarkdown: 'Scoped result',
           })
         )
       }
@@ -1240,14 +1236,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         data(
           await runs.completeRun(organizationId, runId, {
-            outcome: 'completed',
+            result: 'completed',
             completionSummary:
               'Delegated implementation completed and verified.',
           })
         ).status
       ).toBe('completed')
       expect(
-        data(await phases.retrieveBrief(organizationId, brief.id)).status
+        data(await milestones.retrieveBrief(organizationId, brief.id)).status
       ).toBe('completed')
     })
 
@@ -1289,7 +1285,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       )
       expect(
-        await prisma.agentExecution.findMany({ where: { tenantId, runId } })
+        await prisma.execution.findMany({ where: { tenantId, runId } })
       ).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1306,22 +1302,23 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
     })
 
-    it('serializes phase creation against completion without terminal-run active phases', async () => {
+    it('serializes result creation against completion without terminal-run active milestones', async () => {
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
-      const [completion, phase] = await Promise.all([
+      const [completion, result] = await Promise.all([
         runs.completeRun(organizationId, runId, {
-          outcome: 'partial',
+          result: 'partial',
           completionSummary: 'Run completion raced with step creation.',
         }),
-        phases.createStep(organizationId, runId, {
+        milestones.createStep(organizationId, runId, {
           key: 'concurrent',
-          title: 'Concurrent phase',
-          kind: 'phase',
+          title: 'Concurrent result',
+          kind: 'gate',
           status: 'running',
         }),
       ])
       expect(completion.data).not.toBeNull()
-      if (phase.error) expect(phase.error?.code).toBe('projects/run-immutable')
+      if (result.error)
+        expect(result.error?.code).toBe('projects/run-immutable')
     })
   }
 )

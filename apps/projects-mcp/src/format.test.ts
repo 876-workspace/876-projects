@@ -259,35 +259,34 @@ describe('format', () => {
 
 describe('delivery formatters expose ids', () => {
   it('prints the run id so later delivery calls can reference the run', async () => {
-    const { formatImplementationRun } = await import('./format')
-    const text = formatImplementationRun({
+    const { formatRun } = await import('./format')
+    const text = formatRun({
       id: 'imprun_abc',
       number: 3,
       title: 'Taxonomy',
       status: 'proposed',
       strategy: 'delegated',
-    } as unknown as Parameters<typeof formatImplementationRun>[0])
+    } as unknown as Parameters<typeof formatRun>[0])
 
     expect(text).toBe('#3 Taxonomy [proposed] (delegated) (ID: imprun_abc)')
   })
 
   it('prints the brief and execution ids', async () => {
-    const { formatImplementationBrief, formatAgentExecution } =
-      await import('./format')
-    const brief = formatImplementationBrief({
+    const { formatBrief, formatExecution } = await import('./format')
+    const brief = formatBrief({
       id: 'impbrf_1',
       key: 'taxonomy',
       title: 'Taxonomy import',
       status: 'ready',
-    } as unknown as Parameters<typeof formatImplementationBrief>[0])
-    const execution = formatAgentExecution({
+    } as unknown as Parameters<typeof formatBrief>[0])
+    const execution = formatExecution({
       id: 'agx_1',
       role: 'implementer',
       status: 'running',
       modelKey: 'gpt-6-sol',
       routeKey: 'native',
-      reportOutcome: null,
-    } as unknown as Parameters<typeof formatAgentExecution>[0])
+      reportResult: null,
+    } as unknown as Parameters<typeof formatExecution>[0])
 
     expect(brief).toBe('[ready] taxonomy — Taxonomy import (ID: impbrf_1)')
     expect(execution).toBe(

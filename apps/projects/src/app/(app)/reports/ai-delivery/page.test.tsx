@@ -32,13 +32,13 @@ vi.mock('@/features/reports/components/ai-delivery-data', () => {
     AiDeliveryUsageData: Data,
     AiDeliveryOrchestrationData: Data,
     AiDeliveryRetriesData: Data,
-    AiDeliveryOutcomesData: Data,
+    AiDeliveryResultsData: Data,
   }
 })
 const { default: Page } = await import('./page')
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.context.mockResolvedValue({ orgId: 'session_org' })
+  mocks.context.mockResolvedValue({ orgId: 'session_org', userId: 'user' })
 })
 describe('AI Delivery analytics route', () => {
   it('authorizes delivery access and passes the session organization and period to every section', async () => {

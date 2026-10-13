@@ -8,7 +8,7 @@ import {
 /**
  * Comment profile: the compact block subset allowed in rich comments.
  * Paragraphs, lists, quotes, code, small callouts, images/files, and
- * Issue/Phase/Software Entity links stay in; headings, tables, visual
+ * Issue/Milestone/Software Entity links stay in; headings, tables, visual
  * planning cards, project records, and executable artifacts stay out.
  */
 export const RICHDOC_COMMENT_BLOCK_TYPES = [
@@ -38,7 +38,7 @@ export function isCommentRichDocBlockType(
 
 const COMMENT_REFERENCE_TARGETS: ReadonlySet<string> = new Set([
   'issue',
-  'phase',
+  'milestone',
   'software-entity',
 ])
 

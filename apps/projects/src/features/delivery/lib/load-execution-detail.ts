@@ -19,7 +19,7 @@ export async function loadExecutionDetail(
       limit: 50,
       startingAfter: reportCursor,
     }),
-    delivery.verificationChecks.list(orgId, row.runId),
+    delivery.verifications.list(orgId, row.runId),
     row.stepId ? delivery.steps.retrieve(orgId, row.stepId) : null,
     row.briefId ? delivery.briefs.retrieve(orgId, row.briefId) : null,
   ])

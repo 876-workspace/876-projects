@@ -50,11 +50,11 @@ function makePlan(overrides?: Partial<Plan>): Plan {
       body: 'Design before work',
       parentPageId: null,
       issueId: null,
-      implementationRunId: null,
+      runId: null,
       kind: null,
-      implementationPlanStatus: null,
-      implementationPlanSourceRef: null,
-      implementationPlanSummary: null,
+      planStatus: null,
+      planSourceRef: null,
+      planSummary: null,
       revisionCount: 3,
       authorUserId: 'usr_1',
       authorExecutionId: null,
@@ -67,7 +67,7 @@ function makePlan(overrides?: Partial<Plan>): Plan {
   }
 }
 
-const phases = [{ id: 'ph_1', label: 'Phase one' }]
+const milestones = [{ id: 'ph_1', label: 'Milestone one' }]
 const workItemTypes = [
   { key: 'task', label: 'Task' },
   { key: 'feature', label: 'Feature' },
@@ -97,13 +97,14 @@ function renderForm(plan?: Plan) {
   render(
     <PlanWorkForm
       projectId="prj_1"
+
       initialPlan={plan ?? makePlan()}
-      phases={phases}
+      milestones={milestones}
       workItemTypes={workItemTypes}
-      phaseOwnerField={
+      milestoneOwnerField={
         <div>
-          <label htmlFor="phase-owner">Owner (optional)</label>
-          <select id="phase-owner" name="ownerUserId">
+          <label htmlFor="milestone-owner">Owner (optional)</label>
+          <select id="milestone-owner" name="ownerUserId">
             <option value="">Unassigned</option>
             <option value="usr_owner">Project owner</option>
           </select>
@@ -153,7 +154,7 @@ describe('PlanWorkForm explicit submit', () => {
       target: { value: 'create-issues' },
     })
     fireEvent.change(screen.getByLabelText('Action'), {
-      target: { value: 'implementation-plan' },
+      target: { value: 'plan' },
     })
     expect(mocks.linksUpdate).not.toHaveBeenCalled()
     expect(mocks.createWork).not.toHaveBeenCalled()
@@ -269,10 +270,10 @@ describe('PlanWorkForm explicit submit', () => {
             title: 'Existing issue',
           },
           {
-            targetType: 'phase',
+            targetType: 'milestone',
             targetId: 'ph_1',
             relation: 'context',
-            title: 'Phase title',
+            title: 'Milestone title',
           },
         ],
       })
@@ -299,7 +300,7 @@ describe('PlanWorkForm explicit submit', () => {
       relation: 'plans',
     })
     expect(payload).toContainEqual({
-      targetType: 'phase',
+      targetType: 'milestone',
       targetId: 'ph_1',
       relation: 'context',
     })
@@ -338,32 +339,32 @@ describe('PlanWorkForm explicit submit', () => {
     expect(mocks.createWork).not.toHaveBeenCalled()
   })
 
-  it('preselects the Plan’s single linked phase and submits its ID', async () => {
+  it('preselects the Plan’s single linked milestone and submits its ID', async () => {
     renderForm(
       makePlan({
         associations: [
-          { targetType: 'phase', targetId: 'ph_1', relation: 'plans' },
+          { targetType: 'milestone', targetId: 'ph_1', relation: 'plans' },
         ],
       })
     )
     createIssuesWithType('First')
-    expect(screen.getByLabelText('Project Phase')).toHaveValue('ph_1')
+    expect(screen.getByLabelText('Milestone')).toHaveValue('ph_1')
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
         action: 'create-issues',
         items: [{ title: 'First', typeKey: 'task' }],
-        phaseId: 'ph_1',
+        milestoneId: 'ph_1',
       })
     )
   })
 
-  it('requires a deliberate phase choice when several phases are linked', async () => {
+  it('requires a deliberate milestone choice when several milestones are linked', async () => {
     renderForm(
       makePlan({
         associations: [
-          { targetType: 'phase', targetId: 'ph_1', relation: 'plans' },
-          { targetType: 'phase', targetId: 'ph_2', relation: 'plans' },
+          { targetType: 'milestone', targetId: 'ph_1', relation: 'plans' },
+          { targetType: 'milestone', targetId: 'ph_2', relation: 'plans' },
         ],
       })
     )
@@ -380,25 +381,25 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     expect(
       await screen.findByText(
-        'Choose one linked Project Phase or explicitly select No Phase.'
+        'Choose one linked Milestone or explicitly select No Milestone.'
       )
     ).toBeInTheDocument()
     expect(mocks.createWork).not.toHaveBeenCalled()
   })
 
-  it('creates a phase with description and dates through the contract', async () => {
+  it('creates a milestone with description and dates through the contract', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('Action'), {
-      target: { value: 'create-phase' },
+      target: { value: 'create-milestone' },
     })
-    fireEvent.change(screen.getByLabelText('Outcome'), {
+    fireEvent.change(screen.getByLabelText('Milestone'), {
       target: { value: 'Rich planning' },
     })
-    fireEvent.change(screen.getByLabelText('Phase key'), {
+    fireEvent.change(screen.getByLabelText('Milestone key'), {
       target: { value: 'rich-planning-v1' },
     })
     fireEvent.change(screen.getByLabelText('Description (optional)'), {
-      target: { value: 'Ship the outcome.' },
+      target: { value: 'Ship the milestone.' },
     })
     fireEvent.change(screen.getByLabelText('Start date (optional)'), {
       target: { value: '2026-10-01' },
@@ -412,10 +413,10 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
-        action: 'create-phase',
+        action: 'create-milestone',
         name: 'Rich planning',
         key: 'rich-planning-v1',
-        description: 'Ship the outcome.',
+        description: 'Ship the milestone.',
         startDate: Math.floor(
           new Date('2026-10-01T00:00:00Z').getTime() / 1000
         ),
@@ -427,7 +428,7 @@ describe('PlanWorkForm explicit submit', () => {
     )
   })
 
-  it('places created issues in the selected phase and under a parent issue', async () => {
+  it('places created issues in the selected milestone and under a parent issue', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('Action'), {
       target: { value: 'create-issues' },
@@ -439,7 +440,7 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.change(screen.getByLabelText('Work item type'), {
       target: { value: 'feature' },
     })
-    fireEvent.change(screen.getByLabelText('Project Phase'), {
+    fireEvent.change(screen.getByLabelText('Milestone'), {
       target: { value: 'ph_1' },
     })
     fireEvent.change(screen.getByLabelText('Parent Issue (optional)'), {
@@ -457,16 +458,16 @@ describe('PlanWorkForm explicit submit', () => {
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
         action: 'create-issues',
         items: [{ title: 'First', typeKey: 'feature' }],
-        phaseId: 'ph_1',
+        milestoneId: 'ph_1',
         parentIssueId: 'iss_1',
       })
     )
   })
 
-  it('sends the canonical revision action for an implementation plan', async () => {
+  it('sends the canonical revision action for an Plan', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('Action'), {
-      target: { value: 'implementation-plan' },
+      target: { value: 'plan' },
     })
     expect(
       screen.getByText(
@@ -483,7 +484,7 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await waitFor(() =>
       expect(mocks.createWork).toHaveBeenCalledWith('prj_1', 'wpg_1', {
-        action: 'implementation-plan',
+        action: 'plan',
         issueId: 'iss_1',
       })
     )
@@ -506,5 +507,18 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await screen.findByText('Try again later.')
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('labels milestones as milestones', () => {
+    renderForm(undefined)
+    fireEvent.change(screen.getByLabelText('Action'), {
+      target: { value: 'create-issues' },
+    })
+    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Action'), {
+      target: { value: 'create-milestone' },
+    })
+    expect(screen.getByText('Milestone key')).toBeInTheDocument()
   })
 })

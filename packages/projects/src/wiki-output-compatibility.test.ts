@@ -8,13 +8,13 @@ import {
   wikiRevisionSchema,
   type WikiPage,
   type WikiRevision,
-  implementationTaskSyncLinkSchema,
+  runTaskSyncLinkSchema,
 } from './contracts'
 
 describe('serialized Wiki output compatibility across package entrypoints', () => {
   it('normalizes the legacy sync provider name to the harness key', () => {
     const legacy = {
-      object: 'projects.implementation-task-sync-link',
+      object: 'projects.run-task-sync-link',
       id: 'link',
       tenantId: 'tenant',
       taskId: 'task',
@@ -26,12 +26,12 @@ describe('serialized Wiki output compatibility across package entrypoints', () =
       lastSyncedAt: 1,
       metadata: null,
     }
-    expect(implementationTaskSyncLinkSchema.parse(legacy)).toMatchObject({
+    expect(runTaskSyncLinkSchema.parse(legacy)).toMatchObject({
       harnessKey: 'codex-cli',
       provider: 'codex-cli',
     })
     expect(
-      implementationTaskSyncLinkSchema.parse({
+      runTaskSyncLinkSchema.parse({
         ...legacy,
         provider: undefined,
         harnessKey: 'codex-cli',
@@ -49,7 +49,7 @@ describe('serialized Wiki output compatibility across package entrypoints', () =
       body: 'Body',
       parentPageId: null,
       issueId: null,
-      implementationRunId: null,
+      runId: null,
       kind: null,
       revisionCount: 1,
       createdAt: 1,
@@ -58,9 +58,9 @@ describe('serialized Wiki output compatibility across package entrypoints', () =
     const contractPage: WikiPage = page
     const rootPage: RootPage = contractPage
     expect(rootPage).toMatchObject({
-      implementationPlanStatus: null,
-      implementationPlanSourceRef: null,
-      implementationPlanSummary: null,
+      planStatus: null,
+      planSourceRef: null,
+      planSummary: null,
     })
     const revision: RootRevision = wikiRevisionSchema.parse({
       object: 'projects.wiki-revision',

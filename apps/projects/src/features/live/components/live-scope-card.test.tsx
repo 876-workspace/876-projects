@@ -7,7 +7,7 @@ import { homeLiveScopes } from '../visible-scopes'
 afterEach(cleanup)
 
 describe('Live delivery cards', () => {
-  it('leads with the Phase outcome and exposes issue rail progress', () => {
+  it('leads with the Milestone result and exposes issue rail progress', () => {
     render(<LiveScopeCard scope={liveScope()} now={1000} />)
     expect(
       screen.getByRole('heading', { name: 'Truthful Live Delivery Tracking' })
@@ -28,8 +28,8 @@ describe('Live delivery cards', () => {
     )
     expect(screen.queryByRole('heading', { name: 'Briefs' })).toBeNull()
     expect(
-      screen.getByRole('link', { name: 'Open Phase' }).getAttribute('href')
-    ).toBe('/phases/phase-1')
+      screen.getByRole('link', { name: 'Open Milestone' }).getAttribute('href')
+    ).toBe('/milestones/milestone-1')
     expect(
       screen.getByRole('link', { name: 'Open current Issue' })
     ).toBeTruthy()

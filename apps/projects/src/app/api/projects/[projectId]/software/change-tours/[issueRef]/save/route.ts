@@ -60,7 +60,7 @@ export async function POST(
         body,
         kind: 'document',
         issueId: snapshot.issue.id,
-        implementationRunId: snapshot.run.id,
+        runId: snapshot.run.id,
         authorUserId: auth.userId,
       },
       { signal: request.signal }

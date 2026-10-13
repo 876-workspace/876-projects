@@ -16,7 +16,7 @@ export async function findSession(tenantId: string, id: string) {
 }
 
 export async function findRun(tenantId: string, id: string) {
-  return prisma.implementationRun.findFirst({
+  return prisma.run.findFirst({
     where: { tenantId, id },
     select: {
       id: true,
@@ -28,7 +28,7 @@ export async function findRun(tenantId: string, id: string) {
 }
 
 export async function findExecution(tenantId: string, id: string) {
-  return prisma.agentExecution.findFirst({
+  return prisma.execution.findFirst({
     where: { tenantId, id },
     select: { id: true, runId: true, harnessSessionId: true, modelKey: true },
   })
@@ -38,7 +38,7 @@ export async function findExecutionBySourceRef(
   tenantId: string,
   sourceRef: string
 ) {
-  return prisma.agentExecution.findFirst({
+  return prisma.execution.findFirst({
     where: { tenantId, sourceRef },
     select: {
       id: true,

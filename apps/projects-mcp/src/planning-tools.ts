@@ -80,7 +80,7 @@ const planMcpUpdateSchema = z
   )
 
 // Agent plan writes enforce subject-only titles at the MCP boundary: the UI
-// already renders kind badges, so an "Implementation Plan" affix is stripped
+// already renders kind badges, so an "Plan" affix is stripped
 // before the write. Human web writes bypass MCP and are never rewritten.
 export function withSubjectOnlyTitle<T extends object>(
   input: T & { title?: string }
@@ -106,7 +106,7 @@ export function registerPlanningTools(
           .string()
           .min(1)
           .optional()
-          .describe('Existing AgentExecution author ID.'),
+          .describe('Existing Execution author ID.'),
       }),
       outputSchema: z.object({ plan: planSchema }),
       annotations: write,
@@ -173,7 +173,7 @@ export function registerPlanningTools(
     'plans_list',
     {
       description:
-        'List bounded Plan summaries without bodies. Plans describe intent; Phases group outcomes. Neither status nor edits start execution.',
+        'List bounded Plan summaries without bodies. Plans describe intent; Milestones group Issues. Neither status nor edits start execution.',
       inputSchema: plansQuerySchema.extend({ projectId: project }),
       outputSchema: z.object({ plans: planListSchema }),
       annotations: read,
@@ -222,7 +222,7 @@ export function registerPlanningTools(
     'plan_create',
     {
       description:
-        'Create a draft planning document over Wiki without creating Issues or starting a Run. Supply a subject-only title (no "Implementation Plan" prefix or suffix; kind badges render separately). Use implementation_plan_upsert for canonical Issue plans.',
+        'Create a draft planning document over Wiki without creating Issues or starting a Run. Supply a subject-only title (no "Plan" prefix or suffix; kind badges render separately). Use issue_plan_upsert for canonical Issue plans.',
       inputSchema: z.strictObject({
         projectId: project,
         input: planMcpCreateSchema.describe(
@@ -253,7 +253,7 @@ export function registerPlanningTools(
     'plan_update',
     {
       description:
-        'Revise a generic Plan with human or AgentExecution authorship. Requires the current revision ID from plan_get; stale writes are rejected. Accepts Markdown bodies or RichDoc content (not both). Titles stay subject-only (no "Implementation Plan" affix). No approval gate or automatic execution. Canonical Issue plans use implementation_plan_upsert.',
+        'Revise a generic Plan with human or Execution authorship. Requires the current revision ID from plan_get; stale writes are rejected. Accepts Markdown bodies or RichDoc content (not both). Titles stay subject-only (no "Plan" affix). No approval gate or automatic execution. Canonical Issue plans use issue_plan_upsert.',
       inputSchema: item.extend({
         input: planMcpUpdateSchema.describe(
           'Changed content or lifecycle fields, revision author, and the required concurrency token.'
@@ -293,7 +293,7 @@ export function registerPlanningTools(
           .string()
           .min(1)
           .optional()
-          .describe('Existing AgentExecution author ID.'),
+          .describe('Existing Execution author ID.'),
       }),
       outputSchema: z.object({ plan: planSchema }),
       annotations: write,
@@ -399,7 +399,7 @@ export function registerPlanningTools(
       inputSchema: z.strictObject({
         projectId: project,
         input: planMcpArtifactCreateSchema.describe(
-          'Artifact title, description, and AgentExecution author. Human authorship is never accepted from agents.'
+          'Artifact title, description, and Execution author. Human authorship is never accepted from agents.'
         ),
       }),
       outputSchema: z.object({ artifact: planArtifactSchema }),
@@ -466,7 +466,7 @@ export function registerPlanningTools(
         projectId: project,
         artifactRef: z.string().trim().min(1).describe('Existing artifact ID.'),
         input: planMcpArtifactVersionCreateSchema.describe(
-          'Upload session, fallback, summary, AgentExecution author, and optional expected version. Human authorship is never accepted from agents.'
+          'Upload session, fallback, summary, Execution author, and optional expected version. Human authorship is never accepted from agents.'
         ),
       }),
       outputSchema: z.object({ version: planArtifactVersionSchema }),

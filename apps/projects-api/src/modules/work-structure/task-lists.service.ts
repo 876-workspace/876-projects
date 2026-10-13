@@ -322,7 +322,7 @@ export type WorkBreakdownTaskList = {
   issues: WorkBreakdownIssue[]
 }
 
-export type WorkBreakdownPhase = {
+export type WorkBreakdownMilestone = {
   milestone: ReturnType<typeof serializeMilestone>
   taskLists: WorkBreakdownTaskList[]
   unlistedIssues: WorkBreakdownIssue[]
@@ -331,8 +331,8 @@ export type WorkBreakdownPhase = {
 export type WorkBreakdown = {
   object: 'work-breakdown'
   projectId: string
-  phases: WorkBreakdownPhase[]
-  unphasedTaskLists: WorkBreakdownTaskList[]
+  milestones: WorkBreakdownMilestone[]
+  ungroupedTaskLists: WorkBreakdownTaskList[]
   unlistedIssues: WorkBreakdownIssue[]
 }
 
@@ -347,7 +347,7 @@ export async function workBreakdown(
   if (project.error || !project.project)
     return { data: null, error: project.error }
 
-  const [milestones, taskListRows, issues] = await Promise.all([
+  const [milestoneRows, taskListRows, issues] = await Promise.all([
     workStructureRepository.listMilestones(
       resolved.tenant.id,
       project.project.id
@@ -415,22 +415,26 @@ export async function workBreakdown(
     }
   }
 
-  const phases: WorkBreakdownPhase[] = milestones.map((milestone) => {
-    const lists = taskListRows.filter((row) => row.milestoneId === milestone.id)
-    const unlisted = rootIssues
-      .filter(
-        (issue) =>
-          issue.milestoneId === milestone.id && issue.taskListId === null
+  const milestones: WorkBreakdownMilestone[] = milestoneRows.map(
+    (milestone) => {
+      const lists = taskListRows.filter(
+        (row) => row.milestoneId === milestone.id
       )
-      .map(toBreakdownIssue)
-    return {
-      milestone: serializeMilestone(milestone),
-      taskLists: lists.map(toTaskListNode),
-      unlistedIssues: unlisted,
+      const unlisted = rootIssues
+        .filter(
+          (issue) =>
+            issue.milestoneId === milestone.id && issue.taskListId === null
+        )
+        .map(toBreakdownIssue)
+      return {
+        milestone: serializeMilestone(milestone),
+        taskLists: lists.map(toTaskListNode),
+        unlistedIssues: unlisted,
+      }
     }
-  })
+  )
 
-  const unphasedTaskLists = taskListRows
+  const ungroupedTaskLists = taskListRows
     .filter((row) => row.milestoneId === null)
     .map(toTaskListNode)
 
@@ -442,8 +446,8 @@ export async function workBreakdown(
     data: {
       object: 'work-breakdown',
       projectId: project.project.id,
-      phases,
-      unphasedTaskLists,
+      milestones,
+      ungroupedTaskLists,
       unlistedIssues,
     },
     error: null,

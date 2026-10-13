@@ -2,36 +2,38 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
   activeDeliveryWorkSchema,
-  agentExecutionReportSchema,
-  compactImplementationContextSchema,
-  compactImplementationContextOutputSchema,
-  implementationPlanSchema,
-  implementationRunSchema,
-  implementationStepSchema,
+  executionReportSchema,
+  compactRunContextSchema,
+  compactRunContextOutputSchema,
+  issuePlanSchema,
+  runContextSchema,
+  runSchema,
+  runStepSchema,
 } from './contracts'
 
 describe('development execution compatibility', () => {
   it('advertises normalized compact context as an MCP output JSON Schema', () => {
-    const schema = z.toJSONSchema(compactImplementationContextOutputSchema, {
+    const schema = z.toJSONSchema(compactRunContextOutputSchema, {
       io: 'output',
     })
     expect(schema.required).toContain('steps')
-    expect(schema.required).toContain('phases')
+    expect(schema.required).not.toContain('milestones')
     expect(schema.required).toContain('lifecycle')
     expect(schema.required).toContain('trackingHealth')
-    expect(schema.properties).toHaveProperty('projectPhase')
+    expect(schema.properties).toHaveProperty('projectMilestone')
+    expect(schema.properties).not.toHaveProperty('milestones')
   })
-  it('normalizes legacy compact phases to canonical steps and keeps the deprecated alias', () => {
-    const legacyStep = {
+  it('requires steps and rejects the legacy milestones alias without stripping it', () => {
+    const minimalStep = {
       id: 'impstp_1',
       key: 'contracts',
       title: 'Contracts',
       status: 'running',
-      goalMarkdown: 'Update the compact context contract.',
+      objectiveMarkdown: 'Update the compact context contract.',
       position: 0,
     }
-    const context = compactImplementationContextSchema.parse({
-      object: 'projects.compact-implementation-context',
+    const input = {
+      object: 'projects.compact-run-context',
       issue: {
         id: 'iss_1',
         identifier: 'PROJ-1',
@@ -53,7 +55,7 @@ describe('development execution compatibility', () => {
         planRevisionId: null,
       },
       plan: null,
-      phases: [legacyStep],
+      steps: [minimalStep],
       taskCounts: {
         total: 0,
         pending: 0,
@@ -65,7 +67,12 @@ describe('development execution compatibility', () => {
       },
       executions: [],
       developmentLinks: [],
-      verification: { canComplete: false, blockers: [] },
+      verification: {
+        openChecks: [],
+        openCriteria: [],
+        failedChecks: [],
+        pendingChecks: [],
+      },
       lifecycle: { canTerminate: false, hardBlockers: [] },
       trackingHealth: {
         status: 'attention-required',
@@ -79,16 +86,55 @@ describe('development execution compatibility', () => {
           unavailable: 0,
         },
       },
-    })
+    }
 
-    expect(context.steps).toEqual([legacyStep])
-    expect(context.phases).toEqual(context.steps)
-    expect(context.projectPhase).toBeNull()
+    const context = compactRunContextSchema.parse(input)
+    expect(context.steps).toEqual([minimalStep])
+    expect(context).not.toHaveProperty('milestones')
+    expect(context.projectMilestone).toBeNull()
+    // The legacy alias is rejected, not stripped; steps is required.
+    expect(
+      compactRunContextSchema.safeParse({ ...input, milestones: [minimalStep] })
+        .success
+    ).toBe(false)
+    expect(
+      compactRunContextSchema.safeParse({ ...input, steps: undefined }).success
+    ).toBe(false)
+    expect(
+      compactRunContextSchema.safeParse({
+        ...input,
+        verification: { ...input.verification, canComplete: false },
+      }).success
+    ).toBe(false)
+    expect(
+      compactRunContextSchema.safeParse({
+        ...input,
+        verification: { ...input.verification, blockers: [] },
+      }).success
+    ).toBe(false)
   })
 
-  it('accepts legacy Delivery runs and defaults additive development fields', () => {
-    const run = implementationRunSchema.parse({
-      object: 'projects.implementation-run',
+  it('rejects removed completion fields from full Run context', () => {
+    const verification = runContextSchema.shape.verification
+    const current = {
+      openChecks: [],
+      openCriteria: [],
+      failedChecks: [],
+      pendingChecks: [],
+    }
+
+    expect(verification.safeParse(current).success).toBe(true)
+    expect(
+      verification.safeParse({ ...current, canComplete: false }).success
+    ).toBe(false)
+    expect(verification.safeParse({ ...current, blockers: [] }).success).toBe(
+      false
+    )
+  })
+
+  it('accepts minimal Delivery runs and defaults additive development fields', () => {
+    const run = runSchema.parse({
+      object: 'projects.run',
       id: 'imprun_1',
       tenantId: 'ten_1',
       issueId: 'iss_1',
@@ -115,14 +161,14 @@ describe('development execution compatibility', () => {
       harnessSessionId: null,
       executionPattern: null,
       baseRevision: null,
-      outcome: null,
+      result: null,
       completionSummary: null,
     })
   })
 
-  it('accepts legacy steps and reports without new phase or artifact metadata', () => {
-    const step = implementationStepSchema.parse({
-      object: 'projects.implementation-step',
+  it('accepts minimal steps and reports without new result or artifact metadata', () => {
+    const step = runStepSchema.parse({
+      object: 'projects.run-step',
       id: 'impstp_1',
       tenantId: 'ten_1',
       runId: 'imprun_1',
@@ -134,15 +180,15 @@ describe('development execution compatibility', () => {
       createdAt: 100,
       updatedAt: 100,
     })
-    const report = agentExecutionReportSchema.parse({
-      object: 'projects.agent-execution-report',
+    const report = executionReportSchema.parse({
+      object: 'projects.execution-report',
       id: 'agexrpt_1',
       tenantId: 'ten_1',
       executionId: 'agex_1',
       sequence: 1,
       kind: 'implementation',
       status: 'final',
-      outcome: 'completed',
+      result: 'completed',
       title: 'Completed',
       summary: 'Done',
       bodyMarkdown: 'Done.',
@@ -156,7 +202,7 @@ describe('development execution compatibility', () => {
 
     expect(step).toMatchObject({
       kind: null,
-      goalMarkdown: null,
+      objectiveMarkdown: null,
       completionCriteria: null,
       sourceRef: null,
       startedAt: null,
@@ -165,7 +211,7 @@ describe('development execution compatibility', () => {
     expect(report).toMatchObject({ artifactType: null, artifactMetadata: null })
   })
 
-  it('defaults development-only active fields for legacy work read models', () => {
+  it('defaults development-only active fields for minimal work read models', () => {
     const work = activeDeliveryWorkSchema.parse({
       object: 'projects.active-delivery-work',
       issue: {
@@ -197,13 +243,13 @@ describe('development execution compatibility', () => {
       },
       harnessSession: null,
       developmentLinks: [],
-      phase: null,
+      milestone: null,
       cycle: null,
       verification: { passed: 0, failed: 0, pending: 0, skipped: 0 },
     })
   })
 
-  it('accepts bounded Phase and Cycle context on active work', () => {
+  it('accepts bounded Milestone and Cycle context on active work', () => {
     const work = activeDeliveryWorkSchema.parse({
       object: 'projects.active-delivery-work',
       issue: {
@@ -214,10 +260,10 @@ describe('development execution compatibility', () => {
         assigneeUserId: null,
       },
       project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
-      phase: {
+      milestone: {
         id: 'mil_1',
-        key: 'phase-workspace',
-        name: 'Phase Workspace',
+        key: 'milestone-workspace',
+        name: 'Milestone Workspace',
         status: 'active',
       },
       cycle: {
@@ -236,10 +282,10 @@ describe('development execution compatibility', () => {
       blocked: false,
     })
 
-    expect(work.phase).toEqual({
+    expect(work.milestone).toEqual({
       id: 'mil_1',
-      key: 'phase-workspace',
-      name: 'Phase Workspace',
+      key: 'milestone-workspace',
+      name: 'Milestone Workspace',
       status: 'active',
     })
     expect(work.cycle).toEqual({
@@ -252,8 +298,8 @@ describe('development execution compatibility', () => {
   })
 
   it('accepts issue plan responses from the run-scoped compatibility resource', () => {
-    const plan = implementationPlanSchema.parse({
-      object: 'projects.implementation-plan',
+    const plan = issuePlanSchema.parse({
+      object: 'projects.plan',
       id: 'wpg_1',
       tenantId: 'ten_1',
       projectId: 'prj_1',

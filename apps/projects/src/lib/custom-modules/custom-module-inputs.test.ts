@@ -130,7 +130,7 @@ describe('custom module inputs', () => {
   })
 
   it('accepts links to every supported target type', () => {
-    for (const targetType of ['record', 'work-item', 'project', 'phase']) {
+    for (const targetType of ['record', 'work-item', 'project', 'milestone']) {
       expect(
         createCustomModuleLinkInputSchema.safeParse({
           targetType,

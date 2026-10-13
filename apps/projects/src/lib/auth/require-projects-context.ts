@@ -21,12 +21,12 @@ export async function requireProjectsContext() {
 /** Requires an in-app permission after the organization context is established. */
 export async function requireAppPermission(permission: string) {
   const context = await requireProjectsContext()
-  const outcome = await resolveAccessContext(context.userId, context.orgId)
+  const result = await resolveAccessContext(context.userId, context.orgId)
 
-  if (outcome.status === 'unavailable') redirect('/unavailable')
-  if (!canAccess(outcome.context, permission)) redirect('/no-access')
+  if (result.status === 'unavailable') redirect('/unavailable')
+  if (!canAccess(result.context, permission)) redirect('/no-access')
 
-  return outcome.context
+  return result.context
 }
 
 /**
@@ -38,13 +38,12 @@ export async function requireAppAccess(requirement: {
   permission: string
 }) {
   const context = await requireProjectsContext()
-  const outcome = await resolveAccessContext(context.userId, context.orgId)
+  const result = await resolveAccessContext(context.userId, context.orgId)
 
-  if (outcome.status === 'unavailable') redirect('/unavailable')
-  if (!canAccessModule(outcome.context, requirement.module))
+  if (result.status === 'unavailable') redirect('/unavailable')
+  if (!canAccessModule(result.context, requirement.module))
     redirect('/no-access')
-  if (!canAccess(outcome.context, requirement.permission))
-    redirect('/no-access')
+  if (!canAccess(result.context, requirement.permission)) redirect('/no-access')
 
-  return outcome.context
+  return result.context
 }

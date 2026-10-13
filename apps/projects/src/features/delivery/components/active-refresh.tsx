@@ -157,15 +157,17 @@ export function ActiveRefresh({
                 >
                   ·
                 </span>
-                {item.phase ? (
+                {item.milestone ? (
                   <Link
-                    href={`/phases/${item.phase.id}`}
+                    href={`/milestones/${item.milestone.id}`}
                     className={`${linkClass} text-[11.5px]`}
                   >
-                    {item.phase.name}
+                    {item.milestone.name}
                   </Link>
                 ) : (
-                  <span className="text-fg-muted text-[11.5px]">No Phase</span>
+                  <span className="text-fg-muted text-[11.5px]">
+                    No Milestone
+                  </span>
                 )}
                 <span
                   aria-hidden="true"
@@ -237,7 +239,7 @@ export function ActiveRefresh({
                 <div className="text-fg-muted flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
                   {item.currentStep ? (
                     <span className="min-w-0 break-words">
-                      Implementation step
+                      Step
                       {item.stepProgress
                         ? ` ${item.stepProgress.currentIndex}/${item.stepProgress.total}`
                         : ''}

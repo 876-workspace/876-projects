@@ -12,7 +12,7 @@ export type AiDeliveryReportQuery = Pick<
 >
 export const aiDeliveryExportSchema = z.enum([
   'overview',
-  'outcomes',
+  'results',
   'orchestration',
   'retries',
   'usage/model',

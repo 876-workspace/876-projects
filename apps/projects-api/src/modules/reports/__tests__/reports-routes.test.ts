@@ -3,46 +3,44 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
-const {
-  layoutsRepo,
-  projectCustomFieldsRepo,
- tenantsRepo, repository } = vi.hoisted(() => ({
-  layoutsRepo: {
-    listLayouts: vi.fn(),
-    retrieveLayout: vi.fn(),
-    createLayout: vi.fn(),
-    updateLayout: vi.fn(),
-    softDeleteLayout: vi.fn(),
-    clearDefaultInScope: vi.fn(),
-  },
-  projectCustomFieldsRepo: {
-    listProjectCustomFields: vi.fn(),
-    retrieveProjectCustomField: vi.fn(),
-    retrieveProjectCustomFieldByKey: vi.fn(),
-    createProjectCustomField: vi.fn(),
-    updateProjectCustomField: vi.fn(),
-    archiveProjectCustomField: vi.fn(),
-    listProjectCustomFieldValues: vi.fn(),
-    listProjectCustomFieldValuesForProjects: vi.fn(),
-    upsertProjectCustomFieldValue: vi.fn(),
-    clearProjectCustomFieldValue: vi.fn(),
-  },
-  tenantsRepo: { retrieveByOrganization: vi.fn() },
-  repository: {
-    listCapacities: vi.fn(),
-    retrieveCapacity: vi.fn(),
-    createCapacity: vi.fn(),
-    updateCapacity: vi.fn(),
-    softDeleteCapacity: vi.fn(),
-    listReportProjects: vi.fn(),
-    retrieveReportProject: vi.fn(),
-    listReportIssues: vi.fn(),
-    listReportTimeEntries: vi.fn(),
-    listReportBudgets: vi.fn(),
-    listReportRates: vi.fn(),
-    retrieveReportBilling: vi.fn(),
-  },
-}))
+const { layoutsRepo, projectCustomFieldsRepo, tenantsRepo, repository } =
+  vi.hoisted(() => ({
+    layoutsRepo: {
+      listLayouts: vi.fn(),
+      retrieveLayout: vi.fn(),
+      createLayout: vi.fn(),
+      updateLayout: vi.fn(),
+      softDeleteLayout: vi.fn(),
+      clearDefaultInScope: vi.fn(),
+    },
+    projectCustomFieldsRepo: {
+      listProjectCustomFields: vi.fn(),
+      retrieveProjectCustomField: vi.fn(),
+      retrieveProjectCustomFieldByKey: vi.fn(),
+      createProjectCustomField: vi.fn(),
+      updateProjectCustomField: vi.fn(),
+      archiveProjectCustomField: vi.fn(),
+      listProjectCustomFieldValues: vi.fn(),
+      listProjectCustomFieldValuesForProjects: vi.fn(),
+      upsertProjectCustomFieldValue: vi.fn(),
+      clearProjectCustomFieldValue: vi.fn(),
+    },
+    tenantsRepo: { retrieveByOrganization: vi.fn() },
+    repository: {
+      listCapacities: vi.fn(),
+      retrieveCapacity: vi.fn(),
+      createCapacity: vi.fn(),
+      updateCapacity: vi.fn(),
+      softDeleteCapacity: vi.fn(),
+      listReportProjects: vi.fn(),
+      retrieveReportProject: vi.fn(),
+      listReportIssues: vi.fn(),
+      listReportTimeEntries: vi.fn(),
+      listReportBudgets: vi.fn(),
+      listReportRates: vi.fn(),
+      retrieveReportBilling: vi.fn(),
+    },
+  }))
 
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
 vi.mock('../../projects/projects.repository.js', () => ({
@@ -63,7 +61,7 @@ vi.mock('../../projects/projects.repository.js', () => ({
 vi.mock('../../work-structure/work-structure.repository.js', () => ({
   seedPreset: vi.fn(),
 }))
-vi.mock('../../work-structure/milestone-details.repository.js', () => ({
+vi.mock('../../work-structure/result-details.repository.js', () => ({
   milestoneProgress: vi.fn(),
   listMilestoneComments: vi.fn(),
   retrieveMilestoneComment: vi.fn(),
@@ -82,8 +80,8 @@ vi.mock('../../work-structure/milestone-details.repository.js', () => ({
   upsertMilestoneCustomFieldValue: vi.fn(),
   clearMilestoneCustomFieldValue: vi.fn(),
 }))
-vi.mock('../../work-structure/milestone-list.repository.js', () => ({
-  listOrganizationMilestones: vi.fn(),
+vi.mock('../../work-structure/result-list.repository.js', () => ({
+  listOrganizationResults: vi.fn(),
 }))
 vi.mock('../../work-structure/task-lists.repository.js', () => ({
   listTaskLists: vi.fn(),
@@ -150,7 +148,7 @@ vi.mock('../../comments/comments.repository.js', () => ({
   hardDelete: vi.fn(),
 }))
 vi.mock('../../projects/gantt.repository.js', () => ({
-  listGanttMilestones: vi.fn(),
+  listGanttResults: vi.fn(),
   listGanttTaskLists: vi.fn(),
   listGanttIssues: vi.fn(),
   listGanttDependencies: vi.fn(),
@@ -176,7 +174,9 @@ vi.mock('../../finance/finance.repository.js', () => ({
   retrieveBilling: vi.fn(),
 }))
 vi.mock('../reports.repository.js', () => repository)
-vi.mock('@876/billing/service', () => ({ create876BillingServiceClient: vi.fn() }))
+vi.mock('@876/billing/service', () => ({
+  create876BillingServiceClient: vi.fn(),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -232,7 +232,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   repository.listCapacities.mockResolvedValue([])
@@ -340,9 +342,7 @@ describe('reports routes', () => {
       { 'x-876-service-token': 'wrong-key' }
     )
     expect(response.status).toBe(401)
-    expect(JSON.parse(response.text).error.code).toBe(
-      'projects/unauthorized'
-    )
+    expect(JSON.parse(response.text).error.code).toBe('projects/unauthorized')
   })
 
   it('maps an invalid groupBy to a 400 invalid request', async () => {
@@ -362,9 +362,7 @@ describe('reports routes', () => {
       '/v1/organizations/org_rep_1/reports/workload?from=1788100000&to=1788100000'
     )
     expect(response.status).toBe(422)
-    expect(JSON.parse(response.text).error.code).toBe(
-      'projects/invalid-period'
-    )
+    expect(JSON.parse(response.text).error.code).toBe('projects/invalid-period')
   })
 
   it('creates capacity with a 201 status', async () => {

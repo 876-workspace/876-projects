@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
-  AgentExecution,
+  Execution,
   HarnessSession,
-  ImplementationRun,
+  Run,
   Issue,
   Result,
 } from '@876/projects'
@@ -42,8 +42,8 @@ const session: HarnessSession = {
   updatedAt: 100,
 }
 
-const execution: AgentExecution = {
-  object: 'projects.agent-execution',
+const execution: Execution = {
+  object: 'projects.execution',
   id: 'agex_1',
   tenantId: 'tenant_1',
   runId: 'imprun_1',
@@ -76,7 +76,7 @@ const execution: AgentExecution = {
   terminationReason: null,
   reportMarkdown: null,
   reportSummary: null,
-  reportOutcome: null,
+  reportResult: null,
   accepted: false,
   acceptedAt: null,
   acceptedByUserId: null,
@@ -85,8 +85,8 @@ const execution: AgentExecution = {
   updatedAt: 100,
 }
 
-const run: ImplementationRun = {
-  object: 'projects.implementation-run',
+const run: Run = {
+  object: 'projects.run',
   id: 'imprun_1',
   tenantId: 'tenant_1',
   issueId: 'iss_1',
@@ -107,7 +107,7 @@ const run: ImplementationRun = {
   harnessSessionId: 'hses_1',
   executionPattern: 'orchestrated',
   baseRevision: null,
-  outcome: null,
+  result: null,
   completionSummary: null,
   trackingPolicySnapshot: null,
   createdAt: 100,
@@ -182,8 +182,8 @@ function failure<T>(): Result<T> {
 function createClient(
   overrides: {
     sessionResult?: Result<HarnessSession>
-    executionResult?: Result<AgentExecution>
-    runResult?: Result<ImplementationRun>
+    executionResult?: Result<Execution>
+    runResult?: Result<Run>
     issueResult?: Result<Issue>
     refresh?: () => Promise<Result<HarnessSession>>
   } = {}

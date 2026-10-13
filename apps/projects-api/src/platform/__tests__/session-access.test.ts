@@ -54,7 +54,12 @@ function deps() {
 }
 
 function resolve() {
-  return resolveSessionAccess({ token: TOKEN, userId: USER, organizationId: ORG, deps: deps() })
+  return resolveSessionAccess({
+    token: TOKEN,
+    userId: USER,
+    organizationId: ORG,
+    deps: deps(),
+  })
 }
 
 beforeEach(() => {
@@ -70,8 +75,8 @@ describe('resolveSessionAccess', () => {
       )
       .mockResolvedValueOnce(jsonResponse(200, { data: membership() }))
 
-    const outcome = await resolve()
-    expect(outcome).toEqual({
+    const milestone = await resolve()
+    expect(milestone).toEqual({
       status: 'ok',
       access: {
         userId: USER,

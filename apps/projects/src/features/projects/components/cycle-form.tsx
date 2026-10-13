@@ -41,7 +41,7 @@ export function CycleForm(props: Props) {
   const [projectId, setProjectId] = useState(cycle?.projectId ?? '')
   const [name, setName] = useState(cycle?.name ?? '')
   const [description, setDescription] = useState(cycle?.description ?? '')
-  const [goal, setGoal] = useState(cycle?.goal ?? '')
+  const [focus, setGoal] = useState(cycle?.focus ?? '')
   const [startsAt, setStartsAt] = useState(dateInput(cycle?.startsAt))
   const [endsAt, setEndsAt] = useState(dateInput(cycle?.endsAt))
   const [pending, setPending] = useState(false)
@@ -69,7 +69,7 @@ export function CycleForm(props: Props) {
     const common = {
       name: name.trim(),
       description: description.trim() || null,
-      goal: goal.trim() || null,
+      focus: focus.trim() || null,
       startsAt: startTimestamp,
       endsAt: endTimestamp,
     }
@@ -147,10 +147,10 @@ export function CycleForm(props: Props) {
         />
       </ProjectsFormRow>
 
-      <ProjectsFormRow label="Goal" htmlFor="cycle-goal">
+      <ProjectsFormRow label="Focus" htmlFor="cycle-focus">
         <ProjectsTextarea
-          id="cycle-goal"
-          value={goal}
+          id="cycle-focus"
+          value={focus}
           onChange={(event) => setGoal(event.target.value)}
           rows={3}
         />

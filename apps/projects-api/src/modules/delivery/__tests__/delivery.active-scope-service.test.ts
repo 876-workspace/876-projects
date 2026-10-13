@@ -6,7 +6,7 @@ import { listActiveDeliveryScopesQuerySchema as httpQuerySchema } from '../deliv
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   listActiveWork: vi.fn(),
-  listActivePhaseRollups: vi.fn(),
+  listActiveMilestoneRollups: vi.fn(),
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -14,7 +14,7 @@ vi.mock('../delivery.service.js', () => ({
 }))
 vi.mock('../delivery.active-repository.js', () => ({
   listActiveWork: mocks.listActiveWork,
-  listActivePhaseRollups: mocks.listActivePhaseRollups,
+  listActiveMilestoneRollups: mocks.listActiveMilestoneRollups,
 }))
 
 const service = await import('../delivery.active-scope-service.js')
@@ -30,16 +30,20 @@ beforeEach(() => {
 
 describe('active delivery scope service', () => {
   it('accepts explicit live projection and attention opt-ins without truthy false coercion', () => {
-    expect(httpQuerySchema.parse({ liveDelivery: 'true', includeAttention: 'false' })).toMatchObject({ liveDelivery: true, includeAttention: false })
-    expect(httpQuerySchema.safeParse({ includeAttention: 'anything' }).success).toBe(false)
+    expect(
+      httpQuerySchema.parse({ liveDelivery: 'true', includeAttention: 'false' })
+    ).toMatchObject({ liveDelivery: true, includeAttention: false })
+    expect(
+      httpQuerySchema.safeParse({ includeAttention: 'anything' }).success
+    ).toBe(false)
   })
-  it('keeps a Phase visible briefly between Issue Runs, then hides old status-only work', async () => {
+  it('keeps a Milestone visible briefly between Issue Runs, then hides old status-only work', async () => {
     const now = Math.floor(Date.now() / 1000)
-    mocks.listActivePhaseRollups.mockResolvedValue([
+    mocks.listActiveMilestoneRollups.mockResolvedValue([
       {
-        id: 'phase_1',
-        key: 'phase-workspace',
-        name: 'Phase Workspace V1',
+        id: 'milestone_1',
+        key: 'milestone-workspace',
+        name: 'Milestone Workspace V1',
         status: 'active',
         projectId: 'project_1',
         projectKey: 'PROJ',
@@ -51,13 +55,13 @@ describe('active delivery scope service', () => {
         lastCompletedIssue: {
           id: 'issue_499',
           identifier: 'PROJ-499',
-          title: 'Phase contracts',
+          title: 'Milestone contracts',
           completedAt: now - 15,
         },
         nextIssue: {
           id: 'issue_500',
           identifier: 'PROJ-500',
-          title: 'Mobile Phase workspace',
+          title: 'Mobile Milestone workspace',
           status: 'todo',
           priority: 'high',
         },
@@ -69,14 +73,36 @@ describe('active delivery scope service', () => {
     const result = await service.listActiveDeliveryScopes('org_1')
 
     expect(result.error).toBeNull()
-    const legacySchema = activeDeliveryScopeSchema.omit({ lifecycle: true, phaseBreadcrumb: true, executions: true, briefs: true, recentEvents: true }).extend({
-      presence: activeDeliveryScopeSchema.shape.presence.pick({ state: true, liveAgentCount: true, liveRunCount: true, lastActivityAt: true }),
-      progress: activeDeliveryScopeSchema.shape.progress.pick({ issueTotal: true, issueCompleted: true, issueActive: true, issueBlocked: true, percent: true }),
-    })
-    expect(legacySchema.safeParse(legacyDeliveryScope(result.data!.items[0]!)).success).toBe(true)
+    const legacySchema = activeDeliveryScopeSchema
+      .omit({
+        lifecycle: true,
+        milestoneBreadcrumb: true,
+        executions: true,
+        briefs: true,
+        recentEvents: true,
+      })
+      .extend({
+        presence: activeDeliveryScopeSchema.shape.presence.pick({
+          state: true,
+          liveAgentCount: true,
+          liveRunCount: true,
+          lastActivityAt: true,
+        }),
+        progress: activeDeliveryScopeSchema.shape.progress.pick({
+          issueTotal: true,
+          issueCompleted: true,
+          issueActive: true,
+          issueBlocked: true,
+          percent: true,
+        }),
+      })
+    expect(
+      legacySchema.safeParse(legacyDeliveryScope(result.data!.items[0]!))
+        .success
+    ).toBe(true)
     expect(result.data?.items).toMatchObject([
       {
-        scope: { kind: 'phase', id: 'phase_1' },
+        scope: { kind: 'milestone', id: 'milestone_1' },
         deliveryState: 'waiting',
         presence: { state: 'offline', liveAgentCount: 0, liveRunCount: 0 },
         progress: { issueTotal: 14, issueCompleted: 7, percent: 50 },
@@ -87,7 +113,7 @@ describe('active delivery scope service', () => {
     ])
     expect(mocks.listActiveWork).toHaveBeenNthCalledWith(1, 'tenant_1', {
       projectId: undefined,
-      milestoneIds: ['phase_1'],
+      milestoneIds: ['milestone_1'],
       perMilestoneLimit: 6,
       limit: 6,
       liveOnly: false,
@@ -96,31 +122,31 @@ describe('active delivery scope service', () => {
     })
     expect(mocks.listActiveWork).toHaveBeenNthCalledWith(2, 'tenant_1', {
       projectId: undefined,
-      excludeMilestoneIds: ['phase_1'],
+      excludeMilestoneIds: ['milestone_1'],
       limit: 100,
       liveOnly: false,
       liveView: true,
       includeAttention: undefined,
     })
-    const phase = mocks.listActivePhaseRollups.mock.results[0]!
-    const rows = await phase.value
+    const milestone = mocks.listActiveMilestoneRollups.mock.results[0]!
+    const rows = await milestone.value
     rows[0].latestActivityAt = 1
     rows[0].lastCompletedIssue.completedAt = 1
     // Editing planning metadata must not revive old delivery evidence.
     rows[0].latestActivityAt = now
-    mocks.listActivePhaseRollups.mockResolvedValue(rows)
+    mocks.listActiveMilestoneRollups.mockResolvedValue(rows)
     expect(
       (await service.listActiveDeliveryScopes('org_1')).data?.items
     ).toEqual([])
   })
 
-  it('uses the Phase completion timestamp even when its final Issue finished earlier', async () => {
+  it('uses the Milestone completion timestamp even when its final Issue finished earlier', async () => {
     const now = Math.floor(Date.now() / 1000)
-    mocks.listActivePhaseRollups.mockResolvedValue([
+    mocks.listActiveMilestoneRollups.mockResolvedValue([
       {
-        id: 'phase_done',
+        id: 'milestone_done',
         key: 'done',
-        name: 'Delivered outcome',
+        name: 'Delivered milestone',
         status: 'completed',
         completedAt: now - 30,
         projectId: 'project_1',

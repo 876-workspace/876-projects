@@ -457,11 +457,11 @@ describe('Issue detail composition', () => {
     expect(screen.queryByText('Sub-items')).not.toBeInTheDocument()
   })
 
-  it('keeps parent and phase out of the Details card', () => {
+  it('keeps parent and milestone out of the Details card', () => {
     render(<IssueMetaRail issue={makeIssue({ parentIssueId: 'parent_1' })} />)
 
     expect(screen.queryByText('Parent')).not.toBeInTheDocument()
-    expect(screen.queryByText('Phase')).not.toBeInTheDocument()
+    expect(screen.queryByText('Milestone')).not.toBeInTheDocument()
     expect(screen.queryByText('parent_1')).not.toBeInTheDocument()
   })
 

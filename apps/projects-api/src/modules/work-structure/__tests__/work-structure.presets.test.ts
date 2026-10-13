@@ -98,7 +98,7 @@ describe('software-development preset', () => {
     )
   })
 
-  it('places subtasks below and epics above standard items', () => {
+  it('places subtasks below and goals above standard items', () => {
     const preset = getWorkStructurePreset('software-development')
     const byKey = new Map(
       preset?.workItemTypes.map((type) => [type.key, type.hierarchyLevel])
@@ -107,7 +107,7 @@ describe('software-development preset', () => {
     expect(byKey.get('subtask')).toBe(0)
     expect(byKey.get('task')).toBe(1)
     expect(byKey.get('bug')).toBe(1)
-    expect(byKey.get('epic')).toBe(2)
+    expect(byKey.get('goal')).toBe(2)
   })
 })
 
@@ -132,12 +132,12 @@ describe('business-operations preset', () => {
     expect(byKey.get('done')).toBe('completed')
   })
 
-  it('tracks initiatives above tasks instead of software epics', () => {
+  it('tracks initiatives above tasks instead of software goals', () => {
     const preset = getWorkStructurePreset('business-operations')
 
     expect(preset?.workItemTypes.map((type) => type.key)).toEqual([
       'task',
-      'initiative',
+      'goal',
     ])
   })
 })

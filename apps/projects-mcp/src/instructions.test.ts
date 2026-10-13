@@ -31,7 +31,7 @@ describe('generated Projects guidance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Before substantive work, read the complete guide'
     )
-    expect(source).toContain('Never create Phases from plan headings')
+    expect(source).toContain('Never create Milestones from plan headings')
     expect(source).toContain('immutable Wiki revisions')
     expect(source).toContain('continuation, follow-up, or replacement lineage')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
@@ -66,7 +66,7 @@ describe('generated Projects guidance', () => {
       'Workers report own execution state directly'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'orchestrators govern shared Issues, Runs, Phases'
+      'orchestrators govern shared Issues, Runs, Milestones'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('876 mcp discover')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain('sync / ensure')

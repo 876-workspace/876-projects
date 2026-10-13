@@ -19,7 +19,7 @@ import {
   createAgentCaptureRouter,
 } from '../modules/agent-capture/index.js'
 import { createAiCatalogRouter } from '../modules/ai-catalog/index.js'
-import { createImplementationTaskRouter } from '../modules/implementation-tasks/index.js'
+import { createRunTaskRouter } from '../modules/run-tasks/index.js'
 import { createAutomationRouter } from '../modules/automation/automation.routes.js'
 import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
@@ -86,10 +86,7 @@ export function buildRoutes() {
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())
   router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
-  router.use(
-    '/v1/organizations/:organizationId',
-    createImplementationTaskRouter()
-  )
+  router.use('/v1/organizations/:organizationId', createRunTaskRouter())
   router.use('/v1/organizations/:organizationId', createCalendarRouter())
   router.use('/v1/organizations/:organizationId', createTimeRouter())
   router.use('/v1/organizations/:organizationId', createFinanceRouter())

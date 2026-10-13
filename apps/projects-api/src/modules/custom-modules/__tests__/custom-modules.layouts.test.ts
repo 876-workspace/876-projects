@@ -6,24 +6,25 @@ import {
   layoutEntitySchema,
 } from '../../layouts/layouts.schemas.js'
 
-const { layoutsRepo, tenants, customModules, customFields, workStructure } = vi.hoisted(() => ({
-  layoutsRepo: {
-    listLayouts: vi.fn(),
-    retrieveLayout: vi.fn(),
-    createLayout: vi.fn(),
-    updateLayout: vi.fn(),
-    softDeleteLayout: vi.fn(),
-    clearDefaultInScope: vi.fn(),
-  },
-  tenants: { resolveTenant: vi.fn() },
-  customModules: { listModuleFields: vi.fn() },
-  customFields: { listCustomFields: vi.fn() },
-  workStructure: {
-    retrieveWorkItemType: vi.fn(),
-    listCustomFields: vi.fn(),
-    milestoneDetails: { listCustomFields: vi.fn() },
-  },
-}))
+const { layoutsRepo, tenants, customModules, customFields, workStructure } =
+  vi.hoisted(() => ({
+    layoutsRepo: {
+      listLayouts: vi.fn(),
+      retrieveLayout: vi.fn(),
+      createLayout: vi.fn(),
+      updateLayout: vi.fn(),
+      softDeleteLayout: vi.fn(),
+      clearDefaultInScope: vi.fn(),
+    },
+    tenants: { resolveTenant: vi.fn() },
+    customModules: { listModuleFields: vi.fn() },
+    customFields: { listCustomFields: vi.fn() },
+    workStructure: {
+      retrieveWorkItemType: vi.fn(),
+      listCustomFields: vi.fn(),
+      milestoneDetails: { listCustomFields: vi.fn() },
+    },
+  }))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock('../../tenants/index.js', () => tenants)
@@ -45,10 +46,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   layoutsRepo.listLayouts.mockResolvedValue([])
-  layoutsRepo.createLayout.mockImplementation(async (data) => ({ ...data, id: 'lay_1' }))
+  layoutsRepo.createLayout.mockImplementation(async (data) => ({
+    ...data,
+    id: 'lay_1',
+  }))
   customFields.listCustomFields.mockResolvedValue({ data: [], error: null })
   workStructure.listCustomFields.mockResolvedValue({ data: [], error: null })
-  workStructure.milestoneDetails.listCustomFields.mockResolvedValue({ data: [], error: null })
+  workStructure.milestoneDetails.listCustomFields.mockResolvedValue({
+    data: [],
+    error: null,
+  })
   customModules.listModuleFields.mockResolvedValue({
     data: [{ key: 'severity', position: 0 }],
     error: null,
@@ -57,11 +64,13 @@ beforeEach(() => {
 
 describe('custom module layout entities', () => {
   it('accepts custom-module entity keys', () => {
-    expect(layoutEntitySchema.parse('custom-module:risk-log')).toBe('custom-module:risk-log')
+    expect(layoutEntitySchema.parse('custom-module:risk-log')).toBe(
+      'custom-module:risk-log'
+    )
   })
 
   it('keeps the built-in entities', () => {
-    for (const entity of ['project', 'phase', 'work-item']) {
+    for (const entity of ['project', 'milestone', 'work-item']) {
       expect(layoutEntitySchema.parse(entity)).toBe(entity)
     }
   })
@@ -91,12 +100,18 @@ describe('custom module layout validation', () => {
       sections: [
         {
           ...mainSection,
-          fields: [...mainSection.fields, { fieldKey: 'cf:severity', width: 1 as const, visible: true }],
+          fields: [
+            ...mainSection.fields,
+            { fieldKey: 'cf:severity', width: 1 as const, visible: true },
+          ],
         },
       ],
     })
     expect(result.error).toBeNull()
-    expect(customModules.listModuleFields).toHaveBeenCalledWith('org_1', 'risk-log')
+    expect(customModules.listModuleFields).toHaveBeenCalledWith(
+      'org_1',
+      'risk-log'
+    )
   })
 
   it('rejects cf keys missing from the module', async () => {
@@ -106,7 +121,10 @@ describe('custom module layout validation', () => {
       sections: [
         {
           ...mainSection,
-          fields: [...mainSection.fields, { fieldKey: 'cf:unknown', width: 1 as const, visible: true }],
+          fields: [
+            ...mainSection.fields,
+            { fieldKey: 'cf:unknown', width: 1 as const, visible: true },
+          ],
         },
       ],
     })

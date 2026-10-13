@@ -143,12 +143,12 @@ export const updateCustomFieldInputSchema = z
   .refine((input) => Object.keys(input).length > 0)
   .superRefine((data, ctx) => validateOptions(data, ctx))
 
-const phaseKeySchema = z
+const milestoneKeySchema = z
   .string()
   .trim()
   .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
-const phaseFieldTypeSchema = z.enum([
+const milestoneFieldTypeSchema = z.enum([
   'text',
   'textarea',
   'number',
@@ -161,12 +161,12 @@ const phaseFieldTypeSchema = z.enum([
   'url',
 ])
 
-const phaseOptionSchema = z.strictObject({
-  key: phaseKeySchema,
+const milestoneOptionSchema = z.strictObject({
+  key: milestoneKeySchema,
   label: z.string().trim().min(1).max(100),
 })
 
-function phaseValidateOptions(
+function milestoneValidateOptions(
   data: { fieldType?: string; options?: Array<{ key: string; label: string }> },
   ctx: z.RefinementCtx
 ) {
@@ -196,23 +196,23 @@ function phaseValidateOptions(
     })
 }
 
-export const phaseCustomFieldInputSchema = z
+export const milestoneCustomFieldInputSchema = z
   .strictObject({
-    key: phaseKeySchema,
+    key: milestoneKeySchema,
     label: z.string().trim().min(1).max(100),
-    fieldType: phaseFieldTypeSchema,
-    options: z.array(phaseOptionSchema).optional(),
+    fieldType: milestoneFieldTypeSchema,
+    options: z.array(milestoneOptionSchema).optional(),
     required: z.boolean().optional(),
     description: z.string().trim().max(500).nullable().optional(),
     position: z.number().int().min(0).optional(),
   })
-  .superRefine(phaseValidateOptions)
+  .superRefine(milestoneValidateOptions)
 
-export const updatePhaseCustomFieldInputSchema = z
+export const updateMilestoneCustomFieldInputSchema = z
   .strictObject({
     label: z.string().trim().min(1).max(100).optional(),
-    fieldType: phaseFieldTypeSchema.optional(),
-    options: z.array(phaseOptionSchema).optional(),
+    fieldType: milestoneFieldTypeSchema.optional(),
+    options: z.array(milestoneOptionSchema).optional(),
     required: z.boolean().optional(),
     description: z.string().trim().max(500).nullable().optional(),
     position: z.number().int().min(0).optional(),

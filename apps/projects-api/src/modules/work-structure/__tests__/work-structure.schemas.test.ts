@@ -18,7 +18,7 @@ import {
 
 describe('work-structure kebab-case keys', () => {
   it('accepts simple and multi-segment keys on work item types', () => {
-    for (const key of ['task', 'bug', 'sub-task', 'epic-2']) {
+    for (const key of ['task', 'bug', 'sub-task', 'goal-2']) {
       const parsed = createWorkItemTypeBodySchema.safeParse({
         key,
         name: 'Task',
@@ -63,7 +63,7 @@ describe('createWorkItemTypeBodySchema', () => {
     if (parsed.success) expect(parsed.data.hierarchyLevel).toBe(1)
   })
 
-  it('accepts hierarchy levels 0 through 2 for subtask, standard, and epic', () => {
+  it('accepts hierarchy levels 0 through 2 for subtask, standard, and goal', () => {
     for (const hierarchyLevel of [0, 1, 2]) {
       const parsed = createWorkItemTypeBodySchema.safeParse({
         key: 'task',

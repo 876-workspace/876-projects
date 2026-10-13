@@ -16,10 +16,10 @@ export async function validateExecutionAuthor(
   )
   if (execution.error) return execution.error
   if (runId && execution.data.runId !== runId)
-    return getError('projects/agent-execution-not-found')
+    return getError('projects/execution-not-found')
   const run = await delivery.retrieveRun(organizationId, execution.data.runId)
   if (run.error) return run.error
   return run.data.projectId === projectId
     ? null
-    : getError('projects/agent-execution-not-found')
+    : getError('projects/execution-not-found')
 }

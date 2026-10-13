@@ -39,7 +39,7 @@ export const templateCustomFieldTypeSchema = z.enum([
 
 export const templateBudgetScopeSchema = z.enum(['project', 'milestone'])
 
-export const templatePhaseSchema = z.strictObject({
+export const templateMilestoneSchema = z.strictObject({
   ref: refSchema,
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
@@ -53,7 +53,7 @@ export const templateTaskListSchema = z.strictObject({
   ref: refSchema,
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(2000).nullable().optional(),
-  phaseRef: refSchema.nullable().optional(),
+  milestoneRef: refSchema.nullable().optional(),
   startOffsetDays: offsetDaysSchema.optional(),
   durationDays: durationDaysSchema.nullable().optional(),
   position: z.number().int().optional(),
@@ -68,7 +68,7 @@ export const templateWorkItemSchema = z.strictObject({
   priority: templateIssuePrioritySchema.optional(),
   estimate: z.number().int().min(0).max(100).nullable().optional(),
   labels: z.array(z.string().trim().min(1).max(100)).optional(),
-  phaseRef: refSchema.nullable().optional(),
+  milestoneRef: refSchema.nullable().optional(),
   taskListRef: refSchema.nullable().optional(),
   parentRef: refSchema.nullable().optional(),
   startOffsetDays: offsetDaysSchema.optional(),
@@ -101,7 +101,7 @@ export const templateCustomFieldDefinitionSchema = z.strictObject({
 export const templateBudgetDefaultSchema = z
   .strictObject({
     scope: templateBudgetScopeSchema,
-    phaseRef: refSchema.nullable().optional(),
+    milestoneRef: refSchema.nullable().optional(),
     amountMinor: z.number().int().positive().nullable().optional(),
     hours: z.number().int().positive().nullable().optional(),
     thresholdPercent: z.number().int().min(1).max(100).optional(),
@@ -110,18 +110,17 @@ export const templateBudgetDefaultSchema = z
   })
   .refine(
     (data) =>
-      ((data.amountMinor ?? null) !== null) !==
-      ((data.hours ?? null) !== null),
-    { message: 'Exactly one of amountMinor or hours must be set' },
+      ((data.amountMinor ?? null) !== null) !== ((data.hours ?? null) !== null),
+    { message: 'Exactly one of amountMinor or hours must be set' }
   )
   .refine(
     (data) =>
-      (data.scope === 'milestone' && (data.phaseRef ?? null) !== null) ||
-      (data.scope !== 'milestone' && (data.phaseRef ?? null) == null),
+      (data.scope === 'milestone' && (data.milestoneRef ?? null) !== null) ||
+      (data.scope !== 'milestone' && (data.milestoneRef ?? null) == null),
     {
-      message: 'phaseRef is required exactly when scope is milestone',
-      path: ['phaseRef'],
-    },
+      message: 'milestoneRef is required exactly when scope is milestone',
+      path: ['milestoneRef'],
+    }
   )
 
 const templateBillingMethodSchema = z.enum([
@@ -129,7 +128,7 @@ const templateBillingMethodSchema = z.enum([
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'phase-based',
+  'milestone-based',
 ])
 
 export const templateProjectSettingsSchema = z
@@ -150,13 +149,13 @@ export const templateProjectSettingsSchema = z
     {
       message: 'fixedFeeAmount is required when billingMethod is fixed-fee',
       path: ['fixedFeeAmount'],
-    },
+    }
   )
 
 export const templateDefinitionSchema = z.strictObject({
   schemaVersion: z.literal(TEMPLATE_SCHEMA_VERSION),
   project: templateProjectSettingsSchema.optional(),
-  phases: z.array(templatePhaseSchema).max(500).optional(),
+  milestones: z.array(templateMilestoneSchema).max(500).optional(),
   taskLists: z.array(templateTaskListSchema).max(500).optional(),
   workItems: z.array(templateWorkItemSchema).max(2000).optional(),
   dependencies: z.array(templateDependencySchema).max(2000).optional(),
@@ -168,11 +167,13 @@ export const templateDefinitionSchema = z.strictObject({
 })
 
 export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>
-export type TemplatePhase = z.infer<typeof templatePhaseSchema>
+export type TemplateMilestone = z.infer<typeof templateMilestoneSchema>
 export type TemplateTaskList = z.infer<typeof templateTaskListSchema>
 export type TemplateWorkItem = z.infer<typeof templateWorkItemSchema>
 export type TemplateDependency = z.infer<typeof templateDependencySchema>
-export type TemplateProjectSettings = z.infer<typeof templateProjectSettingsSchema>
+export type TemplateProjectSettings = z.infer<
+  typeof templateProjectSettingsSchema
+>
 export type TemplateCustomFieldDefinition = z.infer<
   typeof templateCustomFieldDefinitionSchema
 >

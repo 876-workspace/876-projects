@@ -6,7 +6,7 @@ const { tx, prisma } = vi.hoisted(() => {
     project: { findFirst: vi.fn() },
     milestone: { findFirst: vi.fn() },
     issue: { findFirst: vi.fn() },
-    implementationRun: { findFirst: vi.fn() },
+    run: { findFirst: vi.fn() },
     capture: { findFirst: vi.fn(), updateMany: vi.fn() },
     softwareEntity: { findFirst: vi.fn() },
     wikiPage: {
@@ -57,25 +57,25 @@ const page = {
   projectId: 'prj_1',
   kind: 'plan',
   issueId: null,
-  implementationRunId: null,
+  runId: null,
 }
 beforeEach(() => {
   vi.clearAllMocks()
   tx.wikiPage.findFirst.mockResolvedValue(page)
   tx.issue.findFirst.mockResolvedValue({ id: 'iss_1' })
   tx.milestone.findFirst.mockResolvedValue({ id: 'ms_1' })
-  tx.implementationRun.findFirst.mockResolvedValue({ id: 'run_1' })
+  tx.run.findFirst.mockResolvedValue({ id: 'run_1' })
 })
 
 describe('Wiki Plan persistence invariants', () => {
-  it('stores one body/revision for a Phase and two Issues', async () => {
+  it('stores one body/revision for a Milestone and two Issues', async () => {
     const input = resolved(
       planCreateSchema.parse({
-        title: 'Outcome',
+        title: 'Milestone',
         body: 'One body',
         authorExecutionId: 'agex_1',
         associations: [
-          { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+          { targetType: 'milestone', targetId: 'ms_1', relation: 'plans' },
           { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
           { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
         ],
@@ -193,14 +193,14 @@ describe('Wiki Plan persistence invariants', () => {
   it('retains the canonical owning Issue and never rewrites a Run pin', async () => {
     tx.wikiPage.findFirst.mockResolvedValue({
       ...page,
-      kind: 'implementation-plan',
+      kind: 'issue-plan',
       issueId: 'iss_1',
     })
     expect(await associations.replaceAssociations(page, [], 1n)).toContain(
       'owning Issue'
     )
     expect(tx.wikiPageAssociation.deleteMany).not.toHaveBeenCalled()
-    expect(tx.implementationRun.findFirst).not.toHaveBeenCalled()
+    expect(tx.run.findFirst).not.toHaveBeenCalled()
   })
 
   it('merges historical Issue/Run links without duplicates', async () => {
@@ -210,9 +210,9 @@ describe('Wiki Plan persistence invariants', () => {
     expect(
       await associations.readAssociations({
         ...page,
-        kind: 'implementation-plan',
+        kind: 'plan',
         issueId: 'iss_1',
-        implementationRunId: 'run_1',
+        runId: 'run_1',
       })
     ).toEqual([
       { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
@@ -251,11 +251,11 @@ describe('Wiki Plan persistence invariants', () => {
     )
   })
 
-  it('filters Phase links in the scoped database query before pagination', async () => {
+  it('filters Milestone links in the scoped database query before pagination', async () => {
     await repository.listPlans(
       'ten_1',
       'prj_1',
-      plansQuerySchema.parse({ phaseId: 'ms_1', limit: 2 })
+      plansQuerySchema.parse({ milestoneId: 'ms_1', limit: 2 })
     )
     expect(tx.wikiPage.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -264,7 +264,7 @@ describe('Wiki Plan persistence invariants', () => {
             some: {
               tenantId: 'ten_1',
               projectId: 'prj_1',
-              targetType: 'phase',
+              targetType: 'milestone',
               targetId: 'ms_1',
             },
           },
@@ -334,7 +334,7 @@ describe('Wiki Plan persistence invariants', () => {
       relation: 'originated-from',
     })
     expect(tx.issue.findFirst).not.toHaveBeenCalled()
-    expect(tx.implementationRun.findFirst).not.toHaveBeenCalled()
+    expect(tx.run.findFirst).not.toHaveBeenCalled()
   })
 
   it('does not promote a Capture twice under concurrent claims', async () => {

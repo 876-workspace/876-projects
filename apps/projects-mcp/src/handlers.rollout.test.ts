@@ -18,8 +18,8 @@ import {
   handleIssueCreate,
   handleIssueUpdate,
   handleLabelCreate,
-  handlePhaseGet,
-  handlePhasesList,
+  handleMilestoneGet,
+  handleMilestonesList,
   handleProjectCreate,
   handleProjectUpdate,
   handleReportBudgetVariance,
@@ -47,7 +47,7 @@ const mockCycle = {
   number: 3,
   name: 'Sprint 3',
   description: null,
-  goal: 'Ship rollout',
+  focus: 'Ship rollout',
   startsAt: 1788400000,
   endsAt: 1789000000,
   completedAt: null,
@@ -208,7 +208,7 @@ const mockTemplate = {
   description: null,
   currentVersion: 2,
   sourceProjectId: null,
-  counts: { phases: 1, taskLists: 2, workItems: 3, dependencies: 0 },
+  counts: { milestones: 1, taskLists: 2, workItems: 3, dependencies: 0 },
   createdAt: 1788400000,
   updatedAt: 1788400000,
 }
@@ -275,11 +275,11 @@ const mockWikiPage = {
   body: '# Welcome',
   parentPageId: null,
   issueId: null,
-  implementationRunId: null,
+  runId: null,
   kind: null,
-  implementationPlanStatus: null,
-  implementationPlanSourceRef: null,
-  implementationPlanSummary: null,
+  planStatus: null,
+  planSourceRef: null,
+  planSummary: null,
   revisionCount: 2,
   createdAt: 1788400000,
   updatedAt: 1788400000,
@@ -294,7 +294,7 @@ describe('rollout read handlers', () => {
     vi.restoreAllMocks()
   })
 
-  it('phases_list uses the project filter when provided', async () => {
+  it('milestones_list uses the project filter when provided', async () => {
     const spy = vi.spyOn(client.milestones, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -305,7 +305,7 @@ describe('rollout read handlers', () => {
       },
       error: null,
     })
-    const result = await handlePhasesList(client, config, {
+    const result = await handleMilestonesList(client, config, {
       projectId: 'prj_console',
       status: 'open',
     })
@@ -316,7 +316,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Version 1')
   })
 
-  it('phases_list falls back to organization listing without a project', async () => {
+  it('milestones_list falls back to organization listing without a project', async () => {
     const spy = vi.spyOn(client.milestones, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
@@ -327,23 +327,27 @@ describe('rollout read handlers', () => {
       },
       error: null,
     })
-    const result = await handlePhasesList(client, config, {})
+    const result = await handleMilestonesList(client, config, {})
     expect(spy).toHaveBeenCalledWith('org_test_123', {})
-    expect(textOf(result)).toContain('1 phase')
+    expect(textOf(result)).toContain('1 milestone')
   })
 
-  it('phases_list rejects an unknown status', async () => {
+  it('milestones_list rejects an unknown status', async () => {
     const spy = vi.spyOn(client.milestones, 'listAll')
-    const result = await handlePhasesList(client, config, { status: 'bogus' })
+    const result = await handleMilestonesList(client, config, {
+      status: 'bogus',
+    })
     expect(spy).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
   })
 
-  it('phase_get retrieves one phase and surfaces API errors', async () => {
+  it('milestone_get retrieves one milestone and surfaces API errors', async () => {
     const spy = vi
       .spyOn(client.milestones, 'retrieve')
       .mockResolvedValue({ data: mockMilestone, error: null })
-    const result = await handlePhaseGet(client, config, { phase: 'ms_v1' })
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
     expect(spy).toHaveBeenCalledWith('org_test_123', 'ms_v1')
     expect(textOf(result)).toContain('Version 1')
 
@@ -351,8 +355,8 @@ describe('rollout read handlers', () => {
       data: null,
       error: { code: 'projects/milestone-not-found', message: 'Missing.' },
     })
-    const missing = await handlePhaseGet(client, config, {
-      phase: 'ms_missing',
+    const missing = await handleMilestoneGet(client, config, {
+      milestone: 'ms_missing',
     })
     expect(missing.isError).toBe(true)
     expect(textOf(missing)).toContain('projects/milestone-not-found')
@@ -643,8 +647,8 @@ describe('rollout read handlers', () => {
       projectId: 'prj_console',
       title: 'Plan',
       body: '# Plan',
-      implementationRunId: 'imprun_1',
-      kind: 'implementation-plan',
+      runId: 'imprun_1',
+      kind: 'issue-plan',
       authorExecutionId: 'agex_1',
     }
     const create = vi
@@ -795,7 +799,7 @@ describe('rollout read handlers', () => {
     const result = await handleWikiPagesList(client, readOnlyConfig, {
       projectId: 'prj_console',
       issueId: 'issue',
-      implementationRunId: 'run',
+      runId: 'run',
       startingAfter: 'page',
       limit: 10,
     })
@@ -805,7 +809,7 @@ describe('rollout read handlers', () => {
       'prj_console',
       {
         issueId: 'issue',
-        implementationRunId: 'run',
+        runId: 'run',
         startingAfter: 'page',
         limit: 10,
       }

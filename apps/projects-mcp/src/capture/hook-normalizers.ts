@@ -91,7 +91,7 @@ function normalizeTimestamp(payload: NativePayload) {
 function safeMetadata(payload: NativePayload): CaptureHookEvent['metadata'] {
   const metadata: CaptureHookEvent['metadata'] = {}
   const agentType = stringValue(payload, 'agent_type', 'subagent_type')
-  const status = stringValue(payload, 'status', 'outcome')
+  const status = stringValue(payload, 'status', 'result')
   const toolName = stringValue(payload, 'tool_name', 'toolName', 'name')
   const durationMs = numberValue(payload, 'duration_ms', 'durationMs')
   const success = booleanValue(payload, 'success', 'ok')

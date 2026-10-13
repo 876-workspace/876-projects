@@ -3,7 +3,10 @@ import { testCredential } from './test-credential'
 
 vi.mock('./request', () => ({ request: vi.fn() }))
 
-import { create876ProjectsPortalClient, portalDiscussionPostSchema } from './portal'
+import {
+  create876ProjectsPortalClient,
+  portalDiscussionPostSchema,
+} from './portal'
 import { request } from './request'
 import {
   portalActivityFeedSchema,
@@ -12,7 +15,7 @@ import {
   portalInvoiceArraySchema,
   portalIssueListSchema,
   portalMilestoneCommentSchema,
-  portalPhaseHoursArraySchema,
+  portalMilestoneHoursArraySchema,
   portalWikiPageSchema,
 } from './types'
 
@@ -72,13 +75,13 @@ describe('portal client', () => {
       portalActivityFeedSchema
     )
 
-    await client.getTimeByPhase('org_1', 'prj_1')
+    await client.getTimeByMilestone('org_1', 'prj_1')
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        path: '/portal/organizations/org_1/projects/prj_1/time-by-phase',
+        path: '/portal/organizations/org_1/projects/prj_1/time-by-milestone',
       }),
-      portalPhaseHoursArraySchema
+      portalMilestoneHoursArraySchema
     )
 
     await client.listInvoices('org_1', 'prj_1')
@@ -110,7 +113,7 @@ describe('portal client', () => {
 
   it('creates a milestone comment with method, path, user header and schema', async () => {
     await client.createMilestoneComment('org_1', 'prj_1', 'mls_1', {
-      body: 'Phase note',
+      body: 'Milestone note',
     })
 
     expect(requestMock).toHaveBeenCalledWith(
@@ -118,7 +121,7 @@ describe('portal client', () => {
       expect.objectContaining({
         method: 'POST',
         path: '/portal/organizations/org_1/projects/prj_1/milestones/mls_1/comments',
-        body: { body: 'Phase note' },
+        body: { body: 'Milestone note' },
         headers: { 'x-user-id': 'usr_client' },
       }),
       portalMilestoneCommentSchema

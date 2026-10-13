@@ -12,7 +12,7 @@ import { EditIssueForm } from './issue-form'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function EditIssueData({ issueRef }: { issueRef: string }) {
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const decodedIssueRef = decodeURIComponent(issueRef)
   const [
     issueResult,

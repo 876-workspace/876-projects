@@ -12,7 +12,7 @@ export type CycleRow = {
   number: number
   name: string
   description: string | null
-  goal: string | null
+  focus: string | null
   startsAt: Timestamp
   endsAt: Timestamp
   completedAt: Timestamp | null
@@ -44,7 +44,7 @@ export type SerializedCycle = {
   number: number
   name: string
   description: string | null
-  goal: string | null
+  focus: string | null
   startsAt: number
   endsAt: number
   completedAt: number | null
@@ -90,7 +90,7 @@ export function serializeCycle(
     number: row.number,
     name: row.name,
     description: row.description,
-    goal: row.goal,
+    focus: row.focus,
     startsAt,
     endsAt,
     completedAt: nullableFromDbUnixSeconds(row.completedAt),

@@ -16,7 +16,7 @@ import {
 export const planKindSchema = z.enum([
   'exploration',
   'project',
-  'phase-plan',
+  'milestone-plan',
   'implementation',
 ])
 export const planStatusSchema = z.enum([
@@ -28,7 +28,7 @@ export const planStatusSchema = z.enum([
 export const documentLinkSchema = z.strictObject({
   targetType: z.enum([
     'project',
-    'phase',
+    'milestone',
     'issue',
     'run',
     'software-entity',
@@ -112,13 +112,13 @@ export const planUpdateSchema = z
     { message: 'Provide a plan change.' }
   )
 export const plansQuerySchema = z.strictObject({
-  phaseId: z
+  milestoneId: z
     .string()
     .trim()
     .min(1)
     .optional()
     .describe(
-      'Optional existing Project Phase ID; filter linked plans before pagination.'
+      'Optional existing Milestone ID; filter linked plans before pagination.'
     ),
   status: planStatusSchema
     .optional()
@@ -240,7 +240,7 @@ export const planningCapabilities = {
   associationTargets: {
     readable: [
       'project',
-      'phase',
+      'milestone',
       'issue',
       'run',
       'capture',
@@ -248,7 +248,7 @@ export const planningCapabilities = {
     ],
     writable: [
       'project',
-      'phase',
+      'milestone',
       'issue',
       'run',
       'capture',
@@ -276,11 +276,11 @@ export const planWorkSchema = z.discriminatedUnion('action', [
       )
       .min(1)
       .max(20),
-    phaseId: z.string().trim().min(1).nullable().optional(),
+    milestoneId: z.string().trim().min(1).nullable().optional(),
     parentIssueId: z.string().trim().min(1).nullable().optional(),
   }),
   z.strictObject({
-    action: z.literal('create-phase'),
+    action: z.literal('create-milestone'),
     key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1).max(100),
     description: z.string().trim().nullable().optional(),
@@ -289,7 +289,7 @@ export const planWorkSchema = z.discriminatedUnion('action', [
     ownerUserId: z.string().trim().min(1).nullable().optional(),
   }),
   z.strictObject({
-    action: z.literal('implementation-plan'),
+    action: z.literal('plan'),
     issueId: z.string().trim().min(1),
   }),
 ])
@@ -303,11 +303,11 @@ export function planWebUrl(
   return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(pageId)}`
 }
 
-const REDUNDANT_PLAN_PREFIX = /^implementation plans?\s*[-–—:.|]\s+/i
-const REDUNDANT_PLAN_SUFFIX = /\s*[-–—:.|]\s*implementation plans?$/i
+const REDUNDANT_PLAN_PREFIX = /^plans?\s*[-–—:.|]\s+/i
+const REDUNDANT_PLAN_SUFFIX = /\s*[-–—:.|]\s*plans?$/i
 
 // Agent-facing plan writes carry subject-only titles: the UI already renders
-// kind badges and section headers, so an "Implementation Plan" affix is
+// kind badges and section headers, so an "Plan" affix is
 // definitionally redundant. Only the exact affix with a separator is stripped;
 // genuine subject words, bare kind names, and empty results are preserved.
 export function normalizePlanTitle(title: string): string {

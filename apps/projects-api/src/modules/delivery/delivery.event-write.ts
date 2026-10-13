@@ -99,7 +99,7 @@ export async function recordDeliveryEvent(
 export function resolveEventActor(input: {
   acceptedByUserId?: string | null
   acceptedByExecutionId?: string | null
-  agentExecutionId?: string | null
+  executionId?: string | null
 }): {
   actorType: 'user' | 'execution' | 'system'
   actorUserId: string | null
@@ -117,11 +117,11 @@ export function resolveEventActor(input: {
       actorUserId: null,
       actorExecutionId: input.acceptedByExecutionId,
     }
-  if (input.agentExecutionId)
+  if (input.executionId)
     return {
       actorType: 'execution',
       actorUserId: null,
-      actorExecutionId: input.agentExecutionId,
+      actorExecutionId: input.executionId,
     }
   return { actorType: 'system', actorUserId: null, actorExecutionId: null }
 }

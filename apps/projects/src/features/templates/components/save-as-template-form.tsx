@@ -76,8 +76,8 @@ export function SaveAsTemplateForm({
       <div className="flex flex-col gap-1 text-[12.5px]">
         <p className="text-fg font-medium">Template contents</p>
         <p className="text-fg-muted">
-          Phases, task lists, work items, dependencies, and budget defaults are
-          captured with dates as offsets in days. Members, time entries, and
+          Milestones, task lists, work items, dependencies, and budget defaults
+          are captured with dates as offsets in days. Members, time entries, and
           comments are never captured.
         </p>
       </div>

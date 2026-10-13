@@ -2,22 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import {
   activeExecutionSummarySchema,
-  agentExecutionReportSchema,
-  agentExecutionReportSummarySchema,
-  agentExecutionSchema,
+  executionReportSchema,
+  executionReportSummarySchema,
+  executionSchema,
   developmentLinkSchema,
   executionReportStatusSchema,
 } from './contracts'
 
 const report = {
-  object: 'projects.agent-execution-report',
+  object: 'projects.execution-report',
   id: 'agexrpt_example',
   tenantId: 'tenant_example',
   executionId: 'agex_example',
   sequence: 1,
   kind: 'implementation',
   status: 'final',
-  outcome: 'failed',
+  result: 'failed',
   title: 'Implementation could not be completed',
   summary: 'Verification found a blocking defect.',
   bodyMarkdown: '## Result\nVerification failed.',
@@ -55,8 +55,8 @@ describe('delivery provenance contracts', () => {
     ).toBeNull()
   })
   it('reads legacy executions without inventing historical acceptance actors', () => {
-    const execution = agentExecutionSchema.parse({
-      object: 'projects.agent-execution',
+    const execution = executionSchema.parse({
+      object: 'projects.execution',
       id: 'agex_legacy',
       tenantId: 'tenant_example',
       runId: 'run_example',
@@ -79,7 +79,7 @@ describe('delivery provenance contracts', () => {
       terminationReason: null,
       reportMarkdown: 'Historical report',
       reportSummary: null,
-      reportOutcome: null,
+      reportResult: null,
       accepted: true,
       createdAt: 1700000000,
       updatedAt: 1700000000,
@@ -103,7 +103,7 @@ describe('delivery provenance contracts', () => {
       id: 'devlink_legacy',
       tenantId: 'tenant_example',
       workItemId: 'issue_example',
-      implementationRunId: 'run_example',
+      runId: 'run_example',
       repositoryId: null,
       kind: 'branch',
       url: 'https://github.com/example/project/tree/feature/example',
@@ -114,35 +114,35 @@ describe('delivery provenance contracts', () => {
       createdAt: 1700000000,
       updatedAt: 1700000000,
     })
-    expect(link.agentExecutionId).toBeNull()
+    expect(link.executionId).toBeNull()
   })
 
   it('represents a final failed report independently of execution status', () => {
-    expect(agentExecutionReportSchema.parse(report)).toMatchObject({
+    expect(executionReportSchema.parse(report)).toMatchObject({
       status: 'final',
-      outcome: 'failed',
+      result: 'failed',
     })
     expect(executionReportStatusSchema.safeParse('completed').success).toBe(
       false
     )
   })
 
-  it('preserves unknown historical outcomes', () => {
+  it('preserves unknown historical milestones', () => {
     expect(
-      agentExecutionReportSchema.parse({ ...report, outcome: null }).outcome
+      executionReportSchema.parse({ ...report, result: null }).result
     ).toBeNull()
   })
 
   it('requires a positive integral sequence', () => {
     for (const sequence of [0, -1, 1.5]) {
       expect(
-        agentExecutionReportSchema.safeParse({ ...report, sequence }).success
+        executionReportSchema.safeParse({ ...report, sequence }).success
       ).toBe(false)
     }
   })
 
   it('excludes report bodies from report-library summaries', () => {
-    const summary = agentExecutionReportSummarySchema.parse({
+    const summary = executionReportSummarySchema.parse({
       ...report,
       modelKey: null,
       rawModelIdentifier: 'historical-model',

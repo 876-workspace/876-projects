@@ -50,14 +50,20 @@ const availableByEntity = {
     { fieldKey: 'title', label: 'Title' },
     { fieldKey: 'description', label: 'Description' },
   ],
-  phase: [{ fieldKey: 'title', label: 'Title' }],
+  milestone: [{ fieldKey: 'title', label: 'Title' }],
   'work-item': [{ fieldKey: 'title', label: 'Title' }],
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.createLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
-  mocks.updateLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
+  mocks.createLayout.mockResolvedValue({
+    data: { id: 'layout_1' },
+    error: null,
+  })
+  mocks.updateLayout.mockResolvedValue({
+    data: { id: 'layout_1' },
+    error: null,
+  })
 })
 
 describe('LayoutForm', () => {

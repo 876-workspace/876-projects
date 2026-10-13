@@ -498,7 +498,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         })
       )
       const first = data(
-        await wiki.writeImplementationPlan(
+        await wiki.writeIssuePlan(
           organizationId,
           projectId,
           issueId,
@@ -517,7 +517,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         where: { id: first.id },
       })
       const agent = data(
-        await wiki.writeImplementationPlan(
+        await wiki.writeIssuePlan(
           organizationId,
           projectId,
           issueId,
@@ -534,7 +534,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
       expect(agent.createdByExecutionId).toBe(execution.id)
       expect(agent.createdByUserId).toBeNull()
 
-      const stale = await wiki.writeImplementationPlan(
+      const stale = await wiki.writeIssuePlan(
         organizationId,
         projectId,
         issueId,

@@ -8,12 +8,12 @@ export function IssueRail({ scope }: { scope: ActiveDeliveryScope }) {
     issueActive: active,
     issueBlocked: blocked,
   } = scope.progress
-  if (scope.scope.kind !== 'phase' || !total) return null
+  if (scope.scope.kind !== 'milestone' || !total) return null
   return (
     <div className="space-y-2">
       <div
         role="progressbar"
-        aria-label="Phase issues"
+        aria-label="Milestone issues"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}

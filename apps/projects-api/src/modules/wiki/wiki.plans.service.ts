@@ -66,8 +66,8 @@ function summary(
     projectId: string
     title: string
     kind: string | null
-    implementationPlanStatus: string | null
-    implementationPlanSummary: string | null
+    planStatus: string | null
+    planSummary: string | null
     updatedAt: number | bigint
     revisionCount?: number
     _count?: { revisions: number }
@@ -80,16 +80,12 @@ function summary(
     id: page.id,
     projectId: page.projectId,
     title: page.title,
-    kind:
-      page.kind === 'implementation-plan' ? 'implementation' : metadata?.kind,
+    kind: page.kind === 'issue-plan' ? 'implementation' : metadata?.kind,
     status:
-      page.kind === 'implementation-plan'
-        ? (page.implementationPlanStatus ?? 'active')
+      page.kind === 'issue-plan'
+        ? (page.planStatus ?? 'active')
         : metadata?.status,
-    summary:
-      page.kind === 'implementation-plan'
-        ? page.implementationPlanSummary
-        : metadata?.summary,
+    summary: page.kind === 'issue-plan' ? page.planSummary : metadata?.summary,
     format: page.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
     updatedAt: Number(page.updatedAt),
     currentRevision: page.revisionCount ?? page._count?.revisions ?? 0,
@@ -157,7 +153,7 @@ export async function retrieve(
   const result = await wiki.retrievePage(organizationId, projectRef, pageRef)
   if (result.error) return result
   const page = result.data
-  if (!['plan', 'implementation-plan'].includes(page.kind ?? ''))
+  if (!['issue-plan', 'plan'].includes(page.kind ?? ''))
     return { data: null, error: getError('projects/wiki-page-not-found') }
   const [context, associations] = await Promise.all([
     repository.planContext(page.tenantId, page.projectId, page.id),
@@ -457,8 +453,7 @@ export async function update(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description:
-          'Use implementation_plan_upsert to revise a canonical Issue implementation plan.',
+        description: 'Use issue_plan_upsert to revise a canonical Issue Plan.',
       }),
     }
   const authorError = await collaboration.validateExecutionAuthor(
@@ -593,7 +588,7 @@ export async function createWork(
       }),
     }
   const plan = current.data
-  if (body.action === 'implementation-plan') {
+  if (body.action === 'plan') {
     const issue = await issues.retrieve(organizationId, body.issueId)
     if (issue.error) return issue
     if (issue.data.projectId !== plan.projectId)
@@ -634,8 +629,8 @@ export async function createWork(
       authorUserId
     )
   }
-  if (body.action === 'create-phase') {
-    const phase = await workStructure.milestoneDetails.createMilestone(
+  if (body.action === 'create-milestone') {
+    const milestone = await workStructure.milestoneDetails.createMilestone(
       organizationId,
       {
         projectId: plan.projectId,
@@ -648,33 +643,39 @@ export async function createWork(
         actorUserId: authorUserId,
       }
     )
-    if (phase.error) return phase
+    if (milestone.error) return milestone
     return linksUpdate(
       organizationId,
       projectRef,
       pageRef,
       [
         ...plan.associations,
-        { targetType: 'phase', targetId: phase.data.id, relation: 'plans' },
+        {
+          targetType: 'milestone',
+          targetId: milestone.data.id,
+          relation: 'plans',
+        },
       ],
       authorUserId
     )
   }
 
-  const linkedPhaseIds = plan.associations
-    .filter((link) => link.targetType === 'phase' && link.relation === 'plans')
+  const linkedMilestoneIds = plan.associations
+    .filter(
+      (link) => link.targetType === 'milestone' && link.relation === 'plans'
+    )
     .map((link) => link.targetId)
-  let milestoneId = body.phaseId
+  let milestoneId = body.milestoneId
   if (milestoneId === undefined) {
-    if (linkedPhaseIds.length > 1)
+    if (linkedMilestoneIds.length > 1)
       return {
         data: null,
         error: getError('projects/invalid-request', {
           description:
-            'Choose one linked Project Phase or explicitly select No Phase before creating Issues from this Plan.',
+            'Choose one linked Milestone or explicitly select No Milestone before creating Issues from this Plan.',
         }),
       }
-    milestoneId = linkedPhaseIds[0] ?? null
+    milestoneId = linkedMilestoneIds[0] ?? null
   }
   if (milestoneId) {
     const milestones = await workStructure.listMilestones(
@@ -682,12 +683,11 @@ export async function createWork(
       plan.projectId
     )
     if (milestones.error) return milestones
-    if (!milestones.data.some((phase) => phase.id === milestoneId))
+    if (!milestones.data.some((milestone) => milestone.id === milestoneId))
       return {
         data: null,
         error: getError('projects/invalid-request', {
-          description:
-            'The selected Project Phase must belong to this Project.',
+          description: 'The selected Milestone must belong to this Project.',
         }),
       }
   }

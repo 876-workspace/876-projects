@@ -11,7 +11,7 @@ import {
   milestoneEventListSchema,
   milestoneSummarySchema,
   milestonePlanningSchema,
-  phaseWorkspaceSchema,
+  milestoneWorkspaceSchema,
   milestoneSectionSchema,
   milestoneAcceptanceCriterionSchema,
   milestoneDependencySchema,
@@ -181,7 +181,7 @@ export function createMilestonesResource(runtime: Runtime) {
             path: `${root(organizationId)}/${encodeURIComponent(id)}/workspace${suffix}`,
             signal: query.signal,
           },
-          phaseWorkspaceSchema
+          milestoneWorkspaceSchema
         )
       },
     },

@@ -136,7 +136,7 @@ describe('plan artifact service', () => {
               },
               storage as never
             )
-      expect(result.error?.code).toBe('projects/agent-execution-not-found')
+      expect(result.error?.code).toBe('projects/execution-not-found')
       expect(mocks.repository.createArtifact).not.toHaveBeenCalled()
       expect(storage.completeUpload).not.toHaveBeenCalled()
       expect(mocks.repository.appendVersion).not.toHaveBeenCalled()

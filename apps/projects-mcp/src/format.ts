@@ -3,10 +3,10 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import type {
   AcceptanceCriterion,
   AcceptanceCriterionList,
-  AgentExecution,
-  AgentExecutionReport,
-  AgentExecutionReportSummary,
-  AgentExecutionReportSummaryList,
+  Execution,
+  ExecutionReport,
+  ExecutionReportSummary,
+  ExecutionReportSummaryList,
   BudgetVarianceReport,
   Comment,
   CustomModule,
@@ -14,14 +14,14 @@ import type {
   Cycle,
   HarnessSession,
   HealthReport,
-  ImplementationBrief,
-  ImplementationBriefList,
-  ImplementationDecision,
-  ImplementationDecisionList,
-  ImplementationRun,
-  ImplementationRunList,
-  ImplementationStep,
-  ImplementationStepList,
+  Brief,
+  BriefList,
+  Decision,
+  DecisionList,
+  Run,
+  RunList,
+  RunStep,
+  RunStepList,
   Issue,
   IssueEventList,
   IssueList,
@@ -37,7 +37,7 @@ import type {
   Tenant,
   TimeEntry,
   TimeReport,
-  VerificationCheck,
+  Verification,
   TimeSummary,
   WorkloadReport,
   WorkReport,
@@ -309,39 +309,30 @@ export function formatWorkflowStateList(list: WorkflowStateList): string {
   return [header, ...lines].join('\n')
 }
 
-export function formatMilestoneList(list: MilestoneList): string {
-  if (list.data.length === 0) return '0 milestones found.'
-  const count = list.data.length
-  const header = `${count} milestone${count === 1 ? '' : 's'}:`
-  const lines = list.data.map((milestone) => {
-    const targetDate = formatDate(milestone.targetDate)
-    return `${milestone.key.padEnd(20)} ${milestone.status.padEnd(10)} ${milestone.name}${targetDate ? `  target:${targetDate}` : ''}`
-  })
-  return [header, ...lines].join('\n')
-}
-
-export function formatPhase(phase: MilestoneDetail): string {
+export function formatMilestone(milestone: MilestoneDetail): string {
   const lines: string[] = [
-    `${phase.key}: ${phase.name}`,
-    `Status: ${phase.status}`,
+    `${milestone.key}: ${milestone.name}`,
+    `Status: ${milestone.status}`,
   ]
-  if (phase.description) {
-    lines.push(`\nDescription:\n${phase.description}`)
+  if (milestone.description) {
+    lines.push(`\nDescription:\n${milestone.description}`)
   }
-  const targetDate = formatDate(phase.targetDate)
+  const targetDate = formatDate(milestone.targetDate)
   if (targetDate) lines.push(`Target Date: ${targetDate}`)
-  const startDate = formatDate(phase.startDate)
+  const startDate = formatDate(milestone.startDate)
   if (startDate) lines.push(`Start Date: ${startDate}`)
-  if (phase.ownerUserId) lines.push(`Owner: @${phase.ownerUserId}`)
+  if (milestone.ownerUserId) lines.push(`Owner: @${milestone.ownerUserId}`)
   return lines.join('\n')
 }
 
-export function formatPhaseList(phases: readonly MilestoneDetail[]): string {
-  if (phases.length === 0) return '0 phases found.'
-  const header = `${phases.length} phase${phases.length === 1 ? '' : 's'}:`
-  const lines = phases.map((phase) => {
-    const targetDate = formatDate(phase.targetDate)
-    return `${phase.key.padEnd(20)} ${phase.status.padEnd(10)} ${phase.name}${targetDate ? `  target:${targetDate}` : ''}`
+export function formatMilestoneList(
+  milestones: readonly MilestoneDetail[]
+): string {
+  if (milestones.length === 0) return '0 milestones found.'
+  const header = `${milestones.length} milestone${milestones.length === 1 ? '' : 's'}:`
+  const lines = milestones.map((milestone) => {
+    const targetDate = formatDate(milestone.targetDate)
+    return `${milestone.key.padEnd(20)} ${milestone.status.padEnd(10)} ${milestone.name}${targetDate ? `  target:${targetDate}` : ''}`
   })
   return [header, ...lines].join('\n')
 }
@@ -355,7 +346,7 @@ export function formatCycle(cycle: Cycle): string {
   if (startsAt) lines.push(`Starts: ${startsAt}`)
   const endsAt = formatDate(cycle.endsAt)
   if (endsAt) lines.push(`Ends: ${endsAt}`)
-  if (cycle.goal) lines.push(`\nGoal:\n${cycle.goal}`)
+  if (cycle.focus) lines.push(`\nFocus:\n${cycle.focus}`)
   if (cycle.description) lines.push(`\nDescription:\n${cycle.description}`)
   lines.push(
     `Progress: ${cycle.progress.completed}/${cycle.progress.total} items (${cycle.progress.completedEstimatePoints}/${cycle.progress.estimatePoints} pts)`
@@ -518,7 +509,7 @@ export function formatProjectTemplate(template: ProjectTemplate): string {
   if (template.description)
     lines.push(`\nDescription:\n${template.description}`)
   lines.push(
-    `Counts: ${template.counts.phases} phases, ${template.counts.taskLists} task lists, ${template.counts.workItems} work items`
+    `Counts: ${template.counts.milestones} milestones, ${template.counts.taskLists} task lists, ${template.counts.workItems} work items`
   )
   return lines.join('\n')
 }
@@ -638,7 +629,7 @@ export function formatHarnessSession(session: HarnessSession): string {
   return `${session.id} [${session.status}] ${harness}@${model}`
 }
 
-export function formatImplementationRun(run: ImplementationRun): string {
+export function formatRun(run: Run): string {
   const pattern = run.executionPattern ? `, ${run.executionPattern}` : ''
   const session = run.harnessSessionId
     ? `, session ${run.harnessSessionId}`
@@ -646,74 +637,64 @@ export function formatImplementationRun(run: ImplementationRun): string {
   return `#${run.number} ${run.title} [${run.status}] (${run.strategy}${pattern}${session}) (ID: ${run.id})`
 }
 
-export function formatImplementationRunList(
-  list: ImplementationRunList
-): string {
-  if (list.data.length === 0) return '0 implementation runs found.'
-  return list.data.map(formatImplementationRun).join('\n')
+export function formatRunList(list: RunList): string {
+  if (list.data.length === 0) return '0 Runs found.'
+  return list.data.map(formatRun).join('\n')
 }
 
-export function formatImplementationStep(step: ImplementationStep): string {
+export function formatRunStep(step: RunStep): string {
   return `[${step.status}] ${step.key} — ${step.title} (ID: ${step.id})`
 }
 
-export function formatImplementationStepList(
-  list: ImplementationStepList
-): string {
-  if (list.data.length === 0) return '0 implementation steps found.'
-  return list.data.map(formatImplementationStep).join('\n')
+export function formatRunStepList(list: RunStepList): string {
+  if (list.data.length === 0) return '0 Steps found.'
+  return list.data.map(formatRunStep).join('\n')
 }
 
-export function formatImplementationBrief(brief: ImplementationBrief): string {
+export function formatBrief(brief: Brief): string {
   return `[${brief.status}] ${brief.key} — ${brief.title} (ID: ${brief.id})`
 }
 
-export function formatImplementationBriefList(
-  list: ImplementationBriefList
-): string {
-  if (list.data.length === 0) return '0 implementation briefs found.'
-  return list.data.map(formatImplementationBrief).join('\n')
+export function formatBriefList(list: BriefList): string {
+  if (list.data.length === 0) return '0 Briefs found.'
+  return list.data.map(formatBrief).join('\n')
 }
 
-export function formatImplementationDecision(
-  decision: ImplementationDecision
-): string {
+export function formatDecision(decision: Decision): string {
   return `[${decision.status}] ${decision.title} (ID: ${decision.id})`
 }
 
-export function formatImplementationDecisionList(
-  list: ImplementationDecisionList
-): string {
+export function formatDecisionList(list: DecisionList): string {
   if (list.data.length === 0) return '0 implementation decisions found.'
-  return list.data.map(formatImplementationDecision).join('\n')
+  return list.data.map(formatDecision).join('\n')
 }
 
-export function formatAgentExecution(execution: AgentExecution): string {
+export function formatExecution(execution: Execution): string {
   const role = execution.role
   const status = execution.status
   const model =
     execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
   const route = execution.routeKey ?? execution.rawProfile
   const via = route ? ` via ${route}` : ''
-  const outcome = execution.reportOutcome ? ` (${execution.reportOutcome})` : ''
-  return `${role} [${status}] ${model}${via}${outcome} (ID: ${execution.id})`
+  const milestone = execution.reportResult ? ` (${execution.reportResult})` : ''
+  return `${role} [${status}] ${model}${via}${milestone} (ID: ${execution.id})`
 }
 
-export function formatAgentExecutionReport(
-  report: AgentExecutionReport | AgentExecutionReportSummary
+export function formatExecutionReport(
+  report: ExecutionReport | ExecutionReportSummary
 ): string {
-  const outcome = report.outcome ? ` (${report.outcome})` : ''
-  return `[${report.status}] ${report.kind} ${report.title}${outcome} (ID: ${report.id}, seq ${report.sequence})`
+  const milestone = report.result ? ` (${report.result})` : ''
+  return `[${report.status}] ${report.kind} ${report.title}${milestone} (ID: ${report.id}, seq ${report.sequence})`
 }
 
-export function formatAgentExecutionReportList(
-  list: AgentExecutionReportSummaryList
+export function formatExecutionReportList(
+  list: ExecutionReportSummaryList
 ): string {
   if (list.data.length === 0) return '0 execution reports found.'
-  return list.data.map(formatAgentExecutionReport).join('\n')
+  return list.data.map(formatExecutionReport).join('\n')
 }
 
-export function formatVerificationCheck(check: VerificationCheck): string {
+export function formatVerification(check: Verification): string {
   return `[${check.status}] ${check.kind}/${check.level} ${check.name} (ID: ${check.id})`
 }
 

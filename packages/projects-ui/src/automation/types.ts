@@ -21,7 +21,7 @@ type AutomationTrigger =
   | 'work-item.created'
   | 'work-item.updated'
   | 'work-item.state-changed'
-  | 'phase.completed'
+  | 'milestone.completed'
   | 'due-date.approaching'
   | 'time-entry.submitted'
   | 'budget.threshold-reached'

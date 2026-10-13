@@ -385,7 +385,7 @@ describe('Wiki execution revision authorship', () => {
     const result = await service.createPage('org_1', project.id, {
       title: 'Plan',
       body: 'Plan content',
-      implementationRunId: 'run',
+      runId: 'run',
       authorExecutionId: 'execution',
     })
     expect(result.error).toBeNull()
@@ -408,17 +408,17 @@ describe('Wiki execution revision authorship', () => {
     const result = await service.createPage('org_1', project.id, {
       title: 'Plan',
       body: 'Plan content',
-      implementationRunId: 'run',
+      runId: 'run',
       authorExecutionId: 'execution',
     })
-    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(result.error?.code).toBe('projects/execution-not-found')
     expect(repository.createPage).not.toHaveBeenCalled()
   })
   it('rejects an execution unavailable in this tenant', async () => {
     deliveryMod.retrieveExecution.mockResolvedValue({
       data: null,
       error: {
-        code: 'projects/agent-execution-not-found',
+        code: 'projects/execution-not-found',
         message: 'Not found',
         httpStatus: 404,
       },
@@ -428,7 +428,7 @@ describe('Wiki execution revision authorship', () => {
       body: 'Plan content',
       authorExecutionId: 'execution',
     })
-    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(result.error?.code).toBe('projects/execution-not-found')
     expect(repository.createPage).not.toHaveBeenCalled()
   })
   it('rejects an execution from another project on an unbound document', async () => {
@@ -441,7 +441,7 @@ describe('Wiki execution revision authorship', () => {
       body: 'Plan content',
       authorExecutionId: 'execution',
     })
-    expect(result.error?.code).toBe('projects/agent-execution-not-found')
+    expect(result.error?.code).toBe('projects/execution-not-found')
     expect(repository.createPage).not.toHaveBeenCalled()
   })
 })
@@ -464,11 +464,11 @@ describe('Wiki work linkage', () => {
       title: 'Architecture',
       body: 'Design',
       issueId: 'issue',
-      implementationRunId: 'run',
+      runId: 'run',
     })
     expect(result.error).toBeNull()
     expect(repository.createPage).toHaveBeenCalledWith(
-      expect.objectContaining({ issueId: 'issue', implementationRunId: 'run' })
+      expect.objectContaining({ issueId: 'issue', runId: 'run' })
     )
   })
   it('rejects foreign Project Issues before persistence', async () => {
@@ -493,14 +493,14 @@ describe('Wiki work linkage', () => {
       title: 'Architecture',
       body: 'Design',
       issueId: 'issue',
-      implementationRunId: 'run',
+      runId: 'run',
     })
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(repository.createPage).not.toHaveBeenCalled()
   })
   it('validates a changed Issue against the existing Run before moving a document', async () => {
     repository.retrievePageById.mockResolvedValue(
-      pageRow({ issueId: 'original', implementationRunId: 'run' })
+      pageRow({ issueId: 'original', runId: 'run' })
     )
     deliveryMod.retrieveRun.mockResolvedValue({
       data: { issueId: 'original', projectId: project.id },

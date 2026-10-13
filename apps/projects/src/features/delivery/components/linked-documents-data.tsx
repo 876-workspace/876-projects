@@ -19,7 +19,7 @@ export async function LinkedDocumentsData({
   const [result, members, executions] = await Promise.all([
     projects.wiki.summaries(orgId, projectId, {
       issueId,
-      implementationRunId: runId,
+      runId: runId,
       limit: 25,
     }),
     loadMemberLabels(orgId),

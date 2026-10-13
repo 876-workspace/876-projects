@@ -69,7 +69,7 @@ export function ProjectsTemplateSummary({
       </dl>
 
       <dl className="mt-4 grid gap-4 sm:grid-cols-4">
-        <Count label="Phases" value={template.counts.phases} />
+        <Count label="Milestones" value={template.counts.milestones} />
         <Count label="Task lists" value={template.counts.taskLists} />
         <Count label="Work items" value={template.counts.workItems} />
         <Count label="Dependencies" value={template.counts.dependencies} />

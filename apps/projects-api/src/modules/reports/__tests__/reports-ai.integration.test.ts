@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import {
   retrieveAiOverview,
-  retrieveAiOutcomes,
+  retrieveAiResults,
   retrieveAiUsage,
   retrieveAiRetries,
   retrieveAiOrchestration,
@@ -48,7 +48,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 1n,
           },
         })
-        await prisma.implementationRun.create({
+        await prisma.run.create({
           data: {
             id: `${tenant}_run`,
             tenantId: tenant,
@@ -62,7 +62,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 50n,
           },
         })
-        await prisma.implementationBrief.create({
+        await prisma.brief.create({
           data: {
             id: `${tenant}_brief`,
             tenantId: tenant,
@@ -83,7 +83,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           ['failed', 160, 'reviewer', 'failed', false],
           ['boundary', 200, 'implementer', 'completed', false],
         ] as const) {
-          await prisma.agentExecution.create({
+          await prisma.execution.create({
             data: {
               id: `${tenant}_${id}`,
               tenantId: tenant,
@@ -103,7 +103,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             },
           })
         }
-        await prisma.agentExecutionReport.create({
+        await prisma.executionReport.create({
           data: {
             id: `${tenant}_report`,
             tenantId: tenant,
@@ -111,7 +111,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             sequence: 1,
             kind: 'implementation',
             status: 'final',
-            outcome: 'completed',
+            result: 'completed',
             title: 'Report',
             bodyMarkdown: 'Evidence',
             submittedAt: 150n,
@@ -120,7 +120,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 150n,
           },
         })
-        await prisma.verificationCheck.create({
+        await prisma.verification.create({
           data: {
             id: `${tenant}_check`,
             tenantId: tenant,
@@ -204,14 +204,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         )
       ).toEqual([])
     })
-    it('keeps execution status, report outcome and acceptance independent', async () => {
-      await prisma.agentExecution.update({
+    it('keeps execution status, report result and acceptance independent', async () => {
+      await prisma.execution.update({
         where: { id: `${tenantId}_worker` },
         data: { accepted: true },
       })
       const extra = `${tenantId}_failure_report`
       try {
-        await prisma.agentExecutionReport.create({
+        await prisma.executionReport.create({
           data: {
             id: extra,
             tenantId,
@@ -219,7 +219,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             sequence: 1,
             kind: 'review',
             status: 'final',
-            outcome: 'failed',
+            result: 'failed',
             title: 'Failure',
             bodyMarkdown: 'Failed',
             submittedAt: 170n,
@@ -228,36 +228,36 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 170n,
           },
         })
-        const result = await retrieveAiOutcomes(tenantId, query)
+        const result = await retrieveAiResults(tenantId, query)
         expect(result.executions.reduce((sum, row) => sum + row.count, 0)).toBe(
           3
         )
         expect(
           result.executions.find((row) => row.status === 'failed')
-        ).toMatchObject({ outcome: null, accepted: false, count: 1 })
+        ).toMatchObject({ result: null, accepted: false, count: 1 })
         expect(
-          result.reports.find((row) => row.outcome === 'failed')
+          result.reports.find((row) => row.result === 'failed')
         ).toMatchObject({ status: null, accepted: false, count: 1 })
         expect(
-          result.reports.find((row) => row.outcome === 'completed')
+          result.reports.find((row) => row.result === 'completed')
         ).toMatchObject({ status: null, accepted: true, count: 1 })
       } finally {
-        await prisma.agentExecutionReport.deleteMany({
+        await prisma.executionReport.deleteMany({
           where: { id: extra, tenantId },
         })
-        await prisma.agentExecution.update({
+        await prisma.execution.update({
           where: { id: `${tenantId}_worker` },
           data: { accepted: false },
         })
       }
     })
-    it('preserves exceptional terminal states and unknown report outcomes', async () => {
+    it('preserves exceptional terminal states and unknown report milestones', async () => {
       const states = ['canceled', 'killed', 'quota-exhausted']
       const ids = states.map((status) => `${tenantId}_${status}`)
       const reportId = `${tenantId}_unknown_report`
       try {
         for (const status of states)
-          await prisma.agentExecution.create({
+          await prisma.execution.create({
             data: {
               id: `${tenantId}_${status}`,
               tenantId,
@@ -268,7 +268,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
               updatedAt: 120n,
             },
           })
-        await prisma.agentExecutionReport.create({
+        await prisma.executionReport.create({
           data: {
             id: reportId,
             tenantId,
@@ -276,7 +276,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             sequence: 1,
             kind: 'review',
             status: 'partial',
-            outcome: null,
+            result: null,
             title: 'Unknown',
             bodyMarkdown: 'Unknown',
             submittedAt: 150n,
@@ -284,24 +284,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             updatedAt: 150n,
           },
         })
-        const result = await retrieveAiOutcomes(tenantId, query)
+        const result = await retrieveAiResults(tenantId, query)
         expect(
           result.executions
             .filter((row) => states.includes(row.status ?? ''))
             .map((row) => row.status)
             .sort()
         ).toEqual(states.sort())
-        expect(
-          result.reports.find((row) => row.outcome === null)
-        ).toMatchObject({ status: null, count: 1 })
+        expect(result.reports.find((row) => row.result === null)).toMatchObject(
+          { status: null, count: 1 }
+        )
         expect(
           result.executions.find((row) => row.status === 'killed')
         ).toMatchObject({ modelKey: null, harnessKey: null, routeKey: null })
       } finally {
-        await prisma.agentExecutionReport.deleteMany({
+        await prisma.executionReport.deleteMany({
           where: { id: reportId, tenantId },
         })
-        await prisma.agentExecution.deleteMany({
+        await prisma.execution.deleteMany({
           where: { id: { in: ids }, tenantId },
         })
       }

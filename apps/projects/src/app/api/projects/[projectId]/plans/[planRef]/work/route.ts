@@ -24,7 +24,7 @@ export async function POST(
           module: 'issues',
           permission: 'issues.create',
         })
-      : parsed.data.action === 'create-phase'
+      : parsed.data.action === 'create-milestone'
         ? await requireApiAccess({
             module: 'projects',
             permission: 'projects.create',

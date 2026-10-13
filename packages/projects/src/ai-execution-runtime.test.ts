@@ -6,7 +6,7 @@ import {
   runtimeSelectionInputSchema,
   effectiveRuntimeSelection,
   canonicalRuntimeIntent,
-  agentExecutionUsageInputSchema,
+  executionUsageInputSchema,
   runtimeSelectionsFromSnapshot,
 } from './ai-execution-runtime'
 
@@ -76,13 +76,13 @@ describe('buildExecutionConfiguration', () => {
 
   it('preserves omitted usage fields and rejects cumulative metric clears', () => {
     expect(
-      agentExecutionUsageInputSchema.parse({
+      executionUsageInputSchema.parse({
         outputTokens: 350,
         reportedCurrency: 'usd',
       })
     ).toEqual({ outputTokens: 350, reportedCurrency: 'USD' })
     expect(
-      agentExecutionUsageInputSchema.safeParse({ inputTokens: null }).success
+      executionUsageInputSchema.safeParse({ inputTokens: null }).success
     ).toBe(false)
   })
 

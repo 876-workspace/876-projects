@@ -15,7 +15,7 @@ export const RECURRENCE_FREQUENCIES = [
 ] as const
 export const CALENDAR_ENTRY_KINDS = [
   'project',
-  'phase',
+  'milestone',
   'work-item',
   'event',
   'meeting',
@@ -133,11 +133,9 @@ function hasTiming(value: {
   offsetMinutesBeforeDue?: number | null
 }): boolean {
   return (
-    value.remindAt !== undefined &&
-    value.remindAt !== null
-  ) || (
-    value.offsetMinutesBeforeDue !== undefined &&
-    value.offsetMinutesBeforeDue !== null
+    (value.remindAt !== undefined && value.remindAt !== null) ||
+    (value.offsetMinutesBeforeDue !== undefined &&
+      value.offsetMinutesBeforeDue !== null)
   )
 }
 
@@ -147,7 +145,13 @@ export const createReminderBodySchema = z
     milestoneId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
-    offsetMinutesBeforeDue: z.number().int().min(0).max(525600).nullable().optional(),
+    offsetMinutesBeforeDue: z
+      .number()
+      .int()
+      .min(0)
+      .max(525600)
+      .nullable()
+      .optional(),
     recurrence: recurrenceInputSchema.nullable().optional(),
     channel: z.literal('in-app').optional(),
     createdBy: z.string().trim().min(1),
@@ -168,7 +172,13 @@ export const updateReminderBodySchema = z
     milestoneId: z.string().trim().min(1).nullable().optional(),
     eventId: z.string().trim().min(1).nullable().optional(),
     remindAt: z.number().int().nonnegative().nullable().optional(),
-    offsetMinutesBeforeDue: z.number().int().min(0).max(525600).nullable().optional(),
+    offsetMinutesBeforeDue: z
+      .number()
+      .int()
+      .min(0)
+      .max(525600)
+      .nullable()
+      .optional(),
     recurrence: nullableRecurrenceInputSchema.nullable().optional(),
     active: z.boolean().optional(),
   })
@@ -267,5 +277,3 @@ export const myWorkQuerySchema = z.strictObject({
 })
 
 export type MyWorkQuery = z.infer<typeof myWorkQuerySchema>
-
-

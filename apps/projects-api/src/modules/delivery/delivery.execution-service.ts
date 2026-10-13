@@ -6,14 +6,14 @@ import {
   isDeliveryRouteForHarness,
 } from '@876/projects/delivery-catalog'
 import { MAX_DELEGATION_DEPTH } from '@876/projects/agent-authority'
-import type { AcceptAgentExecutionInput } from '@876/projects/contracts'
+import type { AcceptExecutionInput } from '@876/projects/contracts'
 import {
   effectiveRuntimeSelection,
   hasRuntimeAttributionChange,
   canonicalRuntimeIntent,
   runtimeSelectionsFromSnapshot,
   type RuntimeSelectionInput,
-  type AgentExecutionUsageInput,
+  type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import { getError } from '../../http/errors.js'
@@ -46,11 +46,11 @@ import {
   executionLifecycleTimestamps,
 } from './delivery.lifecycle.js'
 import {
-  serializeAgentExecution,
-  type AgentExecutionRow,
-  serializeVerificationCheck,
-  type SerializedAgentExecution,
-  type SerializedVerificationCheck,
+  serializeExecution,
+  type ExecutionRow,
+  serializeVerification,
+  type SerializedExecution,
+  type SerializedVerification,
 } from './delivery.serializers.js'
 import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reconciliation-service.js'
 import {
@@ -70,13 +70,13 @@ const log = getLogger('delivery-executions')
 async function applyUsage(
   tenantId: string,
   executionId: string,
-  usage: AgentExecutionUsageInput | null | undefined
+  usage: ExecutionUsageInput | null | undefined
 ) {
   if (!usage) return
   const timestamp = now()
   await repository.upsertExecutionUsage({
     ...usage,
-    id: generateId('agentExecutionUsage'),
+    id: generateId('executionUsage'),
     tenantId,
     executionId,
     createdAt: timestamp,
@@ -84,7 +84,7 @@ async function applyUsage(
   })
 }
 
-function previousRuntime(execution: AgentExecutionRow): RuntimeSelectionInput {
+function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
   const snapshot = execution.runtimeConfiguration
     ? executionConfigurationSchema.parse(execution.runtimeConfiguration)
     : null
@@ -155,8 +155,7 @@ export async function resolveDelegationDepth(
       return { error: getError('projects/execution-parent-cycle') }
     visited.add(ancestorId)
     const ancestor = await repository.retrieveExecution(tenantId, ancestorId)
-    if (!ancestor)
-      return { error: getError('projects/agent-execution-not-found') }
+    if (!ancestor) return { error: getError('projects/execution-not-found') }
     if (ancestor.runId !== runId)
       return { error: getError('projects/execution-parent-run-mismatch') }
     if (walked === 0) parentDepth = ancestor.delegationDepth ?? null
@@ -174,7 +173,7 @@ async function resolveScopedStep(
   if (stepId === null || stepId === undefined) return null
   const step = await repository.retrieveStep(tenantId, stepId)
   if (!step || step.runId !== runId)
-    return getError('projects/implementation-step-not-found')
+    return getError('projects/run-step-not-found')
   return null
 }
 
@@ -200,13 +199,13 @@ async function resolveScopedBrief(
   if (briefId === null || briefId === undefined) return null
   const brief = await repository.retrieveBrief(tenantId, briefId)
   if (!brief || brief.runId !== runId)
-    return getError('projects/implementation-brief-not-found')
+    return getError('projects/brief-not-found')
   return null
 }
 
 async function decorateExecutionAttribution(
   organizationId: string,
-  executions: SerializedAgentExecution[]
+  executions: SerializedExecution[]
 ): Promise<void> {
   if (executions.length === 0) return
   // Catalogue gaps must not block execution reads; unattributed fields keep
@@ -240,7 +239,7 @@ async function decorateExecutionAttribution(
 export async function listExecutions(
   organizationId: string,
   runId: string
-): Promise<ServiceResult<SerializedAgentExecution[]>> {
+): Promise<ServiceResult<SerializedExecution[]>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -248,7 +247,7 @@ export async function listExecutions(
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
   const rows = await repository.listExecutionsByRun(tenantId, run.data.id)
-  const executions = rows.map(serializeAgentExecution)
+  const executions = rows.map(serializeExecution)
   await decorateExecutionAttribution(organizationId, executions)
   return { data: executions, error: null }
 }
@@ -257,7 +256,7 @@ export async function createExecution(
   organizationId: string,
   runId: string,
   body: CreateExecutionBody
-): Promise<ServiceResult<SerializedAgentExecution>> {
+): Promise<ServiceResult<SerializedExecution>> {
   const selection = effectiveRuntimeSelection(body)
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -275,7 +274,7 @@ export async function createExecution(
     body.briefId
   )
   if (briefError !== null) return { data: null, error: briefError }
-  const executionId = generateId('agentExecution')
+  const executionId = generateId('execution')
   const ancestry = await resolveDelegationDepth(
     tenantId,
     run.data.id,
@@ -320,7 +319,7 @@ export async function createExecution(
         }
       await reconcileExecutionArtifacts(tenantId, existing)
       await applyUsage(tenantId, existing.id, body.usage)
-      return { data: serializeAgentExecution(existing), error: null }
+      return { data: serializeExecution(existing), error: null }
     }
   }
   const timestamp = now()
@@ -398,7 +397,7 @@ export async function createExecution(
       }
     await reconcileExecutionArtifacts(tenantId, raced)
     await applyUsage(tenantId, raced.id, body.usage)
-    return { data: serializeAgentExecution(raced), error: null }
+    return { data: serializeExecution(raced), error: null }
   }
   if (!row) return { data: null, error: getError('projects/run-immutable') }
   await applyUsage(tenantId, row.id, body.usage)
@@ -414,15 +413,15 @@ export async function createExecution(
       briefId: row.briefId,
       executionId: row.id,
       eventType: 'execution.delegated',
-      ...resolveEventActor({ agentExecutionId: parentExecutionId }),
+      ...resolveEventActor({ executionId: parentExecutionId }),
       metadata: { parentExecutionId, delegationDepth },
     })
   }
-  return { data: serializeAgentExecution(row), error: null }
+  return { data: serializeExecution(row), error: null }
 }
 
 function sameExecutionIntent(
-  execution: AgentExecutionRow,
+  execution: ExecutionRow,
   runId: string,
   body: CreateExecutionBody
 ) {
@@ -446,7 +445,7 @@ function sameExecutionIntent(
 export async function retrieveExecution(
   organizationId: string,
   executionId: string
-): Promise<ServiceResult<SerializedAgentExecution>> {
+): Promise<ServiceResult<SerializedExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -455,9 +454,9 @@ export async function retrieveExecution(
   if (!row)
     return {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
-  const execution = serializeAgentExecution(row)
+  const execution = serializeExecution(row)
   await decorateExecutionAttribution(organizationId, [execution])
   return { data: execution, error: null }
 }
@@ -466,7 +465,7 @@ export async function updateExecution(
   organizationId: string,
   executionId: string,
   body: UpdateExecutionBody
-): Promise<ServiceResult<SerializedAgentExecution>> {
+): Promise<ServiceResult<SerializedExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -475,7 +474,7 @@ export async function updateExecution(
   if (!existing)
     return {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
@@ -547,7 +546,7 @@ export async function updateExecution(
       briefContentHash = createHash('sha256')
         .update(
           JSON.stringify({
-            goal: brief.goal,
+            goal: brief.objective,
             bodyMarkdown: brief.bodyMarkdown,
             scopePaths: brief.scopePaths,
           })
@@ -652,14 +651,14 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
-  return { data: serializeAgentExecution(row), error: null }
+  return { data: serializeExecution(row), error: null }
 }
 
 export async function submitExecutionReport(
   organizationId: string,
   executionId: string,
   body: SubmitReportBody
-): Promise<ServiceResult<SerializedAgentExecution>> {
+): Promise<ServiceResult<SerializedExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -668,7 +667,7 @@ export async function submitExecutionReport(
   if (!existing)
     return {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
@@ -676,11 +675,11 @@ export async function submitExecutionReport(
   if (immutable !== null) return { data: null, error: immutable }
   const status =
     body.status ??
-    (body.reportOutcome === 'completed'
+    (body.reportResult === 'completed'
       ? 'completed'
-      : body.reportOutcome === 'failed'
+      : body.reportResult === 'failed'
         ? 'failed'
-        : body.reportOutcome === 'partial'
+        : body.reportResult === 'partial'
           ? 'running'
           : existing.status)
   const before = executionStatusSchema.parse(existing.status)
@@ -711,8 +710,8 @@ export async function submitExecutionReport(
       ...(body.reportSummary !== undefined
         ? { reportSummary: body.reportSummary }
         : {}),
-      ...(body.reportOutcome !== undefined
-        ? { reportOutcome: body.reportOutcome }
+      ...(body.reportResult !== undefined
+        ? { reportResult: body.reportResult }
         : {}),
       ...executionLifecycleTimestamps(
         existing,
@@ -731,14 +730,14 @@ export async function submitExecutionReport(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
-  return { data: serializeAgentExecution(row), error: null }
+  return { data: serializeExecution(row), error: null }
 }
 
 export async function acceptExecution(
   organizationId: string,
   executionId: string,
-  actor: AcceptAgentExecutionInput = {}
-): Promise<ServiceResult<SerializedAgentExecution>> {
+  actor: AcceptExecutionInput = {}
+): Promise<ServiceResult<SerializedExecution>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -747,7 +746,7 @@ export async function acceptExecution(
   if (!existing)
     return {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
@@ -759,7 +758,7 @@ export async function acceptExecution(
     executionId,
     async (store) => {
       if (store.execution.accepted)
-        return { data: serializeAgentExecution(store.execution), error: null }
+        return { data: serializeExecution(store.execution), error: null }
       const immutable = assertRunMutable(store.run)
       if (immutable) return { data: null, error: immutable }
       if (actor.acceptedByExecutionId) {
@@ -789,13 +788,13 @@ export async function acceptExecution(
         actorExecutionId: actor.acceptedByExecutionId ?? null,
         occurredAt: timestamp,
       })
-      return { data: serializeAgentExecution(row), error: null }
+      return { data: serializeExecution(row), error: null }
     }
   )
   return (
     result ?? {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
   )
 }
@@ -803,7 +802,7 @@ export async function acceptExecution(
 export async function listChecks(
   organizationId: string,
   runId: string
-): Promise<ServiceResult<SerializedVerificationCheck[]>> {
+): Promise<ServiceResult<SerializedVerification[]>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -811,29 +810,29 @@ export async function listChecks(
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
   const rows = await repository.listChecksByRun(tenantId, run.data.id)
-  return { data: rows.map(serializeVerificationCheck), error: null }
+  return { data: rows.map(serializeVerification), error: null }
 }
 
 export async function createCheck(
   organizationId: string,
   runId: string,
   body: CreateCheckBody
-): Promise<ServiceResult<SerializedVerificationCheck>> {
+): Promise<ServiceResult<SerializedVerification>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
-  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+  if (body.executionId !== null && body.executionId !== undefined) {
     const execution = await repository.retrieveExecution(
       tenantId,
-      body.agentExecutionId
+      body.executionId
     )
     if (!execution || execution.runId !== run.data.id)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   const stepError = await resolveScopedStep(tenantId, run.data.id, body.stepId)
@@ -852,12 +851,12 @@ export async function createCheck(
     if (!execution || execution.runId !== run.data.id)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   const timestamp = now()
   const row = await repository.createCheck({
-    id: generateId('verificationCheck'),
+    id: generateId('verification'),
     tenantId,
     runId: run.data.id,
     stepId: body.stepId ?? null,
@@ -888,16 +887,16 @@ export async function createCheck(
     briefId: row.briefId,
     executionId: row.executionId,
     eventType: 'verification.created',
-    ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+    ...resolveEventActor({ executionId: body.executionId }),
     metadata: { kind: row.kind, level: row.level },
   })
-  return { data: serializeVerificationCheck(row), error: null }
+  return { data: serializeVerification(row), error: null }
 }
 
 export async function retrieveCheck(
   organizationId: string,
   checkId: string
-): Promise<ServiceResult<SerializedVerificationCheck>> {
+): Promise<ServiceResult<SerializedVerification>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -906,16 +905,16 @@ export async function retrieveCheck(
   if (!row)
     return {
       data: null,
-      error: getError('projects/verification-check-not-found'),
+      error: getError('projects/verification-not-found'),
     }
-  return { data: serializeVerificationCheck(row), error: null }
+  return { data: serializeVerification(row), error: null }
 }
 
 export async function updateCheck(
   organizationId: string,
   checkId: string,
   body: UpdateCheckBody
-): Promise<ServiceResult<SerializedVerificationCheck>> {
+): Promise<ServiceResult<SerializedVerification>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -924,19 +923,19 @@ export async function updateCheck(
   if (!existing)
     return {
       data: null,
-      error: getError('projects/verification-check-not-found'),
+      error: getError('projects/verification-not-found'),
     }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
-  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+  if (body.executionId !== null && body.executionId !== undefined) {
     const execution = await repository.retrieveExecution(
       tenantId,
-      body.agentExecutionId
+      body.executionId
     )
     if (!execution || execution.runId !== run.data.id)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   const marksVerified = body.status === 'passed' || body.status === 'failed'
@@ -978,8 +977,8 @@ export async function updateCheck(
       briefId: row.briefId,
       executionId: row.executionId,
       eventType: checkEvent,
-      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: existing.status, toStatus: row.status },
     })
-  return { data: serializeVerificationCheck(row), error: null }
+  return { data: serializeVerification(row), error: null }
 }

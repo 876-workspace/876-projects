@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
-  AgentExecution,
-  ImplementationDecision,
-  ImplementationStep,
-  VerificationCheck,
+  Execution,
+  Decision,
+  RunStep,
+  Verification,
 } from '@876/projects/contracts'
 
 import {
@@ -20,19 +20,19 @@ import {
   mockIssue,
 } from './handlers.test-fixtures'
 import {
-  handleAgentExecutionContext,
-  handleAgentExecutionCreate,
-  handleAgentExecutionDelegate,
+  handleExecutionContext,
+  handleExecutionCreate,
+  handleExecutionDelegate,
   handleDelegationTokenCreate,
   handleDelegationTokenRevoke,
-  handleAgentExecutionReportSubmit,
-  handleAgentExecutionUpdate,
-  handleImplementationDecisionsCreate,
-  handleImplementationStepsUpdate,
+  handleExecutionReportSubmit,
+  handleExecutionUpdate,
+  handleDecisionsCreate,
+  handleRunStepsUpdate,
   handleIssueComment,
   handleIssueDevelopmentLink,
-  handleVerificationCheckCreate,
-  handleVerificationCheckUpdate,
+  handleVerificationCreate,
+  handleVerificationUpdate,
   handleWikiPageUpdate,
 } from './handlers'
 import { registerSoftwareTools } from './software-tools'
@@ -59,37 +59,37 @@ function errorCode(result: unknown): string {
   return JSON.stringify(result)
 }
 
-function mockStep(overrides: Partial<ImplementationStep> = {}) {
+function mockStep(overrides: Partial<RunStep> = {}) {
   return {
-    object: 'projects.implementation_step',
+    object: 'projects.run_step',
     id: 'stp_1',
     runId: 'run_own',
     key: 's1',
     title: 'Step one',
     status: 'pending',
     ...overrides,
-  } as ImplementationStep
+  } as RunStep
 }
 
-function mockCheck(overrides: Partial<VerificationCheck> = {}) {
+function mockCheck(overrides: Partial<Verification> = {}) {
   return {
-    object: 'projects.verification_check',
+    object: 'projects.verification',
     id: 'chk_1',
     runId: 'run_own',
     executionId: 'exec_own',
     name: 'check',
     status: 'pending',
     ...overrides,
-  } as VerificationCheck
+  } as Verification
 }
 
-function mockExecution(overrides: Partial<AgentExecution> = {}) {
+function mockExecution(overrides: Partial<Execution> = {}) {
   return {
-    object: 'projects.agent_execution',
+    object: 'projects.execution',
     id: 'exec_own',
     status: 'running',
     ...overrides,
-  } as AgentExecution
+  } as Execution
 }
 
 describe('worker resource scoping', () => {
@@ -192,14 +192,10 @@ describe('worker resource scoping', () => {
       .spyOn(client.delivery.steps, 'update')
       .mockResolvedValue({ data: mockStep(), error: null })
 
-    const allowed = await handleImplementationStepsUpdate(
-      client,
-      workerConfig,
-      {
-        step: 'stp_1',
-        status: 'running',
-      }
-    )
+    const allowed = await handleRunStepsUpdate(client, workerConfig, {
+      step: 'stp_1',
+      status: 'running',
+    })
     expect(errorCode(allowed)).not.toContain('auth/')
     expect(update).toHaveBeenCalledTimes(1)
 
@@ -207,7 +203,7 @@ describe('worker resource scoping', () => {
       data: mockStep({ runId: 'run_other' }),
       error: null,
     })
-    const denied = await handleImplementationStepsUpdate(client, workerConfig, {
+    const denied = await handleRunStepsUpdate(client, workerConfig, {
       step: 'stp_1',
       status: 'running',
     })
@@ -220,23 +216,23 @@ describe('worker resource scoping', () => {
     const create = vi
       .spyOn(client.delivery.decisions, 'create')
       .mockResolvedValue({
-        data: { id: 'dec_1', title: 'd' } as ImplementationDecision,
+        data: { id: 'dec_1', title: 'd' } as Decision,
         error: null,
       })
 
-    const allowed = await handleImplementationDecisionsCreate(
-      client,
-      workerConfig,
-      { run: 'run_own', title: 'chose X', decisionMarkdown: 'because' }
-    )
+    const allowed = await handleDecisionsCreate(client, workerConfig, {
+      run: 'run_own',
+      title: 'chose X',
+      decisionMarkdown: 'because',
+    })
     expect(errorCode(allowed)).not.toContain('auth/')
     expect(create).toHaveBeenCalledTimes(1)
 
-    const denied = await handleImplementationDecisionsCreate(
-      client,
-      workerConfig,
-      { run: 'run_other', title: 'chose Y', decisionMarkdown: 'because' }
-    )
+    const denied = await handleDecisionsCreate(client, workerConfig, {
+      run: 'run_other',
+      title: 'chose Y',
+      decisionMarkdown: 'because',
+    })
     expect(errorCode(denied)).toContain('auth/forbidden-capability')
     expect(create).toHaveBeenCalledTimes(1)
   })
@@ -244,17 +240,18 @@ describe('worker resource scoping', () => {
   it('requires workers to attribute verification checks to themselves', async () => {
     grantEnv()
     const create = vi
-      .spyOn(client.delivery.verificationChecks, 'create')
+      .spyOn(client.delivery.verifications, 'create')
       .mockResolvedValue({ data: mockCheck(), error: null })
 
-    const unattributed = await handleVerificationCheckCreate(
-      client,
-      workerConfig,
-      { run: 'run_own', name: 'n', kind: 'unit-test', level: 'worker' }
-    )
+    const unattributed = await handleVerificationCreate(client, workerConfig, {
+      run: 'run_own',
+      name: 'n',
+      kind: 'unit-test',
+      level: 'worker',
+    })
     expect(errorCode(unattributed)).toContain('auth/missing-resource')
 
-    const foreign = await handleVerificationCheckCreate(client, workerConfig, {
+    const foreign = await handleVerificationCreate(client, workerConfig, {
       run: 'run_own',
       name: 'n',
       kind: 'unit-test',
@@ -263,7 +260,7 @@ describe('worker resource scoping', () => {
     })
     expect(errorCode(foreign)).toContain('auth/forbidden-capability')
 
-    const allowed = await handleVerificationCheckCreate(client, workerConfig, {
+    const allowed = await handleVerificationCreate(client, workerConfig, {
       run: 'run_own',
       name: 'n',
       kind: 'unit-test',
@@ -276,26 +273,26 @@ describe('worker resource scoping', () => {
 
   it('scopes verification updates to owned checks in the granted run', async () => {
     grantEnv()
-    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+    vi.spyOn(client.delivery.verifications, 'retrieve').mockResolvedValue({
       data: mockCheck(),
       error: null,
     })
     const update = vi
-      .spyOn(client.delivery.verificationChecks, 'update')
+      .spyOn(client.delivery.verifications, 'update')
       .mockResolvedValue({ data: mockCheck(), error: null })
 
-    const allowed = await handleVerificationCheckUpdate(client, workerConfig, {
+    const allowed = await handleVerificationUpdate(client, workerConfig, {
       check: 'chk_1',
       status: 'passed',
     })
     expect(errorCode(allowed)).not.toContain('auth/')
     expect(update).toHaveBeenCalledTimes(1)
 
-    vi.spyOn(client.delivery.verificationChecks, 'retrieve').mockResolvedValue({
+    vi.spyOn(client.delivery.verifications, 'retrieve').mockResolvedValue({
       data: mockCheck({ executionId: 'exec_other' }),
       error: null,
     })
-    const denied = await handleVerificationCheckUpdate(client, workerConfig, {
+    const denied = await handleVerificationUpdate(client, workerConfig, {
       check: 'chk_1',
       status: 'passed',
     })
@@ -312,29 +309,28 @@ describe('worker resource scoping', () => {
       .spyOn(client.delivery.executions.reports, 'create')
       .mockResolvedValue({ data: { id: 'rep_1' } as never, error: null })
 
-    const ownUpdate = await handleAgentExecutionUpdate(client, workerConfig, {
+    const ownUpdate = await handleExecutionUpdate(client, workerConfig, {
       execution: 'exec_own',
       status: 'running',
     })
     expect(errorCode(ownUpdate)).not.toContain('auth/')
     expect(update).toHaveBeenCalledTimes(1)
 
-    const otherUpdate = await handleAgentExecutionUpdate(client, workerConfig, {
+    const otherUpdate = await handleExecutionUpdate(client, workerConfig, {
       execution: 'exec_other',
       status: 'running',
     })
     expect(errorCode(otherUpdate)).toContain('auth/forbidden-capability')
     expect(update).toHaveBeenCalledTimes(1)
 
-    const ownReport = await handleAgentExecutionReportSubmit(
-      client,
-      workerConfig,
-      { execution: 'exec_own', bodyMarkdown: 'done' }
-    )
+    const ownReport = await handleExecutionReportSubmit(client, workerConfig, {
+      execution: 'exec_own',
+      bodyMarkdown: 'done',
+    })
     expect(errorCode(ownReport)).not.toContain('auth/')
     expect(report).toHaveBeenCalledTimes(1)
 
-    const otherReport = await handleAgentExecutionReportSubmit(
+    const otherReport = await handleExecutionReportSubmit(
       client,
       workerConfig,
       { execution: 'exec_other', bodyMarkdown: 'done' }
@@ -347,7 +343,7 @@ describe('worker resource scoping', () => {
     vi.stubEnv(WORKER_RUN_ENV, 'run_own')
     const update = vi.spyOn(client.delivery.executions, 'update')
 
-    const denied = await handleAgentExecutionUpdate(client, workerConfig, {
+    const denied = await handleExecutionUpdate(client, workerConfig, {
       execution: 'exec_own',
       status: 'running',
     })
@@ -368,7 +364,7 @@ describe('worker resource scoping', () => {
         error: null,
       })
 
-    const allowed = await handleAgentExecutionDelegate(client, workerConfig, {
+    const allowed = await handleExecutionDelegate(client, workerConfig, {
       parentExecutionId: 'exec_own',
       role: 'implementer',
     })
@@ -382,11 +378,10 @@ describe('worker resource scoping', () => {
       })
     )
 
-    const foreignParent = await handleAgentExecutionDelegate(
-      client,
-      workerConfig,
-      { parentExecutionId: 'exec_other', role: 'implementer' }
-    )
+    const foreignParent = await handleExecutionDelegate(client, workerConfig, {
+      parentExecutionId: 'exec_other',
+      role: 'implementer',
+    })
     expect(errorCode(foreignParent)).toContain('auth/forbidden-capability')
     expect(create).toHaveBeenCalledTimes(1)
   })
@@ -395,14 +390,10 @@ describe('worker resource scoping', () => {
     vi.stubEnv(WORKER_RUN_ENV, 'run_own')
     const create = vi.spyOn(client.delivery.executions, 'create')
 
-    const noIdentity = await handleAgentExecutionDelegate(
-      client,
-      workerConfig,
-      {
-        parentExecutionId: 'exec_own',
-        role: 'implementer',
-      }
-    )
+    const noIdentity = await handleExecutionDelegate(client, workerConfig, {
+      parentExecutionId: 'exec_own',
+      role: 'implementer',
+    })
     expect(errorCode(noIdentity)).toContain('auth/missing-caller-identity')
     expect(create).not.toHaveBeenCalled()
 
@@ -411,7 +402,7 @@ describe('worker resource scoping', () => {
       data: mockExecution({ runId: 'run_own', delegationDepth: 4 }),
       error: null,
     })
-    const tooDeep = await handleAgentExecutionDelegate(client, workerConfig, {
+    const tooDeep = await handleExecutionDelegate(client, workerConfig, {
       parentExecutionId: 'exec_own',
       role: 'implementer',
     })
@@ -427,7 +418,7 @@ describe('worker resource scoping', () => {
     })
     const create = vi.spyOn(client.delivery.executions, 'create')
 
-    const wrongRun = await handleAgentExecutionDelegate(client, workerConfig, {
+    const wrongRun = await handleExecutionDelegate(client, workerConfig, {
       parentExecutionId: 'exec_own',
       role: 'implementer',
     })
@@ -442,7 +433,7 @@ describe('worker resource scoping', () => {
       data: mockStep({ runId: 'run_other' }),
       error: null,
     })
-    const wrongStep = await handleAgentExecutionDelegate(client, workerConfig, {
+    const wrongStep = await handleExecutionDelegate(client, workerConfig, {
       parentExecutionId: 'exec_own',
       role: 'implementer',
       stepId: 'stp_1',
@@ -479,7 +470,7 @@ describe('worker resource scoping', () => {
     grantEnv()
     const create = vi.spyOn(client.delivery.executions, 'create')
 
-    const denied = await handleAgentExecutionCreate(client, workerConfig, {
+    const denied = await handleExecutionCreate(client, workerConfig, {
       run: 'run_own',
       role: 'implementer',
     })
@@ -591,12 +582,12 @@ describe('worker resource scoping', () => {
       error: null,
     })
 
-    const result = await handleAgentExecutionContext(client, workerConfig, {})
+    const result = await handleExecutionContext(client, workerConfig, {})
     expect(errorCode(result)).not.toContain('auth/')
     expect(errorCode(result)).toContain('CONSOLE-12')
     expect(errorCode(result)).toContain('exec_parent')
 
-    const delegated = await handleAgentExecutionContext(
+    const delegated = await handleExecutionContext(
       client,
       {
         ...config,
@@ -619,7 +610,7 @@ describe('worker resource scoping', () => {
     grantEnv()
     const retrieve = vi.spyOn(client.delivery.executions, 'retrieve')
 
-    const foreign = await handleAgentExecutionContext(client, workerConfig, {
+    const foreign = await handleExecutionContext(client, workerConfig, {
       execution: 'exec_other',
     })
     expect(errorCode(foreign)).toContain('auth/forbidden-capability')

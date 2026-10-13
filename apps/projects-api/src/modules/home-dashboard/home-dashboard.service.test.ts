@@ -43,7 +43,7 @@ const work = {
     assigneeUserId: 'user_1',
   },
   project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
-  phase: null,
+  milestone: null,
   cycle: null,
   run: {
     id: 'imprun_1',
@@ -55,7 +55,7 @@ const work = {
     harnessSessionId: null,
     executionPattern: 'direct',
     baseRevision: null,
-    outcome: null,
+    result: null,
     completionSummary: null,
   },
   currentStep: null,
@@ -258,7 +258,7 @@ describe('Home dashboard projection', () => {
 
     expect(result.error).toBeNull()
     expect(result.data?.liveNow).toEqual([])
-    expect(result.data?.recentOutcomes).toEqual([])
+    expect(result.data?.recentReports).toEqual([])
     expect(mocks.listActiveWork).not.toHaveBeenCalled()
     expect(mocks.listExecutionReports).not.toHaveBeenCalled()
   })

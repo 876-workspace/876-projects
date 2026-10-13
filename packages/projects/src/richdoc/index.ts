@@ -90,8 +90,8 @@ export {
   richDocTimelineDataSchema,
   richDocUiMockupBlockSchema,
   richDocUiMockupDataSchema,
-  richDocVerificationCheckBlockSchema,
-  richDocVerificationCheckDataSchema,
+  richDocVerificationBlockSchema,
+  richDocVerificationDataSchema,
   type RichDoc,
   type RichDocAcceptanceCriteriaData,
   type RichDocAlignment,
@@ -134,7 +134,7 @@ export {
   type RichDocTextNode,
   type RichDocTimelineData,
   type RichDocUiMockupData,
-  type RichDocVerificationCheckData,
+  type RichDocVerificationData,
 } from './schema'
 export {
   RICHDOC_COMMENT_BLOCK_TYPES,

@@ -1,7 +1,4 @@
-import type {
-  AgentExecution,
-  AgentExecutionReport,
-} from '@876/projects/contracts'
+import type { Execution, ExecutionReport } from '@876/projects/contracts'
 
 export type ExecutionAttributionDisplay = {
   model: {
@@ -16,12 +13,12 @@ export type ExecutionAttributionDisplay = {
     name: string | null
     gatewayProviderKey: string | null
   }
-  role: AgentExecution['role']
+  role: Execution['role']
   reasoningEffort: string | null
 }
 
 export type ExecutionTreeNode = {
-  execution: AgentExecution
+  execution: Execution
   attempt: number
   children: ExecutionTreeNode[]
   latestReport: ExecutionReportPreview | null
@@ -29,6 +26,6 @@ export type ExecutionTreeNode = {
 }
 
 export type ExecutionReportPreview = Pick<
-  AgentExecutionReport,
-  'id' | 'executionId' | 'sequence' | 'kind' | 'status' | 'outcome' | 'title'
+  ExecutionReport,
+  'id' | 'executionId' | 'sequence' | 'kind' | 'status' | 'result' | 'title'
 >

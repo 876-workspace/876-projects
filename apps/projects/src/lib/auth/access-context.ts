@@ -11,7 +11,7 @@ import { cache } from 'react'
 import { getAccount } from '@/lib/clients/account'
 import { resolvePlatformAppId } from '@/lib/clients/platform-app'
 
-import type { ProjectsAccessContextOutcome } from '@/types/access'
+import type { ProjectsAccessContextResult } from '@/types/access'
 
 /**
  * Resolves one app-access answer per request. Primitive arguments are
@@ -20,7 +20,7 @@ import type { ProjectsAccessContextOutcome } from '@/types/access'
 export const resolveAccessContext = cache(async function resolveAccessContext(
   userId: string,
   organizationId: string
-): Promise<ProjectsAccessContextOutcome> {
+): Promise<ProjectsAccessContextResult> {
   // The platform app id is generated per environment, so it is resolved from
   // the organization's entitlement rather than hard-coded. A wrong id 404s,
   // which reads as an outage and hides real access.

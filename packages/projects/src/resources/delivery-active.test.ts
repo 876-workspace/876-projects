@@ -12,7 +12,7 @@ const item = {
     assigneeUserId: null,
   },
   project: { id: 'prj_1', key: 'PROJ', name: 'Projects' },
-  phase: null,
+  milestone: null,
   cycle: null,
   run: null,
   currentStep: null,

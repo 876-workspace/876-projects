@@ -86,6 +86,14 @@
     "./external-work-items": {
       "types": "./src/external-work-items.ts",
       "default": "./src/external-work-items.ts"
+    },
+    "./vocabulary": {
+      "types": "./src/vocabulary.ts",
+      "default": "./src/vocabulary.ts"
+    },
+    "./vocabulary-analytics": {
+      "types": "./src/vocabulary-analytics.ts",
+      "default": "./src/vocabulary-analytics.ts"
     }
   },
   "scripts": {

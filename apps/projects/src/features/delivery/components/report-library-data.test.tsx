@@ -28,7 +28,7 @@ it('passes tenant filters and renders historical summary navigation without bodi
           role: 'reviewer',
           kind: 'review',
           status: 'final',
-          outcome: 'failed',
+          result: 'failed',
           submittedAt: 100,
           summary: 'Independent findings',
         },
@@ -40,12 +40,12 @@ it('passes tenant filters and renders historical summary navigation without bodi
   render(
     await ReportLibraryData({
       orgId: 'org',
-      searchParams: Promise.resolve({ outcome: 'failed', q: 'retry' }),
+      searchParams: Promise.resolve({ result: 'failed', q: 'retry' }),
     })
   )
   expect(mocks.list).toHaveBeenCalledWith(
     'org',
-    expect.objectContaining({ outcome: 'failed', q: 'retry', limit: 50 })
+    expect.objectContaining({ result: 'failed', q: 'retry', limit: 50 })
   )
   expect(screen.getByRole('link', { name: 'Retry review' })).toHaveAttribute(
     'href',
@@ -54,7 +54,7 @@ it('passes tenant filters and renders historical summary navigation without bodi
   expect(screen.getByText(/Historical model/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Older reports' })).toHaveAttribute(
     'href',
-    '/reports/delivery?outcome=failed&q=retry&startingAfter=report'
+    '/reports/delivery?result=failed&q=retry&startingAfter=report'
   )
 })
 it('rejects invalid query before making an API request', async () => {
@@ -73,7 +73,10 @@ it('distinguishes empty results from API failure', async () => {
     error: null,
   })
   const view = render(
-    await ReportLibraryData({ orgId: 'org', searchParams: Promise.resolve({}) })
+    await ReportLibraryData({
+      orgId: 'org',
+      searchParams: Promise.resolve({}),
+    })
   )
   expect(screen.getByText('No reports match these filters')).toBeInTheDocument()
   view.unmount()
@@ -82,7 +85,10 @@ it('distinguishes empty results from API failure', async () => {
     error: { code: 'projects/not-found', message: 'Unavailable' },
   })
   render(
-    await ReportLibraryData({ orgId: 'org', searchParams: Promise.resolve({}) })
+    await ReportLibraryData({
+      orgId: 'org',
+      searchParams: Promise.resolve({}),
+    })
   )
   expect(screen.getByText('Delivery reports unavailable')).toBeInTheDocument()
   expect(

@@ -18,7 +18,9 @@ const {
     recordRun: vi.fn(),
     markEventProcessed: vi.fn(),
     recordEventAttempt: vi.fn(),
-    computeRetryDelaySeconds: vi.fn((attempts: number) => Math.min(3600, 30 * 2 ** Math.max(0, attempts - 1))),
+    computeRetryDelaySeconds: vi.fn((attempts: number) =>
+      Math.min(3600, 30 * 2 ** Math.max(0, attempts - 1))
+    ),
     MAX_EVENT_ATTEMPTS: 5,
   },
   automationService: {
@@ -44,7 +46,10 @@ const {
 }))
 
 vi.mock('../../modules/automation/automation.repository.js', () => repository)
-vi.mock('../../modules/automation/automation.service.js', () => automationService)
+vi.mock(
+  '../../modules/automation/automation.service.js',
+  () => automationService
+)
 vi.mock('../../modules/automation/automation.subjects.js', () => subjects)
 vi.mock('../../modules/issues/index.js', () => issues)
 vi.mock('../../modules/labels/index.js', () => labels)
@@ -105,7 +110,9 @@ function subject(overrides = {}) {
 beforeEach(() => {
   repository.listRules.mockResolvedValue([ruleRow()])
   repository.findRun.mockResolvedValue(null)
-  repository.recordRun.mockImplementation(async (data: Record<string, unknown>) => data)
+  repository.recordRun.mockImplementation(
+    async (data: Record<string, unknown>) => data
+  )
   subjects.buildSubjectSnapshot.mockResolvedValue({
     snapshot: subject(),
     error: null,
@@ -120,8 +127,14 @@ beforeEach(() => {
     data: [{ id: 'lbl_2', name: 'urgent' }],
     error: null,
   })
-  calendar.createReminder.mockResolvedValue({ data: { id: 'prjrem_1' }, error: null })
-  calendar.createEvent.mockResolvedValue({ data: { id: 'prjev_1' }, error: null })
+  calendar.createReminder.mockResolvedValue({
+    data: { id: 'prjrem_1' },
+    error: null,
+  })
+  calendar.createEvent.mockResolvedValue({
+    data: { id: 'prjev_1' },
+    error: null,
+  })
   automationService.createNotificationRecord.mockResolvedValue({ id: 'ntf_1' })
   automationService.sweepAutomationEvents.mockResolvedValue({
     tenants: 1,
@@ -136,7 +149,7 @@ beforeEach(() => {
 describe('processAutomationEvent', () => {
   it('marks events processed when no rule matches the trigger', async () => {
     repository.listRules.mockResolvedValue([
-      ruleRow({ trigger: 'phase.completed' }),
+      ruleRow({ trigger: 'milestone.completed' }),
     ])
 
     const counts = await worker.processAutomationEvent(eventRow())
@@ -396,7 +409,7 @@ describe('automation actions', () => {
   it('rejects set-field on non-work-item subjects', async () => {
     subjects.buildSubjectSnapshot.mockResolvedValue({
       snapshot: subject({
-        subjectType: 'phase',
+        subjectType: 'milestone',
         subjectId: 'ms_1',
         values: {},
       }),
@@ -404,14 +417,18 @@ describe('automation actions', () => {
     })
     repository.listRules.mockResolvedValue([
       ruleRow({
-        trigger: 'phase.completed',
+        trigger: 'milestone.completed',
         conditions: [],
         actions: [{ type: 'set-field', fieldKey: 'title', value: 'x' }],
       }),
     ])
 
     const counts = await worker.processAutomationEvent(
-      eventRow({ type: 'phase.completed', subjectType: 'phase', subjectId: 'ms_1' })
+      eventRow({
+        type: 'milestone.completed',
+        subjectType: 'milestone',
+        subjectId: 'ms_1',
+      })
     )
 
     expect(counts.failed).toBe(1)
@@ -500,7 +517,9 @@ describe('automation actions', () => {
     repository.listRules.mockResolvedValue([
       ruleRow({
         conditions: [],
-        actions: [{ type: 'call-webhook', url: 'https://hooks.example.test/x' }],
+        actions: [
+          { type: 'call-webhook', url: 'https://hooks.example.test/x' },
+        ],
         webhookSecret: {
           ciphertext: 'sealed',
           keyId: null,
@@ -542,7 +561,9 @@ describe('automation actions', () => {
     repository.listRules.mockResolvedValue([
       ruleRow({
         conditions: [],
-        actions: [{ type: 'call-webhook', url: 'https://hooks.example.test/x' }],
+        actions: [
+          { type: 'call-webhook', url: 'https://hooks.example.test/x' },
+        ],
         webhookSecret: {
           ciphertext: 'sealed',
           keyId: null,
@@ -583,7 +604,10 @@ describe('automation actions', () => {
 
 describe('drainAutomation', () => {
   it('sweeps, claims a bounded batch, and returns counts', async () => {
-    repository.claimEvents.mockResolvedValue([eventRow(), eventRow({ id: 'aev_2' })])
+    repository.claimEvents.mockResolvedValue([
+      eventRow(),
+      eventRow({ id: 'aev_2' }),
+    ])
 
     const result = await worker.drainAutomation(25, 1000)
 
@@ -598,7 +622,10 @@ describe('drainAutomation', () => {
   })
 
   it('fans claimed outbox events out to webhook endpoints in the same drain', async () => {
-    repository.claimEvents.mockResolvedValue([eventRow(), eventRow({ id: 'aev_2' })])
+    repository.claimEvents.mockResolvedValue([
+      eventRow(),
+      eventRow({ id: 'aev_2' }),
+    ])
     platformWebhooks.drainWebhookDeliveries.mockResolvedValueOnce({
       claimed: 2,
       delivered: 2,

@@ -89,7 +89,9 @@ describe('isBlockedAddress new v6 ranges', () => {
 describe('secure lookup guard', () => {
   function runLookup(
     hostname: string,
-    resolver: (host: string) => Promise<Array<{ address: string; family: number }>>,
+    resolver: (
+      host: string
+    ) => Promise<Array<{ address: string; family: number }>>,
     options: unknown = { all: true }
   ): Promise<{ err: Error | null; value: unknown }> {
     const lookup = createSecureLookup(resolver)
@@ -101,62 +103,77 @@ describe('secure lookup guard', () => {
   }
 
   it('rejects when any resolved address is blocked', async () => {
-    const outcome = await runLookup('hooks.example.com', async () => [
+    const milestone = await runLookup('hooks.example.com', async () => [
       { address: '93.184.216.34', family: 4 },
       { address: '10.0.0.1', family: 4 },
     ])
-    expect(outcome.err).not.toBeNull()
+    expect(milestone.err).not.toBeNull()
   })
 
   it('rejects single blocked resolution', async () => {
-    const outcome = await runLookup('hooks.example.com', async () => [
+    const milestone = await runLookup('hooks.example.com', async () => [
       { address: '169.254.169.254', family: 4 },
     ])
-    expect(outcome.err).not.toBeNull()
+    expect(milestone.err).not.toBeNull()
   })
 
   it('returns the first allowed address when all resolve public', async () => {
-    const outcome = await runLookup('hooks.example.com', async () => [
+    const milestone = await runLookup('hooks.example.com', async () => [
       { address: '93.184.216.34', family: 4 },
       { address: '1.1.1.1', family: 4 },
     ])
-    expect(outcome.err).toBeNull()
-    const addresses = outcome.value as Array<{ address: string; family: number }>
+    expect(milestone.err).toBeNull()
+    const addresses = milestone.value as Array<{
+      address: string
+      family: number
+    }>
     expect(addresses[0]?.address).toBe('93.184.216.34')
   })
 
   it('rejects empty resolutions', async () => {
-    const outcome = await runLookup('hooks.example.com', async () => [])
-    expect(outcome.err).not.toBeNull()
+    const milestone = await runLookup('hooks.example.com', async () => [])
+    expect(milestone.err).not.toBeNull()
   })
 })
 
 describe('ip literal path needs no dns', () => {
   it('accepts a public ip literal without calling dns', async () => {
-    const result = await assertSafeWebhookUrl('https://93.184.216.34/hook', async () => {
-      throw new Error('dns must not run for literals')
-    })
+    const result = await assertSafeWebhookUrl(
+      'https://93.184.216.34/hook',
+      async () => {
+        throw new Error('dns must not run for literals')
+      }
+    )
     expect(result).toEqual({ ok: true, hostname: '93.184.216.34' })
   })
 
   it('rejects a blocked ip literal without calling dns', async () => {
-    const result = await assertSafeWebhookUrl('https://10.0.0.1/hook', async () => {
-      throw new Error('dns must not run for literals')
-    })
+    const result = await assertSafeWebhookUrl(
+      'https://10.0.0.1/hook',
+      async () => {
+        throw new Error('dns must not run for literals')
+      }
+    )
     expect(result).toEqual({ ok: false, reason: 'blocked-address' })
   })
 
   it('rejects multicast literals', async () => {
-    const result = await assertSafeWebhookUrl('https://224.0.0.1/hook', async () => {
-      throw new Error('dns must not run for literals')
-    })
+    const result = await assertSafeWebhookUrl(
+      'https://224.0.0.1/hook',
+      async () => {
+        throw new Error('dns must not run for literals')
+      }
+    )
     expect(result).toEqual({ ok: false, reason: 'blocked-address' })
   })
 
   it('rejects broadcast literals', async () => {
-    const result = await assertSafeWebhookUrl('https://255.255.255.255/hook', async () => {
-      throw new Error('dns must not run for literals')
-    })
+    const result = await assertSafeWebhookUrl(
+      'https://255.255.255.255/hook',
+      async () => {
+        throw new Error('dns must not run for literals')
+      }
+    )
     expect(result).toEqual({ ok: false, reason: 'blocked-address' })
   })
 })
@@ -167,6 +184,8 @@ describe('sync url checks for transport', () => {
   })
 
   it('rejects embedded credentials', () => {
-    expect(checkWebhookUrlSync('https://user:pass@hooks.example.com/x').ok).toBe(false)
+    expect(
+      checkWebhookUrlSync('https://user:pass@hooks.example.com/x').ok
+    ).toBe(false)
   })
 })

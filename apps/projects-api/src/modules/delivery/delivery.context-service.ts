@@ -2,10 +2,7 @@ import {
   formatExternalTracking,
   type ExternalTrackingReference,
 } from '@876/projects/external-work-items'
-import {
-  formatImplementationBrief,
-  formatImplementationHandoff,
-} from '@876/projects/delivery-brief'
+import { formatBrief, formatRunHandoff } from '@876/projects/delivery-brief'
 import { getError } from '../../http/errors.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as issues from '../issues/index.js'
@@ -18,21 +15,21 @@ import {
 } from './delivery.service.js'
 import {
   serializeAcceptanceCriterion,
-  serializeAgentExecution,
-  serializeImplementationBrief,
-  serializeImplementationDecision,
-  serializeImplementationDependency,
-  serializeImplementationStep,
-  serializeImplementationRun,
-  serializeVerificationCheck,
+  serializeExecution,
+  serializeBrief,
+  serializeDecision,
+  serializeRunDependency,
+  serializeRunStep,
+  serializeRun,
+  serializeVerification,
   type SerializedAcceptanceCriterion,
-  type SerializedAgentExecution,
-  type SerializedImplementationBrief,
-  type SerializedImplementationDecision,
-  type SerializedImplementationDependency,
-  type SerializedImplementationRun,
-  type SerializedImplementationStep,
-  type SerializedVerificationCheck,
+  type SerializedExecution,
+  type SerializedBrief,
+  type SerializedDecision,
+  type SerializedRunDependency,
+  type SerializedRun,
+  type SerializedRunStep,
+  type SerializedVerification,
 } from './delivery.serializers.js'
 import type { SerializedDevelopmentLink } from '../development-links/development-links.serializers.js'
 import type { SerializedIssue } from '../issues/issues.serializers.js'
@@ -41,40 +38,38 @@ import {
   resolveTrackingHealth,
 } from './delivery.completion.js'
 import type {
-  CompactImplementationContext,
+  CompactRunContext,
   CompletionBlocker,
   TrackingHealthResult,
 } from '@876/projects/contracts'
 import {
-  compactImplementationContextSchema,
+  compactRunContextSchema,
   planWebUrl,
   trackingWarningSchema,
   workIntentSchema,
 } from '@876/projects/contracts'
-import * as implementationTasks from '../implementation-tasks/index.js'
+import * as runTaskService from '../run-tasks/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
 import { z } from 'zod'
 
 export type RunContextPayload = {
-  object: 'projects.implementation-context'
+  object: 'projects.run-context'
   externalWorkItems: ExternalTrackingReference[]
   issue: SerializedIssue
-  run: SerializedImplementationRun
-  steps: SerializedImplementationStep[]
-  briefs: SerializedImplementationBrief[]
-  decisions: SerializedImplementationDecision[]
-  dependencies: SerializedImplementationDependency[]
+  run: SerializedRun
+  steps: SerializedRunStep[]
+  briefs: SerializedBrief[]
+  decisions: SerializedDecision[]
+  dependencies: SerializedRunDependency[]
   criteria: SerializedAcceptanceCriterion[]
-  checks: SerializedVerificationCheck[]
-  executions: SerializedAgentExecution[]
+  checks: SerializedVerification[]
+  executions: SerializedExecution[]
   developmentLinks: SerializedDevelopmentLink[]
   verification: {
     openChecks: string[]
     openCriteria: string[]
     failedChecks: string[]
     pendingChecks: string[]
-    canComplete: boolean
-    blockers: CompletionBlocker[]
   }
   lifecycle: {
     canTerminate: boolean
@@ -84,31 +79,31 @@ export type RunContextPayload = {
   markdown: string
 }
 
-export type CompactRunContextPayload = CompactImplementationContext
+export type CompactRunContextPayload = CompactRunContext
 
 export type BriefContextPayload = {
-  object: 'projects.implementation-brief-context'
+  object: 'projects.brief-context'
   issue: SerializedIssue
-  run: SerializedImplementationRun
-  brief: SerializedImplementationBrief
-  step: SerializedImplementationStep | null
-  decisions: SerializedImplementationDecision[]
-  dependencies: SerializedImplementationDependency[]
+  run: SerializedRun
+  brief: SerializedBrief
+  step: SerializedRunStep | null
+  decisions: SerializedDecision[]
+  dependencies: SerializedRunDependency[]
   criteria: SerializedAcceptanceCriterion[]
-  checks: SerializedVerificationCheck[]
+  checks: SerializedVerification[]
   markdown: string
 }
 
 export type RunHandoffPayload = {
-  object: 'projects.implementation-handoff'
+  object: 'projects.handoff'
   externalWorkItems: ExternalTrackingReference[]
   issue: SerializedIssue
-  run: SerializedImplementationRun
-  steps: SerializedImplementationStep[]
-  briefs: SerializedImplementationBrief[]
-  decisions: SerializedImplementationDecision[]
+  run: SerializedRun
+  steps: SerializedRunStep[]
+  briefs: SerializedBrief[]
+  decisions: SerializedDecision[]
   criteria: SerializedAcceptanceCriterion[]
-  checks: SerializedVerificationCheck[]
+  checks: SerializedVerification[]
   markdown: string
 }
 
@@ -136,7 +131,7 @@ export async function getCompactRunContext(
   if (!tenant || !run || !issue)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
 
   const [
@@ -152,7 +147,7 @@ export async function getCompactRunContext(
     sessionMetadata,
   ] = await Promise.all([
     repository.listStepsByRun(tenant.id, run.id),
-    implementationTasks.listRunTasks(organizationId, run.id),
+    runTaskService.listRunTasks(organizationId, run.id),
     repository.listExecutionsByRun(tenant.id, run.id),
     repository.listCriteriaByIssue(tenant.id, run.issueId),
     repository.listChecksByRun(tenant.id, run.id),
@@ -168,7 +163,7 @@ export async function getCompactRunContext(
   if (links.error !== null) return { data: null, error: links.error }
   if (
     planResult.error !== null &&
-    planResult.error.code !== 'projects/implementation-plan-not-found'
+    planResult.error.code !== 'projects/plan-not-found'
   )
     return { data: null, error: planResult.error }
   const runTasks = tasks.data.filter((task) => task.runAttempt !== null)
@@ -241,13 +236,13 @@ export async function getCompactRunContext(
     key: step.key,
     title: step.title,
     status: step.status,
-    goalMarkdown: step.goalMarkdown,
+    objectiveMarkdown: step.objectiveMarkdown,
     position: step.position,
   }))
 
   return {
-    data: compactImplementationContextSchema.parse({
-      object: 'projects.compact-implementation-context',
+    data: compactRunContextSchema.parse({
+      object: 'projects.compact-run-context',
       issue: {
         id: issue.id,
         identifier: issue.identifier,
@@ -284,7 +279,7 @@ export async function getCompactRunContext(
             ),
           }
         : null,
-      projectPhase: issue.milestone
+      projectMilestone: issue.milestone
         ? {
             id: issue.milestone.id,
             key: issue.milestone.key,
@@ -296,10 +291,9 @@ export async function getCompactRunContext(
         ? { trackingWarnings: trackingWarnings.data }
         : {}),
       steps: compactSteps,
-      phases: compactSteps,
       taskCounts,
       executions: executions.map((row) => {
-        const execution = serializeAgentExecution(row)
+        const execution = serializeExecution(row)
         return {
           id: execution.id,
           role: execution.role,
@@ -321,19 +315,13 @@ export async function getCompactRunContext(
         url: link.url,
         state: link.state,
         repositoryId: link.repositoryId,
-        executionId: link.agentExecutionId,
+        executionId: link.executionId,
       })),
       verification: {
         openChecks: [...pendingChecks, ...failedChecks],
         openCriteria,
         failedChecks,
         pendingChecks,
-        // Deprecated: lifecycle termination truth, not verification
-        // readiness. Use lifecycle.canTerminate instead.
-        canComplete: canTerminate,
-        blockers: blockers.map(
-          (blocker) => `${blocker.kind}:${blocker.ids.length}`
-        ),
       },
       lifecycle: {
         canTerminate,
@@ -345,13 +333,13 @@ export async function getCompactRunContext(
   }
 }
 
-function toBriefInput(brief: SerializedImplementationBrief) {
+function toBriefInput(brief: SerializedBrief) {
   return {
     id: brief.id,
     key: brief.key,
     title: brief.title,
     bodyMarkdown: brief.bodyMarkdown,
-    goal: brief.goal,
+    objective: brief.objective,
     status: brief.status,
     stepId: brief.stepId,
     scopePaths: brief.scopePaths,
@@ -371,7 +359,7 @@ export async function getRunContext(
   if (!tenant || !run || !issue)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
 
   const [
@@ -398,7 +386,7 @@ export async function getRunContext(
     repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
   ])
 
-  const serializedSteps = steps.map(serializeImplementationStep)
+  const serializedSteps = steps.map(serializeRunStep)
   // Tracking v2: completion gating uses hard blockers only.
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
@@ -420,14 +408,12 @@ export async function getRunContext(
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
   const canTerminate = blockers.length === 0
-  const serializedBriefs = briefs.map(serializeImplementationBrief)
-  const serializedDecisions = decisions.map(serializeImplementationDecision)
-  const serializedDependencies = dependencies.map(
-    serializeImplementationDependency
-  )
+  const serializedBriefs = briefs.map(serializeBrief)
+  const serializedDecisions = decisions.map(serializeDecision)
+  const serializedDependencies = dependencies.map(serializeRunDependency)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
-  const serializedChecks = checks.map(serializeVerificationCheck)
-  const serializedExecutions = executions.map(serializeAgentExecution)
+  const serializedChecks = checks.map(serializeVerification)
+  const serializedExecutions = executions.map(serializeExecution)
   const serializedLinks = links.error === null ? links.data : []
 
   const openChecks = serializedChecks
@@ -448,7 +434,7 @@ export async function getRunContext(
 
   const tracking = issue.externalWorkItems ?? []
 
-  const markdown = formatImplementationBrief({
+  const markdown = formatBrief({
     issue: {
       identifier: issue.identifier,
       title: issue.title,
@@ -506,9 +492,9 @@ export async function getRunContext(
 
   return {
     data: {
-      object: 'projects.implementation-context',
+      object: 'projects.run-context',
       issue,
-      run: serializeImplementationRun(run),
+      run: serializeRun(run),
       steps: serializedSteps,
       briefs: serializedBriefs,
       decisions: serializedDecisions,
@@ -522,10 +508,6 @@ export async function getRunContext(
         openCriteria,
         failedChecks,
         pendingChecks,
-        // Deprecated: lifecycle termination truth, not verification
-        // readiness. Use lifecycle.canTerminate instead.
-        canComplete: canTerminate,
-        blockers,
       },
       lifecycle: {
         canTerminate,
@@ -558,7 +540,7 @@ export async function getBriefContext(
   if (!briefRow)
     return {
       data: null,
-      error: getError('projects/implementation-brief-not-found'),
+      error: getError('projects/brief-not-found'),
     }
   const run = await resolveRun(tenant.id, briefRow.runId)
   if (run.error !== null) return run
@@ -577,16 +559,14 @@ export async function getBriefContext(
       repository.listChecksByRun(tenant.id, run.data.id),
     ])
 
-  const serializedBrief = serializeImplementationBrief(briefRow)
-  const serializedSteps = steps.map(serializeImplementationStep)
-  const serializedBriefs = briefs.map(serializeImplementationBrief)
-  const serializedDecisions = decisions.map(serializeImplementationDecision)
-  const serializedDependencies = dependencies.map(
-    serializeImplementationDependency
-  )
+  const serializedBrief = serializeBrief(briefRow)
+  const serializedSteps = steps.map(serializeRunStep)
+  const serializedBriefs = briefs.map(serializeBrief)
+  const serializedDecisions = decisions.map(serializeDecision)
+  const serializedDependencies = dependencies.map(serializeRunDependency)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
   const briefChecks = checks
-    .map(serializeVerificationCheck)
+    .map(serializeVerification)
     .filter((check) => check.briefId === briefRow.id || check.briefId === null)
   const step =
     serializedBrief.stepId === null
@@ -595,7 +575,7 @@ export async function getBriefContext(
           (candidate) => candidate.id === serializedBrief.stepId
         ) ?? null)
 
-  const markdown = formatImplementationBrief({
+  const markdown = formatBrief({
     issue: {
       identifier: issue.identifier,
       title: issue.title,
@@ -648,9 +628,9 @@ export async function getBriefContext(
 
   return {
     data: {
-      object: 'projects.implementation-brief-context',
+      object: 'projects.brief-context',
       issue,
-      run: serializeImplementationRun(run.data),
+      run: serializeRun(run.data),
       brief: serializedBrief,
       step,
       decisions: serializedDecisions,
@@ -673,7 +653,7 @@ export async function getRunHandoff(
   if (!tenant || !run || !issue)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
 
   const [steps, briefs, decisions, criteria, checks] = await Promise.all([
@@ -684,11 +664,11 @@ export async function getRunHandoff(
     repository.listChecksByRun(tenant.id, run.id),
   ])
 
-  const serializedSteps = steps.map(serializeImplementationStep)
-  const serializedBriefs = briefs.map(serializeImplementationBrief)
-  const serializedDecisions = decisions.map(serializeImplementationDecision)
+  const serializedSteps = steps.map(serializeRunStep)
+  const serializedBriefs = briefs.map(serializeBrief)
+  const serializedDecisions = decisions.map(serializeDecision)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
-  const serializedChecks = checks.map(serializeVerificationCheck)
+  const serializedChecks = checks.map(serializeVerification)
 
   const openBriefs = serializedBriefs
     .filter(
@@ -705,7 +685,7 @@ export async function getRunHandoff(
 
   const tracking = issue.externalWorkItems ?? []
 
-  const markdown = formatImplementationHandoff({
+  const markdown = formatRunHandoff({
     issue: {
       identifier: issue.identifier,
       title: issue.title,
@@ -753,9 +733,9 @@ export async function getRunHandoff(
 
   return {
     data: {
-      object: 'projects.implementation-handoff',
+      object: 'projects.handoff',
       issue,
-      run: serializeImplementationRun(run),
+      run: serializeRun(run),
       steps: serializedSteps,
       briefs: serializedBriefs,
       decisions: serializedDecisions,

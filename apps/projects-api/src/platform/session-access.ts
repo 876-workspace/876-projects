@@ -33,7 +33,7 @@ export type SessionAccess = {
   permissions: string[]
 }
 
-export type SessionAccessOutcome =
+export type SessionAccessResult =
   | { status: 'ok'; access: SessionAccess }
   | { status: 'denied' }
   | { status: 'unavailable' }
@@ -63,7 +63,7 @@ export async function resolveSessionAccess(options: {
   userId: string
   organizationId: string
   deps?: SessionAccessDeps
-}): Promise<SessionAccessOutcome> {
+}): Promise<SessionAccessResult> {
   const coreBaseUrl = (options.deps?.coreBaseUrl ?? process.env.API_URL ?? '')
     .trim()
     .replace(/\/+$/, '')

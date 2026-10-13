@@ -45,10 +45,7 @@ export function recommendGitHubPublication(
       suitability.repositoryDiscoverable,
       'Work belongs in repository issue discovery',
     ],
-    [
-      suitability.independentOfRun,
-      'Work stands independently of an implementation run',
-    ],
+    [suitability.independentOfRun, 'Work stands independently of an Run'],
     [
       suitability.usefulExternalDiscussion,
       'Discussion is useful outside the current session',

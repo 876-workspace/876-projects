@@ -15,7 +15,7 @@ function makeTemplate(overrides?: Partial<ProjectTemplate>): ProjectTemplate {
     description: 'Two-week delivery cadence',
     currentVersion: 3,
     sourceProjectId: null,
-    counts: { phases: 4, taskLists: 2, workItems: 12, dependencies: 3 },
+    counts: { milestones: 4, taskLists: 2, workItems: 12, dependencies: 3 },
     createdAt: Date.UTC(2026, 0, 5) / 1000,
     updatedAt: Date.UTC(2026, 2, 4) / 1000,
     ...overrides,
@@ -114,7 +114,7 @@ describe('TemplateList', () => {
 
     expect(
       within(screen.getByRole('table')).getByText(
-        '4 phases · 2 task lists · 12 work items · 3 dependencies'
+        '4 milestones · 2 task lists · 12 work items · 3 dependencies'
       )
     ).toBeInTheDocument()
   })
@@ -125,7 +125,7 @@ describe('TemplateList', () => {
         templates={[
           makeTemplate({
             counts: {
-              phases: 1,
+              milestones: 1,
               taskLists: 1,
               workItems: 1,
               dependencies: 1,
@@ -138,7 +138,7 @@ describe('TemplateList', () => {
 
     expect(
       within(screen.getByRole('table')).getByText(
-        '1 phase · 1 task list · 1 work item · 1 dependency'
+        '1 milestone · 1 task list · 1 work item · 1 dependency'
       )
     ).toBeInTheDocument()
   })
@@ -149,7 +149,7 @@ describe('TemplateList', () => {
         templates={[
           makeTemplate({
             counts: {
-              phases: 0,
+              milestones: 0,
               taskLists: 0,
               workItems: 0,
               dependencies: 0,
@@ -162,7 +162,7 @@ describe('TemplateList', () => {
 
     expect(
       within(screen.getByRole('table')).getByText(
-        '0 phases · 0 task lists · 0 work items · 0 dependencies'
+        '0 milestones · 0 task lists · 0 work items · 0 dependencies'
       )
     ).toBeInTheDocument()
   })

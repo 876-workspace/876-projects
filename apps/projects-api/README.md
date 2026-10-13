@@ -34,10 +34,10 @@ An identical source retry returns its existing report; changed content produces
 a registered source-conflict error.
 
 Final reports are immutable. Corrections create a new report referencing the
-superseded report from the same execution. Final status and failed outcome can
+superseded report from the same execution. Final status and failed milestone can
 coexist. Before an execution's first new report, legacy Markdown is preserved
 as a first-class historical report so compatibility projection cannot erase it.
-Unknown historical outcomes remain null.
+Unknown historical milestones remain null.
 
 Report-library queries select summaries and attribution without Markdown bodies,
 apply filters server-side and use bounded cursor pagination. Submission date

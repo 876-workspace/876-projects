@@ -29,7 +29,7 @@ export const revisionParamsSchema = z.strictObject({
 
 export const listPagesQuerySchema = z.strictObject({
   issueId: z.string().trim().min(1).optional(),
-  implementationRunId: z.string().trim().min(1).optional(),
+  runId: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),
   parentPageId: z.string().trim().min(1).nullable().optional(),
@@ -39,7 +39,7 @@ export const WIKI_PAGE_KINDS = [
   'document',
   'plan',
   'specification',
-  'implementation-plan',
+  'plan',
   'investigation',
   'architecture',
   'decision-record',
@@ -64,19 +64,13 @@ export const createPageBodySchema = z.strictObject({
   slug: slugSchema.optional(),
   parentPageId: z.string().trim().min(1).nullable().optional(),
   issueId: z.string().trim().min(1).nullable().optional(),
-  implementationRunId: z.string().trim().min(1).nullable().optional(),
-  implementationPlanStatus: z
+  runId: z.string().trim().min(1).nullable().optional(),
+  planStatus: z
     .enum(['draft', 'active', 'superseded', 'completed'])
     .nullable()
     .optional(),
-  implementationPlanSourceRef: z
-    .string()
-    .trim()
-    .min(1)
-    .max(300)
-    .nullable()
-    .optional(),
-  implementationPlanSummary: z.string().max(5000).nullable().optional(),
+  planSourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+  planSummary: z.string().max(5000).nullable().optional(),
   kind: wikiPageKindSchema.nullable().optional(),
   authorUserId: z.string().trim().min(1).optional(),
   authorExecutionId: z.string().trim().min(1).optional(),
@@ -91,19 +85,13 @@ export const updatePageBodySchema = z
     ...concurrencyFields,
     parentPageId: z.string().trim().min(1).nullable().optional(),
     issueId: z.string().trim().min(1).nullable().optional(),
-    implementationRunId: z.string().trim().min(1).nullable().optional(),
-    implementationPlanStatus: z
+    runId: z.string().trim().min(1).nullable().optional(),
+    planStatus: z
       .enum(['draft', 'active', 'superseded', 'completed'])
       .nullable()
       .optional(),
-    implementationPlanSourceRef: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .nullable()
-      .optional(),
-    implementationPlanSummary: z.string().max(5000).nullable().optional(),
+    planSourceRef: z.string().trim().min(1).max(300).nullable().optional(),
+    planSummary: z.string().max(5000).nullable().optional(),
     kind: wikiPageKindSchema.nullable().optional(),
     authorUserId: z.string().trim().min(1).optional(),
     authorExecutionId: z.string().trim().min(1).optional(),

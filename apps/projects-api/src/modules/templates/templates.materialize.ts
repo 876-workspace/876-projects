@@ -20,7 +20,7 @@ export type MissingReferences = {
   labels: string[]
 }
 
-export type PlannedPhase = {
+export type PlannedMilestone = {
   ref: string
   key: string
   name: string
@@ -34,7 +34,7 @@ export type PlannedTaskList = {
   ref: string
   name: string
   description: string | null
-  phaseIndex: number | null
+  milestoneIndex: number | null
   start: number | null
   end: number | null
   position: number
@@ -52,7 +52,7 @@ export type PlannedWorkItem = {
   priority: string
   estimate: number | null
   labelIds: string[]
-  phaseIndex: number | null
+  milestoneIndex: number | null
   taskListIndex: number | null
   parentPlanIndex: number | null
   plannedStart: number | null
@@ -71,7 +71,7 @@ export type PlannedDependency = {
 
 export type PlannedBudget = {
   scope: string
-  phaseIndex: number | null
+  milestoneIndex: number | null
   amountMinor: number | null
   hours: number | null
   thresholdPercent: number
@@ -91,7 +91,7 @@ export type PlannedCustomField = {
 
 export type MaterializePlan = {
   startDate: number
-  phases: PlannedPhase[]
+  milestones: PlannedMilestone[]
   taskLists: PlannedTaskList[]
   workItems: PlannedWorkItem[]
   dependencies: PlannedDependency[]
@@ -122,14 +122,14 @@ export function addDays(startDate: number, days: number): number {
 
 function absoluteAt(
   startDate: number,
-  offsetDays: number | undefined,
+  offsetDays: number | undefined
 ): number | null {
   return offsetDays === undefined ? null : addDays(startDate, offsetDays)
 }
 
 function spanEnd(
   start: number | null,
-  durationDays: number | null | undefined,
+  durationDays: number | null | undefined
 ): number | null {
   if (start === null || durationDays === null || durationDays === undefined)
     return null
@@ -171,7 +171,7 @@ function findDependencyCycle(edges: Array<[number, number]>): number[] | null {
 
 /** Orders work-item indexes so parents are created before their children. */
 export function orderParentsBeforeChildren(
-  parentByIndex: Map<number, number | null>,
+  parentByIndex: Map<number, number | null>
 ): number[] | null {
   const ordered: number[] = []
   const visiting = new Set<number>()
@@ -208,28 +208,35 @@ export function orderParentsBeforeChildren(
 export function planMaterialization(
   definition: TemplateDefinition,
   options: MaterializeOptions,
-  catalogs: MaterializeCatalogs,
+  catalogs: MaterializeCatalogs
 ): MaterializeResult {
-  const phases = definition.phases ?? []
+  const milestones = definition.milestones ?? []
   const taskLists = definition.taskLists ?? []
   const items = options.includeWorkItems ? (definition.workItems ?? []) : []
-  const links = options.includeWorkItems && options.includeDependencies
-    ? (definition.dependencies ?? [])
-    : []
+  const links =
+    options.includeWorkItems && options.includeDependencies
+      ? (definition.dependencies ?? [])
+      : []
 
-  const phaseIndexByRef = new Map<string, number>()
-  const phaseKeys = new Set<string>()
-  for (let index = 0; index < phases.length; index += 1) {
-    const ref = phases[index]?.ref as string
-    if (phaseIndexByRef.has(ref)) {
-      return { status: 'invalid-refs', message: `Duplicate phase ref: ${ref}` }
+  const milestoneIndexByRef = new Map<string, number>()
+  const milestoneKeys = new Set<string>()
+  for (let index = 0; index < milestones.length; index += 1) {
+    const ref = milestones[index]?.ref as string
+    if (milestoneIndexByRef.has(ref)) {
+      return {
+        status: 'invalid-refs',
+        message: `Duplicate milestone ref: ${ref}`,
+      }
     }
-    phaseIndexByRef.set(ref, index)
-    const key = phases[index]?.key as string
-    if (phaseKeys.has(key)) {
-      return { status: 'invalid-refs', message: `Duplicate phase key: ${key}` }
+    milestoneIndexByRef.set(ref, index)
+    const key = milestones[index]?.key as string
+    if (milestoneKeys.has(key)) {
+      return {
+        status: 'invalid-refs',
+        message: `Duplicate milestone key: ${key}`,
+      }
     }
-    phaseKeys.add(key)
+    milestoneKeys.add(key)
   }
 
   const taskListIndexByRef = new Map<string, number>()
@@ -256,43 +263,45 @@ export function planMaterialization(
     itemIndexByRef.set(ref, index)
   }
 
-  const plannedPhases: PlannedPhase[] = phases.map((phase, index) => {
-    const start = absoluteAt(options.startDate, phase.startOffsetDays)
-    return {
-      ref: phase.ref,
-      key: phase.key,
-      name: phase.name,
-      description: phase.description ?? null,
-      start,
-      end: spanEnd(start, phase.durationDays),
-      position: phase.position ?? index,
+  const plannedMilestones: PlannedMilestone[] = milestones.map(
+    (milestone, index) => {
+      const start = absoluteAt(options.startDate, milestone.startOffsetDays)
+      return {
+        ref: milestone.ref,
+        key: milestone.key,
+        name: milestone.name,
+        description: milestone.description ?? null,
+        start,
+        end: spanEnd(start, milestone.durationDays),
+        position: milestone.position ?? index,
+      }
     }
-  })
+  )
 
   for (const list of taskLists) {
     if (
-      list.phaseRef !== undefined &&
-      list.phaseRef !== null &&
-      !phaseIndexByRef.has(list.phaseRef)
+      list.milestoneRef !== undefined &&
+      list.milestoneRef !== null &&
+      !milestoneIndexByRef.has(list.milestoneRef)
     ) {
       return {
         status: 'invalid-refs',
-        message: `Unknown phase ref: ${list.phaseRef}`,
+        message: `Unknown milestone ref: ${list.milestoneRef}`,
       }
     }
   }
 
   const plannedTaskLists: PlannedTaskList[] = taskLists.map((list, index) => {
-    const phaseIndex =
-      list.phaseRef === undefined || list.phaseRef === null
+    const milestoneIndex =
+      list.milestoneRef === undefined || list.milestoneRef === null
         ? null
-        : (phaseIndexByRef.get(list.phaseRef) as number)
+        : (milestoneIndexByRef.get(list.milestoneRef) as number)
     const start = absoluteAt(options.startDate, list.startOffsetDays)
     return {
       ref: list.ref,
       name: list.name,
       description: list.description ?? null,
-      phaseIndex,
+      milestoneIndex,
       start,
       end: spanEnd(start, list.durationDays),
       position: list.position ?? index,
@@ -303,11 +312,11 @@ export function planMaterialization(
   const parentPlanIndex = new Map<number, number | null>()
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index] as (typeof items)[number]
-    if (item.phaseRef !== undefined && item.phaseRef !== null) {
-      if (!phaseIndexByRef.has(item.phaseRef)) {
+    if (item.milestoneRef !== undefined && item.milestoneRef !== null) {
+      if (!milestoneIndexByRef.has(item.milestoneRef)) {
         return {
           status: 'invalid-refs',
-          message: `Unknown phase ref: ${item.phaseRef}`,
+          message: `Unknown milestone ref: ${item.milestoneRef}`,
         }
       }
     }
@@ -381,7 +390,7 @@ export function planMaterialization(
     const parentIndex = parentPlanIndex.get(itemIndex) ?? null
     if (parentIndex !== null && planIndexByItemIndex.has(parentIndex)) {
       const parentType = catalogs.workItemTypes.get(
-        (items[parentIndex] as (typeof items)[number]).typeKey,
+        (items[parentIndex] as (typeof items)[number]).typeKey
       )
       const childLevel = workItemType.hierarchyLevel
       const parentLevel = parentType?.hierarchyLevel ?? childLevel
@@ -412,12 +421,12 @@ export function planMaterialization(
       priority: item.priority ?? 'none',
       estimate: item.estimate ?? null,
       labelIds: (item.labels ?? []).map(
-        (label) => catalogs.labels.get(label) as string,
+        (label) => catalogs.labels.get(label) as string
       ),
-      phaseIndex:
-        item.phaseRef === undefined || item.phaseRef === null
+      milestoneIndex:
+        item.milestoneRef === undefined || item.milestoneRef === null
           ? null
-          : (phaseIndexByRef.get(item.phaseRef) as number),
+          : (milestoneIndexByRef.get(item.milestoneRef) as number),
       taskListIndex:
         item.taskListRef === undefined || item.taskListRef === null
           ? null
@@ -474,13 +483,13 @@ export function planMaterialization(
   }
 
   const cycle = findDependencyCycle(
-    plannedDependencies.map((link) => [link.fromPlanIndex, link.toPlanIndex]),
+    plannedDependencies.map((link) => [link.fromPlanIndex, link.toPlanIndex])
   )
   if (cycle !== null) {
     return {
       status: 'dependency-cycle',
       cycle: cycle.map(
-        (planIndex) => plannedWorkItems[planIndex]?.ref ?? `#${planIndex}`,
+        (planIndex) => plannedWorkItems[planIndex]?.ref ?? `#${planIndex}`
       ),
     }
   }
@@ -488,36 +497,36 @@ export function planMaterialization(
   const plannedBudgets: PlannedBudget[] = []
   if (options.includeBudgets) {
     for (const budget of definition.budgetDefaults ?? []) {
-      let phaseIndex: number | null = null
+      let milestoneIndex: number | null = null
       if (budget.scope === 'milestone') {
-        if (budget.phaseRef === undefined || budget.phaseRef === null) {
+        if (budget.milestoneRef === undefined || budget.milestoneRef === null) {
           return {
             status: 'invalid-refs',
-            message: 'Milestone budget is missing its phase ref',
+            message: 'Milestone budget is missing its milestone ref',
           }
         }
-        const resolved = phaseIndexByRef.get(budget.phaseRef)
+        const resolved = milestoneIndexByRef.get(budget.milestoneRef)
         if (resolved === undefined) {
           return {
             status: 'invalid-refs',
-            message: `Unknown phase ref: ${budget.phaseRef}`,
+            message: `Unknown milestone ref: ${budget.milestoneRef}`,
           }
         }
-        phaseIndex = resolved
+        milestoneIndex = resolved
       }
       plannedBudgets.push({
         scope: budget.scope,
-        phaseIndex,
+        milestoneIndex,
         amountMinor: budget.amountMinor ?? null,
         hours: budget.hours ?? null,
         thresholdPercent: budget.thresholdPercent ?? 80,
         periodStart: absoluteAt(
           options.startDate,
-          budget.periodStartOffsetDays ?? undefined,
+          budget.periodStartOffsetDays ?? undefined
         ),
         periodEnd: absoluteAt(
           options.startDate,
-          budget.periodEndOffsetDays ?? undefined,
+          budget.periodEndOffsetDays ?? undefined
         ),
       })
     }
@@ -541,13 +550,13 @@ export function planMaterialization(
     required: field.required ?? false,
     description: field.description ?? null,
     workItemTypeIds: (field.typeKeys ?? []).map(
-      (typeKey) => catalogs.workItemTypes.get(typeKey)?.id ?? typeKey,
+      (typeKey) => catalogs.workItemTypes.get(typeKey)?.id ?? typeKey
     ),
   }))
 
   const plan: MaterializePlan = {
     startDate: options.startDate,
-    phases: plannedPhases,
+    milestones: plannedMilestones,
     taskLists: plannedTaskLists,
     workItems: plannedWorkItems,
     dependencies: plannedDependencies,
@@ -556,4 +565,3 @@ export function planMaterialization(
   }
   return { status: 'ok', plan, missing: collectMissing(missing) }
 }
-

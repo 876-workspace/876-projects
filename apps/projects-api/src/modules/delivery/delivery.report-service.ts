@@ -1,6 +1,6 @@
 import type {
-  AgentExecutionReport,
-  AgentExecutionReportSummary,
+  ExecutionReport,
+  ExecutionReportSummary,
   ExecutionReportKind,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
@@ -14,8 +14,8 @@ import {
   type ServiceResult,
 } from './delivery.service.js'
 import {
-  serializeAgentExecutionReport,
-  serializeAgentExecutionReportSummary,
+  serializeExecutionReport,
+  serializeExecutionReportSummary,
 } from './delivery.serializers.js'
 import type {
   CreateExecutionReportBody,
@@ -45,7 +45,7 @@ export async function listExecutionReports(
   query: ListExecutionReportsQuery
 ): Promise<
   ServiceResult<{
-    items: AgentExecutionReportSummary[]
+    items: ExecutionReportSummary[]
     hasMore: boolean
     totalCount: null
   }>
@@ -69,9 +69,7 @@ export async function listExecutionReports(
   )
   return {
     data: {
-      items: rows
-        .slice(0, query.limit)
-        .map(serializeAgentExecutionReportSummary),
+      items: rows.slice(0, query.limit).map(serializeExecutionReportSummary),
       hasMore: rows.length > query.limit,
       totalCount: null,
     },
@@ -88,13 +86,13 @@ export type LegacyExecutionReportSource = {
   role: string
   reportMarkdown: string | null
   reportSummary: string | null
-  reportOutcome: string | null
+  reportResult: string | null
   finishedAt: bigint | null
   updatedAt: bigint
 }
 
 export function legacyBackfillSourceRef(executionId: string) {
-  return `legacy-agent-execution-report:${executionId}`
+  return `legacy-execution-report:${executionId}`
 }
 
 export function buildLegacyBackfillReport(
@@ -106,7 +104,7 @@ export function buildLegacyBackfillReport(
   return {
     kind,
     status: 'final' as const,
-    outcome: execution.reportOutcome,
+    result: execution.reportResult,
     title: reportTitle(kind),
     summary: execution.reportSummary ?? '',
     bodyMarkdown: execution.reportMarkdown,
@@ -127,7 +125,7 @@ export async function preserveLegacyExecutionReport(
   const mapped = buildLegacyBackfillReport(store.execution)
   if (!mapped || (await store.hasReports())) return
   return store.create({
-    id: generateId('agentExecutionReport'),
+    id: generateId('executionReport'),
     ...mapped,
   })
 }
@@ -144,7 +142,7 @@ function sameSubmission(
     row.bodyMarkdown === body.bodyMarkdown &&
     (row.status === body.status ||
       (row.status === 'superseded' && body.status === 'final')) &&
-    row.outcome === (body.outcome ?? null) &&
+    row.result === (body.result ?? null) &&
     row.artifactType === (body.artifactType ?? null) &&
     JSON.stringify(row.artifactMetadata) ===
       JSON.stringify(body.artifactMetadata ?? null) &&
@@ -156,11 +154,11 @@ export async function createExecutionReport(
   organizationId: string,
   executionId: string,
   body: CreateExecutionReportBody
-): Promise<ServiceResult<AgentExecutionReport>> {
-  if (body.status === 'final' && body.outcome == null) {
+): Promise<ServiceResult<ExecutionReport>> {
+  if (body.status === 'final' && body.result == null) {
     return {
       data: null,
-      error: getError('projects/execution-report-outcome-required'),
+      error: getError('projects/execution-report-result-required'),
     }
   }
   const tenant = await resolveEnabledTenant(organizationId)
@@ -174,7 +172,7 @@ export async function createExecutionReport(
         const existing = await store.source(body.sourceRef)
         if (existing)
           return sameSubmission(existing, body, kind)
-            ? { data: serializeAgentExecutionReport(existing), error: null }
+            ? { data: serializeExecutionReport(existing), error: null }
             : {
                 data: null,
                 error: getError('projects/execution-report-source-conflict'),
@@ -192,7 +190,7 @@ export async function createExecutionReport(
       const legacy = await preserveLegacyExecutionReport(store)
       if (body.sourceRef && legacy?.sourceRef === body.sourceRef) {
         return sameSubmission(legacy, body, kind)
-          ? { data: serializeAgentExecutionReport(legacy), error: null }
+          ? { data: serializeExecutionReport(legacy), error: null }
           : {
               data: null,
               error: getError('projects/execution-report-source-conflict'),
@@ -200,13 +198,13 @@ export async function createExecutionReport(
       }
       const timestamp = toDbUnixSeconds(nowUnixSeconds())
       const row = await store.create({
-        id: generateId('agentExecutionReport'),
+        id: generateId('executionReport'),
         kind,
         title: body.title ?? reportTitle(kind),
         summary: body.summary ?? '',
         bodyMarkdown: body.bodyMarkdown,
         status: body.status,
-        outcome: body.outcome ?? null,
+        result: body.result ?? null,
         sourceRef: body.sourceRef ?? null,
         artifactType: body.artifactType ?? null,
         artifactMetadata: body.artifactMetadata ?? null,
@@ -247,7 +245,7 @@ export async function createExecutionReport(
           reportId: row.id,
           eventType: 'report.finalized',
           actorType: 'system',
-          metadata: { sequence: row.sequence, kind, outcome: row.outcome },
+          metadata: { sequence: row.sequence, kind, result: row.result },
           occurredAt: timestamp,
         })
       if (superseded)
@@ -264,13 +262,13 @@ export async function createExecutionReport(
           metadata: { supersededBySequence: row.sequence },
           occurredAt: timestamp,
         })
-      return { data: serializeAgentExecutionReport(row), error: null }
+      return { data: serializeExecutionReport(row), error: null }
     }
   )
   return (
     result ?? {
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     }
   )
 }
@@ -278,12 +276,12 @@ export async function createExecutionReport(
 export async function retrieveExecutionReport(
   organizationId: string,
   reportId: string
-): Promise<ServiceResult<AgentExecutionReport>> {
+): Promise<ServiceResult<ExecutionReport>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const row = await repository.retrieveExecutionReport(tenant.data.id, reportId)
   return row
-    ? { data: serializeAgentExecutionReport(row), error: null }
+    ? { data: serializeExecutionReport(row), error: null }
     : { data: null, error: getError('projects/execution-report-not-found') }
 }
 
@@ -291,7 +289,7 @@ export async function finalizeExecutionReport(
   organizationId: string,
   reportId: string,
   body: FinalizeExecutionReportBody
-): Promise<ServiceResult<AgentExecutionReport>> {
+): Promise<ServiceResult<ExecutionReport>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const existing = await repository.retrieveExecutionReport(
@@ -315,13 +313,13 @@ export async function finalizeExecutionReport(
         }
       if (row.status === 'final') {
         const identical =
-          row.outcome === body.outcome &&
+          row.result === body.result &&
           (body.title === undefined || row.title === body.title) &&
           (body.summary === undefined || row.summary === body.summary) &&
           (body.bodyMarkdown === undefined ||
             row.bodyMarkdown === body.bodyMarkdown)
         return identical
-          ? { data: serializeAgentExecutionReport(row), error: null }
+          ? { data: serializeExecutionReport(row), error: null }
           : { data: null, error: getError('projects/execution-report-final') }
       }
       if (row.status !== 'partial')
@@ -347,10 +345,10 @@ export async function finalizeExecutionReport(
         reportId: final.id,
         eventType: 'report.finalized',
         actorType: 'system',
-        metadata: { sequence: final.sequence, outcome: final.outcome },
+        metadata: { sequence: final.sequence, result: final.result },
         occurredAt: timestamp,
       })
-      return { data: serializeAgentExecutionReport(final), error: null }
+      return { data: serializeExecutionReport(final), error: null }
     }
   )
   return (
@@ -367,7 +365,7 @@ export async function listReportsByExecution(
   options: { limit?: number; startingAfter?: string } = {}
 ): Promise<
   ServiceResult<{
-    items: AgentExecutionReport[]
+    items: ExecutionReport[]
     hasMore: boolean
     totalCount: null
   }>
@@ -379,7 +377,7 @@ export async function listReportsByExecution(
     executionId
   )
   if (!execution)
-    return { data: null, error: getError('projects/agent-execution-not-found') }
+    return { data: null, error: getError('projects/execution-not-found') }
   const run = await resolveRun(tenant.data.id, execution.runId)
   if (run.error !== null) return run
   const limit = Math.min(Math.max(options.limit ?? 25, 1), 100)
@@ -401,7 +399,7 @@ export async function listReportsByExecution(
   )
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeAgentExecutionReport),
+      items: rows.slice(0, limit).map(serializeExecutionReport),
       hasMore: rows.length > limit,
       totalCount: null,
     },
@@ -415,7 +413,7 @@ export async function listReportsByRun(
   options: { limit?: number; startingAfter?: string } = {}
 ): Promise<
   ServiceResult<{
-    items: AgentExecutionReport[]
+    items: ExecutionReport[]
     hasMore: boolean
     totalCount: null
   }>
@@ -443,7 +441,7 @@ export async function listReportsByRun(
   })
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeAgentExecutionReport),
+      items: rows.slice(0, limit).map(serializeExecutionReport),
       hasMore: rows.length > limit,
       totalCount: null,
     },

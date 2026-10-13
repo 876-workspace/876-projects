@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { ActiveDeliveryScope } from '@/types/active-delivery-stream'
 import { createActiveDeliveryScopeStream } from './active-delivery-stream'
 
-function scope(overrides: Partial<ActiveDeliveryScope> = {}): ActiveDeliveryScope {
+function scope(
+  overrides: Partial<ActiveDeliveryScope> = {}
+): ActiveDeliveryScope {
   return {
     object: 'active-delivery-scope',
     scope: {
-      kind: 'phase',
-      id: 'phase_1',
+      kind: 'milestone',
+      id: 'milestone_1',
       key: 'PROJ-PH1',
       title: 'V1',
       status: 'active',
@@ -63,11 +65,11 @@ describe('ActiveDeliveryScope SSE stream', () => {
     expect(await readNext(reader)).toContain('retry: 1000')
     const snapshot = await readNext(reader)
     expect(snapshot).toContain('event: snapshot')
-    expect(snapshot).toContain('"kind":"phase"')
+    expect(snapshot).toContain('"kind":"milestone"')
     await reader.cancel()
   })
 
-  it('upserts a Phase scope in place when child Issue content changes', async () => {
+  it('upserts a Milestone scope in place when child Issue content changes', async () => {
     let calls = 0
     const stream = createActiveDeliveryScopeStream({
       initialScopes: [scope()],
@@ -97,7 +99,7 @@ describe('ActiveDeliveryScope SSE stream', () => {
 
     expect(calls).toBeGreaterThan(0)
     expect(update).toContain('event: upsert')
-    expect(update).toContain('"kind":"phase"')
+    expect(update).toContain('"kind":"milestone"')
     await reader.cancel()
   })
 

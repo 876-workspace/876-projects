@@ -325,7 +325,7 @@ export const richDocBookmarkBlockSchema = richDocBlock(
 // fallback so missing or inaccessible targets render an unavailable state.
 
 export const richDocReferenceTargetSchema = z.enum([
-  'phase',
+  'milestone',
   'issue',
   'software-entity',
   'run',
@@ -406,7 +406,7 @@ export const richDocAcceptanceCriteriaBlockSchema = richDocBlock(
   richDocAcceptanceCriteriaDataSchema
 )
 
-export const richDocVerificationCheckDataSchema = z.strictObject({
+export const richDocVerificationDataSchema = z.strictObject({
   items: z
     .array(
       z.strictObject({
@@ -418,12 +418,12 @@ export const richDocVerificationCheckDataSchema = z.strictObject({
     .min(1)
     .max(200),
 })
-export type RichDocVerificationCheckData = z.infer<
-  typeof richDocVerificationCheckDataSchema
+export type RichDocVerificationData = z.infer<
+  typeof richDocVerificationDataSchema
 >
-export const richDocVerificationCheckBlockSchema = richDocBlock(
-  'verification-check',
-  richDocVerificationCheckDataSchema
+export const richDocVerificationBlockSchema = richDocBlock(
+  'verification',
+  richDocVerificationDataSchema
 )
 
 export const richDocDependencyDataSchema = z.strictObject({
@@ -742,7 +742,7 @@ export const richDocBlockSchema = z.discriminatedUnion('type', [
   richDocRiskBlockSchema,
   richDocAssumptionBlockSchema,
   richDocAcceptanceCriteriaBlockSchema,
-  richDocVerificationCheckBlockSchema,
+  richDocVerificationBlockSchema,
   richDocDependencyBlockSchema,
   richDocCodeReferenceBlockSchema,
   richDocFileReferenceBlockSchema,
@@ -778,7 +778,7 @@ export const RICHDOC_BLOCK_TYPES = [
   'risk',
   'assumption',
   'acceptance-criteria',
-  'verification-check',
+  'verification',
   'dependency',
   'code-reference',
   'file-reference',

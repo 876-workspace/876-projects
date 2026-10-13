@@ -29,7 +29,7 @@ import {
   type PortalIssue,
   type PortalMilestone,
   type PortalMilestoneComment,
-  type PortalPhaseHours,
+  type PortalMilestoneHours,
   type PortalWikiPage,
 } from './portal.serializers.js'
 
@@ -300,7 +300,10 @@ async function visibleSubjectIds(scope: PortalScope): Promise<{
     const page = await issues.listVisibleIssues(
       scope.organizationId,
       scope.projectId,
-      { limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) }
+      {
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      }
     )
     if (page.error || !page.data) break
     for (const item of page.data.items) issueIds.add(item.id)
@@ -308,13 +311,14 @@ async function visibleSubjectIds(scope: PortalScope): Promise<{
     startingAfter = page.data.items[page.data.items.length - 1]?.id
     if (!startingAfter) break
   }
-  const milestones = await workStructure.listVisibleMilestones(
+  const visibleMilestones = await workStructure.listVisibleMilestones(
     scope.organizationId,
     scope.projectId,
     { limit: 100 }
   )
-  if (!milestones.error && milestones.data)
-    for (const milestone of milestones.data) milestoneIds.add(milestone.id)
+  if (!visibleMilestones.error && visibleMilestones.data)
+    for (const milestone of visibleMilestones.data)
+      milestoneIds.add(milestone.id)
   return { issueIds, milestoneIds }
 }
 
@@ -344,8 +348,7 @@ export async function listActivity(
       !subjects.milestoneIds.has(item.subjectId)
     )
       continue
-    if (item.kind !== 'issue-event' && item.kind !== 'milestone-event')
-      continue
+    if (item.kind !== 'issue-event' && item.kind !== 'milestone-event') continue
     items.push({
       object: 'portal.activity-item',
       id: item.id,
@@ -366,42 +369,46 @@ export async function listActivity(
   }
 }
 
-export async function getTimeByPhase(
+export async function getTimeByMilestone(
   scope: PortalScope
-): Promise<ServiceResult<PortalPhaseHours[]>> {
+): Promise<ServiceResult<PortalMilestoneHours[]>> {
   const denied = flagError(scope.grant.allowTime)
   if (denied) return { data: null, error: denied }
   const entries = await time.listTimeEntries(scope.organizationId, {
     projectId: scope.projectId,
   })
   if (entries.error) return { data: null, error: entries.error }
-  const milestones = await workStructure.listVisibleMilestones(
+  const visibleMilestones = await workStructure.listVisibleMilestones(
     scope.organizationId,
     scope.projectId,
     { limit: 100 }
   )
   const names = new Map<string, string>()
-  if (!milestones.error && milestones.data)
-    for (const milestone of milestones.data) names.set(milestone.id, milestone.name)
+  if (!visibleMilestones.error && visibleMilestones.data)
+    for (const milestone of visibleMilestones.data)
+      names.set(milestone.id, milestone.name)
 
-  const minutesByPhase = new Map<string | null, number>()
+  const minutesByMilestone = new Map<string | null, number>()
   for (const entry of entries.data) {
     if (entry.durationMinutes === null || entry.durationMinutes === undefined)
       continue
     const key = entry.milestoneId ?? null
-    minutesByPhase.set(key, (minutesByPhase.get(key) ?? 0) + entry.durationMinutes)
+    minutesByMilestone.set(
+      key,
+      (minutesByMilestone.get(key) ?? 0) + entry.durationMinutes
+    )
   }
-  const phases: PortalPhaseHours[] = []
-  for (const [milestoneId, minutes] of minutesByPhase) {
-    phases.push({
-      object: 'portal.phase-hours',
+  const milestones: PortalMilestoneHours[] = []
+  for (const [milestoneId, minutes] of minutesByMilestone) {
+    milestones.push({
+      object: 'portal.milestone-hours',
       milestoneId,
       milestoneName: milestoneId ? (names.get(milestoneId) ?? null) : null,
       hours: toHours(minutes),
     })
   }
-  phases.sort((left, right) => right.hours - left.hours)
-  return { data: phases, error: null }
+  milestones.sort((left, right) => right.hours - left.hours)
+  return { data: milestones, error: null }
 }
 
 export async function listInvoices(

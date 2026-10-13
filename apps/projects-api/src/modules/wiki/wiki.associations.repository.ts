@@ -26,7 +26,7 @@ export function associationRows(
 
 export function legacyAssociations(page: {
   issueId: string | null
-  implementationRunId: string | null
+  runId: string | null
   kind: string | null
 }): DocumentLink[] {
   const links: DocumentLink[] = []
@@ -35,14 +35,14 @@ export function legacyAssociations(page: {
       targetType: 'issue',
       targetId: page.issueId,
       relation:
-        page.kind === 'implementation-plan' || page.kind === 'plan'
+        page.kind === 'issue-plan' || page.kind === 'plan'
           ? 'plans'
           : 'documents',
     })
-  if (page.implementationRunId)
+  if (page.runId)
     links.push({
       targetType: 'run',
-      targetId: page.implementationRunId,
+      targetId: page.runId,
       relation: 'documents',
     })
   return links
@@ -67,7 +67,7 @@ export async function validateAssociationTargets(
               })
             : null
         break
-      case 'phase':
+      case 'milestone':
         target = await tx.milestone.findFirst({
           where: { ...where, deletedAt: null },
           select: { id: true },
@@ -80,7 +80,7 @@ export async function validateAssociationTargets(
         })
         break
       case 'run':
-        target = await tx.implementationRun.findFirst({
+        target = await tx.run.findFirst({
           where,
           select: { id: true },
         })
@@ -113,7 +113,7 @@ export async function readAssociations(page: {
   tenantId: string
   projectId: string
   issueId: string | null
-  implementationRunId: string | null
+  runId: string | null
   kind: string | null
 }) {
   const rows = await prisma.wikiPageAssociation.findMany({
@@ -161,7 +161,7 @@ export async function replaceAssociations(
     )
     if (invalid) return invalid
     if (
-      current.kind === 'implementation-plan' &&
+      current.kind === 'issue-plan' &&
       current.issueId &&
       !links.some(
         (link) =>
@@ -170,7 +170,7 @@ export async function replaceAssociations(
           link.relation === 'plans'
       )
     )
-      return 'The canonical implementation plan must retain its owning Issue association.'
+      return 'The canonical Plan must retain its owning Issue association.'
     const issues = links.filter(
       (link) =>
         link.targetType === 'issue' &&
@@ -182,10 +182,10 @@ export async function replaceAssociations(
     await tx.wikiPage.update({
       where: { id: page.id },
       data: {
-        ...(current.kind !== 'implementation-plan'
+        ...(current.kind !== 'issue-plan'
           ? {
               issueId: issues.length === 1 ? issues[0]!.targetId : null,
-              implementationRunId: runs.length === 1 ? runs[0]!.targetId : null,
+              runId: runs.length === 1 ? runs[0]!.targetId : null,
             }
           : {}),
         updatedAt: timestamp,

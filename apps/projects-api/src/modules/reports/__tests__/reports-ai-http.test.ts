@@ -6,14 +6,14 @@ const mocks = vi.hoisted(() => ({
   usage: vi.fn(),
   orchestration: vi.fn(),
   retries: vi.fn(),
-  outcomes: vi.fn(),
+  milestones: vi.fn(),
 }))
 vi.mock('../reports.service.js', () => ({
   getAiOverview: mocks.overview,
   getAiUsage: mocks.usage,
   getAiOrchestration: mocks.orchestration,
   getAiRetries: mocks.retries,
-  getAiOutcomes: mocks.outcomes,
+  getAiResults: mocks.milestones,
 }))
 const { createReportsRouter } = await import('../reports.routes.js')
 async function request(path: string, token = 'scoped-test-token') {
@@ -40,7 +40,7 @@ async function request(path: string, token = 'scoped-test-token') {
 }
 beforeEach(() => {
   vi.resetAllMocks()
-  mocks.outcomes.mockResolvedValue({
+  mocks.milestones.mockResolvedValue({
     data: { executions: [], reports: [] },
     error: null,
   })
@@ -110,7 +110,7 @@ it('exports same usage aggregates with formula-injection escaping', async () => 
   expect(result.text).toContain('averageDurationMs')
 })
 it('exports all other aggregates through their CSV routes', async () => {
-  for (const name of ['overview', 'orchestration', 'retries', 'outcomes']) {
+  for (const name of ['overview', 'orchestration', 'retries', 'results']) {
     const result = await request(`${name}?from=100&to=200&format=csv`)
     expect(result.status).toBe(200)
     expect(result.type).toContain('text/csv')

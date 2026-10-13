@@ -2,7 +2,14 @@ export type ActivityItem = {
   object: 'projects.activity'
   id: string
   kind: string
-  subjectType: 'project' | 'phase' | 'work-item' | 'timesheet' | 'automation-run' | 'discussion' | 'wiki-page'
+  subjectType:
+    | 'project'
+    | 'milestone'
+    | 'work-item'
+    | 'timesheet'
+    | 'automation-run'
+    | 'discussion'
+    | 'wiki-page'
   subjectId: string
   subjectLabel: string
   actorLabel: string | null

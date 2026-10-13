@@ -23,7 +23,7 @@ Issue hierarchy.
 
 - **Capture:** an undeveloped idea or request.
 - **Plan:** a Wiki-backed planning document with revisions and associations.
-- **Project Phase:** an outcome grouping that can contain several Issues.
+- **Project Phase:** a milestone grouping that can contain several Issues.
 - **Issue:** concrete schedulable work using configured WorkItemTypes.
 - **Run:** one implementation attempt for one Issue.
 - **Cycle:** a calendar time box. Assign one only when there is an actual
@@ -169,12 +169,12 @@ No separate local brief or report for that assignment is retained.
 
 The docs-only PR heads `f5aa34497ff40cbec333c2e826df7fa1a85ff2e8` and
 `4f6fbe33b7101009924a5584c6da620e80c75a7e` both reran the full checks with the
-same outcomes. On the latest completed rerun, GitHub run `38010830921` (App
+same milestones. On the latest completed rerun, GitHub run `38010830921` (App
 structure), `38010830953` (Couriers image), `38010830924` (Billing API quality),
 `38010830930` (UI tests), `38010830935` (Billing image), and `38010830972` (API
 image) completed. API image, Chromium smoke, and widget-browser passed;
 cross-browser nightly was skipped. The earlier docs-only reruns had the same
-outcomes.
+milestones.
 Latest local focused suites pass: Projects MCP 226 tests, Projects API 32,
 Projects UI 40, and shared Projects contracts 9 (307 total). Projects
 MCP/API/app/shared package typechecks also pass. Focused lint, formatting, RSC

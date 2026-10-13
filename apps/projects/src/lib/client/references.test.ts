@@ -39,7 +39,7 @@ describe('createReferenceResolver', () => {
     })
   })
 
-  it('resolves phases by key and name', async () => {
+  it('resolves milestones by key and name', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         data: { id: 'ms_2', key: 'M2', name: 'Auth', status: 'active' },
@@ -47,9 +47,9 @@ describe('createReferenceResolver', () => {
       })
     )
     const resolve = createReferenceResolver()
-    await expect(resolve('phase', 'ms_2')).resolves.toEqual({
+    await expect(resolve('milestone', 'ms_2')).resolves.toEqual({
       title: 'M2 · Auth',
-      url: '/phases/ms_2',
+      url: '/milestones/ms_2',
       status: 'active',
     })
   })

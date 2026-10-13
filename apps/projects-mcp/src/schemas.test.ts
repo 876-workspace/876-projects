@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  briefsCreateSchema,
+  briefsUpdateSchema,
   issueCommentSchema,
   issueCommentsSchema,
   issueCreateSchema,
@@ -16,12 +18,14 @@ import {
   projectGetSchema,
   projectsListSchema,
   projectUpdateSchema,
+  runStepsCreateSchema,
+  runStepsUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
   wikiPageCreateSchema,
   wikiPageUpdateSchema,
-  implementationPlansUpsertSchema,
+  issuePlansUpsertSchema,
 } from './schemas'
 
 describe('schemas', () => {
@@ -336,24 +340,24 @@ describe('schemas', () => {
 
     it('upserts canonical plans with Markdown, rich content, or a token', () => {
       expect(
-        implementationPlansUpsertSchema.safeParse({
+        issuePlansUpsertSchema.safeParse({
           issue: 'iss_1',
           bodyMarkdown: 'B',
         }).success
       ).toBe(true)
       expect(
-        implementationPlansUpsertSchema.safeParse({
+        issuePlansUpsertSchema.safeParse({
           issue: 'iss_1',
           contentFormat: 'richdoc',
           content: richdoc,
           expectedRevisionId: 'wrv_9',
         }).success
       ).toBe(true)
+      expect(issuePlansUpsertSchema.safeParse({ issue: 'iss_1' }).success).toBe(
+        false
+      )
       expect(
-        implementationPlansUpsertSchema.safeParse({ issue: 'iss_1' }).success
-      ).toBe(false)
-      expect(
-        implementationPlansUpsertSchema.safeParse({
+        issuePlansUpsertSchema.safeParse({
           issue: 'iss_1',
           bodyMarkdown: 'B',
           content: richdoc,
@@ -385,6 +389,72 @@ describe('schemas', () => {
           schema.safeParse({ ...valid, unexpectedField: true }).success
         ).toBe(false)
       }
+    })
+  })
+
+  describe('brief objective vocabulary (PROJ-638)', () => {
+    const createBase = {
+      run: 'imprun_1',
+      key: 'schema-brief',
+      title: 'Schema brief',
+      bodyMarkdown: 'Write the Prisma schema.',
+    }
+
+    it('accepts objective on brief create and update', () => {
+      const created = briefsCreateSchema.safeParse({
+        ...createBase,
+        objective: 'Ship the schema.',
+      })
+      expect(created.success).toBe(true)
+      if (created.success) {
+        expect(created.data.objective).toBe('Ship the schema.')
+      }
+
+      const updated = briefsUpdateSchema.safeParse({
+        brief: 'impbrf_1',
+        objective: 'Ship the schema.',
+      })
+      expect(updated.success).toBe(true)
+      if (updated.success) {
+        expect(updated.data.objective).toBe('Ship the schema.')
+      }
+    })
+
+    it('rejects the removed goal field with no compatibility alias', () => {
+      expect(
+        briefsCreateSchema.safeParse({ ...createBase, goal: 'Ship it.' })
+          .success
+      ).toBe(false)
+      expect(
+        briefsUpdateSchema.safeParse({ brief: 'impbrf_1', goal: 'Ship it.' })
+          .success
+      ).toBe(false)
+    })
+  })
+
+  describe('step kind and objective wording (PROJ-638)', () => {
+    it('describes group/gate as Step kind without grouping tautology', () => {
+      const createKind = runStepsCreateSchema.shape.kind.description
+      expect(createKind).toContain('Step kind:')
+      expect(createKind).toContain('`group` contains run-local stages')
+      expect(createKind).toContain('`gate` marks a run-local checkpoint')
+      expect(createKind).not.toContain('grouping kind')
+      expect(createKind).not.toContain('`group` groups')
+
+      const updateKind = runStepsUpdateSchema.shape.kind.description
+      expect(updateKind).toContain('New Step kind,')
+      expect(updateKind).not.toContain('grouping kind')
+    })
+
+    it('labels the step objective field as objective, never goal', () => {
+      const createObjective =
+        runStepsCreateSchema.shape.objectiveMarkdown.description
+      expect(createObjective).toContain('Step objective in Markdown.')
+      expect(createObjective).not.toContain('goal')
+
+      const updateObjective =
+        runStepsUpdateSchema.shape.objectiveMarkdown.description
+      expect(updateObjective).toContain('New Step objective')
     })
   })
 })

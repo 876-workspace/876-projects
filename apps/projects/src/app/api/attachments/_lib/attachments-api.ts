@@ -18,7 +18,7 @@ import type { ApiContext } from '@/types/access'
 /**
  * Authorizes the actor to change the record an attachment hangs off.
  *
- * New work-item records answer to `issues.edit`; phases, task lists, projects
+ * New work-item records answer to `issues.edit`; milestones, task lists, projects
  * and comments sit behind the project-level permission. The routes parse the
  * body before calling this, because which permission applies is decided by the
  * `resourceType` the caller sent — not by the URL.
@@ -53,7 +53,7 @@ export function attachmentValidationResponse(): Response {
   )
 }
 
-type AttachmentLinkOutcome =
+type AttachmentLinkResult =
   | { data: ResourceLink; error: null }
   | { data: null; error: { code: string; message: string } }
 
@@ -76,7 +76,7 @@ export async function ensureAttachmentLink(input: {
   resourceType: AttachmentResourceType
   resourceId: string
   fileId: string
-}): Promise<AttachmentLinkOutcome> {
+}): Promise<AttachmentLinkResult> {
   const caller = attachmentCaller(input)
   const listed = await storage.resourceLinks.list(
     {

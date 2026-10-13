@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 
 const SECTIONS = [
   { key: 'overview', label: 'Overview', suffix: '' },
-  { key: 'phases', label: 'Phases', suffix: '/phases' },
+  { key: 'milestones', label: 'Milestones', suffix: '/milestones' },
   { key: 'work', label: 'Work', suffix: '/work' },
   { key: 'files', label: 'Files', suffix: '/files' },
   { key: 'discussions', label: 'Discussions', suffix: '/discussions' },

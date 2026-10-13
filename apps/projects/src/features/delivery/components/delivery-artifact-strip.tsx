@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type {
-  AgentExecution,
+  Execution,
   WikiPage,
   WikiPageSummary,
 } from '@876/projects/contracts'
@@ -20,7 +20,7 @@ function ArtifactReader({
   userLabels,
 }: {
   page: WikiPageSummary
-  executions: readonly AgentExecution[]
+  executions: readonly Execution[]
   userLabels: Readonly<Record<string, string>>
 }) {
   const [detail, setDetail] = useState<WikiPage | null>(null)
@@ -126,7 +126,7 @@ export function DeliveryArtifactStrip({
   projectId: string
   issueId?: string
   runId?: string
-  executions?: readonly AgentExecution[]
+  executions?: readonly Execution[]
   userLabels?: Readonly<Record<string, string>>
 }) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -148,7 +148,7 @@ export function DeliveryArtifactStrip({
       projectId,
       {
         issueId,
-        implementationRunId: runId,
+        runId: runId,
         startingAfter: documents.at(-1)?.id,
         limit: 25,
       },

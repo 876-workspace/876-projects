@@ -60,14 +60,14 @@ function project(): Project {
   }
 }
 
-function phase(): Milestone {
+function milestone(): Milestone {
   return {
     object: 'projects.milestone',
     id: 'mst_1',
     tenantId: 'tnt_1',
     projectId: 'prj_1',
     key: 'M1',
-    name: 'Phase One',
+    name: 'Milestone One',
     description: null,
     status: 'open',
     startDate: null,
@@ -81,7 +81,7 @@ function phase(): Milestone {
 
 const OPTIONS = {
   projects: [project()],
-  phases: [phase()],
+  milestones: [milestone()],
   workItems: [{ id: 'iss_1', identifier: 'APL-1', title: 'Ship the calendar' }],
   members: [
     { userId: 'usr_2', name: 'Ada Lovelace' },
@@ -148,7 +148,7 @@ describe('EventForm', () => {
     expect(screen.getByLabelText('Kind')).toBeInTheDocument()
     expect(screen.getByLabelText('Title')).toBeInTheDocument()
     expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Phase')).toBeInTheDocument()
+    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
     expect(screen.getByLabelText('Work item')).toBeInTheDocument()
     expect(screen.getByLabelText('Starts')).toBeInTheDocument()
     expect(screen.getByLabelText('Ends')).toBeInTheDocument()

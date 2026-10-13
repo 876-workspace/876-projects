@@ -28,7 +28,7 @@ export type BriefMarkdownBrief = {
   key: string
   title: string
   bodyMarkdown: string
-  goal?: string | null
+  objective?: string | null
   status: string
   stepId: string | null
   scopePaths: readonly string[]
@@ -72,7 +72,7 @@ export type BriefMarkdownLink = {
   state: string | null
 }
 
-export type ImplementationBriefInput = {
+export type BriefInput = {
   issue: BriefMarkdownIssue
   run: BriefMarkdownRun
   steps?: readonly BriefMarkdownStep[]
@@ -153,9 +153,7 @@ function sortCriteria(
   )
 }
 
-export function formatImplementationBrief(
-  input: ImplementationBriefInput
-): string {
+export function formatBrief(input: BriefInput): string {
   const { issue, run } = input
   const steps = sortSteps(input.steps ?? [])
   const briefs = sortBriefs(input.briefs ?? [])
@@ -172,7 +170,9 @@ export function formatImplementationBrief(
       : (briefs.find((brief) => brief.id === input.focusBriefId) ?? null)
 
   const sections: string[] = [
-    ...(focus?.goal ? [`**Goal:** ${truncate(focus.goal, 500)}`, ''] : []),
+    ...(focus?.objective
+      ? [`**Objective:** ${truncate(focus.objective, 500)}`, '']
+      : []),
     `# ${issue.identifier} run ${run.number} — ${run.title}`,
     '',
     '## Objective',
@@ -311,7 +311,7 @@ export function formatImplementationBrief(
     '',
     '## Report Contract',
     '',
-    '- Submit the execution report with `reportMarkdown`, `reportSummary`, and `reportOutcome` (completed, partial, or failed).',
+    '- Submit the execution report with `reportMarkdown`, `reportSummary`, and `reportResult` (completed, partial, or failed).',
     '- A completed report must reference the verification checks above and every acceptance criterion.',
     ...(capabilities.length > 0
       ? [`- Recommended capabilities: ${capabilities.join(', ')}.`]
@@ -322,7 +322,7 @@ export function formatImplementationBrief(
   return capMarkdown(sections.join('\n'))
 }
 
-export type ImplementationHandoffInput = {
+export type RunHandoffInput = {
   issue: BriefMarkdownIssue
   run: BriefMarkdownRun
   steps?: readonly BriefMarkdownStep[]
@@ -334,9 +334,7 @@ export type ImplementationHandoffInput = {
   failingChecks?: readonly string[]
 }
 
-export function formatImplementationHandoff(
-  input: ImplementationHandoffInput
-): string {
+export function formatRunHandoff(input: RunHandoffInput): string {
   const { issue, run } = input
   const steps = sortSteps(input.steps ?? [])
   const briefs = sortBriefs(input.briefs ?? [])

@@ -23,7 +23,7 @@ function baseInputs(): CaptureInputs {
       billingCurrency: 'USD',
       billingFixedFeeAmount: null,
     },
-    phases: [
+    milestones: [
       {
         id: 'ms_1',
         key: 'foundations',
@@ -151,11 +151,11 @@ describe('anchorStartFor', () => {
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.phases,
+        inputs.milestones,
         inputs.taskLists,
         inputs.issues,
-        inputs.budgets,
-      ),
+        inputs.budgets
+      )
     ).toBe(ANCHOR)
   })
 
@@ -165,30 +165,30 @@ describe('anchorStartFor', () => {
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.phases,
+        inputs.milestones,
         inputs.taskLists,
         inputs.issues,
-        inputs.budgets,
-      ),
+        inputs.budgets
+      )
     ).toBe(ANCHOR)
   })
 
   it('falls back to now when nothing carries a date', () => {
     const inputs = baseInputs()
     inputs.project.startDate = null
-    inputs.phases = []
+    inputs.milestones = []
     inputs.taskLists = []
     inputs.issues = []
     inputs.budgets = []
     expect(
       anchorStartFor(
         inputs.project,
-        inputs.phases,
+        inputs.milestones,
         inputs.taskLists,
         inputs.issues,
         inputs.budgets,
-        999,
-      ),
+        999
+      )
     ).toBe(999)
   })
 })
@@ -203,21 +203,21 @@ describe('offsetDays', () => {
 describe('captureDefinition', () => {
   it('produces a definition that validates against the v1 schema', () => {
     const parsed = templateDefinitionSchema.safeParse(
-      captureDefinition(baseInputs()),
+      captureDefinition(baseInputs())
     )
     expect(parsed.success).toBe(true)
   })
 
   it('computes relative offsets from the anchor', () => {
     const definition = captureDefinition(baseInputs())
-    expect(definition.phases?.[0]).toMatchObject({
-      ref: 'phase-foundations',
+    expect(definition.milestones?.[0]).toMatchObject({
+      ref: 'milestone-foundations',
       key: 'foundations',
       startOffsetDays: 0,
       durationDays: 14,
     })
     expect(definition.taskLists?.[0]).toMatchObject({
-      phaseRef: 'phase-foundations',
+      milestoneRef: 'milestone-foundations',
       startOffsetDays: 1,
       durationDays: 6,
     })
@@ -237,17 +237,14 @@ describe('captureDefinition', () => {
     const definition = captureDefinition(baseInputs())
     const first = definition.workItems?.[0]
     const second = definition.workItems?.[1]
-    expect(first?.phaseRef).toBe('phase-foundations')
+    expect(first?.milestoneRef).toBe('milestone-foundations')
     expect(first?.taskListRef).toBe('task-list-1')
     expect(second?.parentRef).toBe(first?.ref)
   })
 
   it('sorts work-item labels by name', () => {
     const definition = captureDefinition(baseInputs())
-    expect(definition.workItems?.[0]?.labels).toEqual([
-      'backend',
-      'frontend',
-    ])
+    expect(definition.workItems?.[0]?.labels).toEqual(['backend', 'frontend'])
   })
 
   it('never captures user ids, comments, attachments, or time', () => {
@@ -277,7 +274,7 @@ describe('captureDefinition', () => {
         successorIssueId: 'iss_1',
         type: 'finish-to-start',
         lagMinutes: 0,
-      },
+      }
     )
     const definition = captureDefinition(inputs)
     expect(definition.dependencies).toHaveLength(1)
@@ -294,14 +291,14 @@ describe('captureDefinition', () => {
     expect(definition.budgetDefaults).toHaveLength(2)
     expect(definition.budgetDefaults?.[0]).toMatchObject({
       scope: 'project',
-      phaseRef: null,
+      milestoneRef: null,
       amountMinor: 50000,
       periodStartOffsetDays: 0,
       periodEndOffsetDays: 30,
     })
     expect(definition.budgetDefaults?.[1]).toMatchObject({
       scope: 'milestone',
-      phaseRef: 'phase-foundations',
+      milestoneRef: 'milestone-foundations',
       hours: 40,
     })
   })
@@ -329,7 +326,7 @@ describe('captureDefinition', () => {
 
   it('captures an empty project as empty collections', () => {
     const inputs = baseInputs()
-    inputs.phases = []
+    inputs.milestones = []
     inputs.taskLists = []
     inputs.issues = []
     inputs.dependencies = []
@@ -337,7 +334,7 @@ describe('captureDefinition', () => {
     inputs.customFields = []
     const definition = captureDefinition(inputs)
     expect(definition.schemaVersion).toBe(1)
-    expect(definition.phases).toEqual([])
+    expect(definition.milestones).toEqual([])
     expect(definition.taskLists).toEqual([])
     expect(definition.workItems).toEqual([])
     expect(definition.dependencies).toEqual([])

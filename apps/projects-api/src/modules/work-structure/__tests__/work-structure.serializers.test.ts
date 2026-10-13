@@ -185,12 +185,12 @@ describe('serializeMilestone', () => {
     expect(serialized.completedAt).toBeNull()
   })
 
-  it('carries the opaque Phase owner', () => {
+  it('carries the opaque Milestone owner', () => {
     const serialized = serializeMilestone(
-      milestoneRow({ ownerUserId: 'usr_phase_owner' })
+      milestoneRow({ ownerUserId: 'usr_milestone_owner' })
     )
 
-    expect(serialized.ownerUserId).toBe('usr_phase_owner')
+    expect(serialized.ownerUserId).toBe('usr_milestone_owner')
   })
 
   it('renders an undated milestone with null dates', () => {

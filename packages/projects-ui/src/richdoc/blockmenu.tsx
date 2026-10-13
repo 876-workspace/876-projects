@@ -231,8 +231,8 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
   {
     key: 'reference',
     title: 'Project reference',
-    hint: 'Phase, issue, run, entity',
-    keywords: 'reference issue phase run entity link project',
+    hint: 'Milestone, issue, run, entity',
+    keywords: 'reference issue milestone run entity link project',
     run: () => 'reference',
   },
   {
@@ -295,12 +295,12 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
       }),
   },
   {
-    key: 'verification-check',
+    key: 'verification',
     title: 'Verification check',
     hint: 'Checked evidence',
     keywords: 'verification check test evidence qa',
     run: (editor) =>
-      insertStructured(editor, 'verification-check', {
+      insertStructured(editor, 'verification', {
         items: [
           {
             id: createRichDocBlockId(),

@@ -22,7 +22,7 @@ function makeNotification(
   }
 }
 
-const HREF_FOR = { 'work-item': '/work', phase: '/phases' }
+const HREF_FOR = { 'work-item': '/work', milestone: '/milestones' }
 
 function mobileList(container: HTMLElement): HTMLElement {
   const list = container.querySelector('ul')

@@ -67,39 +67,39 @@ export const PROJECTS_ERRORS = {
       'This reconciliation source reference already records a different change set.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/implementation-run-not-found': {
-    message: 'The implementation run could not be found.',
+  'projects/run-not-found': {
+    message: 'The Run could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/implementation-run-plan-revision-conflict': {
-    message: 'The implementation Run is pinned to a different plan revision.',
+  'projects/run-plan-revision-conflict': {
+    message: 'The Run is pinned to a different plan revision.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/implementation-step-not-found': {
-    message: 'The implementation step could not be found.',
+  'projects/run-step-not-found': {
+    message: 'The Step could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/implementation-brief-not-found': {
-    message: 'The implementation brief could not be found.',
+  'projects/brief-not-found': {
+    message: 'The Brief could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/implementation-brief-lineage-invalid': {
-    message: 'The implementation brief lineage is invalid for this Run.',
+  'projects/brief-lineage-invalid': {
+    message: 'The Brief lineage is invalid for this Run.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/implementation-brief-immutable': {
+  'projects/brief-immutable': {
     message: 'An executed brief cannot change its assigned instructions.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/implementation-dependency-not-found': {
+  'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/implementation-decision-not-found': {
+  'projects/decision-not-found': {
     message: 'The implementation decision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/agent-execution-not-found': {
+  'projects/execution-not-found': {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
@@ -117,11 +117,11 @@ export const PROJECTS_ERRORS = {
       'The harness session does not exist in this tenant and cannot be linked.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/implementation-plan-not-found': {
-    message: 'The implementation plan could not be found for this run.',
+  'projects/plan-not-found': {
+    message: 'The Plan could not be found for this run.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/implementation-task-not-found': {
+  'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
@@ -144,7 +144,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/invalid-run-transition': {
-    message: 'This implementation run status transition is not allowed.',
+    message: 'This Run status transition is not allowed.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/execution-acceptance-actor-invalid': {
@@ -191,8 +191,8 @@ export const PROJECTS_ERRORS = {
     message: 'This report is immutable. Submit a new report to supersede it.',
     httpStatus: 409 as HttpStatusCode,
   },
-  'projects/execution-report-outcome-required': {
-    message: 'A new final execution report requires an outcome.',
+  'projects/execution-report-result-required': {
+    message: 'A new final execution report requires a result.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/execution-source-conflict': {
@@ -206,8 +206,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/development-link-run-mismatch': {
-    message:
-      'The implementation run does not belong to the development link issue.',
+    message: 'The Run does not belong to the development link issue.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/development-link-execution-mismatch': {
@@ -242,7 +241,7 @@ export const PROJECTS_ERRORS = {
     message: 'The requested AI catalogue entry could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/verification-check-not-found': {
+  'projects/verification-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
@@ -319,23 +318,23 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/milestone-section-not-found': {
-    message: 'The Project Phase section could not be found.',
+    message: 'The Milestone section could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/milestone-section-key-taken': {
-    message: 'This Project Phase already has a section with that key.',
+    message: 'This Milestone already has a section with that key.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/milestone-criterion-not-found': {
-    message: 'The Project Phase exit criterion could not be found.',
+    message: 'The Milestone exit criterion could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/milestone-dependency-not-found': {
-    message: 'The Project Phase dependency could not be found.',
+    message: 'The Milestone dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/milestone-dependency-exists': {
-    message: 'This Project Phase dependency already exists.',
+    message: 'This Milestone dependency already exists.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/task-list-not-found': {
@@ -624,7 +623,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/github-publication-pending': {
     message:
-      'A publication is active or its remote outcome is uncertain. Retry recovery; do not create another issue.',
+      'A publication is active or its remote result is uncertain. Retry recovery; do not create another issue.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/github-publication-conflict': {

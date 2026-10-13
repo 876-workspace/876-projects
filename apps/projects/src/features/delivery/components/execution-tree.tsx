@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { AgentExecution, VerificationCheck } from '@876/projects/contracts'
+import type { Execution, Verification } from '@876/projects/contracts'
 import type {
   ExecutionTreeNode,
   ExecutionReportPreview,
@@ -130,9 +130,9 @@ export function ExecutionTree({
   reportsComplete = true,
   checksComplete = true,
 }: {
-  executions: readonly AgentExecution[]
+  executions: readonly Execution[]
   reports: readonly ExecutionReportPreview[]
-  checks: readonly VerificationCheck[]
+  checks: readonly Verification[]
   now: number
   reportsComplete?: boolean
   checksComplete?: boolean

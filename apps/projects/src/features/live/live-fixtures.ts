@@ -45,7 +45,7 @@ export function liveWork(overrides: Partial<ActiveDeliveryWork> = {}) {
       harnessSessionId: null,
       executionPattern: 'direct',
       baseRevision: null,
-      outcome: null,
+      result: null,
       completionSummary: null,
     },
     currentStep: null,
@@ -82,8 +82,8 @@ export function liveScope() {
   return activeDeliveryScopeSchema.parse({
     object: 'active-delivery-scope',
     scope: {
-      kind: 'phase',
-      id: 'phase-1',
+      kind: 'milestone',
+      id: 'milestone-1',
       key: 'live-delivery',
       title: 'Truthful Live Delivery Tracking',
       status: 'active',

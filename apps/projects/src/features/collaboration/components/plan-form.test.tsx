@@ -61,11 +61,11 @@ function existingPlan(): Plan {
       body: 'Design before work',
       parentPageId: null,
       issueId: null,
-      implementationRunId: null,
+      runId: null,
       kind: null,
-      implementationPlanStatus: null,
-      implementationPlanSourceRef: null,
-      implementationPlanSummary: null,
+      planStatus: null,
+      planSourceRef: null,
+      planSummary: null,
       revisionCount: 3,
       authorUserId: 'usr_1',
       authorExecutionId: null,
@@ -86,7 +86,7 @@ describe('Plan editor', () => {
       target: { value: 'Design before work' },
     })
     fireEvent.change(screen.getByLabelText('Plan type'), {
-      target: { value: 'phase-plan' },
+      target: { value: 'milestone-plan' },
     })
     expect(mocks.create).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }))
@@ -95,7 +95,7 @@ describe('Plan editor', () => {
         title: 'Intent',
         body: 'Design before work',
         summary: null,
-        kind: 'phase-plan',
+        kind: 'milestone-plan',
       })
     )
     expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/wpg_1')

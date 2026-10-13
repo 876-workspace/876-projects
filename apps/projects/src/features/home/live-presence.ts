@@ -99,19 +99,19 @@ export function executionTopologyLabel(
   nowSeconds: number
 ): string {
   const pattern = item.run?.executionPattern
-  const phase =
+  const stepSuffix =
     item.currentStep && item.stepProgress && item.stepProgress.total > 1
       ? ` · Step ${item.stepProgress.currentIndex} of ${item.stepProgress.total} · ${item.currentStep.title}`
       : ''
   if (pattern === 'direct')
-    return `Direct · Run #${item.run?.number ?? 1}${phase}`
-  if (pattern === 'orchestrated') return `Orchestrated${phase}`
+    return `Direct · Run #${item.run?.number ?? 1}${stepSuffix}`
+  if (pattern === 'orchestrated') return `Orchestrated${stepSuffix}`
   if (pattern === 'parallel') {
     const count = activeAgentCount(item, nowSeconds)
-    return `Parallel · ${count} ${count === 1 ? 'worker' : 'workers'}${phase}`
+    return `Parallel · ${count} ${count === 1 ? 'worker' : 'workers'}${stepSuffix}`
   }
   return item.run
-    ? `Run #${item.run.number} · ${item.run.status}${phase}`
+    ? `Run #${item.run.number} · ${item.run.status}${stepSuffix}`
     : 'Run'
 }
 

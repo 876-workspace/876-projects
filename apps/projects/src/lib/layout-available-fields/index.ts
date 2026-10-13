@@ -16,13 +16,20 @@ const SYSTEM_LABELS: Record<string, string> = {
   startDate: 'Start date',
   estimate: 'Estimate',
   labels: 'Labels',
-  phase: 'Phase',
+  milestone: 'Milestone',
   taskList: 'Task list',
 }
 
 const ENTITY_SYSTEM_KEYS: Record<string, readonly string[]> = {
   project: ['title', 'description'],
-  phase: ['title', 'description', 'state', 'assignee', 'startDate', 'dueDate'],
+  milestone: [
+    'title',
+    'description',
+    'state',
+    'assignee',
+    'startDate',
+    'dueDate',
+  ],
   'work-item': [
     'title',
     'description',
@@ -33,7 +40,7 @@ const ENTITY_SYSTEM_KEYS: Record<string, readonly string[]> = {
     'startDate',
     'estimate',
     'labels',
-    'phase',
+    'milestone',
     'taskList',
   ],
 }
@@ -56,12 +63,15 @@ function customFields(
 
 export function availableLayoutFields(args: {
   projectFields: readonly ProjectCustomField[]
-  phaseFields: readonly MilestoneCustomField[]
+  milestoneFields: readonly MilestoneCustomField[]
   workItemFields: readonly CustomField[]
 }): Record<string, readonly AvailableLayoutField[]> {
   return {
     project: [...systemFields('project'), ...customFields(args.projectFields)],
-    phase: [...systemFields('phase'), ...customFields(args.phaseFields)],
+    milestone: [
+      ...systemFields('milestone'),
+      ...customFields(args.milestoneFields),
+    ],
     'work-item': [
       ...systemFields('work-item'),
       ...customFields(args.workItemFields),

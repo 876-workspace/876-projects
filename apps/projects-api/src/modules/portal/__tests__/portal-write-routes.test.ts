@@ -24,7 +24,7 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       retrieveWikiPage: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
-      getTimeByPhase: vi.fn(),
+      getTimeByMilestone: vi.fn(),
       listInvoices: vi.fn(),
     },
   })
@@ -115,7 +115,7 @@ beforeEach(() => {
       id: 'mcm_1',
       milestoneId: 'mls_1',
       authorUserId: 'usr_client',
-      body: 'Phase note',
+      body: 'Milestone note',
       createdAt: 1787767400,
       updatedAt: 1787767400,
     },
@@ -137,9 +137,13 @@ beforeEach(() => {
 
 describe('portal write routes', () => {
   it('creates an issue comment behind the portal grant with 201', async () => {
-    const { status, body } = await requestJson('POST', `${BASE}/issues/ALPHA-7/comments`, {
-      body: 'Hello',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/issues/ALPHA-7/comments`,
+      {
+        body: 'Hello',
+      }
+    )
 
     expect(status).toBe(201)
     expect(portalService.createIssueComment).toHaveBeenCalledTimes(1)
@@ -162,19 +166,27 @@ describe('portal write routes', () => {
   })
 
   it('rejects strict issue comment bodies with 400', async () => {
-    const { status } = await requestJson('POST', `${BASE}/issues/ALPHA-7/comments`, {
-      body: 'Hello',
-      injected: true,
-    })
+    const { status } = await requestJson(
+      'POST',
+      `${BASE}/issues/ALPHA-7/comments`,
+      {
+        body: 'Hello',
+        injected: true,
+      }
+    )
 
     expect(status).toBe(400)
     expect(portalService.createIssueComment).not.toHaveBeenCalled()
   })
 
   it('creates a milestone comment behind the portal grant with 201', async () => {
-    const { status, body } = await requestJson('POST', `${BASE}/milestones/mls_1/comments`, {
-      body: 'Phase note',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/milestones/mls_1/comments`,
+      {
+        body: 'Milestone note',
+      }
+    )
 
     expect(status).toBe(201)
     expect(portalService.createMilestoneComment).toHaveBeenCalledTimes(1)
@@ -185,18 +197,26 @@ describe('portal write routes', () => {
   it('rejects portal milestone writes without a live grant', async () => {
     grantsRepo.resolveActiveGrant.mockResolvedValue(null)
 
-    const { status } = await requestJson('POST', `${BASE}/milestones/mls_1/comments`, {
-      body: 'Phase note',
-    })
+    const { status } = await requestJson(
+      'POST',
+      `${BASE}/milestones/mls_1/comments`,
+      {
+        body: 'Milestone note',
+      }
+    )
 
     expect(status).toBe(404)
     expect(portalService.createMilestoneComment).not.toHaveBeenCalled()
   })
 
   it('creates a discussion post behind the portal grant with 201', async () => {
-    const { status, body } = await requestJson('POST', `${BASE}/discussions/dsc_1/posts`, {
-      body: 'Reply',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/discussions/dsc_1/posts`,
+      {
+        body: 'Reply',
+      }
+    )
 
     expect(status).toBe(201)
     expect(portalService.createDiscussionPost).toHaveBeenCalledTimes(1)
@@ -208,9 +228,13 @@ describe('portal write routes', () => {
   it('rejects portal discussion writes without a live grant', async () => {
     grantsRepo.resolveActiveGrant.mockResolvedValue(null)
 
-    const { status } = await requestJson('POST', `${BASE}/discussions/dsc_1/posts`, {
-      body: 'Reply',
-    })
+    const { status } = await requestJson(
+      'POST',
+      `${BASE}/discussions/dsc_1/posts`,
+      {
+        body: 'Reply',
+      }
+    )
 
     expect(status).toBe(404)
     expect(portalService.createDiscussionPost).not.toHaveBeenCalled()
@@ -226,9 +250,13 @@ describe('portal write routes', () => {
       },
     })
 
-    const { status, body } = await requestJson('POST', `${BASE}/discussions/dsc_1/posts`, {
-      body: 'Reply',
-    })
+    const { status, body } = await requestJson(
+      'POST',
+      `${BASE}/discussions/dsc_1/posts`,
+      {
+        body: 'Reply',
+      }
+    )
 
     expect(status).toBe(409)
     expect(body.error.code).toBe('projects/discussion-locked')

@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import type {
-  ImplementationRun,
-  AgentExecution,
-  VerificationCheck,
+  Run,
+  Execution,
+  Verification,
   AcceptanceCriterion,
 } from '@876/projects/contracts'
 import { StatusDot } from '@/design-system/data/status-dot'
@@ -11,7 +11,7 @@ import { ExecutionAttribution } from './execution-attribution'
 export function VerificationSummary({
   checks,
 }: {
-  checks: readonly VerificationCheck[]
+  checks: readonly Verification[]
 }) {
   const counts = { passed: 0, failed: 0, pending: 0, skipped: 0 }
   for (const check of checks) counts[check.status]++
@@ -49,10 +49,10 @@ export function RunSummary({
   now,
   ownerLabel = null,
 }: {
-  run: ImplementationRun
+  run: Run
   issue: { identifier: string; title: string } | null
-  executions: readonly AgentExecution[] | null
-  checks: readonly VerificationCheck[] | null
+  executions: readonly Execution[] | null
+  checks: readonly Verification[] | null
   criteria: readonly AcceptanceCriterion[] | null
   reportCount: number | null
   reportsHaveMore: boolean

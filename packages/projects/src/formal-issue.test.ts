@@ -47,7 +47,7 @@ describe('formal issue standard', () => {
       reasons: [
         'Durable problem, capability or substantial technical objective',
         'Work belongs in repository issue discovery',
-        'Work stands independently of an implementation run',
+        'Work stands independently of an Run',
         'Discussion is useful outside the current session',
       ],
     })
@@ -173,7 +173,7 @@ describe('formal issue standard', () => {
         type: 'feature',
         title: 'Add exports',
         summary: 'Export',
-        implementationPlan: 'secret',
+        issuePlan: 'secret',
       }).success
     ).toBe(false)
     expect(

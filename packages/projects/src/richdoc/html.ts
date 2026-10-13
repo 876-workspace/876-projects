@@ -263,7 +263,7 @@ function renderBlock(block: RichDocBlock, options: RichDocHtmlOptions): string {
     case 'assumption':
       return `${blockOpen(block, 'section')}<p><strong>${escapeHtml(data.kind as string)}</strong> <span class="rd-status" data-status="${escapeHtml(data.status as string)}">${escapeHtml(data.status as string)}</span></p><p>${inline(data.content)}</p></section>`
     case 'acceptance-criteria':
-    case 'verification-check': {
+    case 'verification': {
       const items = (
         data.items as { content: RichDocRichText; status: string }[]
       )

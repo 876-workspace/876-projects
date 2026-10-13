@@ -22,7 +22,7 @@ const OPTIONS: {
   {
     name: 'includeWorkItems',
     label: 'Work items',
-    description: 'Phases, task lists, and work items',
+    description: 'Milestones, task lists, and work items',
   },
   {
     name: 'includeDependencies',

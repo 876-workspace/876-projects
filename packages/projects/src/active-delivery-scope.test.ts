@@ -8,7 +8,7 @@ import {
 } from './active-delivery-scope'
 
 const issue = { id: 'iss_1', identifier: 'PROJ-1', title: 'Implement scope' }
-const activePhase = {
+const activeMilestone = {
   id: 'mil_1',
   key: 'realtime-v1',
   title: 'Realtime V1',
@@ -28,9 +28,9 @@ const cycle = {
 }
 
 describe('ActiveDeliveryScope contracts', () => {
-  it('limits scope kinds to phase, cycle, and issue', () => {
+  it('limits scope kinds to milestone, cycle, and issue', () => {
     expect(activeDeliveryScopeKindSchema.options).toEqual([
-      'phase',
+      'milestone',
       'cycle',
       'issue',
     ])
@@ -77,7 +77,7 @@ describe('ActiveDeliveryScope contracts', () => {
     const scope = activeDeliveryScopeSchema.parse({
       object: 'active-delivery-scope',
       scope: {
-        kind: 'phase',
+        kind: 'milestone',
         id: 'mil_1',
         key: 'realtime-v1',
         title: 'Realtime V1',
@@ -113,19 +113,26 @@ describe('ActiveDeliveryScope contracts', () => {
 })
 
 describe('resolveActiveDeliveryScope', () => {
-  it('uses an Issue scope for a single-issue Phase', () => {
-    expect(resolveActiveDeliveryScope({ issue, phase: { ...activePhase, issueCount: 1 }, cycle: null, cycleDeliveryFocus: false }).kind).toBe('issue')
-  })
-  it('prefers an active Phase over Cycle membership', () => {
+  it('uses an Issue scope for a single-issue Milestone', () => {
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: activePhase,
+        milestone: { ...activeMilestone, issueCount: 1 },
+        cycle: null,
+        cycleDeliveryFocus: false,
+      }).kind
+    ).toBe('issue')
+  })
+  it('prefers an active Milestone over Cycle membership', () => {
+    expect(
+      resolveActiveDeliveryScope({
+        issue,
+        milestone: activeMilestone,
         cycle,
         cycleDeliveryFocus: true,
       })
     ).toEqual({
-      kind: 'phase',
+      kind: 'milestone',
       id: 'mil_1',
       key: 'realtime-v1',
       title: 'Realtime V1',
@@ -133,11 +140,11 @@ describe('resolveActiveDeliveryScope', () => {
     })
   })
 
-  it('uses explicit Cycle delivery focus only when no active Phase exists', () => {
+  it('uses explicit Cycle delivery focus only when no active Milestone exists', () => {
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: null,
+        milestone: null,
         cycle,
         cycleDeliveryFocus: true,
       })
@@ -155,28 +162,28 @@ describe('resolveActiveDeliveryScope', () => {
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: null,
+        milestone: null,
         cycle,
         cycleDeliveryFocus: false,
       })
     ).toEqual({ kind: 'issue', ...issue })
   })
 
-  it('uses active Phase compatibility only for open Phases with incomplete work and evidence', () => {
+  it('uses active Milestone compatibility only for open Milestones with incomplete work and evidence', () => {
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: { ...activePhase, status: 'open' },
+        milestone: { ...activeMilestone, status: 'open' },
         cycle: null,
         cycleDeliveryFocus: false,
       }).kind
-    ).toBe('phase')
+    ).toBe('milestone')
 
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: {
-          ...activePhase,
+        milestone: {
+          ...activeMilestone,
           status: 'open',
           hasStartedIssue: false,
           hasNonterminalRun: false,
@@ -187,20 +194,20 @@ describe('resolveActiveDeliveryScope', () => {
     ).toBe('issue')
   })
 
-  it('keeps a paused Phase visible and excludes a completed Phase from Phase scope', () => {
+  it('keeps a paused Milestone visible and excludes a completed Milestone from Milestone scope', () => {
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: { ...activePhase, status: 'paused' },
+        milestone: { ...activeMilestone, status: 'paused' },
         cycle,
         cycleDeliveryFocus: false,
       }).kind
-    ).toBe('phase')
+    ).toBe('milestone')
 
     expect(
       resolveActiveDeliveryScope({
         issue,
-        phase: { ...activePhase, status: 'completed' },
+        milestone: { ...activeMilestone, status: 'completed' },
         cycle: null,
         cycleDeliveryFocus: false,
       })
@@ -208,8 +215,8 @@ describe('resolveActiveDeliveryScope', () => {
   })
 
   it('uses kind and ID as a stable scope key', () => {
-    expect(activeDeliveryScopeKey({ kind: 'phase', id: 'mil_1' })).toBe(
-      'phase:mil_1'
+    expect(activeDeliveryScopeKey({ kind: 'milestone', id: 'mil_1' })).toBe(
+      'milestone:mil_1'
     )
   })
 })

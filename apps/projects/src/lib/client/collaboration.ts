@@ -15,8 +15,8 @@ import type { FollowSubjectType } from '@/types/collaboration'
 function followPath(subjectType: FollowSubjectType, subjectId: string): string {
   if (subjectType === 'project')
     return `/api/projects/${encodeURIComponent(subjectId)}/follow`
-  if (subjectType === 'phase')
-    return `/api/phases/${encodeURIComponent(subjectId)}/follow`
+  if (subjectType === 'milestone')
+    return `/api/milestones/${encodeURIComponent(subjectId)}/follow`
   return `/api/issues/${encodeURIComponent(subjectId)}/follow`
 }
 
@@ -104,7 +104,7 @@ export const wikiClient = {
     projectId: string,
     query: {
       issueId?: string
-      implementationRunId?: string
+      runId?: string
       startingAfter?: string
       limit?: number
     },
@@ -235,9 +235,9 @@ export const visibilityClient = {
       }
     )
   },
-  setPhaseVisibility(phaseId: string, clientVisible: boolean) {
+  setMilestoneVisibility(milestoneId: string, clientVisible: boolean) {
     return request<{ object: string; id: string; clientVisible: boolean }>(
-      `/api/phases/${encodeURIComponent(phaseId)}/visibility`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}/visibility`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
@@ -259,13 +259,13 @@ export const visibilityClient = {
       }
     )
   },
-  setPhaseCommentVisibility(
-    phaseId: string,
+  setMilestoneCommentVisibility(
+    milestoneId: string,
     commentId: string,
     clientVisible: boolean
   ) {
     return request<{ object: string; id: string; clientVisible: boolean }>(
-      `/api/phases/${encodeURIComponent(phaseId)}/comments/${encodeURIComponent(commentId)}/visibility`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}/visibility`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },

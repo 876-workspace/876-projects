@@ -44,7 +44,7 @@ async function validateRunPlanPin(
   if (snapshot.error !== null) return snapshot.error
   if (
     snapshot.data.page.issueId !== issueId ||
-    snapshot.data.page.kind !== 'implementation-plan'
+    snapshot.data.page.kind !== 'plan'
   )
     return getError('projects/invalid-request', {
       description: 'The pinned plan must belong to the run issue.',
@@ -62,14 +62,14 @@ import type {
 import {
   serializeAcceptanceCriterion,
   serializeDeliveryModuleState,
-  serializeImplementationRun,
+  serializeRun,
   serializeRunPlanAdoption,
   serializeProjectRepository,
   serializeRepository,
-  type ImplementationRunRow,
+  type RunRow,
   type SerializedAcceptanceCriterion,
   type SerializedDeliveryModuleState,
-  type SerializedImplementationRun,
+  type SerializedRun,
   type SerializedProjectRepository,
   type SerializedRepository,
 } from './delivery.serializers.js'
@@ -111,12 +111,12 @@ export async function resolveEnabledTenant(
 export async function resolveRun(
   tenantId: string,
   runId: string
-): Promise<ServiceResult<ImplementationRunRow>> {
+): Promise<ServiceResult<RunRow>> {
   const run = await repository.retrieveRun(tenantId, runId)
   if (!run)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
   return { data: run, error: null }
 }
@@ -132,18 +132,15 @@ export function assertRunMutable(run: {
   return null
 }
 
-export async function validateAgentExecution(
+export async function validateExecution(
   tenantId: string,
   runId: string,
-  agentExecutionId: string | null | undefined
+  executionId: string | null | undefined
 ): Promise<ProjectsError | null> {
-  if (agentExecutionId === null || agentExecutionId === undefined) return null
-  const execution = await repository.retrieveExecution(
-    tenantId,
-    agentExecutionId
-  )
+  if (executionId === null || executionId === undefined) return null
+  const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution || execution.runId !== runId)
-    return getError('projects/agent-execution-not-found')
+    return getError('projects/execution-not-found')
   return null
 }
 
@@ -375,17 +372,17 @@ export async function unlinkProjectRepository(
 export async function listRuns(
   organizationId: string,
   issueRef: string
-): Promise<ServiceResult<SerializedImplementationRun[]>> {
+): Promise<ServiceResult<SerializedRun[]>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const issue = await resolveIssue(organizationId, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
   const rows = await repository.listRunsByIssue(resolved.data.id, issue.id)
-  return { data: rows.map(serializeImplementationRun), error: null }
+  return { data: rows.map(serializeRun), error: null }
 }
 
 export type CreateRunResult = {
-  run: SerializedImplementationRun
+  run: SerializedRun
   created: boolean
 }
 
@@ -405,7 +402,7 @@ export async function createRun(
     )
     if (existing)
       return {
-        data: { run: serializeImplementationRun(existing), created: false },
+        data: { run: serializeRun(existing), created: false },
         error: null,
       }
   }
@@ -445,7 +442,7 @@ export async function createRun(
     })
   )
   const row = await repository.createNumberedRun({
-    id: generateId('implementationRun'),
+    id: generateId('run'),
     tenantId: resolved.data.id,
     issueId: issue.id,
     projectId: issue.projectId,
@@ -461,7 +458,7 @@ export async function createRun(
     harnessSessionId: body.harnessSessionId ?? null,
     executionPattern: body.executionPattern ?? null,
     baseRevision: body.baseRevision ?? null,
-    outcome: body.outcome ?? null,
+    result: body.result ?? null,
     completionSummary: body.completionSummary ?? null,
     trackingPolicySnapshot,
     createdAt: timestamp,
@@ -480,7 +477,7 @@ export async function createRun(
     metadata: { strategy: row.strategy },
   })
   return {
-    data: { run: serializeImplementationRun(row), created: true },
+    data: { run: serializeRun(row), created: true },
     error: null,
   }
 }
@@ -488,12 +485,12 @@ export async function createRun(
 export async function retrieveRun(
   organizationId: string,
   runId: string
-): Promise<ServiceResult<SerializedImplementationRun>> {
+): Promise<ServiceResult<SerializedRun>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
-  return { data: serializeImplementationRun(run.data), error: null }
+  return { data: serializeRun(run.data), error: null }
 }
 
 export async function listRunPlanAdoptions(
@@ -515,7 +512,7 @@ export async function updateRun(
   organizationId: string,
   runId: string,
   body: UpdateRunBody
-): Promise<ServiceResult<SerializedImplementationRun>> {
+): Promise<ServiceResult<SerializedRun>> {
   if (
     body.declaredWait &&
     (body.declaredWait.expectedUntil <= nowUnixSeconds() ||
@@ -546,10 +543,10 @@ export async function updateRun(
     if (!canTransitionRun(runStatusSchema.parse(run.data.status), body.status))
       return { data: null, error: getError('projects/invalid-run-transition') }
   }
-  const attribution = await validateAgentExecution(
+  const attribution = await validateExecution(
     resolved.data.id,
     run.data.id,
-    body.agentExecutionId
+    body.executionId
   )
   if (attribution !== null) return { data: null, error: attribution }
   const sessionError = await resolveTenantSession(
@@ -575,7 +572,7 @@ export async function updateRun(
     if (!step || step.runId !== run.data.id)
       return {
         data: null,
-        error: getError('projects/implementation-step-not-found'),
+        error: getError('projects/run-step-not-found'),
       }
   }
   const row = await repository.updateRun(
@@ -606,7 +603,7 @@ export async function updateRun(
             expectedCurrentRevisionId: body.expectedCurrentRevisionId,
             planAdoptionReason: body.planAdoptionReason ?? null,
             stepId: body.stepId ?? null,
-            executionId: body.agentExecutionId ?? null,
+            executionId: body.executionId ?? null,
           }
         : {}),
       ...(body.harnessSessionId !== undefined
@@ -618,7 +615,7 @@ export async function updateRun(
       ...(body.baseRevision !== undefined
         ? { baseRevision: body.baseRevision }
         : {}),
-      ...(body.outcome !== undefined ? { outcome: body.outcome } : {}),
+      ...(body.result !== undefined ? { result: body.result } : {}),
       ...(body.completionSummary !== undefined
         ? { completionSummary: body.completionSummary }
         : {}),
@@ -642,7 +639,7 @@ export async function updateRun(
       if (current?.planRevisionId !== body.expectedCurrentRevisionId)
         return {
           data: null,
-          error: getError('projects/implementation-run-plan-revision-conflict'),
+          error: getError('projects/run-plan-revision-conflict'),
         }
     }
     return { data: null, error: getError('projects/invalid-run-transition') }
@@ -655,17 +652,17 @@ export async function updateRun(
       subjectType: 'run',
       subjectId: row.id,
       eventType: body.status === 'failed' ? 'run.failed' : 'run.status-changed',
-      ...resolveEventActor({ agentExecutionId: body.agentExecutionId }),
+      ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: run.data.status, toStatus: body.status },
     })
-  return { data: serializeImplementationRun(row), error: null }
+  return { data: serializeRun(row), error: null }
 }
 
 export async function completeRun(
   organizationId: string,
   runId: string,
-  body: { outcome?: string | null; completionSummary?: string | null } = {}
-): Promise<ServiceResult<SerializedImplementationRun>> {
+  body: { result?: string | null; completionSummary?: string | null } = {}
+): Promise<ServiceResult<SerializedRun>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
@@ -695,23 +692,23 @@ export async function completeRun(
       if (
         parseTrackingPolicySnapshot(store.run.trackingPolicySnapshot)
           ?.version === 2 &&
-        (!body.outcome || !body.completionSummary?.trim())
+        (!body.result || !body.completionSummary?.trim())
       )
         return {
           data: null,
           error: getError('projects/invalid-request', {
             description:
-              'Tracking-v2 Runs require a truthful outcome and completionSummary before termination.',
+              'Tracking-v2 Runs require a truthful result and completionSummary before termination.',
           }),
         }
-      // Terminal status and implementation outcome stay distinct: the
+      // Terminal status and implementation result stay distinct: the
       // caller declares what actually happened (completed/partial/failed);
       // tracking gaps never alter that truth.
       const row = await store.complete(now(), {
-        outcome: body.outcome ?? undefined,
+        result: body.result ?? undefined,
         completionSummary: body.completionSummary ?? undefined,
       })
-      return { data: serializeImplementationRun(row), error: null }
+      return { data: serializeRun(row), error: null }
     }
   )
   if (result?.data)
@@ -728,7 +725,7 @@ export async function completeRun(
   return (
     result ?? {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
   )
 }
@@ -804,15 +801,15 @@ export async function updateCriterion(
       data: null,
       error: getError('projects/acceptance-criterion-not-found'),
     }
-  if (body.agentExecutionId !== null && body.agentExecutionId !== undefined) {
+  if (body.executionId !== null && body.executionId !== undefined) {
     const execution = await repository.retrieveExecution(
       resolved.data.id,
-      body.agentExecutionId
+      body.executionId
     )
     if (!execution)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
     const executionRun = await repository.retrieveRun(
       resolved.data.id,
@@ -821,7 +818,7 @@ export async function updateCriterion(
     if (!executionRun || executionRun.issueId !== existing.issueId)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   if (
@@ -835,7 +832,7 @@ export async function updateCriterion(
     if (!execution)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
     const executionRun = await repository.retrieveRun(
       resolved.data.id,
@@ -844,7 +841,7 @@ export async function updateCriterion(
     if (!executionRun || executionRun.issueId !== existing.issueId)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   const marksVerified =

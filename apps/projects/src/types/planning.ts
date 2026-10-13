@@ -5,9 +5,9 @@ export type CycleSearchParams = {
   status?: string | string[]
 }
 
-export type PhaseStatus = 'open' | 'completed' | 'canceled'
+export type MilestoneStatus = 'open' | 'completed' | 'canceled'
 
-export type PhaseSearchParams = {
+export type MilestoneSearchParams = {
   project?: string | string[]
   status?: string | string[]
 }

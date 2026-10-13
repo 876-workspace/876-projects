@@ -77,10 +77,10 @@ describe('layouts service', () => {
   it('lists layouts filtered by entity', async () => {
     repository.listLayouts.mockResolvedValue([
       layoutRow(),
-      layoutRow({ id: 'lay_2', entity: 'phase', isDefault: false }),
+      layoutRow({ id: 'lay_2', entity: 'milestone', isDefault: false }),
     ])
 
-    const result = await service.listLayouts('org_1', { entity: 'phase' })
+    const result = await service.listLayouts('org_1', { entity: 'milestone' })
 
     expect(result.error).toBeNull()
     expect(result.data?.map((layout) => layout.id)).toEqual(['lay_2'])
@@ -377,9 +377,7 @@ describe('layouts service', () => {
 
     const result = await service.resolveLayout('org_1', 'project')
 
-    const keys = result.data?.sections[0]?.fields.map(
-      (field) => field.fieldKey
-    )
+    const keys = result.data?.sections[0]?.fields.map((field) => field.fieldKey)
     expect(keys?.indexOf('cf:alpha')).toBeLessThan(
       keys?.indexOf('cf:zebra') ?? -1
     )

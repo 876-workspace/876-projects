@@ -88,11 +88,7 @@ function defaultWebhookTransport(
   const lookup = createSecureLookup(opts.resolver) as (
     hostname: string,
     options: object,
-    callback: (
-      err: Error | null,
-      address: string,
-      family: number
-    ) => void
+    callback: (err: Error | null, address: string, family: number) => void
   ) => void
 
   return new Promise<{ status: number }>((resolve, reject) => {
@@ -179,6 +175,6 @@ export async function postWebhook(
         resolver: options?.resolver,
         timeoutMs: options?.timeoutMs,
       }))
-  const outcome = await transport(webhookReq)
-  return { status: outcome.status, durationMs: Date.now() - startedAt }
+  const response = await transport(webhookReq)
+  return { status: response.status, durationMs: Date.now() - startedAt }
 }

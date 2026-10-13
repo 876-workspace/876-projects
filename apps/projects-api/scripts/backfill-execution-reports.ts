@@ -1,10 +1,10 @@
 /**
- * Backfill first-class AgentExecutionReport rows for executions that still
+ * Backfill first-class ExecutionReport rows for executions that still
  * carry only the legacy projection fields (reportMarkdown/reportSummary/
- * reportOutcome).
+ * reportResult).
  *
  * Idempotent: a migrated execution is identified by the deterministic
- * sourceRef `legacy-agent-execution-report:<executionId>`. Re-runs skip
+ * sourceRef `legacy-execution-report:<executionId>`. Re-runs skip
  * executions that already have any first-class report (matching the
  * preserveLegacyExecutionReport service semantics) and skip sourceRef
  * collisions without overwriting.
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
 
   let cursor: string | undefined
   while (true) {
-    const executions = await prisma.agentExecution.findMany({
+    const executions = await prisma.execution.findMany({
       take: 250,
       orderBy: { id: 'asc' },
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
         gatewayProviderKey: true,
         reportMarkdown: true,
         reportSummary: true,
-        reportOutcome: true,
+        reportResult: true,
         finishedAt: true,
         updatedAt: true,
       },
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
         ] as const) {
           const value = providerPatch[field]
           if (!value) continue
-          const updated = await prisma.agentExecution.updateMany({
+          const updated = await prisma.execution.updateMany({
             where: {
               tenantId: execution.tenantId,
               id: execution.id,

@@ -5,12 +5,12 @@ import {
   updateMilestoneCriterionBodySchema,
 } from '../milestone-planning.schemas.js'
 
-describe('Project Phase planning schemas', () => {
+describe('Milestone planning schemas', () => {
   it('accepts bounded ordered sections and criterion lifecycle updates', () => {
     expect(
       createMilestoneSectionBodySchema.safeParse({
-        key: 'release-outcome',
-        title: 'Outcome',
+        key: 'release-milestone',
+        title: 'Milestone',
         bodyMarkdown: 'Ship V1',
         position: 2,
       }).success
@@ -24,7 +24,7 @@ describe('Project Phase planning schemas', () => {
     ).toBe(false)
   })
 
-  it('requires an explicit predecessor for a Project Phase dependency', () => {
+  it('requires an explicit predecessor for a Milestone dependency', () => {
     expect(
       createMilestoneDependencyBodySchema.safeParse({
         predecessorMilestoneId: 'milestone_1',
@@ -35,8 +35,8 @@ describe('Project Phase planning schemas', () => {
     )
     expect(
       createMilestoneSectionBodySchema.safeParse({
-        key: 'Outcome',
-        title: 'Outcome',
+        key: 'Milestone',
+        title: 'Milestone',
         bodyMarkdown: 'Ship V1',
       }).success
     ).toBe(false)

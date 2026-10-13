@@ -1,9 +1,6 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as labels from '../labels/index.js'
@@ -11,10 +8,7 @@ import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import type { SerializedProject } from '../projects/index.js'
-import {
-  captureDefinition,
-  type CaptureInputs,
-} from './templates.capture.js'
+import { captureDefinition, type CaptureInputs } from './templates.capture.js'
 import {
   planMaterialization,
   type MaterializeCatalogs,
@@ -56,7 +50,7 @@ type TenantResolution =
   | { tenant: null; error: ProjectsError }
 
 async function resolveTenant(
-  organizationId: string,
+  organizationId: string
 ): Promise<TenantResolution> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -97,7 +91,7 @@ function parseDefinition(value: unknown): TemplateDefinition | null {
 }
 
 async function resolveCatalogs(
-  organizationId: string,
+  organizationId: string
 ): Promise<
   | { catalogs: MaterializeCatalogs; error: null }
   | { catalogs: null; error: ProjectsError }
@@ -116,13 +110,13 @@ async function resolveCatalogs(
         types.data.map((type) => [
           type.key,
           { id: type.id, hierarchyLevel: type.hierarchyLevel },
-        ]),
+        ])
       ),
       workflowStates: new Map(
         states.data.map((state) => [
           state.key,
           { id: state.id, category: state.category },
-        ]),
+        ])
       ),
       labels: new Map(labelList.data.map((label) => [label.name, label.id])),
     },
@@ -132,8 +126,8 @@ async function resolveCatalogs(
 
 function planTargetDate(plan: MaterializePlan): number | null {
   const candidates: number[] = []
-  for (const phase of plan.phases) {
-    if (phase.end !== null) candidates.push(phase.end)
+  for (const milestone of plan.milestones) {
+    if (milestone.end !== null) candidates.push(milestone.end)
   }
   for (const item of plan.workItems) {
     if (item.dueDate !== null) candidates.push(item.dueDate)
@@ -169,7 +163,7 @@ async function materializeIntoProject(params: {
       includeDependencies: params.includeDependencies,
       includeBudgets: params.includeBudgets,
     },
-    catalogResolution.catalogs,
+    catalogResolution.catalogs
   )
   if (planned.status === 'invalid-refs') {
     return {
@@ -211,7 +205,7 @@ async function materializeIntoProject(params: {
 
   const settings = params.definition.project ?? {}
   const now = toDbUnixSeconds(nowUnixSeconds())
-  const outcome = await repository.instantiateInTransaction({
+  const instantiated = await repository.instantiateInTransaction({
     tenantId: params.tenantId,
     project: {
       name: params.name,
@@ -241,7 +235,7 @@ async function materializeIntoProject(params: {
 
   const project = await projects.retrieve(
     params.organizationId,
-    outcome.projectId,
+    instantiated.projectId
   )
   if (project.error || !project.data) {
     return {
@@ -249,7 +243,10 @@ async function materializeIntoProject(params: {
       error: project.error ?? getError('projects/project-not-found'),
     }
   }
-  return { data: { project: project.data, replayed: outcome.replayed }, error: null }
+  return {
+    data: { project: project.data, replayed: instantiated.replayed },
+    error: null,
+  }
 }
 
 async function captureProjectDefinition(
@@ -262,7 +259,7 @@ async function captureProjectDefinition(
     health: string
     startDate: bigint | number | null
     targetDate: bigint | number | null
-  },
+  }
 ): Promise<TemplateDefinition> {
   const [milestones, taskLists, customFields, budgets, billing] =
     await Promise.all([
@@ -320,7 +317,7 @@ async function captureProjectDefinition(
 
   const dependencies = await issues.listDependenciesForIssueIds(
     tenantId,
-    capturedIssues.map((issue) => issue.id),
+    capturedIssues.map((issue) => issue.id)
   )
 
   return captureDefinition({
@@ -328,27 +325,23 @@ async function captureProjectDefinition(
       description: source.description,
       status: source.status,
       health: source.health,
-      startDate:
-        source.startDate === null ? null : Number(source.startDate),
-      targetDate:
-        source.targetDate === null ? null : Number(source.targetDate),
+      startDate: source.startDate === null ? null : Number(source.startDate),
+      targetDate: source.targetDate === null ? null : Number(source.targetDate),
       billingMethod:
-        billing.error || !billing.data
-          ? null
-          : billing.data.billingMethod,
+        billing.error || !billing.data ? null : billing.data.billingMethod,
       billingCurrency:
         billing.error || !billing.data ? null : billing.data.currency,
       billingFixedFeeAmount:
         billing.error || !billing.data ? null : billing.data.fixedFeeAmount,
     },
-    phases: milestones.data.map((phase) => ({
-      id: phase.id,
-      key: phase.key,
-      name: phase.name,
-      description: phase.description,
-      startDate: phase.startDate,
-      targetDate: phase.targetDate,
-      position: phase.position,
+    milestones: milestones.data.map((milestone) => ({
+      id: milestone.id,
+      key: milestone.key,
+      name: milestone.name,
+      description: milestone.description,
+      startDate: milestone.startDate,
+      targetDate: milestone.targetDate,
+      position: milestone.position,
     })),
     taskLists: taskLists.data.map((list) => ({
       id: list.id,
@@ -398,7 +391,7 @@ class CaptureError extends Error {
 }
 
 export async function listTemplates(
-  organizationId: string,
+  organizationId: string
 ): Promise<ServiceResult<SerializedProjectTemplate[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -408,7 +401,7 @@ export async function listTemplates(
 
 export async function createTemplate(
   organizationId: string,
-  body: CreateTemplateBody,
+  body: CreateTemplateBody
 ): Promise<ServiceResult<SerializedProjectTemplate>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -422,7 +415,7 @@ export async function createTemplate(
   if (body.sourceProjectId !== undefined && body.sourceProjectId !== null) {
     const source = await projects.resolveProject(
       resolved.tenant.id,
-      body.sourceProjectId,
+      body.sourceProjectId
     )
     if (!source)
       return { data: null, error: getError('projects/project-not-found') }
@@ -446,14 +439,11 @@ export async function createTemplate(
 
 export async function retrieveTemplate(
   organizationId: string,
-  templateId: string,
+  templateId: string
 ): Promise<ServiceResult<SerializedProjectTemplate>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveTemplate(
-    resolved.tenant.id,
-    templateId,
-  )
+  const row = await repository.retrieveTemplate(resolved.tenant.id, templateId)
   if (!row)
     return { data: null, error: getError('projects/template-not-found') }
   return { data: serializeProjectTemplate(row), error: null }
@@ -462,7 +452,7 @@ export async function retrieveTemplate(
 export async function updateTemplate(
   organizationId: string,
   templateId: string,
-  body: UpdateTemplateBody,
+  body: UpdateTemplateBody
 ): Promise<ServiceResult<SerializedProjectTemplate>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -480,7 +470,7 @@ export async function updateTemplate(
           : {}),
         versionId: generateId('projectTemplateVersion'),
         updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-      },
+      }
     )
     return { data: serializeProjectTemplate(row), error: null }
   } catch (error) {
@@ -493,14 +483,11 @@ export async function updateTemplate(
 
 export async function removeTemplate(
   organizationId: string,
-  templateId: string,
+  templateId: string
 ): Promise<ServiceResult<SerializedProjectTemplateTombstone>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveTemplate(
-    resolved.tenant.id,
-    templateId,
-  )
+  const row = await repository.retrieveTemplate(resolved.tenant.id, templateId)
   if (!row)
     return { data: null, error: getError('projects/template-not-found') }
   await repository.softDeleteTemplate(resolved.tenant.id, templateId, {
@@ -509,26 +496,30 @@ export async function removeTemplate(
     reason: null,
   })
   return {
-    data: { object: 'projects.project-template', id: templateId, deleted: true },
+    data: {
+      object: 'projects.project-template',
+      id: templateId,
+      deleted: true,
+    },
     error: null,
   }
 }
 
 export async function listTemplateVersions(
   organizationId: string,
-  templateId: string,
+  templateId: string
 ): Promise<ServiceResult<SerializedProjectTemplateVersion[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const template = await repository.retrieveTemplate(
     resolved.tenant.id,
-    templateId,
+    templateId
   )
   if (!template)
     return { data: null, error: getError('projects/template-not-found') }
   const rows = await repository.listTemplateVersions(
     resolved.tenant.id,
-    templateId,
+    templateId
   )
   return { data: rows.map(serializeProjectTemplateVersion), error: null }
 }
@@ -536,7 +527,7 @@ export async function listTemplateVersions(
 export async function saveAsTemplate(
   organizationId: string,
   projectId: string,
-  body: SaveAsTemplateBody,
+  body: SaveAsTemplateBody
 ): Promise<ServiceResult<SerializedProjectTemplate>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -547,10 +538,7 @@ export async function saveAsTemplate(
     return { data: null, error: getError('projects/template-key-taken') }
   }
 
-  const source = await projects.resolveProject(
-    resolved.tenant.id,
-    projectId,
-  )
+  const source = await projects.resolveProject(resolved.tenant.id, projectId)
   if (!source)
     return { data: null, error: getError('projects/project-not-found') }
 
@@ -558,7 +546,7 @@ export async function saveAsTemplate(
     const definition = await captureProjectDefinition(
       organizationId,
       resolved.tenant.id,
-      source,
+      source
     )
     const now = toDbUnixSeconds(nowUnixSeconds())
     const row = await repository.createTemplate({
@@ -584,14 +572,11 @@ export async function saveAsTemplate(
 export async function previewTemplate(
   organizationId: string,
   templateId: string,
-  body: PreviewTemplateBody,
+  body: PreviewTemplateBody
 ): Promise<ServiceResult<SerializedTemplatePreview>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveTemplate(
-    resolved.tenant.id,
-    templateId,
-  )
+  const row = await repository.retrieveTemplate(resolved.tenant.id, templateId)
   if (!row)
     return { data: null, error: getError('projects/template-not-found') }
 
@@ -615,7 +600,7 @@ export async function previewTemplate(
       includeDependencies: body.includeDependencies ?? true,
       includeBudgets: body.includeBudgets ?? true,
     },
-    catalogResolution.catalogs,
+    catalogResolution.catalogs
   )
   if (planned.status === 'invalid-refs') {
     return {
@@ -636,11 +621,11 @@ export async function previewTemplate(
   return {
     data: serializeTemplatePreview({
       startDate: body.startDate,
-      phases: planned.plan.phases.map((phase) => ({
-        ref: phase.ref,
-        name: phase.name,
-        start: phase.start,
-        end: phase.end,
+      milestones: planned.plan.milestones.map((milestone) => ({
+        ref: milestone.ref,
+        name: milestone.name,
+        start: milestone.start,
+        end: milestone.end,
       })),
       workItems: planned.plan.workItems.map((item) => ({
         ref: item.ref,
@@ -657,14 +642,11 @@ export async function previewTemplate(
 export async function instantiateTemplate(
   organizationId: string,
   templateId: string,
-  body: InstantiateTemplateBody,
+  body: InstantiateTemplateBody
 ): Promise<ServiceResult<InstantiateResult>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const row = await repository.retrieveTemplate(
-    resolved.tenant.id,
-    templateId,
-  )
+  const row = await repository.retrieveTemplate(resolved.tenant.id, templateId)
   if (!row)
     return { data: null, error: getError('projects/template-not-found') }
 
@@ -680,13 +662,10 @@ export async function instantiateTemplate(
     const replay = await repository.findInstantiation(
       resolved.tenant.id,
       templateId,
-      body.idempotencyKey,
+      body.idempotencyKey
     )
     if (replay) {
-      const project = await projects.retrieve(
-        organizationId,
-        replay.projectId,
-      )
+      const project = await projects.retrieve(organizationId, replay.projectId)
       if (project.error || !project.data) {
         return {
           data: null,
@@ -716,14 +695,11 @@ export async function instantiateTemplate(
 export async function cloneProject(
   organizationId: string,
   projectId: string,
-  body: CloneProjectBody,
+  body: CloneProjectBody
 ): Promise<ServiceResult<InstantiateResult>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const source = await projects.resolveProject(
-    resolved.tenant.id,
-    projectId,
-  )
+  const source = await projects.resolveProject(resolved.tenant.id, projectId)
   if (!source)
     return { data: null, error: getError('projects/project-not-found') }
 
@@ -731,7 +707,7 @@ export async function cloneProject(
     const definition = await captureProjectDefinition(
       organizationId,
       resolved.tenant.id,
-      source,
+      source
     )
     return materializeIntoProject({
       organizationId,
@@ -741,7 +717,9 @@ export async function cloneProject(
       key: body.key,
       startDate:
         body.startDate ??
-        (source.startDate === null ? nowUnixSeconds() : Number(source.startDate)),
+        (source.startDate === null
+          ? nowUnixSeconds()
+          : Number(source.startDate)),
       includeWorkItems: true,
       includeDependencies: true,
       includeBudgets: true,

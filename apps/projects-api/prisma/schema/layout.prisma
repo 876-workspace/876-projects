@@ -48,7 +48,7 @@ model ProjectCustomFieldValue {
 model Layout {
   id             String  @id
   tenantId       String  @map("tenant_id")
-  entity         String  // project|phase|work-item
+  entity         String  // project|milestone|work-item
   workItemTypeId String? @map("work_item_type_id")
   name           String
   definition     Json

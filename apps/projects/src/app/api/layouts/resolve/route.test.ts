@@ -44,7 +44,10 @@ describe('GET /api/layouts/resolve', () => {
   })
 
   it('resolves a work-item type layout', async () => {
-    mocks.resolveLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
+    mocks.resolveLayout.mockResolvedValue({
+      data: { id: 'layout_1' },
+      error: null,
+    })
     const response = await GET(
       new NextRequest(
         'http://localhost/api/layouts/resolve?entity=work-item&workItemTypeId=type_1'
@@ -71,7 +74,7 @@ describe('GET /api/layouts/resolve', () => {
       error: { code: 'projects/unavailable', message: 'Down.' },
     })
     const response = await GET(
-      new NextRequest('http://localhost/api/layouts/resolve?entity=phase')
+      new NextRequest('http://localhost/api/layouts/resolve?entity=milestone')
     )
     expect(response.status).toBe(400)
   })

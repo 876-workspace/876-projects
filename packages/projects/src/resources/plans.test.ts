@@ -12,10 +12,10 @@ const resource = createPlansResource(
 const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 describe('Plan transport', () => {
-  it('encodes scope and sends bounded Phase filters', async () => {
+  it('encodes scope and sends bounded Milestone filters', async () => {
     await resource.list('org 1', 'prj/1', {
       limit: 5,
-      phaseId: 'ms_1',
+      milestoneId: 'ms_1',
       status: 'active',
       starting_after: 'wpg_0',
     })
@@ -23,7 +23,7 @@ describe('Plan transport', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&phaseId=ms_1&limit=5&starting_after=wpg_0',
+        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&milestoneId=ms_1&limit=5&starting_after=wpg_0',
         signal: undefined,
       },
       planListSchema

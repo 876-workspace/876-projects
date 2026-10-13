@@ -16,10 +16,10 @@ vi.mock('../../../db/index.js', () => ({
     $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
       operation({
         $queryRaw: mocks.query,
-        agentExecution: mocks.execution,
-        agentExecutionReport: mocks.reports,
+        execution: mocks.execution,
+        executionReport: mocks.reports,
       }),
-    agentExecutionReport: mocks.reports,
+    executionReport: mocks.reports,
   },
 }))
 const repository = await import('../delivery.report-repository.js')
@@ -45,7 +45,7 @@ describe('report repository transaction boundary', () => {
         id: 'agexrpt_new',
         kind: 'review',
         status: 'final',
-        outcome: 'completed',
+        result: 'completed',
         title: 'Review',
         summary: '',
         bodyMarkdown: 'Reviewed',
@@ -91,7 +91,7 @@ describe('report repository transaction boundary', () => {
     mocks.reports.findFirst.mockResolvedValue({
       bodyMarkdown: 'Newest',
       summary: 'Newest summary',
-      outcome: 'failed',
+      result: 'failed',
     })
     await repository.withReportWrite('tenant_1', 'agex_1', (store) =>
       store.refreshProjection(2n)
@@ -99,14 +99,14 @@ describe('report repository transaction boundary', () => {
     expect(mocks.reports.findFirst).toHaveBeenCalledWith({
       where: { tenantId: 'tenant_1', executionId: 'agex_1', status: 'final' },
       orderBy: { sequence: 'desc' },
-      select: { bodyMarkdown: true, summary: true, outcome: true },
+      select: { bodyMarkdown: true, summary: true, result: true },
     })
     expect(mocks.execution.update).toHaveBeenCalledWith({
       where: { id: 'agex_1', tenantId: 'tenant_1' },
       data: {
         reportMarkdown: 'Newest',
         reportSummary: 'Newest summary',
-        reportOutcome: 'failed',
+        reportResult: 'failed',
         updatedAt: 2n,
       },
     })
@@ -140,7 +140,7 @@ describe('report library query', () => {
         modelKey: ['retired-model', 'current-model'],
         role: 'reviewer',
         kind: 'review',
-        outcome: 'failed',
+        result: 'failed',
         submittedFrom: 100,
         submittedTo: 200,
       })
@@ -148,7 +148,7 @@ describe('report library query', () => {
     expect(where).toMatchObject({
       tenantId: 'tenant_1',
       kind: { in: ['review'] },
-      outcome: { in: ['failed'] },
+      result: { in: ['failed'] },
       submittedAt: { gte: 100n, lte: 200n },
       execution: {
         tenantId: 'tenant_1',

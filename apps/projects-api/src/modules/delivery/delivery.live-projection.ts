@@ -15,7 +15,7 @@ export function decorateScope(
   scope: ActiveDeliveryScope,
   work: ActiveDeliveryWork[],
   now: number,
-  phaseCompletedAt: number | null = null
+  milestoneCompletedAt: number | null = null
 ) {
   const executions = [
     ...new Map(
@@ -29,14 +29,14 @@ export function decorateScope(
   ]
   const lastActivityAt =
     Math.max(
-      phaseCompletedAt ?? 0,
+      milestoneCompletedAt ?? 0,
       scope.lastCompletedIssue?.completedAt ?? 0,
       ...work.map((item) => item.latestActivity.at),
       ...work.map((item) => item.untrackedActivityAt ?? 0),
       ...executions.map((execution) => execution.presence?.lastActivityAt ?? 0)
     ) || null
   const nonterminal =
-    (scope.scope.kind === 'phase' &&
+    (scope.scope.kind === 'milestone' &&
       !['completed', 'canceled'].includes(scope.scope.status)) ||
     work.some(
       (item) =>
@@ -44,8 +44,8 @@ export function decorateScope(
         !['completed', 'failed', 'canceled'].includes(item.run.status)
     )
   const completedAt =
-    scope.scope.kind === 'phase' && scope.scope.status === 'completed'
-      ? phaseCompletedAt
+    scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
+      ? milestoneCompletedAt
       : !nonterminal
         ? Math.max(
             0,
@@ -120,7 +120,7 @@ export function decorateScope(
       Math.max(0, ...work.map((item) => item.verification.activityAt ?? 0)) ||
       null,
     blocked: work.some((item) => item.blocked),
-    paused: scope.scope.kind === 'phase' && scope.scope.status === 'paused',
+    paused: scope.scope.kind === 'milestone' && scope.scope.status === 'paused',
     nextReady: work.some((item) =>
       item.briefs.some((brief) =>
         ['ready', 'dispatched'].includes(brief.status)
@@ -141,7 +141,7 @@ export function decorateScope(
         item.run?.declaredWait && item.run.declaredWait.expectedUntil > now
     )?.run?.declaredWait,
   })
-  // An unfinished Phase with recent completed work is a handoff, not a completed Phase.
+  // An unfinished Milestone with recent completed work is a handoff, not a completed Milestone.
   if (
     work.some((item) => item.untrackedActivityAt != null) &&
     !executions.length

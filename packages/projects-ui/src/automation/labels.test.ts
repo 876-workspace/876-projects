@@ -23,8 +23,8 @@ describe('TRIGGER_LABELS', () => {
     )
   })
 
-  it('labels phase.completed', () => {
-    expect(TRIGGER_LABELS['phase.completed']).toBe('Phase completed')
+  it('labels milestone.completed', () => {
+    expect(TRIGGER_LABELS['milestone.completed']).toBe('Milestone completed')
   })
 
   it('labels due-date.approaching', () => {
@@ -82,7 +82,7 @@ describe('ACTION_LABELS', () => {
 
 describe('label helpers', () => {
   it('resolves a trigger label', () => {
-    expect(triggerLabel('phase.completed')).toBe('Phase completed')
+    expect(triggerLabel('milestone.completed')).toBe('Milestone completed')
   })
 
   it('resolves an action label', () => {

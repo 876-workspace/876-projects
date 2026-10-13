@@ -229,12 +229,12 @@ export function IssueDetailBody({
     (subIssue) => subIssue.state?.category === 'in-progress'
   ).length
   const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
-  const phaseGroups = Array.from(
+  const milestoneGroups = Array.from(
     subIssues.reduce((groups, subIssue) => {
-      const phase = subIssue.milestone?.name ?? 'No phase'
-      const group = groups.get(phase) ?? []
+      const milestone = subIssue.milestone?.name ?? 'No milestone'
+      const group = groups.get(milestone) ?? []
       group.push(subIssue)
-      groups.set(phase, group)
+      groups.set(milestone, group)
       return groups
     }, new Map<string, Issue[]>())
   )
@@ -276,16 +276,19 @@ export function IssueDetailBody({
               <li className="text-warning">{blocked} blocked</li>
             ) : null}
           </ul>
-          {phaseGroups.length ? (
+          {milestoneGroups.length ? (
             <div className="mt-4 space-y-1">
               <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                Child work by phase
+                Child work by milestone
               </h3>
-              {phaseGroups.map(([phase, items]) => (
-                <details key={phase} className="group min-w-0 border-t py-2">
+              {milestoneGroups.map(([milestone, items]) => (
+                <details
+                  key={milestone}
+                  className="group min-w-0 border-t py-2"
+                >
                   <summary className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 font-medium break-words">
-                      {phase}
+                      {milestone}
                     </span>
                     <span className="text-muted-foreground shrink-0 text-xs">
                       {

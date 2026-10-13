@@ -51,7 +51,7 @@ async function readableArtifact(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return failure(tenant.error)
   const run = await repository.findRun(tenant.data.id, input.runId)
-  if (!run) return failure(getError('projects/implementation-run-not-found'))
+  if (!run) return failure(getError('projects/run-not-found'))
 
   const artifact =
     input.kind === 'transcript'
@@ -166,11 +166,7 @@ async function readBoundedBytes(url: string, maxBytes: number) {
   }
 }
 
-function decodeArtifact(
-  input: Buffer,
-  encoding: string,
-  maxBytes: number
-) {
+function decodeArtifact(input: Buffer, encoding: string, maxBytes: number) {
   if (encoding === 'identity') return input
   if (encoding !== 'gzip') return null
   try {
@@ -359,11 +355,17 @@ export async function listTraceEvents(
     if (input.event && value.event !== input.event) continue
     if (
       input.tool &&
-      !value.tool?.name.toLocaleLowerCase().includes(input.tool.toLocaleLowerCase())
+      !value.tool?.name
+        .toLocaleLowerCase()
+        .includes(input.tool.toLocaleLowerCase())
     )
       continue
     if (input.agentId && value.nativeAgentId !== input.agentId) continue
-    if (input.failedOnly && value.event !== 'tool.failure' && value.tool?.success !== false)
+    if (
+      input.failedOnly &&
+      value.event !== 'tool.failure' &&
+      value.tool?.success !== false
+    )
       continue
     if (input.from !== undefined && value.at < input.from) continue
     if (input.to !== undefined && value.at > input.to) continue

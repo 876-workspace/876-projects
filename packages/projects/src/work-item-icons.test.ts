@@ -7,7 +7,7 @@ describe('resolveWorkItemIcon', () => {
   it('gives structural types their own icon', () => {
     expect(resolveWorkItemIcon({ typeKey: 'bug' })?.emoji).toBe('🐛')
     expect(resolveWorkItemIcon({ typeKey: 'feature' })?.emoji).toBe('✨')
-    expect(resolveWorkItemIcon({ typeKey: 'epic' })?.emoji).toBe('🗺️')
+    expect(resolveWorkItemIcon({ typeKey: 'goal' })?.emoji).toBe('🗺️')
   })
 
   it('prefers the type icon over any work kind', () => {
@@ -42,7 +42,7 @@ describe('resolveWorkItemIcon', () => {
     ).toBeNull()
   })
 
-  it.each(['constructor', '__proto__', 'toString', 'bug', 'feature', 'epic'])(
+  it.each(['constructor', '__proto__', 'toString', 'bug', 'feature', 'goal'])(
     'rejects %s as a work kind',
     (workKind) => {
       expect(resolveWorkItemIcon({ typeKey: 'task', workKind })).toBeNull()

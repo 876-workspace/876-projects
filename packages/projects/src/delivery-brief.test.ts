@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  formatImplementationBrief,
-  formatImplementationHandoff,
+  formatBrief,
+  formatRunHandoff,
   MAX_IMPLEMENTATION_BRIEF_CHARS,
-  type ImplementationBriefInput,
+  type BriefInput,
 } from './delivery-brief'
 
-function briefInput(overrides: Partial<ImplementationBriefInput> = {}) {
+function briefInput(overrides: Partial<BriefInput> = {}) {
   return {
     issue: {
       identifier: 'PROJ-234',
@@ -62,7 +62,12 @@ function briefInput(overrides: Partial<ImplementationBriefInput> = {}) {
       },
     ],
     dependencies: [
-      { fromType: 'brief', fromId: 'impbrf_1', toType: 'step', toId: 'impstp_1' },
+      {
+        fromType: 'brief',
+        fromId: 'impbrf_1',
+        toType: 'step',
+        toId: 'impstp_1',
+      },
     ],
     criteria: [
       { description: 'Schema validates', status: 'passed', position: 0 },
@@ -77,15 +82,20 @@ function briefInput(overrides: Partial<ImplementationBriefInput> = {}) {
       },
     ],
     developmentLinks: [
-      { kind: 'pull-request', url: 'https://example.test/pr/1', label: 'PR 1', state: 'open' },
+      {
+        kind: 'pull-request',
+        url: 'https://example.test/pr/1',
+        label: 'PR 1',
+        state: 'open',
+      },
     ],
     ...overrides,
   }
 }
 
-describe('formatImplementationBrief', () => {
+describe('formatBrief', () => {
   it('renders every required section', () => {
-    const markdown = formatImplementationBrief(briefInput())
+    const markdown = formatBrief(briefInput())
     for (const section of [
       '## Objective',
       '## Context',
@@ -103,9 +113,34 @@ describe('formatImplementationBrief', () => {
   })
 
   it('only includes accepted decisions', () => {
-    const markdown = formatImplementationBrief(briefInput())
+    const markdown = formatBrief(briefInput())
     expect(markdown).toContain('Use BigInt timestamps')
     expect(markdown).not.toContain('Draft idea')
+  })
+
+  it('labels the focused brief objective as Objective, never Goal', () => {
+    const markdown = formatBrief(
+      briefInput({
+        focusBriefId: 'impbrf_1',
+        briefs: [
+          {
+            id: 'impbrf_1',
+            key: 'schema-brief',
+            title: 'Schema brief',
+            bodyMarkdown: 'Write the Prisma schema.',
+            objective: 'Ship the schema.',
+            status: 'dispatched',
+            stepId: 'impstp_1',
+            scopePaths: ['apps/projects-api/prisma'],
+            forbiddenPaths: ['apps/console'],
+            recommendedCapability: 'prisma-postgres-setup',
+            position: 0,
+          },
+        ],
+      })
+    )
+    expect(markdown).toContain('**Objective:** Ship the schema.')
+    expect(markdown).not.toContain('**Goal:**')
   })
 
   it('bounds output for a large fixture', () => {
@@ -144,15 +179,15 @@ describe('formatImplementationBrief', () => {
         summary: filler,
       })),
     })
-    const markdown = formatImplementationBrief(input)
+    const markdown = formatBrief(input)
     expect(markdown.length).toBeLessThanOrEqual(MAX_IMPLEMENTATION_BRIEF_CHARS)
     expect(markdown).toContain('## Objective')
   })
 })
 
-describe('formatImplementationHandoff', () => {
+describe('formatRunHandoff', () => {
   it('summarizes open work', () => {
-    const markdown = formatImplementationHandoff(
+    const markdown = formatRunHandoff(
       briefInput({
         criteria: [
           { description: 'Schema validates', status: 'passed', position: 0 },
@@ -181,7 +216,7 @@ describe('formatImplementationHandoff', () => {
         position: index,
       })),
     })
-    expect(formatImplementationHandoff(input).length).toBeLessThanOrEqual(
+    expect(formatRunHandoff(input).length).toBeLessThanOrEqual(
       MAX_IMPLEMENTATION_BRIEF_CHARS
     )
   })

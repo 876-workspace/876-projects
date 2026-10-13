@@ -20,7 +20,7 @@ import { createArtifactSource } from './artifact-source'
 import { issuesClient } from '@/lib/client/projects'
 import type { IssueSearchMatch } from '@/types/issues'
 
-type PickerTarget = 'issue' | 'phase' | 'run' | 'software-entity'
+type PickerTarget = 'issue' | 'milestone' | 'run' | 'software-entity'
 
 /** App-internal target picker; exported for tests. Hosts use RichDocFieldHost. */
 export function ReferencePicker({
@@ -103,7 +103,7 @@ export function ReferencePicker({
         if (event.target === event.currentTarget) onResolve(null)
       }}
     >
-      <div className="bg-surface border-line flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] shadow-modal sm:max-w-lg sm:rounded-[18px]">
+      <div className="bg-surface border-line shadow-modal flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] sm:max-w-lg sm:rounded-[18px]">
         <div className="flex items-center justify-between">
           <h2 className="text-fg text-[13.5px] font-medium">
             Pick a project reference
@@ -143,7 +143,7 @@ export function ReferencePicker({
             className="w-full"
           >
             <option value="issue">Issue</option>
-            <option value="phase">Phase</option>
+            <option value="milestone">Milestone</option>
             <option value="run">Run</option>
             <option value="software-entity">Software entity</option>
           </ProjectsNativeSelect>
@@ -180,7 +180,7 @@ export function ReferencePicker({
               </ProjectsButton>
             </div>
             {results.length > 0 ? (
-              <ul className="border-line max-h-44 flex flex-col gap-1 overflow-y-auto rounded-[10px] border p-1">
+              <ul className="border-line flex max-h-44 flex-col gap-1 overflow-y-auto rounded-[10px] border p-1">
                 {results.map((match) => (
                   <li key={match.id}>
                     <button

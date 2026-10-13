@@ -28,7 +28,7 @@ export async function getChangeTour(
   if (!run)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
   const [
     plan,

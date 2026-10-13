@@ -9,6 +9,7 @@ import {
 } from './handlers.test-fixtures'
 import {
   developmentWorkPrepareOutputSchema,
+  developmentWorkPrepareSchema,
   registerDevelopmentWorkTools,
 } from './development-work-tools'
 
@@ -18,7 +19,7 @@ type PreparedWorkResult = {
 }
 
 const project = { id: 'prj_1', key: 'PROJ', name: 'Projects' }
-const phase = {
+const milestone = {
   ...mockMilestone,
   id: 'ms_1',
   projectId: 'prj_1',
@@ -31,11 +32,11 @@ const featureType = {
   key: 'feature',
   name: 'Feature',
 }
-const epicType = {
+const goalType = {
   ...mockWorkItemType,
-  id: 'type_epic',
-  key: 'epic',
-  name: 'Epic',
+  id: 'type_goal',
+  key: 'goal',
+  name: 'Goal',
 }
 
 function issue(overrides: Record<string, unknown> = {}) {
@@ -49,7 +50,7 @@ function issue(overrides: Record<string, unknown> = {}) {
     title: 'Add planning feature',
     typeKey: 'feature',
     type: featureType,
-    milestone: phase,
+    milestone: milestone,
     parentIssueId: null,
     ...overrides,
   }
@@ -63,11 +64,13 @@ function createHarness() {
       retrieve: vi.fn(async () => ({ data: project, error: null })),
     },
     delivery: {
-      active: { list: vi.fn(async () => ({ data: { data: [] }, error: null })) },
+      active: {
+        list: vi.fn(async () => ({ data: { data: [] }, error: null })),
+      },
       policy: {
         retrieve: vi.fn(async () => ({
           data: {
-            workItemRoles: { feature: 'feature', epic: 'epic' },
+            workItemRoles: { feature: 'feature', goal: 'goal' },
           },
           error: null,
         })),
@@ -75,7 +78,7 @@ function createHarness() {
     },
     workItemTypes: {
       list: vi.fn(async () => ({
-        data: { data: [featureType, epicType] },
+        data: { data: [featureType, goalType] },
         error: null,
       })),
     },
@@ -90,10 +93,10 @@ function createHarness() {
       })),
     },
     milestones: {
-      retrieve: vi.fn(async () => ({ data: phase, error: null })),
+      retrieve: vi.fn(async () => ({ data: milestone, error: null })),
       list: vi.fn(async () => ({ data: { data: [] }, error: null })),
       create: vi.fn(async (_org: string, input: Record<string, unknown>) => ({
-        data: { ...phase, ...input },
+        data: { ...milestone, ...input },
         error: null,
       })),
     },
@@ -116,10 +119,10 @@ function createHarness() {
           identifier: `PROJ-${String(input.title).length}`,
           title: input.title,
           typeKey: input.typeKey,
-          type: input.typeKey === 'epic' ? epicType : featureType,
+          type: input.typeKey === 'goal' ? goalType : featureType,
           parentIssueId: input.parentIssueId ?? null,
           cycleId: input.cycleId ?? null,
-          milestone: input.milestoneId ? phase : null,
+          milestone: input.milestoneId ? milestone : null,
         }),
         error: null,
       })),
@@ -158,21 +161,21 @@ function createHarness() {
 
 const defaults = {
   project: 'PROJ',
-  phase: { mode: 'reuse', id: 'ms_1' },
+  milestone: { mode: 'reuse', id: 'ms_1' },
   parent: { mode: 'none' },
   items: [],
 }
 
 describe('development_work_prepare', () => {
-  it('warns about single-change Phase structure and preserves the submitted title', async () => {
+  it('warns about single-change Milestone structure and preserves the submitted title', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
       ...defaults,
       intent: {
         shape: 'single-change',
-        summary: 'Add Issue preview from Phase.',
+        summary: 'Add Issue preview from Milestone.',
       },
-      phase: {
+      milestone: {
         mode: 'create',
         key: 'issue-preview',
         name: 'M1: Issue preview',
@@ -186,14 +189,14 @@ describe('development_work_prepare', () => {
     )
     expect(result.structuredContent.trackingWarnings).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ code: 'projects/unnecessary-phase' }),
+        expect.objectContaining({ code: 'projects/unnecessary-milestone' }),
         expect.objectContaining({ code: 'projects/human-title-sequence' }),
       ])
     )
     expect(result.structuredContent.executionStarted).toBe(false)
   })
 
-  it('creates a configured Feature in the reused Phase and selects it without starting a Run', async () => {
+  it('creates a configured Feature in the reused Milestone and selects it without starting a Run', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
       ...defaults,
@@ -247,19 +250,22 @@ describe('development_work_prepare', () => {
     expect(client.issues.create).toHaveBeenCalledOnce()
   })
 
-  it('creates an Initiative Phase, Epic, Cycle-assigned Feature children, and preserves hierarchy', async () => {
+  it('creates a Milestone, Goal, and Cycle-assigned Feature children for multi-issue work, preserving hierarchy', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
       project: 'PROJ',
-      intent: { shape: 'initiative', summary: 'Deliver the planning program.' },
-      phase: {
+      intent: {
+        shape: 'multi-issue-work',
+        summary: 'Deliver the planning program.',
+      },
+      milestone: {
         mode: 'create',
         key: 'planning-program',
         name: 'Planning Program',
-        description: 'Ship the approved planning outcome.',
+        description: 'Ship the approved planning milestone.',
       },
       cycleId: 'cyc_1',
-      parent: { mode: 'create', title: 'Planning Program Epic' },
+      parent: { mode: 'create', title: 'Planning Program Goal' },
       items: [
         {
           mode: 'create',
@@ -273,20 +279,20 @@ describe('development_work_prepare', () => {
     expect(client.milestones.create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
-        description: 'Ship the approved planning outcome.',
+        description: 'Ship the approved planning milestone.',
       })
     )
     const createdIssues = client.issues.create.mock.calls.map((call) => call[1])
     expect(createdIssues[0]).toMatchObject({
-      typeKey: 'epic',
-      milestoneId: phase.id,
+      typeKey: 'goal',
+      milestoneId: milestone.id,
       cycleId: 'cyc_1',
     })
     expect(createdIssues.slice(1)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           typeKey: 'feature',
-          milestoneId: phase.id,
+          milestoneId: milestone.id,
           cycleId: 'cyc_1',
           parentIssueId: expect.any(String),
         }),
@@ -294,6 +300,18 @@ describe('development_work_prepare', () => {
     )
     expect(result.structuredContent.issues).toHaveLength(2)
     expect(result.structuredContent.executionStarted).toBe(false)
+  })
+
+  it('rejects the retired initiative work shape', () => {
+    expect(
+      developmentWorkPrepareSchema.safeParse({
+        project: 'PROJ',
+        intent: {
+          shape: 'initiative',
+          summary: 'Deliver the planning program.',
+        },
+      }).success
+    ).toBe(false)
   })
 
   it('reuses an existing same-title Feature rather than creating a duplicate', async () => {
@@ -356,15 +374,15 @@ describe('development_work_prepare', () => {
     expect(client.issues.update).not.toHaveBeenCalled()
   })
 
-  it('applies selected Phase, Cycle, and parent to an explicitly reused Issue', async () => {
+  it('applies selected Milestone, Cycle, and parent to an explicitly reused Issue', async () => {
     const { client, invoke } = createHarness()
     client.issues.retrieve
       .mockResolvedValueOnce({
         data: issue({
-          id: 'iss_epic',
+          id: 'iss_goal',
           identifier: 'PROJ-EPIC',
-          typeKey: 'epic',
-          type: epicType,
+          typeKey: 'goal',
+          type: goalType,
         }),
         error: null,
       })
@@ -376,7 +394,7 @@ describe('development_work_prepare', () => {
     await invoke({
       ...defaults,
       cycleId: 'cyc_1',
-      parent: { mode: 'reuse', id: 'iss_epic' },
+      parent: { mode: 'reuse', id: 'iss_goal' },
       intent: { shape: 'feature', summary: 'Add the planning capability.' },
       items: [{ mode: 'reuse', id: 'iss_1', implementNow: true }],
     })
@@ -384,7 +402,7 @@ describe('development_work_prepare', () => {
     expect(client.issues.update).toHaveBeenCalledWith('org_1', 'iss_1', {
       milestoneId: 'ms_1',
       cycleId: 'cyc_1',
-      parentIssueId: 'iss_epic',
+      parentIssueId: 'iss_goal',
     })
   })
 
@@ -405,7 +423,7 @@ describe('development_work_prepare', () => {
     expect(client.issues.create).not.toHaveBeenCalled()
   })
 
-  it('rejects cross-Project reused Issues before creating a Phase', async () => {
+  it('rejects cross-Project reused Issues before creating a Milestone', async () => {
     const { client, invoke } = createHarness()
     client.issues.retrieve.mockResolvedValue({
       data: issue({ projectId: 'prj_other' }),
@@ -414,7 +432,7 @@ describe('development_work_prepare', () => {
     const result = (await invoke({
       project: 'PROJ',
       intent: { shape: 'initiative', summary: 'Deliver the planning program.' },
-      phase: {
+      milestone: {
         mode: 'create',
         key: 'planning-program',
         name: 'Planning Program',
@@ -428,17 +446,20 @@ describe('development_work_prepare', () => {
     expect(client.issues.create).not.toHaveBeenCalled()
   })
 
-  it('rejects an invalid WorkItemType before creating a Phase or Epic', async () => {
+  it('rejects an invalid WorkItemType before creating a Milestone or Goal', async () => {
     const { client, invoke } = createHarness()
     const result = (await invoke({
       project: 'PROJ',
-      intent: { shape: 'initiative', summary: 'Deliver the planning program.' },
-      phase: {
+      intent: {
+        shape: 'multi-issue-work',
+        summary: 'Deliver the planning program.',
+      },
+      milestone: {
         mode: 'create',
         key: 'planning-program',
         name: 'Planning Program',
       },
-      parent: { mode: 'create', title: 'Planning Program Epic' },
+      parent: { mode: 'create', title: 'Planning Program Goal' },
       items: [
         {
           mode: 'create',
@@ -453,16 +474,16 @@ describe('development_work_prepare', () => {
     expect(client.issues.create).not.toHaveBeenCalled()
   })
 
-  it('rejects a cross-Project Phase before creating Issue work', async () => {
+  it('rejects a cross-Milestone before creating Issue work', async () => {
     const { client, invoke } = createHarness()
     client.milestones.retrieve.mockResolvedValue({
-      data: { ...phase, projectId: 'prj_other' },
+      data: { ...milestone, projectId: 'prj_other' },
       error: null,
     })
     const result = (await invoke({
       project: 'PROJ',
       intent: { shape: 'feature', summary: 'Add the planning capability.' },
-      phase: { mode: 'reuse', id: 'ms_other' },
+      milestone: { mode: 'reuse', id: 'ms_other' },
       parent: { mode: 'none' },
       items: [{ mode: 'create', title: 'Planning workspace' }],
     })) as { isError?: boolean }
@@ -480,7 +501,7 @@ describe('development_work_prepare', () => {
     const result = (await invoke({
       project: 'PROJ',
       intent: { shape: 'feature', summary: 'Add the planning capability.' },
-      phase: { mode: 'none' },
+      milestone: { mode: 'none' },
       parent: { mode: 'none' },
       items: [
         { mode: 'create', title: 'Planning workspace', implementNow: true },
@@ -504,7 +525,7 @@ describe('development_work_prepare', () => {
       name: 'Task',
     }
     client.workItemTypes.list.mockResolvedValue({
-      data: { data: [featureType, epicType, taskType] },
+      data: { data: [featureType, goalType, taskType] },
       error: null,
     })
 

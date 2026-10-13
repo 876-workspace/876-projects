@@ -211,8 +211,7 @@ export const DELIVERY_MODULE_KEY = 'delivery'
 export const DELIVERY_MODULE_DEFINITION = {
   key: DELIVERY_MODULE_KEY,
   label: 'Delivery',
-  description:
-    'Plan implementation runs, dispatch agent briefs, and verify delivery work.',
+  description: 'Plan Runs, dispatch agent briefs, and verify delivery work.',
   optional: true,
   enabledByDefault: true,
 } as const

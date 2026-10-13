@@ -5,15 +5,15 @@ import { getServiceCredential } from '@/lib/clients/credential'
 import {
   commentSchema,
   visibilityResultSchema,
-  type VisibilityResult,
+  type VisibilityResult as VisibilityPayload,
 } from '@876/projects'
 import { milestoneCommentSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import type { VisibilityError, VisibilitySubject } from '@/types/visibility'
 
-type VisibilityOutcome = {
-  data: VisibilityResult | null
+type VisibilityResult = {
+  data: VisibilityPayload | null
   error: VisibilityError | null
 }
 
@@ -45,10 +45,10 @@ function subjectPath(orgId: string, subject: VisibilitySubject): string {
       return `/v1/organizations/${org}/issues/${encodeURIComponent(subject.issueRef)}/client-visibility`
     case 'issue-comment':
       return `/v1/organizations/${org}/issues/${encodeURIComponent(subject.issueRef)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
-    case 'phase':
-      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.phaseId)}/client-visibility`
-    case 'phase-comment':
-      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.phaseId)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
+    case 'milestone':
+      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.milestoneId)}/client-visibility`
+    case 'milestone-comment':
+      return `/v1/organizations/${org}/milestones/${encodeURIComponent(subject.milestoneId)}/comments/${encodeURIComponent(subject.commentId)}/client-visibility`
     case 'attachment-link':
       return `/v1/organizations/${org}/projects/${encodeURIComponent(subject.projectId)}/attachment-links/${encodeURIComponent(subject.attachmentId)}/client-visibility`
   }
@@ -80,7 +80,7 @@ export async function setRecordVisibility(
   orgId: string,
   subject: VisibilitySubject,
   clientVisible: boolean
-): Promise<VisibilityOutcome> {
+): Promise<VisibilityResult> {
   const authorization = await authorizationHeaders()
   if (authorization.error)
     return {
@@ -152,7 +152,7 @@ const issueVisibilitySchema = z
 const issueCommentVisibilitySchema = commentSchema.extend({
   clientVisible: z.boolean().optional(),
 })
-const phaseCommentVisibilitySchema = milestoneCommentSchema.extend({
+const milestoneCommentVisibilitySchema = milestoneCommentSchema.extend({
   clientVisible: z.boolean().optional(),
 })
 
@@ -231,12 +231,12 @@ export async function getIssueVisibility(
   return result.data.clientVisible ?? null
 }
 
-export async function getPhaseVisibility(
+export async function getMilestoneVisibility(
   orgId: string,
-  phaseId: string
+  milestoneId: string
 ): Promise<boolean | null> {
   const result = await getInternal(
-    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(phaseId)}`,
+    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(milestoneId)}`,
     clientVisibleSchema
   )
   if (!result.data) return null
@@ -263,15 +263,15 @@ export async function listIssueCommentVisibility(
   )
 }
 
-export async function listPhaseCommentVisibility(
+export async function listMilestoneCommentVisibility(
   orgId: string,
-  phaseId: string
+  milestoneId: string
 ): Promise<Readonly<Record<string, boolean>>> {
   const result = await getInternal(
-    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(phaseId)}/comments`,
+    `/v1/organizations/${encodeURIComponent(orgId)}/milestones/${encodeURIComponent(milestoneId)}/comments`,
     z
       .object({
-        data: z.array(phaseCommentVisibilitySchema),
+        data: z.array(milestoneCommentVisibilitySchema),
       })
       .passthrough()
   )

@@ -29,10 +29,10 @@ function wantsCsv(query: { format?: string }): boolean {
   return query.format === 'csv'
 }
 
-export async function getAiOutcomes(req: Request, res: Response) {
+export async function getAiResults(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiOutcomes(params.organizationId, query)
+  const result = await service.getAiResults(params.organizationId, query)
   if (wantsCsv(query) && !result.error) {
     const headers = [
       'modelKey',
@@ -40,7 +40,7 @@ export async function getAiOutcomes(req: Request, res: Response) {
       'routeKey',
       'role',
       'status',
-      'outcome',
+      'result',
       'accepted',
       'count',
     ] as const

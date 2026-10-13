@@ -15,8 +15,8 @@ import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 import { humanTitleWarnings } from './planning-diagnostics'
 
-const roleSchema = z.enum(['bug', 'task', 'feature', 'epic', 'subtask'])
-const phaseSpecSchema = z.discriminatedUnion('mode', [
+const roleSchema = z.enum(['bug', 'task', 'feature', 'goal', 'subtask'])
+const milestoneSpecSchema = z.discriminatedUnion('mode', [
   z.strictObject({ mode: z.literal('none') }),
   z.strictObject({ mode: z.literal('reuse'), id: z.string().trim().min(1) }),
   z.strictObject({
@@ -64,7 +64,7 @@ export const developmentWorkPrepareSchema = z
     intent: z
       .strictObject({
         shape: workIntentSchema.shape.shape.describe(
-          'Tracking shape: exploration, bug, single-change, feature, or initiative.'
+          'Tracking shape: exploration, bug, single-change, feature, or multi-issue work.'
         ),
         summary: z
           .string()
@@ -74,10 +74,10 @@ export const developmentWorkPrepareSchema = z
           .describe('Short durable summary of the authorized managed work.'),
       })
       .describe('Projects work-intake classification and tracking summary.'),
-    phase: phaseSpecSchema
+    milestone: milestoneSpecSchema
       .default({ mode: 'none' })
       .describe(
-        'Whether to reuse/create a Project Phase or leave work unphased.'
+        'Whether to reuse/create a Milestone or leave work unmilestoned.'
       ),
     cycleId: z
       .string()
@@ -88,7 +88,7 @@ export const developmentWorkPrepareSchema = z
     parent: parentSpecSchema
       .default({ mode: 'none' })
       .describe(
-        'Whether to reuse/create a parent Epic or leave work unparented.'
+        'Whether to reuse/create a parent Goal or leave work unparented.'
       ),
     items: z
       .array(itemSpecSchema)
@@ -110,7 +110,7 @@ export const developmentWorkPrepareSchema = z
       input.intent.shape === 'exploration' &&
       (input.items.length > 0 ||
         input.parent.mode === 'create' ||
-        input.phase.mode === 'create')
+        input.milestone.mode === 'create')
     )
       context.addIssue({
         code: 'custom',
@@ -129,14 +129,14 @@ const preparedParentSchema = z.strictObject({
   issue: issueSchema,
   created: z.boolean(),
 })
-const preparedPhaseSchema = z.strictObject({
-  phase: milestoneDetailSchema,
+const preparedMilestoneSchema = z.strictObject({
+  milestone: milestoneDetailSchema,
   created: z.boolean(),
 })
 export const developmentWorkPrepareOutputSchema = z.strictObject({
   intent: workIntentSchema,
   project: projectSchema.pick({ id: true, key: true, name: true }),
-  phase: preparedPhaseSchema.nullable(),
+  milestone: preparedMilestoneSchema.nullable(),
   parent: preparedParentSchema.nullable(),
   issues: z.array(preparedIssueSchema),
   executionStarted: z.literal(false),
@@ -159,7 +159,7 @@ function normalized(value: string) {
 function defaultRole(shape: Input['intent']['shape']): Role | undefined {
   if (shape === 'bug') return 'bug'
   if (shape === 'single-change') return 'task'
-  if (shape === 'feature' || shape === 'initiative') return 'feature'
+  if (shape === 'feature' || shape === 'multi-issue-work') return 'feature'
   return undefined
 }
 
@@ -213,7 +213,7 @@ function typeMismatchWarning(
   if (typeMatchesRole(type, role, configuredRole)) return null
 
   if (
-    (shape === 'feature' || shape === 'initiative') &&
+    (shape === 'feature' || shape === 'multi-issue-work') &&
     role === 'feature' &&
     typeMatchesRole(type, 'task', policyRoles?.task)
   )
@@ -287,7 +287,7 @@ export function registerDevelopmentWorkTools(
     'development_work_prepare',
     {
       description:
-        'Prepare the authorized work tracking shape before Issue or Run setup. Reuse explicit same-Project Phase, Epic and Issue IDs; create only requested missing records; assign Phase/Cycle and parent relationships. Returns a non-blocking tracking report and never creates a Run or starts execution.',
+        'Prepare the authorized work tracking shape before Issue or Run setup. Reuse explicit same-Milestone, Goal and Issue IDs; create only requested missing records; assign Milestone/Cycle and parent relationships. Returns a non-blocking tracking report and never creates a Run or starts execution.',
       inputSchema: developmentWorkPrepareSchema,
       outputSchema: developmentWorkPrepareOutputSchema,
       annotations: {
@@ -303,7 +303,7 @@ export function registerDevelopmentWorkTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      // Intake may create phases, issues, and hierarchy: orchestrator-only.
+      // Intake may create milestones, issues, and hierarchy: orchestrator-only.
       const prepareAuthz = requireWriteCapability(config, 'work.prepare')
       if (prepareAuthz) return prepareAuthz
 
@@ -317,9 +317,9 @@ export function registerDevelopmentWorkTools(
       if (!project) return toolError('projects/project-not-found')
 
       const trackingWarnings: z.infer<typeof trackingWarningSchema>[] = []
-      if (input.phase.mode === 'create') {
+      if (input.milestone.mode === 'create') {
         trackingWarnings.push(
-          ...humanTitleWarnings(input.phase.name, input.phase.key)
+          ...humanTitleWarnings(input.milestone.name, input.milestone.key)
         )
         if (
           input.intent.shape === 'single-change' ||
@@ -327,8 +327,8 @@ export function registerDevelopmentWorkTools(
         )
           trackingWarnings.push(
             warning(
-              'projects/unnecessary-phase',
-              'A single coherent change usually needs only an Issue. Reuse an existing outcome Phase when applicable; a new Phase is usually unnecessary. The explicit creation request is still honored.'
+              'projects/unnecessary-milestone',
+              'A single coherent change usually needs only an Issue. Reuse an existing Milestone when applicable; a new Milestone is usually unnecessary. The explicit creation request is still honored.'
             )
           )
       }
@@ -392,7 +392,7 @@ export function registerDevelopmentWorkTools(
         )
 
       // Resolve and validate every explicit reference before creating any
-      // hierarchy rows. A bad later ID must not leave an orphan Phase or Epic.
+      // hierarchy rows. A bad later ID must not leave an orpha Milestone or Goal.
       for (const typeKey of [
         ...(input.parent.mode === 'create' && input.parent.typeKey
           ? [input.parent.typeKey]
@@ -407,19 +407,19 @@ export function registerDevelopmentWorkTools(
             `Configured WorkItemType key ${typeKey} is unavailable.`
           )
 
-      let phase: z.infer<typeof milestoneDetailSchema> | null = null
-      if (input.phase.mode === 'reuse') {
+      let milestone: z.infer<typeof milestoneDetailSchema> | null = null
+      if (input.milestone.mode === 'reuse') {
         const result = await client.milestones.retrieve(
           config.organizationId,
-          input.phase.id
+          input.milestone.id
         )
         if (result.error) return toolError(result.error)
         if (result.data.projectId !== project.id)
           return toolError(
             'projects/invalid-request',
-            'The selected Project Phase belongs to another Project.'
+            'The selected Milestone belongs to another Project.'
           )
-        phase = result.data
+        milestone = result.data
       }
 
       let cycleId: string | null = null
@@ -494,57 +494,57 @@ export function registerDevelopmentWorkTools(
         if (mismatch) trackingWarnings.push(mismatch)
       }
 
-      let phaseCreated = false
-      if (input.phase.mode === 'create') {
-        const requestedPhase = input.phase
+      let milestoneCreated = false
+      if (input.milestone.mode === 'create') {
+        const requestedMilestone = input.milestone
         const result = await client.milestones.list(
           config.organizationId,
           project.id
         )
         if (result.error) return toolError(result.error)
-        phase =
+        milestone =
           result.data.data.find(
             (candidate) =>
-              candidate.key === requestedPhase.key ||
-              normalized(candidate.name) === normalized(requestedPhase.name)
+              candidate.key === requestedMilestone.key ||
+              normalized(candidate.name) === normalized(requestedMilestone.name)
           ) ?? null
-        if (!phase) {
+        if (!milestone) {
           const created = await client.milestones.create(
             config.organizationId,
             {
               projectId: project.id,
-              key: requestedPhase.key,
-              name: requestedPhase.name,
-              ...(requestedPhase.description !== undefined
-                ? { description: requestedPhase.description }
+              key: requestedMilestone.key,
+              name: requestedMilestone.name,
+              ...(requestedMilestone.description !== undefined
+                ? { description: requestedMilestone.description }
                 : {}),
-              ...(requestedPhase.summary !== undefined
-                ? { summary: requestedPhase.summary }
+              ...(requestedMilestone.summary !== undefined
+                ? { summary: requestedMilestone.summary }
                 : {}),
-              ...(requestedPhase.startDate !== undefined
-                ? { startDate: requestedPhase.startDate }
+              ...(requestedMilestone.startDate !== undefined
+                ? { startDate: requestedMilestone.startDate }
                 : {}),
-              ...(requestedPhase.targetDate !== undefined
-                ? { targetDate: requestedPhase.targetDate }
+              ...(requestedMilestone.targetDate !== undefined
+                ? { targetDate: requestedMilestone.targetDate }
                 : {}),
-              ...(requestedPhase.ownerUserId !== undefined
-                ? { ownerUserId: requestedPhase.ownerUserId }
+              ...(requestedMilestone.ownerUserId !== undefined
+                ? { ownerUserId: requestedMilestone.ownerUserId }
                 : {}),
             }
           )
           if (created.error) return toolError(created.error)
-          phase = created.data
-          phaseCreated = true
+          milestone = created.data
+          milestoneCreated = true
         }
       }
 
       let parentCreated = false
       if (input.parent.mode === 'reuse') {
-        if (parent && !issueHasRole(parent, 'epic', policy?.workItemRoles.epic))
+        if (parent && !issueHasRole(parent, 'goal', policy?.workItemRoles.goal))
           trackingWarnings.push(
             warning(
               'projects/parent-type-mismatch',
-              `${parent.identifier} is being used as a parent, but is not configured as an Epic.`
+              `${parent.identifier} is being used as a parent, but is not configured as an Goal.`
             )
           )
       } else if (input.parent.mode === 'create') {
@@ -557,7 +557,7 @@ export function registerDevelopmentWorkTools(
         )
         if (search.error) return toolError(search.error)
         parent = search.issue
-        if (parent && !issueHasRole(parent, 'epic', policy?.workItemRoles.epic))
+        if (parent && !issueHasRole(parent, 'goal', policy?.workItemRoles.goal))
           trackingWarnings.push(
             warning(
               'projects/parent-type-mismatch',
@@ -566,16 +566,16 @@ export function registerDevelopmentWorkTools(
           )
         if (!parent) {
           const type = resolveType(
-            'epic',
+            'goal',
             activeTypes,
-            policy?.workItemRoles.epic
+            policy?.workItemRoles.goal
           )
           const typeKey = requestedParent.typeKey ?? type?.key
           if (!typeKey) {
             trackingWarnings.push(
               warning(
-                'projects/epic-role-unavailable',
-                'The configured Epic role is unavailable; no parent Issue was created.'
+                'projects/goal-role-unavailable',
+                'The configured Goal role is unavailable; no parent Issue was created.'
               )
             )
           } else {
@@ -583,7 +583,7 @@ export function registerDevelopmentWorkTools(
               projectId: project.id,
               title: requestedParent.title,
               typeKey,
-              ...(phase ? { milestoneId: phase.id } : {}),
+              ...(milestone ? { milestoneId: milestone.id } : {}),
               ...(cycleId ? { cycleId } : {}),
               ...(requestedParent.description
                 ? { description: requestedParent.description }
@@ -598,13 +598,13 @@ export function registerDevelopmentWorkTools(
 
       if (parent && !parentCreated) {
         const updates: { milestoneId?: string; cycleId?: string } = {}
-        if (phase) {
-          if (!parent.milestone) updates.milestoneId = phase.id
-          else if (parent.milestone.id !== phase.id)
+        if (milestone) {
+          if (!parent.milestone) updates.milestoneId = milestone.id
+          else if (parent.milestone.id !== milestone.id)
             trackingWarnings.push(
               warning(
-                'projects/phase-membership-mismatch',
-                `${parent.identifier} is already assigned to ${parent.milestone.name}; it was not silently moved to ${phase.name}.`
+                'projects/milestone-membership-mismatch',
+                `${parent.identifier} is already assigned to ${parent.milestone.name}; it was not silently moved to ${milestone.name}.`
               )
             )
         }
@@ -638,13 +638,13 @@ export function registerDevelopmentWorkTools(
             cycleId?: string
             parentIssueId?: string
           } = {}
-          if (phase) {
-            if (!issue.milestone) updates.milestoneId = phase.id
-            else if (issue.milestone.id !== phase.id)
+          if (milestone) {
+            if (!issue.milestone) updates.milestoneId = milestone.id
+            else if (issue.milestone.id !== milestone.id)
               trackingWarnings.push(
                 warning(
-                  'projects/phase-membership-mismatch',
-                  `${issue.identifier} is already assigned to ${issue.milestone.name}; it was not silently moved to ${phase.name}.`
+                  'projects/milestone-membership-mismatch',
+                  `${issue.identifier} is already assigned to ${issue.milestone.name}; it was not silently moved to ${milestone.name}.`
                 )
               )
           }
@@ -748,7 +748,7 @@ export function registerDevelopmentWorkTools(
             typeKey,
             ...(item.description ? { description: item.description } : {}),
             ...(item.priority ? { priority: item.priority } : {}),
-            ...(phase ? { milestoneId: phase.id } : {}),
+            ...(milestone ? { milestoneId: milestone.id } : {}),
             ...(cycleId ? { cycleId } : {}),
             ...(parent ? { parentIssueId: parent.id } : {}),
           })
@@ -761,13 +761,13 @@ export function registerDevelopmentWorkTools(
             cycleId?: string
             parentIssueId?: string
           } = {}
-          if (phase) {
-            if (!issue.milestone) updates.milestoneId = phase.id
-            else if (issue.milestone.id !== phase.id)
+          if (milestone) {
+            if (!issue.milestone) updates.milestoneId = milestone.id
+            else if (issue.milestone.id !== milestone.id)
               trackingWarnings.push(
                 warning(
-                  'projects/phase-membership-mismatch',
-                  `${issue.identifier} is already assigned to ${issue.milestone.name}; it was not silently moved to ${phase.name}.`
+                  'projects/milestone-membership-mismatch',
+                  `${issue.identifier} is already assigned to ${issue.milestone.name}; it was not silently moved to ${milestone.name}.`
                 )
               )
           }
@@ -808,11 +808,11 @@ export function registerDevelopmentWorkTools(
         })
       }
 
-      if (input.intent.shape === 'initiative' && !phase)
+      if (input.intent.shape === 'multi-issue-work' && !milestone)
         trackingWarnings.push(
           warning(
-            'projects/initiative-without-phase',
-            'This initiative has no Project Phase. Add one if its work represents a bounded multi-Issue outcome.'
+            'projects/multi-issue-work-without-milestone',
+            'This multi-issue work has no Milestone. Add one if its work represents a bounded result.'
           )
         )
       const selected = preparedIssues.find((item) => item.implementNow)
@@ -859,14 +859,14 @@ export function registerDevelopmentWorkTools(
         shape: input.intent.shape,
         summary: input.intent.summary,
         projectId: project.id,
-        ...(phase ? { phaseId: phase.id } : {}),
+        ...(milestone ? { milestoneId: milestone.id } : {}),
         ...(parent ? { parentIssueId: parent.id } : {}),
         ...(selected ? { issueId: selected.issue.id } : {}),
       })
       const output = developmentWorkPrepareOutputSchema.parse({
         intent: workIntent,
         project: { id: project.id, key: project.key, name: project.name },
-        phase: phase ? { phase, created: phaseCreated } : null,
+        milestone: milestone ? { milestone, created: milestoneCreated } : null,
         parent: parent ? { issue: parent, created: parentCreated } : null,
         issues: preparedIssues,
         executionStarted: false,
@@ -876,7 +876,9 @@ export function registerDevelopmentWorkTools(
       return toolSuccess(
         [
           `${project.key} — ${input.intent.shape}: ${input.intent.summary}`,
-          ...(phase ? [`Phase: ${phase.key} — ${phase.name}`] : []),
+          ...(milestone
+            ? [`Milestone: ${milestone.key} — ${milestone.name}`]
+            : []),
           ...(cycleId ? [`Cycle: ${cycleId}`] : []),
           ...(parent ? [`Parent: ${parent.identifier} — ${parent.title}`] : []),
           ...preparedIssues.map(

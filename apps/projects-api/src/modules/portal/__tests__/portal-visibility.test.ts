@@ -106,9 +106,9 @@ function milestoneRow(id: string) {
     id,
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
-    key: 'phase-1',
-    name: 'Phase 1',
-    description: 'First phase',
+    key: 'milestone-1',
+    name: 'Milestone 1',
+    description: 'First milestone',
     status: 'active',
     ownerUserId: 'usr_owner',
     startDate: 1787767200n,
@@ -193,7 +193,11 @@ describe('portal work item visibility', () => {
   it('propagates visible-issue query failures', async () => {
     issuesMod.listVisibleIssues.mockResolvedValue({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'No workspace', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'No workspace',
+        httpStatus: 404,
+      },
     })
 
     const result = await service.listIssues(scope, {})
@@ -205,7 +209,11 @@ describe('portal work item visibility', () => {
   it('propagates single-issue not-found errors', async () => {
     issuesMod.retrieveVisibleIssue.mockResolvedValue({
       data: null,
-      error: { code: 'projects/issue-not-found', message: 'Missing', httpStatus: 404 },
+      error: {
+        code: 'projects/issue-not-found',
+        message: 'Missing',
+        httpStatus: 404,
+      },
     })
 
     const result = await service.retrieveIssue(scope, 'ALPHA-9')
@@ -220,7 +228,7 @@ describe('portal work item visibility', () => {
   })
 })
 
-describe('portal phase visibility', () => {
+describe('portal milestone visibility', () => {
   it('delegates milestone reads to the visible-milestones query', async () => {
     workStructureMod.listVisibleMilestones.mockResolvedValue({
       data: [milestoneRow('mls_1')],
@@ -245,7 +253,11 @@ describe('portal phase visibility', () => {
   it('propagates milestone query failures', async () => {
     workStructureMod.listVisibleMilestones.mockResolvedValue({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'No workspace', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'No workspace',
+        httpStatus: 404,
+      },
     })
 
     const result = await service.listMilestones(scope, {})
@@ -273,7 +285,9 @@ describe('portal comment gating', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')
-    expect(workStructureMod.milestoneDetails.listVisibleMilestoneComments).not.toHaveBeenCalled()
+    expect(
+      workStructureMod.milestoneDetails.listVisibleMilestoneComments
+    ).not.toHaveBeenCalled()
   })
 
   it('maps issue comments without tenant internals', async () => {
@@ -331,7 +345,11 @@ describe('portal discussion and file visibility', () => {
   it('propagates discussion query failures', async () => {
     discussionsMod.listDiscussions.mockResolvedValue({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'No workspace', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'No workspace',
+        httpStatus: 404,
+      },
     })
 
     const result = await service.listDiscussions(scope, {})
@@ -409,24 +427,39 @@ describe('portal time rounding', () => {
     })
     workStructureMod.listVisibleMilestones.mockResolvedValue({
       data: [
-        { id: 'mls_1', name: 'Phase 1' },
-        { id: 'mls_2', name: 'Phase 2' },
-        { id: 'mls_3', name: 'Phase 3' },
+        { id: 'mls_1', name: 'Milestone 1' },
+        { id: 'mls_2', name: 'Milestone 2' },
+        { id: 'mls_3', name: 'Milestone 3' },
       ],
       error: null,
     })
 
-    const result = await service.getTimeByPhase(scope)
+    const result = await service.getTimeByMilestone(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
-      { object: 'portal.phase-hours', milestoneId: 'mls_3', milestoneName: 'Phase 3', hours: 1.02 },
-      { object: 'portal.phase-hours', milestoneId: 'mls_2', milestoneName: 'Phase 2', hours: 0.12 },
-      { object: 'portal.phase-hours', milestoneId: 'mls_1', milestoneName: 'Phase 1', hours: 0.02 },
+      {
+        object: 'portal.milestone-hours',
+        milestoneId: 'mls_3',
+        milestoneName: 'Milestone 3',
+        hours: 1.02,
+      },
+      {
+        object: 'portal.milestone-hours',
+        milestoneId: 'mls_2',
+        milestoneName: 'Milestone 2',
+        hours: 0.12,
+      },
+      {
+        object: 'portal.milestone-hours',
+        milestoneId: 'mls_1',
+        milestoneName: 'Milestone 1',
+        hours: 0.02,
+      },
     ])
   })
 
-  it('skips entries without durations and names unknown phases null', async () => {
+  it('skips entries without durations and names unknown milestones null', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: [
         { milestoneId: 'mls_unknown', durationMinutes: 60 },
@@ -439,12 +472,12 @@ describe('portal time rounding', () => {
       error: null,
     })
 
-    const result = await service.getTimeByPhase(scope)
+    const result = await service.getTimeByMilestone(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
       {
-        object: 'portal.phase-hours',
+        object: 'portal.milestone-hours',
         milestoneId: 'mls_unknown',
         milestoneName: null,
         hours: 1,
@@ -455,10 +488,14 @@ describe('portal time rounding', () => {
   it('propagates time entry failures', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'No workspace', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'No workspace',
+        httpStatus: 404,
+      },
     })
 
-    const result = await service.getTimeByPhase(scope)
+    const result = await service.getTimeByMilestone(scope)
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/tenant-not-found')
@@ -469,7 +506,12 @@ describe('portal invoice listing', () => {
   it('converts billed minutes to hours through the finance API', async () => {
     financeMod.listBilledInvoices.mockResolvedValue({
       data: [
-        { invoiceId: 'inv_1', status: 'paid', billedMinutes: 90, entryCount: 2 },
+        {
+          invoiceId: 'inv_1',
+          status: 'paid',
+          billedMinutes: 90,
+          entryCount: 2,
+        },
         { invoiceId: 'inv_2', status: 'sent', billedMinutes: 1, entryCount: 1 },
       ],
       error: null,
@@ -483,8 +525,20 @@ describe('portal invoice listing', () => {
     )
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
-      { object: 'portal.invoice', invoiceId: 'inv_1', status: 'paid', billedHours: 1.5, entryCount: 2 },
-      { object: 'portal.invoice', invoiceId: 'inv_2', status: 'sent', billedHours: 0.02, entryCount: 1 },
+      {
+        object: 'portal.invoice',
+        invoiceId: 'inv_1',
+        status: 'paid',
+        billedHours: 1.5,
+        entryCount: 2,
+      },
+      {
+        object: 'portal.invoice',
+        invoiceId: 'inv_2',
+        status: 'sent',
+        billedHours: 0.02,
+        entryCount: 1,
+      },
     ])
   })
 
@@ -510,7 +564,11 @@ describe('portal invoice listing', () => {
   it('propagates finance failures', async () => {
     financeMod.listBilledInvoices.mockResolvedValue({
       data: null,
-      error: { code: 'projects/tenant-not-found', message: 'No workspace', httpStatus: 404 },
+      error: {
+        code: 'projects/tenant-not-found',
+        message: 'No workspace',
+        httpStatus: 404,
+      },
     })
 
     const result = await service.listInvoices(scope)
@@ -546,7 +604,7 @@ describe('portal activity filtering', () => {
         items: [
           activityItem('evt_vis', 'issue-event', 'iss_1'),
           activityItem('evt_hidden', 'issue-event', 'iss_hidden'),
-          activityItem('evt_phase', 'milestone-event', 'mls_hidden'),
+          activityItem('evt_milestone', 'milestone-event', 'mls_hidden'),
           activityItem('evt_other', 'timesheet-event', 'tsh_1'),
         ],
         nextCursor: 'cursor_1',

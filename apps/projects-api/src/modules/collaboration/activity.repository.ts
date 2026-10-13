@@ -65,9 +65,7 @@ export async function listActivity(
   const timesheetEvents = await prisma.timesheetEvent.findMany({
     where: {
       tenantId,
-      ...(projectId
-        ? { timesheet: { entries: { some: { projectId } } } }
-        : {}),
+      ...(projectId ? { timesheet: { entries: { some: { projectId } } } } : {}),
       ...beforeBound(bound),
     },
     orderBy: [...pageOrder],
@@ -100,58 +98,50 @@ export async function listActivity(
   })
 
   const rows: ActivitySourceRow[] = [
-    ...issueEvents.map(
-      (event): ActivitySourceRow => ({
-        id: `issue-event:${event.id}`,
-        kind: 'issue-event',
-        subjectType: 'work-item',
-        subjectId: event.issueId,
-        actorUserId: event.actorUserId,
-        type: event.type,
-        fromValue: event.fromValue,
-        toValue: event.toValue,
-        createdAt: event.createdAt,
-      })
-    ),
-    ...milestoneEvents.map(
-      (event): ActivitySourceRow => ({
-        id: `milestone-event:${event.id}`,
-        kind: 'milestone-event',
-        subjectType: 'phase',
-        subjectId: event.milestoneId,
-        actorUserId: event.actorUserId,
-        type: event.type,
-        fromValue: event.fromValue,
-        toValue: event.toValue,
-        createdAt: event.createdAt,
-      })
-    ),
-    ...timesheetEvents.map(
-      (event): ActivitySourceRow => ({
-        id: `timesheet-event:${event.id}`,
-        kind: 'timesheet-event',
-        subjectType: 'timesheet',
-        subjectId: event.timesheetId,
-        actorUserId: event.actorUserId,
-        type: 'status-changed',
-        fromValue: event.fromStatus,
-        toValue: event.toStatus,
-        createdAt: event.createdAt,
-      })
-    ),
-    ...automationRuns.map(
-      (run): ActivitySourceRow => ({
-        id: `automation-run:${run.id}`,
-        kind: 'automation-run',
-        subjectType: run.event.subjectType,
-        subjectId: run.event.subjectId,
-        actorUserId: null,
-        type: run.status,
-        fromValue: null,
-        toValue: null,
-        createdAt: run.createdAt,
-      })
-    ),
+    ...issueEvents.map((event): ActivitySourceRow => ({
+      id: `issue-event:${event.id}`,
+      kind: 'issue-event',
+      subjectType: 'work-item',
+      subjectId: event.issueId,
+      actorUserId: event.actorUserId,
+      type: event.type,
+      fromValue: event.fromValue,
+      toValue: event.toValue,
+      createdAt: event.createdAt,
+    })),
+    ...milestoneEvents.map((event): ActivitySourceRow => ({
+      id: `milestone-event:${event.id}`,
+      kind: 'milestone-event',
+      subjectType: 'milestone',
+      subjectId: event.milestoneId,
+      actorUserId: event.actorUserId,
+      type: event.type,
+      fromValue: event.fromValue,
+      toValue: event.toValue,
+      createdAt: event.createdAt,
+    })),
+    ...timesheetEvents.map((event): ActivitySourceRow => ({
+      id: `timesheet-event:${event.id}`,
+      kind: 'timesheet-event',
+      subjectType: 'timesheet',
+      subjectId: event.timesheetId,
+      actorUserId: event.actorUserId,
+      type: 'status-changed',
+      fromValue: event.fromStatus,
+      toValue: event.toStatus,
+      createdAt: event.createdAt,
+    })),
+    ...automationRuns.map((run): ActivitySourceRow => ({
+      id: `automation-run:${run.id}`,
+      kind: 'automation-run',
+      subjectType: run.event.subjectType,
+      subjectId: run.event.subjectId,
+      actorUserId: null,
+      type: run.status,
+      fromValue: null,
+      toValue: null,
+      createdAt: run.createdAt,
+    })),
   ]
 
   rows.sort((left, right) => {

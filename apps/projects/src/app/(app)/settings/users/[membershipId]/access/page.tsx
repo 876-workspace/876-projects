@@ -27,7 +27,7 @@ export default async function MemberAccessPage({
         })
       : loadRoles(context.orgId, result.memberships)
   )
-  const [accessOutcome, membershipsResult, rolesResult] = await Promise.all([
+  const [accessResult, membershipsResult, rolesResult] = await Promise.all([
     resolveCrmAccessViewer(context.orgId),
     membershipsPromise,
     rolesPromise,
@@ -36,7 +36,7 @@ export default async function MemberAccessPage({
   // A resolution outage is not permission. Read-only is the fail-closed answer
   // for both a denial and an unavailable check.
   const canManage =
-    accessOutcome.status === 'ok' && accessOutcome.viewer.canManageAppAccess
+    accessResult.status === 'ok' && accessResult.viewer.canManageAppAccess
   if (membershipsResult.error)
     return (
       <ProjectsNotice

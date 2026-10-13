@@ -45,7 +45,7 @@ export function EventForm(props: Props) {
   const [title, setTitle] = useState(event?.title ?? '')
   const [description, setDescription] = useState(event?.description ?? '')
   const [projectId, setProjectId] = useState(event?.projectId ?? '')
-  const [phaseId, setPhaseId] = useState(event?.milestoneId ?? '')
+  const [milestoneId, setMilestoneId] = useState(event?.milestoneId ?? '')
   const [workItemId, setWorkItemId] = useState(event?.issueId ?? '')
   const [allDay, setAllDay] = useState(event?.allDay ?? false)
   const [startsAt, setStartsAt] = useState(
@@ -76,9 +76,12 @@ export function EventForm(props: Props) {
     null
   )
 
-  const phases = useMemo(
-    () => options.phases.filter((phase) => phase.projectId === projectId),
-    [options.phases, projectId]
+  const milestones = useMemo(
+    () =>
+      options.milestones.filter(
+        (milestone) => milestone.projectId === projectId
+      ),
+    [options.milestones, projectId]
   )
   const workItems = options.workItems
   const selectableMembers = options.members.filter(
@@ -124,7 +127,7 @@ export function EventForm(props: Props) {
     setError(null)
 
     const fields = {
-      milestoneId: phaseId || null,
+      milestoneId: milestoneId || null,
       issueId: workItemId || null,
       kind,
       title: title.trim(),
@@ -236,7 +239,7 @@ export function EventForm(props: Props) {
             value={projectId}
             onChange={(selectEvent) => {
               setProjectId(selectEvent.target.value)
-              setPhaseId('')
+              setMilestoneId('')
               setWorkItemId('')
             }}
             disabled={editing}
@@ -272,17 +275,17 @@ export function EventForm(props: Props) {
       </ProjectsFormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Phase" htmlFor="event-phase">
+        <ProjectsFormRow label="Milestone" htmlFor="event-milestone">
           <ProjectsNativeSelect
-            id="event-phase"
-            value={phaseId}
-            onChange={(selectEvent) => setPhaseId(selectEvent.target.value)}
+            id="event-milestone"
+            value={milestoneId}
+            onChange={(selectEvent) => setMilestoneId(selectEvent.target.value)}
             className="w-full"
           >
-            <option value="">No phase</option>
-            {phases.map((phase) => (
-              <option key={phase.id} value={phase.id}>
-                {phase.name}
+            <option value="">No milestone</option>
+            {milestones.map((milestone) => (
+              <option key={milestone.id} value={milestone.id}>
+                {milestone.name}
               </option>
             ))}
           </ProjectsNativeSelect>

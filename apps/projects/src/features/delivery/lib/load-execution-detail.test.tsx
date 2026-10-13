@@ -17,7 +17,7 @@ vi.mock('@/lib/clients/projects', () => ({
       executions: { retrieve: mocks.execution, list: mocks.executions },
       runs: { retrieve: mocks.run },
       reports: { list: mocks.reports },
-      verificationChecks: { list: mocks.checks },
+      verifications: { list: mocks.checks },
       steps: { retrieve: mocks.step },
       briefs: { retrieve: mocks.brief },
     },

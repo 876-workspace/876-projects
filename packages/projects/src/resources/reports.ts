@@ -4,7 +4,7 @@ import type { Runtime } from '../runtime'
 import type { z } from 'zod'
 import {
   aiDeliveryOverviewSchema,
-  aiDeliveryOutcomeReportSchema,
+  aiDeliveryResultReportSchema,
   aiDeliveryUsageReportSchema,
   aiOrchestrationReportSchema,
   aiDeliveryRetryReportSchema,
@@ -239,7 +239,7 @@ export function createReportsResource(runtime: Runtime) {
     budgetVariance,
     workload,
     aiDelivery: {
-      outcomes: aiReport('outcomes', aiDeliveryOutcomeReportSchema),
+      results: aiReport('results', aiDeliveryResultReportSchema),
       overview: aiReport('overview', aiDeliveryOverviewSchema),
       orchestration: aiReport('orchestration', aiOrchestrationReportSchema),
       retries: aiReport('retries', aiDeliveryRetryReportSchema),

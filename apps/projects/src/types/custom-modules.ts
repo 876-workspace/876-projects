@@ -150,7 +150,7 @@ export const updateCustomRecordInputSchema = z
   .refine((input) => Object.keys(input).length > 0)
 
 export const createCustomModuleLinkInputSchema = z.strictObject({
-  targetType: z.enum(['record', 'work-item', 'project', 'phase']),
+  targetType: z.enum(['record', 'work-item', 'project', 'milestone']),
   targetId: z.string().trim().min(1).max(120),
   relation: z
     .string()

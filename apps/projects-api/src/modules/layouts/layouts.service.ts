@@ -33,14 +33,9 @@ import {
 } from './layouts.schemas.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
-export {
-  evaluateLayoutRules,
-  LAYOUT_SYSTEM_FIELD_KEYS,
-  toLayoutValue,
-}
+export { evaluateLayoutRules, LAYOUT_SYSTEM_FIELD_KEYS, toLayoutValue }
 export type { EvaluatedLayout, LayoutValues }
 
 export type LayoutFieldInput = Record<string, unknown>
@@ -106,7 +101,7 @@ async function customFieldCatalog(
       error: null,
     }
   }
-  if (entity === 'phase') {
+  if (entity === 'milestone') {
     const result =
       await workStructure.milestoneDetails.listCustomFields(organizationId)
     if (result.error) return { data: null, error: result.error }
@@ -141,7 +136,9 @@ function collectFieldKeys(definition: LayoutDefinition): string[] {
   return keys
 }
 
-function validateDefinitionShape(definition: LayoutDefinition): ProjectsError | null {
+function validateDefinitionShape(
+  definition: LayoutDefinition
+): ProjectsError | null {
   if (!layoutDefinitionSchema.safeParse(definition).success)
     return getError('projects/invalid-request')
   return null
@@ -178,8 +175,7 @@ function pickStoredLayout<T extends StoredLayout>(
   if (entity === 'work-item' && workItemTypeId)
     return (
       layouts.find(
-        (layout) =>
-          layout.isDefault && layout.workItemTypeId === workItemTypeId
+        (layout) => layout.isDefault && layout.workItemTypeId === workItemTypeId
       ) ??
       layouts.find(
         (layout) => layout.isDefault && layout.workItemTypeId === null
@@ -255,7 +251,9 @@ export async function listLayouts(
     data: rows
       .filter((row) => (query.entity ? row.entity === query.entity : true))
       .filter((row) =>
-        query.workItemTypeId ? row.workItemTypeId === query.workItemTypeId : true
+        query.workItemTypeId
+          ? row.workItemTypeId === query.workItemTypeId
+          : true
       )
       .map((row) => serializeLayout(row as LayoutRow)),
     error: null,
@@ -357,7 +355,7 @@ export async function updateLayout(
   if (keysError) return { data: null, error: keysError }
   const row = await repository.updateLayout(id, {
     ...(body.name !== undefined ? { name: body.name } : {}),
-    ...((body.sections !== undefined || body.rules !== undefined)
+    ...(body.sections !== undefined || body.rules !== undefined
       ? { definition }
       : {}),
     version: { increment: 1 },
@@ -486,7 +484,9 @@ export async function enforceLayoutRules(input: {
   const missing = Object.entries(states)
     .filter(([, state]) => state.required)
     .map(([fieldKey]) => fieldKey)
-    .filter((fieldKey) => isEmptyLayoutValue({ ...existing, ...incoming }[fieldKey]))
+    .filter((fieldKey) =>
+      isEmptyLayoutValue({ ...existing, ...incoming }[fieldKey])
+    )
     .sort()
   if (missing.length > 0)
     return {

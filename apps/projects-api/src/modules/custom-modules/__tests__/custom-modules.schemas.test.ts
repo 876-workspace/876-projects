@@ -39,19 +39,35 @@ describe('createModuleBodySchema', () => {
 
   it('rejects a project scope without projectId', () => {
     expect(() =>
-      createModuleBodySchema.parse({ scope: 'project', key: 'k', singularName: 'S', pluralName: 'P' })
+      createModuleBodySchema.parse({
+        scope: 'project',
+        key: 'k',
+        singularName: 'S',
+        pluralName: 'P',
+      })
     ).toThrow()
   })
 
   it('rejects an org scope carrying projectId', () => {
     expect(() =>
-      createModuleBodySchema.parse({ scope: 'org', projectId: 'prj_1', key: 'k', singularName: 'S', pluralName: 'P' })
+      createModuleBodySchema.parse({
+        scope: 'org',
+        projectId: 'prj_1',
+        key: 'k',
+        singularName: 'S',
+        pluralName: 'P',
+      })
     ).toThrow()
   })
 
   it('rejects a non-kebab key', () => {
     expect(() =>
-      createModuleBodySchema.parse({ scope: 'org', key: 'Bad Key', singularName: 'S', pluralName: 'P' })
+      createModuleBodySchema.parse({
+        scope: 'org',
+        key: 'Bad Key',
+        singularName: 'S',
+        pluralName: 'P',
+      })
     ).toThrow()
   })
 
@@ -73,17 +89,26 @@ describe('updateModuleBodySchema', () => {
   })
 
   it('accepts a singular name change', () => {
-    expect(updateModuleBodySchema.parse({ singularName: 'Idea' }).singularName).toBe('Idea')
+    expect(
+      updateModuleBodySchema.parse({ singularName: 'Idea' }).singularName
+    ).toBe('Idea')
   })
 
   it('accepts clearing restrictedToRoleKeys', () => {
-    expect(updateModuleBodySchema.parse({ restrictedToRoleKeys: null }).restrictedToRoleKeys).toBeNull()
+    expect(
+      updateModuleBodySchema.parse({ restrictedToRoleKeys: null })
+        .restrictedToRoleKeys
+    ).toBeNull()
   })
 })
 
 describe('createModuleFieldBodySchema', () => {
   it('accepts a text field', () => {
-    const parsed = createModuleFieldBodySchema.parse({ key: 'owner', label: 'Owner', fieldType: 'text' })
+    const parsed = createModuleFieldBodySchema.parse({
+      key: 'owner',
+      label: 'Owner',
+      fieldType: 'text',
+    })
     expect(parsed.key).toBe('owner')
   })
 
@@ -98,24 +123,43 @@ describe('createModuleFieldBodySchema', () => {
   })
 
   it('rejects an unknown field type', () => {
-    expect(() => createModuleFieldBodySchema.parse({ key: 'x', label: 'X', fieldType: 'fax' })).toThrow()
+    expect(() =>
+      createModuleFieldBodySchema.parse({
+        key: 'x',
+        label: 'X',
+        fieldType: 'fax',
+      })
+    ).toThrow()
   })
 })
 
 describe('createModuleStatusBodySchema', () => {
   it('accepts an open default status', () => {
-    const parsed = createModuleStatusBodySchema.parse({ key: 'triage', label: 'Triage', category: 'open', isDefault: true })
+    const parsed = createModuleStatusBodySchema.parse({
+      key: 'triage',
+      label: 'Triage',
+      category: 'open',
+      isDefault: true,
+    })
     expect(parsed.isDefault).toBe(true)
   })
 
   it('rejects an unknown category', () => {
-    expect(() => createModuleStatusBodySchema.parse({ key: 'x', label: 'X', category: 'archived' })).toThrow()
+    expect(() =>
+      createModuleStatusBodySchema.parse({
+        key: 'x',
+        label: 'X',
+        category: 'archived',
+      })
+    ).toThrow()
   })
 })
 
 describe('reorderStatusesBodySchema', () => {
   it('accepts an ordered id list', () => {
-    expect(reorderStatusesBodySchema.parse({ orderedIds: ['a', 'b'] }).orderedIds).toEqual(['a', 'b'])
+    expect(
+      reorderStatusesBodySchema.parse({ orderedIds: ['a', 'b'] }).orderedIds
+    ).toEqual(['a', 'b'])
   })
 
   it('rejects an empty ordered list', () => {
@@ -125,7 +169,9 @@ describe('reorderStatusesBodySchema', () => {
 
 describe('createRecordBodySchema', () => {
   it('accepts a title-only record', () => {
-    expect(createRecordBodySchema.parse({ title: 'First risk' }).title).toBe('First risk')
+    expect(createRecordBodySchema.parse({ title: 'First risk' }).title).toBe(
+      'First risk'
+    )
   })
 
   it('accepts fields with typed values', () => {
@@ -153,7 +199,9 @@ describe('updateRecordBodySchema', () => {
   })
 
   it('accepts a status change', () => {
-    expect(updateRecordBodySchema.parse({ statusKey: 'done' }).statusKey).toBe('done')
+    expect(updateRecordBodySchema.parse({ statusKey: 'done' }).statusKey).toBe(
+      'done'
+    )
   })
 })
 
@@ -185,21 +233,40 @@ describe('listRecordsQuerySchema', () => {
 
 describe('createLinkBodySchema', () => {
   it('accepts every documented target type', () => {
-    for (const targetType of ['record', 'work-item', 'project', 'phase'] as const) {
+    for (const targetType of [
+      'record',
+      'work-item',
+      'project',
+      'milestone',
+    ] as const) {
       expect(
-        createLinkBodySchema.parse({ targetType, targetId: 'tgt_1', relation: 'relates-to' }).targetType
+        createLinkBodySchema.parse({
+          targetType,
+          targetId: 'tgt_1',
+          relation: 'relates-to',
+        }).targetType
       ).toBe(targetType)
     }
   })
 
   it('rejects an unknown target type', () => {
-    expect(() => createLinkBodySchema.parse({ targetType: 'sprint', targetId: 'x', relation: 'r' })).toThrow()
+    expect(() =>
+      createLinkBodySchema.parse({
+        targetType: 'sprint',
+        targetId: 'x',
+        relation: 'r',
+      })
+    ).toThrow()
   })
 })
 
 describe('moduleReportQuerySchema', () => {
   it('accepts a period plus field key', () => {
-    const parsed = moduleReportQuerySchema.parse({ from: 1, to: 2, fieldKey: 'severity' })
+    const parsed = moduleReportQuerySchema.parse({
+      from: 1,
+      to: 2,
+      fieldKey: 'severity',
+    })
     expect(parsed.fieldKey).toBe('severity')
   })
 
@@ -210,12 +277,20 @@ describe('moduleReportQuerySchema', () => {
 
 describe('createWidgetBodySchema', () => {
   it('accepts every documented kind', () => {
-    for (const kind of ['record-count', 'status-breakdown', 'recent-records'] as const) {
-      expect(createWidgetBodySchema.parse({ kind, moduleId: 'cmod_1' }).kind).toBe(kind)
+    for (const kind of [
+      'record-count',
+      'status-breakdown',
+      'recent-records',
+    ] as const) {
+      expect(
+        createWidgetBodySchema.parse({ kind, moduleId: 'cmod_1' }).kind
+      ).toBe(kind)
     }
   })
 
   it('rejects an unknown kind', () => {
-    expect(() => createWidgetBodySchema.parse({ kind: 'pie', moduleId: 'cmod_1' })).toThrow()
+    expect(() =>
+      createWidgetBodySchema.parse({ kind: 'pie', moduleId: 'cmod_1' })
+    ).toThrow()
   })
 })

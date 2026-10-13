@@ -38,9 +38,9 @@ export async function writeIssuePlan(params: {
   return prisma.$transaction(async (tx) => {
     if (params.runId) {
       await tx.$queryRaw(
-        Prisma.sql`SELECT id FROM projects_implementation_runs WHERE tenant_id = ${params.tenantId} AND id = ${params.runId} FOR UPDATE`
+        Prisma.sql`SELECT id FROM projects_runs WHERE tenant_id = ${params.tenantId} AND id = ${params.runId} FOR UPDATE`
       )
-      const run = await tx.implementationRun.findFirst({
+      const run = await tx.run.findFirst({
         where: {
           id: params.runId,
           tenantId: params.tenantId,
@@ -58,20 +58,18 @@ export async function writeIssuePlan(params: {
         tenantId: params.tenantId,
         projectId: params.projectId,
         issueId: params.issueId,
-        kind: 'implementation-plan',
+        kind: 'issue-plan',
         deletedAt: null,
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     })
     const current =
       pages.find(
-        (page) =>
-          params.sourceRef &&
-          page.implementationPlanSourceRef === params.sourceRef
+        (page) => params.sourceRef && page.planSourceRef === params.sourceRef
       ) ??
-      pages.find((page) => page.implementationPlanStatus === 'active') ??
-      pages.find((page) => page.implementationPlanStatus === 'completed') ??
-      pages.find((page) => page.implementationPlanStatus === null) ??
+      pages.find((page) => page.planStatus === 'active') ??
+      pages.find((page) => page.planStatus === 'completed') ??
+      pages.find((page) => page.planStatus === null) ??
       pages[0]
     if (current && params.expectedRevisionId !== current.currentRevisionId) {
       return {
@@ -89,35 +87,35 @@ export async function writeIssuePlan(params: {
           ],
         })
       : null
-    const title = params.title ?? current?.title ?? 'Implementation plan'
+    const title = params.title ?? current?.title ?? 'Plan'
     const summary =
       params.summary !== undefined
         ? params.summary
-        : (current?.implementationPlanSummary ?? null)
+        : (current?.planSummary ?? null)
     const sourceRef =
       params.sourceRef !== undefined
         ? params.sourceRef
-        : (current?.implementationPlanSourceRef ?? null)
+        : (current?.planSourceRef ?? null)
     if (params.status === 'active')
       await tx.wikiPage.updateMany({
         where: {
           tenantId: params.tenantId,
           issueId: params.issueId,
-          kind: 'implementation-plan',
-          implementationPlanStatus: 'active',
+          kind: 'issue-plan',
+          planStatus: 'active',
           id: { not: current?.id ?? '' },
         },
         data: {
-          implementationPlanStatus: 'superseded',
+          planStatus: 'superseded',
           updatedAt: params.timestamp,
         },
       })
     const data = {
       title,
-      implementationRunId: null,
-      implementationPlanStatus: params.status,
-      implementationPlanSummary: summary,
-      implementationPlanSourceRef: sourceRef,
+      runId: null,
+      planStatus: params.status,
+      planSummary: summary,
+      planSourceRef: sourceRef,
       updatedAt: params.timestamp,
     }
     const page = current
@@ -130,7 +128,7 @@ export async function writeIssuePlan(params: {
             projectId: params.projectId,
             issueId: params.issueId,
             slug: params.slug,
-            kind: 'implementation-plan',
+            kind: 'issue-plan',
             createdAt: params.timestamp,
           },
         })
@@ -188,7 +186,7 @@ export async function writeIssuePlan(params: {
           })
         : page
     if (params.runId && revision)
-      await tx.implementationRun.update({
+      await tx.run.update({
         where: { id: params.runId, tenantId: params.tenantId },
         data: {
           planPageId: page.id,

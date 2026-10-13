@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { issuesClient } from '@/lib/client'
+import { termLabel } from '@876/projects/vocabulary'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -365,7 +366,7 @@ function IssueForm({
         : formValues.labels
           ? [formValues.labels]
           : [],
-      milestoneId: layoutTextOrNull(formValues.phase),
+      milestoneId: layoutTextOrNull(formValues.milestone),
       taskListId: layoutTextOrNull(formValues.taskList),
     }
 
@@ -765,7 +766,7 @@ function IssueForm({
           ))}
         </ProjectsNativeSelect>
       </ProjectsFormRow>
-      <ProjectsFormRow label="Phase" htmlFor="milestone">
+      <ProjectsFormRow label={termLabel('milestone')} htmlFor="milestone">
         <ProjectsNativeSelect
           id="milestone"
           value={milestoneId}
@@ -773,7 +774,7 @@ function IssueForm({
           className="w-full"
           disabled={!projectId}
         >
-          <option value="">No phase</option>
+          <option value="">No milestone</option>
           {availableMilestones.map((milestone) => (
             <option key={milestone.id} value={milestone.id}>
               {milestone.name}

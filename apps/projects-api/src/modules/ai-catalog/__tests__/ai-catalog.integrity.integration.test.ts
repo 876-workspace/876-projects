@@ -13,7 +13,7 @@ import { getAiUsage } from '../../reports/reports.service.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
-import { agentExecutionSchema } from '@876/projects/contracts'
+import { executionSchema } from '@876/projects/contracts'
 import { generateId } from '../../../platform/ids.js'
 import { syncBootstrapAiCatalog } from '../ai-catalog.seed.js'
 import { validateSeedCatalog } from '@876/projects/ai-catalog/seed'
@@ -545,7 +545,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (await reconcileExactObservations()).resolved
       ).toBeGreaterThanOrEqual(1)
-      const after = await prisma.agentExecution.findUniqueOrThrow({
+      const after = await prisma.execution.findUniqueOrThrow({
         where: { id: execution.data.id },
       })
       expect(after.canonicalModelKey).toBe(modelA)
@@ -672,15 +672,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(retry.data?.id).toBe(created.data.id)
       expect(
-        await prisma.agentExecutionUsage.findUnique({
+        await prisma.executionUsage.findUnique({
           where: { executionId: created.data.id },
         })
       ).toMatchObject({ inputTokens: 1000, outputTokens: 350 })
-      await prisma.agentExecutionUsage.update({
+      await prisma.executionUsage.update({
         where: { executionId: created.data.id },
         data: { calculatedCost: '0.23456789', calculatedCurrency: 'USD' },
       })
-      const costs = await prisma.agentExecutionUsage.findUniqueOrThrow({
+      const costs = await prisma.executionUsage.findUniqueOrThrow({
         where: { executionId: created.data.id },
       })
       expect(costs.reportedCost?.toString()).toBe('0.12345678')
@@ -756,14 +756,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         runtime: { routeKey: 'native' },
       })
       expect(rejected.error?.code).toBe('projects/invalid-execution-transition')
-      const historical = await prisma.agentExecution.update({
+      const historical = await prisma.execution.update({
         where: { id: created.data.id },
         data: { reasoningEffort: 'ultra' },
       })
       const readable = await executions.retrieveExecution(orgA, historical.id)
-      expect(agentExecutionSchema.parse(readable.data).reasoningEffort).toBe(
-        'ultra'
-      )
+      expect(executionSchema.parse(readable.data).reasoningEffort).toBe('ultra')
       expect(readable.data?.runtimeConfiguration).toEqual(
         terminal.data?.runtimeConfiguration
       )

@@ -58,7 +58,7 @@ describe('layout system field keys', () => {
       'startDate',
       'estimate',
       'labels',
-      'phase',
+      'milestone',
       'taskList',
     ])
   })
@@ -85,9 +85,10 @@ describe('evaluateLayoutRules defaults', () => {
 describe('evaluateLayoutRules conditions', () => {
   it('matches equals on scalar values', () => {
     const rules = [
-      rule([{ fieldKey: 'description', effect: 'require' }], [
-        { fieldKey: 'state', op: 'equals', value: 'active' },
-      ]),
+      rule(
+        [{ fieldKey: 'description', effect: 'require' }],
+        [{ fieldKey: 'state', op: 'equals', value: 'active' }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { state: 'active' }).description
@@ -101,20 +102,20 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('matches equals against null for missing values', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'assignee', op: 'equals' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'assignee', op: 'equals' }]
+      ),
     ]
-    expect(
-      evaluateLayoutRules(layout({}, rules), {}).title.disabled
-    ).toBe(true)
+    expect(evaluateLayoutRules(layout({}, rules), {}).title.disabled).toBe(true)
   })
 
   it('matches equals element-wise for arrays', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'labels', op: 'equals', value: ['a', 'b'] },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'labels', op: 'equals', value: ['a', 'b'] }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { labels: ['a', 'b'] }).title
@@ -131,13 +132,13 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('negates equals with not-equals', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'state', op: 'not-equals', value: 'active' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'state', op: 'not-equals', value: 'active' }]
+      ),
     ]
     expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title
-        .disabled
+      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title.disabled
     ).toBe(false)
     expect(
       evaluateLayoutRules(layout({}, rules), { state: 'archived' }).title
@@ -147,13 +148,13 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('matches in for scalar values', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'state', op: 'in', value: ['active', 'paused'] },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'state', op: 'in', value: ['active', 'paused'] }]
+      ),
     ]
     expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'paused' }).title
-        .disabled
+      evaluateLayoutRules(layout({}, rules), { state: 'paused' }).title.disabled
     ).toBe(true)
     expect(
       evaluateLayoutRules(layout({}, rules), { state: 'done' }).title.disabled
@@ -162,9 +163,10 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('matches in when any array item is allowed', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'labels', op: 'in', value: ['vip'] },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'labels', op: 'in', value: ['vip'] }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { labels: ['a', 'vip'] }).title
@@ -177,49 +179,51 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('never matches in without an array condition value', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'state', op: 'in', value: 'active' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'state', op: 'in', value: 'active' }]
+      ),
     ]
     expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title
-        .disabled
+      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title.disabled
     ).toBe(false)
   })
 
   it('never matches in for missing values', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'state', op: 'in', value: ['active'] },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'state', op: 'in', value: ['active'] }]
+      ),
     ]
     expect(evaluateLayoutRules(layout({}, rules), {}).title.disabled).toBe(
       false
     )
   })
 
-  it.each([null, undefined, '', []] as (string | string[] | null | undefined)[])(
-    'treats %s as empty',
-    (empty) => {
-      const rules = [
-        rule([{ fieldKey: 'title', effect: 'disable' }], [
-          { fieldKey: 'description', op: 'is-empty' },
-        ]),
-      ]
-      expect(
-        evaluateLayoutRules(layout({}, rules), { description: empty }).title
-          .disabled
-      ).toBe(true)
-    }
-  )
+  it.each([null, undefined, '', []] as (
+    string | string[] | null | undefined
+  )[])('treats %s as empty', (empty) => {
+    const rules = [
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'description', op: 'is-empty' }]
+      ),
+    ]
+    expect(
+      evaluateLayoutRules(layout({}, rules), { description: empty }).title
+        .disabled
+    ).toBe(true)
+  })
 
   it.each([['x'], ['x', 'y']] as string[][])(
     'treats %s as not empty',
     (value) => {
       const rules = [
-        rule([{ fieldKey: 'title', effect: 'disable' }], [
-          { fieldKey: 'description', op: 'is-empty' },
-        ]),
+        rule(
+          [{ fieldKey: 'title', effect: 'disable' }],
+          [{ fieldKey: 'description', op: 'is-empty' }]
+        ),
       ]
       expect(
         evaluateLayoutRules(layout({}, rules), { description: value }).title
@@ -230,9 +234,10 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('treats a scalar string as not empty', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'description', op: 'is-empty' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [{ fieldKey: 'description', op: 'is-empty' }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { description: 'x' }).title
@@ -242,9 +247,10 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('supports is-not-empty as the inverse of is-empty', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'require' }], [
-        { fieldKey: 'description', op: 'is-not-empty' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'require' }],
+        [{ fieldKey: 'description', op: 'is-not-empty' }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { description: 'hi' }).title
@@ -257,28 +263,28 @@ describe('evaluateLayoutRules conditions', () => {
 
   it('requires every when condition to match', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'disable' }], [
-        { fieldKey: 'state', op: 'equals', value: 'active' },
-        { fieldKey: 'description', op: 'is-not-empty' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'disable' }],
+        [
+          { fieldKey: 'state', op: 'equals', value: 'active' },
+          { fieldKey: 'description', op: 'is-not-empty' },
+        ]
+      ),
     ]
     expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title
-        .disabled
+      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title.disabled
     ).toBe(false)
     expect(
-      evaluateLayoutRules(
-        layout({}, rules),
-        { state: 'active', description: 'hi' }
-      ).title.disabled
+      evaluateLayoutRules(layout({}, rules), {
+        state: 'active',
+        description: 'hi',
+      }).title.disabled
     ).toBe(true)
   })
 
   it('applies rules without conditions to every value set', () => {
     const rules = [rule([{ fieldKey: 'title', effect: 'disable' }], [])]
-    expect(evaluateLayoutRules(layout({}, rules), {}).title.disabled).toBe(
-      true
-    )
+    expect(evaluateLayoutRules(layout({}, rules), {}).title.disabled).toBe(true)
     expect(
       evaluateLayoutRules(layout({}, rules), { state: 'x' }).title.disabled
     ).toBe(true)
@@ -296,16 +302,15 @@ describe('evaluateLayoutRules precedence', () => {
       rule([{ fieldKey: 'state', effect: 'show' }], [], 'show-it'),
       rule([{ fieldKey: 'state', effect: 'hide' }], [], 'hide-it'),
     ]
-    expect(evaluateLayoutRules(layout({}, rules), {}).state.visible).toBe(
-      false
-    )
+    expect(evaluateLayoutRules(layout({}, rules), {}).state.visible).toBe(false)
   })
 
   it('lets hide conceal an authored-visible field', () => {
     const rules = [
-      rule([{ fieldKey: 'title', effect: 'hide' }], [
-        { fieldKey: 'state', op: 'equals', value: 'archived' },
-      ]),
+      rule(
+        [{ fieldKey: 'title', effect: 'hide' }],
+        [{ fieldKey: 'state', op: 'equals', value: 'archived' }]
+      ),
     ]
     expect(
       evaluateLayoutRules(layout({}, rules), { state: 'archived' }).title
@@ -335,9 +340,7 @@ describe('evaluateLayoutRules precedence', () => {
 
   it('keeps require on visible fields', () => {
     const rules = [rule([{ fieldKey: 'title', effect: 'require' }], [])]
-    expect(evaluateLayoutRules(layout({}, rules), {}).title.required).toBe(
-      true
-    )
+    expect(evaluateLayoutRules(layout({}, rules), {}).title.required).toBe(true)
   })
 
   it('keeps disable independent of hide', () => {
@@ -376,7 +379,9 @@ describe('evaluateLayoutRules precedence', () => {
 
   it('ignores require that names an undeclared field', () => {
     const rules = [rule([{ fieldKey: 'cf:team', effect: 'require' }], [])]
-    expect(evaluateLayoutRules(layout({}, rules), {})['cf:team']).toBeUndefined()
+    expect(
+      evaluateLayoutRules(layout({}, rules), {})['cf:team']
+    ).toBeUndefined()
   })
 
   it('tracks show that names an undeclared field', () => {
@@ -390,9 +395,10 @@ describe('evaluateLayoutRules precedence', () => {
 
   it('flags required fields even when their value is missing', () => {
     const rules = [
-      rule([{ fieldKey: 'description', effect: 'require' }], [
-        { fieldKey: 'state', op: 'equals', value: 'active' },
-      ]),
+      rule(
+        [{ fieldKey: 'description', effect: 'require' }],
+        [{ fieldKey: 'state', op: 'equals', value: 'active' }]
+      ),
     ]
     const states = evaluateLayoutRules(layout({}, rules), {
       state: 'active',

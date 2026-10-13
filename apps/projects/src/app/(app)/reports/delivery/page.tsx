@@ -20,7 +20,7 @@ export default async function DeliveryReportLibraryPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   return (
     <div className="projects-page flex flex-col gap-5">
       <ProjectsPageHeader
@@ -37,7 +37,11 @@ export default async function DeliveryReportLibraryPage({
         description="Newest submissions first."
         toolbar={
           <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
-            <ReportLibraryFilters orgId={orgId} searchParams={searchParams} />
+            <ReportLibraryFilters
+              orgId={orgId}
+
+              searchParams={searchParams}
+            />
           </Suspense>
         }
       >
@@ -53,7 +57,11 @@ export default async function DeliveryReportLibraryPage({
             </div>
           }
         >
-          <ReportLibraryData orgId={orgId} searchParams={searchParams} />
+          <ReportLibraryData
+            orgId={orgId}
+
+            searchParams={searchParams}
+          />
         </Suspense>
       </ProjectsTableCard>
     </div>

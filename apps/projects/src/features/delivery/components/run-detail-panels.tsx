@@ -9,6 +9,7 @@ import type {
 } from '@/types/delivery-run-detail'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline'
 import { ExecutionTree } from './execution-tree'
 import { RunSummary } from './run-summary'
@@ -190,7 +191,6 @@ const TRACKING_REQUIREMENT_LABELS: Record<string, string> = {
   'stale-reference': 'Software references',
   'development-link': 'Development links',
   'execution-record': 'Execution history',
-  steps: 'Implementation Steps',
   tasks: 'Task attempts',
   criteria: 'Acceptance criteria',
   orchestrator: 'Orchestration report',
@@ -201,6 +201,7 @@ export function RunTrackingHealthPanel({
 }: {
   trackingHealth: TrackingHealthResult | null
 }) {
+  const stepsLabel = termLabel('runStep', { plural: true })
   const tone =
     trackingHealth?.status === 'complete'
       ? 'positive'
@@ -243,8 +244,10 @@ export function RunTrackingHealthPanel({
                     : '!'}
               </span>
               <span className="text-fg min-w-0">
-                {TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
-                  requirement.kind}
+                {requirement.kind === 'steps'
+                  ? stepsLabel
+                  : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
+                    requirement.kind)}
                 <span className="text-fg-muted"> · {requirement.state}</span>
               </span>
             </li>
@@ -269,10 +272,7 @@ export function RunPlanPanel({
   const { run, plan } = detail
   return (
     <div className="flex flex-col gap-4">
-      <ResultRegion
-        result={plan}
-        title="Implementation plan could not be loaded"
-      >
+      <ResultRegion result={plan} title="Plan could not be loaded">
         {(data) => (
           <section className="border-line min-w-0 border-b pb-3">
             <div>
@@ -325,8 +325,8 @@ export function RunPlanPanel({
         <p className="text-fg-muted text-[12.5px]">No targets recorded.</p>
       )}
       <p className="text-fg-muted text-[12.5px]">
-        Phases, implementation tasks, briefs and decisions track execution under
-        this issue-owned plan.
+        Milestones, implementation tasks, briefs and decisions track execution
+        under this issue-owned plan.
       </p>
     </div>
   )
@@ -352,8 +352,8 @@ export function RunStepsPanel({
                       · {step.status}
                     </span>
                   </h3>
-                  {step.kind === 'phase' && step.goalMarkdown ? (
-                    <Markdown content={step.goalMarkdown} />
+                  {step.kind === 'group' && step.objectiveMarkdown ? (
+                    <Markdown content={step.objectiveMarkdown} />
                   ) : null}
                   <Markdown content={step.descriptionMarkdown} />
                   {step.completionCriteria?.length ? (
@@ -525,7 +525,7 @@ export function RunReportsPanel({
                     </Link>
                     <p className="text-fg-muted text-[12.5px]">
                       {report.kind} · {report.status} ·{' '}
-                      {report.outcome ?? 'Outcome unknown'} · #{report.sequence}
+                      {report.result ?? 'Result unknown'} · #{report.sequence}
                     </p>
                     <p className="text-fg text-[12.5px]">{report.summary}</p>
                   </li>
@@ -694,10 +694,8 @@ export function RunDevelopmentPanel({
             {data.data
               .filter(
                 (link) =>
-                  link.implementationRunId === run.id ||
-                  executions.data?.data.some(
-                    (e) => e.id === link.agentExecutionId
-                  )
+                  link.runId === run.id ||
+                  executions.data?.data.some((e) => e.id === link.executionId)
               )
               .map((link) => {
                 const href = safeDevelopmentUrl(link.url)
@@ -716,9 +714,9 @@ export function RunDevelopmentPanel({
                       <span>{link.label ?? link.kind} · Link unavailable</span>
                     )}
                     {link.state ? ` · ${link.state}` : ''}
-                    {link.agentExecutionId ? (
+                    {link.executionId ? (
                       <Link
-                        href={`/delivery/executions/${link.agentExecutionId}`}
+                        href={`/delivery/executions/${link.executionId}`}
                         className={`${linkClass} ml-3`}
                       >
                         Execution

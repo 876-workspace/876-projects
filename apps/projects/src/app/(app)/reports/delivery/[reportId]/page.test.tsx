@@ -25,7 +25,7 @@ const props = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.access.mockResolvedValue({})
-  mocks.context.mockResolvedValue({ orgId: 'org' })
+  mocks.context.mockResolvedValue({ orgId: 'org', userId: 'user' })
 })
 
 describe('Delivery Report route', () => {
@@ -36,7 +36,10 @@ describe('Delivery Report route', () => {
       permission: 'delivery.view',
     })
     expect(mocks.data).toHaveBeenCalledWith(
-      expect.objectContaining({ orgId: 'org', params: props.params })
+      expect.objectContaining({
+        orgId: 'org',
+        params: props.params,
+      })
     )
     expect(
       screen.getByRole('link', { name: 'Delivery reports' })

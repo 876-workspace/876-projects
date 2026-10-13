@@ -3,7 +3,7 @@ import {
   executionReportKindSchema,
   executionReportStatusSchema,
   executionRoleSchema,
-  reportOutcomeSchema,
+  reportResultSchema,
 } from '@876/projects/contracts'
 
 export const reportLibraryQuerySchema = z
@@ -17,7 +17,7 @@ export const reportLibraryQuerySchema = z
     role: executionRoleSchema.optional(),
     kind: executionReportKindSchema.optional(),
     status: executionReportStatusSchema.optional(),
-    outcome: reportOutcomeSchema.optional(),
+    result: reportResultSchema.optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     startingAfter: z.string().max(200).optional(),

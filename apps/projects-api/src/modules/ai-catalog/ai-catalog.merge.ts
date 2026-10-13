@@ -21,7 +21,7 @@ export function catalogSourcePriority(
   return CATALOG_SOURCE_PRIORITIES.aggregator
 }
 
-export type CatalogMergeOutcome =
+export type CatalogMergeResult =
   'created' | 'updated' | 'unchanged' | 'conflicted' | 'skipped-by-precedence'
 
 function missing(value: unknown): boolean {
@@ -45,16 +45,16 @@ export function mergeCatalogEntity<T extends object>(input: {
   existingSourcePriority?: number
   incomingSourcePriority?: number
   identityFields?: readonly (keyof T)[]
-}): { data: T; outcome: CatalogMergeOutcome } {
+}): { data: T; result: CatalogMergeResult } {
   const { existing, incoming } = input
-  if (!existing) return { data: incoming, outcome: 'created' }
+  if (!existing) return { data: incoming, result: 'created' }
   if (
     input.identityFields?.some(
       (key) =>
         existing[key] !== undefined && !sameValue(existing[key], incoming[key])
     )
   )
-    return { data: incoming, outcome: 'conflicted' }
+    return { data: incoming, result: 'conflicted' }
   const lowerConfidence =
     (input.incomingSourcePriority ??
       catalogSourcePriority(input.incomingSource)) <
@@ -77,7 +77,7 @@ export function mergeCatalogEntity<T extends object>(input: {
   }
   return {
     data,
-    outcome: changed
+    result: changed
       ? 'updated'
       : lowerConfidence
         ? 'skipped-by-precedence'

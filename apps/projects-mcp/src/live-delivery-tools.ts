@@ -59,7 +59,7 @@ export function registerLiveDeliveryTools(
     'development_reconciliation_candidates',
     {
       description:
-        'Bounded metadata-only related delivery candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Phase; no project-wide scans.',
+        'Bounded metadata-only related delivery candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Milestone; no project-wide scans.',
       annotations: read,
       inputSchema: z
         .object({
@@ -71,10 +71,12 @@ export function registerLiveDeliveryTools(
             .string()
             .optional()
             .describe('Known related Issue ID or identifier.'),
-          phase: z
+          milestone: z
             .string()
             .optional()
-            .describe('Known related Phase ID; required when Issue is absent.'),
+            .describe(
+              'Known related Milestone ID; required when Issue is absent.'
+            ),
           limit: z
             .number()
             .int()
@@ -83,8 +85,8 @@ export function registerLiveDeliveryTools(
             .default(10)
             .describe('Maximum metadata candidates, at most ten.'),
         })
-        .refine((input) => Boolean(input.issue || input.phase), {
-          message: 'A related Issue or Phase is required.',
+        .refine((input) => Boolean(input.issue || input.milestone), {
+          message: 'A related Issue or Milestone is required.',
         }),
       outputSchema: z.object({
         candidates: z.array(
@@ -101,7 +103,9 @@ export function registerLiveDeliveryTools(
                 status: z.string(),
               })
               .nullable(),
-            phase: z.object({ id: z.string(), name: z.string() }).nullable(),
+            milestone: z
+              .object({ id: z.string(), name: z.string() })
+              .nullable(),
             presence: z.object({
               state: z.string(),
               basis: z.string(),
@@ -130,7 +134,7 @@ export function registerLiveDeliveryTools(
       const result = await client.delivery.active.list(config.organizationId, {
         projectId: project.data.id,
         issue: input.issue,
-        milestoneId: input.phase,
+        milestoneId: input.milestone,
         limit: input.limit,
       })
       if (result.error) return toolError(result.error)
@@ -139,7 +143,7 @@ export function registerLiveDeliveryTools(
           input.issue
             ? work.issue.id === input.issue ||
               work.issue.identifier === input.issue
-            : work.phase?.id === input.phase
+            : work.milestone?.id === input.milestone
         )
         .slice(0, input.limit)
         .map((work) => ({
@@ -155,8 +159,8 @@ export function registerLiveDeliveryTools(
                 status: work.run.status,
               }
             : null,
-          phase: work.phase
-            ? { id: work.phase.id, name: work.phase.name }
+          milestone: work.milestone
+            ? { id: work.milestone.id, name: work.milestone.name }
             : null,
           presence: {
             state: work.presence?.state ?? 'offline',

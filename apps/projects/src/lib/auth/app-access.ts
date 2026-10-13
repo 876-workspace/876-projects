@@ -2,7 +2,7 @@ import 'server-only'
 
 import { cache } from 'react'
 
-import type { CrmAccessOutcome, CrmAccessViewer } from '@/types/access'
+import type { CrmAccessResult, CrmAccessViewer } from '@/types/access'
 
 import { getWorkspace } from '@/lib/clients/workspace'
 
@@ -36,14 +36,14 @@ export const MEMBERS_READ_PERMISSION = 'members:read'
  * it; `React.cache` compares with `Object.is`, so this takes the primitive
  * organization id rather than an options object, which would never hit.
  *
- * Permission resolution fails closed: an `ok` outcome whose viewer holds
- * nothing grants nothing. An `unavailable` outcome is an infrastructure answer,
+ * Permission resolution fails closed: an `ok` result whose viewer holds
+ * nothing grants nothing. An `unavailable` result is an infrastructure answer,
  * not an authorization one — it must never be read as permission to proceed.
  */
 export const resolveCrmAccessViewer = cache(
   async function resolveCrmAccessViewer(
     organizationId: string
-  ): Promise<CrmAccessOutcome> {
+  ): Promise<CrmAccessResult> {
     const workspace = await getWorkspace()
     const result = await workspace.members.retrieveMe(organizationId)
 
@@ -67,12 +67,12 @@ export const resolveCrmAccessViewer = cache(
   }
 )
 
-/** True when the outcome resolved and the viewer holds the permission. */
+/** True when the result resolved and the viewer holds the permission. */
 export function holds(
-  outcome: CrmAccessOutcome,
+  result: CrmAccessResult,
   select: (viewer: CrmAccessViewer) => boolean
 ): boolean {
-  return outcome.status === 'ok' && select(outcome.viewer)
+  return result.status === 'ok' && select(result.viewer)
 }
 
 /**
@@ -94,9 +94,9 @@ export async function requireAppAccessManager(
   | { viewer: CrmAccessViewer; response: null }
   | { viewer: null; response: Response }
 > {
-  const outcome = await resolveCrmAccessViewer(organizationId)
+  const result = await resolveCrmAccessViewer(organizationId)
 
-  if (outcome.status === 'unavailable')
+  if (result.status === 'unavailable')
     return {
       viewer: null,
       response: Response.json(
@@ -111,7 +111,7 @@ export async function requireAppAccessManager(
       ),
     }
 
-  if (!outcome.viewer.canManageAppAccess)
+  if (!result.viewer.canManageAppAccess)
     return {
       viewer: null,
       response: Response.json(
@@ -126,5 +126,5 @@ export async function requireAppAccessManager(
       ),
     }
 
-  return { viewer: outcome.viewer, response: null }
+  return { viewer: result.viewer, response: null }
 }

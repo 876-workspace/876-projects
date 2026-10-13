@@ -11,8 +11,8 @@ type PrismaDevelopmentLinkRow = {
   label: string | null
   externalId: string
   state: string | null
-  implementationRunId: string | null
-  agentExecutionId: string | null
+  runId: string | null
+  executionId: string | null
   repositoryId: string | null
   metadata: Prisma.JsonValue | null
   createdAt: bigint
@@ -106,8 +106,8 @@ export async function upsert(
       url: params.url,
       label: params.label,
       state: params.state,
-      implementationRunId: params.implementationRunId,
-      agentExecutionId: params.agentExecutionId,
+      runId: params.runId,
+      executionId: params.executionId,
       repositoryId: params.repositoryId,
       metadata: toInputJson(params.metadata),
       updatedAt: params.updatedAt,
@@ -122,8 +122,8 @@ export async function update(
   params: {
     label?: string | null
     state?: string | null
-    implementationRunId?: string | null
-    agentExecutionId?: string | null
+    runId?: string | null
+    executionId?: string | null
     repositoryId?: string | null
     metadata?: Record<string, unknown> | null
     updatedAt: bigint

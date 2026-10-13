@@ -499,7 +499,7 @@ export function ExternalTrackingPanel({
                     <ProjectsFieldLabel>{fieldLabels[key]}</ProjectsFieldLabel>
                     {listKeys.has(key) && (
                       <span className="text-fg-muted text-[11.5px]">
-                        One outcome or item per line
+                        One result or item per line
                       </span>
                     )}
                     <ProjectsTextarea

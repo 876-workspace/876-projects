@@ -2,10 +2,10 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { ImplementationRun } from '@876/projects/contracts'
+import type { Run } from '@876/projects/contracts'
 import { RunSummary } from './run-summary'
 
-function run(overrides?: Partial<ImplementationRun>): ImplementationRun {
+function run(overrides?: Partial<Run>): Run {
   return {
     number: 3,
     title: 'Implement attribution',
@@ -17,10 +17,10 @@ function run(overrides?: Partial<ImplementationRun>): ImplementationRun {
     workingBranch: 'feature/attribution',
     createdByUserId: 'usr_1',
     ...overrides,
-  } as ImplementationRun
+  } as Run
 }
 
-function summary(runValue: ImplementationRun, ownerLabel?: string | null) {
+function summary(runValue: Run, ownerLabel?: string | null) {
   return (
     <RunSummary
       run={runValue}

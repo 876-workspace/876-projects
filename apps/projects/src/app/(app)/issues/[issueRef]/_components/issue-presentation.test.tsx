@@ -96,6 +96,7 @@ describe('IssueOverview', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue()}
+
         editHref="/issues/CONSOLE-2/edit"
         acceptanceCriteria={<div>Criteria panel</div>}
       />
@@ -110,8 +111,9 @@ describe('IssueOverview', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
         issue={makeIssue({
-          type: { name: 'Epic', hierarchyLevel: 2 },
+          type: { name: 'Goal', hierarchyLevel: 2 },
         })}
+
         subIssues={[
           makeIssue({ id: 's1', state: { category: 'completed' } }),
           makeIssue({ id: 's2', state: { category: 'started' } }),
@@ -123,6 +125,21 @@ describe('IssueOverview', () => {
     expect(markup).toContain('1 / 2 complete')
     expect(markup).toContain('role="progressbar"')
   })
+
+  it('groups child work by milestone', () => {
+    const markup = renderToStaticMarkup(
+      <IssueOverview
+        issue={makeIssue({
+          type: { name: 'Goal', hierarchyLevel: 2 },
+        })}
+
+        subIssues={[makeIssue({ id: 's1' })]}
+      />
+    )
+
+    expect(markup).toContain('Child work by milestone')
+    expect(markup).not.toContain('Child work by phase')
+  })
 })
 
 describe('IssueMetaRail', () => {
@@ -133,6 +150,7 @@ describe('IssueMetaRail', () => {
           assigneeUserId: 'usr_1',
           labels: [{ id: 'l1', name: 'bug', color: '#e5338a' }],
         })}
+
         userLabels={{ usr_1: 'Raheem S' }}
         projectHref="/projects/prj_1"
       />
@@ -152,6 +170,20 @@ describe('IssueMetaRail', () => {
     )
 
     expect(markup).toContain('Overdue')
+  })
+
+  it('shows Goal for the goal type', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          typeKey: 'goal',
+          type: { key: 'goal', name: 'Goal', hierarchyLevel: 2 },
+        })}
+      />
+    )
+
+    expect(markup).toContain('Goal')
+    expect(markup).not.toContain('Epic')
   })
 })
 

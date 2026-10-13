@@ -40,8 +40,12 @@ type SearchIssuesParams = {
   projectId?: string
   startingAfter?: string
 }
-type CreatePhaseParams = CreateMilestoneInput & { ownerUserId?: string | null }
-type UpdatePhaseParams = UpdateMilestoneInput & { ownerUserId?: string | null }
+type CreateMilestoneParams = CreateMilestoneInput & {
+  ownerUserId?: string | null
+}
+type UpdateMilestoneParams = UpdateMilestoneInput & {
+  ownerUserId?: string | null
+}
 
 export const projectsClient = {
   create(params: { name: string; key?: string; description?: string | null }) {
@@ -89,23 +93,23 @@ export const issuesClient = {
   },
 }
 
-export const phasesClient = {
-  retrieve(phaseId: string, signal?: AbortSignal) {
+export const milestonesClient = {
+  retrieve(milestoneId: string, signal?: AbortSignal) {
     return request<MilestoneDetail>(
-      `/api/phases/${encodeURIComponent(phaseId)}`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}`,
       { signal }
     )
   },
-  create(params: CreatePhaseParams) {
-    return request<MilestoneDetail>('/api/phases', {
+  create(params: CreateMilestoneParams) {
+    return request<MilestoneDetail>('/api/milestones', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     })
   },
-  update(phaseId: string, params: UpdatePhaseParams) {
+  update(milestoneId: string, params: UpdateMilestoneParams) {
     return request<MilestoneDetail>(
-      `/api/phases/${encodeURIComponent(phaseId)}`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}`,
       {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
@@ -113,15 +117,15 @@ export const phasesClient = {
       }
     )
   },
-  delete(phaseId: string) {
+  delete(milestoneId: string) {
     return request<{ object: string; id: string; deleted: true }>(
-      `/api/phases/${encodeURIComponent(phaseId)}`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}`,
       { method: 'DELETE' }
     )
   },
-  clone(phaseId: string, params: { key: string; name: string }) {
+  clone(milestoneId: string, params: { key: string; name: string }) {
     return request<MilestoneDetail>(
-      `/api/phases/${encodeURIComponent(phaseId)}/clone`,
+      `/api/milestones/${encodeURIComponent(milestoneId)}/clone`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -130,9 +134,9 @@ export const phasesClient = {
     )
   },
   comments: {
-    create(phaseId: string, body: string) {
+    create(milestoneId: string, body: string) {
       return request<MilestoneComment>(
-        `/api/phases/${encodeURIComponent(phaseId)}/comments`,
+        `/api/milestones/${encodeURIComponent(milestoneId)}/comments`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -140,9 +144,9 @@ export const phasesClient = {
         }
       )
     },
-    update(phaseId: string, commentId: string, body: string) {
+    update(milestoneId: string, commentId: string, body: string) {
       return request<MilestoneComment>(
-        `/api/phases/${encodeURIComponent(phaseId)}/comments/${encodeURIComponent(commentId)}`,
+        `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}`,
         {
           method: 'PATCH',
           headers: { 'content-type': 'application/json' },
@@ -150,17 +154,17 @@ export const phasesClient = {
         }
       )
     },
-    delete(phaseId: string, commentId: string) {
+    delete(milestoneId: string, commentId: string) {
       return request<{ object: string; id: string; deleted: true }>(
-        `/api/phases/${encodeURIComponent(phaseId)}/comments/${encodeURIComponent(commentId)}`,
+        `/api/milestones/${encodeURIComponent(milestoneId)}/comments/${encodeURIComponent(commentId)}`,
         { method: 'DELETE' }
       )
     },
   },
   customFields: {
-    set(phaseId: string, customFields: SetCustomFieldValueInput[]) {
+    set(milestoneId: string, customFields: SetCustomFieldValueInput[]) {
       return request<MilestoneCustomFieldValue[]>(
-        `/api/phases/${encodeURIComponent(phaseId)}/custom-fields`,
+        `/api/milestones/${encodeURIComponent(milestoneId)}/custom-fields`,
         {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
@@ -209,12 +213,6 @@ export const workflowStatesClient = createWorkStructureClient<
   CreateWorkflowStateInput,
   UpdateWorkflowStateInput
 >('/api/workflow-states')
-
-export const milestonesClient = createWorkStructureClient<
-  Milestone,
-  CreateMilestoneInput,
-  UpdateMilestoneInput
->('/api/milestones')
 
 export const customFieldsClient = createWorkStructureClient<
   CustomField,

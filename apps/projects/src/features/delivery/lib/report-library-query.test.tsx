@@ -37,7 +37,7 @@ it('ignores empty controls and preserves unknown historical model keys', () => {
   if (result.success) expect(result.data.modelKey).toBe('retired-model')
 })
 it('preserves filters while replacing and clearing the cursor', () => {
-  const raw = { q: 'failure & retry', outcome: 'failed', startingAfter: 'old' }
+  const raw = { q: 'failure & retry', result: 'failed', startingAfter: 'old' }
   const url = new URL(reportLibraryHref(raw, 'new'), 'https://example.test')
   expect(url.searchParams.get('q')).toBe(raw.q)
   expect(url.searchParams.get('startingAfter')).toBe('new')

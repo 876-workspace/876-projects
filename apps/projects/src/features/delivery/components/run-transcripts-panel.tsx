@@ -1,4 +1,4 @@
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import type { DeliveryRunSources } from '@/types/delivery-run-detail'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TranscriptSearch } from './transcript-search'
@@ -54,7 +54,7 @@ export function RunTranscriptsPanel({
   traces: Awaited<DeliveryRunSources['traces']>
   capturePolicy: Awaited<DeliveryRunSources['capturePolicy']>
   canDownloadArchives: boolean
-  executions: AgentExecution[]
+  executions: Execution[]
 }) {
   if (transcripts.error)
     return (
@@ -88,7 +88,7 @@ export function RunTranscriptsPanel({
     capturePolicy?.data?.transcriptCapture === 'off'
   const traceCaptureDisabled = capturePolicy?.data?.traceCapture === 'off'
   const executionIds = new Set(executions.map((execution) => execution.id))
-  const childExecutions = new Map<string, AgentExecution[]>()
+  const childExecutions = new Map<string, Execution[]>()
   for (const execution of executions) {
     const parentId = execution.parentExecutionId
     if (!parentId || !executionIds.has(parentId)) continue
@@ -103,7 +103,7 @@ export function RunTranscriptsPanel({
   )
 
   function renderParticipant(
-    execution: AgentExecution,
+    execution: Execution,
     depth: number,
     visited: Set<string>
   ) {

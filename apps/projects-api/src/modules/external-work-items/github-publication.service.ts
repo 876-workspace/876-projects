@@ -198,7 +198,7 @@ export function publish(
       try {
         remote = await p.provider.createIssue(document.title, body)
       } catch (error) {
-        if (error instanceof GitHubProviderError && !error.outcomeUnknown)
+        if (error instanceof GitHubProviderError && !error.resultUnknown)
           await repository.releaseRejected(reservation.id, p.tenantId)
         throw error
       }

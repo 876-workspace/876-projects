@@ -31,7 +31,7 @@ function milestoneData(overrides = {}) {
     tenantId: tenant.id,
     projectId: 'prj_1',
     key: 'M1',
-    name: 'Phase one',
+    name: 'Milestone one',
     description: null,
     status: 'open',
     ownerUserId: null,
@@ -55,11 +55,7 @@ beforeEach(() => {
     error: null,
   })
   core.updateMilestone.mockImplementation(
-    async (
-      _org: string,
-      _id: string,
-      input: Record<string, unknown>,
-    ) => ({
+    async (_org: string, _id: string, input: Record<string, unknown>) => ({
       data: milestoneData({
         status: (input.status as string | undefined) ?? 'open',
         ...(input as Record<string, unknown>),
@@ -73,8 +69,8 @@ beforeEach(() => {
   )
 })
 
-describe('phase completion outbox', () => {
-  it('appends phase.completed in the same transaction as completion', async () => {
+describe('milestone completion outbox', () => {
+  it('appends milestone.completed in the same transaction as completion', async () => {
     const result = await service.updateMilestone('org_1', 'ms_1', {
       status: 'completed',
     })
@@ -90,16 +86,16 @@ describe('phase completion outbox', () => {
       activeTx.client,
       expect.objectContaining({
         tenantId: tenant.id,
-        type: 'phase.completed',
-        subjectType: 'phase',
+        type: 'milestone.completed',
+        subjectType: 'milestone',
         subjectId: 'ms_1',
       })
     )
   })
 
-  it('appends nothing when the phase does not complete', async () => {
+  it('appends nothing when the milestone does not complete', async () => {
     const result = await service.updateMilestone('org_1', 'ms_1', {
-      name: 'Renamed phase',
+      name: 'Renamed milestone',
     })
 
     expect(result.error).toBeNull()

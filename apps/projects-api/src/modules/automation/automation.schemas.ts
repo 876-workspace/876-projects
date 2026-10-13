@@ -20,7 +20,7 @@ export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
-  'phase.completed',
+  'milestone.completed',
   'due-date.approaching',
   'time-entry.submitted',
   'budget.threshold-reached',
@@ -31,7 +31,7 @@ export const automationTriggerSchema = z.enum([
 
 export const automationSubjectTypeSchema = z.enum([
   'work-item',
-  'phase',
+  'milestone',
   'time-entry',
   'budget',
   'custom-record',
@@ -147,9 +147,7 @@ export const drainBodySchema = z.strictObject({
 })
 
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>
-export type AutomationSubjectType = z.infer<
-  typeof automationSubjectTypeSchema
->
+export type AutomationSubjectType = z.infer<typeof automationSubjectTypeSchema>
 export type AutomationAction = z.infer<typeof automationActionSchema>
 export type CreateRuleBody = z.infer<typeof createRuleBodySchema>
 export type UpdateRuleBody = z.infer<typeof updateRuleBodySchema>

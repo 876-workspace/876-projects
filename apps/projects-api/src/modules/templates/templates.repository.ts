@@ -13,7 +13,7 @@ export type TemplateTransaction = Omit<
 >
 
 export async function listTemplates(
-  tenantId: string,
+  tenantId: string
 ): Promise<ProjectTemplateRow[]> {
   const rows = await prisma.projectTemplate.findMany({
     where: { tenantId, deletedAt: null },
@@ -24,7 +24,7 @@ export async function listTemplates(
 
 export async function retrieveTemplate(
   tenantId: string,
-  id: string,
+  id: string
 ): Promise<ProjectTemplateRow | null> {
   const row = await prisma.projectTemplate.findFirst({
     where: { tenantId, id, deletedAt: null },
@@ -34,7 +34,7 @@ export async function retrieveTemplate(
 
 export async function retrieveTemplateByKey(
   tenantId: string,
-  key: string,
+  key: string
 ): Promise<ProjectTemplateRow | null> {
   const row = await prisma.projectTemplate.findFirst({
     where: { tenantId, key, deletedAt: null },
@@ -92,7 +92,7 @@ export async function updateTemplate(
     definition?: unknown
     versionId: string
     updatedAt: bigint
-  },
+  }
 ): Promise<ProjectTemplateRow> {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.projectTemplate.findFirst({
@@ -134,7 +134,7 @@ export class TemplateMissingError extends Error {}
 export async function softDeleteTemplate(
   tenantId: string,
   id: string,
-  params: { deletedAt: bigint; deletedBy: string | null; reason: string | null },
+  params: { deletedAt: bigint; deletedBy: string | null; reason: string | null }
 ): Promise<void> {
   await prisma.projectTemplate.updateMany({
     where: { tenantId, id, deletedAt: null },
@@ -149,7 +149,7 @@ export async function softDeleteTemplate(
 
 export async function listTemplateVersions(
   tenantId: string,
-  templateId: string,
+  templateId: string
 ): Promise<ProjectTemplateVersionRow[]> {
   const rows = await prisma.projectTemplateVersion.findMany({
     where: { tenantId, templateId },
@@ -161,7 +161,7 @@ export async function listTemplateVersions(
 export async function findInstantiation(
   tenantId: string,
   templateId: string,
-  idempotencyKey: string,
+  idempotencyKey: string
 ): Promise<{ projectId: string; templateVersion: number } | null> {
   const row = await prisma.projectTemplateInstantiation.findFirst({
     where: { tenantId, templateId, idempotencyKey },
@@ -211,7 +211,7 @@ export type InstantiateTransactionResult = {
  * leaving a partially written project behind.
  */
 export async function instantiateInTransaction(
-  input: InstantiateTransactionInput,
+  input: InstantiateTransactionInput
 ): Promise<InstantiateTransactionResult> {
   return prisma.$transaction(async (tx) => {
     if (input.idempotencyKey !== null && input.templateId !== null) {
@@ -276,25 +276,25 @@ export async function instantiateInTransaction(
       })
     }
 
-    const milestoneIdByPhase: Array<string | null> = []
-    for (const phase of input.plan.phases) {
+    const milestoneIdByMilestone: Array<string | null> = []
+    for (const plannedMilestone of input.plan.milestones) {
       const milestone = await tx.milestone.create({
         data: {
           id: generateId('milestone'),
           tenantId: input.tenantId,
           projectId,
-          key: phase.key,
-          name: phase.name,
-          description: phase.description,
+          key: plannedMilestone.key,
+          name: plannedMilestone.name,
+          description: plannedMilestone.description,
           status: 'open',
-          startDate: nullableToDbUnixSeconds(phase.start),
-          targetDate: nullableToDbUnixSeconds(phase.end),
-          position: phase.position,
+          startDate: nullableToDbUnixSeconds(plannedMilestone.start),
+          targetDate: nullableToDbUnixSeconds(plannedMilestone.end),
+          position: plannedMilestone.position,
           createdAt: input.now,
           updatedAt: input.now,
         },
       })
-      milestoneIdByPhase.push(milestone.id)
+      milestoneIdByMilestone.push(milestone.id)
     }
 
     const taskListIdByIndex: Array<string | null> = []
@@ -305,9 +305,9 @@ export async function instantiateInTransaction(
           tenantId: input.tenantId,
           projectId,
           milestoneId:
-            list.phaseIndex === null
+            list.milestoneIndex === null
               ? null
-              : (milestoneIdByPhase[list.phaseIndex] ?? null),
+              : (milestoneIdByMilestone[list.milestoneIndex] ?? null),
           name: list.name,
           description: list.description,
           startDate: nullableToDbUnixSeconds(list.start),
@@ -338,9 +338,9 @@ export async function instantiateInTransaction(
           typeKey: item.typeKey,
           workItemTypeId: item.workItemTypeId,
           milestoneId:
-            item.phaseIndex === null
+            item.milestoneIndex === null
               ? null
-              : (milestoneIdByPhase[item.phaseIndex] ?? null),
+              : (milestoneIdByMilestone[item.milestoneIndex] ?? null),
           taskListId:
             item.taskListIndex === null
               ? null
@@ -356,12 +356,9 @@ export async function instantiateInTransaction(
           plannedFinishDate: nullableToDbUnixSeconds(item.plannedFinish),
           plannedDurationMinutes: item.plannedDurationMinutes,
           position: item.position,
-          startedAt:
-            item.statusCategory === 'started' ? input.now : null,
-          completedAt:
-            item.statusCategory === 'completed' ? input.now : null,
-          canceledAt:
-            item.statusCategory === 'canceled' ? input.now : null,
+          startedAt: item.statusCategory === 'started' ? input.now : null,
+          completedAt: item.statusCategory === 'completed' ? input.now : null,
+          canceledAt: item.statusCategory === 'canceled' ? input.now : null,
           createdAt: input.now,
           updatedAt: input.now,
         },
@@ -429,9 +426,9 @@ export async function instantiateInTransaction(
           projectId,
           scope: budget.scope,
           milestoneId:
-            budget.phaseIndex === null
+            budget.milestoneIndex === null
               ? null
-              : (milestoneIdByPhase[budget.phaseIndex] ?? null),
+              : (milestoneIdByMilestone[budget.milestoneIndex] ?? null),
           userId: null,
           amountMinor: budget.amountMinor,
           hours: budget.hours,

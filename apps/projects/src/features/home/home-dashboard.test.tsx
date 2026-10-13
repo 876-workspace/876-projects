@@ -104,7 +104,7 @@ function work(
       assigneeUserId: null,
     },
     project: { id: 'project-1', key: 'PROJ', name: 'Projects' },
-    phase: null,
+    result: null,
     cycle: null,
     run,
     currentStep: null,
@@ -155,7 +155,7 @@ function renderHome(items: ActiveDeliveryWork[] = []) {
       }}
       issues={[]}
       projects={[]}
-      outcomes={[]}
+      reports={[]}
     />
   )
 }
@@ -214,7 +214,7 @@ describe('Home live delivery', () => {
             harnessSessionId: null,
             executionPattern: 'direct' as const,
             baseRevision: null,
-            outcome: null,
+            result: null,
             completionSummary: null,
             completedAt: null,
           }
@@ -271,7 +271,7 @@ describe('Home live delivery', () => {
       harnessSessionId: null,
       executionPattern: 'direct' as const,
       baseRevision: null,
-      outcome: null,
+      result: null,
       completionSummary: null,
       completedAt: null,
     }
@@ -331,7 +331,7 @@ describe('Home live delivery', () => {
       harnessSessionId: null,
       executionPattern: 'direct' as const,
       baseRevision: null,
-      outcome: null,
+      result: null,
       completionSummary: null,
       completedAt: null,
     }

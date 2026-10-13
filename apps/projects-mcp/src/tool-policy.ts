@@ -94,12 +94,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   development_context: read('run.read'),
   issue_get: read('issue.read', MINIMAL_PROFILES),
   issue_comments: read('issue.read'),
-  implementation_brief_context: read('run.read'),
-  implementation_plan_get: read('run.read'),
-  implementation_steps_list: read('run.read', MINIMAL_PROFILES),
-  implementation_decisions_list: read('run.read', MINIMAL_PROFILES),
-  agent_execution_context: read('execution.self.read', MINIMAL_PROFILES),
-  agent_execution_reports_list: read('run.read'),
+  brief_context: read('run.read'),
+  issue_plan_get: read('run.read'),
+  run_steps_list: read('run.read', MINIMAL_PROFILES),
+  decisions_list: read('run.read', MINIMAL_PROFILES),
+  execution_context: read('execution.self.read', MINIMAL_PROFILES),
+  execution_reports_list: read('run.read'),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),
   ai_catalog_harnesses_list: read('projects.read'),
@@ -127,37 +127,37 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'followup.propose',
     'append-only proposal; creates no mutation on an existing target'
   ),
-  implementation_steps_update: workerWrite(
+  run_steps_update: workerWrite(
     'issue.progress.write',
     'retrieve args.step and authorize its authoritative step.runId',
     MINIMAL_PROFILES
   ),
-  implementation_decisions_create: workerWrite(
+  decisions_create: workerWrite(
     'decision.propose',
     'authorize args.run against the run grant',
     MINIMAL_PROFILES
   ),
-  verification_check_create: workerWrite(
+  verification_create: workerWrite(
     'verification.self.create',
     'authorize args.run and require args.executionId to equal the caller',
     MINIMAL_PROFILES
   ),
-  verification_check_update: workerWrite(
+  verification_update: workerWrite(
     'verification.self.update',
     'retrieve args.check and authorize its check.runId plus check.executionId ownership',
     MINIMAL_PROFILES
   ),
-  agent_execution_update: workerWrite(
+  execution_update: workerWrite(
     'execution.self.write',
     'args.execution must equal the authenticated caller execution',
     MINIMAL_PROFILES
   ),
-  agent_execution_delegate: workerWrite(
+  execution_delegate: workerWrite(
     'execution.delegate',
     'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope',
     MINIMAL_PROFILES
   ),
-  agent_execution_report_submit: workerWrite(
+  execution_report_submit: workerWrite(
     'execution.self.write',
     'args.execution must equal the authenticated caller execution',
     MINIMAL_PROFILES
@@ -178,18 +178,18 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   project_get: orchestratorRead('projects.read'),
   issues_list: orchestratorRead('issue.read'),
   issue_dependencies_list: orchestratorRead('issue.read'),
-  phase_get: orchestratorRead('projects.read'),
-  phases_list: orchestratorRead('projects.read'),
+  milestone_get: orchestratorRead('projects.read'),
+  milestones_list: orchestratorRead('projects.read'),
   plans_list: orchestratorRead('documentation.read'),
   plan_get: orchestratorRead('documentation.read'),
   delivery_live_scopes_list: orchestratorRead('run.read'),
   development_reconciliation_candidates: orchestratorRead('run.read'),
-  implementation_runs_list: orchestratorRead('run.read'),
-  implementation_runs_get: orchestratorRead('run.read'),
-  implementation_briefs_list: orchestratorRead('run.read'),
-  implementation_briefs_get: orchestratorRead('run.read'),
-  implementation_decisions_get: orchestratorRead('run.read'),
-  agent_execution_report_get: orchestratorRead('run.read'),
+  runs_list: orchestratorRead('run.read'),
+  runs_get: orchestratorRead('run.read'),
+  briefs_list: orchestratorRead('run.read'),
+  briefs_get: orchestratorRead('run.read'),
+  decisions_get: orchestratorRead('run.read'),
+  execution_report_get: orchestratorRead('run.read'),
   issue_development_links: orchestratorRead('issue.read'),
   acceptance_criteria_list: orchestratorRead('issue.read'),
   acceptance_criteria_get: orchestratorRead('issue.read'),
@@ -206,8 +206,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'issue.update',
     'structural issue-graph mutation'
   ),
-  phase_create: orchestratorWrite('phase.manage'),
-  phase_update: orchestratorWrite('phase.manage'),
+  milestone_create: orchestratorWrite('milestone.manage'),
+  milestone_update: orchestratorWrite('milestone.manage'),
   plan_create: orchestratorWrite(
     'documentation.manage',
     'draft planning documents live over Wiki, not runs'
@@ -216,32 +216,32 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   plan_links_update: orchestratorWrite('documentation.manage'),
   development_work_prepare: orchestratorWrite(
     'work.prepare',
-    'intake may create issues, phases, and runs'
+    'intake may create issues, milestones, and runs'
   ),
-  implementation_runs_create: orchestratorWrite('run.create'),
-  implementation_runs_update: orchestratorWrite(
+  runs_create: orchestratorWrite('run.create'),
+  runs_update: orchestratorWrite(
     'run.update',
     'args.run identifies the mutated run'
   ),
-  implementation_runs_complete: orchestratorWrite(
+  runs_complete: orchestratorWrite(
     'run.complete',
     'args.run identifies the completed run'
   ),
-  implementation_plan_upsert: orchestratorWrite('run.update'),
-  implementation_steps_create: orchestratorWrite('run.update'),
-  implementation_briefs_create: orchestratorWrite(
+  issue_plan_upsert: orchestratorWrite('run.update'),
+  run_steps_create: orchestratorWrite('run.update'),
+  briefs_create: orchestratorWrite(
     'execution.delegate',
     'briefs stage delegated work'
   ),
-  implementation_briefs_update: orchestratorWrite('execution.delegate'),
-  implementation_decisions_update: orchestratorWrite(
+  briefs_update: orchestratorWrite('execution.delegate'),
+  decisions_update: orchestratorWrite(
     'decision.manage',
     'args.decision identifies the mutated decision'
   ),
   development_policy_update: orchestratorWrite('policy.manage'),
   // Execution creation is orchestrator-only; workers delegate children of
-  // themselves via agent_execution_delegate instead.
-  agent_execution_create: orchestratorWrite('execution.create'),
+  // themselves via execution_delegate instead.
+  execution_create: orchestratorWrite('execution.create'),
   delegation_token_create: orchestratorWrite(
     'execution.manage',
     'args.execution identifies the credentialed execution'

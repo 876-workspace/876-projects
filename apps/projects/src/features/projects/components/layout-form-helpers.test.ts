@@ -14,8 +14,8 @@ import {
   layoutDateTimestamp,
   layoutRuleErrorTitle,
   missingLayoutFields,
-  phaseLayoutDescriptors,
-  phaseToLayoutValues,
+  milestoneLayoutDescriptors,
+  milestoneToLayoutValues,
   projectLayoutDescriptors,
   projectToLayoutValues,
   readLayoutFormValues,
@@ -162,10 +162,11 @@ describe('entity descriptors', () => {
     ])
   })
 
-  it('builds phase descriptors with owner options', () => {
-    const descriptors = phaseLayoutDescriptors([], [
-      { userId: 'user_1', label: 'Ada' },
-    ])
+  it('builds milestone descriptors with owner options', () => {
+    const descriptors = milestoneLayoutDescriptors(
+      [],
+      [{ userId: 'user_1', label: 'Ada' }]
+    )
     const owner = descriptors.find((entry) => entry.fieldKey === 'assignee')
     expect(owner?.label).toBe('Owner')
     expect(owner?.control).toEqual({
@@ -193,7 +194,10 @@ describe('entity descriptors', () => {
   it('falls back to the field key for unknown labels', () => {
     expect(descriptorLabel([], 'cf:mystery')).toBe('cf:mystery')
     expect(
-      descriptorLabel([{ fieldKey: 'title', label: 'Title', control: { kind: 'text' } }], 'title')
+      descriptorLabel(
+        [{ fieldKey: 'title', label: 'Title', control: { kind: 'text' } }],
+        'title'
+      )
     ).toBe('Title')
   })
 })
@@ -263,7 +267,10 @@ describe('readLayoutFormValues', () => {
 describe('missingLayoutFields', () => {
   it('lists required-but-empty fields', () => {
     expect(
-      missingLayoutFields(layout, { priority: 'urgent', 'cf:environment': null })
+      missingLayoutFields(layout, {
+        priority: 'urgent',
+        'cf:environment': null,
+      })
     ).toEqual(['cf:environment'])
   })
 
@@ -339,18 +346,18 @@ describe('entity value seeds', () => {
     expect(values.state).toBe('triage')
     expect(values.estimate).toBe('3')
     expect(values.labels).toEqual(['label_1'])
-    expect(values.phase).toBe('milestone_1')
+    expect(values.milestone).toBe('milestone_1')
     expect(values['cf:environment']).toBe('production')
   })
 
   it('seeds empty values without an issue', () => {
     expect(issueToLayoutValues()).toEqual({})
-    expect(phaseToLayoutValues()).toEqual({})
+    expect(milestoneToLayoutValues()).toEqual({})
     expect(projectToLayoutValues()).toEqual({})
   })
 
-  it('seeds phase dates and owner', () => {
-    const values = phaseToLayoutValues({
+  it('seeds milestone dates and owner', () => {
+    const values = milestoneToLayoutValues({
       name: 'Launch',
       description: null,
       status: 'open',
@@ -387,7 +394,11 @@ describe('splitLayoutCustomValues', () => {
 
   it('maps cf keys to field writes', () => {
     expect(
-      splitLayoutCustomValues({ 'cf:environment': 'production' }, fieldByKey, false)
+      splitLayoutCustomValues(
+        { 'cf:environment': 'production' },
+        fieldByKey,
+        false
+      )
     ).toEqual([{ fieldId: 'field_1', value: 'production' }])
   })
 
@@ -408,7 +419,9 @@ describe('layout dates', () => {
   it('round-trips timestamps through date inputs', () => {
     const input = layoutDateInput(1_700_000_000)
     expect(input).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(layoutDateTimestamp(input)).toBe(1_700_000_000 - (1_700_000_000 % 86_400))
+    expect(layoutDateTimestamp(input)).toBe(
+      1_700_000_000 - (1_700_000_000 % 86_400)
+    )
   })
 
   it('nulls blank dates', () => {

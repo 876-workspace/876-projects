@@ -1,5 +1,5 @@
 import type { ProjectsServiceClient } from '@876/projects/service'
-import type { ImplementationRun, Result } from '@876/projects/contracts'
+import type { Run, Result } from '@876/projects/contracts'
 
 type Response<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>
 type Delivery = ProjectsServiceClient['delivery']
@@ -13,7 +13,7 @@ export type DeliveryRunQuery = {
   readPlan?: string
 }
 export type DeliveryRunDetail = {
-  run: ImplementationRun
+  run: Run
   plan: Response<Delivery['plans']['getForRun']>
   issue: Response<ProjectsServiceClient['issues']['retrieve']>
   project: Response<ProjectsServiceClient['projects']['retrieve']>
@@ -22,7 +22,7 @@ export type DeliveryRunDetail = {
   briefs: Response<Delivery['briefs']['list']>
   decisions: Response<Delivery['decisions']['list']>
   executions: Response<Delivery['executions']['list']>
-  checks: Response<Delivery['verificationChecks']['list']>
+  checks: Response<Delivery['verifications']['list']>
   criteria: Response<Delivery['acceptanceCriteria']['list']>
   reports: Response<Delivery['reports']['listByRun']>
   activity: Response<Delivery['runs']['activity']>
@@ -35,7 +35,7 @@ export type DeliveryRunSources = {
     DeliveryRunDetail[Key]
   >
 } & {
-  run: Promise<Result<ImplementationRun>>
+  run: Promise<Result<Run>>
   transcripts: Promise<Response<AgentArtifacts['listTranscriptsForRun']>>
   traces: Promise<Response<AgentArtifacts['listTracesForRun']>>
   capturePolicy: Promise<Response<Delivery['policy']['retrieve']> | null>

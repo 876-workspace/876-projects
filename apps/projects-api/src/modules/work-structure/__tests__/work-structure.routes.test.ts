@@ -740,14 +740,14 @@ describe('milestone planning routes', () => {
     const created = await requestJson(
       'POST',
       `${ORG}/milestones/ms_1/sections`,
-      { key: 'outcome', title: 'Outcome', bodyMarkdown: 'Ship V1' }
+      { key: 'milestone', title: 'Milestone', bodyMarkdown: 'Ship V1' }
     )
     expect(created.status).toBe(201)
     expect(created.body.data.object).toBe('projects.milestone-section')
     expect(milestonePlanning.createMilestoneSection).toHaveBeenCalledWith(
       'org_1',
       'ms_1',
-      { key: 'outcome', title: 'Outcome', bodyMarkdown: 'Ship V1' }
+      { key: 'milestone', title: 'Milestone', bodyMarkdown: 'Ship V1' }
     )
   })
 })

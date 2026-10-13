@@ -18,7 +18,7 @@ it('uses named tenant project choices and preserves filters while resetting pagi
       searchParams: Promise.resolve({
         q: 'retry',
         projectId: 'project',
-        outcome: 'failed',
+        result: 'failed',
         startingAfter: 'old',
       }),
     })
@@ -29,7 +29,7 @@ it('uses named tenant project choices and preserves filters while resetting pagi
     'project'
   )
   expect(screen.getByLabelText('Search')).toHaveValue('retry')
-  expect(screen.getByLabelText('Outcome')).toHaveValue('failed')
+  expect(screen.getByLabelText('Result')).toHaveValue('failed')
   expect(screen.getByRole('form', { name: 'Report filters' })).toHaveAttribute(
     'method',
     'get'
@@ -49,4 +49,14 @@ it('keeps selected historical project and surfaces choice failure', async () => 
   )
   expect(screen.getByLabelText('Project')).toHaveValue('historical')
   expect(screen.getByText('Project choices unavailable')).toBeInTheDocument()
+})
+it('labels the result filter as Result', async () => {
+  render(
+    await ReportLibraryFilters({
+      orgId: 'org',
+      searchParams: Promise.resolve({ result: 'failed' }),
+    })
+  )
+  expect(screen.getByLabelText('Result')).toHaveValue('failed')
+  expect(screen.queryByLabelText('Milestone')).not.toBeInTheDocument()
 })

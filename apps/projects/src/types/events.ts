@@ -37,7 +37,7 @@ export type EventWorkItemOption = {
 
 export type EventFormOptions = {
   projects: readonly Project[]
-  phases: readonly Milestone[]
+  milestones: readonly Milestone[]
   workItems: readonly EventWorkItemOption[]
   members: readonly EventMemberOption[]
 }

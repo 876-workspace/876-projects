@@ -116,7 +116,7 @@ export async function createCycle(
     number,
     name: body.name,
     description: body.description ?? null,
-    goal: body.goal ?? null,
+    focus: body.focus ?? null,
     startsAt: toDbUnixSeconds(body.startsAt),
     endsAt: toDbUnixSeconds(body.endsAt),
     createdAt: timestamp,
@@ -176,7 +176,7 @@ export async function updateCycle(
     ...(body.description !== undefined
       ? { description: body.description }
       : {}),
-    ...(body.goal !== undefined ? { goal: body.goal } : {}),
+    ...(body.focus !== undefined ? { focus: body.focus } : {}),
     ...(body.startsAt !== undefined
       ? { startsAt: toDbUnixSeconds(body.startsAt) }
       : {}),

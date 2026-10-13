@@ -5,7 +5,7 @@ export const BILLING_METHODS = [
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'phase-based',
+  'milestone-based',
 ] as const
 
 export const BUDGET_SCOPES = ['project', 'milestone', 'user'] as const

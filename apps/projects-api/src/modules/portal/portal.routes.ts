@@ -32,7 +32,7 @@ export function createPortalRouter(): Router {
   router.get('/wiki/:pageRef', controller.retrieveWikiPage)
   router.get('/attachments', controller.listAttachments)
   router.get('/activity', controller.listActivity)
-  router.get('/time-by-phase', controller.getTimeByPhase)
+  router.get('/time-by-milestone', controller.getTimeByMilestone)
   router.get('/invoices', controller.listInvoices)
 
   return router

@@ -177,8 +177,8 @@ only implemented features are advertised.
 
 ## Delivery provenance contracts
 
-The canonical delivery chain is Issue → Implementation Run → Step/Brief →
-Agent Execution → Agent Execution Report → Verification and development
+The canonical delivery chain is Issue → Run → Step/Brief →
+Execution → Execution Report → Verification and development
 evidence. Executions record workers; reports record their claims. A report
 claim does not replace an independently recorded verification check.
 
@@ -189,9 +189,9 @@ analytics schemas and types. Report operations are implemented end to end:
 for the run timeline. Delivery events record the same lifecycle for live and
 historical inspection.
 
-Report lifecycle (`partial`, `final`, `superseded`) is independent of outcome
+Report lifecycle (`partial`, `final`, `superseded`) is independent of result
 (`completed`, `partial`, `failed`). A final failed report is valid. Historical
-reports may have a null outcome when the original data did not record one.
+reports may have a null result when the original data did not record one.
 Report-library summaries omit `bodyMarkdown`; report detail contracts retain
 it. Pagination uses the existing list envelope.
 

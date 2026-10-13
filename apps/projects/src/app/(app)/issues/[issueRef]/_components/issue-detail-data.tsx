@@ -274,6 +274,7 @@ export async function IssueDetailData({
             <>
               <IssueOverview
                 {...detailProps}
+
                 editHref={editHref}
                 acceptanceCriteria={
                   <Suspense
@@ -390,6 +391,7 @@ export async function IssueDetailData({
           details={
             <IssueMetaRail
               {...detailProps}
+
               externalTracking={
                 <Suspense
                   fallback={

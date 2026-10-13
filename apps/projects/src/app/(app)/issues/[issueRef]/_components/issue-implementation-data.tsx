@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import type { ImplementationRun } from '@876/projects/contracts'
+import type { Run } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-const RUN_TONE: Record<ImplementationRun['status'], StatusTone> = {
+const RUN_TONE: Record<Run['status'], StatusTone> = {
   proposed: 'neutral',
   planning: 'info',
   ready: 'info',
@@ -33,7 +33,7 @@ export async function IssueImplementationData({
   if (result.error)
     return (
       <ProjectsNotice
-        title="Implementation runs could not be loaded"
+        title="Runs could not be loaded"
         description={result.error.message}
       />
     )
@@ -49,20 +49,17 @@ export async function IssueImplementationData({
     : null
   if (runs.length === 0)
     return (
-      <section aria-label="Implementation runs" className="min-w-0">
-        <h2 className="text-fg mb-2 text-[13.5px] font-medium">
-          Implementation runs
-        </h2>
+      <section aria-label="Runs" className="min-w-0">
+        <h2 className="text-fg mb-2 text-[13.5px] font-medium">Runs</h2>
         <p className="text-fg-muted text-[12.5px]">
-          No implementation runs yet. Runs appear here when an agent starts work
-          on this issue.
+          No Runs yet. Runs appear here when an agent starts work on this issue.
         </p>
       </section>
     )
 
   return (
-    <section aria-label="Implementation runs" className="min-w-0">
-      <h2 className="text-fg text-[13.5px] font-medium">Implementation runs</h2>
+    <section aria-label="Runs" className="min-w-0">
+      <h2 className="text-fg text-[13.5px] font-medium">Runs</h2>
       <ol className="divide-line mt-1 divide-y">
         {runs.map((run) => (
           <li key={run.id} className="min-w-0 py-3 first:pt-0 last:pb-0">

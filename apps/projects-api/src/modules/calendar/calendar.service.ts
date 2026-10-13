@@ -16,11 +16,18 @@ import {
   workClient,
   workErrorToProjects,
 } from '../../providers/work.js'
-import { nowUnixSeconds, nullableFromDbUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  nowUnixSeconds,
+  nullableFromDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './calendar.repository.js'
-import type { CalendarIssueRow, UpdateEventLinkParams } from './calendar.repository.js'
+import type {
+  CalendarIssueRow,
+  UpdateEventLinkParams,
+} from './calendar.repository.js'
 import { expandOccurrences, type RecurrenceRule } from './recurrence.js'
 import {
   serializeDueReminder,
@@ -262,12 +269,20 @@ async function findProjectWorkEvent(
 > {
   const link = await repository.retrieveEventLink(tenantId, eventId)
   if (!link)
-    return { event: null, link: null, error: getError('projects/event-not-found') }
+    return {
+      event: null,
+      link: null,
+      error: getError('projects/event-not-found'),
+    }
   const result = await workClient().events.retrieve(organizationId, eventId)
   if (result.error)
     return { event: null, link: null, error: workErrorToProjects(result.error) }
   if (!belongsToProjectEvent(result.data, link))
-    return { event: null, link: null, error: getError('projects/event-not-found') }
+    return {
+      event: null,
+      link: null,
+      error: getError('projects/event-not-found'),
+    }
   return { event: result.data, link, error: null }
 }
 
@@ -343,7 +358,11 @@ export async function listEvents(
   for (const event of events) {
     const link = linksByEventId.get(event.id)
     if (!link || !belongsToProjectEvent(event, link)) continue
-    const serialized = await serializeProjectWorkEvent(organizationId, event, link)
+    const serialized = await serializeProjectWorkEvent(
+      organizationId,
+      event,
+      link
+    )
     if (serialized.error) return serialized
     data.push(serialized.data)
   }
@@ -436,7 +455,9 @@ export async function updateEvent(
   const current = serializeWorkEvent(found.event, found.link, null)
   const eventPatch = {
     ...(body.title !== undefined ? { title: body.title } : {}),
-    ...(body.description !== undefined ? { description: body.description } : {}),
+    ...(body.description !== undefined
+      ? { description: body.description }
+      : {}),
     ...(body.location !== undefined ? { location: body.location } : {}),
     ...(body.meetingUrl !== undefined ? { meetingUrl: body.meetingUrl } : {}),
   }
@@ -551,15 +572,20 @@ export async function addAttendee(
   )
   if (existing)
     return { data: null, error: getError('projects/attendee-exists') }
-  const created = await workClient().eventParticipants.create(organizationId, eventId, {
-    kind: 'USER',
-    participantId: body.userId,
-    status: PROJECTS_ATTENDEE_TO_WORK[body.response ?? 'invited'],
-  })
+  const created = await workClient().eventParticipants.create(
+    organizationId,
+    eventId,
+    {
+      kind: 'USER',
+      participantId: body.userId,
+      status: PROJECTS_ATTENDEE_TO_WORK[body.response ?? 'invited'],
+    }
+  )
   if (created.error)
     return { data: null, error: workErrorToProjects(created.error) }
   const attendee = serializeWorkAttendee(created.data)
-  if (!attendee) return { data: null, error: getError('projects/internal-error') }
+  if (!attendee)
+    return { data: null, error: getError('projects/internal-error') }
   return { data: attendee, error: null }
 }
 
@@ -579,7 +605,8 @@ export async function respondAttendee(
   )
   if (found.error) return { data: null, error: found.error }
   const existing = found.event.participants.find(
-    (participant) => participant.kind === 'USER' && participant.participantId === userId
+    (participant) =>
+      participant.kind === 'USER' && participant.participantId === userId
   )
   if (!existing)
     return { data: null, error: getError('projects/attendee-not-found') }
@@ -592,7 +619,8 @@ export async function respondAttendee(
   if (updated.error)
     return { data: null, error: workErrorToProjects(updated.error) }
   const attendee = serializeWorkAttendee(updated.data)
-  if (!attendee) return { data: null, error: getError('projects/internal-error') }
+  if (!attendee)
+    return { data: null, error: getError('projects/internal-error') }
   return { data: attendee, error: null }
 }
 
@@ -617,7 +645,8 @@ export async function removeAttendee(
   )
   if (found.error) return { data: null, error: found.error }
   const existing = found.event.participants.find(
-    (participant) => participant.kind === 'USER' && participant.participantId === userId
+    (participant) =>
+      participant.kind === 'USER' && participant.participantId === userId
   )
   if (!existing)
     return { data: null, error: getError('projects/attendee-not-found') }
@@ -843,7 +872,10 @@ async function resolveWorkReminderTargetDueAt(
   const target = workReminderTarget(reminder)
   if (target.issueId) {
     const due = await repository.retrieveIssueDueDate(tenantId, target.issueId)
-    return { dueAt: nullableFromDbUnixSeconds(due?.dueDate ?? null), error: null }
+    return {
+      dueAt: nullableFromDbUnixSeconds(due?.dueDate ?? null),
+      error: null,
+    }
   }
   if (target.milestoneId) {
     const due = await repository.retrieveMilestoneTargetDate(
@@ -858,14 +890,19 @@ async function resolveWorkReminderTargetDueAt(
   if (target.eventId) {
     const link = await repository.retrieveEventStart(tenantId, target.eventId)
     if (!link) return { dueAt: null, error: null }
-    const result = await workClient().events.retrieve(organizationId, link.eventId)
+    const result = await workClient().events.retrieve(
+      organizationId,
+      link.eventId
+    )
     if (result.error)
       return { dueAt: null, error: workErrorToProjects(result.error) }
     if (!result.data.context) return { dueAt: null, error: null }
     const event = result.data
     if (event.allDay)
       return {
-        dueAt: event.startDate ? unixSecondsFromDateOnly(event.startDate) : null,
+        dueAt: event.startDate
+          ? unixSecondsFromDateOnly(event.startDate)
+          : null,
         error: null,
       }
     return { dueAt: event.startAt, error: null }
@@ -878,8 +915,10 @@ async function effectiveWorkReminderBase(
   tenantId: string,
   reminder: WorkReminder
 ): Promise<{ base: number | null; error: ProjectsError | null }> {
-  if (reminder.remindAt !== null) return { base: reminder.remindAt, error: null }
-  if (reminder.offsetMinutesBeforeDue === null) return { base: null, error: null }
+  if (reminder.remindAt !== null)
+    return { base: reminder.remindAt, error: null }
+  if (reminder.offsetMinutesBeforeDue === null)
+    return { base: null, error: null }
   const target = await resolveWorkReminderTargetDueAt(
     organizationId,
     tenantId,
@@ -887,7 +926,10 @@ async function effectiveWorkReminderBase(
   )
   if (target.error) return { base: null, error: target.error }
   if (target.dueAt === null) return { base: null, error: null }
-  return { base: target.dueAt - reminder.offsetMinutesBeforeDue * 60, error: null }
+  return {
+    base: target.dueAt - reminder.offsetMinutesBeforeDue * 60,
+    error: null,
+  }
 }
 
 export async function listDueReminders(
@@ -941,7 +983,7 @@ export async function listDueReminders(
     )
   }
   due.sort((a, b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : 1))
-  // Computing dues never writes: there is no scheduler in this phase, so no
+  // Computing dues never writes: there is no scheduler in this milestone, so no
   // reminder is marked sent, snoozed, or otherwise mutated here.
   return { data: due, error: null }
 }
@@ -1075,7 +1117,7 @@ export async function getCalendar(
     }
   }
 
-  if (wanted('phase')) {
+  if (wanted('milestone')) {
     const rows = await repository.listCalendarMilestones(
       tenantId,
       query.projectId
@@ -1089,7 +1131,7 @@ export async function getCalendar(
       if (occurrenceStart > to || occurrenceEnd < from) continue
       entries.push({
         object: 'calendar-entry',
-        kind: 'phase',
+        kind: 'milestone',
         id: row.id,
         occurrenceStart,
         occurrenceEnd,

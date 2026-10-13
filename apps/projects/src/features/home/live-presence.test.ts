@@ -55,7 +55,7 @@ function work(overrides: Partial<ActiveDeliveryWork> = {}) {
       harnessSessionId: null,
       executionPattern: 'direct',
       baseRevision: null,
-      outcome: null,
+      result: null,
       completionSummary: null,
     },
     currentStep: null,
@@ -181,7 +181,7 @@ describe('Home live presence', () => {
     })
     expect(executionTopologyLabel(singleStep, 1000)).toBe('Orchestrated')
 
-    const phased = work({
+    const milestoned = work({
       run: { ...work().run!, executionPattern: 'orchestrated' },
       currentStep: {
         id: 'step-2',
@@ -191,7 +191,7 @@ describe('Home live presence', () => {
       },
       stepProgress: { currentIndex: 2, total: 5 },
     })
-    expect(executionTopologyLabel(phased, 1000)).toBe(
+    expect(executionTopologyLabel(milestoned, 1000)).toBe(
       'Orchestrated · Step 2 of 5 · Home UI'
     )
 

@@ -37,7 +37,7 @@ describe('document summary BFF', () => {
     }
     mocks.summaries.mockResolvedValue(result)
     const request = new Request(
-      'http://localhost/api/documents?issueId=issue&implementationRunId=run&startingAfter=cursor&limit=25'
+      'http://localhost/api/documents?issueId=issue&runId=run&startingAfter=cursor&limit=25'
     )
     const response = await GET(request, context)
     expect(mocks.summaries).toHaveBeenCalledWith(
@@ -45,7 +45,7 @@ describe('document summary BFF', () => {
       'project',
       {
         issueId: 'issue',
-        implementationRunId: 'run',
+        runId: 'run',
         startingAfter: 'cursor',
         limit: 25,
         signal: request.signal,

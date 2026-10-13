@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import {
-  agentExecutionSchema,
-  agentExecutionReportSchema,
-  verificationCheckSchema,
-  type AgentExecution,
+  executionSchema,
+  executionReportSchema,
+  verificationSchema,
+  type Execution,
 } from '@876/projects/contracts'
 import { buildExecutionTree } from './execution-tree'
 import { resolveExecutionAttribution } from './execution-attribution'
 import { ExecutionTree } from '../components/execution-tree'
 
-function execution(id: string, overrides: Partial<AgentExecution> = {}) {
-  return agentExecutionSchema.parse({
-    object: 'projects.agent-execution',
+function execution(id: string, overrides: Partial<Execution> = {}) {
+  return executionSchema.parse({
+    object: 'projects.execution',
     id,
     tenantId: 'tenant',
     runId: 'run',
@@ -38,7 +38,7 @@ function execution(id: string, overrides: Partial<AgentExecution> = {}) {
     terminationReason: null,
     reportMarkdown: null,
     reportSummary: null,
-    reportOutcome: null,
+    reportResult: null,
     accepted: false,
     acceptedAt: null,
     acceptedByUserId: null,
@@ -49,15 +49,15 @@ function execution(id: string, overrides: Partial<AgentExecution> = {}) {
   })
 }
 function report(sequence: number) {
-  return agentExecutionReportSchema.parse({
-    object: 'projects.agent-execution-report',
+  return executionReportSchema.parse({
+    object: 'projects.execution-report',
     id: `report-${sequence}`,
     tenantId: 'tenant',
     executionId: 'b',
     sequence,
     kind: 'implementation',
     status: sequence === 2 ? 'final' : 'partial',
-    outcome: 'completed',
+    result: 'completed',
     title: 'Report',
     summary: '',
     bodyMarkdown: '',
@@ -98,8 +98,8 @@ describe('shared Delivery presentation', () => {
     expect(roots[0]?.children[0]?.execution.id).toBe('b')
   })
   it('derives retries only for shared briefs and selects latest report and scoped checks', () => {
-    const check = verificationCheckSchema.parse({
-      object: 'projects.verification-check',
+    const check = verificationSchema.parse({
+      object: 'projects.verification',
       id: 'check',
       tenantId: 'tenant',
       runId: 'run',

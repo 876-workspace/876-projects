@@ -27,9 +27,10 @@ export const milestoneFieldParamsSchema = z.strictObject({
   fieldId: z.string().trim().min(1),
 })
 
-export const createMilestoneWithActorBodySchema = createMilestoneBodySchema.extend({
-  actorUserId: actorUserIdSchema,
-})
+export const createMilestoneWithActorBodySchema =
+  createMilestoneBodySchema.extend({
+    actorUserId: actorUserIdSchema,
+  })
 export const updateMilestoneWithActorBodySchema = z
   .strictObject({
     name: z.string().trim().min(1).max(100).optional(),
@@ -41,10 +42,9 @@ export const updateMilestoneWithActorBodySchema = z
     position: z.number().int().optional(),
     actorUserId: actorUserIdSchema,
   })
-  .refine(
-    (data) => Object.keys(data).some((key) => key !== 'actorUserId'),
-    { message: 'At least one phase field must be provided.' }
-  )
+  .refine((data) => Object.keys(data).some((key) => key !== 'actorUserId'), {
+    message: 'At least one milestone field must be provided.',
+  })
 
 export const milestoneCommentBodySchema = z.strictObject({
   body: z.string().trim().min(1).max(10_000),

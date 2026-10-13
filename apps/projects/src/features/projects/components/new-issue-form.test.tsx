@@ -53,6 +53,17 @@ const taskType: WorkItemType = {
   position: 1,
 }
 
+const goalType: WorkItemType = {
+  ...bugType,
+  id: 'type_goal',
+  key: 'goal',
+  name: 'Goal',
+  iconKey: 'layers',
+  hierarchyLevel: 2,
+  isDefault: false,
+  position: 3,
+}
+
 const triageState: WorkflowState = {
   object: 'projects.workflow-state',
   id: 'state_1',
@@ -210,5 +221,21 @@ describe('NewIssueForm', () => {
     expect(mocks.createIssue).toHaveBeenCalledWith(
       expect.not.objectContaining({ workKind: expect.anything() })
     )
+  })
+
+  it('shows Goal for the goal type', () => {
+    render(
+      <NewIssueForm
+        workItemTypes={[bugType, goalType]}
+        workflowStates={[triageState]}
+        projects={[]}
+        milestones={[]}
+        customFields={[]}
+      />
+    )
+
+    expect(screen.getByRole('option', { name: 'Goal' })).toHaveValue('goal')
+    expect(screen.getByLabelText('Milestone')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
   })
 })

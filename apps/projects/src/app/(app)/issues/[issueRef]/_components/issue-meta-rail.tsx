@@ -46,6 +46,8 @@ export function IssueMetaRail({
   projectHref?: string
   externalTracking?: ReactNode
 }) {
+  const typeName = issue.type?.name ?? issue.typeKey
+  const typeValue = typeName
   const titleId = useId()
   const fieldLabels = new Map(
     customFields.map((field) => [field.id, field.label])
@@ -102,7 +104,7 @@ export function IssueMetaRail({
     ],
     ['Estimate', issue.estimate === null ? '—' : `${issue.estimate} points`],
     ['Started', formatDate(issue.startedAt)],
-    ['Type', issue.type?.name ?? issue.typeKey],
+    ['Type', typeValue],
     [
       'Labels',
       issue.labels.length ? (

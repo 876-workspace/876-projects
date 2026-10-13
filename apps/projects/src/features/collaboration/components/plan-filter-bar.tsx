@@ -18,7 +18,7 @@ const STATUS_OPTIONS = [
 const KIND_VALUES = [
   'exploration',
   'project',
-  'phase-plan',
+  'milestone-plan',
   'implementation',
 ] as const
 
@@ -30,21 +30,23 @@ export function PlanFilterBar({
   base,
   status,
   kind,
-  phaseId,
+  milestoneId,
   limit,
   clearHref,
 }: {
   base: string
   status: string
   kind: string
-  phaseId?: string
+  milestoneId?: string
   limit?: string
   clearHref: string
 }) {
   const filtered = status !== 'all' || kind !== 'all'
   return (
     <form action={base} className="flex flex-wrap items-center gap-2">
-      {phaseId ? <input type="hidden" name="phaseId" value={phaseId} /> : null}
+      {milestoneId ? (
+        <input type="hidden" name="milestoneId" value={milestoneId} />
+      ) : null}
       {limit ? <input type="hidden" name="limit" value={limit} /> : null}
       <ProjectsNativeSelect
         name="status"

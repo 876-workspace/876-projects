@@ -48,7 +48,7 @@ export function startDeliveryRun(
     briefs: delivery.briefs.list(orgId, runId),
     decisions: delivery.decisions.list(orgId, runId),
     executions: delivery.executions.list(orgId, runId),
-    checks: delivery.verificationChecks.list(orgId, runId),
+    checks: delivery.verifications.list(orgId, runId),
     reports: delivery.reports.listByRun(orgId, runId, {
       limit: 100,
       startingAfter: query.reportCursor,

@@ -28,7 +28,7 @@ export type ProjectTemplateVersionRow = {
 }
 
 export type TemplateCounts = {
-  phases: number
+  milestones: number
   taskLists: number
   workItems: number
   dependencies: number
@@ -61,7 +61,7 @@ export type SerializedProjectTemplateTombstone = {
   deleted: true
 }
 
-export type SerializedTemplatePreviewPhase = {
+export type SerializedTemplatePreviewMilestone = {
   ref: string
   name: string
   start: number | null
@@ -84,7 +84,7 @@ export type SerializedTemplatePreviewMissing = {
 export type SerializedTemplatePreview = {
   object: 'projects.template-preview'
   startDate: number
-  phases: SerializedTemplatePreviewPhase[]
+  milestones: SerializedTemplatePreviewMilestone[]
   workItems: SerializedTemplatePreviewWorkItem[]
   missing: SerializedTemplatePreviewMissing
 }
@@ -95,11 +95,11 @@ function countArray(value: unknown): number {
 
 export function definitionCounts(definition: unknown): TemplateCounts {
   if (typeof definition !== 'object' || definition === null) {
-    return { phases: 0, taskLists: 0, workItems: 0, dependencies: 0 }
+    return { milestones: 0, taskLists: 0, workItems: 0, dependencies: 0 }
   }
   const record = definition as Record<string, unknown>
   return {
-    phases: countArray(record.phases),
+    milestones: countArray(record.milestones),
     taskLists: countArray(record.taskLists),
     workItems: countArray(record.workItems),
     dependencies: countArray(record.dependencies),
@@ -107,7 +107,7 @@ export function definitionCounts(definition: unknown): TemplateCounts {
 }
 
 export function serializeProjectTemplate(
-  row: ProjectTemplateRow,
+  row: ProjectTemplateRow
 ): SerializedProjectTemplate {
   return {
     object: 'projects.project-template',
@@ -124,7 +124,7 @@ export function serializeProjectTemplate(
 }
 
 export function serializeProjectTemplateVersion(
-  row: ProjectTemplateVersionRow,
+  row: ProjectTemplateVersionRow
 ): SerializedProjectTemplateVersion {
   return {
     object: 'projects.project-template-version',
@@ -137,14 +137,14 @@ export function serializeProjectTemplateVersion(
 
 export function serializeTemplatePreview(params: {
   startDate: number
-  phases: SerializedTemplatePreviewPhase[]
+  milestones: SerializedTemplatePreviewMilestone[]
   workItems: SerializedTemplatePreviewWorkItem[]
   missing: SerializedTemplatePreviewMissing
 }): SerializedTemplatePreview {
   return {
     object: 'projects.template-preview',
     startDate: params.startDate,
-    phases: params.phases,
+    milestones: params.milestones,
     workItems: params.workItems,
     missing: {
       workItemTypes: [...params.missing.workItemTypes].sort(),

@@ -47,7 +47,7 @@ export async function reconcile(
   if (!run)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
   if (
     input.executionId &&
@@ -57,7 +57,7 @@ export async function reconcile(
       input.executionId
     ))
   )
-    return { data: null, error: getError('projects/agent-execution-not-found') }
+    return { data: null, error: getError('projects/execution-not-found') }
 
   const normalizedChanges: Array<{
     repositoryId: string

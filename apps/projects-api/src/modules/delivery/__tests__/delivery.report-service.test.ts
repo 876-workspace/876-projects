@@ -39,7 +39,7 @@ function report(
     sequence: 1,
     kind: 'implementation',
     status: 'partial',
-    outcome: null,
+    result: null,
     title: 'Implementation Report',
     summary: '',
     bodyMarkdown: 'Progress',
@@ -77,7 +77,7 @@ beforeEach(() => {
       role: 'implementer',
       reportMarkdown: null,
       reportSummary: null,
-      reportOutcome: null,
+      reportResult: null,
       finishedAt: null,
       updatedAt: timestamp,
     },
@@ -130,36 +130,34 @@ function create(overrides: Record<string, unknown> = {}) {
 }
 
 describe('execution report domain', () => {
-  it('enforces final outcome inside the service independently of HTTP validation', async () => {
+  it('enforces final result inside the service independently of HTTP validation', async () => {
     const result = await service.createExecutionReport('org_1', 'agex_1', {
-      bodyMarkdown: 'Missing outcome',
+      bodyMarkdown: 'Missing result',
       status: 'final',
     })
-    expect(result.error?.code).toBe(
-      'projects/execution-report-outcome-required'
-    )
+    expect(result.error?.code).toBe('projects/execution-report-result-required')
     expect(mocks.reports.withReportWrite).not.toHaveBeenCalled()
   })
 
   it('preserves a legacy report before projecting a new final report', async () => {
     store.execution.reportMarkdown = 'Historical evidence'
     store.execution.reportSummary = 'Historical summary'
-    const result = await create({ status: 'final', outcome: 'completed' })
+    const result = await create({ status: 'final', result: 'completed' })
     expect(result.data?.sequence).toBe(2)
     expect(rows[0]).toMatchObject({
       sequence: 1,
       status: 'final',
-      outcome: null,
+      result: null,
       bodyMarkdown: 'Historical evidence',
       summary: 'Historical summary',
-      sourceRef: 'legacy-agent-execution-report:agex_1',
+      sourceRef: 'legacy-execution-report:agex_1',
       submittedAt: timestamp,
     })
     expect(rows).toHaveLength(2)
   })
 
   it('emits submitted and finalized events for a final report', async () => {
-    const result = await create({ status: 'final', outcome: 'completed' })
+    const result = await create({ status: 'final', result: 'completed' })
     expect(result.error).toBeNull()
     const types = vi
       .mocked(store.recordEvent)
@@ -186,11 +184,11 @@ describe('execution report domain', () => {
   it('defaults to a partial implementation report without completing the execution', async () => {
     const result = await create()
     expect(result.data).toMatchObject({
-      object: 'projects.agent-execution-report',
+      object: 'projects.execution-report',
       sequence: 1,
       kind: 'implementation',
       status: 'partial',
-      outcome: null,
+      result: null,
       finalizedAt: null,
     })
     expect(store.refreshProjection).not.toHaveBeenCalled()
@@ -207,16 +205,16 @@ describe('execution report domain', () => {
     expect(service.defaultReportKind(role)).toBe(kind)
   })
 
-  it('allows explicit report kind and final failure outcome', async () => {
+  it('allows explicit report kind and final failure result', async () => {
     const result = await create({
       kind: 'investigation',
       status: 'final',
-      outcome: 'failed',
+      result: 'failed',
     })
     expect(result.data).toMatchObject({
       kind: 'investigation',
       status: 'final',
-      outcome: 'failed',
+      result: 'failed',
     })
     expect(result.data?.finalizedAt).toBeTypeOf('number')
     expect(store.refreshProjection).toHaveBeenCalledOnce()
@@ -242,9 +240,7 @@ describe('execution report domain', () => {
 
   it('rejects an execution missing from the tenant-scoped transaction', async () => {
     mocks.reports.withReportWrite.mockResolvedValue(null)
-    expect((await create()).error?.code).toBe(
-      'projects/agent-execution-not-found'
-    )
+    expect((await create()).error?.code).toBe('projects/execution-not-found')
     expect(mocks.reports.withReportWrite).toHaveBeenCalledWith(
       'tenant_1',
       'agex_1',
@@ -263,10 +259,10 @@ describe('execution report domain', () => {
   )
 
   it('supersedes earlier reports without deleting or overwriting their content', async () => {
-    rows.push(report({ status: 'final', outcome: 'failed' }))
+    rows.push(report({ status: 'final', result: 'failed' }))
     const result = await create({
       status: 'final',
-      outcome: 'completed',
+      result: 'completed',
       bodyMarkdown: 'Corrected',
       supersedesReportId: 'agexrpt_1',
     })
@@ -278,7 +274,7 @@ describe('execution report domain', () => {
     expect(rows[0]).toMatchObject({
       status: 'superseded',
       bodyMarkdown: 'Progress',
-      outcome: 'failed',
+      result: 'failed',
     })
     expect(rows).toHaveLength(2)
     expect(store.refreshProjection).toHaveBeenCalledOnce()
@@ -295,24 +291,24 @@ describe('execution report domain', () => {
   it('finalizes partial reports and permits only identical finalization retries', async () => {
     rows.push(report())
     const first = await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
-      outcome: 'failed',
+      result: 'failed',
       bodyMarkdown: 'Final failure',
     })
     expect(first.data).toMatchObject({
       status: 'final',
-      outcome: 'failed',
+      result: 'failed',
       bodyMarkdown: 'Final failure',
     })
     store.run.status = 'completed'
     expect(
       await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
-        outcome: 'failed',
+        result: 'failed',
       })
     ).toEqual(first)
     expect(
       (
         await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
-          outcome: 'completed',
+          result: 'completed',
         })
       ).error?.code
     ).toBe('projects/execution-report-final')
@@ -324,7 +320,7 @@ describe('execution report domain', () => {
     expect(
       (
         await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
-          outcome: 'completed',
+          result: 'completed',
         })
       ).error?.code
     ).toBe('projects/execution-report-final')
@@ -392,7 +388,7 @@ describe('legacy backfill mapping', () => {
     id: 'agex_1',
     role: 'implementer',
     reportSummary: 'Done.',
-    reportOutcome: 'completed' as const,
+    reportResult: 'completed' as const,
     finishedAt: 1700000001n,
     updatedAt: 1700000002n,
   }
@@ -405,25 +401,25 @@ describe('legacy backfill mapping', () => {
     expect(mapped).toMatchObject({
       kind: 'implementation',
       status: 'final',
-      outcome: 'completed',
+      result: 'completed',
       title: 'Implementation Report',
       summary: 'Done.',
       bodyMarkdown: 'Done.',
-      sourceRef: 'legacy-agent-execution-report:agex_1',
+      sourceRef: 'legacy-execution-report:agex_1',
       supersedesReportId: null,
       submittedAt: 1700000001n,
       finalizedAt: 1700000001n,
     })
   })
 
-  it('falls back to updatedAt and preserves a null outcome without inventing completed', () => {
+  it('falls back to updatedAt and preserves a null result without inventing completed', () => {
     const mapped = service.buildLegacyBackfillReport({
       ...base,
       reportMarkdown: 'Done.',
-      reportOutcome: null,
+      reportResult: null,
       finishedAt: null,
     })
-    expect(mapped?.outcome).toBeNull()
+    expect(mapped?.result).toBeNull()
     expect(mapped?.submittedAt).toBe(1700000002n)
   })
 
@@ -445,7 +441,7 @@ describe('legacy backfill mapping', () => {
 })
 
 describe('report request validation', () => {
-  it('requires an outcome for final submissions while preserving partial defaults', () => {
+  it('requires a result for final submissions while preserving partial defaults', () => {
     expect(
       createExecutionReportBodySchema.safeParse({
         bodyMarkdown: 'Report',
@@ -456,7 +452,7 @@ describe('report request validation', () => {
       createExecutionReportBodySchema.parse({ bodyMarkdown: 'Report' }).status
     ).toBe('partial')
     expect(
-      finalizeExecutionReportBodySchema.safeParse({ outcome: null }).success
+      finalizeExecutionReportBodySchema.safeParse({ result: null }).success
     ).toBe(false)
   })
 

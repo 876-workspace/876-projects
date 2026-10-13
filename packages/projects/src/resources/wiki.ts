@@ -26,8 +26,7 @@ function toQueryString(params: ListWikiPagesQuery): string {
   if (params.parentPageId !== undefined && params.parentPageId !== null)
     search.set('parentPageId', params.parentPageId)
   if (params.issueId) search.set('issueId', params.issueId)
-  if (params.implementationRunId)
-    search.set('implementationRunId', params.implementationRunId)
+  if (params.runId) search.set('runId', params.runId)
   const query = search.toString()
   return query ? `?${query}` : ''
 }

@@ -122,7 +122,7 @@ export const milestoneSummarySchema = z.object({
 })
 export type MilestoneSummary = z.infer<typeof milestoneSummarySchema>
 
-export const phaseIssueSummarySchema = z.object({
+export const milestoneIssueSummarySchema = z.object({
   id: z.string(),
   identifier: z.string(),
   title: z.string(),
@@ -136,20 +136,20 @@ export const phaseIssueSummarySchema = z.object({
   parentIssueId: z.string().nullable(),
   subIssueCount: z.number().int().nonnegative(),
 })
-export type PhaseIssueSummary = z.infer<typeof phaseIssueSummarySchema>
-export const phaseWorkspaceSchema = z.strictObject({
-  object: z.literal('projects.phase-workspace'),
-  phase: milestoneDetailSchema,
+export type MilestoneIssueSummary = z.infer<typeof milestoneIssueSummarySchema>
+export const milestoneWorkspaceSchema = z.strictObject({
+  object: z.literal('projects.milestone-workspace'),
+  milestone: milestoneDetailSchema,
   summary: milestoneSummarySchema,
   planning: milestonePlanningSchema,
   issues: z.strictObject({
-    items: z.array(phaseIssueSummarySchema),
+    items: z.array(milestoneIssueSummarySchema),
     nextCursor: z.string().nullable(),
     hasMore: z.boolean(),
   }),
   updatedAt: z.number(),
 })
-export type PhaseWorkspace = z.infer<typeof phaseWorkspaceSchema>
+export type MilestoneWorkspace = z.infer<typeof milestoneWorkspaceSchema>
 
 export const milestoneCommentSchema = z.object({
   object: z.literal('projects.milestone-comment'),

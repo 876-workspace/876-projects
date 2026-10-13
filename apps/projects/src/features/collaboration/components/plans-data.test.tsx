@@ -63,11 +63,11 @@ function makePlan(overrides?: Partial<Plan>): Plan {
       body: '# Intent\n\nDesign before work',
       parentPageId: null,
       issueId: null,
-      implementationRunId: null,
+      runId: null,
       kind: null,
-      implementationPlanStatus: null,
-      implementationPlanSourceRef: null,
-      implementationPlanSummary: null,
+      planStatus: null,
+      planSourceRef: null,
+      planSummary: null,
       revisionCount: 3,
       authorUserId: 'usr_1',
       authorExecutionId: null,
@@ -164,8 +164,8 @@ describe('PlansData list', () => {
         projectId: 'prj_1',
         query: {
           status: 'active',
-          kind: 'phase-plan',
-          phaseId: 'ph_1',
+          kind: 'milestone-plan',
+          milestoneId: 'ph_1',
           limit: 50,
         },
       })
@@ -173,28 +173,32 @@ describe('PlansData list', () => {
     const next = screen.getByRole('link', { name: 'Next plans' })
     const href = next.getAttribute('href') ?? ''
     expect(href).toContain('status=active')
-    expect(href).toContain('kind=phase-plan')
-    expect(href).toContain('phaseId=ph_1')
+    expect(href).toContain('kind=milestone-plan')
+    expect(href).toContain('milestoneId=ph_1')
     expect(href).toContain('limit=50')
     expect(href).toContain('starting_after=wpg_2')
   })
 
-  it('renders the phase-plan kind as Phase Plan', () => {
-    expect(planKindLabel('phase-plan')).toBe('Phase Plan')
+  it('renders the milestone-plan kind as Milestone Plan', () => {
+    expect(planKindLabel('milestone-plan')).toBe('Milestone Plan')
     expect(planKindLabel('exploration')).toBe('exploration')
   })
 
-  it('renders the phase-plan kind as Phase Plan in list rows', async () => {
-    const plan = makePlan({ kind: 'phase-plan' })
+  it('renders the milestone-plan kind as Milestone Plan in list rows', async () => {
+    const plan = makePlan({ kind: 'milestone-plan' })
     mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText(/Phase Plan/)).toBeInTheDocument()
+    expect(screen.getByText(/Milestone Plan/)).toBeInTheDocument()
   })
 
   it('serializes supported filters and resets the cursor when filters change', () => {
     expect(
-      serializePlansQuery({ status: 'active', kind: 'phase-plan', limit: 50 })
-    ).toBe('status=active&kind=phase-plan&limit=50')
+      serializePlansQuery({
+        status: 'active',
+        kind: 'milestone-plan',
+        limit: 50,
+      })
+    ).toBe('status=active&kind=milestone-plan&limit=50')
     expect(serializePlansQuery({})).toBe('')
   })
 })
@@ -341,7 +345,7 @@ describe('PlanData reader', () => {
     expect(mocks.executionRetrieve).toHaveBeenCalledWith('org_1', 'agex_1')
   })
 
-  it('links real Phase/Issue targets and pinned Run revisions', async () => {
+  it('links real Milestone/Issue targets and pinned Run revisions', async () => {
     mocks.retrieve.mockResolvedValue({
       data: makePlan({
         associations: [
@@ -352,10 +356,10 @@ describe('PlanData reader', () => {
             title: 'Issue one',
           },
           {
-            targetType: 'phase',
+            targetType: 'milestone',
             targetId: 'ph_1',
             relation: 'context',
-            title: 'Phase one',
+            title: 'Milestone one',
           },
         ],
         pinnedRuns: [{ id: 'run_1', planRevisionId: 'rev_human' }],
@@ -375,9 +379,9 @@ describe('PlanData reader', () => {
       'href',
       '/issues/iss_1'
     )
-    expect(screen.getByRole('link', { name: 'Phase one' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Milestone one' })).toHaveAttribute(
       'href',
-      '/phases/ph_1'
+      '/milestones/ph_1'
     )
     expect(screen.getByRole('link', { name: 'run_1' })).toHaveAttribute(
       'href',
@@ -386,7 +390,7 @@ describe('PlanData reader', () => {
     expect(screen.getByText('rev_human')).toBeInTheDocument()
   })
 
-  it('groups related work by hierarchy with phases before issues', async () => {
+  it('groups related work by hierarchy with milestones before issues', async () => {
     mocks.retrieve.mockResolvedValue({
       data: makePlan({
         associations: [
@@ -397,10 +401,10 @@ describe('PlanData reader', () => {
             title: 'Issue one',
           },
           {
-            targetType: 'phase',
+            targetType: 'milestone',
             targetId: 'ph_1',
             relation: 'context',
-            title: 'Phase one',
+            title: 'Milestone one',
           },
         ],
         pinnedRuns: [],
@@ -416,11 +420,13 @@ describe('PlanData reader', () => {
         canEdit: false,
       })
     )
-    expect(screen.getByText('Phases')).toBeInTheDocument()
+    expect(screen.getByText('Milestones')).toBeInTheDocument()
     expect(screen.getByText('Issues')).toBeInTheDocument()
     const headings = Array.from(container.querySelectorAll('h3')).map(
       (heading) => heading.textContent
     )
-    expect(headings.indexOf('Phases')).toBeLessThan(headings.indexOf('Issues'))
+    expect(headings.indexOf('Milestones')).toBeLessThan(
+      headings.indexOf('Issues')
+    )
   })
 })

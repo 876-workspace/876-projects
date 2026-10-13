@@ -30,11 +30,15 @@ export const liveDeliveryLifecycleSchema = z.object({
   contested: z.boolean(),
 })
 
-export const activeDeliveryScopeKindSchema = z.enum(['phase', 'cycle', 'issue'])
+export const activeDeliveryScopeKindSchema = z.enum([
+  'milestone',
+  'cycle',
+  'issue',
+])
 
 export const activeDeliveryScopeIdentitySchema = z.discriminatedUnion('kind', [
   z.strictObject({
-    kind: z.literal('phase'),
+    kind: z.literal('milestone'),
     id: z.string().min(1),
     key: z.string().min(1),
     title: z.string(),
@@ -72,7 +76,7 @@ export const activeDeliveryScopeSchema = z.strictObject({
     'paused',
   ]),
   lifecycle: liveDeliveryLifecycleSchema.optional(),
-  phaseBreadcrumb: z
+  milestoneBreadcrumb: z
     .object({ id: z.string(), title: z.string() })
     .nullable()
     .optional(),
@@ -194,7 +198,7 @@ export type ListActiveDeliveryScopesQuery = z.infer<
 
 export interface ResolveActiveDeliveryScopeInput {
   issue: { id: string; identifier: string; title: string }
-  phase: {
+  milestone: {
     id: string
     key: string
     title: string
@@ -215,34 +219,39 @@ export interface ResolveActiveDeliveryScopeInput {
   cycleDeliveryFocus: boolean
 }
 
-function isActivePhase(
-  phase: ResolveActiveDeliveryScopeInput['phase']
-): phase is NonNullable<ResolveActiveDeliveryScopeInput['phase']> {
-  if (!phase || phase.status === 'completed' || phase.status === 'canceled')
+function isActiveMilestone(
+  milestone: ResolveActiveDeliveryScopeInput['milestone']
+): milestone is NonNullable<ResolveActiveDeliveryScopeInput['milestone']> {
+  if (
+    !milestone ||
+    milestone.status === 'completed' ||
+    milestone.status === 'canceled'
+  )
     return false
-  if (phase.issueCount < 2) return false
+  if (milestone.issueCount < 2) return false
 
-  if (phase.status === 'active' || phase.status === 'paused') return true
+  if (milestone.status === 'active' || milestone.status === 'paused')
+    return true
 
   return (
-    phase.status === 'open' &&
-    phase.incompleteIssueCount > 0 &&
-    (phase.hasStartedIssue ||
-      phase.hasNonterminalRun ||
-      phase.hasRecentCompletionActivity)
+    milestone.status === 'open' &&
+    milestone.incompleteIssueCount > 0 &&
+    (milestone.hasStartedIssue ||
+      milestone.hasNonterminalRun ||
+      milestone.hasRecentCompletionActivity)
   )
 }
 
 export function resolveActiveDeliveryScope(
   input: ResolveActiveDeliveryScopeInput
 ): ActiveDeliveryScopeIdentity {
-  if (isActivePhase(input.phase))
+  if (isActiveMilestone(input.milestone))
     return {
-      kind: 'phase',
-      id: input.phase.id,
-      key: input.phase.key,
-      title: input.phase.title,
-      status: input.phase.status,
+      kind: 'milestone',
+      id: input.milestone.id,
+      key: input.milestone.key,
+      title: input.milestone.title,
+      status: input.milestone.status,
     }
 
   if (input.cycle && input.cycleDeliveryFocus)

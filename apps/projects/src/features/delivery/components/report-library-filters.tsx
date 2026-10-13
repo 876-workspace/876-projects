@@ -4,7 +4,7 @@ import {
   EXECUTION_REPORT_KINDS,
   EXECUTION_REPORT_STATUSES,
   EXECUTION_ROLES,
-  REPORT_OUTCOMES,
+  REPORT_RESULTS,
 } from '@876/projects/contracts'
 import {
   DELIVERY_MODELS,
@@ -17,9 +17,11 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function ReportLibraryFilters({
   orgId,
+
   searchParams,
 }: {
   orgId: string
+
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const [query, projectOptions] = await Promise.all([
@@ -110,7 +112,7 @@ export async function ReportLibraryFilters({
           label: 'Report status',
           options: EXECUTION_REPORT_STATUSES,
         },
-        { key: 'outcome', label: 'Outcome', options: REPORT_OUTCOMES },
+        { key: 'result', label: 'Result', options: REPORT_RESULTS },
       ].map((field) => (
         <label key={field.key} className="flex flex-col gap-1">
           <span className="text-fg-muted text-[11.5px] font-medium">

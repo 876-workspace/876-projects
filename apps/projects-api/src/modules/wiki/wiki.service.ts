@@ -27,12 +27,9 @@ import {
   type WikiPageRow,
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
-import { writeIssuePlan } from './wiki.plan.repository.js'
+import { writeIssuePlan as persistIssuePlan } from './wiki.plan.repository.js'
 import { planWebUrl } from '@876/projects/contracts'
-import type {
-  CreateImplementationPlanInput,
-  ImplementationPlan,
-} from '@876/projects/contracts'
+import type { CreateIssuePlanInput, IssuePlan } from '@876/projects/contracts'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -53,13 +50,13 @@ function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
-export async function writeImplementationPlan(
+export async function writeIssuePlan(
   organizationId: string,
   projectId: string,
   issueId: string,
   slug: string,
-  body: CreateImplementationPlanInput
-): Promise<ServiceResult<ImplementationPlan>> {
+  body: CreateIssuePlanInput
+): Promise<ServiceResult<IssuePlan>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -86,7 +83,7 @@ export async function writeImplementationPlan(
       }),
     }
   }
-  const result = await writeIssuePlan({
+  const result = await persistIssuePlan({
     ...body,
     bodyMarkdown: content.data.body,
     contentFormat: content.data.format,
@@ -121,7 +118,7 @@ export async function writeImplementationPlan(
   const { page, revision, revisionCount } = result
   return {
     data: {
-      object: 'projects.implementation-plan',
+      object: 'projects.plan',
       webUrl: planWebUrl(
         page.projectId,
         page.id,
@@ -173,9 +170,9 @@ export async function retrievePlanSnapshot(
         currentRevisionId: revision.id,
         authorUserId: revision.authorUserId,
         authorExecutionId: revision.authorExecutionId,
-        implementationPlanStatus: revision.planStatus ?? 'active',
-        implementationPlanSummary: revision.planSummary ?? null,
-        implementationPlanSourceRef: revision.planSourceRef ?? null,
+        planStatus: revision.planStatus ?? 'active',
+        planSummary: revision.planSummary ?? null,
+        planSourceRef: revision.planSourceRef ?? null,
         revisionCount: revision.planRevisionNumber ?? 1,
         updatedAt: Number(revision.createdAt),
       },
@@ -344,7 +341,7 @@ export async function listPageSummaries(
     startingAfter: query.starting_after,
     parentPageId: query.parentPageId,
     issueId: query.issueId,
-    implementationRunId: query.implementationRunId,
+    runId: query.runId,
   })
   return {
     data: {
@@ -376,7 +373,7 @@ export async function listPages(
       limit,
       startingAfter: query.starting_after,
       issueId: query.issueId,
-      implementationRunId: query.implementationRunId,
+      runId: query.runId,
       ...(query.parentPageId !== undefined
         ? { parentPageId: query.parentPageId }
         : {}),
@@ -429,7 +426,7 @@ export async function createPage(
   const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     project.id,
-    body.implementationRunId,
+    body.runId,
     body.authorExecutionId
   )
   if (authorError) return { data: null, error: authorError }
@@ -437,7 +434,7 @@ export async function createPage(
     organizationId,
     project.id,
     body.issueId,
-    body.implementationRunId
+    body.runId
   )
   if (linkError) return { data: null, error: linkError }
   const content = resolveRevisionContent({
@@ -472,11 +469,11 @@ export async function createPage(
     title: body.title,
     parentPageId: body.parentPageId ?? null,
     issueId: body.issueId ?? null,
-    implementationRunId: body.implementationRunId ?? null,
+    runId: body.runId ?? null,
     kind: body.kind ?? null,
-    implementationPlanStatus: body.implementationPlanStatus ?? null,
-    implementationPlanSourceRef: body.implementationPlanSourceRef ?? null,
-    implementationPlanSummary: body.implementationPlanSummary ?? null,
+    planStatus: body.planStatus ?? null,
+    planSourceRef: body.planSourceRef ?? null,
+    planSummary: body.planSummary ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -598,21 +595,17 @@ export async function updatePage(
   const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     page.projectId,
-    body.implementationRunId === undefined
-      ? page.implementationRunId
-      : body.implementationRunId,
+    body.runId === undefined ? page.runId : body.runId,
     body.authorExecutionId
   )
   if (authorError) return { data: null, error: authorError }
   const nextTitle = body.title ?? page.title
-  if (body.issueId !== undefined || body.implementationRunId !== undefined) {
+  if (body.issueId !== undefined || body.runId !== undefined) {
     const linkError = await validatePageLinks(
       organizationId,
       page.projectId,
       body.issueId === undefined ? page.issueId : body.issueId,
-      body.implementationRunId === undefined
-        ? page.implementationRunId
-        : body.implementationRunId
+      body.runId === undefined ? page.runId : body.runId
     )
     if (linkError) return { data: null, error: linkError }
   }
@@ -700,18 +693,14 @@ export async function updatePage(
         ? { parentPageId: body.parentPageId }
         : {}),
       ...(body.issueId !== undefined ? { issueId: body.issueId } : {}),
-      ...(body.implementationRunId !== undefined
-        ? { implementationRunId: body.implementationRunId }
-        : {}),
+      ...(body.runId !== undefined ? { runId: body.runId } : {}),
       ...(body.kind !== undefined ? { kind: body.kind } : {}),
-      ...(body.implementationPlanStatus !== undefined
-        ? { implementationPlanStatus: body.implementationPlanStatus }
+      ...(body.planStatus !== undefined ? { planStatus: body.planStatus } : {}),
+      ...(body.planSourceRef !== undefined
+        ? { planSourceRef: body.planSourceRef }
         : {}),
-      ...(body.implementationPlanSourceRef !== undefined
-        ? { implementationPlanSourceRef: body.implementationPlanSourceRef }
-        : {}),
-      ...(body.implementationPlanSummary !== undefined
-        ? { implementationPlanSummary: body.implementationPlanSummary }
+      ...(body.planSummary !== undefined
+        ? { planSummary: body.planSummary }
         : {}),
       updatedAt: timestamp,
     },
@@ -893,7 +882,7 @@ export async function restoreRevision(
   const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     resolution.page.projectId,
-    resolution.page.implementationRunId,
+    resolution.page.runId,
     authorExecutionId
   )
   if (authorError) return { data: null, error: authorError }
