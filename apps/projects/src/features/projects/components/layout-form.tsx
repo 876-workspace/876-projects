@@ -8,8 +8,10 @@ import { useState, type FormEvent } from 'react'
 import { layoutsClient } from '@/lib/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsLayoutEditor } from './layout-editor'
@@ -118,55 +120,64 @@ export function LayoutForm({
         />
       ) : null}
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Name" htmlFor="layout-name" required>
-          <ProjectsInput
-            id="layout-name"
-            name="layout-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Default project layout"
-            autoFocus
-          />
-        </ProjectsFormRow>
-        {!editing ? (
-          <ProjectsFormRow label="Applies to" htmlFor="layout-entity" required>
+      <ProjectsCard className="flex flex-col gap-5">
+        <ProjectsSectionHeading
+          title={editing ? 'Edit layout' : 'New layout'}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow label="Name" htmlFor="layout-name" required>
+            <ProjectsInput
+              id="layout-name"
+              name="layout-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Default project layout"
+              autoFocus
+            />
+          </ProjectsFormRow>
+          {!editing ? (
+            <ProjectsFormRow
+              label="Applies to"
+              htmlFor="layout-entity"
+              required
+            >
+              <ProjectsNativeSelect
+                id="layout-entity"
+                name="layout-entity"
+                value={entity}
+                onChange={(event) => {
+                  setEntity(event.target.value as LayoutEntity)
+                  setWorkItemTypeId('')
+                }}
+                className="w-full"
+              >
+                <option value="project">Projects</option>
+                <option value="milestone">Milestones</option>
+                <option value="work-item">Work items</option>
+              </ProjectsNativeSelect>
+            </ProjectsFormRow>
+          ) : null}
+        </div>
+
+        {!editing && showType ? (
+          <ProjectsFormRow label="Work item type" htmlFor="layout-type">
             <ProjectsNativeSelect
-              id="layout-entity"
-              name="layout-entity"
-              value={entity}
-              onChange={(event) => {
-                setEntity(event.target.value as LayoutEntity)
-                setWorkItemTypeId('')
-              }}
+              id="layout-type"
+              name="layout-type"
+              value={workItemTypeId}
+              onChange={(event) => setWorkItemTypeId(event.target.value)}
               className="w-full"
             >
-              <option value="project">Projects</option>
-              <option value="milestone">Milestones</option>
-              <option value="work-item">Work items</option>
+              <option value="">All work item types (entity default)</option>
+              {workItemTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
             </ProjectsNativeSelect>
           </ProjectsFormRow>
         ) : null}
-      </div>
-
-      {!editing && showType ? (
-        <ProjectsFormRow label="Work item type" htmlFor="layout-type">
-          <ProjectsNativeSelect
-            id="layout-type"
-            name="layout-type"
-            value={workItemTypeId}
-            onChange={(event) => setWorkItemTypeId(event.target.value)}
-            className="w-full"
-          >
-            <option value="">All work item types (entity default)</option>
-            {workItemTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
-      ) : null}
+      </ProjectsCard>
 
       <ProjectsLayoutEditor
         initial={layout}
