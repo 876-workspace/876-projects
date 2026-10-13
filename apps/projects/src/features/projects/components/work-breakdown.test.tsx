@@ -101,7 +101,7 @@ const secondTaskList = makeTaskList({
   progress: { total: 2, completed: 2 },
 })
 
-const unphasedTaskList = makeTaskList({
+const unmilestonedTaskList = makeTaskList({
   id: 'tl_3',
   name: 'Operations',
   progress: { total: 1, completed: 0 },
@@ -110,7 +110,7 @@ const unphasedTaskList = makeTaskList({
 const breakdown: WorkBreakdownModel = {
   object: 'work-breakdown',
   projectId: 'prj_1',
-  phases: [
+  milestones: [
     {
       milestone,
       taskLists: [
@@ -132,13 +132,13 @@ const breakdown: WorkBreakdownModel = {
         makeIssue({
           id: 'iss_8',
           identifier: 'CONSOLE-8',
-          title: 'Phase-level item',
+          title: 'Milestone-level item',
           milestoneId: milestone.id,
         }),
       ],
     },
   ],
-  unphasedTaskLists: [{ taskList: unphasedTaskList, issues: [] }],
+  ungroupedTaskLists: [{ taskList: unmilestonedTaskList, issues: [] }],
   unlistedIssues: [
     makeIssue({ id: 'iss_10', identifier: 'CONSOLE-10', title: 'Loose item' }),
   ],
@@ -179,7 +179,7 @@ beforeEach(() => {
 })
 
 describe('WorkBreakdown', () => {
-  it('renders the phase, its task lists, and its root work item links', () => {
+  it('renders the milestone, its task lists, and its root work item links', () => {
     renderBreakdown()
 
     expect(desktopBreakdown().getByText('Release one')).toBeInTheDocument()
@@ -198,10 +198,10 @@ describe('WorkBreakdown', () => {
     expect(desktopBreakdown().getByText(/1\/3 complete/)).toBeInTheDocument()
   })
 
-  it('keeps task lists without a phase in their own group', () => {
+  it('keeps task lists without a milestone in their own group', () => {
     renderBreakdown()
 
-    expect(desktopBreakdown().getByText('No phase')).toBeInTheDocument()
+    expect(desktopBreakdown().getByText('No milestone')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
   })
 
@@ -231,7 +231,7 @@ describe('WorkBreakdown', () => {
       <WorkBreakdown
         breakdown={{
           ...breakdown,
-          phases: [
+          milestones: [
             {
               milestone,
               taskLists: [{ taskList: archivedList, issues: [] }],
@@ -288,8 +288,8 @@ describe('WorkBreakdown', () => {
       <WorkBreakdown
         breakdown={{
           ...breakdown,
-          phases: [],
-          unphasedTaskLists: [{ taskList: unphasedTaskList, issues: [] }],
+          milestones: [],
+          ungroupedTaskLists: [{ taskList: unmilestonedTaskList, issues: [] }],
           unlistedIssues: [
             makeIssue({
               id: 'iss_11',

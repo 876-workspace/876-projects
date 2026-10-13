@@ -17,7 +17,7 @@ type FollowButtonProps = {
 }
 
 /**
- * Personal follow switch for a project, phase, or work item.
+ * Personal follow switch for a project, milestone, or work item.
  *
  * Follows drive notifications, so this is per-user state: the acting user
  * always comes from the session in the route handler, never from the

@@ -12,8 +12,8 @@ function scope(
   return {
     object: 'active-delivery-scope',
     scope: {
-      kind: 'phase',
-      id: 'phase_1',
+      kind: 'milestone',
+      id: 'milestone_1',
       key: 'PROJ-PH1',
       title: 'V1',
       status: 'active',
@@ -45,7 +45,7 @@ function scope(
 
 describe('ActiveDeliveryScope diff', () => {
   it('uses a stable kind and scope identity across child Issue transitions', () => {
-    expect(activeDeliveryScopeKey(scope().scope)).toBe('phase:phase_1')
+    expect(activeDeliveryScopeKey(scope().scope)).toBe('milestone:milestone_1')
     const previous = indexActiveDeliveryScopes([scope()])
     const nextScope = scope({
       progress: {
@@ -75,7 +75,7 @@ describe('ActiveDeliveryScope diff', () => {
     expect(result.deltas).toEqual([{ type: 'upsert', scope: nextScope }])
     expect(result.deltas).not.toContainEqual({
       type: 'remove',
-      key: 'phase:phase_1',
+      key: 'milestone:milestone_1',
     })
   })
 
@@ -90,7 +90,7 @@ describe('ActiveDeliveryScope diff', () => {
         assigneeUserId: null,
       },
       project: { id: 'project_1', key: 'PROJ', name: '876 Projects' },
-      phase: null,
+      milestone: null,
       cycle: null,
       run: null,
       currentStep: null,
@@ -137,7 +137,7 @@ describe('ActiveDeliveryScope diff', () => {
     const previous = indexActiveDeliveryScopes([current])
     expect(diffActiveDeliveryScopes(previous, [current]).deltas).toEqual([])
     expect(diffActiveDeliveryScopes(previous, []).deltas).toEqual([
-      { type: 'remove', key: 'phase:phase_1' },
+      { type: 'remove', key: 'milestone:milestone_1' },
     ])
   })
 })

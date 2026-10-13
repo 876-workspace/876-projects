@@ -21,7 +21,7 @@ const METHODS: BillingMethod[] = [
   'fixed-fee',
   'time-and-materials',
   'hourly',
-  'phase-based',
+  'milestone-based',
 ]
 
 export function BillingForm({
@@ -97,7 +97,9 @@ export function BillingForm({
       return
     }
 
-    router.push(`/projects/${encodeURIComponent(result.data.projectId)}/finance`)
+    router.push(
+      `/projects/${encodeURIComponent(result.data.projectId)}/finance`
+    )
   }
 
   return (

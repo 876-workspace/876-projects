@@ -11,7 +11,7 @@ export const INTEGRATION_SCOPES = [
 export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number]
 
 const SCOPE_DESCRIPTIONS: Record<IntegrationScope, string> = {
-  'projects:read': 'Read projects, phases, and work items',
+  'projects:read': 'Read projects, milestones, and work items',
   'projects:write': 'Create and update projects and work items',
   'time:read': 'Read time entries and timesheets',
   'time:write': 'Log and edit time entries',

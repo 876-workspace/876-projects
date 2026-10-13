@@ -33,8 +33,8 @@ async function resolveApiAccess(): Promise<ResolvedApiAccess> {
       response: apiJson({ error: 'Unauthorized.' }, { status: 401 }),
     }
 
-  const outcome = await resolveAccessContext(context.userId, context.orgId)
-  if (outcome.status === 'unavailable')
+  const resolution = await resolveAccessContext(context.userId, context.orgId)
+  if (resolution.status === 'unavailable')
     return {
       response: apiJson(
         { error: 'Access could not be verified. Try again shortly.' },
@@ -44,7 +44,7 @@ async function resolveApiAccess(): Promise<ResolvedApiAccess> {
 
   return {
     response: null,
-    context: outcome.context,
+    context: resolution.context,
     orgId: context.orgId,
     userId: context.userId,
   }
@@ -54,7 +54,7 @@ async function resolveApiAccess(): Promise<ResolvedApiAccess> {
  * Authorizes a route handler before it touches the owning client.
  *
  * A route handler answers with a status, it never redirects: redirecting an API
- * authorization failure unmounts the app chrome and hides the real outcome from
+ * authorization failure unmounts the app chrome and hides the real result from
  * the caller (`.claude/rules/access-control.md`). An outage is reported as 503
  * rather than 403, so a provider failure is not presented to the user as a
  * denial.

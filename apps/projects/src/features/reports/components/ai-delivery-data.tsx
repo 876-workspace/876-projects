@@ -223,38 +223,39 @@ export async function AiDeliveryRetriesData({
   )
 }
 
-export async function AiDeliveryOutcomesData({
+export async function AiDeliveryResultsData({
   orgId,
   period,
 }: {
   orgId: string
   period: AiDeliveryReportQuery
 }) {
-  const outcomes = await projects.reports.aiDelivery.outcomes(orgId, period)
+  const results = await projects.reports.aiDelivery.results(orgId, period)
+  const plural = `Results`
   return (
-    <Section title="Outcomes" report="outcomes" period={period}>
-      {outcomes.error ? (
+    <Section title={plural} report="results" period={period}>
+      {results.error ? (
         <ProjectsNotice
-          title="Outcomes could not be loaded"
-          description={outcomes.error.message}
+          title={`${plural} could not be loaded`}
+          description={results.error.message}
         />
-      ) : outcomes.data.executions.length === 0 &&
-        outcomes.data.reports.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">No outcomes</p>
+      ) : results.data.executions.length === 0 &&
+        results.data.reports.length === 0 ? (
+        <p className="text-fg-muted text-[12.5px]">No {plural.toLowerCase()}</p>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <h3 className="text-fg text-[12.5px] font-medium">
               Executions by status{' '}
               <span className="text-fg-muted font-normal tabular-nums">
-                {outcomes.data.executions.reduce(
+                {results.data.executions.reduce(
                   (sum, row) => sum + row.count,
                   0
                 )}
               </span>
             </h3>
             <ul className="flex flex-col gap-1 text-[12.5px]">
-              {outcomes.data.executions.map((row, index) => (
+              {results.data.executions.map((row, index) => (
                 <li
                   key={`execution-${row.status ?? 'unknown'}-${row.role}-${index}`}
                   className="text-fg flex flex-wrap gap-x-2"
@@ -275,15 +276,15 @@ export async function AiDeliveryOutcomesData({
           </div>
           <div className="flex flex-col gap-1.5">
             <h3 className="text-fg text-[12.5px] font-medium">
-              Reports by outcome{' '}
+              Reports by {'Result'.toLowerCase()}{' '}
               <span className="text-fg-muted font-normal tabular-nums">
-                {outcomes.data.reports.reduce((sum, row) => sum + row.count, 0)}
+                {results.data.reports.reduce((sum, row) => sum + row.count, 0)}
               </span>
             </h3>
             <ul className="flex flex-col gap-1 text-[12.5px]">
-              {outcomes.data.reports.map((row, index) => (
+              {results.data.reports.map((row, index) => (
                 <li
-                  key={`report-${row.outcome ?? 'unknown'}-${row.role}-${index}`}
+                  key={`report-${row.result ?? 'unknown'}-${row.role}-${index}`}
                   className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
@@ -293,7 +294,7 @@ export async function AiDeliveryOutcomesData({
                     {row.routeKey ?? 'Unknown route'}
                   </span>
                   <span className="text-fg-muted">
-                    · {row.outcome ?? 'no outcome yet'}
+                    · {row.result ?? `no ${'Result'.toLowerCase()} yet`}
                   </span>
                   <span className="tabular-nums">{row.count}</span>
                   <span>{row.accepted ? 'Accepted' : 'Not accepted'}</span>

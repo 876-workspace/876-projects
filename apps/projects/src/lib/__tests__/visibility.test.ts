@@ -2,15 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getIssueVisibility,
-  getPhaseVisibility,
+  getMilestoneVisibility,
   listIssueCommentVisibility,
-  listPhaseCommentVisibility,
+  listMilestoneCommentVisibility,
   setRecordVisibility,
 } from '../visibility'
 
 vi.mock('@/lib/clients/credential', () => ({
   getServiceCredential: () => ({
-    headersFor: async () => ({ data: { 'X-876-Service-Token': 'token_1' }, error: null }),
+    headersFor: async () => ({
+      data: { 'X-876-Service-Token': 'token_1' },
+      error: null,
+    }),
   }),
 }))
 
@@ -55,14 +58,18 @@ describe('setRecordVisibility', () => {
     })
   })
 
-  it('patches phase visibility', async () => {
+  it('patches milestone visibility', async () => {
     fetchMock.mockResolvedValue(
-      envelope({ object: 'projects.milestone', id: 'ms_1', clientVisible: false })
+      envelope({
+        object: 'projects.milestone',
+        id: 'ms_1',
+        clientVisible: false,
+      })
     )
 
     const result = await setRecordVisibility(
       'org_1',
-      { kind: 'phase', phaseId: 'ms_1' },
+      { kind: 'milestone', milestoneId: 'ms_1' },
       false
     )
 
@@ -90,19 +97,21 @@ describe('setRecordVisibility', () => {
     )
   })
 
-  it('patches phase comment visibility', async () => {
+  it('patches milestone comment visibility', async () => {
     fetchMock.mockResolvedValue(
       envelope({ object: 'x', id: 'cmt_2', clientVisible: true })
     )
 
     await setRecordVisibility(
       'org_1',
-      { kind: 'phase-comment', phaseId: 'ms_1', commentId: 'cmt_2' },
+      { kind: 'milestone-comment', milestoneId: 'ms_1', commentId: 'cmt_2' },
       true
     )
 
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/milestones/ms_1/comments/cmt_2/client-visibility'),
+      expect.stringContaining(
+        '/milestones/ms_1/comments/cmt_2/client-visibility'
+      ),
       expect.objectContaining({ method: 'PATCH' })
     )
   })
@@ -131,9 +140,16 @@ describe('setRecordVisibility', () => {
       envelope({ object: 'x', id: 'iss_1', clientVisible: true })
     )
 
-    await setRecordVisibility('org_1', { kind: 'issue', issueRef: 'PRJ-1' }, true)
+    await setRecordVisibility(
+      'org_1',
+      { kind: 'issue', issueRef: 'PRJ-1' },
+      true
+    )
 
-    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<
+      string,
+      string
+    >
     expect(headers['X-876-Service-Token']).toBe('token_1')
   })
 
@@ -180,10 +196,10 @@ describe('visibility reads', () => {
     await expect(getIssueVisibility('org_1', 'PRJ-1')).resolves.toBe(true)
   })
 
-  it('reads the phase flag', async () => {
+  it('reads the milestone flag', async () => {
     fetchMock.mockResolvedValue(envelope({ clientVisible: false }))
 
-    await expect(getPhaseVisibility('org_1', 'ms_1')).resolves.toBe(false)
+    await expect(getMilestoneVisibility('org_1', 'ms_1')).resolves.toBe(false)
   })
 
   it('returns null when the flag cannot be read', async () => {
@@ -212,12 +228,14 @@ describe('visibility reads', () => {
       })
     )
 
-    await expect(listIssueCommentVisibility('org_1', 'PRJ-1')).resolves.toEqual({
-      cmt_1: true,
-    })
+    await expect(listIssueCommentVisibility('org_1', 'PRJ-1')).resolves.toEqual(
+      {
+        cmt_1: true,
+      }
+    )
   })
 
-  it('maps phase comments to their flags', async () => {
+  it('maps milestone comments to their flags', async () => {
     fetchMock.mockResolvedValue(
       envelope({
         object: 'list',
@@ -236,7 +254,9 @@ describe('visibility reads', () => {
       })
     )
 
-    await expect(listPhaseCommentVisibility('org_1', 'ms_1')).resolves.toEqual({
+    await expect(
+      listMilestoneCommentVisibility('org_1', 'ms_1')
+    ).resolves.toEqual({
       cmt_2: false,
     })
   })
@@ -244,6 +264,8 @@ describe('visibility reads', () => {
   it('returns an empty map when comment flags cannot be read', async () => {
     fetchMock.mockRejectedValue(new Error('down'))
 
-    await expect(listIssueCommentVisibility('org_1', 'PRJ-1')).resolves.toEqual({})
+    await expect(listIssueCommentVisibility('org_1', 'PRJ-1')).resolves.toEqual(
+      {}
+    )
   })
 })

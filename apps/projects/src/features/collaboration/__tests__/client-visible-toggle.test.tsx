@@ -21,7 +21,7 @@ describe('ClientVisibleToggle', () => {
       <ClientVisibleToggle
         endpoint="/api/x/visibility"
         initialVisible={false}
-        label="Phase"
+        label="Milestone"
       />
     )
 
@@ -36,7 +36,7 @@ describe('ClientVisibleToggle', () => {
       <ClientVisibleToggle
         endpoint="/api/x/visibility"
         initialVisible={true}
-        label="Phase"
+        label="Milestone"
       />
     )
 
@@ -60,7 +60,7 @@ describe('ClientVisibleToggle', () => {
       <ClientVisibleToggle
         endpoint="/api/x/visibility"
         initialVisible={false}
-        label="Phase"
+        label="Milestone"
       />
     )
 
@@ -87,7 +87,7 @@ describe('ClientVisibleToggle', () => {
       <ClientVisibleToggle
         endpoint="/api/x/visibility"
         initialVisible={false}
-        label="Phase"
+        label="Milestone"
       />
     )
 

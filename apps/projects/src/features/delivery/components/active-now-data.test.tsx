@@ -27,7 +27,7 @@ function item(id: string, blocked = false) {
       assigneeUserId: null,
     },
     project: { id: 'project-1', key: 'PROJ', name: 'Projects' },
-    phase: null,
+    milestone: null,
     cycle: null,
     run: {
       id: `run-${id}`,
@@ -81,11 +81,11 @@ describe('ActiveNowData', () => {
     expect(screen.getByText('Blocked')).toBeInTheDocument()
   })
 
-  it('shows Phase, Cycle, Run, and registered agents in the active list', async () => {
+  it('shows Milestone, Cycle, Run, and registered agents in the active list', async () => {
     const active = {
       ...item('PROJ-7'),
-      phase: {
-        id: 'phase-1',
+      milestone: {
+        id: 'milestone-1',
         key: 'planning-v1',
         name: 'Planning V1',
         status: 'open',
@@ -157,7 +157,7 @@ describe('ActiveNowData', () => {
 
     expect(screen.getByRole('link', { name: 'Planning V1' })).toHaveAttribute(
       'href',
-      '/phases/phase-1'
+      '/milestones/milestone-1'
     )
     expect(screen.getByRole('link', { name: 'October Cycle' })).toHaveAttribute(
       'href',
@@ -165,7 +165,7 @@ describe('ActiveNowData', () => {
     )
     expect(screen.getByText('Run #1 · implementing')).toBeInTheDocument()
     expect(
-      screen.getByText('Implementation step 2/4: Capture flow · running')
+      screen.getByText('Step 2/4: Capture flow · running')
     ).toBeInTheDocument()
     expect(screen.getByText(/Tasks: 2\/4 complete/)).toBeInTheDocument()
     expect(

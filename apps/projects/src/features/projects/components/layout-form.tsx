@@ -14,10 +14,12 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsLayoutEditor } from './layout-editor'
 
-type EntityOption = 'project' | 'phase' | 'work-item'
+type EntityOption = 'project' | 'milestone' | 'work-item'
 
 function isBuiltInEntity(entity: LayoutEntity): entity is EntityOption {
-  return entity === 'project' || entity === 'phase' || entity === 'work-item'
+  return (
+    entity === 'project' || entity === 'milestone' || entity === 'work-item'
+  )
 }
 
 type TypeOption = { id: string; key: string; name: string }
@@ -140,7 +142,7 @@ export function LayoutForm({
               className="w-full"
             >
               <option value="project">Projects</option>
-              <option value="phase">Phases</option>
+              <option value="milestone">Milestones</option>
               <option value="work-item">Work items</option>
             </ProjectsNativeSelect>
           </ProjectsFormRow>

@@ -10,7 +10,7 @@ import { NewIssueForm } from './issue-form'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function NewIssueData({ parentRef }: { parentRef?: string }) {
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const [
     types,
     states,

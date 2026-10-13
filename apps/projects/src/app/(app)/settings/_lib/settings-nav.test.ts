@@ -71,7 +71,7 @@ describe('settings navigation registry', () => {
       '/settings/workflow-states',
       '/settings/workflows',
       '/settings/custom-fields',
-      '/settings/phase-fields',
+      '/settings/milestone-fields',
       '/settings/project-fields',
       '/settings/layouts',
       '/settings/custom-modules',

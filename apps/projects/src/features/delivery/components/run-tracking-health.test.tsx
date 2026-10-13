@@ -49,4 +49,14 @@ describe('RunTrackingHealthPanel', () => {
       screen.getByText('Projects tracking health could not be loaded.')
     ).toBeInTheDocument()
   })
+
+  it('uses modern Step terminology', () => {
+    const health: TrackingHealthResult = {
+      ...attention,
+      requirements: [{ kind: 'steps', state: 'pending' }],
+    }
+    render(<RunTrackingHealthPanel trackingHealth={health} />)
+    expect(screen.getByText('Steps')).toBeInTheDocument()
+    expect(screen.queryByText('Implementation Steps')).not.toBeInTheDocument()
+  })
 })

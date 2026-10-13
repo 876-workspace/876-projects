@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   requirePermission: vi.fn(),
+  requireAccess: vi.fn(),
   createWorkItemType: vi.fn(),
   updateWorkItemType: vi.fn(),
   deleteWorkItemType: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiPermission: mocks.requirePermission,
+  requireApiAccess: mocks.requireAccess,
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
@@ -45,6 +47,11 @@ function request(url: string, method: string, body?: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'usr_1',
+  })
   mocks.requirePermission.mockResolvedValue({ response: null, orgId: 'org_1' })
   for (const mock of [
     mocks.createWorkItemType,
@@ -92,13 +99,24 @@ describe('work-structure host routes', () => {
       mocks.createCustomField,
     ],
   ])(
-    'creates a %s through settings.edit',
+    'creates a %s with its required permission',
     async (_name, route, url, body, service) => {
       const response = await route(request(url, 'POST', body))
 
       expect(response.status).toBe(201)
-      expect(mocks.requirePermission).toHaveBeenCalledWith('settings.edit')
-      expect(service).toHaveBeenCalledWith('org_1', body)
+      if (_name === 'milestone') {
+        expect(mocks.requireAccess).toHaveBeenCalledWith({
+          module: 'projects',
+          permission: 'projects.create',
+        })
+        expect(service).toHaveBeenCalledWith('org_1', {
+          ...body,
+          actorUserId: 'usr_1',
+        })
+      } else {
+        expect(mocks.requirePermission).toHaveBeenCalledWith('settings.edit')
+        expect(service).toHaveBeenCalledWith('org_1', body)
+      }
     }
   )
 

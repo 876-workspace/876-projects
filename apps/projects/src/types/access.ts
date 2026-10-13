@@ -1,6 +1,6 @@
 import type { AccessContext } from '@876/core/access'
 
-export type ProjectsAccessContextOutcome =
+export type ProjectsAccessContextResult =
   | { status: 'ok'; context: AccessContext }
   | { status: 'unavailable'; code: string }
 
@@ -16,7 +16,7 @@ export type CrmAccessViewer = {
   canManageAppAccess: boolean
 }
 
-export type CrmAccessOutcome =
+export type CrmAccessResult =
   | { status: 'ok'; viewer: CrmAccessViewer }
   | { status: 'unavailable'; code: string }
 

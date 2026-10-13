@@ -1,4 +1,4 @@
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import Link from 'next/link'
 import { ExecutionAttribution } from './execution-attribution'
 
@@ -34,7 +34,7 @@ export function DeliveryAuthor({
   userId,
   userLabels = {},
 }: {
-  execution: AgentExecution | null
+  execution: Execution | null
   executionId: string | null
   userId: string | null
   userLabels?: Readonly<Record<string, string>>

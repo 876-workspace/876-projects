@@ -13,7 +13,7 @@ export const metadata = { title: 'Notifications' }
 
 const SUBJECT_HREFS: Record<string, string> = {
   'work-item': '/issues',
-  phase: '/phases',
+  milestone: '/milestones',
   project: '/projects',
   event: '/calendar/events',
 }

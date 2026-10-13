@@ -19,7 +19,7 @@ const context = { params: Promise.resolve({ templateId: 'tpl_1' }) }
 const PREVIEW = {
   object: 'projects.template-preview',
   startDate: 1788220800,
-  phases: [],
+  milestones: [],
   workItems: [],
   missing: { workItemTypes: [], workflowStates: [], labels: [] },
 }

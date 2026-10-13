@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
 import type { ReactNode } from 'react'
+import { termLabel } from '@876/projects/vocabulary'
 
 /**
  * Projects-native issue overview: container progress, description, and the
@@ -19,6 +20,7 @@ export function IssueOverview({
   editHref?: string
   acceptanceCriteria?: ReactNode
 }) {
+  const milestoneWord = termLabel('milestone').toLowerCase()
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
   const completed = subIssues.filter(
     (subIssue) => subIssue.state?.category === 'completed'
@@ -27,12 +29,12 @@ export function IssueOverview({
     (subIssue) => subIssue.state?.category === 'in-progress'
   ).length
   const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
-  const phaseGroups = Array.from(
+  const milestoneGroups = Array.from(
     subIssues.reduce((groups, subIssue) => {
-      const phase = subIssue.milestone?.name ?? 'No phase'
-      const group = groups.get(phase) ?? []
+      const milestone = subIssue.milestone?.name ?? `No ${milestoneWord}`
+      const group = groups.get(milestone) ?? []
       group.push(subIssue)
-      groups.set(phase, group)
+      groups.set(milestone, group)
       return groups
     }, new Map<string, Issue[]>())
   )
@@ -72,19 +74,19 @@ export function IssueOverview({
             <li className="text-info">{active} active</li>
             {blocked ? <li className="text-warn">{blocked} blocked</li> : null}
           </ul>
-          {phaseGroups.length ? (
+          {milestoneGroups.length ? (
             <div className="mt-4 space-y-1">
               <h3 className="text-fg-muted text-[11px] font-medium">
-                Child work by phase
+                Child work by {milestoneWord}
               </h3>
-              {phaseGroups.map(([phase, items]) => (
+              {milestoneGroups.map(([milestone, items]) => (
                 <details
-                  key={phase}
+                  key={milestone}
                   className="group border-line min-w-0 border-t py-2"
                 >
                   <summary className="flex min-h-9 cursor-pointer items-center justify-between gap-3 text-[12.5px] [&::-webkit-details-marker]:hidden">
                     <span className="text-fg min-w-0 font-medium break-words">
-                      {phase}
+                      {milestone}
                     </span>
                     <span className="text-fg-muted shrink-0 text-[11.5px] tabular-nums">
                       {

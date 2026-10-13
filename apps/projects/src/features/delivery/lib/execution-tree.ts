@@ -1,4 +1,4 @@
-import type { AgentExecution, VerificationCheck } from '@876/projects/contracts'
+import type { Execution, Verification } from '@876/projects/contracts'
 import type {
   ExecutionTreeNode,
   ExecutionReportPreview,
@@ -6,9 +6,9 @@ import type {
 
 /** Stable order also defines retries; unrelated root executions are never retries. */
 export function buildExecutionTree(
-  executions: readonly AgentExecution[],
+  executions: readonly Execution[],
   reports: readonly ExecutionReportPreview[],
-  checks: readonly VerificationCheck[]
+  checks: readonly Verification[]
 ): ExecutionTreeNode[] {
   const ordered = [...executions].sort(
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)

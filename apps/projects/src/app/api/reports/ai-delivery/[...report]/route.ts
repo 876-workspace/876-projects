@@ -41,7 +41,7 @@ export async function GET(
   const reports = projects.reports.aiDelivery
   const operations = {
     overview: reports.overview,
-    outcomes: reports.outcomes,
+    results: reports.results,
     orchestration: reports.orchestration,
     retries: reports.retries,
     'usage/model': reports.usage.model,

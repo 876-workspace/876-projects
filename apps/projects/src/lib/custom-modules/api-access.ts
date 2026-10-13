@@ -12,7 +12,7 @@ export async function resolveCallerRoleKeys(
   userId: string,
   orgId: string
 ): Promise<string[]> {
-  const outcome = await resolveAccessContext(userId, orgId)
-  if (outcome.status !== 'ok') return []
-  return callerRoleKeys(outcome.context.permissions)
+  const resolution = await resolveAccessContext(userId, orgId)
+  if (resolution.status !== 'ok') return []
+  return callerRoleKeys(resolution.context.permissions)
 }

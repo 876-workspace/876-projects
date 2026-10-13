@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   usageRoute: vi.fn(),
   orchestration: vi.fn(),
   retries: vi.fn(),
-  outcomes: vi.fn(),
+  results: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/lib/clients/projects', () => ({
         },
         orchestration: mocks.orchestration,
         retries: mocks.retries,
-        outcomes: mocks.outcomes,
+        results: mocks.results,
       },
     },
   },
@@ -36,7 +36,7 @@ const {
   AiDeliveryUsageData,
   AiDeliveryOrchestrationData,
   AiDeliveryRetriesData,
-  AiDeliveryOutcomesData,
+  AiDeliveryResultsData,
 } = await import('./ai-delivery-data')
 async function renderAnalytics() {
   const props = { orgId: 'org_1', period: PERIOD }
@@ -44,7 +44,7 @@ async function renderAnalytics() {
     AiDeliveryOverviewData(props),
     AiDeliveryOrchestrationData(props),
     AiDeliveryRetriesData(props),
-    AiDeliveryOutcomesData(props),
+    AiDeliveryResultsData(props),
     ...(['model', 'provider', 'harness', 'route'] as const).map((dimension) =>
       AiDeliveryUsageData({ ...props, dimension })
     ),
@@ -115,10 +115,10 @@ function ok() {
     },
     error: null,
   })
-  mocks.outcomes.mockResolvedValue({
+  mocks.results.mockResolvedValue({
     data: {
       executions: [{ role: 'implementer', status: 'completed', count: 2 }],
-      reports: [{ role: 'implementer', outcome: 'completed', count: 1 }],
+      reports: [{ role: 'implementer', result: 'completed', count: 1 }],
     },
     error: null,
   })
@@ -141,7 +141,7 @@ describe('AiDeliveryData', () => {
       mocks.usageRoute,
       mocks.orchestration,
       mocks.retries,
-      mocks.outcomes,
+      mocks.results,
     ])
       expect(call).toHaveBeenCalledWith('org_1', { from: 100, to: 200 })
   })
@@ -169,9 +169,7 @@ describe('AiDeliveryData', () => {
       screen.getByRole('heading', { name: 'Orchestration' })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Retries' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Outcomes' })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Results' })).toBeInTheDocument()
   })
 
   it('keeps other sections mounted when one aggregate fails', async () => {
@@ -191,7 +189,7 @@ describe('AiDeliveryData', () => {
 
   it('renders empty states as text rather than empty tables', async () => {
     mocks.retries.mockResolvedValue({ data: { rows: [] }, error: null })
-    mocks.outcomes.mockResolvedValue({
+    mocks.results.mockResolvedValue({
       data: { executions: [], reports: [] },
       error: null,
     })
@@ -199,7 +197,7 @@ describe('AiDeliveryData', () => {
     await renderAnalytics()
 
     expect(screen.getByText('No retries')).toBeInTheDocument()
-    expect(screen.getByText('No outcomes')).toBeInTheDocument()
+    expect(screen.getByText('No results')).toBeInTheDocument()
   })
 })
 

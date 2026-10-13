@@ -55,31 +55,31 @@ export function ProjectsTemplatePreviewTable({
         {`Starts ${formatDay(preview.startDate)}`}
       </p>
 
-      <section aria-labelledby="template-preview-phases">
+      <section aria-labelledby="template-preview-milestones">
         <h3
-          id="template-preview-phases"
+          id="template-preview-milestones"
           className="text-fg mb-2 text-[13px] font-medium"
         >
-          Phases
+          Milestones
         </h3>
         <ProjectsTable
-          caption="Preview phases"
+          caption="Preview milestones"
           columns={[
-            { key: 'phase', header: 'Phase' },
+            { key: 'milestone', header: 'Milestone' },
             { key: 'start', header: 'Start' },
             { key: 'end', header: 'End' },
           ]}
         >
-          {preview.phases.length === 0 ? (
-            <ProjectsTableEmpty colSpan={3} title="No phases" />
+          {preview.milestones.length === 0 ? (
+            <ProjectsTableEmpty colSpan={3} title="No milestones" />
           ) : (
-            preview.phases.map((phase) => (
-              <tr key={phase.ref}>
+            preview.milestones.map((milestone) => (
+              <tr key={milestone.ref}>
                 <td className="text-fg text-[12.5px] font-medium">
-                  {phase.name}
+                  {milestone.name}
                 </td>
-                <DateCell value={phase.start} />
-                <DateCell value={phase.end} />
+                <DateCell value={milestone.start} />
+                <DateCell value={milestone.end} />
               </tr>
             ))
           )}

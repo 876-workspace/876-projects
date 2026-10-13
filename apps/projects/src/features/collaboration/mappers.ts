@@ -18,7 +18,7 @@ import type {
 
 const KNOWN_ACTIVITY_SUBJECTS = [
   'project',
-  'phase',
+  'milestone',
   'work-item',
   'timesheet',
   'automation-run',
@@ -150,9 +150,9 @@ export function mapWikiRevision(
   }
 }
 
-/** Human-readable Plan kind. The `phase-plan` value is one kind. */
+/** Human-readable Plan kind. The `milestone-plan` value is one kind. */
 export function planKindLabel(kind: string): string {
-  if (kind === 'phase-plan') return 'Phase Plan'
+  if (kind === 'milestone-plan') return 'Milestone Plan'
   return kind
 }
 

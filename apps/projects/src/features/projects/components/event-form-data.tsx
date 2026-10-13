@@ -30,7 +30,7 @@ async function loadEventFormOptions(orgId: string): Promise<{
     error,
     options: {
       projects: projectItems,
-      phases: milestoneResults.flatMap((result) => result.data?.data ?? []),
+      milestones: milestoneResults.flatMap((result) => result.data?.data ?? []),
       workItems: (issueList.data?.data ?? []).map((issue) => ({
         id: issue.id,
         identifier: issue.identifier,

@@ -80,7 +80,7 @@ describe('Projects navigation access binding', () => {
     ).toEqual([
       '/',
       '/projects',
-      '/phases',
+      '/milestones',
       '/cycles',
       '/calendar',
       '/my-work',
@@ -129,14 +129,14 @@ describe('Projects navigation access binding', () => {
     ).not.toContain('/projects')
   })
 
-  it('removes Projects, Phases, and Cycles when projects is not entitled', () => {
+  it('removes Projects, Milestones, and Cycles when projects is not entitled', () => {
     const hrefs = resolveNavigation(
       navConfig,
       context(['projects.view', 'issues.view'], [], ['issues'])
     ).flatMap((group) => group.entries.map(({ href }) => href))
 
     expect(hrefs).not.toContain('/projects')
-    expect(hrefs).not.toContain('/phases')
+    expect(hrefs).not.toContain('/milestones')
     expect(hrefs).not.toContain('/cycles')
     expect(hrefs).not.toContain('/calendar')
     expect(hrefs).not.toContain('/my-work')
@@ -177,7 +177,7 @@ describe('Projects navigation access binding', () => {
     ).flatMap((group) => group.entries.map(({ href }) => href))
 
     expect(hrefs).toContain('/projects')
-    expect(hrefs).toContain('/phases')
+    expect(hrefs).toContain('/milestones')
     expect(hrefs).toContain('/cycles')
     expect(hrefs).not.toContain('/issues')
     expect(hrefs).not.toContain('/board')

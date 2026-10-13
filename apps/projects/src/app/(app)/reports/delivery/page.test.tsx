@@ -27,7 +27,7 @@ const props = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.access.mockResolvedValue({})
-  mocks.context.mockResolvedValue({ orgId: 'org' })
+  mocks.context.mockResolvedValue({ orgId: 'org', userId: 'user' })
 })
 
 describe('Delivery Report route', () => {

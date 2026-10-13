@@ -7,7 +7,7 @@ vi.mock('@/lib/clients/projects', () => ({
     reports: {
       aiDelivery: {
         overview: mocks.csv,
-        outcomes: mocks.csv,
+        results: mocks.csv,
         orchestration: mocks.csv,
         retries: mocks.csv,
         usage: {
@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 it.each([
   'overview',
-  'outcomes',
+  'results',
   'orchestration',
   'retries',
   'usage/model',

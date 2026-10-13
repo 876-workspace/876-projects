@@ -19,7 +19,7 @@ export default async function DeliveryReportPage({
   searchParams: Promise<{ reportCursor?: string }>
 }) {
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
@@ -41,6 +41,7 @@ export default async function DeliveryReportPage({
       >
         <ReportDetailData
           orgId={orgId}
+
           params={params}
           searchParams={searchParams}
         />

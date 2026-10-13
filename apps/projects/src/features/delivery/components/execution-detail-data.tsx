@@ -22,10 +22,12 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 export async function ExecutionDetailData({
   orgId,
+
   params,
   searchParams,
 }: {
   orgId: string
+
   params: Promise<{ executionId: string }>
   searchParams: Promise<{ reportCursor?: string }>
 }) {
@@ -237,7 +239,7 @@ export async function ExecutionDetailData({
                   </Link>
                   <p className="text-fg-muted text-[12.5px]">
                     #{report.sequence} · {report.kind} · {report.status} ·{' '}
-                    {report.outcome ?? 'Outcome unknown'}
+                    {report.result ?? 'Result unknown'}
                   </p>
                   <p className="text-fg text-[12.5px]">{report.summary}</p>
                 </li>
@@ -308,7 +310,7 @@ export async function ExecutionDetailData({
                     data: {
                       ...development.data,
                       data: development.data.data.filter(
-                        (link) => link.agentExecutionId === execution.id
+                        (link) => link.executionId === execution.id
                       ),
                     },
                   },

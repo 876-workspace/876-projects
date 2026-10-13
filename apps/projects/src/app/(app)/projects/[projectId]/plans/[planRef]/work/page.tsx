@@ -6,6 +6,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { termLabel } from '@876/projects/vocabulary'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -24,18 +25,24 @@ async function WorkData({
   planRef: string
   memberLabels: ReturnType<typeof loadMemberLabels>
 }) {
-  const [plan, phases, types] = await Promise.all([
+  const [plan, milestones, types] = await Promise.all([
     projects.plans.retrieve(orgId, projectId, planRef),
     projects.milestones.list(orgId, projectId),
     projects.workItemTypes.list(orgId),
   ])
   if (plan.error)
     return (
-      <ProjectsNotice title="The plan could not be loaded" description={plan.error.message} />
+      <ProjectsNotice
+        title="The plan could not be loaded"
+        description={plan.error.message}
+      />
     )
-  if (phases.error)
+  if (milestones.error)
     return (
-      <ProjectsNotice title="Phases could not be loaded" description={phases.error.message} />
+      <ProjectsNotice
+        title={`${termLabel('milestone', { plural: true })} could not be loaded`}
+        description={milestones.error.message}
+      />
     )
   if (types.error)
     return (
@@ -47,17 +54,18 @@ async function WorkData({
   return (
     <PlanWorkForm
       projectId={projectId}
+
       initialPlan={plan.data}
-      phases={phases.data.data.map((phase) => ({
-        id: phase.id,
-        label: phase.name,
+      milestones={milestones.data.data.map((milestone) => ({
+        id: milestone.id,
+        label: milestone.name,
       }))}
       workItemTypes={(types.data?.data ?? [])
         .filter((type) => type.archivedAt === null)
         .map((type) => ({ key: type.key, label: type.name }))}
-      phaseOwnerField={
+      milestoneOwnerField={
         <Suspense fallback={<ProjectsSkeleton className="h-10" />}>
-          <PlanPhaseOwnerField members={memberLabels} />
+          <PlanMilestoneOwnerField members={memberLabels} />
         </Suspense>
       }
     />
@@ -69,7 +77,7 @@ export default async function PlanWorkPage({
   params: Promise<{ projectId: string; planRef: string }>
 }) {
   await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId, planRef } = await params
   const memberLabels = loadMemberLabels(orgId)
   return (
@@ -97,7 +105,7 @@ export default async function PlanWorkPage({
   )
 }
 
-async function PlanPhaseOwnerField({
+async function PlanMilestoneOwnerField({
   members,
 }: {
   members: ReturnType<typeof loadMemberLabels>
@@ -106,13 +114,13 @@ async function PlanPhaseOwnerField({
   return (
     <div className="flex flex-col gap-1">
       <label
-        htmlFor="phase-owner"
+        htmlFor="milestone-owner"
         className="text-fg text-[12.5px] font-medium"
       >
         Owner (optional)
       </label>
       <ProjectsNativeSelect
-        id="phase-owner"
+        id="milestone-owner"
         name="ownerUserId"
         className="w-full"
       >
@@ -125,7 +133,7 @@ async function PlanPhaseOwnerField({
       </ProjectsNativeSelect>
       {result.error ? (
         <ProjectsNotice
-          title="Phase owner options could not be loaded"
+          title={`${termLabel('milestone')} owner options could not be loaded`}
           description={result.error.message}
         />
       ) : null}

@@ -6,7 +6,7 @@ import {
   AiDeliveryUsageData,
   AiDeliveryOrchestrationData,
   AiDeliveryRetriesData,
-  AiDeliveryOutcomesData,
+  AiDeliveryResultsData,
 } from '@/features/reports/components/ai-delivery-data'
 import { AiDeliveryFilters } from '@/features/reports/components/ai-delivery-filters'
 import { aiDeliveryProjectSchema } from '@/types/reporting'
@@ -39,7 +39,7 @@ function SectionSkeleton({ title }: { title: string }) {
 
 export default async function AiDeliveryPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const query = await searchParams
   const project = aiDeliveryProjectSchema
     .optional()
@@ -63,7 +63,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
     <div className="projects-page">
       <ProjectsPageHeader
         title="AI Delivery"
-        description="Execution, orchestration, and outcome analytics for the selected period."
+        description={`Execution, orchestration, and ${'Result'.toLowerCase()} analytics for the selected period.`}
       />
 
       <div className="flex flex-col gap-5">
@@ -87,7 +87,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
 
         <p className="text-fg-muted text-[12.5px]">
           Executions and runs are counted by creation time; reports by
-          submission time. Outcomes show their current state. Retry counts
+          submission time. {'Result'}s show their current state. Retry counts
           describe repeated attempts, not quality.
         </p>
         {(
@@ -95,13 +95,15 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
             [AiDeliveryOverviewData, 'Overview'],
             [AiDeliveryOrchestrationData, 'Orchestration'],
             [AiDeliveryRetriesData, 'Retries'],
-            [AiDeliveryOutcomesData, 'Outcomes'],
           ] as const
         ).map(([Data, title]) => (
           <Suspense key={title} fallback={<SectionSkeleton title={title} />}>
             <Data orgId={orgId} period={period} />
           </Suspense>
         ))}
+        <Suspense fallback={<SectionSkeleton title={`${'Result'}s`} />}>
+          <AiDeliveryResultsData orgId={orgId} period={period} />
+        </Suspense>
         {(['model', 'provider', 'harness', 'route'] as const).map(
           (dimension) => (
             <Suspense

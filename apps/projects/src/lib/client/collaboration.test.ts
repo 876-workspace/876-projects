@@ -39,10 +39,10 @@ describe('followsClient', () => {
     expect(JSON.parse(init?.body as string)).toEqual({ following: true })
   })
 
-  it('routes phase follows through the phases follow route', async () => {
-    await followsClient.setFollowed('phase', 'ms_1', true)
+  it('routes milestone follows through the milestones follow route', async () => {
+    await followsClient.setFollowed('milestone', 'ms_1', true)
 
-    expect(lastCall().url).toBe('/api/phases/ms_1/follow')
+    expect(lastCall().url).toBe('/api/milestones/ms_1/follow')
   })
 
   it('routes work-item unfollows through the issues follow route', async () => {

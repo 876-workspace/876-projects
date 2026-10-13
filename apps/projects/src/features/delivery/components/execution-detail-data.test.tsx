@@ -1,17 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import {
-  agentExecutionSchema,
-  type AgentExecution,
-} from '@876/projects/contracts'
+import { executionSchema, type Execution } from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({ load: vi.fn() }))
 vi.mock('../lib/load-execution-detail', () => ({
   loadExecutionDetail: mocks.load,
 }))
 const { ExecutionDetailData } = await import('./execution-detail-data')
-function execution(id: string, overrides: Partial<AgentExecution> = {}) {
-  return agentExecutionSchema.parse({
-    object: 'projects.agent-execution',
+function execution(id: string, overrides: Partial<Execution> = {}) {
+  return executionSchema.parse({
+    object: 'projects.execution',
     id,
     tenantId: 'tenant',
     runId: 'run',
@@ -37,7 +34,7 @@ function execution(id: string, overrides: Partial<AgentExecution> = {}) {
     terminationReason: null,
     reportMarkdown: null,
     reportSummary: null,
-    reportOutcome: null,
+    reportResult: null,
     accepted: false,
     acceptedAt: null,
     acceptedByUserId: null,

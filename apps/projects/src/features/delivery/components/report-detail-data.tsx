@@ -10,10 +10,12 @@ const linkClass =
 
 export async function ReportDetailData({
   orgId,
+
   params,
   searchParams,
 }: {
   orgId: string
+
   params: Promise<{ reportId: string }>
   searchParams: Promise<{ reportCursor?: string }>
 }) {
@@ -81,7 +83,7 @@ export async function ReportDetailData({
           </StatusDot>
         </div>
         <p className="text-fg-muted text-[12.5px] capitalize">
-          {report.kind} · {report.outcome ?? 'Outcome unknown'}
+          {report.kind} · {report.result ?? 'Result unknown'}
         </p>
         {execution ? <ExecutionAttribution execution={execution} /> : null}
         <p className="text-fg-muted text-[12.5px]">
@@ -190,7 +192,7 @@ export async function ReportDetailData({
                   >
                     #{version.sequence} {version.title}
                   </Link>{' '}
-                  · {version.status} · {version.outcome ?? 'Outcome unknown'}
+                  · {version.status} · {version.result ?? 'Result unknown'}
                   {version.id === latestVisible?.id
                     ? query.reportCursor
                       ? ' · Latest on this page'

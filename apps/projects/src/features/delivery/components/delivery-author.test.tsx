@@ -2,10 +2,10 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import { DeliveryAuthor } from './delivery-author'
 
-function execution(): AgentExecution {
+function execution(): Execution {
   return {
     modelKey: null,
     rawModelIdentifier: 'Test Model',
@@ -13,7 +13,7 @@ function execution(): AgentExecution {
     harnessKey: null,
     routeKey: null,
     role: 'implementer',
-  } as AgentExecution
+  } as Execution
 }
 
 describe('DeliveryAuthor', () => {

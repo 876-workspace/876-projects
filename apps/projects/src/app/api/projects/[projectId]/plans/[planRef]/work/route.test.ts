@@ -62,9 +62,13 @@ describe('Plan work boundary', () => {
     )
   })
 
-  it('gates phase creation on project creation permission', async () => {
+  it('gates milestone creation on project creation permission', async () => {
     const response = await POST(
-      request({ action: 'create-phase', key: 'rich-planning-v1', name: 'Win' }),
+      request({
+        action: 'create-milestone',
+        key: 'rich-planning-v1',
+        name: 'Win',
+      }),
       context
     )
     expect(response.status).toBe(201)
@@ -77,7 +81,7 @@ describe('Plan work boundary', () => {
       'prj_1',
       'wpg_1',
       {
-        action: 'create-phase',
+        action: 'create-milestone',
         key: 'rich-planning-v1',
         name: 'Win',
       },
@@ -87,7 +91,7 @@ describe('Plan work boundary', () => {
 
   it('gates the canonical revision action on delivery permission', async () => {
     const response = await POST(
-      request({ action: 'implementation-plan', issueId: 'iss_1' }),
+      request({ action: 'plan', issueId: 'iss_1' }),
       context
     )
     expect(response.status).toBe(201)
@@ -99,7 +103,7 @@ describe('Plan work boundary', () => {
       'org_1',
       'prj_1',
       'wpg_1',
-      { action: 'implementation-plan', issueId: 'iss_1' },
+      { action: 'plan', issueId: 'iss_1' },
       'usr_1'
     )
   })
@@ -111,12 +115,12 @@ describe('Plan work boundary', () => {
       authorUserId: 'usr_other',
     },
     {
-      action: 'implementation-plan',
+      action: 'plan',
       issueId: 'iss_1',
       authorExecutionId: 'agex_other',
     },
     {
-      action: 'create-phase',
+      action: 'create-milestone',
       key: 'rich-planning-v1',
       name: 'Win',
       organizationId: 'org_other',

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { implementationRunSchema } from '@876/projects/contracts'
+import { runSchema } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn(),
@@ -33,7 +33,7 @@ vi.mock('@/lib/clients/projects', () => ({
       briefs: { list: mocks.briefs },
       decisions: { list: mocks.decisions },
       executions: { list: mocks.executions },
-      verificationChecks: { list: mocks.checks },
+      verifications: { list: mocks.checks },
       reports: { listByRun: mocks.reports },
       acceptanceCriteria: { list: mocks.criteria },
     },
@@ -45,8 +45,8 @@ vi.mock('@/lib/clients/projects', () => ({
 const { loadDeliveryRun } = await import('./load-run-detail')
 const { RunDetailData } = await import('../components/run-detail-data')
 const { RunDetailSections } = await import('../components/run-detail-panels')
-const run = implementationRunSchema.parse({
-  object: 'projects.implementation-run',
+const run = runSchema.parse({
+  object: 'projects.run',
   id: 'run',
   tenantId: 'tenant',
   issueId: 'issue',
@@ -165,7 +165,7 @@ describe('standalone run detail', () => {
             title: 'Report title',
             kind: 'implementation',
             status: 'final',
-            outcome: 'completed',
+            result: 'completed',
             sequence: 1,
             summary: 'Summary',
           },
@@ -221,8 +221,8 @@ describe('standalone run detail', () => {
         data: [
           {
             id: 'safe',
-            implementationRunId: 'run',
-            agentExecutionId: null,
+            runId: 'run',
+            executionId: null,
             kind: 'branch',
             label: 'Branch',
             url: 'https://github.com/876-workspace/876/tree/feature/inventory',
@@ -230,8 +230,8 @@ describe('standalone run detail', () => {
           },
           {
             id: 'unsafe',
-            implementationRunId: 'run',
-            agentExecutionId: null,
+            runId: 'run',
+            executionId: null,
             kind: 'commit',
             label: 'Unsafe commit',
             url: 'javascript:alert(1)',
@@ -239,8 +239,8 @@ describe('standalone run detail', () => {
           },
           {
             id: 'other',
-            implementationRunId: 'other-run',
-            agentExecutionId: null,
+            runId: 'other-run',
+            executionId: null,
             kind: 'branch',
             label: 'Unrelated',
             url: 'https://example.com',
@@ -332,13 +332,13 @@ describe('standalone run detail', () => {
         ...empty.data,
         data: [
           {
-            object: 'projects.implementation-task',
+            object: 'projects.run-task',
             id: 'itask_1',
             tenantId: 'tenant',
             projectId: 'project',
             issueId: 'issue',
             planPageId: null,
-            phaseKey: 'implementation',
+            milestoneKey: 'implementation',
             parentTaskId: null,
             key: 'api-contracts',
             title: 'Update API contracts',
@@ -357,7 +357,7 @@ describe('standalone run detail', () => {
             completedAt: null,
             canceledAt: null,
             runAttempt: {
-              object: 'projects.implementation-task-attempt',
+              object: 'projects.run-task-attempt',
               id: 'itaskatt_1',
               tenantId: 'tenant',
               taskId: 'itask_1',

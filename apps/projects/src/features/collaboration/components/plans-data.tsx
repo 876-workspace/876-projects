@@ -24,7 +24,7 @@ const linkClass =
 function targetHref(link: DocumentLink) {
   const id = encodeURIComponent(link.targetId)
   if (link.targetType === 'issue') return `/issues/${id}`
-  if (link.targetType === 'phase') return `/phases/${id}`
+  if (link.targetType === 'milestone') return `/milestones/${id}`
   if (link.targetType === 'project') return `/projects/${id}`
   if (link.targetType === 'run') return `/delivery/runs/${id}`
   if (link.targetType === 'capture') return '/inbox?status=promoted'
@@ -34,7 +34,7 @@ function targetHref(link: DocumentLink) {
 /**
  * Centralized Plans list query serialization.
  *
- * Every supported list filter (status, kind, phase) survives pagination;
+ * Every supported list filter (status, kind, milestone) survives pagination;
  * only the cursor changes. Callers reset the cursor by omitting
  * `starting_after` when a filter changes.
  */
@@ -42,7 +42,7 @@ export function serializePlansQuery(query: Partial<PlansQuery>): string {
   const params = new URLSearchParams()
   if (query.status) params.set('status', query.status)
   if (query.kind) params.set('kind', query.kind)
-  if (query.phaseId) params.set('phaseId', query.phaseId)
+  if (query.milestoneId) params.set('milestoneId', query.milestoneId)
   if (query.limit !== undefined) params.set('limit', String(query.limit))
   if (query.starting_after) params.set('starting_after', query.starting_after)
   return params.toString()
@@ -59,9 +59,9 @@ export function plansListHref(
   return serialized ? `${base}?${serialized}` : base
 }
 
-/** Related work groups mirror the Plan work hierarchy: phases own issues. */
+/** Related work groups mirror the Plan work hierarchy: milestones own issues. */
 const RELATED_GROUPS = [
-  { key: 'phase', heading: 'Phases' },
+  { key: 'milestone', heading: 'Milestones' },
   { key: 'issue', heading: 'Issues' },
   { key: 'run', heading: 'Runs' },
   { key: 'project', heading: 'Projects' },

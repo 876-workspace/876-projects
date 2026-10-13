@@ -26,7 +26,7 @@ const WORK_ITEM_SYSTEM_FIELD_KEYS = [
   'startDate',
   'estimate',
   'labels',
-  'phase',
+  'milestone',
   'taskList',
 ]
 

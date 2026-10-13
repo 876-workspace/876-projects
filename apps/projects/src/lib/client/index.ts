@@ -17,7 +17,7 @@ import {
 } from './custom-modules'
 import { layoutsClient } from './layouts'
 import { notificationsClient } from './notifications'
-import { phaseCustomFieldsClient } from './phase-custom-fields'
+import { milestoneCustomFieldsClient } from './milestone-custom-fields'
 import { projectCustomFieldsClient } from './project-custom-fields'
 import {
   commentsClient,
@@ -25,7 +25,6 @@ import {
   issuesClient,
   labelsClient,
   milestonesClient,
-  phasesClient,
   projectsClient,
   workItemTypesClient,
   workflowStatesClient,
@@ -56,11 +55,11 @@ export const client = {
   projects: projectsClient,
   software: softwareClient,
   issues: issuesClient,
-  phases: phasesClient,
+  milestones: milestonesClient,
   cycles: cyclesClient,
   delivery: deliveryClient,
   taskLists: taskListsClient,
-  phaseCustomFields: phaseCustomFieldsClient,
+  milestoneCustomFields: milestoneCustomFieldsClient,
   projectCustomFields: projectCustomFieldsClient,
   layouts: layoutsClient,
   workflows: workflowsClient,
@@ -76,7 +75,6 @@ export const client = {
   comments: commentsClient,
   workItemTypes: workItemTypesClient,
   workflowStates: workflowStatesClient,
-  milestones: milestonesClient,
   customFields: customFieldsClient,
   baselines: baselinesClient,
   events: eventsClient,
@@ -110,7 +108,7 @@ export {
 } from './collaboration'
 export { taskListsClient } from './task-lists'
 export { templatesClient } from './templates'
-export { phaseCustomFieldsClient } from './phase-custom-fields'
+export { milestoneCustomFieldsClient } from './milestone-custom-fields'
 export { projectCustomFieldsClient } from './project-custom-fields'
 export { automationRulesClient } from './automation'
 export {
@@ -133,11 +131,10 @@ export {
 export {
   projectsClient,
   issuesClient,
-  phasesClient,
+  milestonesClient,
   labelsClient,
   commentsClient,
   workItemTypesClient,
   workflowStatesClient,
-  milestonesClient,
   customFieldsClient,
 } from './projects'

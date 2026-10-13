@@ -104,7 +104,7 @@ export function projectLayoutDescriptors(
   ]
 }
 
-export function phaseLayoutDescriptors(
+export function milestoneLayoutDescriptors(
   fields: readonly MilestoneCustomField[],
   members: readonly { userId: string; label: string }[]
 ): ProjectsLayoutFieldDescriptor[] {
@@ -188,8 +188,8 @@ export function issueLayoutDescriptors(args: {
       },
     },
     selectDescriptor(
-      'phase',
-      'Phase',
+      'milestone',
+      'Milestone',
       args.milestones.map((milestone) => ({
         value: milestone.id,
         label: milestone.name,
@@ -361,7 +361,7 @@ export function issueToLayoutValues(issue?: {
         ? null
         : String(issue.estimate),
     labels: (issue.labels ?? []).map((label) => label.id),
-    phase: issue.milestone?.id ?? null,
+    milestone: issue.milestone?.id ?? null,
     taskList: issue.taskListId ?? null,
   }
   for (const field of issue.customFields ?? []) {
@@ -374,7 +374,7 @@ export function issueToLayoutValues(issue?: {
   return values
 }
 
-export function phaseToLayoutValues(phase?: {
+export function milestoneToLayoutValues(milestone?: {
   name?: string
   description?: string | null
   status?: string
@@ -387,16 +387,16 @@ export function phaseToLayoutValues(phase?: {
     value: string | number | boolean | string[] | null
   }[]
 }): LayoutValues {
-  if (!phase) return {}
+  if (!milestone) return {}
   const values: LayoutValues = {
-    title: phase.name ?? null,
-    description: phase.description ?? null,
-    state: phase.status ?? null,
-    assignee: phase.ownerUserId ?? null,
-    startDate: layoutDateInput(phase.startDate) || null,
-    dueDate: layoutDateInput(phase.targetDate) || null,
+    title: milestone.name ?? null,
+    description: milestone.description ?? null,
+    state: milestone.status ?? null,
+    assignee: milestone.ownerUserId ?? null,
+    startDate: layoutDateInput(milestone.startDate) || null,
+    dueDate: layoutDateInput(milestone.targetDate) || null,
   }
-  for (const field of phase.customFields ?? []) {
+  for (const field of milestone.customFields ?? []) {
     values[`cf:${field.fieldKey}`] = customFieldToLayoutValue(
       field.fieldType ?? 'text',
       field.value

@@ -3,7 +3,7 @@
 import type { ReferenceResolver } from '@876/projects-ui/richdoc/references'
 
 import { deliveryClient } from './delivery'
-import { issuesClient, phasesClient } from './projects'
+import { issuesClient, milestonesClient } from './projects'
 
 /**
  * Live reference resolver over the typed retrieve BFFs. Returns null when
@@ -21,12 +21,12 @@ export function createReferenceResolver(): ReferenceResolver {
         status: result.data.status,
       }
     }
-    if (targetType === 'phase') {
-      const result = await phasesClient.retrieve(targetId)
+    if (targetType === 'milestone') {
+      const result = await milestonesClient.retrieve(targetId)
       if (result.error || !result.data) return null
       return {
         title: `${result.data.key} · ${result.data.name}`,
-        url: `/phases/${encodeURIComponent(result.data.id)}`,
+        url: `/milestones/${encodeURIComponent(result.data.id)}`,
         status: result.data.status,
       }
     }

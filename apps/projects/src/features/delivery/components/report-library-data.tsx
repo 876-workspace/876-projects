@@ -18,9 +18,11 @@ const linkClass =
 
 export async function ReportLibraryData({
   orgId,
+
   searchParams,
 }: {
   orgId: string
+
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const raw = await searchParams
@@ -52,7 +54,7 @@ export async function ReportLibraryData({
           { key: 'report', header: 'Report' },
           { key: 'kind', header: 'Kind' },
           { key: 'status', header: 'Status' },
-          { key: 'outcome', header: 'Outcome' },
+          { key: 'result', header: 'Result' },
           { key: 'agent', header: 'Agent' },
           { key: 'submitted', header: 'Submitted' },
         ]}
@@ -109,7 +111,7 @@ export async function ReportLibraryData({
                 {report.status}
               </StatusChip>
             </td>
-            <td>{report.outcome ?? '—'}</td>
+            <td>{report.result ?? '—'}</td>
             <td className="text-small">
               {resolveExecutionAttribution(report).model.name} ·{' '}
               {resolveExecutionAttribution(report).harness.name} · {report.role}

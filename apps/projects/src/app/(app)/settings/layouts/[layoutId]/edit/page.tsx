@@ -21,7 +21,7 @@ export default async function EditLayoutPage({ params }: Props) {
   const { layoutId } = await params
   const decodedId = decodeURIComponent(layoutId)
 
-  const [layout, projectFields, phaseFields, workItemFields, types] =
+  const [layout, projectFields, milestoneFields, workItemFields, types] =
     await Promise.all([
       projects.layouts.retrieve(orgId, decodedId),
       projects.projectCustomFields.list(orgId),
@@ -50,7 +50,7 @@ export default async function EditLayoutPage({ params }: Props) {
 
   const loadError =
     projectFields.error ??
-    phaseFields.error ??
+    milestoneFields.error ??
     workItemFields.error ??
     types.error
 
@@ -74,7 +74,7 @@ export default async function EditLayoutPage({ params }: Props) {
         workItemTypes={types.data?.data ?? []}
         availableByEntity={availableLayoutFields({
           projectFields: projectFields.data?.data ?? [],
-          phaseFields: phaseFields.data?.data ?? [],
+          milestoneFields: milestoneFields.data?.data ?? [],
           workItemFields: workItemFields.data?.data ?? [],
         })}
       />

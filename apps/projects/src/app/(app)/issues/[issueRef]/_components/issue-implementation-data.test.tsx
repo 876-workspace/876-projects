@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
-import type { ImplementationRun } from '@876/projects/contracts'
+import type { Run } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ listRuns: vi.fn(), compactContext: vi.fn() }))
@@ -29,11 +29,9 @@ function list<T>(data: T[]) {
   }
 }
 
-function makeRun(
-  overrides: Partial<ImplementationRun> = {}
-): ImplementationRun {
+function makeRun(overrides: Partial<Run> = {}): Run {
   return {
-    object: 'projects.implementation-run',
+    object: 'projects.run',
     id: 'imprun_1',
     tenantId: 'prjten_1',
     issueId: 'iss_1',
@@ -54,7 +52,7 @@ function makeRun(
     harnessSessionId: null,
     executionPattern: null,
     baseRevision: null,
-    outcome: null,
+    result: null,
     completionSummary: 'The run has a concise completion summary.',
     trackingPolicySnapshot: null,
     createdAt: 1790000000,
@@ -97,7 +95,7 @@ describe('IssueImplementationData', () => {
     mocks.listRuns.mockResolvedValue(list([]))
 
     await renderRuns()
-    expect(screen.getByText(/No implementation runs yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No Runs yet/)).toBeInTheDocument()
   })
 
   it('lists runs newest first and links each run to its existing detail page', async () => {

@@ -81,8 +81,8 @@ export function LiveScopeCard({
       { passed: 0, failed: 0, pending: 0 }
     )
   const links = [
-    ...(scope.scope.kind === 'phase'
-      ? [{ label: 'Open Phase', href: `/phases/${scope.scope.id}` }]
+    ...(scope.scope.kind === 'milestone'
+      ? [{ label: 'Open Milestone', href: `/milestones/${scope.scope.id}` }]
       : []),
     ...(work[0]
       ? [
@@ -112,9 +112,9 @@ export function LiveScopeCard({
           </span>
         ) : null}
       </div>
-      {scope.phaseBreadcrumb ? (
+      {scope.milestoneBreadcrumb ? (
         <p className="text-fg-muted mt-3 text-xs">
-          {scope.phaseBreadcrumb.title}
+          {scope.milestoneBreadcrumb.title}
         </p>
       ) : null}
       <h3 className="text-fg mt-3 line-clamp-2 text-lg leading-6 font-semibold">

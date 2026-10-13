@@ -47,10 +47,10 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         href: '/settings/custom-fields',
       },
       {
-        label: 'Phase fields',
+        label: 'Milestone fields',
         icon: 'priorities',
         availability: 'available',
-        href: '/settings/phase-fields',
+        href: '/settings/milestone-fields',
       },
       {
         label: 'Project fields',

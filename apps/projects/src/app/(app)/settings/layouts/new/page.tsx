@@ -39,18 +39,17 @@ const BLANK_LAYOUT: Layout = {
 export default async function NewLayoutPage() {
   await requireAppPermission('settings.edit')
   const { orgId } = await requireProjectsContext()
-  const [projectFields, phaseFields, workItemFields, types] = await Promise.all(
-    [
+  const [projectFields, milestoneFields, workItemFields, types] =
+    await Promise.all([
       projects.projectCustomFields.list(orgId),
       projects.milestones.customFields.list(orgId),
       projects.customFields.list(orgId),
       projects.workItemTypes.list(orgId),
-    ]
-  )
+    ])
 
   const loadError =
     projectFields.error ??
-    phaseFields.error ??
+    milestoneFields.error ??
     workItemFields.error ??
     types.error
 
@@ -74,7 +73,7 @@ export default async function NewLayoutPage() {
         workItemTypes={types.data?.data ?? []}
         availableByEntity={availableLayoutFields({
           projectFields: projectFields.data?.data ?? [],
-          phaseFields: phaseFields.data?.data ?? [],
+          milestoneFields: milestoneFields.data?.data ?? [],
           workItemFields: workItemFields.data?.data ?? [],
         })}
       />

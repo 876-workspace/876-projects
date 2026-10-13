@@ -62,10 +62,12 @@ export async function PortalOverviewData({
           </ul>
         )}
       </section>
-      <section aria-label="Phases" className="flex flex-col gap-2">
-        <h2 className="text-fg text-[13px] font-medium">Phases</h2>
+      <section aria-label="Milestones" className="flex flex-col gap-2">
+        <h2 className="text-fg text-[13px] font-medium">Milestones</h2>
         {(milestones.data?.data ?? []).length === 0 ? (
-          <p className="text-fg-muted text-[12.5px]">No shared phases yet.</p>
+          <p className="text-fg-muted text-[12.5px]">
+            No shared milestones yet.
+          </p>
         ) : (
           <ul className="flex flex-col gap-2">
             {(milestones.data?.data ?? []).map((milestone) => (
@@ -74,7 +76,7 @@ export async function PortalOverviewData({
                 className="border-line rounded-[14px] border px-4 py-3"
               >
                 <Link
-                  href={`${portalBase(projectId)}/phases/${encodeURIComponent(milestone.id)}`}
+                  href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
                   className="text-fg text-[12.5px] font-medium hover:underline"
                 >
                   {milestone.name}
@@ -113,7 +115,7 @@ export async function PortalOverviewData({
   )
 }
 
-export async function PortalPhasesData({
+export async function PortalMilestonesData({
   access,
   projectId,
 }: {
@@ -126,24 +128,24 @@ export async function PortalPhasesData({
   })
   if (result.error || !result.data)
     return fail(
-      'Phases could not be loaded',
+      'Milestones could not be loaded',
       'The portal data was unavailable.'
     )
   if (result.data.data.length === 0)
     return (
       <p className="text-fg-muted py-12 text-center text-[12.5px]">
-        No shared phases yet
+        No shared milestones yet
       </p>
     )
   return (
-    <ul data-slot="portal-phases" className="flex flex-col gap-2">
+    <ul data-slot="portal-milestones" className="flex flex-col gap-2">
       {result.data.data.map((milestone) => (
         <li
           key={milestone.id}
           className="border-line rounded-[14px] border px-4 py-3"
         >
           <Link
-            href={`${portalBase(projectId)}/phases/${encodeURIComponent(milestone.id)}`}
+            href={`${portalBase(projectId)}/milestones/${encodeURIComponent(milestone.id)}`}
             className="text-fg text-[12.5px] font-medium hover:underline"
           >
             {milestone.name}
@@ -160,22 +162,25 @@ export async function PortalPhasesData({
   )
 }
 
-export async function PortalPhaseDetailData({
+export async function PortalMilestoneDetailData({
   access,
   projectId,
-  phaseId,
+  milestoneId,
 }: {
   access: PortalAccess
   projectId: string
-  phaseId: string
+  milestoneId: string
 }) {
   const portal = getPortalClient(access.userId)
   const [milestone, comments] = await Promise.all([
-    portal.retrieveMilestone(access.orgId, projectId, phaseId),
-    portal.listMilestoneComments(access.orgId, projectId, phaseId),
+    portal.retrieveMilestone(access.orgId, projectId, milestoneId),
+    portal.listMilestoneComments(access.orgId, projectId, milestoneId),
   ])
   if (milestone.error || !milestone.data)
-    return fail('Phase could not be loaded', 'The portal data was unavailable.')
+    return fail(
+      'Milestone could not be loaded',
+      'The portal data was unavailable.'
+    )
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -189,7 +194,7 @@ export async function PortalPhaseDetailData({
           {milestone.data.status}
         </p>
       </div>
-      <section aria-label="Phase comments" className="flex flex-col gap-2">
+      <section aria-label="Milestone comments" className="flex flex-col gap-2">
         <h2 className="text-fg text-[13px] font-medium">Comments</h2>
         {(comments.data ?? []).length === 0 ? (
           <p className="text-fg-muted text-[12.5px]">No comments yet.</p>
@@ -209,8 +214,8 @@ export async function PortalPhaseDetailData({
         )}
       </section>
       <PortalReplyForm
-        endpoint={`/api/portal/${encodeURIComponent(projectId)}/phases/${encodeURIComponent(milestone.data.id)}/comments`}
-        label="Comment on this phase"
+        endpoint={`/api/portal/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestone.data.id)}/comments`}
+        label="Comment on this milestone"
       />
     </div>
   )
@@ -470,7 +475,7 @@ export async function PortalTimeData({
   projectId: string
 }) {
   const portal = getPortalClient(access.userId)
-  const result = await portal.getTimeByPhase(access.orgId, projectId)
+  const result = await portal.getTimeByMilestone(access.orgId, projectId)
   if (result.error || !result.data)
     return fail('Time could not be loaded', 'The portal data was unavailable.')
   if (result.data.length === 0)

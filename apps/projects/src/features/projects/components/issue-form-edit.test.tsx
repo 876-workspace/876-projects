@@ -257,7 +257,7 @@ describe('EditIssueForm', () => {
     expect(screen.getByLabelText('Project')).toHaveValue(project.id)
     expect(screen.getByLabelText('Type')).toHaveValue(workItemType.key)
     expect(screen.getByLabelText('Status')).toHaveValue(workflowState.key)
-    expect(screen.getByLabelText('Phase')).toHaveValue(milestone.id)
+    expect(screen.getByLabelText('Milestone')).toHaveValue(milestone.id)
     expect(screen.getByLabelText('Priority')).toHaveValue('high')
     expect(screen.getByLabelText('Assignee')).toHaveValue('user_ana')
     expect(screen.getByLabelText('Parent')).toHaveValue(parentIssue.id)

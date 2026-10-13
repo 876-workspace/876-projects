@@ -77,9 +77,9 @@ export function CloneProjectForm({
       <div className="flex flex-col gap-1 text-[12.5px]">
         <p className="text-fg font-medium">Clone contents</p>
         <p className="text-fg-muted">
-          Phases, task lists, work items, dependencies, and budget defaults are
-          copied. Members, time entries, and comments are not copied. Leave the
-          start date empty to keep the original schedule.
+          Milestones, task lists, work items, dependencies, and budget defaults
+          are copied. Members, time entries, and comments are not copied. Leave
+          the start date empty to keep the original schedule.
         </p>
       </div>
 

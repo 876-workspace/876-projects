@@ -1,4 +1,4 @@
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import type { ExecutionAttributionDisplay } from '@/types/delivery-display'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 import { AiMark } from './ai-mark'
@@ -79,11 +79,7 @@ export function AgentAttribution({
   )
 }
 
-export function ExecutionAttribution({
-  execution,
-}: {
-  execution: AgentExecution
-}) {
+export function ExecutionAttribution({ execution }: { execution: Execution }) {
   return (
     <AgentAttribution attribution={resolveExecutionAttribution(execution)} />
   )

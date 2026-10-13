@@ -78,8 +78,8 @@ export function CycleHeader({
       </div>
       <dl className="grid gap-4 text-[12.5px] sm:grid-cols-2">
         <div>
-          <dt className="text-fg-muted text-[11.5px]">Goal</dt>
-          <dd className="text-fg">{cycle.goal ?? '—'}</dd>
+          <dt className="text-fg-muted text-[11.5px]">Focus</dt>
+          <dd className="text-fg">{cycle.focus ?? '—'}</dd>
         </div>
         <div>
           <dt className="text-fg-muted text-[11.5px]">Project</dt>

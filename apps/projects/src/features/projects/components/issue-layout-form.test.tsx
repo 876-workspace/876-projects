@@ -2,7 +2,11 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Layout } from '@876/projects/layout-rules'
-import type { CustomField, WorkItemType, WorkflowState } from '@876/projects/contracts'
+import type {
+  CustomField,
+  WorkItemType,
+  WorkflowState,
+} from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -152,9 +156,7 @@ describe('NewIssueForm with a resolved layout', () => {
       expect(mocks.createIssue).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Production regression',
-          customFields: [
-            { fieldId: 'field_environment', value: 'production' },
-          ],
+          customFields: [{ fieldId: 'field_environment', value: 'production' }],
         })
       )
     )

@@ -1,4 +1,4 @@
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import {
   findDeliveryModel,
   findDeliveryHarness,
@@ -9,7 +9,7 @@ import type { ExecutionAttributionDisplay } from '@/types/delivery-display'
 
 export function resolveExecutionAttribution(
   execution: Pick<
-    AgentExecution,
+    Execution,
     | 'modelKey'
     | 'rawModelIdentifier'
     | 'modelProviderKey'
@@ -19,7 +19,7 @@ export function resolveExecutionAttribution(
   > &
     Partial<
       Pick<
-        AgentExecution,
+        Execution,
         | 'gatewayProviderKey'
         | 'rawProfile'
         | 'reasoningEffort'

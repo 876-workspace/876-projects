@@ -19,21 +19,21 @@ export default async function UsersLayout({
 }) {
   await requireAppPermission('members.view')
   const context = await requireProjectsContext()
-  const outcome = await resolveCrmAccessViewer(context.orgId)
+  const result = await resolveCrmAccessViewer(context.orgId)
 
   // An outage is not a denial. Saying "not found" for either would tell the
   // operator something untrue and give them nothing to act on.
-  if (outcome.status === 'unavailable')
+  if (result.status === 'unavailable')
     return (
       <UsersShell list={null}>
         <ProjectsNotice
           title="Access could not be verified"
-          description={`Member access is temporarily unavailable (${outcome.code}). Try again shortly.`}
+          description={`Member access is temporarily unavailable (${result.code}). Try again shortly.`}
         />
       </UsersShell>
     )
 
-  if (!outcome.viewer.canReadMembers) redirect('/no-access')
+  if (!result.viewer.canReadMembers) redirect('/no-access')
 
   return (
     <UsersShell

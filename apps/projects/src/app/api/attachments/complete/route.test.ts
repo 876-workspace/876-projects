@@ -95,7 +95,7 @@ describe('POST /api/attachments/complete', () => {
     })
   })
 
-  it('requires projects.edit to complete a phase attachment', async () => {
+  it('requires projects.edit to complete a milestone attachment', async () => {
     await POST(
       request({
         sessionId: 'upl_1',

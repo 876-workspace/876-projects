@@ -4,7 +4,7 @@ import type {
   AgentTraceEventsResponse,
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
-  ImplementationRun,
+  Run,
   AiObservationResolutionInput,
   AiModelObservation,
 } from '@876/projects/contracts'
@@ -25,10 +25,9 @@ export const deliveryClient = {
     )
   },
   retrieveRun(runId: string, signal?: AbortSignal) {
-    return request<ImplementationRun>(
-      `/api/delivery/runs/${encodeURIComponent(runId)}`,
-      { signal }
-    )
+    return request<Run>(`/api/delivery/runs/${encodeURIComponent(runId)}`, {
+      signal,
+    })
   },
   setEnabled(isEnabled: boolean) {
     return request<DeliveryModuleState>('/api/delivery/module-state', {

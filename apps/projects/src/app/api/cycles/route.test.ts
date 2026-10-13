@@ -27,7 +27,7 @@ function validBody() {
     projectId: 'prj_1',
     name: 'Sprint 12',
     description: 'Ship the cycle.',
-    goal: 'Ship it.',
+    focus: 'Ship it.',
     startsAt: 1757894400,
     endsAt: 1758499200,
   }
@@ -68,7 +68,7 @@ describe('POST /api/cycles', () => {
 
   it('rejects an end before its start', async () => {
     const response = await POST(
-      request({ ...validBody(), startsAt: 1758499200, endsAt: 1757894400 }),
+      request({ ...validBody(), startsAt: 1758499200, endsAt: 1757894400 })
     )
 
     expect(response.status).toBe(422)
@@ -77,7 +77,7 @@ describe('POST /api/cycles', () => {
 
   it('rejects unknown fields so the browser cannot submit actorUserId', async () => {
     const response = await POST(
-      request({ ...validBody(), actorUserId: 'usr_attacker' }),
+      request({ ...validBody(), actorUserId: 'usr_attacker' })
     )
 
     expect(response.status).toBe(422)

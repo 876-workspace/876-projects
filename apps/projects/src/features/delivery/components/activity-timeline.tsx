@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { AgentExecution, DeliveryEvent } from '@876/projects/contracts'
+import type { Execution, DeliveryEvent } from '@876/projects/contracts'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
 
 function subjectHref(event: DeliveryEvent) {
@@ -27,7 +27,7 @@ export function ActivityTimeline({
   executions,
 }: {
   events: readonly DeliveryEvent[]
-  executions: readonly AgentExecution[]
+  executions: readonly Execution[]
 }) {
   const workers = new Map(
     executions.map((execution) => [execution.id, execution])
