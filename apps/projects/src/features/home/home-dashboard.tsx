@@ -153,7 +153,7 @@ export function LiveWorkRow({
   }
   return (
     <li>
-      <LiveScopeCard scope={scope} now={now} />
+      <LiveScopeCard scope={scope} now={now} variant="embedded" />
     </li>
   )
 }
@@ -214,7 +214,7 @@ function LiveNow({
             No active Runs or agents right now.
           </p>
         ) : (
-          <ul className="space-y-5">
+          <ul className="divide-line divide-y">
             {sorted.map((item) => (
               <LiveWorkRow
                 key={item.run?.id ?? item.issue.id}
@@ -586,7 +586,7 @@ export function HomeDashboard({
       <SummaryStrip summary={effectiveSummary} />
       {initialScopes !== undefined ? (
         canViewDelivery ? (
-          <LiveDeliverySection {...liveDelivery} />
+          <LiveDeliverySection {...liveDelivery} variant="embedded" />
         ) : null
       ) : (
         <LiveNow

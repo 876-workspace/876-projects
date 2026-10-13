@@ -34,12 +34,12 @@ function execution(
 }
 
 describe('AgentRow identity contract', () => {
-  it('shows the harness logo with the name in the tooltip, never as text', () => {
+  it('shows the harness logo and keeps the harness name visible as text', () => {
     render(<AgentRow execution={execution()} now={NOW} />)
     const chip = screen.getByRole('img', { name: 'Muse Code · Live' })
     expect(chip).toHaveAttribute('title', 'Muse Code · Live')
     expect(chip.querySelector('[aria-hidden]')).not.toBeNull()
-    expect(screen.queryByText('Muse Code')).not.toBeInTheDocument()
+    expect(screen.getByTestId('agent-meta')).toHaveTextContent('Muse Code')
   })
 
   it('formats raw model keys and keeps the full name in a tooltip', () => {
@@ -109,12 +109,12 @@ describe('AgentRow identity contract', () => {
     render(<AgentRow execution={execution()} now={NOW} />)
     const age = screen.getByTestId('agent-activity-age')
     expect(age).toHaveTextContent('30s ago')
-    expect(age.parentElement?.className).toContain('whitespace-nowrap')
+    expect(age.parentElement?.className).toContain('truncate')
   })
 })
 
 describe('LiveWorkRow redesign contract', () => {
-  it('removes run counters, placeholders, duplicate titles and harness text', () => {
+  it('removes run counters, placeholders and duplicate titles, and shows harness text', () => {
     render(
       <ul>
         <LiveWorkRow item={liveWork()} now={NOW} />
@@ -124,12 +124,24 @@ describe('LiveWorkRow redesign contract', () => {
     expect(screen.queryByText(/Step \d+ of \d+/)).not.toBeInTheDocument()
     expect(screen.queryByText('No cycle assigned')).not.toBeInTheDocument()
     expect(screen.queryByText('No Milestone')).not.toBeInTheDocument()
-    expect(screen.queryByText('Codex')).not.toBeInTheDocument()
+    expect(screen.getByTestId('agent-meta')).toHaveTextContent('Codex')
     expect(screen.getAllByText('Dashboard work')).toHaveLength(1)
     expect(screen.getByText('Projects')).toBeInTheDocument()
     expect(screen.queryByText('PROJ', { exact: true })).not.toBeInTheDocument()
     expect(screen.getByText('Implementing')).toBeInTheDocument()
     expect(screen.getByText('PROJ-1')).toBeInTheDocument()
+  })
+
+  it('renders the run embedded without a nested card surface', () => {
+    const { container } = render(
+      <ul>
+        <LiveWorkRow item={liveWork()} now={NOW} />
+      </ul>
+    )
+    const article = container.querySelector('article')!
+    expect(article.className).not.toContain('rounded-')
+    expect(article.className).not.toContain('border')
+    expect(article.className).not.toContain('bg-surface')
   })
 
   it('shows a cycle chip only when a cycle is assigned', () => {
@@ -232,7 +244,7 @@ describe('LiveWorkRow redesign contract', () => {
     expect(screen.queryByText(/Subagents/)).not.toBeInTheDocument()
   })
 
-  it('keeps the executing count beside the identity and wraps on narrow rows', () => {
+  it('keeps the executing count inside the agent identity group', () => {
     render(
       <ul>
         <LiveWorkRow item={liveWork()} now={NOW} />
@@ -241,6 +253,6 @@ describe('LiveWorkRow redesign contract', () => {
     const count = screen.getByTestId('agent-count')
     expect(count).toHaveTextContent('1')
     expect(count).toHaveAttribute('aria-label', '1 executing')
-    expect(count.parentElement?.className.split(/\s+/)).toContain('flex-wrap')
+    expect(screen.getByTestId('agent-identity')).toContainElement(count)
   })
 })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { nowLine } from './now-line'
+import { currentWorkLabel } from './current-work-label'
 import { liveScope } from './live-fixtures'
 
 it('prioritizes current tasks, lifecycle state, steps, events and the neutral fallback', () => {
@@ -14,13 +14,13 @@ it('prioritizes current tasks, lifecycle state, steps, events and the neutral fa
     },
   ]
   scope.lifecycle!.state = 'verifying'
-  expect(nowLine(scope)).toBe('Current task')
+  expect(currentWorkLabel(scope)).toBe('Current task')
   scope.progress.current = []
-  expect(nowLine(scope)).toBe('Verifying')
+  expect(currentWorkLabel(scope)).toBe('Verifying')
   scope.lifecycle!.state = 'handoff'
-  expect(nowLine(scope)).toBe('Handing off')
+  expect(currentWorkLabel(scope)).toBe('Handing off')
   scope.lifecycle!.state = 'waiting'
-  expect(nowLine(scope)).toBe('Waiting')
+  expect(currentWorkLabel(scope)).toBe('Waiting')
   scope.lifecycle!.state = 'live'
   scope.currentWork[0]!.currentStep = {
     id: 's1',
@@ -37,9 +37,25 @@ it('prioritizes current tasks, lifecycle state, steps, events and the neutral fa
       issueIdentifier: 'PROJ-1',
     },
   ]
-  expect(nowLine(scope)).toBe('Build step')
+  expect(currentWorkLabel(scope)).toBe('Build step')
   scope.currentWork[0]!.currentStep = null
-  expect(nowLine(scope)).toBe('Meaningful event')
+  expect(currentWorkLabel(scope)).toBe('Step status changed')
   scope.recentEvents = []
-  expect(nowLine(scope)).toBe('Working')
+  expect(currentWorkLabel(scope)).toBe('Working')
+})
+
+it('humanizes a raw machine event instead of leaking its summary', () => {
+  const scope = liveScope()
+  scope.lifecycle!.state = 'live'
+  scope.currentWork[0]!.currentStep = null
+  scope.recentEvents = [
+    {
+      id: 'e1',
+      type: 'execution.started',
+      at: 970,
+      summary: 'execution.started',
+      issueIdentifier: 'PROJ-1',
+    },
+  ]
+  expect(currentWorkLabel(scope)).toBe('Execution started')
 })

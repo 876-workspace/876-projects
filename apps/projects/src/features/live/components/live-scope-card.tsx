@@ -6,7 +6,7 @@ import type {
   ActiveDeliveryScope,
   ActiveDeliveryWork,
 } from '@876/projects/contracts'
-import { ChevronDown, Sparkles } from '@876/ui/icons'
+import { ChevronDown } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 import { AgentRow, ExecutionHarnessChip } from './agent-row'
 import { ExecutionList } from './execution-list'
@@ -20,19 +20,19 @@ import {
   workExecutions,
 } from '../execution-liveness'
 import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
-import { nowLine } from '../now-line'
+import { currentWorkLabel } from '../current-work-label'
 import '../live-delivery.css'
 
 export function LiveScopeCard({
   scope,
   now,
-  activityLimit = 5,
   work: assignedWork,
+  variant = 'standalone',
 }: {
   scope: ActiveDeliveryScope
   now: number
-  activityLimit?: number
   work?: ActiveDeliveryWork
+  variant?: 'standalone' | 'embedded'
 }) {
   const work = assignedWork ?? scope.currentWork[0]
   const runKey = work?.run?.id ?? scope.scope.id
@@ -68,11 +68,11 @@ export function LiveScopeCard({
   const description =
     work?.run?.status === 'verifying' ||
     (!assignedWork && state === 'verifying')
-      ? (work?.currentStep?.title ?? nowLine(scope))
+      ? (work?.currentStep?.title ?? currentWorkLabel(scope))
       : (work?.taskPreview?.current?.[0]?.title ??
         (!assignedWork ? scope.progress.current?.[0]?.title : undefined) ??
         work?.currentStep?.title ??
-        (assignedWork ? 'Working' : nowLine(scope)))
+        (assignedWork ? 'Working' : currentWorkLabel(scope)))
   const lastActivity =
     work?.meaningfulActivityAt ??
     (assignedWork
@@ -86,10 +86,17 @@ export function LiveScopeCard({
       : scope.scope.kind === 'cycle'
         ? `/cycles/${scope.scope.id}`
         : `/issues/${work?.issue.identifier ?? scope.scope.identifier}`
+  const embedded = variant === 'embedded'
   return (
-    <article className="live-delivery border-line bg-surface min-w-0 rounded-[20px] border p-5">
+    <article
+      className={
+        embedded
+          ? 'live-delivery @container min-w-0 py-4'
+          : 'live-delivery border-line bg-surface @container min-w-0 rounded-[20px] border p-5'
+      }
+    >
       <header>
-        <div className="flex min-w-0 items-center gap-1 text-xs sm:flex-wrap sm:gap-x-2 sm:gap-y-1">
+        <div className="flex min-w-0 items-center gap-1 text-xs @min-[26rem]:flex-wrap @min-[26rem]:gap-x-2 @min-[26rem]:gap-y-1">
           <span className="text-fg-muted min-w-0 truncate" title={projectName}>
             {projectName}
           </span>
@@ -112,7 +119,7 @@ export function LiveScopeCard({
               {scope.cycle.name}
             </Link>
           ) : null}
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 @min-[26rem]:gap-1.5">
             <span
               aria-hidden
               className={cn(
@@ -136,7 +143,9 @@ export function LiveScopeCard({
                 dateTime={new Date(lastActivity * 1000).toISOString()}
                 title={`Last updated ${formatRelativeTime(lastActivity, now)}`}
               >
-                <span className="sr-only sm:not-sr-only">Last updated </span>
+                <span className="sr-only @min-[26rem]:not-sr-only">
+                  Last updated{' '}
+                </span>
                 {formatCompactRelativeTime(lastActivity, now)}
               </time>
             ) : null}
@@ -147,7 +156,7 @@ export function LiveScopeCard({
             aria-expanded={expanded}
             aria-controls={expanded ? id : undefined}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
-            className="focus-visible:outline-info flex h-11 w-7 shrink-0 items-center justify-center rounded focus-visible:outline-2 sm:w-11"
+            className="focus-visible:outline-info flex h-11 w-7 shrink-0 items-center justify-center rounded focus-visible:outline-2 @min-[26rem]:w-11"
           >
             <ChevronDown
               className={cn(
@@ -167,7 +176,7 @@ export function LiveScopeCard({
         </h3>
       </header>
       <div
-        className="mt-3 flex min-w-0 items-center gap-2"
+        className="mt-3 flex min-w-0 flex-col items-start gap-1.5 @min-[30rem]:flex-row @min-[30rem]:items-center @min-[30rem]:gap-2"
         aria-label={
           state === 'verifying' ? 'Current verification stage' : 'Current work'
         }
@@ -189,33 +198,26 @@ export function LiveScopeCard({
         <span
           className={cn(
             'text-fg-muted min-w-0 text-sm',
-            expanded ? 'break-words whitespace-normal' : 'truncate'
+            expanded
+              ? 'break-words whitespace-normal'
+              : 'line-clamp-2 break-words @min-[30rem]:line-clamp-1'
           )}
           title={description}
         >
           {description}
         </span>
       </div>
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-        {lead ? (
-          <div className="min-w-0 flex-1 basis-52">
-            <AgentRow execution={lead} now={now} />
-          </div>
-        ) : null}
-        {!terminal && live.length ? (
-          <span
-            data-testid="agent-count"
-            aria-label={`${live.length} executing`}
-            title={`${live.length} executing`}
-            className="text-fg-muted inline-flex items-center gap-1 text-xs"
-          >
-            <Sparkles aria-hidden className="size-3.5" />
-            {live.length}
-          </span>
-        ) : null}
-      </div>
+      {lead ? (
+        <div className="mt-3 min-w-0">
+          <AgentRow
+            execution={lead}
+            now={now}
+            executingCount={!terminal && live.length ? live.length : undefined}
+          />
+        </div>
+      ) : null}
       {children.length ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-fg-muted text-xs">
             Subagents {children.length} ·{' '}
             {
@@ -268,21 +270,6 @@ export function LiveScopeCard({
               {scope.progress.verification.failed} failed,{' '}
               {scope.progress.verification.pending} pending
             </p>
-          ) : null}
-          {scope.recentEvents?.length ? (
-            <section>
-              <h4 className="text-fg text-sm font-medium">Recent activity</h4>
-              <ul className="mt-2 space-y-2">
-                {scope.recentEvents.slice(0, activityLimit).map((event) => (
-                  <li
-                    key={event.id}
-                    className="text-fg-muted text-xs break-words"
-                  >
-                    {formatRelativeTime(event.at, now)} · {event.summary}
-                  </li>
-                ))}
-              </ul>
-            </section>
           ) : null}
         </div>
       ) : null}

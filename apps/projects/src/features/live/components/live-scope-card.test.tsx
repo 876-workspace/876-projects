@@ -25,7 +25,70 @@ describe('task-centric Live card', () => {
     expect(screen.getByLabelText('1 executing')).toHaveTextContent('1')
     expect(screen.queryByText(/executing/)).toBeNull()
     expect(screen.queryByText(/Step \d|Run #|Subagents/)).toBeNull()
-    expect(screen.queryByText('Codex')).toBeNull()
+    expect(screen.getByTestId('agent-meta')).toHaveTextContent('Codex')
+  })
+  it('owns the executing count inside the agent identity group', () => {
+    const scope = liveScope()
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    const group = screen.getByTestId('agent-identity')
+    expect(group).toContainElement(screen.getByTestId('agent-count'))
+    expect(group).toContainElement(screen.getByTestId('agent-model-name'))
+    expect(group).toContainElement(screen.getByTestId('agent-meta'))
+  })
+  it('renders an embedded run as a flat block without a card surface', () => {
+    const scope = liveScope()
+    const { container } = render(
+      <LiveScopeCard scope={scope} now={1000} variant="embedded" />
+    )
+    const article = container.querySelector('article')!
+    expect(article.className).not.toContain('rounded-')
+    expect(article.className).not.toContain('border')
+    expect(article.className).not.toContain('bg-surface')
+    expect(article.className).toContain('@container')
+    expect(screen.getByText('Truthful Live Delivery Tracking')).toBeTruthy()
+  })
+  it('humanizes a raw machine event instead of leaking it as primary copy', () => {
+    const scope = liveScope()
+    scope.lifecycle!.state = 'live'
+    scope.currentWork[0]!.currentStep = null
+    scope.recentEvents = [
+      {
+        id: 'e1',
+        type: 'execution.started',
+        at: 970,
+        summary: 'execution.started',
+        issueIdentifier: 'PROJ-1',
+      },
+    ]
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.getByText('Execution started')).toBeTruthy()
+    expect(screen.queryByText('execution.started')).toBeNull()
+  })
+  it('renders no Recent activity section when expanded', () => {
+    const scope = liveScope()
+    scope.progress.current = [
+      {
+        id: 't1',
+        title: 'Current task',
+        status: 'in-progress',
+        startedAt: 900,
+        completedAt: null,
+      },
+    ]
+    scope.recentEvents = [
+      {
+        id: 'e1',
+        type: 'verification.passed',
+        at: 970,
+        summary: 'verification.passed',
+        issueIdentifier: 'PROJ-1',
+      },
+    ]
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.queryByText('Recent activity')).toBeNull()
+    expect(screen.queryByText('verification.passed')).toBeNull()
+    expect(screen.queryByText('Verification passed')).toBeNull()
   })
   it('keeps verification visible with a check icon and the actual check stage', () => {
     const scope = liveScope()

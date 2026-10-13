@@ -2,7 +2,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ActiveExecutionSummary } from '@876/projects/contracts'
 import { liveWork } from '../live-fixtures'
-import { HarnessChip, ReasoningChip, resolveReasoning } from './agent-row'
+import {
+  AgentRow,
+  HarnessChip,
+  ReasoningChip,
+  resolveReasoning,
+} from './agent-row'
 
 afterEach(cleanup)
 
@@ -74,6 +79,56 @@ describe('ReasoningChip', () => {
     expect(
       strong.filter((bar) => bar.className.includes('bg-warn'))
     ).toHaveLength(3)
+  })
+})
+
+describe('AgentRow', () => {
+  it('formats xhigh reasoning as XHigh with a strong chip', () => {
+    render(
+      <AgentRow
+        execution={execution({ rawReasoningEffort: 'xhigh' })}
+        now={1000}
+      />
+    )
+    const chip = screen.getByTestId('agent-reasoning')
+    expect(chip).toHaveTextContent('XHigh')
+    expect(chip.className).toContain('bg-warn-soft')
+    expect(
+      screen.getByTestId('agent-identity').getAttribute('aria-label')
+    ).toContain('XHigh reasoning')
+  })
+
+  it('shows the harness name in metadata and keeps the full model exact', () => {
+    render(
+      <AgentRow
+        execution={execution({
+          modelKey: null,
+          rawModelIdentifier: 'Muse Spark 1.3 Contributor',
+          modelName: null,
+          harnessKey: 'muse-code',
+          harnessName: 'Muse Code',
+        })}
+        now={1000}
+      />
+    )
+    expect(screen.getByTestId('agent-model-name')).toHaveTextContent(
+      'Muse Spark 1.3 Contributor'
+    )
+    expect(screen.getByTestId('agent-meta')).toHaveTextContent('Muse Code')
+    expect(screen.getByTestId('agent-meta')).toHaveTextContent('Implementer')
+  })
+
+  it('places the executing count inside the identity group when provided', () => {
+    const { rerender } = render(
+      <AgentRow execution={execution()} now={1000} executingCount={2} />
+    )
+    const count = screen.getByTestId('agent-count')
+    expect(count).toHaveTextContent('2')
+    expect(count).toHaveAttribute('aria-label', '2 executing')
+    expect(screen.getByTestId('agent-identity')).toContainElement(count)
+
+    rerender(<AgentRow execution={execution()} now={1000} />)
+    expect(screen.queryByTestId('agent-count')).toBeNull()
   })
 })
 

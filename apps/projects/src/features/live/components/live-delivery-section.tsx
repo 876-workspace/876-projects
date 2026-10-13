@@ -1,7 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import type { ActiveDeliveryScope } from '@876/projects/contracts'
+import type {
+  ActiveDeliveryScope,
+  ActiveDeliveryWork,
+} from '@876/projects/contracts'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { LiveScopeCard } from './live-scope-card'
 import { homeLiveScopes } from '../visible-scopes'
 import { isExecutionLive, workExecutions } from '../execution-liveness'
@@ -12,12 +16,14 @@ export function LiveDeliverySection({
   failed = false,
   includeAttention = false,
   announcement = '',
+  variant = 'cards',
 }: {
   scopes: ActiveDeliveryScope[]
   now: number
   failed?: boolean
   includeAttention?: boolean
   announcement?: string
+  variant?: 'cards' | 'embedded'
 }) {
   const primary = scopes.filter(
     (scope) => scope.lifecycle?.state !== 'needs-attention'
@@ -45,53 +51,112 @@ export function LiveDeliverySection({
         .map((work) => work.run!.id)
     )
   )
-  const render = (items: ActiveDeliveryScope[]) => (
-    <div className="space-y-5">
-      {items.flatMap((scope) =>
-        scope.currentWork.length > 1
-          ? scope.currentWork.map((work) => (
-              <LiveScopeCard
-                key={`${scope.scope.kind}:${scope.scope.id}:${work.run?.id ?? work.issue.id}`}
-                scope={scope}
-                work={work}
-                now={now}
-                activityLimit={includeAttention ? 5 : 3}
-              />
-            ))
-          : [
-              <LiveScopeCard
-                key={`${scope.scope.kind}:${scope.scope.id}`}
-                scope={scope}
-                now={now}
-                activityLimit={includeAttention ? 5 : 3}
-              />,
-            ]
-      )}
+  // Home owns one section surface with divider-separated embedded runs;
+  // the attention-grouped Live page keeps standalone cards.
+  const embedded = variant === 'embedded' && !includeAttention
+  const card = (
+    scope: ActiveDeliveryScope,
+    key: string,
+    work?: ActiveDeliveryWork
+  ) =>
+    embedded ? (
+      <li key={key}>
+        <LiveScopeCard scope={scope} work={work} now={now} variant="embedded" />
+      </li>
+    ) : (
+      <LiveScopeCard key={key} scope={scope} work={work} now={now} />
+    )
+  const render = (items: ActiveDeliveryScope[]) => {
+    const cards = items.flatMap((scope) =>
+      scope.currentWork.length > 1
+        ? scope.currentWork.map((work) =>
+            card(
+              scope,
+              `${scope.scope.kind}:${scope.scope.id}:${work.run?.id ?? work.issue.id}`,
+              work
+            )
+          )
+        : [card(scope, `${scope.scope.kind}:${scope.scope.id}`)]
+    )
+    return embedded ? (
+      <ul className="divide-line divide-y">{cards}</ul>
+    ) : (
+      <div className="space-y-5">{cards}</div>
+    )
+  }
+  const header = (
+    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="text-fg text-[15px] font-semibold">
+        Live &amp; active work
+      </h2>
+      <span className="text-fg-muted text-xs">
+        {liveExecutions.size} live{' '}
+        {liveExecutions.size === 1 ? 'agent' : 'agents'} · {liveRuns.size}{' '}
+        {liveRuns.size === 1 ? 'run' : 'runs'}
+      </span>
+      {!includeAttention ? (
+        <Link
+          className="text-fg-muted flex min-h-11 items-center text-xs"
+          href="/delivery/live"
+        >
+          See all
+        </Link>
+      ) : null}
     </div>
   )
+  const empty = embedded ? (
+    <div>
+      <p className="text-fg text-sm">Nothing is running right now.</p>
+      <p className="text-fg-muted mt-2 text-xs leading-5">
+        Delivery work appears here when an agent starts, and stays for a few
+        hours after it finishes.
+      </p>
+      <Link
+        className="text-fg flex min-h-11 items-center text-sm"
+        href="/delivery/live"
+      >
+        See recent delivery →
+      </Link>
+    </div>
+  ) : (
+    <div className="border-line bg-surface-1 rounded-xl border p-4">
+      <p className="text-fg text-sm">Nothing is running right now.</p>
+      <p className="text-fg-muted mt-2 text-xs leading-5">
+        Delivery work appears here when an agent starts, and stays for a few
+        hours after it finishes.
+      </p>
+      <Link
+        className="text-fg flex min-h-11 items-center text-sm"
+        href="/delivery/live"
+      >
+        See recent delivery →
+      </Link>
+    </div>
+  )
+  if (embedded) {
+    return (
+      <section className="min-w-0 lg:col-span-7" aria-label="Live delivery">
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+        <ProjectsCard>
+          {header}
+          {failed ? (
+            <p role="status" className="text-warn mb-3 text-xs">
+              Couldn’t refresh. Retrying.
+            </p>
+          ) : null}
+          {visible.length ? render(visible) : empty}
+        </ProjectsCard>
+      </section>
+    )
+  }
   return (
     <section className="min-w-0 lg:col-span-7" aria-label="Live delivery">
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-fg text-[15px] font-semibold">
-          Live &amp; active work
-        </h2>
-        <span className="text-fg-muted text-xs">
-          {liveExecutions.size} live{' '}
-          {liveExecutions.size === 1 ? 'agent' : 'agents'} · {liveRuns.size}{' '}
-          {liveRuns.size === 1 ? 'run' : 'runs'}
-        </span>
-        {!includeAttention ? (
-          <Link
-            className="text-fg-muted flex min-h-11 items-center text-xs"
-            href="/delivery/live"
-          >
-            See all
-          </Link>
-        ) : null}
-      </div>
+      {header}
       {failed ? (
         <p role="status" className="text-warn mb-3 text-xs">
           Couldn’t refresh. Retrying.
@@ -125,19 +190,7 @@ export function LiveDeliverySection({
           render(visible)
         )
       ) : (
-        <div className="border-line bg-surface-1 rounded-xl border p-4">
-          <p className="text-fg text-sm">Nothing is running right now.</p>
-          <p className="text-fg-muted mt-2 text-xs leading-5">
-            Delivery work appears here when an agent starts, and stays for a few
-            hours after it finishes.
-          </p>
-          <Link
-            className="text-fg flex min-h-11 items-center text-sm"
-            href="/delivery/live"
-          >
-            See recent delivery →
-          </Link>
-        </div>
+        empty
       )}
       {includeAttention ? (
         <details className="mt-6 space-y-4" aria-label="Needs attention">
