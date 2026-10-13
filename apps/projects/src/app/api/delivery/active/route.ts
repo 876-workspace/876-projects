@@ -37,6 +37,11 @@ export async function GET(request: Request) {
 
   return apiJson(
     { data: result.data },
-    { headers: { 'cache-control': 'private, no-store' } }
+    {
+      headers: {
+        'cache-control': 'private, no-store',
+        'x-server-time': String(Math.floor(Date.now() / 1000)),
+      },
+    }
   )
 }

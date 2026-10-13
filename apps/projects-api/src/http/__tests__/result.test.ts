@@ -2,9 +2,36 @@ import express from 'express'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { getError } from '../errors.js'
-import { sendProjectsResult } from '../result.js'
+import { sendProjectsList, sendProjectsResult } from '../result.js'
 
 describe('registered error transport', () => {
+  it('preserves an optional projection clock without adding it to ordinary lists', async () => {
+    const app = express()
+    app.get('/projected', (_req, res) =>
+      sendProjectsList(
+        res,
+        { data: { items: [], hasMore: false, generatedAt: 1000 }, error: null },
+        '/projected'
+      )
+    )
+    app.get('/ordinary', (_req, res) =>
+      sendProjectsList(res, { items: [], hasMore: false }, '/ordinary')
+    )
+    expect((await request(app).get('/projected')).body).toEqual({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: null,
+        url: '/projected',
+        generatedAt: 1000,
+      },
+      error: null,
+    })
+    expect((await request(app).get('/ordinary')).body.data).not.toHaveProperty(
+      'generatedAt'
+    )
+  })
   it('exposes all completion blockers without internal HTTP fields', async () => {
     const app = express()
     const blockers = [

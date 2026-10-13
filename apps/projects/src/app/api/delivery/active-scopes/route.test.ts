@@ -71,4 +71,35 @@ describe('GET /api/delivery/active-scopes', () => {
     )
     expect(unchanged.status).toBe(304)
   })
+
+  it('uses projection time for both 200 and 304 without invalidating the ETag every second', async () => {
+    const data = {
+      object: 'list',
+      data: [],
+      has_more: false,
+      total_count: 0,
+      url: '/delivery/active-scopes',
+      generatedAt: 1000,
+    }
+    mocks.scopes
+      .mockResolvedValueOnce({ data, error: null })
+      .mockResolvedValueOnce({
+        data: { ...data, generatedAt: 1010 },
+        error: null,
+      })
+    const first = await GET(
+      new Request('http://localhost/api/delivery/active-scopes')
+    )
+    const payload = await first.json()
+    expect(payload.meta.generatedAt).toBe(1000)
+    expect(payload.data).not.toHaveProperty('generatedAt')
+    expect(first.headers.get('x-server-time')).toBe('1000')
+    const second = await GET(
+      new Request('http://localhost/api/delivery/active-scopes', {
+        headers: { 'if-none-match': first.headers.get('etag')! },
+      })
+    )
+    expect(second.status).toBe(304)
+    expect(second.headers.get('x-server-time')).toBe('1010')
+  })
 })

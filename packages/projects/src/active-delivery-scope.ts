@@ -180,6 +180,7 @@ export const activeDeliveryScopeSchema = z.strictObject({
 })
 
 export const activeDeliveryScopeListSchema = z.strictObject({
+  generatedAt: timestamp.optional(),
   object: z.literal('list'),
   data: z.array(activeDeliveryScopeSchema),
   has_more: z.boolean(),

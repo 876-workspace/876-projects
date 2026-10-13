@@ -71,3 +71,43 @@ is made by the unit/browser checks.
 `pnpm --filter @876/projects-app exec vitest run --config verification/live.browser.config.ts`
 checks collapsed/expanded geometry at 320/375/390/430px in light/dark themes,
 overflow and 44px navigation targets. It produces no screenshots.
+
+### Live refresh recovery
+
+Home (including the temporary legacy transport) and `/delivery/live` share
+`LiveRefreshController`. Mount, focus, visibility, online and pageshow request
+one coalesced, unconditional snapshot. Hide/pagehide/freeze retire requests
+synchronously. A ten-second timeout releases its own slot without waiting for
+fetch or body promises to settle; timer-gap and watchdog checks provide recovery
+when lifecycle events are missed. Ordinary polling is conditional only while
+fresh, uses adaptive cadence, and never supersedes active work.
+
+Snapshot freshness is client metadata, separate from the server lifecycle.
+Failed SSR seeds carry a null generation time and never imply empty. Successful
+SSR seeds may render immediately; hydration always revalidates. Projection
+`meta.generatedAt` calibrates the single display clock; 304 responses carry that same
+projection clock in `x-server-time`. Live counts and badges still require real,
+unexpired execution leases. The summary keeps the last confirmed count during
+revalidation. Errors retain rows for ten minutes after confirmation, then collapse
+them to a last-confirmed banner. A fresh response can remove rows immediately.
+The old Home five-minute merge grace is removed; the compatibility adapter shares
+this retention policy and is deleted only after the rollout gate above.
+
+Use `?liveDebug=1` on Home or Live to inspect request ID/reason, last attempt,
+last success, in-flight age, freshness and calibrated time. Sentry breadcrumbs
+record resume attempts/results and recovery failures without recording healthy
+polls or presence credentials. Authentication recovery reloads at most once per
+five minutes per tab. Live data stays NetworkOnly; SSE, cadence tuning from
+production metrics, and the PWA cold-launch shell remain separate work.
+
+Sentry records resume-duration distributions and recovery counters. Server debug
+logs include projection time, classification and lease evidence without tokens.
+The SDK opts into the service clock with `x-projects-projection-clock`; older SDK
+readers receive their original strict list shape. The browser receives the clock
+outside that list in `meta.generatedAt`, preserving older installed PWA readers.
+
+Before release acceptance, exercise an actual iPhone installed PWA and Safari
+through repeated background/foreground cycles (5s, 60s, >90s and 5min), lock/unlock,
+Wi-Fi/LTE and airplane-mode recovery, and starting a Run from empty Home. Also
+check desktop sleep/wake, minimise, focus and back/forward. Browser simulation
+does not prove iOS process-suspension behavior.

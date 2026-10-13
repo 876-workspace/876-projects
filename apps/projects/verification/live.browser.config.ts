@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
+import { liveBrowserCommands } from './live.browser.commands'
 
 export default defineConfig({
   root: fileURLToPath(new URL('..', import.meta.url)),
@@ -14,11 +15,15 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['verification/live.browser.test.tsx'],
+    include: [
+      'verification/live.browser.test.tsx',
+      'verification/live-recovery.browser.test.tsx',
+    ],
     browser: {
       enabled: true,
       headless: true,
-      instances: [{ browser: 'chromium' }],
+      instances: [{ browser: 'chromium' }, { browser: 'webkit' }],
+      commands: liveBrowserCommands,
       provider: playwright(),
     },
     testTimeout: 60000,

@@ -882,17 +882,23 @@ export async function listActiveDeliveryScopes(req: Request, res: Response) {
     params.organizationId,
     query
   )
+  const wireResult = result.data
+    ? {
+        ...result,
+        data: {
+          ...result.data,
+          items: query.liveDelivery
+            ? result.data.items
+            : result.data.items.map(legacyDeliveryScope),
+        },
+      }
+    : result
+  // Older SDKs validate strict list objects. Only opted-in readers get the clock.
+  if (wireResult.data && req.get('x-projects-projection-clock') !== 'true')
+    delete wireResult.data.generatedAt
   return sendProjectsList(
     res,
-    query.liveDelivery || !result.data
-      ? result
-      : {
-          ...result,
-          data: {
-            ...result.data,
-            items: result.data.items.map(legacyDeliveryScope),
-          },
-        },
+    wireResult,
     `/v1/organizations/${params.organizationId}/delivery/active-scopes`
   )
 }

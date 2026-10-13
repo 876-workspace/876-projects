@@ -6,10 +6,18 @@ import { LiveDeliverySection } from './live-delivery-section'
 export function LiveDeliveryPage({
   initialScopes,
   generatedAt,
+  initialStatus = 'ok',
 }: {
   initialScopes: ActiveDeliveryScope[]
-  generatedAt: number
+  generatedAt: number | null
+  initialStatus?: 'ok' | 'error'
 }) {
-  const live = useLiveDelivery(initialScopes, generatedAt, true, true)
+  const live = useLiveDelivery(
+    initialScopes,
+    generatedAt,
+    true,
+    true,
+    initialStatus
+  )
   return <LiveDeliverySection {...live} includeAttention />
 }

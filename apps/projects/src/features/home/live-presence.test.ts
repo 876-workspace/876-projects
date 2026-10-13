@@ -6,10 +6,8 @@ import {
 
 import {
   activeAgentCount,
-  isGraceVisible,
   isLiveHomeWork,
   liveHomeWork,
-  mergeLiveWork,
   resolveHomePresence,
   sortHomeActiveWork,
   stableExecutionOrder,
@@ -97,13 +95,13 @@ describe('Home live presence', () => {
     expect(liveHomeWork([live], 1000)).toEqual([live])
   })
 
-  it('degrades an item whose published live presence just expired instead of dropping it', () => {
+  it('excludes expired work from a confirmed snapshot', () => {
     const expired = work({
       presence: { ...work().presence!, expiresAt: 999 },
     })
 
     expect(isLiveHomeWork(expired, 1000)).toBe(false)
-    expect(liveHomeWork([expired], 1000)).toEqual([expired])
+    expect(liveHomeWork([expired], 1000)).toEqual([])
 
     const cold = work({
       presence: { ...work().presence!, expiresAt: 100 },
@@ -231,7 +229,7 @@ describe('Home live presence', () => {
     expect(subAgents(item)).toEqual([])
   })
 
-  it('keeps a row visible briefly after its lease lapses', () => {
+  it('never counts expired execution leases as live', () => {
     const lapsed = (expiresAt: number) => {
       const base = work()
       return work({
@@ -243,26 +241,11 @@ describe('Home live presence', () => {
       })
     }
     const gap = lapsed(990)
-    expect(isGraceVisible(gap, 1000)).toBe(true)
-    expect(liveHomeWork([gap], 1000)).toEqual([gap])
+    expect(liveHomeWork([gap], 1000)).toEqual([])
     expect(activeAgentCount(gap, 1000)).toBe(0)
 
     const cold = lapsed(500)
-    expect(isGraceVisible(cold, 1000)).toBe(false)
     expect(liveHomeWork([cold], 1000)).toEqual([])
-  })
-
-  it('merges polls without dropping rows inside the grace window', () => {
-    const gap = work({
-      presence: { ...work().presence!, expiresAt: 990 },
-    })
-    const cold = work({
-      issue: { ...work().issue, id: 'issue-2', identifier: 'PROJ-2' },
-      run: { ...work().run!, id: 'run-2' },
-      presence: { ...work().presence!, expiresAt: 500 },
-    })
-    expect(mergeLiveWork([gap, cold], [], 1000)).toEqual([gap])
-    expect(mergeLiveWork([gap], [gap], 1000)).toEqual([gap])
   })
 
   it('orders executions deterministically regardless of input order', () => {

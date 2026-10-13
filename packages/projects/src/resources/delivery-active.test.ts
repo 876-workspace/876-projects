@@ -52,6 +52,23 @@ function setup(data: unknown) {
   }
 }
 describe('active delivery resource', () => {
+  it('opts into projection clocks while accepting a previous service without clock metadata', async () => {
+    const data = {
+      object: 'list',
+      data: [],
+      has_more: false,
+      total_count: null,
+      url: '/delivery/active-scopes',
+    }
+    const { client, fetch } = setup(data)
+    const result = await client.delivery.active.scopes('org_1')
+    expect(result).toEqual({ data, error: null })
+    expect(
+      new Headers(fetch.mock.calls[0][1]?.headers).get(
+        'x-projects-projection-clock'
+      )
+    ).toBe('true')
+  })
   it('encodes scoped filters/cursor and validates a workflow-only item', async () => {
     const { client, fetch } = setup({
       object: 'list',

@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { ProjectMark } from '@876/projects-ui/project-mark'
-import { useEffect, useState } from 'react'
 import type { Result } from '@876/projects'
 import type {
   ActiveDeliveryWork,
@@ -21,7 +20,16 @@ import {
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 
-import { deliveryClient } from '@/lib/client/delivery'
+import { useLegacyLiveDelivery } from './use-legacy-live-delivery'
+import type {
+  LiveFreshness,
+  LiveRefreshDiagnostics,
+} from '@/types/live-delivery-client'
+import {
+  LiveDebug,
+  LiveRefreshStatus,
+  MAX_STALE_RETAIN_SECONDS,
+} from '@/features/live/components/live-refresh-status'
 import { LiveDeliverySection } from '@/features/live/components/live-delivery-section'
 import { LiveScopeCard } from '@/features/live/components/live-scope-card'
 import {
@@ -29,11 +37,8 @@ import {
   workExecutions,
 } from '@/features/live/execution-liveness'
 import { useLiveDelivery } from '@/features/live/hooks/use-live-delivery'
-import { useNow } from '@/features/live/hooks/use-now'
 import {
   activeAgentCount,
-  liveHomeWork,
-  mergeLiveWork,
   relativeActivity,
   sortHomeActiveWork,
 } from './live-presence'
@@ -44,6 +49,7 @@ const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
 const REPORTS_LIMIT = 6
 const EMPTY_ACTIVE_WORK: ActiveDeliveryWork[] = []
+const EMPTY_SCOPES: ActiveDeliveryScope[] = []
 
 type HomeSummary = {
   mine: number
@@ -56,7 +62,8 @@ type HomeSummary = {
 export type HomeDashboardProps = {
   canViewDelivery: boolean
   initialActive: Result<ActiveDeliveryWorkList>
-  initialNow: number
+  initialNow: number | null
+  initialStatus?: 'ok' | 'error'
   initialScopes?: ActiveDeliveryScope[]
   summary: HomeSummary
   issues: HomeDashboardIssueSummary[]
@@ -80,9 +87,11 @@ function issueOrder(
 export function LiveWorkRow({
   item,
   now,
+  freshness = 'fresh',
 }: {
   item: ActiveDeliveryWork
   now: number
+  freshness?: LiveFreshness
 }) {
   const executions = workExecutions(item)
   const live = executions.some((execution) => isExecutionLive(execution, now))
@@ -156,7 +165,12 @@ export function LiveWorkRow({
   }
   return (
     <li>
-      <LiveScopeCard scope={scope} now={now} variant="embedded" />
+      <LiveScopeCard
+        scope={scope}
+        now={now}
+        variant="embedded"
+        freshness={freshness}
+      />
     </li>
   )
 }
@@ -165,15 +179,27 @@ function LiveNow({
   result,
   canViewDelivery,
   now,
-  refreshFailed,
+  freshness,
+  lastSuccessAt,
+  authRequired,
+  retry,
+  diagnostics,
 }: {
   result: Result<ActiveDeliveryWorkList>
   canViewDelivery: boolean
   now: number
-  refreshFailed: boolean
+  freshness: LiveFreshness
+  lastSuccessAt: number | null
+  authRequired: boolean
+  retry: () => void
+  diagnostics: LiveRefreshDiagnostics
 }) {
   const items = result.data?.data ?? EMPTY_ACTIVE_WORK
-  const liveItems = liveHomeWork(items, now)
+  const collapsed =
+    freshness !== 'fresh' &&
+    lastSuccessAt !== null &&
+    now - lastSuccessAt > MAX_STALE_RETAIN_SECONDS
+  const liveItems = collapsed ? [] : items
   const sorted = sortHomeActiveWork(liveItems, now)
   const activeRunCount = new Set(
     liveItems.flatMap((item) => (item.run ? [item.run.id] : []))
@@ -206,16 +232,20 @@ function LiveNow({
             description={result.error.message}
           />
         ) : null}
-        {refreshFailed ? (
-          <p role="status" className="text-fg-muted mb-2 text-[11px]">
-            Could not refresh live work. Showing the latest available state.
-          </p>
-        ) : null}
+        <LiveRefreshStatus
+          freshness={freshness}
+          lastSuccessAt={lastSuccessAt}
+          now={now}
+          authRequired={authRequired}
+          retry={retry}
+          collapsed={collapsed}
+        />
+        <LiveDebug diagnostics={diagnostics} now={now} />
         {!canViewDelivery ? (
           <p className="text-fg-muted text-[12.5px]">
             Live delivery activity is not available for this workspace.
           </p>
-        ) : sorted.length === 0 && !result.error ? (
+        ) : sorted.length === 0 && !result.error && freshness === 'fresh' ? (
           <p className="text-fg-muted text-[12.5px]">
             No active Runs or agents right now.
           </p>
@@ -226,6 +256,7 @@ function LiveNow({
                 key={item.run?.id ?? item.issue.id}
                 item={item}
                 now={now}
+                freshness={freshness}
               />
             ))}
           </ul>
@@ -240,13 +271,19 @@ function LiveNow({
   )
 }
 
-function SummaryStrip({ summary }: { summary: HomeSummary }) {
+function SummaryStrip({
+  summary,
+  liveRuns,
+}: {
+  summary: HomeSummary
+  liveRuns: number | null
+}) {
   const cells = [
     { label: 'Mine', value: summary.mine, href: '/issues' },
     { label: 'Open', value: summary.open, href: '/issues' },
     {
       label: 'Live',
-      value: summary.activeRuns,
+      value: liveRuns ?? '—',
       href: '/delivery',
     },
     { label: 'Due soon', value: summary.dueSoon, href: '/issues' },
@@ -489,117 +526,62 @@ export function HomeDashboard({
   initialActive,
   initialNow,
   initialScopes,
+  initialStatus = 'ok',
   summary,
   issues,
   projects,
   reports,
 }: HomeDashboardProps) {
   const liveDelivery = useLiveDelivery(
-    initialScopes ?? [],
+    initialScopes ?? EMPTY_SCOPES,
     initialNow,
-    canViewDelivery && initialScopes !== undefined
+    canViewDelivery && initialScopes !== undefined,
+    false,
+    initialStatus
   )
-  const [activeResult, setActiveResult] = useState(initialActive)
-  const [refreshFailed, setRefreshFailed] = useState(false)
-  const [now, setNow] = useNow(initialNow, initialScopes === undefined)
-  const active = activeResult.data?.data ?? EMPTY_ACTIVE_WORK
-  const live = liveHomeWork(active, now)
-  // Idle polling stays relaxed; focus, visibility, and online events still
-  // trigger an immediate refresh.
-  const interval = live.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
-
-  useEffect(() => {
-    let disposed = false
-    let pending = false
-    let controller: AbortController | undefined
-
-    async function refresh() {
-      if (
-        document.hidden ||
-        pending ||
-        !canViewDelivery ||
-        initialScopes !== undefined
-      )
-        return
-      pending = true
-      controller = new AbortController()
-      try {
-        // Home's Live surface must not consume broad Started/offline work.
-        const next = await deliveryClient.active(100, controller.signal, true)
-        if (disposed) return
-        if (next.error) setRefreshFailed(true)
-        else if (!next.data) setRefreshFailed(true)
-        else {
-          const payload = next.data
-          const nowSeconds = Math.floor(Date.now() / 1000)
-          setActiveResult((previous) => ({
-            data: {
-              ...payload,
-              data: mergeLiveWork(
-                previous.data?.data ?? EMPTY_ACTIVE_WORK,
-                payload.data,
-                nowSeconds
-              ),
-            },
-            error: null,
-          }))
-          setRefreshFailed(false)
-          setNow(nowSeconds)
-        }
-      } catch {
-        if (!disposed) setRefreshFailed(true)
-      } finally {
-        pending = false
-      }
-    }
-
-    const onVisible = () => {
-      if (!document.hidden) void refresh()
-    }
-    const onOnline = () => void refresh()
-    const onFocus = () => void refresh()
-    const timer = window.setInterval(() => void refresh(), interval)
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('focus', onFocus)
-
-    return () => {
-      disposed = true
-      controller?.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('focus', onFocus)
-    }
-  }, [canViewDelivery, interval, initialScopes, setNow])
-
-  const workingRuns = new Set(
-    live.flatMap((item) => (item.run ? [item.run.id] : []))
-  ).size
-  const runningAgents = live.reduce(
-    (count, item) => count + activeAgentCount(item, now),
-    0
+  const legacy = useLegacyLiveDelivery(
+    initialActive.data,
+    initialNow,
+    initialActive.error ? 'error' : initialStatus,
+    canViewDelivery && initialScopes === undefined
   )
-  const effectiveSummary = {
-    ...summary,
-    activeRuns: initialScopes === undefined ? workingRuns : summary.activeRuns,
-    activeExecutions:
-      initialScopes === undefined ? runningAgents : summary.activeExecutions,
-  }
+  const selected = initialScopes === undefined ? legacy : liveDelivery
+  const now = selected.now
+  const live =
+    initialScopes === undefined
+      ? legacy.data.data
+      : liveDelivery.scopes.flatMap((scope) => scope.currentWork)
+  const confirmedAt = selected.lastSuccessAt
+  const workingRuns =
+    confirmedAt === null
+      ? null
+      : new Set(
+          live
+            .filter((item) =>
+              workExecutions(item).some((execution) =>
+                isExecutionLive(execution, confirmedAt)
+              )
+            )
+            .flatMap((item) => (item.run ? [item.run.id] : []))
+        ).size
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6 pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:grid-cols-12 lg:gap-8">
-      <SummaryStrip summary={effectiveSummary} />
+      <SummaryStrip summary={summary} liveRuns={workingRuns} />
       {initialScopes !== undefined ? (
         canViewDelivery ? (
           <LiveDeliverySection {...liveDelivery} variant="embedded" />
         ) : null
       ) : (
         <LiveNow
-          result={activeResult}
+          result={{ data: legacy.data, error: null }}
           canViewDelivery={canViewDelivery}
           now={now}
-          refreshFailed={refreshFailed}
+          freshness={legacy.freshness}
+          lastSuccessAt={legacy.lastSuccessAt}
+          authRequired={legacy.authRequired}
+          retry={legacy.retry}
+          diagnostics={legacy}
         />
       )}
       <MyWork issues={issues} />

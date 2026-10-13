@@ -1086,6 +1086,7 @@ export function createDeliveryResource(runtime: Runtime) {
           {
             method: 'GET',
             path: `${base(organizationId)}/active-scopes${suffix}`,
+            headers: { 'x-projects-projection-clock': 'true' },
             signal: options.signal,
           },
           activeDeliveryScopeListSchema

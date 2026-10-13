@@ -1,9 +1,77 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { LiveDeliverySection } from './live-delivery-section'
 import { liveScope } from '../live-fixtures'
 
 afterEach(cleanup)
+
+it.each(['refreshing', 'stale', 'offline', 'error'] as const)(
+  'never calls an unknown %s snapshot empty',
+  (freshness) => {
+    render(<LiveDeliverySection scopes={[]} now={1000} freshness={freshness} />)
+    expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+  }
+)
+it('keeps expired rows without green Live and removes them only with fresh server data', () => {
+  const { container, rerender } = render(
+    <LiveDeliverySection
+      scopes={[liveScope()]}
+      now={1100}
+      freshness="stale"
+      lastSuccessAt={1000}
+    />
+  )
+  expect(container.querySelectorAll('article')).toHaveLength(1)
+  expect(screen.queryByText('Live')).toBeNull()
+  expect(screen.getByText('Reconnecting…')).toBeTruthy()
+  expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+  rerender(
+    <LiveDeliverySection
+      scopes={[]}
+      now={1101}
+      freshness="fresh"
+      lastSuccessAt={1101}
+    />
+  )
+  expect(container.querySelectorAll('article')).toHaveLength(0)
+  expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+})
+it('collapses expired retention to one failure banner and recovers on retry', () => {
+  const retry = vi.fn()
+  const { container } = render(
+    <LiveDeliverySection
+      scopes={[liveScope()]}
+      now={1601}
+      freshness="offline"
+      lastSuccessAt={1000}
+      retry={retry}
+    />
+  )
+  expect(container.querySelectorAll('article')).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toContain('last confirmed')
+  expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(retry).toHaveBeenCalledOnce()
+})
+it('delays reconnect copy for a quick successful refresh', async () => {
+  vi.useFakeTimers()
+  try {
+    const { rerender } = render(
+      <LiveDeliverySection scopes={[]} now={1000} freshness="refreshing" />
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    rerender(<LiveDeliverySection scopes={[]} now={1000} freshness="fresh" />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+    expect(screen.queryByRole('status')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
 it('separates two Runs in one Milestone into cards with their own progress', () => {
   const scope = liveScope()
   const second = structuredClone(scope.currentWork[0]!)
