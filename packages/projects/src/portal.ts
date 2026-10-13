@@ -17,7 +17,7 @@ import {
   portalMilestoneCommentSchema,
   portalMilestoneListSchema,
   portalMilestoneSchema,
-  portalPhaseHoursArraySchema,
+  portalMilestoneHoursArraySchema,
   portalWikiPageListSchema,
   portalWikiPageSchema,
   type PortalActivityQuery,
@@ -32,7 +32,8 @@ function root(organizationId: string, projectId: string) {
 
 function toListQueryString(params: PortalListQuery): string {
   const search = new URLSearchParams()
-  if (typeof params.limit === 'number') search.set('limit', String(params.limit))
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   const query = search.toString()
   return query ? `?${query}` : ''
@@ -40,7 +41,8 @@ function toListQueryString(params: PortalListQuery): string {
 
 function toActivityQueryString(params: PortalActivityQuery): string {
   const search = new URLSearchParams()
-  if (typeof params.limit === 'number') search.set('limit', String(params.limit))
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   if (params.cursor) search.set('cursor', params.cursor)
   const query = search.toString()
   return query ? `?${query}` : ''
@@ -320,7 +322,7 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portalActivityFeedSchema
       )
     },
-    getTimeByPhase(
+    getTimeByMilestone(
       organizationId: string,
       projectId: string,
       options: RequestOptions = {}
@@ -329,10 +331,10 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
         portal,
         {
           method: 'GET',
-          path: `${base(organizationId, projectId)}/time-by-phase`,
+          path: `${base(organizationId, projectId)}/time-by-milestone`,
           signal: options.signal,
         },
-        portalPhaseHoursArraySchema
+        portalMilestoneHoursArraySchema
       )
     },
     listInvoices(

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import {
   activeDeliveryWorkSchema,
-  agentExecutionReportSummarySchema,
+  executionReportSummarySchema,
 } from './delivery-provenance-types'
 import { activeDeliveryScopeSchema } from './active-delivery-scope'
 
@@ -55,7 +55,7 @@ export const homeDashboardSchema = z.object({
   liveScopesHasMore: z.boolean().default(false),
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
-  recentOutcomes: z.array(agentExecutionReportSummarySchema),
+  recentReports: z.array(executionReportSummarySchema),
 })
 export type HomeDashboard = z.infer<typeof homeDashboardSchema>
 

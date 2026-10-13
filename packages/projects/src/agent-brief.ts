@@ -27,7 +27,7 @@ export type AgentBriefInput = {
   attachments?: readonly AgentBriefAttachment[]
   projectName?: string | null
   assigneeLabel?: string | null
-  phaseLabel?: string | null
+  milestoneLabel?: string | null
   appOrigin?: string | null
   doneStatusKeys?: readonly string[]
 }
@@ -77,7 +77,7 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     ['Type', display(issue.type?.name, issue.typeKey)],
     ['Priority', formatPriority(issue.priority)],
     ['Assignee', display(input.assigneeLabel, 'Unassigned')],
-    ['Phase', display(input.phaseLabel)],
+    ['Milestone', display(input.milestoneLabel)],
     [
       'Labels',
       issue.labels.length > 0

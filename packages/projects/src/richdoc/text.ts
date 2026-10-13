@@ -137,7 +137,7 @@ function blockText(block: RichDocBlock): string[] {
       return lines.filter((line) => line.length > 0)
     }
     case 'acceptance-criteria':
-    case 'verification-check':
+    case 'verification':
       return (data.items as { content: RichDocRichText; status: string }[]).map(
         (item) => `[${item.status}] ${text(item.content)}`
       )

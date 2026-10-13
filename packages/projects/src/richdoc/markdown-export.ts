@@ -421,7 +421,7 @@ function exportBlockProse(
       })
       return [`**Acceptance criteria:**\n\n${items.join('\n')}`]
     }
-    case 'verification-check': {
+    case 'verification': {
       degraded(
         'Verification checks exported as a task list; re-import yields a checklist.'
       )

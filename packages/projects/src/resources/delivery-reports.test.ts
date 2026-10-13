@@ -6,14 +6,14 @@ vi.mock('server-only', () => ({}))
 import { create876ProjectsClient } from '../client'
 
 const sampleReport = {
-  object: 'projects.agent-execution-report' as const,
+  object: 'projects.execution-report' as const,
   id: 'agexrpt_1',
   tenantId: 'ten_1',
   executionId: 'agex_1',
   sequence: 1,
   kind: 'implementation' as const,
   status: 'final' as const,
-  outcome: 'completed' as const,
+  result: 'completed' as const,
   title: 'Variant inventory implementation',
   summary: 'Implemented inventory tracking and tests.',
   bodyMarkdown: '## Completed\n- API contracts',
@@ -101,14 +101,14 @@ describe('resources — delivery reports', () => {
     )
   })
 
-  it('reports.finalize posts the outcome', async () => {
+  it('reports.finalize posts the result', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleReport))
 
     const result = await client.delivery.reports.finalize(
       'org_1',
       'agexrpt_1',
       {
-        outcome: 'completed',
+        result: 'completed',
       }
     )
     expect(result.error).toBeNull()
@@ -174,7 +174,7 @@ describe('resources — delivery reports', () => {
       {
         bodyMarkdown: '## Completed\n- API contracts',
         status: 'final',
-        outcome: 'completed',
+        result: 'completed',
       }
     )
     expect(result.error).toBeNull()

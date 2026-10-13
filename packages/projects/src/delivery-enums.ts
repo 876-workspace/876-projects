@@ -38,14 +38,14 @@ export const EXECUTION_PATTERNS = [
   'mixed',
 ] as const
 export const executionPatternSchema = z.enum(EXECUTION_PATTERNS)
-export const RUN_OUTCOMES = [
+export const RUN_RESULTS = [
   'completed',
   'partial',
   'blocked',
   'failed',
   'canceled',
 ] as const
-export const runOutcomeSchema = z.enum(RUN_OUTCOMES)
+export const runResultSchema = z.enum(RUN_RESULTS)
 export const STEP_STATUSES = [
   'planned',
   'ready',
@@ -55,7 +55,7 @@ export const STEP_STATUSES = [
   'canceled',
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
-export const STEP_KINDS = ['phase', 'milestone'] as const
+export const STEP_KINDS = ['group', 'gate'] as const
 export const stepKindSchema = z.enum(STEP_KINDS)
 export const TASK_STATUSES = [
   'pending',
@@ -149,8 +149,8 @@ export const EXECUTION_STATUSES = [
   'killed',
 ] as const
 export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
-export const REPORT_OUTCOMES = ['completed', 'partial', 'failed'] as const
-export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES)
+export const REPORT_RESULTS = ['completed', 'partial', 'failed'] as const
+export const reportResultSchema = z.enum(REPORT_RESULTS)
 export const CHECK_KINDS = [
   'typecheck',
   'lint',
@@ -184,8 +184,8 @@ export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
 export type RunStatus = z.infer<typeof runStatusSchema>
 export type RunStrategy = z.infer<typeof runStrategySchema>
 export type ExecutionPattern = z.infer<typeof executionPatternSchema>
-export type RunOutcome = z.infer<typeof runOutcomeSchema>
+export type RunResult = z.infer<typeof runResultSchema>
 export type ExecutionRole = z.infer<typeof executionRoleSchema>
 export type ExecutionStatus = z.infer<typeof executionStatusSchema>
-export type ReportOutcome = z.infer<typeof reportOutcomeSchema>
+export type ReportResult = z.infer<typeof reportResultSchema>
 export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>

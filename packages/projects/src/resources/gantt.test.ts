@@ -11,7 +11,9 @@ import { createGanttResource } from './gantt'
 import { testCredential } from '../test-credential'
 
 describe('gantt resource', () => {
-  const resource = createGanttResource(buildRuntime({ credential: testCredential().credential }))
+  const resource = createGanttResource(
+    buildRuntime({ credential: testCredential().credential })
+  )
   const requestMock = vi.mocked(request)
 
   beforeEach(() => requestMock.mockReset())
@@ -105,7 +107,7 @@ describe('gantt resource', () => {
         {
           object: 'gantt-row',
           id: 'x',
-          kind: 'epic',
+          kind: 'goal',
           parentRowId: null,
           issueId: null,
           name: 'X',

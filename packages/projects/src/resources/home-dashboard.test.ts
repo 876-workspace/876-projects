@@ -35,7 +35,7 @@ describe('Home dashboard resource', () => {
       liveNowHasMore: false,
       myIssues: [],
       projects: [],
-      recentOutcomes: [],
+      recentReports: [],
     }
     const { client, fetch } = setup(dashboard)
     const signal = new AbortController().signal
@@ -47,7 +47,11 @@ describe('Home dashboard resource', () => {
     )
 
     expect(result.error).toBeNull()
-    expect(result.data).toEqual({ ...dashboard, liveScopes: [], liveScopesHasMore: false })
+    expect(result.data).toEqual({
+      ...dashboard,
+      liveScopes: [],
+      liveScopesHasMore: false,
+    })
     const url = new URL(String(fetch.mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/home-dashboard')
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -72,14 +76,16 @@ describe('Home dashboard resource', () => {
       liveNowHasMore: false,
       myIssues: [],
       projects: [],
-      recentOutcomes: [],
+      recentReports: [],
     })
 
     expect(
-      (await client.homeDashboard.retrieve('org_1', {
-        assigneeUserId: 'user_1',
-        includeDelivery: false,
-      })).error?.code
+      (
+        await client.homeDashboard.retrieve('org_1', {
+          assigneeUserId: 'user_1',
+          includeDelivery: false,
+        })
+      ).error?.code
     ).toBe('projects/invalid-response')
   })
 })

@@ -31,7 +31,7 @@ describe('milestones resource', () => {
 
   beforeEach(() => requestMock.mockReset())
 
-  it('keeps project-scoped list compatibility and supports organization phase listing', async () => {
+  it('keeps project-scoped list compatibility and supports organization milestone listing', async () => {
     await resource.list('org 1', 'prj/1', { status: 'open' })
     await resource.listAll('org 1', { status: 'completed' })
 
@@ -57,7 +57,7 @@ describe('milestones resource', () => {
     )
   })
 
-  it('uses extended phase detail schemas for CRUD and collaboration resources', async () => {
+  it('uses extended milestone detail schemas for CRUD and collaboration resources', async () => {
     const input = {
       projectId: 'prj_1',
       key: 'launch',
@@ -161,11 +161,11 @@ describe('milestones resource', () => {
     )
   })
 
-  it('exposes structured Project Phase planning records through typed resources', async () => {
+  it('exposes structured Milestone planning records through typed resources', async () => {
     await resource.planning.retrieve('org 1', 'ms/1')
     await resource.planning.sections.create('org 1', 'ms/1', {
-      key: 'outcome',
-      title: 'Outcome',
+      key: 'milestone',
+      title: 'Milestone',
       bodyMarkdown: 'V1 result',
     })
     await resource.planning.exitCriteria.update(

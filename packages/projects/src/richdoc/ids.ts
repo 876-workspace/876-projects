@@ -74,7 +74,7 @@ function collectNestedIdNodes(block: RichDocBlock): NestedIdNode[] {
       collectListItemNodes(block.data.items, ['data', 'items'], nodes)
       break
     case 'acceptance-criteria':
-    case 'verification-check':
+    case 'verification':
       block.data.items.forEach((item, index) => {
         nodes.push({ node: item, path: ['data', 'items', index, 'id'] })
       })

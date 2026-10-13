@@ -11,10 +11,10 @@ import {
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema'
 
 describe('planning contracts', () => {
-  it('accepts one document planning a Phase and several Issues', () => {
+  it('accepts one document planning a Milestone and several Issues', () => {
     expect(
       planLinksSchema.parse([
-        { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+        { targetType: 'milestone', targetId: 'ms_1', relation: 'plans' },
         { targetType: 'issue', targetId: 'iss_1', relation: 'plans' },
         { targetType: 'issue', targetId: 'iss_2', relation: 'plans' },
       ])
@@ -92,7 +92,7 @@ describe('planning contracts', () => {
     ).toBe(false)
   })
 
-  it('keeps canonical implementation plan writes on their existing API', () => {
+  it('keeps canonical Plan writes on their existing API', () => {
     expect(
       planCreateSchema.safeParse({
         title: 'Plan',
@@ -106,19 +106,19 @@ describe('planning contracts', () => {
     expect(planUpdateSchema.safeParse({}).success).toBe(false)
   })
 
-  it('names a Plan about a Phase Phase Plan', () => {
+  it('names a milestone Plan about a Milestone', () => {
     expect(
       planCreateSchema.safeParse({
-        title: 'Phase outcome notes',
+        title: 'Milestone notes',
         body: 'Planning content',
-        kind: 'phase-plan',
+        kind: 'milestone-plan',
       }).success
     ).toBe(true)
     expect(
       planCreateSchema.safeParse({
-        title: 'Ambiguous phase',
+        title: 'Ambiguous milestone',
         body: 'Planning content',
-        kind: 'phase',
+        kind: 'milestone',
       }).success
     ).toBe(false)
   })
@@ -182,16 +182,16 @@ describe('planning contracts', () => {
     expect(updated.success).toBe(true)
   })
 
-  it('requires explicit Plan work item rows and supports Phase and parent links', () => {
+  it('requires explicit Plan work item rows and supports Milestone and parent links', () => {
     expect(
       planWorkSchema.parse({
         action: 'create-issues',
-        phaseId: null,
+        milestoneId: null,
         parentIssueId: 'iss_parent',
         items: [{ title: 'Capability', typeKey: 'feature', priority: 'high' }],
       })
     ).toMatchObject({
-      phaseId: null,
+      milestoneId: null,
       parentIssueId: 'iss_parent',
       items: [{ typeKey: 'feature' }],
     })
@@ -204,23 +204,23 @@ describe('planning contracts', () => {
   })
 
   it.each([
-    ['Implementation Plan — Attribution', 'Attribution'],
-    ['Implementation Plan: Attribution', 'Attribution'],
-    ['Implementation Plan - Attribution', 'Attribution'],
-    ['implementation plan | Attribution', 'Attribution'],
-    ['Attribution — Implementation Plan', 'Attribution'],
-    ['Attribution: Implementation Plans', 'Attribution'],
-    ['  Implementation Plan — Attribution  ', 'Attribution'],
-    ['Implementation plan: Implementation Plan: Attribution', 'Attribution'],
+    ['Plan — Attribution', 'Attribution'],
+    ['Plan: Attribution', 'Attribution'],
+    ['Plan - Attribution', 'Attribution'],
+    ['plan | Attribution', 'Attribution'],
+    ['Attribution — Plan', 'Attribution'],
+    ['Attribution: Plans', 'Attribution'],
+    ['  Plan — Attribution  ', 'Attribution'],
+    ['Plan: Plan: Attribution', 'Attribution'],
   ])('strips redundant affixes from %s', (title, subject) => {
     expect(normalizePlanTitle(title)).toBe(subject)
   })
 
   it.each([
     'Attribution',
-    'Implementation Planner rollout',
+    'Planner rollout',
     'Planning the release',
-    'Implementation Plan',
+    'Plan',
     'Plan',
   ])('preserves genuine title %s', (title) => {
     expect(normalizePlanTitle(title)).toBe(title)

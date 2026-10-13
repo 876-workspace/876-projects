@@ -43,7 +43,7 @@ export const RICHDOC_SPIKE_MARKDOWN = [
   '',
   '[Login bug](876:issue/iss_1 "OAuth loop on retry.")',
   '',
-  'Blocked by: [Auth phase](876:phase/ms_1)',
+  'Blocked by: [Auth milestone](876:milestone/ms_1)',
   '',
   '```mermaid',
   'graph TD; A-->B',
@@ -207,10 +207,10 @@ export function createRichDocSpikeDoc(
       id: createId(),
       type: 'dependency',
       data: {
-        targetType: 'phase',
+        targetType: 'milestone',
         targetId: 'ms_1',
         kind: 'blocked-by',
-        fallbackTitle: 'Auth phase',
+        fallbackTitle: 'Auth milestone',
       },
     },
     {
@@ -444,7 +444,7 @@ export function createRichDocFullDoc(
     },
     {
       id: createId(),
-      type: 'verification-check',
+      type: 'verification',
       data: {
         items: [
           {
@@ -459,10 +459,10 @@ export function createRichDocFullDoc(
       id: createId(),
       type: 'dependency',
       data: {
-        targetType: 'phase',
+        targetType: 'milestone',
         targetId: 'ms_1',
         kind: 'blocked-by',
-        fallbackTitle: 'Auth phase',
+        fallbackTitle: 'Auth milestone',
         note: text('Needs the session work first.'),
       },
     },

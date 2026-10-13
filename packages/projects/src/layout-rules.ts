@@ -8,7 +8,7 @@ export const LAYOUT_SYSTEM_FIELD_KEYS = [
   'startDate',
   'estimate',
   'labels',
-  'phase',
+  'milestone',
   'taskList',
 ] as const
 
@@ -28,11 +28,7 @@ export type LayoutSection = {
 }
 
 export type LayoutConditionOp =
-  | 'equals'
-  | 'not-equals'
-  | 'in'
-  | 'is-empty'
-  | 'is-not-empty'
+  'equals' | 'not-equals' | 'in' | 'is-empty' | 'is-not-empty'
 
 export type LayoutCondition = {
   fieldKey: string
@@ -53,7 +49,8 @@ export type LayoutRule = {
   then: LayoutEffect[]
 }
 
-export type LayoutEntity = 'project' | 'phase' | 'work-item' | `custom-module:${string}`
+export type LayoutEntity =
+  'project' | 'milestone' | 'work-item' | `custom-module:${string}`
 
 export type Layout = {
   object: 'projects.layout'

@@ -113,7 +113,7 @@ describe('formatAgentBrief', () => {
       })
     ).toContain('| URL | https://876-projects.vercel.app/issues/BILL-100 |'))
   it('renders dashes for null optional metadata', () =>
-    expect(brief()).toContain('| Phase | — |'))
+    expect(brief()).toContain('| Milestone | — |'))
   it('omits the URL row without an app origin', () =>
     expect(brief()).not.toContain('| URL |'))
   it('includes the URL row with an app origin', () =>

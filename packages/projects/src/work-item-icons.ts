@@ -1,6 +1,6 @@
 import { WORK_KINDS, type WorkKind } from './types'
 
-export type WorkItemIconKey = 'bug' | 'feature' | 'epic' | WorkKind
+export type WorkItemIconKey = 'bug' | 'feature' | 'goal' | WorkKind
 
 export type WorkItemIcon = {
   readonly emoji: string
@@ -10,7 +10,7 @@ export type WorkItemIcon = {
 
 /**
  * Single source of truth for work-item semantic icons. Type-owned entries
- * (bug, feature, epic) win over work-kind entries; anything without a
+ * (bug, feature, goal) win over work-kind entries; anything without a
  * meaningful classification resolves to no icon.
  */
 export const WORK_ITEM_ICON_REGISTRY: Record<WorkItemIconKey, WorkItemIcon> = {
@@ -24,9 +24,9 @@ export const WORK_ITEM_ICON_REGISTRY: Record<WorkItemIconKey, WorkItemIcon> = {
     label: 'Feature',
     description: 'New user or system capability.',
   },
-  epic: {
+  goal: {
     emoji: '🗺️',
-    label: 'Epic',
+    label: 'Goal',
     description: 'Large body of coordinated work.',
   },
   cleanup: {
@@ -92,7 +92,7 @@ export function resolveWorkItemIcon(input: {
   workKind?: WorkKind | string | null
 }): WorkItemIcon | null {
   const typeKey = input.typeKey?.trim().toLowerCase()
-  if (typeKey === 'bug' || typeKey === 'feature' || typeKey === 'epic')
+  if (typeKey === 'bug' || typeKey === 'feature' || typeKey === 'goal')
     return WORK_ITEM_ICON_REGISTRY[typeKey]
 
   const normalizedWorkKind = input.workKind?.trim().toLowerCase()

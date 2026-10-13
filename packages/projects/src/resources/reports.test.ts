@@ -27,7 +27,7 @@ describe('reports resource', () => {
     )
     const operations = {
       overview: resource.aiDelivery.overview,
-      outcomes: resource.aiDelivery.outcomes,
+      results: resource.aiDelivery.results,
       orchestration: resource.aiDelivery.orchestration,
       retries: resource.aiDelivery.retries,
       'usage/model': resource.aiDelivery.usage.model,

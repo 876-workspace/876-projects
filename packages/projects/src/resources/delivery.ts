@@ -17,20 +17,20 @@ import {
 import {
   activeDeliveryWorkListSchema,
   type ListActiveDeliveryWorkQuery,
-  compactImplementationContextSchema,
-  agentExecutionReportListSchema,
-  agentExecutionReportSchema,
-  agentExecutionReportSummaryListSchema,
+  compactRunContextSchema,
+  executionReportListSchema,
+  executionReportSchema,
+  executionReportSummaryListSchema,
   deliveryEventListSchema,
-  type CreateAgentExecutionReportInput,
-  type FinalizeAgentExecutionReportInput,
-  type ListAgentExecutionReportsQuery,
+  type CreateExecutionReportInput,
+  type FinalizeExecutionReportInput,
+  type ListExecutionReportsQuery,
 } from '../delivery-provenance-types'
 import {
   acceptanceCriterionListSchema,
   acceptanceCriterionSchema,
-  agentExecutionListSchema,
-  agentExecutionSchema,
+  executionListSchema,
+  executionSchema,
   aiHarnessListSchema,
   aiHarnessModelListSchema,
   aiHarnessModelSchema,
@@ -60,63 +60,63 @@ import {
   agentTraceEventsResponseSchema,
   harnessSessionSchema,
   resolvedAiAttributionSchema,
-  implementationBriefContextSchema,
-  implementationBriefListSchema,
-  implementationBriefSchema,
-  implementationContextSchema,
-  implementationDecisionListSchema,
-  implementationDecisionSchema,
-  implementationDependencyListSchema,
-  implementationDependencySchema,
-  implementationHandoffSchema,
-  implementationPlanRevisionListSchema,
-  implementationPlanSchema,
-  implementationRunListSchema,
-  implementationRunPlanAdoptionListSchema,
-  implementationRunSchema,
-  implementationStepListSchema,
-  implementationStepSchema,
-  implementationTaskDeletedSchema,
-  implementationTaskAttemptListSchema,
-  implementationTaskListSchema,
-  implementationTaskSchema,
-  implementationTaskSyncResultSchema,
+  briefContextSchema,
+  briefListSchema,
+  briefSchema,
+  runContextSchema,
+  decisionListSchema,
+  decisionSchema,
+  runDependencyListSchema,
+  runDependencySchema,
+  runHandoffSchema,
+  issuePlanRevisionListSchema,
+  issuePlanSchema,
+  runListSchema,
+  runPlanAdoptionListSchema,
+  runSchema,
+  runStepListSchema,
+  runStepSchema,
+  runTaskDeletedSchema,
+  runTaskAttemptListSchema,
+  runTaskListSchema,
+  runTaskSchema,
+  runTaskSyncResultSchema,
   projectRepositoryListSchema,
   projectRepositorySchema,
   repositoryListSchema,
   repositorySchema,
-  verificationCheckListSchema,
-  verificationCheckSchema,
+  verificationListSchema,
+  verificationSchema,
   type CreateAcceptanceCriterionInput,
   type UpdateDevelopmentTrackingPolicyInput,
   type AgentArtifactCaptureInitInput,
   type AgentArtifactCaptureFinalizeInput,
   type AgentArtifactCaptureFailInput,
-  type CreateAgentExecutionInput,
+  type CreateExecutionInput,
   type CreateHarnessSessionInput,
-  type CreateImplementationBriefInput,
-  type CreateImplementationDecisionInput,
-  type CreateImplementationDependencyInput,
-  type CreateImplementationPlanInput,
-  type CreateImplementationRunInput,
-  type CompleteImplementationRunInput,
-  type CreateImplementationStepInput,
-  type CreateImplementationTaskInput,
+  type CreateBriefInput,
+  type CreateDecisionInput,
+  type CreateRunDependencyInput,
+  type CreateIssuePlanInput,
+  type CreateRunInput,
+  type CompleteRunInput,
+  type CreateRunStepInput,
+  type CreateRunTaskInput,
   type CreateRepositoryInput,
-  type CreateVerificationCheckInput,
+  type CreateVerificationInput,
   type RequestOptions,
   type ResolveAiAttributionInput,
   type SubmitExecutionReportInput,
-  type SyncImplementationTasksInput,
+  type SyncRunTasksInput,
   type UpdateAcceptanceCriterionInput,
-  type UpdateAgentExecutionInput,
-  type UpdateImplementationBriefInput,
-  type UpdateImplementationDecisionInput,
-  type UpdateImplementationRunInput,
-  type UpdateImplementationStepInput,
-  type UpdateImplementationTaskInput,
+  type UpdateExecutionInput,
+  type UpdateBriefInput,
+  type UpdateDecisionInput,
+  type UpdateRunInput,
+  type UpdateRunStepInput,
+  type UpdateRunTaskInput,
   type UpdateRepositoryInput,
-  type UpdateVerificationCheckInput,
+  type UpdateVerificationInput,
 } from '../types'
 
 function base(organizationId: string) {
@@ -128,7 +128,7 @@ function joinFilter(value: string | string[]): string {
 }
 
 function toReportListQueryString(
-  params?: ListAgentExecutionReportsQuery & RequestOptions
+  params?: ListExecutionReportsQuery & RequestOptions
 ): string {
   if (!params) return ''
   const search = new URLSearchParams()
@@ -144,7 +144,7 @@ function toReportListQueryString(
   if (params.harnessKey) search.set('harnessKey', joinFilter(params.harnessKey))
   if (params.routeKey) search.set('routeKey', joinFilter(params.routeKey))
   if (params.status) search.set('status', joinFilter(params.status))
-  if (params.outcome) search.set('outcome', joinFilter(params.outcome))
+  if (params.result) search.set('result', joinFilter(params.result))
   if (typeof params.submittedFrom === 'number')
     search.set('submittedFrom', String(params.submittedFrom))
   if (typeof params.submittedTo === 'number')
@@ -336,13 +336,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/runs`,
           signal: options.signal,
         },
-        implementationRunListSchema
+        runListSchema
       )
     },
     create(
       organizationId: string,
       issueRef: string,
-      input: CreateImplementationRunInput,
+      input: CreateRunInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -353,7 +353,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationRunSchema
+        runSchema
       )
     },
     retrieve(
@@ -368,7 +368,7 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}`,
           signal: options.signal,
         },
-        implementationRunSchema
+        runSchema
       )
     },
     planAdoptions(
@@ -383,13 +383,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan-adoptions`,
           signal: options.signal,
         },
-        implementationRunPlanAdoptionListSchema
+        runPlanAdoptionListSchema
       )
     },
     update(
       organizationId: string,
       runId: string,
-      input: UpdateImplementationRunInput,
+      input: UpdateRunInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -400,14 +400,14 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationRunSchema
+        runSchema
       )
     },
     complete(
       organizationId: string,
       runId: string,
       options: RequestOptions = {},
-      input?: CompleteImplementationRunInput
+      input?: CompleteRunInput
     ) {
       return request(
         runtime,
@@ -417,7 +417,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input ?? {},
           signal: options.signal,
         },
-        implementationRunSchema
+        runSchema
       )
     },
     context(
@@ -432,7 +432,7 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/context`,
           signal: options.signal,
         },
-        implementationContextSchema
+        runContextSchema
       )
     },
     compactContext(
@@ -447,7 +447,7 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/context/compact`,
           signal: options.signal,
         },
-        compactImplementationContextSchema
+        compactRunContextSchema
       )
     },
     handoff(
@@ -462,7 +462,7 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/handoff`,
           signal: options.signal,
         },
-        implementationHandoffSchema
+        runHandoffSchema
       )
     },
     activity(
@@ -491,13 +491,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/steps`,
           signal: options.signal,
         },
-        implementationStepListSchema
+        runStepListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateImplementationStepInput,
+      input: CreateRunStepInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -508,7 +508,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationStepSchema
+        runStepSchema
       )
     },
     retrieve(
@@ -523,13 +523,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/steps/${encodeURIComponent(stepId)}`,
           signal: options.signal,
         },
-        implementationStepSchema
+        runStepSchema
       )
     },
     update(
       organizationId: string,
       stepId: string,
-      input: UpdateImplementationStepInput,
+      input: UpdateRunStepInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -540,7 +540,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationStepSchema
+        runStepSchema
       )
     },
     delete(
@@ -569,13 +569,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/briefs`,
           signal: options.signal,
         },
-        implementationBriefListSchema
+        briefListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateImplementationBriefInput,
+      input: CreateBriefInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -586,7 +586,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationBriefSchema
+        briefSchema
       )
     },
     retrieve(
@@ -601,13 +601,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}`,
           signal: options.signal,
         },
-        implementationBriefSchema
+        briefSchema
       )
     },
     update(
       organizationId: string,
       briefId: string,
-      input: UpdateImplementationBriefInput,
+      input: UpdateBriefInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -618,7 +618,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationBriefSchema
+        briefSchema
       )
     },
     delete(
@@ -648,7 +648,7 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context`,
           signal: options.signal,
         },
-        implementationBriefContextSchema
+        briefContextSchema
       )
     },
   }
@@ -662,13 +662,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dependencies`,
           signal: options.signal,
         },
-        implementationDependencyListSchema
+        runDependencyListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateImplementationDependencyInput,
+      input: CreateRunDependencyInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -679,7 +679,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationDependencySchema
+        runDependencySchema
       )
     },
     delete(
@@ -708,13 +708,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/decisions`,
           signal: options.signal,
         },
-        implementationDecisionListSchema
+        decisionListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateImplementationDecisionInput,
+      input: CreateDecisionInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -725,7 +725,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationDecisionSchema
+        decisionSchema
       )
     },
     retrieve(
@@ -740,13 +740,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}`,
           signal: options.signal,
         },
-        implementationDecisionSchema
+        decisionSchema
       )
     },
     update(
       organizationId: string,
       decisionId: string,
-      input: UpdateImplementationDecisionInput,
+      input: UpdateDecisionInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -757,7 +757,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        implementationDecisionSchema
+        decisionSchema
       )
     },
   }
@@ -771,13 +771,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/executions`,
           signal: options.signal,
         },
-        agentExecutionListSchema
+        executionListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateAgentExecutionInput,
+      input: CreateExecutionInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -788,7 +788,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        agentExecutionSchema
+        executionSchema
       )
     },
     retrieve(
@@ -803,13 +803,13 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}`,
           signal: options.signal,
         },
-        agentExecutionSchema
+        executionSchema
       )
     },
     update(
       organizationId: string,
       executionId: string,
-      input: UpdateAgentExecutionInput,
+      input: UpdateExecutionInput,
       options: RequestOptions = {}
     ) {
       return request(
@@ -820,7 +820,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        agentExecutionSchema
+        executionSchema
       )
     },
     report(
@@ -837,7 +837,7 @@ export function createDeliveryResource(runtime: Runtime) {
           body: input,
           signal: options.signal,
         },
-        agentExecutionSchema
+        executionSchema
       )
     },
     reports: {
@@ -853,13 +853,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/reports${toReportHistoryQueryString(query)}`,
             signal: query.signal,
           },
-          agentExecutionReportListSchema
+          executionReportListSchema
         )
       },
       create(
         organizationId: string,
         executionId: string,
-        input: CreateAgentExecutionReportInput,
+        input: CreateExecutionReportInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -870,7 +870,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          agentExecutionReportSchema
+          executionReportSchema
         )
       },
     },
@@ -886,38 +886,38 @@ export function createDeliveryResource(runtime: Runtime) {
           path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
           signal: options.signal,
         },
-        agentExecutionSchema
+        executionSchema
       )
     },
   }
 
-  const verificationChecks = {
+  const verifications = {
     list(organizationId: string, runId: string, options: RequestOptions = {}) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verification-checks`,
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
           signal: options.signal,
         },
-        verificationCheckListSchema
+        verificationListSchema
       )
     },
     create(
       organizationId: string,
       runId: string,
-      input: CreateVerificationCheckInput,
+      input: CreateVerificationInput,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verification-checks`,
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
           body: input,
           signal: options.signal,
         },
-        verificationCheckSchema
+        verificationSchema
       )
     },
     retrieve(
@@ -929,27 +929,27 @@ export function createDeliveryResource(runtime: Runtime) {
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/verification-checks/${encodeURIComponent(checkId)}`,
+          path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
           signal: options.signal,
         },
-        verificationCheckSchema
+        verificationSchema
       )
     },
     update(
       organizationId: string,
       checkId: string,
-      input: UpdateVerificationCheckInput,
+      input: UpdateVerificationInput,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'PATCH',
-          path: `${base(organizationId)}/verification-checks/${encodeURIComponent(checkId)}`,
+          path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
           body: input,
           signal: options.signal,
         },
-        verificationCheckSchema
+        verificationSchema
       )
     },
   }
@@ -1390,7 +1390,7 @@ export function createDeliveryResource(runtime: Runtime) {
     reports: {
       list(
         organizationId: string,
-        query: ListAgentExecutionReportsQuery & RequestOptions = {}
+        query: ListExecutionReportsQuery & RequestOptions = {}
       ) {
         return request(
           runtime,
@@ -1399,7 +1399,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/reports${toReportListQueryString(query)}`,
             signal: query.signal,
           },
-          agentExecutionReportSummaryListSchema
+          executionReportSummaryListSchema
         )
       },
       listByRun(
@@ -1414,7 +1414,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/reports${toReportHistoryQueryString(query)}`,
             signal: query.signal,
           },
-          agentExecutionReportSummaryListSchema
+          executionReportSummaryListSchema
         )
       },
       retrieve(
@@ -1429,13 +1429,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/reports/${encodeURIComponent(reportId)}`,
             signal: options.signal,
           },
-          agentExecutionReportSchema
+          executionReportSchema
         )
       },
       finalize(
         organizationId: string,
         reportId: string,
-        input: FinalizeAgentExecutionReportInput,
+        input: FinalizeExecutionReportInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -1446,11 +1446,11 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          agentExecutionReportSchema
+          executionReportSchema
         )
       },
     },
-    verificationChecks,
+    verifications,
     acceptanceCriteria,
     sessions: {
       recordPresenceFailure(
@@ -1889,13 +1889,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan${search}`,
             signal: query.signal,
           },
-          implementationPlanSchema
+          issuePlanSchema
         )
       },
       upsert(
         organizationId: string,
         issueRef: string,
-        input: CreateImplementationPlanInput,
+        input: CreateIssuePlanInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -1906,7 +1906,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationPlanSchema
+          issuePlanSchema
         )
       },
       history(
@@ -1922,7 +1922,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/plan/history${search}`,
             signal: query.signal,
           },
-          implementationPlanRevisionListSchema
+          issuePlanRevisionListSchema
         )
       },
       getForRun(
@@ -1941,13 +1941,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan${search}`,
             signal: query.signal,
           },
-          implementationPlanSchema
+          issuePlanSchema
         )
       },
       upsertForRun(
         organizationId: string,
         runId: string,
-        input: Omit<CreateImplementationPlanInput, 'runId'>,
+        input: Omit<CreateIssuePlanInput, 'runId'>,
         options: RequestOptions = {}
       ) {
         return request(
@@ -1958,7 +1958,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationPlanSchema
+          issuePlanSchema
         )
       },
       historyForRun(
@@ -1974,7 +1974,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/plan/history${search}`,
             signal: query.signal,
           },
-          implementationPlanRevisionListSchema
+          issuePlanRevisionListSchema
         )
       },
     },
@@ -1991,13 +1991,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/tasks`,
             signal: options.signal,
           },
-          implementationTaskListSchema
+          runTaskListSchema
         )
       },
       createForIssue(
         organizationId: string,
         issueRef: string,
-        input: CreateImplementationTaskInput,
+        input: CreateRunTaskInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2008,7 +2008,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationTaskSchema
+          runTaskSchema
         )
       },
       list(
@@ -2023,13 +2023,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/tasks`,
             signal: options.signal,
           },
-          implementationTaskListSchema
+          runTaskListSchema
         )
       },
       create(
         organizationId: string,
         runId: string,
-        input: CreateImplementationTaskInput,
+        input: CreateRunTaskInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2040,13 +2040,13 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationTaskSchema
+          runTaskSchema
         )
       },
       sync(
         organizationId: string,
         runId: string,
-        input: SyncImplementationTasksInput,
+        input: SyncRunTasksInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2057,7 +2057,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationTaskSyncResultSchema
+          runTaskSyncResultSchema
         )
       },
       retrieve(
@@ -2072,7 +2072,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
             signal: options.signal,
           },
-          implementationTaskSchema
+          runTaskSchema
         )
       },
       attempts(
@@ -2087,13 +2087,13 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}/attempts`,
             signal: options.signal,
           },
-          implementationTaskAttemptListSchema
+          runTaskAttemptListSchema
         )
       },
       update(
         organizationId: string,
         taskId: string,
-        input: UpdateImplementationTaskInput,
+        input: UpdateRunTaskInput,
         options: RequestOptions = {}
       ) {
         return request(
@@ -2104,7 +2104,7 @@ export function createDeliveryResource(runtime: Runtime) {
             body: input,
             signal: options.signal,
           },
-          implementationTaskSchema
+          runTaskSchema
         )
       },
       remove(
@@ -2119,7 +2119,7 @@ export function createDeliveryResource(runtime: Runtime) {
             path: `${base(organizationId)}/tasks/${encodeURIComponent(taskId)}`,
             signal: options.signal,
           },
-          implementationTaskDeletedSchema
+          runTaskDeletedSchema
         )
       },
     },

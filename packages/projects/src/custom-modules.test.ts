@@ -18,7 +18,9 @@ import {
 
 describe('custom module layout entities', () => {
   it('accepts custom-module entity keys', () => {
-    expect(layoutEntitySchema.parse('custom-module:risk-log')).toBe('custom-module:risk-log')
+    expect(layoutEntitySchema.parse('custom-module:risk-log')).toBe(
+      'custom-module:risk-log'
+    )
   })
 
   it('rejects malformed custom module entities', () => {
@@ -31,8 +33,10 @@ describe('custom module layout entities', () => {
   })
 
   it('extracts the module key', () => {
-    expect(customModuleKeyFromLayoutEntity('custom-module:risk-log')).toBe('risk-log')
-    expect(customModuleKeyFromLayoutEntity('phase')).toBeNull()
+    expect(customModuleKeyFromLayoutEntity('custom-module:risk-log')).toBe(
+      'risk-log'
+    )
+    expect(customModuleKeyFromLayoutEntity('milestone')).toBeNull()
   })
 })
 
@@ -135,7 +139,13 @@ describe('custom module contracts', () => {
       projectId: null,
       title: 'Risk one',
       statusKey: 'triage',
-      fields: { owner: 'ada', score: 3, flagged: true, tags: ['a'], note: null },
+      fields: {
+        owner: 'ada',
+        score: 3,
+        flagged: true,
+        tags: ['a'],
+        note: null,
+      },
       createdBy: null,
       updatedBy: null,
       createdAt: 1,
@@ -209,7 +219,11 @@ describe('custom module contracts', () => {
   })
 
   it('accepts custom record automation triggers', () => {
-    for (const trigger of ['custom-record.created', 'custom-record.updated', 'custom-record.status-changed'] as const) {
+    for (const trigger of [
+      'custom-record.created',
+      'custom-record.updated',
+      'custom-record.status-changed',
+    ] as const) {
       expect(automationTriggerSchema.parse(trigger)).toBe(trigger)
     }
   })

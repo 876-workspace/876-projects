@@ -162,7 +162,7 @@ export function canonicalRuntimeIntent(
   return JSON.stringify(snapshot)
 }
 
-export const agentExecutionUsageInputSchema = z.strictObject({
+export const executionUsageInputSchema = z.strictObject({
   inputTokens: z.number().int().nonnegative().optional(),
   cachedInputTokens: z.number().int().nonnegative().optional(),
   outputTokens: z.number().int().nonnegative().optional(),
@@ -180,9 +180,7 @@ export const agentExecutionUsageInputSchema = z.strictObject({
     .optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 })
-export type AgentExecutionUsageInput = z.infer<
-  typeof agentExecutionUsageInputSchema
->
+export type ExecutionUsageInput = z.infer<typeof executionUsageInputSchema>
 
 function asSemanticKey(key: string): AiExecutionOption['semanticKey'] {
   const parsed = semanticOptionKeySchema.safeParse(key)
@@ -274,7 +272,7 @@ export function buildExecutionConfiguration(
   })
 }
 
-// Canonical reasoning for the projected AgentExecution column. Prefers the
+// Canonical reasoning for the projected Execution column. Prefers the
 // normalized value, falls back to the raw report, and returns null (with raw
 // preserved by the caller) when neither maps onto the canonical scale.
 export function resolveExecutionReasoningCanonical(input: {

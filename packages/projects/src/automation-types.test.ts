@@ -15,7 +15,7 @@ describe('workflow automation contracts', () => {
       'work-item.created',
       'work-item.updated',
       'work-item.state-changed',
-      'phase.completed',
+      'milestone.completed',
       'due-date.approaching',
       'time-entry.submitted',
       'budget.threshold-reached',
@@ -25,9 +25,7 @@ describe('workflow automation contracts', () => {
   })
 
   it('rejects unknown triggers', () => {
-    expect(() =>
-      automationTriggerSchema.parse('issue.exploded')
-    ).toThrow()
+    expect(() => automationTriggerSchema.parse('issue.exploded')).toThrow()
   })
 
   it('discriminates automation actions by type', () => {

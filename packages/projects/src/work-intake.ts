@@ -5,16 +5,18 @@ export const WORK_SHAPES = [
   'bug',
   'single-change',
   'feature',
-  'initiative',
+  'multi-issue-work',
 ] as const
 export const workShapeSchema = z.enum(WORK_SHAPES)
 export type WorkShape = z.infer<typeof workShapeSchema>
 
+export const workShapeInputSchema = workShapeSchema
+
 export const workIntentSchema = z.strictObject({
-  shape: workShapeSchema,
+  shape: workShapeInputSchema,
   summary: z.string().trim().min(1).max(500),
   projectId: z.string().trim().min(1).optional(),
-  phaseId: z.string().trim().min(1).optional(),
+  milestoneId: z.string().trim().min(1).optional(),
   parentIssueId: z.string().trim().min(1).optional(),
   issueId: z.string().trim().min(1).optional(),
 })

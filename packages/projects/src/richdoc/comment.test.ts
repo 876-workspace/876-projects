@@ -41,7 +41,7 @@ describe('richdoc comment profile', () => {
         fallback: { title: 'T' },
       }),
       testBlock('reference', {
-        targetType: 'phase',
+        targetType: 'milestone',
         targetId: 'ms_1',
         fallback: { title: 'P' },
       }),
@@ -78,7 +78,7 @@ describe('richdoc comment profile', () => {
     'risk',
     'assumption',
     'acceptance-criteria',
-    'verification-check',
+    'verification',
     'dependency',
     'code-reference',
     'file-reference',

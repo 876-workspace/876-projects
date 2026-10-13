@@ -13,8 +13,8 @@ const row = {
   label: null,
   externalId: 'abc',
   state: null,
-  implementationRunId: 'imprun_1',
-  agentExecutionId: 'agex_1',
+  runId: 'imprun_1',
+  executionId: 'agex_1',
   repositoryId: 'repo_1',
   metadata: null,
   createdAt: 1700000000,
@@ -42,8 +42,8 @@ describe('development link execution transport', () => {
     const input = {
       kind: 'commit' as const,
       url: row.url,
-      agentExecutionId: 'agex_1',
-      implementationRunId: 'imprun_1',
+      executionId: 'agex_1',
+      runId: 'imprun_1',
       repositoryId: 'repo_1',
     }
     const result = await client.developmentLinks.create(
@@ -51,23 +51,23 @@ describe('development link execution transport', () => {
       'PROJ-1',
       input
     )
-    expect(result.data?.agentExecutionId).toBe('agex_1')
+    expect(result.data?.executionId).toBe('agex_1')
     expect(fetch.mock.calls[0][0]).toBe(
       'https://projects.test/v1/organizations/org%2F1/issues/PROJ-1/development-links'
     )
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(input)
   })
   it('transports explicit clearing without dropping null', async () => {
-    const { client, fetch } = setup({ ...row, agentExecutionId: null })
+    const { client, fetch } = setup({ ...row, executionId: null })
     await client.developmentLinks.update('org_1', 'devl_1', {
-      agentExecutionId: null,
+      executionId: null,
     })
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
-      agentExecutionId: null,
+      executionId: null,
     })
   })
   it('preserves compatibility for old server responses without execution field', async () => {
-    const { agentExecutionId: omitted, ...legacy } = row
+    const { executionId: omitted, ...legacy } = row
     const { client } = setup(legacy)
     const result = await client.developmentLinks.create('org_1', 'PROJ-1', {
       kind: 'commit',
@@ -75,6 +75,6 @@ describe('development link execution transport', () => {
     })
     expect(omitted).toBe('agex_1')
     expect(result.error).toBeNull()
-    expect(result.data?.agentExecutionId).toBeNull()
+    expect(result.data?.executionId).toBeNull()
   })
 })
