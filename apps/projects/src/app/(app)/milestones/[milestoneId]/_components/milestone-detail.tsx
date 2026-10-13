@@ -16,6 +16,8 @@ import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { termLabel } from '@876/projects/vocabulary'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
 import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
 
@@ -124,198 +126,189 @@ export function MilestoneDetailView({
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-6">
-          <section
-            aria-label={`${milestoneNoun} progress`}
-            className="border-line border-b pb-5"
-          >
-            <h2 className="text-fg mb-2 text-[13.5px] font-medium">Progress</h2>
-            <div className="flex items-center justify-between gap-4 text-[12.5px]">
-              <span className="text-fg-muted">
-                {summary
-                  ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete`
-                  : 'Progress unavailable'}
-              </span>
-              <span className="text-fg font-medium tabular-nums">
-                {summary ? `${summary.progressPercent}%` : '—'}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label={`${milestoneNoun} progress`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={summary?.progressPercent ?? 0}
-              className="bg-surface-2 mt-2 h-1.5 overflow-hidden rounded-full"
-            >
-              <div
-                className="bg-good h-full rounded-full"
-                style={{ width: `${summary?.progressPercent ?? 0}%` }}
+          <section aria-label={`${milestoneNoun} progress`}>
+            <ProjectsCard>
+              <ProjectsSectionHeading
+                title="Progress"
+                detail={
+                  summary
+                    ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete · ${summary.progressPercent}%`
+                    : 'Progress unavailable'
+                }
               />
-            </div>
+              <div
+                role="progressbar"
+                aria-label={`${milestoneNoun} progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={summary?.progressPercent ?? 0}
+                className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
+              >
+                <div
+                  className="bg-good h-full rounded-full"
+                  style={{ width: `${summary?.progressPercent ?? 0}%` }}
+                />
+              </div>
+            </ProjectsCard>
           </section>
 
-          <section
-            aria-labelledby="milestone-issues"
-            className="border-line border-b pb-5"
-          >
-            <h2
-              id="milestone-issues"
-              className="text-fg mb-2 text-[13.5px] font-medium"
-            >
-              Issues ({summary?.issueCount ?? issues.length})
-            </h2>
-            {issues.length === 0 ? (
-              <p className="text-fg-muted text-[12.5px]">
-                No issues are assigned to this {milestoneNoun.toLowerCase()}{' '}
-                yet.
-              </p>
-            ) : (
-              <ul className="divide-line border-line divide-y border-y">
-                {issues.map((issue) => (
-                  <li key={issue.id} className="py-2.5">
-                    <Link
-                      href={`/milestones/${encodeURIComponent(milestone.id)}?issue=${encodeURIComponent(issue.identifier)}`}
-                      className="text-fg text-[12.5px] font-medium hover:underline"
-                    >
-                      <span className="text-fg-muted mr-2 font-mono text-[11px]">
-                        {issue.identifier}
-                      </span>
-                      {issue.title}
-                    </Link>
-                    <Link
-                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                      className="text-fg-muted ml-2 text-[11px] hover:underline"
-                    >
-                      Open full issue
-                    </Link>
-                    {issue.summary ? (
-                      <p className="text-fg-muted mt-1 text-[12px]">
-                        {issue.summary}
+          <section aria-labelledby="milestone-issues">
+            <ProjectsCard>
+              <ProjectsSectionHeading
+                id="milestone-issues"
+                title={`Issues (${summary?.issueCount ?? issues.length})`}
+              />
+              {issues.length === 0 ? (
+                <p className="text-fg-muted text-[12.5px]">
+                  No issues are assigned to this {milestoneNoun.toLowerCase()}{' '}
+                  yet.
+                </p>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {issues.map((issue) => (
+                    <li key={issue.id} className="py-2.5">
+                      <Link
+                        href={`/milestones/${encodeURIComponent(milestone.id)}?issue=${encodeURIComponent(issue.identifier)}`}
+                        className="text-fg text-[12.5px] font-medium hover:underline"
+                      >
+                        <span className="text-fg-muted mr-2 font-mono text-[11px]">
+                          {issue.identifier}
+                        </span>
+                        {issue.title}
+                      </Link>
+                      <Link
+                        href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                        className="text-fg-muted ml-2 text-[11px] hover:underline"
+                      >
+                        Open full issue
+                      </Link>
+                      {issue.summary ? (
+                        <p className="text-fg-muted mt-1 text-[12px]">
+                          {issue.summary}
+                        </p>
+                      ) : null}
+                      <p className="text-fg-muted mt-1 text-[11.5px]">
+                        {issue.typeName ? `${issue.typeName} · ` : ''}
+                        {issue.stateName ?? issue.status}
+                        {issue.assigneeUserId
+                          ? ` · ${ownerLabels[issue.assigneeUserId] ?? issue.assigneeUserId}`
+                          : ''}
+                        {issue.subIssueCount > 0
+                          ? ` · ${issue.subIssueCount} child issues`
+                          : ''}
                       </p>
-                    ) : null}
-                    <p className="text-fg-muted mt-1 text-[11.5px]">
-                      {issue.typeName ? `${issue.typeName} · ` : ''}
-                      {issue.stateName ?? issue.status}
-                      {issue.assigneeUserId
-                        ? ` · ${ownerLabels[issue.assigneeUserId] ?? issue.assigneeUserId}`
-                        : ''}
-                      {issue.subIssueCount > 0
-                        ? ` · ${issue.subIssueCount} child issues`
-                        : ''}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ProjectsCard>
           </section>
 
           {planning &&
           (planning.sections.length > 0 || planning.exitCriteria.length > 0) ? (
-            <section
-              aria-label="Milestone and exit criteria"
-              className="border-line border-b pb-5"
-            >
-              <h2 className="text-fg mb-2 text-[13.5px] font-medium">
-                Milestone and exit criteria
-              </h2>
-              {planning.sections.map((section) => (
-                <details
-                  key={section.id}
-                  className="border-line border-t py-2.5"
-                >
-                  <summary className="text-fg cursor-pointer text-[12.5px] font-medium">
-                    {section.title}
-                  </summary>
-                  <p className="text-fg-muted mt-2 text-[12px] whitespace-pre-wrap">
-                    {section.bodyMarkdown}
-                  </p>
-                </details>
-              ))}
-              {planning.exitCriteria.length > 0 ? (
-                <ul className="mt-2 space-y-2">
-                  {planning.exitCriteria.map((criterion) => (
-                    <li key={criterion.id} className="text-fg text-[12px]">
-                      <span className="text-fg-muted mr-2">
-                        {criterion.status === 'passed' ? '✓' : '○'}
-                      </span>
-                      {criterion.description}
-                      <span className="text-fg-muted ml-2">
-                        {criterion.status}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+            <section aria-label="Milestone and exit criteria">
+              <ProjectsCard>
+                <ProjectsSectionHeading title="Milestone and exit criteria" />
+                {planning.sections.map((section) => (
+                  <details
+                    key={section.id}
+                    className="border-line border-t py-2.5"
+                  >
+                    <summary className="text-fg cursor-pointer text-[12.5px] font-medium">
+                      {section.title}
+                    </summary>
+                    <p className="text-fg-muted mt-2 text-[12px] whitespace-pre-wrap">
+                      {section.bodyMarkdown}
+                    </p>
+                  </details>
+                ))}
+                {planning.exitCriteria.length > 0 ? (
+                  <ul className="mt-2 space-y-2">
+                    {planning.exitCriteria.map((criterion) => (
+                      <li key={criterion.id} className="text-fg text-[12px]">
+                        <span className="text-fg-muted mr-2">
+                          {criterion.status === 'passed' ? '✓' : '○'}
+                        </span>
+                        {criterion.description}
+                        <span className="text-fg-muted ml-2">
+                          {criterion.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </ProjectsCard>
             </section>
           ) : null}
 
           {fieldValues.length > 0 ? (
-            <section
-              aria-label="Custom fields"
-              className="border-line border-b pb-5"
-            >
-              <h2 className="text-fg mb-2 text-[13.5px] font-medium">
-                Custom fields
-              </h2>
-              <dl>
-                {fieldValues.map((value) => (
-                  <div
-                    key={value.id}
-                    className="border-line flex items-center justify-between gap-4 border-t py-2 text-[12.5px] first:border-t-0 first:pt-0 last:pb-0"
-                  >
-                    <dt className="text-fg-muted">
-                      {fieldLabels.get(value.fieldId) ?? value.fieldKey}
-                    </dt>
-                    <dd className="text-fg text-right">
-                      {valueText(value.value)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+            <section aria-label="Custom fields">
+              <ProjectsCard>
+                <ProjectsSectionHeading title="Custom fields" />
+                <dl>
+                  {fieldValues.map((value) => (
+                    <div
+                      key={value.id}
+                      className="border-line flex items-center justify-between gap-4 border-t py-2 text-[12.5px] first:border-t-0 first:pt-0 last:pb-0"
+                    >
+                      <dt className="text-fg-muted">
+                        {fieldLabels.get(value.fieldId) ?? value.fieldKey}
+                      </dt>
+                      <dd className="text-fg text-right">
+                        {valueText(value.value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </ProjectsCard>
             </section>
           ) : null}
 
           <section aria-label="Activity">
-            <h2 className="text-fg mb-3 text-[13.5px] font-medium">Activity</h2>
-            {events.length === 0 ? (
-              <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
-            ) : (
-              <ol
-                aria-label={`${milestoneNoun} activity`}
-                className="border-line border-l"
-              >
-                {events.map((event) => (
-                  <li
-                    key={event.id}
-                    className="relative pb-5 pl-5 text-[12.5px] last:pb-0"
-                  >
-                    <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-fg font-medium">
-                        {event.actorUserId
-                          ? (ownerLabels[event.actorUserId] ??
-                            event.actorUserId)
-                          : 'System'}
-                      </span>
-                      <span className="text-fg-muted">
-                        {event.type.replaceAll('-', ' ')}
-                      </span>
-                      {event.fromValue || event.toValue ? (
-                        <span className="text-fg-muted">
-                          {event.fromValue ?? '—'} → {event.toValue ?? '—'}
-                        </span>
-                      ) : null}
-                    </div>
-                    <time
-                      className="text-fg-muted mt-1 block text-[11.5px]"
-                      dateTime={new Date(event.createdAt * 1000).toISOString()}
+            <ProjectsCard>
+              <ProjectsSectionHeading title="Activity" />
+              {events.length === 0 ? (
+                <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
+              ) : (
+                <ol
+                  aria-label={`${milestoneNoun} activity`}
+                  className="border-line border-l"
+                >
+                  {events.map((event) => (
+                    <li
+                      key={event.id}
+                      className="relative pb-5 pl-5 text-[12.5px] last:pb-0"
                     >
-                      {formatDate(event.createdAt)}
-                    </time>
-                  </li>
-                ))}
-              </ol>
-            )}
+                      <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-fg font-medium">
+                          {event.actorUserId
+                            ? (ownerLabels[event.actorUserId] ??
+                              event.actorUserId)
+                            : 'System'}
+                        </span>
+                        <span className="text-fg-muted">
+                          {event.type.replaceAll('-', ' ')}
+                        </span>
+                        {event.fromValue || event.toValue ? (
+                          <span className="text-fg-muted">
+                            {event.fromValue ?? '—'} → {event.toValue ?? '—'}
+                          </span>
+                        ) : null}
+                      </div>
+                      <time
+                        className="text-fg-muted mt-1 block text-[11.5px]"
+                        dateTime={new Date(
+                          event.createdAt * 1000
+                        ).toISOString()}
+                      >
+                        {formatDate(event.createdAt)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </ProjectsCard>
           </section>
         </div>
 

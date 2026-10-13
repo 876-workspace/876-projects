@@ -20,6 +20,7 @@ import {
   XCircle,
 } from '@876/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 import { AiMark } from '@/features/delivery/components/ai-mark'
@@ -93,37 +94,6 @@ function issueOrder(
     ['urgent', 'high', 'medium', 'low', 'none'].indexOf(a.priority) -
     ['urgent', 'high', 'medium', 'low', 'none'].indexOf(b.priority)
   return active || blocked || due || priority || b.updatedAt - a.updatedAt
-}
-
-function SectionHeading({
-  title,
-  href,
-  detail,
-}: {
-  title: string
-  href?: string
-  detail?: string
-}) {
-  return (
-    <div className="mb-3 flex min-w-0 items-baseline justify-between gap-3">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
-          {title}
-        </h2>
-        {detail ? (
-          <span className="text-fg-muted truncate text-[11px]">{detail}</span>
-        ) : null}
-      </div>
-      {href ? (
-        <Link
-          href={href}
-          className="text-fg-muted hover:text-fg shrink-0 text-[11.5px] font-medium"
-        >
-          See all
-        </Link>
-      ) : null}
-    </div>
-  )
 }
 
 function ActivityAge({ at, now }: { at: number; now: number }) {
@@ -617,7 +587,7 @@ function LiveNow({
   return (
     <section id="live-now" className="min-w-0 lg:col-span-7">
       <ProjectsCard>
-        <SectionHeading
+        <ProjectsSectionHeading
           title="Live & active work"
           href={canViewDelivery ? '/delivery' : undefined}
           detail={
@@ -711,7 +681,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
   return (
     <section className="min-w-0 lg:col-span-5">
       <ProjectsCard>
-        <SectionHeading title="My work" href="/issues" />
+        <ProjectsSectionHeading title="My work" href="/issues" />
         {rows.length ? (
           <ul className="divide-line divide-y">
             {rows.map((issue) => (
@@ -798,7 +768,7 @@ function ActiveProjects({
   return (
     <section className="min-w-0 lg:col-span-7">
       <ProjectsCard>
-        <SectionHeading title="Projects" href="/projects" />
+        <ProjectsSectionHeading title="Projects" href="/projects" />
         {rows.length ? (
           <ul className="divide-line divide-y">
             {rows.map((project) => {
@@ -848,7 +818,10 @@ function RecentReports({ reports }: { reports: ExecutionReportSummary[] }) {
   return (
     <section className="min-w-0 lg:col-span-5">
       <ProjectsCard>
-        <SectionHeading title="Recently completed" href="/reports/delivery" />
+        <ProjectsSectionHeading
+          title="Recently completed"
+          href="/reports/delivery"
+        />
         {reports.length ? (
           <ul className="divide-line min-w-0 divide-y">
             {reports.slice(0, REPORTS_LIMIT).map((report) => (

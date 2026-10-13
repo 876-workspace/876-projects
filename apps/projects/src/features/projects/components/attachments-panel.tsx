@@ -10,6 +10,7 @@ import {
   projectsButtonClass,
   ProjectsButton,
 } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 /** One linked file, resolved server-side to what a row has to show. */
@@ -151,132 +152,138 @@ export function AttachmentsPanel({
   }
 
   return (
-    <section aria-label="Attachments" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-fg text-[13.5px] font-medium">Attachments</h2>
-        {canEdit ? (
-          <>
-            <input
-              ref={fileInput}
-              type="file"
-              className="hidden"
-              aria-label="Choose a file to attach"
-              onChange={uploadFile}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {existingFiles.length > 0 ? (
-                <ProjectsButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  aria-expanded={choosingExisting}
-                  onClick={() => setChoosingExisting((open) => !open)}
-                >
-                  Attach existing file
-                </ProjectsButton>
-              ) : null}
-              <ProjectsButton
-                type="button"
-                size="sm"
-                onClick={() => fileInput.current?.click()}
-                disabled={uploading}
-              >
-                Add file
-              </ProjectsButton>
-            </div>
-          </>
-        ) : null}
-      </div>
-
-      {error ? (
-        <ProjectsNotice
-          title="Attachment not saved"
-          description={error.message}
-        />
-      ) : null}
-
-      {choosingExisting ? (
-        <ul aria-label="Files already in this project" className="space-y-2">
-          {existingFiles.map((file) => (
-            <li
-              key={file.fileId}
-              className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{file.name}</span>
-                {file.sizeBytes === null ? null : (
-                  <span className="text-fg-muted block text-[11.5px]">
-                    {formatBytes(file.sizeBytes)}
-                  </span>
-                )}
-              </span>
-              <ProjectsButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label={`Attach ${file.name}`}
-                disabled={pendingFileId === file.fileId}
-                onClick={() => void linkExistingFile(file.fileId)}
-              >
-                Attach
-              </ProjectsButton>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {uploading ? (
-        <p role="status" className="text-fg-muted text-[12.5px]">
-          {`Uploading ${Math.round(fraction * 100)}%`}
-        </p>
-      ) : null}
-
-      {rows.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">
-          No files yet. Add a file to share it with the team.
-        </p>
-      ) : (
-        <ul aria-label="Attachments" className="space-y-2">
-          {rows.map((row) => (
-            <li
-              key={row.linkId}
-              className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{row.name}</span>
-                <span className="text-fg-muted block text-[11.5px]">
-                  {rowMeta(row)}
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
-                {row.downloadUrl ? (
-                  <a
-                    href={row.downloadUrl}
-                    download={row.name}
-                    rel="noreferrer"
-                    className={projectsButtonClass('secondary', 'sm')}
-                    aria-label={`Download ${row.name}`}
-                  >
-                    Download
-                  </a>
-                ) : null}
-                {canEdit ? (
+    <section aria-label="Attachments" className="min-w-0">
+      <ProjectsCard>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
+            Attachments
+          </h2>
+          {canEdit ? (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                className="hidden"
+                aria-label="Choose a file to attach"
+                onChange={uploadFile}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                {existingFiles.length > 0 ? (
                   <ProjectsButton
                     type="button"
                     variant="secondary"
                     size="sm"
-                    aria-label={`Remove ${row.name}`}
-                    disabled={pendingLinkId === row.linkId}
-                    onClick={() => void removeAttachment(row.linkId)}
+                    aria-expanded={choosingExisting}
+                    onClick={() => setChoosingExisting((open) => !open)}
                   >
-                    Remove
+                    Attach existing file
                   </ProjectsButton>
                 ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+                <ProjectsButton
+                  type="button"
+                  size="sm"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={uploading}
+                >
+                  Add file
+                </ProjectsButton>
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        {error ? (
+          <ProjectsNotice
+            title="Attachment not saved"
+            description={error.message}
+          />
+        ) : null}
+
+        {choosingExisting ? (
+          <ul aria-label="Files already in this project" className="space-y-2">
+            {existingFiles.map((file) => (
+              <li
+                key={file.fileId}
+                className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {file.name}
+                  </span>
+                  {file.sizeBytes === null ? null : (
+                    <span className="text-fg-muted block text-[11.5px]">
+                      {formatBytes(file.sizeBytes)}
+                    </span>
+                  )}
+                </span>
+                <ProjectsButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`Attach ${file.name}`}
+                  disabled={pendingFileId === file.fileId}
+                  onClick={() => void linkExistingFile(file.fileId)}
+                >
+                  Attach
+                </ProjectsButton>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {uploading ? (
+          <p role="status" className="text-fg-muted text-[12.5px]">
+            {`Uploading ${Math.round(fraction * 100)}%`}
+          </p>
+        ) : null}
+
+        {rows.length === 0 ? (
+          <p className="text-fg-muted text-[12.5px]">
+            No files yet. Add a file to share it with the team.
+          </p>
+        ) : (
+          <ul aria-label="Attachments" className="space-y-2">
+            {rows.map((row) => (
+              <li
+                key={row.linkId}
+                className="text-fg flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{row.name}</span>
+                  <span className="text-fg-muted block text-[11.5px]">
+                    {rowMeta(row)}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {row.downloadUrl ? (
+                    <a
+                      href={row.downloadUrl}
+                      download={row.name}
+                      rel="noreferrer"
+                      className={projectsButtonClass('secondary', 'sm')}
+                      aria-label={`Download ${row.name}`}
+                    >
+                      Download
+                    </a>
+                  ) : null}
+                  {canEdit ? (
+                    <ProjectsButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      aria-label={`Remove ${row.name}`}
+                      disabled={pendingLinkId === row.linkId}
+                      onClick={() => void removeAttachment(row.linkId)}
+                    >
+                      Remove
+                    </ProjectsButton>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ProjectsCard>
     </section>
   )
 }

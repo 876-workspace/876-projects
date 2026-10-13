@@ -18,6 +18,8 @@ import { WorkBreakdownData } from '@/features/projects/components/work-breakdown
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { projectsButtonClass } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { IssuesTable } from '@/design-system/data/issues-table'
@@ -179,72 +181,62 @@ export async function ProjectDetailData({
 
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <section
-            aria-label="Project health"
-            className="border-line border-b pb-6"
-          >
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
-                Project health
-              </h2>
-              <span className="text-fg-muted text-[11px] tabular-nums">
-                {completed} of {total} complete
-              </span>
-            </div>
-            <div
-              className="bg-fg/[0.08] h-1.5 overflow-hidden rounded-full"
-              role="progressbar"
-              aria-label={`${completed} of ${total} work items complete`}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={completed}
-            >
-              <div
-                className="bg-good h-full rounded-full"
-                style={{ width: `${completion}%` }}
+          <section aria-label="Project health">
+            <ProjectsCard>
+              <ProjectsSectionHeading
+                title="Project health"
+                detail={`${completed} of ${total} complete`}
               />
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {[
-                ['Open', completeSet ? open : null],
-                ['In progress', completeSet ? inProgress : null],
-                ['Overdue', completeSet ? overdue : null],
-                ['Completed', completeSet ? completed : null],
-                ['Work items', total],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex min-w-0 flex-col">
-                  <dt className="text-fg-muted order-2 text-[11px]">
-                    {label as string}
-                  </dt>
-                  <dd className="text-fg order-1 text-[18px] leading-6 font-medium tabular-nums">
-                    {value === null ? '—' : value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {issuesResult.data?.has_more ? (
-              <p className="text-fg-muted mt-3 text-[11px]">
-                Detailed work counts are hidden because this project has more
-                work items than the current workspace page loaded.
-              </p>
-            ) : null}
+              <div
+                className="bg-fg/[0.08] h-1.5 overflow-hidden rounded-full"
+                role="progressbar"
+                aria-label={`${completed} of ${total} work items complete`}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={completed}
+              >
+                <div
+                  className="bg-good h-full rounded-full"
+                  style={{ width: `${completion}%` }}
+                />
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {[
+                  ['Open', completeSet ? open : null],
+                  ['In progress', completeSet ? inProgress : null],
+                  ['Overdue', completeSet ? overdue : null],
+                  ['Completed', completeSet ? completed : null],
+                  ['Work items', total],
+                ].map(([label, value]) => (
+                  <div key={label as string} className="flex min-w-0 flex-col">
+                    <dt className="text-fg-muted order-2 text-[11px]">
+                      {label as string}
+                    </dt>
+                    <dd className="text-fg order-1 text-[18px] leading-6 font-medium tabular-nums">
+                      {value === null ? '—' : value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {issuesResult.data?.has_more ? (
+                <p className="text-fg-muted mt-3 text-[11px]">
+                  Detailed work counts are hidden because this project has more
+                  work items than the current workspace page loaded.
+                </p>
+              ) : null}
+            </ProjectsCard>
           </section>
 
           <section aria-label="Work" className="min-w-0">
-            <div className="flex items-baseline justify-between gap-3 pb-3">
-              <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
-                Work
-              </h2>
-              <Link
+            <ProjectsCard>
+              <ProjectsSectionHeading
+                title="Work"
                 href={`/issues?project=${encodedId}`}
-                className="text-fg-muted hover:text-fg shrink-0 text-[11.5px] font-medium"
-              >
-                See all
-              </Link>
-            </div>
-            <div className="min-w-0 overflow-x-auto">
-              <IssuesTable issues={issues} issuesHref="/issues" />
-            </div>
+              />
+              <div className="min-w-0 overflow-x-auto">
+                <IssuesTable issues={issues} issuesHref="/issues" />
+              </div>
+            </ProjectsCard>
           </section>
         </div>
 

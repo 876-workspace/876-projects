@@ -45,7 +45,7 @@ describe('ProjectCustomFieldsPanel', () => {
   })
 
   it('shows labeled values on the project overview', () => {
-    render(
+    const { container } = render(
       <ProjectCustomFieldsPanel
         fields={[...fields]}
         values={[
@@ -67,6 +67,7 @@ describe('ProjectCustomFieldsPanel', () => {
     )
     expect(screen.getByText('Business unit')).toBeInTheDocument()
     expect(screen.getByText('Retail')).toBeInTheDocument()
+    expect(container.querySelector('.rounded-card')).not.toBeNull()
   })
 
   it('formats booleans and missing values', () => {
