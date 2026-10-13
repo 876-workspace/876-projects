@@ -7,6 +7,13 @@ database queries and transactions. Shared wire contracts live in
 
 ## Project identity and Live projection
 
+Live delivery uses observed, unexpired execution leases for active counts and
+keeps completion and idle/waiting history for five hours. Task progress and Run
+Step stages are distinct. A completed Run inside an open Milestone can be shown
+as recently completed without marking the Milestone complete. Expired terminal
+work is not actionable attention; expired nonterminal work retains its durable
+status without inferring success or failure from silence.
+
 `20261013060000_project_identity` adds separate manual/detected identity and
 metadata observation JSON plus a repository-relative root path. It fill-seeds
 the explicit 876 Projects icon without overwriting a manual choice. No images
