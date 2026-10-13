@@ -1,8 +1,10 @@
 import Link from 'next/link'
 
 /**
- * Card section heading: medium title with an optional quiet detail and an
- * optional "See all" link. Pairs with ProjectsCard.
+ * In-card group heading: medium title with an optional quiet detail and an
+ * optional "See all" link. Pairs with ProjectsCard for forms and settings
+ * groups. Workspace section titles that sit above a card use
+ * ProjectsSectionHeader instead.
  */
 export function ProjectsSectionHeading({
   title,

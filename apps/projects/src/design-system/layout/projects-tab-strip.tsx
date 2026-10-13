@@ -21,13 +21,14 @@ export function isProjectsTabActive(
 }
 
 /**
- * Quiet record tab strip: muted labels, dark semibold active with a small
- * underline. Scrolls horizontally on narrow screens and nudges the active
- * tab into view on navigation.
+ * Record tab rail: one segmented surface with a filled selected tab.
+ * Scrolls horizontally on narrow screens, nudges the active tab into view
+ * on navigation, and fades the track edges while overflow exists.
  */
 export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
   const pathname = usePathname()
   const activeRef = useRef<HTMLAnchorElement | null>(null)
+  const trackRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({
@@ -36,30 +37,46 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
     })
   }, [pathname])
 
+  useEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth
+      track.dataset.fadeLeft = String(track.scrollLeft > 1)
+      track.dataset.fadeRight = String(track.scrollLeft < max - 1)
+    }
+    update()
+    track.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      track.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [tabs.length, pathname])
+
   return (
-    <nav
-      aria-label="Detail sections"
-      className="projects-no-scrollbar border-line -mb-px flex max-w-full min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b"
-    >
-      {tabs.map((tab) => {
-        const active = isProjectsTabActive(tab, pathname)
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            ref={active ? activeRef : undefined}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              'focus-visible:outline-info -mb-px inline-flex shrink-0 items-center border-b-2 px-2 py-2.5 text-[12.5px] whitespace-nowrap transition-colors first:pl-0 focus-visible:outline-2 focus-visible:outline-offset-1',
-              active
-                ? 'border-fg text-fg font-semibold'
-                : 'text-fg-muted hover:text-fg border-transparent font-medium'
-            )}
-          >
-            {tab.label}
-          </Link>
-        )
-      })}
+    <nav aria-label="Detail sections" className="projects-tab-rail">
+      <div ref={trackRef} className="projects-tab-track">
+        {tabs.map((tab) => {
+          const active = isProjectsTabActive(tab, pathname)
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              ref={active ? activeRef : undefined}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'focus-visible:outline-info inline-flex min-h-(--projects-tab-height) shrink-0 items-center rounded-sm px-3.5 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+                active
+                  ? 'bg-surface text-fg font-semibold shadow-xs'
+                  : 'text-fg-muted hover:text-fg font-medium'
+              )}
+            >
+              {tab.label}
+            </Link>
+          )
+        })}
+      </div>
     </nav>
   )
 }

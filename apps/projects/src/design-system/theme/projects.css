@@ -97,6 +97,122 @@ body {
   line-height: 1.4;
 }
 
+/* ── Workspace sections ────────────────────────────────────────────
+   Gray is the workspace; cards are the content. Section headings belong
+   to the workspace, immediately above the card they describe. */
+/* Only the rhythm token lives here: layout utilities stay in the component
+   so responsive display classes keep composing. */
+.projects-section {
+  gap: var(--projects-section-header-gap);
+}
+
+.projects-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.projects-section-title {
+  color: var(--projects-fg);
+  font-size: var(--projects-text-section-title);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.projects-section-detail {
+  color: var(--projects-fg-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects-section-action {
+  color: var(--projects-fg-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.projects-section-action:hover {
+  color: var(--projects-fg);
+}
+
+.projects-section-action:focus-visible {
+  outline: 2px solid var(--projects-info);
+  outline-offset: 2px;
+  border-radius: var(--projects-radius-sm);
+}
+
+/* ── Record tab rail ───────────────────────────────────────────────
+   One segmented surface for record navigation; the track scrolls
+   horizontally with edge fades instead of a visible scrollbar. */
+.projects-tab-rail {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--projects-border);
+  border-radius: var(--projects-radius-control);
+  background: var(--projects-sunken);
+  padding: 4px;
+}
+
+.projects-tab-track {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.projects-tab-track::-webkit-scrollbar {
+  display: none;
+}
+
+.projects-tab-track[data-fade-left='true'][data-fade-right='true'] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 20px,
+    black calc(100% - 20px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 20px,
+    black calc(100% - 20px),
+    transparent
+  );
+}
+
+.projects-tab-track[data-fade-left='true']:not([data-fade-right='true']) {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 20px);
+  mask-image: linear-gradient(to right, transparent, black 20px);
+}
+
+.projects-tab-track[data-fade-right='true']:not([data-fade-left='true']) {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - 20px),
+    transparent
+  );
+  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
+}
+
+.projects-tab-rail .projects-tab-track:focus-within {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 /* ── Quiet data tables ───────────────────────────────────────────────
    Compact rows (~36px), subtle headers, hairline separators, no chrome. */
 .projects-table {

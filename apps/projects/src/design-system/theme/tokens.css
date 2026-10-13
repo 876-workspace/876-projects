@@ -46,10 +46,16 @@
   --projects-radius-pill: 999px;
 
   --projects-text-title: clamp(30px, 2.7vw, 40px);
+  --projects-text-section-title: 18px;
   --projects-text-body: 14px;
   --projects-text-small: 13px;
   --projects-text-micro: 12px;
   --projects-card-padding: 20px;
+
+  /* workspace section rhythm: headings sit on the frame above their card */
+  --projects-section-gap: 24px;
+  --projects-section-header-gap: 10px;
+  --projects-tab-height: 40px;
 
   /* elevation: keep shadows nearly invisible; borders do the work */
   --projects-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
@@ -117,6 +123,13 @@
     --projects-info-soft: #17224a;
     --projects-warning-soft: #3a2410;
     --projects-hatch-track: rgb(255 255 255 / 0.14);
+  }
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --projects-text-section-title: 20px;
+    --projects-section-gap: 30px;
   }
 }
 
