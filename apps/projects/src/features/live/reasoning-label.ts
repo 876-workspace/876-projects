@@ -1,0 +1,24 @@
+const REASONING_EFFORT_LABELS: Record<string, string> = {
+  none: 'None',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'XHigh',
+  max: 'Max',
+  ultra: 'Ultra',
+}
+
+// Human-readable reasoning effort for Live surfaces. Known values use
+// reviewed labels (xhigh keeps its semantic XHigh capitalization);
+// unknown values are humanized conservatively without changing storage.
+export function formatReasoningEffortLabel(value: string): string {
+  const trimmed = value.trim()
+  const known = REASONING_EFFORT_LABELS[trimmed.toLowerCase()]
+  if (known) return known
+  return trimmed
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((part) => `${part[0]?.toLocaleUpperCase()}${part.slice(1)}`)
+    .join(' ')
+}
