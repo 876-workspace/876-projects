@@ -7,6 +7,7 @@ import { parseMilestoneFilters } from '@/features/projects/milestone-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { MilestoneSearchParams } from '@/types/planning'
 
@@ -33,9 +34,9 @@ export default async function MilestonesPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <div className="border-line border-y">
+            <ProjectsCard padding={false}>
               <ProjectsTableSkeleton rows={8} columns={5} />
-            </div>
+            </ProjectsCard>
           }
         >
           <MilestoneListData

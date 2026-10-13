@@ -101,7 +101,7 @@ export default async function IssuesPage({ searchParams }: Props) {
       />
       <div className="mt-5">
         <ProjectsTableCard
-          title="Issues"
+          ariaLabel="Issues"
           description="Filter and group the work in this workspace."
           toolbar={
             <IssueFilterBar

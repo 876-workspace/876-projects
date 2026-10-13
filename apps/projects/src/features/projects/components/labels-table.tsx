@@ -10,7 +10,7 @@ import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 export function ProjectsLabelsTable({ labels }: { labels: readonly Label[] }) {
   return (
     <ProjectsTableCard
-      title="Labels"
+      ariaLabel="Labels"
       description="Labels available to organize work."
       footer={`${labels.length} labels`}
     >

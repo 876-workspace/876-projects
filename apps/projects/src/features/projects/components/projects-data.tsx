@@ -122,7 +122,7 @@ export async function ProjectsData({
         />
       ) : null}
       <ProjectsTableCard
-        title="Projects"
+        ariaLabel="Projects"
         description={`${rows.length} projects in this view`}
         footer={
           result.data?.has_more

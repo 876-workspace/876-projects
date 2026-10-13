@@ -8,7 +8,10 @@ import { useState } from 'react'
 import { cyclesClient } from '@/lib/client/cycles'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 
 export function CycleIssues({
   cycleId,
@@ -35,12 +38,12 @@ export function CycleIssues({
   }
 
   return (
-    <section aria-label="Work items">
+    <ProjectsSection aria-label="Work items">
+      <ProjectsSectionHeader
+        title="Work items"
+        detail={`${assignedIssues.length} assigned`}
+      />
       <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Work items"
-          detail={`${assignedIssues.length} assigned`}
-        />
         {assignedIssues.length === 0 ? (
           <div className="text-fg-muted text-[12.5px]">
             No work items assigned.
@@ -71,6 +74,6 @@ export function CycleIssues({
           </ul>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }

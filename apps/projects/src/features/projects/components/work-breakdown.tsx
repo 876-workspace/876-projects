@@ -17,7 +17,10 @@ import { taskListsClient } from '@/lib/client'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
@@ -146,12 +149,12 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
   return (
     <>
       {hasTaskListStructure ? (
-        <section
+        <ProjectsSection
           data-testid="mobile-work-breakdown"
-          className="flex flex-col gap-5 sm:hidden"
+          className="sm:hidden"
         >
+          <ProjectsSectionHeader title="Work breakdown" />
           <ProjectsCard>
-            <ProjectsSectionHeading title="Work breakdown" />
             {groups.map((group) => {
               if (
                 group.taskLists.length === 0 &&
@@ -218,16 +221,15 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
               )
             })}
           </ProjectsCard>
-        </section>
+        </ProjectsSection>
       ) : null}
 
-      <section
+      <ProjectsSection
         data-testid="desktop-work-breakdown"
-        className="hidden flex-col gap-4 sm:flex"
+        className="max-sm:hidden"
       >
+        <ProjectsSectionHeader title="Work breakdown" />
         <ProjectsCard>
-          <ProjectsSectionHeading title="Work breakdown" />
-
           {error ? (
             <ProjectsNotice
               title="The work breakdown could not be updated"
@@ -367,7 +369,7 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
             )
           })}
         </ProjectsCard>
-      </section>
+      </ProjectsSection>
     </>
   )
 }

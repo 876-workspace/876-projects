@@ -56,7 +56,7 @@ export async function CycleListData({
         />
       ) : null}
       <ProjectsTableCard
-        title="Cycles"
+        ariaLabel="Cycles"
         description="Iteration scope, dates, and completion."
         footer={`${rows.length} cycles in this view`}
       >

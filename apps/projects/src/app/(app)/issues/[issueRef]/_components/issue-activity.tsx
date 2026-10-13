@@ -2,7 +2,10 @@ import type { IssueEvent } from '@876/projects/contracts'
 import { formatDateTime } from '@876/projects-ui/format-date'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 
 function formatEventType(type: string): string {
   return type
@@ -23,9 +26,9 @@ export function IssueActivityTimeline({
   userLabels?: Readonly<Record<string, string>>
 }) {
   return (
-    <section aria-label="Activity" className="min-w-0">
+    <ProjectsSection aria-label="Activity" className="min-w-0">
+      <ProjectsSectionHeader title="Activity" />
       <ProjectsCard>
-        <ProjectsSectionHeading title="Activity" />
         {events.length ? (
           <ol aria-label="Activity timeline" className="border-line border-l">
             {events.map((event) => (
@@ -68,6 +71,6 @@ export function IssueActivityTimeline({
           <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }

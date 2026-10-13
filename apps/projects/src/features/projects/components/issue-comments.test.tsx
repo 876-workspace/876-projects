@@ -78,11 +78,19 @@ function commentButton(): HTMLElement {
 describe('IssueComments', () => {
   afterEach(cleanup)
 
-  it('renders comments without a duplicate section heading', () => {
+  it('renders one comments heading above the thread card', () => {
     renderComments([seedA, seedB], successHandler(makeComment()))
 
     expect(screen.getAllByRole('article')).toHaveLength(2)
-    expect(screen.queryByRole('heading', { name: /Comments/ })).toBeNull()
+    const headings = screen.getAllByRole('heading', {
+      name: 'Comments',
+      level: 2,
+    })
+    expect(headings).toHaveLength(1)
+    expect(headings[0].closest('.rounded-card')).toBeNull()
+    expect(
+      screen.getAllByRole('article')[0].closest('.rounded-card')
+    ).not.toBeNull()
   })
 
   it('after a successful submit, appends the returned comment', async () => {

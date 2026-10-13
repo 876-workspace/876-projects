@@ -12,6 +12,7 @@ import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
@@ -89,9 +90,9 @@ export default async function ProjectsPage({ searchParams }: Props) {
       <div className="mt-4">
         <Suspense
           fallback={
-            <div className="border-line border-y">
+            <ProjectsCard padding={false}>
               <ProjectsTableSkeleton rows={5} columns={5} />
-            </div>
+            </ProjectsCard>
           }
         >
           <ProjectsData status={selectedStatus} />

@@ -62,7 +62,7 @@ export async function MilestoneListData({
         />
       ) : null}
       <ProjectsTableCard
-        title="Milestones"
+        ariaLabel="Milestones"
         footer={`${rows.length} milestones in this view`}
       >
         <div className="hidden sm:block">

@@ -6,7 +6,10 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 
 function isVerified(criterion: AcceptanceCriterion) {
   return criterion.status === 'passed' || criterion.status === 'waived'
@@ -39,12 +42,12 @@ export async function IssueAcceptanceCriteriaData({
   const verifiedCount = criteria.filter(isVerified).length
 
   return (
-    <section aria-label="Acceptance criteria">
+    <ProjectsSection aria-label="Acceptance criteria">
+      <ProjectsSectionHeader
+        title="Acceptance criteria"
+        detail={`${verifiedCount} of ${criteria.length} verified`}
+      />
       <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Acceptance criteria"
-          detail={`${verifiedCount} of ${criteria.length} verified`}
-        />
         <div
           role="progressbar"
           aria-label="Acceptance criteria verified"
@@ -105,6 +108,6 @@ export async function IssueAcceptanceCriteriaData({
           })}
         </ul>
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }

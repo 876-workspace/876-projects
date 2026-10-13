@@ -16,7 +16,7 @@ export async function TemplatesData({ orgId }: { orgId: string }) {
         />
       ) : null}
       <ProjectsTableCard
-        title="Templates"
+        ariaLabel="Templates"
         footer={`${(result.data?.data ?? []).length} templates in this view`}
       >
         <ProjectsTemplateList

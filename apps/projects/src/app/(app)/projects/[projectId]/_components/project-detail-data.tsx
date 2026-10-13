@@ -19,7 +19,10 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { projectsButtonClass } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { IssuesTable } from '@/design-system/data/issues-table'
@@ -183,12 +186,12 @@ export async function ProjectDetailData({
 
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <section aria-label="Project health">
+          <ProjectsSection aria-label="Project health">
+            <ProjectsSectionHeader
+              title="Project health"
+              detail={`${completed} of ${total} complete`}
+            />
             <ProjectsCard>
-              <ProjectsSectionHeading
-                title="Project health"
-                detail={`${completed} of ${total} complete`}
-              />
               <div
                 className="bg-fg/[0.08] h-1.5 overflow-hidden rounded-full"
                 role="progressbar"
@@ -227,19 +230,19 @@ export async function ProjectDetailData({
                 </p>
               ) : null}
             </ProjectsCard>
-          </section>
+          </ProjectsSection>
 
-          <section aria-label="Work" className="min-w-0">
+          <ProjectsSection aria-label="Work" className="min-w-0">
+            <ProjectsSectionHeader
+              title="Work"
+              href={`/issues?project=${encodedId}`}
+            />
             <ProjectsCard>
-              <ProjectsSectionHeading
-                title="Work"
-                href={`/issues?project=${encodedId}`}
-              />
               <div className="min-w-0 overflow-x-auto">
                 <IssuesTable issues={issues} issuesHref="/issues" />
               </div>
             </ProjectsCard>
-          </section>
+          </ProjectsSection>
         </div>
 
         <FactRail>
@@ -281,24 +284,24 @@ export async function ProjectDetailData({
       />
       <Suspense
         fallback={
-          <div className="border-line border-t pt-4">
+          <ProjectsCard>
             <div
               aria-hidden="true"
               className="bg-fg/[0.06] h-48 animate-pulse rounded-lg"
             />
-          </div>
+          </ProjectsCard>
         }
       >
         <WorkBreakdownData orgId={orgId} projectId={projectId} />
       </Suspense>
       <Suspense
         fallback={
-          <div className="border-line border-t pt-4">
+          <ProjectsCard>
             <div
               aria-hidden="true"
               className="bg-fg/[0.06] h-48 animate-pulse rounded-lg"
             />
-          </div>
+          </ProjectsCard>
         }
       >
         <AttachmentsData

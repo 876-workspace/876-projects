@@ -5,7 +5,10 @@ import type { ReactNode } from 'react'
 import { termLabel } from '@876/projects/vocabulary'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 
 /**
  * Projects-native issue overview: container progress, description, and the
@@ -44,16 +47,19 @@ export function IssueOverview({
   return (
     <div className="space-y-5">
       {isContainer ? (
-        <section aria-label="Container work summary" className="min-w-0">
+        <ProjectsSection
+          aria-label="Container work summary"
+          className="min-w-0"
+        >
+          <ProjectsSectionHeader
+            title="Progress"
+            detail={
+              subIssues.length
+                ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
+                : 'No child work yet'
+            }
+          />
           <ProjectsCard>
-            <ProjectsSectionHeading
-              title="Progress"
-              detail={
-                subIssues.length
-                  ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
-                  : 'No child work yet'
-              }
-            />
             {subIssues.length ? (
               <div
                 role="progressbar"
@@ -134,7 +140,7 @@ export function IssueOverview({
               </div>
             ) : null}
           </ProjectsCard>
-        </section>
+        </ProjectsSection>
       ) : null}
       {issue.summary ? (
         <p className="text-fg max-w-[78ch] text-[13px] leading-6">
