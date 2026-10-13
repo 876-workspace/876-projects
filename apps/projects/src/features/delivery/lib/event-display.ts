@@ -54,8 +54,7 @@ export function humanizeEventText(value: string): string {
 }
 
 export function formatDeliveryEventLabel(eventType: string): string {
-  return (
-    DELIVERY_EVENT_LABELS[eventType as DeliveryEventType] ??
-    humanizeEventText(eventType)
-  )
+  return Object.hasOwn(DELIVERY_EVENT_LABELS, eventType)
+    ? DELIVERY_EVENT_LABELS[eventType as DeliveryEventType]
+    : humanizeEventText(eventType)
 }

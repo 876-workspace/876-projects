@@ -14,8 +14,9 @@ const REASONING_EFFORT_LABELS: Record<string, string> = {
 // unknown values are humanized conservatively without changing storage.
 export function formatReasoningEffortLabel(value: string): string {
   const trimmed = value.trim()
-  const known = REASONING_EFFORT_LABELS[trimmed.toLowerCase()]
-  if (known) return known
+  const key = trimmed.toLowerCase()
+  if (Object.hasOwn(REASONING_EFFORT_LABELS, key))
+    return REASONING_EFFORT_LABELS[key]!
   return trimmed
     .split(/[-_\s]+/)
     .filter(Boolean)

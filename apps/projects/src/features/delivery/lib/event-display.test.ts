@@ -35,5 +35,7 @@ describe('formatDeliveryEventLabel', () => {
       'Execution some new state'
     )
     expect(humanizeEventText('run.status_changed')).toBe('Run status changed')
+    expect(formatDeliveryEventLabel('constructor')).toBe('Constructor')
+    expect(formatDeliveryEventLabel('__proto__')).toBe('Proto')
   })
 })

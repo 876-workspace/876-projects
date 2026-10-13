@@ -23,5 +23,7 @@ describe('formatReasoningEffortLabel', () => {
   it('humanizes unknown values conservatively', () => {
     expect(formatReasoningEffortLabel('very-high')).toBe('Very High')
     expect(formatReasoningEffortLabel('extreme_focus')).toBe('Extreme Focus')
+    expect(formatReasoningEffortLabel('constructor')).toBe('Constructor')
+    expect(formatReasoningEffortLabel('__proto__')).toBe('Proto')
   })
 })
