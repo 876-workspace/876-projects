@@ -1,4 +1,5 @@
 import { getError } from '../../http/errors.js'
+import { createHash } from 'node:crypto'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -98,6 +99,19 @@ export async function createOrResumeSession(
             description: 'The repository is not linked to this project.',
           }),
         }
+    }
+  }
+  if (!body.sourceRef && body.harnessKey && body.externalSessionId) {
+    const identity = JSON.stringify([
+      body.externalSessionId,
+      body.projectId ?? null,
+      body.repositoryId ?? null,
+      body.userId ?? null,
+      body.parentSessionId ?? null,
+    ])
+    body = {
+      ...body,
+      sourceRef: `${body.harnessKey}:${createHash('sha256').update(identity).digest('hex')}`,
     }
   }
   if (body.sourceRef) {

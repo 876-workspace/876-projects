@@ -1,4 +1,5 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { resolveHarnessKey } from '@876/ai-branding'
 import { mergeCatalogEntity } from './ai-catalog.merge.js'
 import {
   db,
@@ -133,7 +134,10 @@ export async function findProvider(key: string) {
 }
 
 export async function findHarness(key: string) {
-  return db().aiHarness.findUnique({ where: { key } })
+  const exact = await db().aiHarness.findUnique({ where: { key } })
+  const canonicalKey = resolveHarnessKey(key)
+  if (exact || canonicalKey === key) return exact
+  return db().aiHarness.findUnique({ where: { key: canonicalKey } })
 }
 
 export async function findModel(key: string): Promise<AiModelRow | null> {

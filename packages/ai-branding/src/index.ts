@@ -17,6 +17,7 @@ export type {
 export { AI_BRAND_CATEGORIES } from './types'
 export {
   cleanRawModelIdentifier,
+  resolveHarnessKey,
   resolveAiIdentity,
   AI_HARNESSES,
   AI_PROVIDERS,

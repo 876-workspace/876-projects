@@ -698,6 +698,10 @@ describe('handlers', () => {
     })
 
     const result = await handleWorkspaceGet(client, config, {})
+    expect(result.content).toContainEqual({
+      type: 'text',
+      text: expect.stringContaining('id:prj_console'),
+    })
     expect(issueListSpy).toHaveBeenCalledWith('org_test_123', {
       project: 'prj_console',
       status: ['todo', 'ready-for-qa'],

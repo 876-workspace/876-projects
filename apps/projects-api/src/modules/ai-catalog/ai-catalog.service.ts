@@ -11,6 +11,7 @@ import {
   isDeliveryRouteForHarness,
   listDeliveryHarnessRoutes,
 } from '@876/projects/delivery-catalog'
+import { resolveHarnessKey } from '@876/ai-branding'
 import type {
   AiHarness,
   AiHarnessRoute,
@@ -73,7 +74,7 @@ function projectCodeProvider(key: string): AiProviderRow | null {
 }
 
 function projectCodeHarness(key: string): AiHarnessRow | null {
-  const found = findDeliveryHarness(key)
+  const found = findDeliveryHarness(resolveHarnessKey(key))
   if (!found) return null
   return {
     id: `code:${found.key}`,
