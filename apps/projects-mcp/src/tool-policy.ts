@@ -214,6 +214,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   plan_update: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
+  plan_supersede: orchestratorWrite('documentation.manage'),
   development_work_prepare: orchestratorWrite(
     'work.prepare',
     'intake may create issues, milestones, and runs'

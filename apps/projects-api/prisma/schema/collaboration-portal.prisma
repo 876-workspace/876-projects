@@ -100,6 +100,7 @@ model WikiPage {
   runTasks RunTask[]
   associations WikiPageAssociation[]
   planMetadata WikiPlanMetadata?
+  successorLineage WikiPlanSupersession[]
 
   @@unique([tenantId, projectId, id])
   @@unique([projectId, slug])
@@ -138,6 +139,24 @@ model WikiPlanMetadata {
   page WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@map("projects_wiki_plan_metadata")
+}
+
+model WikiPlanSupersession {
+  id String @id
+  tenantId String @map("tenant_id")
+  projectId String @map("project_id")
+  successorId String @map("successor_id")
+  predecessorIds String[] @map("predecessor_ids")
+  targetType String @map("target_type")
+  targetId String @map("target_id")
+  reason String?
+  provenance Json
+  createdAt BigInt @map("created_at")
+  successor WikiPage @relation(fields: [tenantId, projectId, successorId], references: [tenantId, projectId, id], onDelete: Cascade, map: "projects_plan_successor_fk")
+
+  @@index([tenantId, projectId, targetType, targetId], map: "projects_plan_lineage_target_idx")
+  @@index([tenantId, successorId], map: "projects_plan_lineage_successor_idx")
+  @@map("projects_wiki_plan_supersessions")
 }
 
 model PlanArtifact {

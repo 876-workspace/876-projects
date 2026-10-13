@@ -12,6 +12,8 @@ const service = vi.hoisted(() => ({
   exportPlan: vi.fn(),
 }))
 vi.mock('../wiki.plans.service.js', () => service)
+const lineage = vi.hoisted(() => ({ supersede: vi.fn(), lineage: vi.fn() }))
+vi.mock('../wiki.lineage.service.js', () => lineage)
 const { createPlansRouter } = await import('../wiki.plans.routes.js')
 const base = '/v1/organizations/org_1/projects/prj_1/plans'
 async function request(
@@ -72,6 +74,37 @@ beforeEach(() => {
   })
 })
 describe('Plan API', () => {
+  it('requires authorization on supersession before calling the service', async () => {
+    const response = await request(
+      'POST',
+      '/wpg_2/supersede',
+      { predecessorIds: ['wpg_1'], targetType: 'issue', targetId: 'iss_1' },
+      ''
+    )
+    expect(response.status).toBe(401)
+    expect(lineage.supersede).not.toHaveBeenCalled()
+  })
+  it('routes supersession to the scoped service without execution side effects', async () => {
+    const input = {
+      predecessorIds: ['wpg_1'],
+      targetType: 'issue',
+      targetId: 'iss_1',
+      authorUserId: 'human',
+    }
+    lineage.supersede.mockResolvedValue({
+      data: { object: 'projects.plan-lineage', id: 'lineage' },
+      error: null,
+    })
+    const response = await request('POST', '/wpg_2/supersede', input)
+    expect(response.status).toBe(201)
+    expect(lineage.supersede).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      'wpg_2',
+      input
+    )
+    expect(service.createWork).not.toHaveBeenCalled()
+  })
   it('guards reads and writes with service credentials', async () => {
     expect((await request('GET', '', undefined, 'wrong')).status).toBe(401)
     expect(

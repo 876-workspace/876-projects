@@ -15,6 +15,7 @@ export type WriteIssuePlanResult =
     }
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'run-closed' }
+  | { status: 'primary-plan'; pageId: string }
 
 export async function writeIssuePlan(params: {
   tenantId: string
@@ -53,6 +54,27 @@ export async function writeIssuePlan(params: {
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM projects_issues WHERE tenant_id = ${params.tenantId} AND id = ${params.issueId} FOR UPDATE`
     )
+    const primary = await tx.wikiPageAssociation.findFirst({
+      where: {
+        tenantId: params.tenantId,
+        projectId: params.projectId,
+        targetType: 'issue',
+        targetId: params.issueId,
+        relation: 'primary_plan',
+      },
+    })
+    if (primary) {
+      const selected = await tx.wikiPage.findFirst({
+        where: {
+          tenantId: params.tenantId,
+          projectId: params.projectId,
+          id: primary.pageId,
+          deletedAt: null,
+        },
+      })
+      if (selected?.kind !== 'issue-plan')
+        return { status: 'primary-plan', pageId: primary.pageId } as const
+    }
     const pages = await tx.wikiPage.findMany({
       where: {
         tenantId: params.tenantId,
@@ -64,6 +86,7 @@ export async function writeIssuePlan(params: {
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     })
     const current =
+      pages.find((page) => page.id === primary?.pageId) ??
       pages.find(
         (page) => params.sourceRef && page.planSourceRef === params.sourceRef
       ) ??

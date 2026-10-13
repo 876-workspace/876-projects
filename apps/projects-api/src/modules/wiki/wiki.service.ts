@@ -28,6 +28,7 @@ import {
 } from './wiki.serializers.js'
 import { slugifyTitle, wouldCreateCycle } from './wiki.slug.js'
 import { writeIssuePlan as persistIssuePlan } from './wiki.plan.repository.js'
+import { documentStanding } from './wiki.lineage.repository.js'
 import { planWebUrl } from '@876/projects/contracts'
 import type { CreateIssuePlanInput, IssuePlan } from '@876/projects/contracts'
 
@@ -99,6 +100,13 @@ export async function writeIssuePlan(
     slug,
     timestamp: now(),
   })
+  if (result.status === 'primary-plan')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: `Revise the current primary Plan ${result.pageId} using plan_update.`,
+      }),
+    }
   if (result.status === 'run-closed')
     return {
       data: null,
@@ -255,8 +263,15 @@ export async function listPagesByIssue(
     issueId,
     kind
   )
+  const standings = await documentStanding(
+    tenant.id,
+    projectResolution.project.id,
+    rows.map((row) => row.id),
+    issueId
+  )
   const items: SerializedWikiPage[] = []
-  for (const row of rows) items.push(await pageDetail(row))
+  for (const row of rows)
+    items.push({ ...(await pageDetail(row)), ...standings.get(row.id) })
   return { data: items, error: null }
 }
 
@@ -343,9 +358,20 @@ export async function listPageSummaries(
     issueId: query.issueId,
     runId: query.runId,
   })
+  const standings = await documentStanding(
+    tenant.id,
+    project.project.id,
+    rows.slice(0, limit).map((row) => row.id),
+    query.issueId
+  )
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeWikiPageSummary),
+      items: rows
+        .slice(0, limit)
+        .map((row) => ({
+          ...serializeWikiPageSummary(row),
+          ...standings.get(row.id),
+        })),
       hasMore: rows.length > limit,
       totalCount: null,
     },

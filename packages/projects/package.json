@@ -7,6 +7,10 @@
   "private": false,
   "sideEffects": false,
   "exports": {
+    "./document-quality": {
+      "types": "./src/document-quality.ts",
+      "default": "./src/document-quality.ts"
+    },
     "./primary-development-link": {
       "types": "./src/primary-development-link.ts",
       "default": "./src/primary-development-link.ts"

@@ -33,6 +33,57 @@ function page(id: string): WikiPageSummary {
 
 beforeEach(() => vi.resetAllMocks())
 describe('linked documents', () => {
+  it('shows current plans separately and collapses previous plans without guessing legacy standing', () => {
+    render(
+      <DeliveryArtifactStrip
+        projectId="project"
+        pages={[
+          {
+            ...page('current'),
+            planStanding: 'current',
+            linkRole: 'primary_plan',
+          },
+          { ...page('previous'), planStanding: 'previous' },
+          page('legacy'),
+        ]}
+      />
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Current plan' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Supporting documents' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Previous plans (1)').closest('details')
+    ).not.toHaveAttribute('open')
+    expect(
+      screen.queryByRole('heading', { name: 'Linked documents' })
+    ).not.toBeInTheDocument()
+  })
+  it('uses a singular revision and repairs legacy newline escapes in the reader', async () => {
+    mocks.retrieve.mockResolvedValue({
+      data: {
+        ...page('single'),
+        body: '# Objective\\n\\nRender narrative',
+        revisionCount: 1,
+        authorExecutionId: null,
+        authorUserId: null,
+      },
+      error: null,
+    })
+    render(
+      <DeliveryArtifactStrip projectId="project" pages={[page('single')]} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Architecture single/ }))
+    expect(await screen.findByText(/1 revision$/)).toBeInTheDocument()
+    expect(screen.getByText(/# Objective/).textContent).toBe(
+      '# Objective\n\nRender narrative'
+    )
+    expect(
+      screen.getByText('Legacy document · provenance unavailable')
+    ).toBeInTheDocument()
+  })
   it('loads bodies only when opened and links revision history and execution authorship', async () => {
     const summary = page('first')
     const detail: WikiPage = {
@@ -65,7 +116,9 @@ describe('linked documents', () => {
       '/projects/project/wiki/first'
     )
     expect(
-      screen.getByRole('link', { name: 'View author execution' })
+      screen.getByRole('link', {
+        name: 'AI contribution · View author execution',
+      })
     ).toHaveAttribute('href', '/delivery/executions/execution')
   })
 

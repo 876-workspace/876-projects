@@ -15,7 +15,9 @@ import type {
 const PLAN_KIND = 'plan'
 
 function activePage(pages: wiki.SerializedWikiPage[]) {
+  pages = pages.filter((page) => page.planStanding !== 'previous')
   return (
+    pages.find((page) => page.planStanding === 'current') ??
     pages.find((page) => page.planStatus === 'active') ??
     pages.find((page) => page.planStatus === 'completed') ??
     pages.find((page) => page.planStatus === null) ??
@@ -33,7 +35,14 @@ async function listIssuePlanPages(
   projectId: string,
   issueId: string
 ) {
-  return wiki.listPagesByIssue(organizationId, projectId, issueId, PLAN_KIND)
+  const result = await wiki.listPagesByIssue(organizationId, projectId, issueId)
+  if (result.error) return result
+  return {
+    data: result.data.filter(
+      (page) => page.kind === PLAN_KIND || page.kind === 'issue-plan'
+    ),
+    error: null,
+  }
 }
 
 async function revisionsForPage(

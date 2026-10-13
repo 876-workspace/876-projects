@@ -1,6 +1,11 @@
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import type { RequestOptions } from '../types'
+import { createListSchema } from '../list-schema'
+import {
+  planLineageSchema,
+  type PlanSupersedeInput,
+} from '../types/plan-lineage'
 import {
   planExportSchema,
   planListSchema,
@@ -22,6 +27,40 @@ export function createPlansResource(runtime: Runtime) {
     return `${root(org, project)}/${encodeURIComponent(ref)}`
   }
   return {
+    supersede(
+      org: string,
+      project: string,
+      successor: string,
+      input: PlanSupersedeInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${item(org, project, successor)}/supersede`,
+          body: input,
+          signal: options.signal,
+        },
+        planLineageSchema
+      )
+    },
+    lineage(
+      org: string,
+      project: string,
+      ref: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${item(org, project, ref)}/lineage`,
+          signal: options.signal,
+        },
+        createListSchema(planLineageSchema)
+      )
+    },
     createWork(
       org: string,
       project: string,

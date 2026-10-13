@@ -1,5 +1,6 @@
 import { parseStoredRichDoc } from '@876/projects-ui/richdoc/format'
 import { Markdown } from '@876/ui/markdown'
+import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import type { UiWikiPage } from '@/types/collaboration'
 import { StatusDot } from '@/design-system/data/status-dot'
 
@@ -27,7 +28,7 @@ export function WikiPageView({
           projectId={page.projectId}
         />
       ) : (
-        <Markdown content={bodyMarkdown} />
+        <Markdown content={normalizeDocumentNewlines(bodyMarkdown)} />
       )}
     </article>
   )

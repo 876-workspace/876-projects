@@ -42,6 +42,12 @@ export const documentLinkSchema = z.strictObject({
     'documents',
     'explains',
     'originated-from',
+    'primary_plan',
+    'supporting',
+    'design',
+    'research',
+    'reference',
+    'generated_reference',
   ]),
 })
 export const planLinksSchema = z

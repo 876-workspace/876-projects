@@ -69,6 +69,29 @@ function textOf(result: { content: unknown }): string {
 }
 
 describe('planning tools', () => {
+  it('returns writing warnings for nested plan content without rewriting or rejecting the plan', async () => {
+    const { client, operatorClient } = await connectedClient()
+    const create = vi
+      .spyOn(operatorClient.plans, 'create')
+      .mockResolvedValue({ data: mockPlan, error: null })
+    const body = "User authorized review of Muse's implementation."
+    const result = await client.callTool({
+      name: 'plan_create',
+      arguments: {
+        projectId: 'prj_1',
+        input: { title: 'Approved final review', body },
+      },
+    })
+    expect(result.isError).toBeFalsy()
+    expect(create).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      expect.objectContaining({ body })
+    )
+    expect(textOf(result)).toContain('Writing guidance:')
+    expect(textOf(result)).toContain('conversational execution boundaries')
+    await client.close()
+  })
   beforeEach(() => {
     vi.restoreAllMocks()
   })

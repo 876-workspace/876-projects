@@ -21,6 +21,8 @@ import {
   planArtifactVersionCreateSchema,
   planArtifactVersionSchema,
   normalizePlanTitle,
+  planSupersedeSchema,
+  planLineageSchema,
 } from '@876/projects/contracts'
 import { requireWriteCapability } from './authorization'
 import { hasWriteScope, type Config } from './config'
@@ -94,6 +96,42 @@ export function registerPlanningTools(
   client: ProjectsOperatorClient,
   config: Config
 ) {
+  server.registerTool(
+    'plan_supersede',
+    {
+      description:
+        'Replace current plans with an existing successor atomically. Preserves history and revision-pinned evidence, records lineage and activity, and updates the target primary plan. Does not start execution.',
+      inputSchema: z.strictObject({
+        projectId: project,
+        planRef: ref,
+        ...planSupersedeSchema.omit({ authorUserId: true }).shape,
+        authorExecutionId: z
+          .string()
+          .min(1)
+          .describe(
+            'Actual execution submitting this AI mutation; required to preserve provenance.'
+          ),
+      }),
+      outputSchema: z.object({ lineage: planLineageSchema }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const { projectId, planRef, ...input } = args
+      const result = await client.plans.supersede(
+        config.organizationId,
+        projectId,
+        planRef,
+        { ...input, authorUserId: config.defaultUserId }
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess('Plan superseded.', { lineage: result.data })
+    })
+  )
   server.registerTool(
     'capture_develop_into_plan',
     {
