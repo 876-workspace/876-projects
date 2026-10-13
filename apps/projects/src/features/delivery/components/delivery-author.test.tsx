@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Execution } from '@876/projects/contracts'
 import { DeliveryAuthor } from './delivery-author'
@@ -17,7 +17,7 @@ function execution(): Execution {
 }
 
 describe('DeliveryAuthor', () => {
-  it('shows AI attribution together with the accountable user', () => {
+  it('shows AI attribution together with the accountable user', async () => {
     render(
       <DeliveryAuthor
         execution={execution()}
@@ -26,11 +26,13 @@ describe('DeliveryAuthor', () => {
         userLabels={{ usr_1: 'Ada' }}
       />
     )
-    expect(screen.getByText('Test Model')).toBeInTheDocument()
+    expect(screen.queryByText('Test Model')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /via/ }))
+    expect(await screen.findByText('Test Model')).toBeInTheDocument()
     expect(screen.getByText('Ada')).toBeInTheDocument()
   })
 
-  it('shows AI attribution alone when no user is recorded', () => {
+  it('shows AI attribution alone when no user is recorded', async () => {
     render(
       <DeliveryAuthor
         execution={execution()}
@@ -38,7 +40,8 @@ describe('DeliveryAuthor', () => {
         userId={null}
       />
     )
-    expect(screen.getByText('Test Model')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /via/ }))
+    expect(await screen.findByText('Test Model')).toBeInTheDocument()
     expect(screen.queryByText('Author not recorded')).not.toBeInTheDocument()
   })
 
@@ -65,13 +68,17 @@ describe('DeliveryAuthor', () => {
       />
     )
     expect(
-      screen.getByRole('link', { name: 'View author execution' })
+      screen.getByRole('link', {
+        name: 'AI contribution · View author execution',
+      })
     ).toHaveAttribute('href', '/delivery/executions/agex_1')
     expect(screen.getByText('Ada')).toBeInTheDocument()
   })
 
   it('reports only a fully unattributed revision as not recorded', () => {
     render(<DeliveryAuthor execution={null} executionId={null} userId={null} />)
-    expect(screen.getByText('Author not recorded')).toBeInTheDocument()
+    expect(
+      screen.getByText('Legacy document · provenance unavailable')
+    ).toBeInTheDocument()
   })
 })

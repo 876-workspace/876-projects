@@ -20,6 +20,7 @@ export default defineConfig({
     ...base.test,
     include: [
       'src/modules/wiki/__tests__/wiki.rich-content.integration.test.ts',
+      'src/modules/wiki/__tests__/wiki.lineage.integration.test.ts',
       'src/modules/plan-artifacts/__tests__/plan-artifacts.integration.test.ts',
       'src/modules/comments/__tests__/comments.integration.test.ts',
     ],

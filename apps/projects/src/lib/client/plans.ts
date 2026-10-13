@@ -6,6 +6,8 @@ import type {
   UpdatePlanInput,
   DocumentLink,
   PlanWorkInput,
+  PlanLineage,
+  PlanSupersedeInput,
 } from '@876/projects/contracts'
 import { request } from './request'
 
@@ -13,6 +15,20 @@ function root(projectId: string) {
   return `/api/projects/${encodeURIComponent(projectId)}/plans`
 }
 export const plansClient = {
+  supersede(
+    projectId: string,
+    successorId: string,
+    input: Omit<PlanSupersedeInput, 'authorUserId' | 'authorExecutionId'>
+  ) {
+    return request<PlanLineage>(
+      `${root(projectId)}/${encodeURIComponent(successorId)}/supersede`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
   retrieve(projectId: string, ref: string, signal?: AbortSignal) {
     return request<Plan>(`${root(projectId)}/${encodeURIComponent(ref)}`, {
       signal,

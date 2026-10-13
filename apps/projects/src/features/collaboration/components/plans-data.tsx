@@ -15,6 +15,9 @@ import { StatusChip } from '@/design-system/data/status-dot'
 import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form'
 import { PlanActions } from './plan-actions'
+import { PlanLineageData } from './plan-lineage-data'
+import { normalizeDocumentNewlines } from '@876/projects/document-quality'
+import { formatDateTime } from '@876/projects-ui/format-date'
 import { RichDocView } from './richdoc-view'
 import { mapMentionMembers, planKindLabel } from '../mappers'
 
@@ -234,7 +237,6 @@ export async function PlanData({
         <h1 className="projects-page-title mb-3">{plan.title}</h1>
         <div className="mb-6 flex flex-col gap-2 text-[12.5px]">
           <div className="text-fg-muted">
-            <span>Written by </span>
             <DeliveryAuthor
               execution={authorExecution?.data ?? null}
               executionId={plan.page.authorExecutionId}
@@ -243,10 +245,7 @@ export async function PlanData({
             />
           </div>
           <p className="text-fg-muted">
-            Updated{' '}
-            {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
-              timeZone: 'UTC',
-            })}
+            Updated {formatDateTime(plan.updatedAt)}
           </p>
         </div>
         {richdoc ? (
@@ -256,7 +255,7 @@ export async function PlanData({
             projectId={projectId}
           />
         ) : (
-          <Markdown content={plan.page.body} />
+          <Markdown content={normalizeDocumentNewlines(plan.page.body)} />
         )}
       </article>
       <aside
@@ -271,6 +270,7 @@ export async function PlanData({
           <p className="text-fg-muted">Revision {plan.page.revisionCount}</p>
         </div>
         {canEdit ? <PlanActions projectId={projectId} plan={plan} /> : null}
+        <PlanLineageData orgId={orgId} plan={plan} canEdit={canEdit} />
         {plan.associations.length ? (
           <section>
             <h2 className="text-fg mb-2 font-medium">Related work</h2>
@@ -294,7 +294,8 @@ export async function PlanData({
                         return (
                           <li key={JSON.stringify(link)}>
                             <p className="text-fg-muted text-[11.5px]">
-                              {link.targetType} · {link.relation}
+                              {link.targetType} ·{' '}
+                              {link.relation.replaceAll('_', ' ')}
                             </p>
                             {href ? (
                               <Link

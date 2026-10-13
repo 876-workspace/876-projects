@@ -8,11 +8,17 @@ import type {
   WikiPageSummary,
 } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
+import {
+  documentKindLabel,
+  formatDocumentCount,
+  normalizeDocumentNewlines,
+} from '@876/projects/document-quality'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryAuthor } from './delivery-author'
 import { wikiClient } from '@/lib/client/collaboration'
+import { formatDateTime } from '@876/projects-ui/format-date'
 
 function ArtifactReader({
   page,
@@ -78,13 +84,14 @@ function ArtifactReader({
         </div>
       </div>
       <p className="text-fg-muted mb-4 text-[11.5px]">
-        {page.kind ?? 'document'} · Updated{' '}
-        {new Date(page.updatedAt * 1000).toLocaleString()} ·{' '}
-        {detail ? `${detail.revisionCount} revisions` : 'Loading revision'}
+        {documentKindLabel(page.kind)} · Updated{' '}
+        {formatDateTime(page.updatedAt)} ·{' '}
+        {detail
+          ? formatDocumentCount(detail.revisionCount, 'revision')
+          : 'Loading revision'}
       </p>
       {detail ? (
         <div className="text-fg-muted mb-4 text-[11.5px]">
-          Written by{' '}
           <DeliveryAuthor
             execution={
               executions.find((item) => item.id === detail.authorExecutionId) ??
@@ -103,7 +110,7 @@ function ArtifactReader({
         />
       ) : null}
       {detail ? (
-        <Markdown content={detail.body} />
+        <Markdown content={normalizeDocumentNewlines(detail.body)} />
       ) : !error ? (
         <p role="status" className="text-fg-muted text-[12.5px]">
           Loading document…
@@ -140,6 +147,28 @@ export function DeliveryArtifactStrip({
   const paginationRequest = useRef<AbortController | null>(null)
   useEffect(() => () => paginationRequest.current?.abort(), [])
   const page = documents.find((item) => item.id === selected)
+  const groups = [
+    {
+      title: 'Current plan',
+      pages: documents.filter((item) => item.planStanding === 'current'),
+    },
+    {
+      title: 'Supporting documents',
+      pages: documents.filter(
+        (item) => !item.planStanding && item.linkRole !== 'generated_reference'
+      ),
+    },
+    {
+      title: 'Previous plans',
+      pages: documents.filter((item) => item.planStanding === 'previous'),
+    },
+    {
+      title: 'Generated references',
+      pages: documents.filter(
+        (item) => !item.planStanding && item.linkRole === 'generated_reference'
+      ),
+    },
+  ]
   async function loadMore() {
     const controller = new AbortController()
     paginationRequest.current = controller
@@ -169,37 +198,57 @@ export function DeliveryArtifactStrip({
   }
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-fg text-[12.5px] font-medium">Linked documents</h3>
       {!documents.length ? (
         <p className="text-fg-muted text-[12.5px]">
           No linked documents yet. Specifications, architecture notes and other
           Wiki documents linked to this work appear here.
         </p>
       ) : null}
-      {documents.length ? (
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {documents.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              aria-expanded={selected === item.id}
-              aria-controls={readerId}
-              onClick={() => setSelected(selected === item.id ? null : item.id)}
-              className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
-            >
-              <span className="text-fg-muted block text-[11px] tracking-wide uppercase">
-                {item.kind ?? 'document'}
-              </span>
-              <span className="text-fg mt-1 block text-[12.5px] font-medium">
-                {item.title}
-              </span>
-              <span className="text-fg-muted mt-2 block text-[11.5px]">
-                Updated {new Date(item.updatedAt * 1000).toLocaleDateString()}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+      {groups
+        .filter((group) => group.pages.length)
+        .map((group) => {
+          const cards = (
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {group.pages.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  aria-expanded={selected === item.id}
+                  aria-controls={readerId}
+                  onClick={() =>
+                    setSelected(selected === item.id ? null : item.id)
+                  }
+                  className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
+                >
+                  <span className="text-fg-muted block text-[11px] tracking-wide uppercase">
+                    {documentKindLabel(item.kind)}
+                  </span>
+                  <span className="text-fg mt-1 block text-[12.5px] font-medium">
+                    {item.title}
+                  </span>
+                  <span className="text-fg-muted mt-2 block text-[11.5px]">
+                    Updated {formatDateTime(item.updatedAt)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )
+          return group.title === 'Previous plans' ? (
+            <details key={group.title}>
+              <summary className="text-fg mb-2 cursor-pointer text-[12.5px] font-medium">
+                Previous plans ({group.pages.length})
+              </summary>
+              {cards}
+            </details>
+          ) : (
+            <section key={group.title}>
+              <h3 className="text-fg mb-2 text-[12.5px] font-medium">
+                {group.title}
+              </h3>
+              {cards}
+            </section>
+          )
+        })}
       <div id={readerId}>
         {page ? (
           <>

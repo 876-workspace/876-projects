@@ -1,6 +1,8 @@
 import type { Execution } from '@876/projects/contracts'
 import Link from 'next/link'
-import { ExecutionAttribution } from './execution-attribution'
+import { AiBrandIcon } from '@876/ai-branding/react'
+import { Popover, PopoverContent, PopoverTrigger } from '@876/ui/popover'
+import { resolveExecutionAttribution } from '../lib/execution-attribution'
 
 function UserMark({
   userId,
@@ -26,7 +28,7 @@ function UserMark({
 /**
  * Artifact authorship: the AI execution that wrote the content plus the
  * accountable user. Either side may be unknown independently; only a revision
- * with neither recorded renders as unrecorded.
+ * with neither recorded discloses unavailable legacy provenance.
  */
 export function DeliveryAuthor({
   execution,
@@ -39,29 +41,55 @@ export function DeliveryAuthor({
   userId: string | null
   userLabels?: Readonly<Record<string, string>>
 }) {
-  const ai = execution ? (
-    <ExecutionAttribution execution={execution} />
-  ) : executionId ? (
-    <Link
-      className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-      href={`/delivery/executions/${encodeURIComponent(executionId)}`}
-    >
-      View author execution
-    </Link>
-  ) : null
+  const attribution = execution ? resolveExecutionAttribution(execution) : null
+  const ai =
+    execution && attribution ? (
+      <Popover>
+        <PopoverTrigger className="focus-visible:outline-info inline-flex cursor-pointer items-center gap-1 rounded-sm">
+          <AiBrandIcon
+            iconKey={attribution.harness.iconKey}
+            name={attribution.harness.name}
+            className="!size-4"
+          />
+          <span>via {attribution.harness.name}</span>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="gap-1 text-[12.5px]">
+          <span>{attribution.model.name}</span>
+          {attribution.model.providerKey ? (
+            <span>Provider: {attribution.model.providerKey}</span>
+          ) : null}
+          <span>Harness: {attribution.harness.name}</span>
+          {execution.harnessVersion ? (
+            <span>Version: {execution.harnessVersion}</span>
+          ) : null}
+          <Link
+            href={`/delivery/executions/${encodeURIComponent(execution.id ?? executionId ?? '')}`}
+          >
+            View author execution
+          </Link>
+        </PopoverContent>
+      </Popover>
+    ) : executionId ? (
+      <Link
+        className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+        href={`/delivery/executions/${encodeURIComponent(executionId)}`}
+      >
+        AI contribution · View author execution
+      </Link>
+    ) : null
   const user = userId ? (
     <UserMark userId={userId} userLabels={userLabels} />
   ) : null
-  if (!ai && !user) return <span>Author not recorded</span>
+  if (!ai && !user) return <span>Legacy document · provenance unavailable</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      {ai}
+      {user}
       {ai && user ? (
         <span aria-hidden="true" className="text-fg-muted">
           ·
         </span>
       ) : null}
-      {user}
+      {ai}
     </span>
   )
 }
