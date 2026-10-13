@@ -152,6 +152,7 @@ export function formatIssue(issue: Issue): string {
 export function formatProject(project: Project): string {
   const lines: string[] = [
     `${project.key}: ${project.name}`,
+    `ID: ${project.id}`,
     `Status: ${project.status}`,
     `Health: ${project.health}`,
   ]
@@ -228,6 +229,7 @@ export function formatWorkspace(
         `health:${project.health.padEnd(10)}`,
         `open-issues:${openIssueCount}`,
         project.name,
+        `id:${project.id}`,
       ]
       if (project.leadUserId) parts.push(`lead:@${project.leadUserId}`)
       if (project.targetDate !== null && project.targetDate !== undefined) {

@@ -249,6 +249,7 @@ describe('format', () => {
     expect(output).not.toContain('Lead:')
     expect(output).not.toContain('Start Date:')
     expect(output).toContain('CONSOLE: Console App')
+    expect(output).toContain('ID: prj_1')
     expect(output).toContain('Status: active')
     expect(output).toContain('Health: on-track')
     expect(output).toContain('Target Date: 2026-09-04')

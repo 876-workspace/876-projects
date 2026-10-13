@@ -27,8 +27,14 @@ const aliases: Record<string, string> = {
   'codex-cli': 'codex-cli',
   claude: 'claude-code',
   muse: 'muse-code',
+  gemini: 'gemini-cli',
   'muse-spark-(muse-code)': 'muse-code',
   'open-code': 'opencode',
+}
+
+export function resolveHarnessKey(value: string): string {
+  const key = normalize(value)
+  return aliases[key] ?? key
 }
 
 export const AI_HARNESSES: readonly HarnessEntry[] = Object.values(
@@ -124,10 +130,8 @@ export function resolveAiIdentity({
   model?: string | null
   role?: string | null
 }): AiIdentity {
-  const harnessKey = normalize(harness ?? '')
-  const knownHarness = AI_HARNESSES.find(
-    (entry) => entry.key === (aliases[harnessKey] ?? harnessKey)
-  )
+  const harnessKey = resolveHarnessKey(harness ?? '')
+  const knownHarness = AI_HARNESSES.find((entry) => entry.key === harnessKey)
   const rawModel = model?.trim() ?? ''
   const family = AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel))
   const provider = AI_PROVIDERS.find(

@@ -23,6 +23,7 @@ vi.mock('../../delivery/index.js', () => deliveryMod)
 vi.mock('../ai-catalog.repository.js', () => repository)
 
 import {
+  getHarness,
   getHarnessModel,
   getModel,
   getOrganization,
@@ -56,6 +57,19 @@ beforeEach(() => {
 })
 
 describe('filtered catalogue reads', () => {
+  it.each(['muse', 'muse-code'])(
+    'projects the same harness for %s',
+    async (key) => {
+      const result = await getHarness('org_1', key)
+      expect(result.error).toBeNull()
+      expect(result.data).toMatchObject({
+        object: 'projects.ai-harness',
+        key: 'muse-code',
+        name: 'Muse Code',
+      })
+    }
+  )
+
   it('filters models by provider and lifecycle', async () => {
     repository.listModelsFiltered.mockResolvedValue([
       {

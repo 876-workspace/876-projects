@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 
 const { deliveryMod, repository } = vi.hoisted(() => ({
   deliveryMod: { resolveEnabledTenant: vi.fn() },
@@ -58,6 +59,35 @@ beforeEach(() => {
 })
 
 describe('createOrResumeSession', () => {
+  it.each([
+    'muse',
+    'muse-code',
+    'codex',
+    'claude-code',
+    'gemini-cli',
+    'opencode',
+  ])(
+    'derives a stable presence identity for native %s sessions',
+    async (harnessKey) => {
+      repository.retrieveSessionBySourceRef.mockResolvedValue(null)
+      repository.createSession.mockResolvedValue(sessionRow())
+      const result = await createOrResumeSession('org_1', {
+        harnessKey,
+        externalSessionId: 'native_1',
+      })
+      expect(result.error).toBeNull()
+      const identity = JSON.stringify(['native_1', null, null, null, null])
+      const sourceRef = `${harnessKey}:${createHash('sha256').update(identity).digest('hex')}`
+      expect(repository.retrieveSessionBySourceRef).toHaveBeenCalledWith(
+        'tnt_1',
+        sourceRef
+      )
+      expect(repository.createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceRef })
+      )
+    }
+  )
+
   it('creates a session without a sourceRef', async () => {
     repository.createSession.mockResolvedValue(sessionRow({ sourceRef: null }))
     const result = await createOrResumeSession('org_1', {
