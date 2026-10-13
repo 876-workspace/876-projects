@@ -10,21 +10,34 @@ const source = readFileSync(
 ).trimEnd()
 
 describe('generated Projects guidance', () => {
+  it('requires progress reconciliation and readback before status replies', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Reconcile Tasks and Steps at work boundaries and before progress replies'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'read back counts and current work'
+    )
+    expect(source).toContain('before every progress/status reply and handoff')
+    expect(source).toContain('read run_tasks_list and')
+    expect(source).toContain('run_steps_list')
+    expect(source).toContain('Waiting for rollout is not active implementation')
+    expect(source).toContain('does not excuse skipping working task/step tools')
+  })
   it('requires observed root presence through delegation and verification', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'Register the root before delegation'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'keep it running through integration and verification'
+      'keep it running through integration, verification, reconciliation, and Run completion'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'an observed adapter lease is required'
+      'verify its observed lease in delivery_live_scopes_list'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'After registration read delivery_live_scopes_list'
+      'the root lease must stay Live across turn boundaries'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never infer live from writes'
+      'never infer Live from writes'
     )
   })
   it('preserves planning boundaries and mandatory tracking', () => {
@@ -35,14 +48,14 @@ describe('generated Projects guidance', () => {
     expect(source).toContain('immutable Wiki revisions')
     expect(source).toContain('continuation, follow-up, or replacement lineage')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Never inherit child identity'
+      'Never copy model identity from a prior Run, parent, child, or provider default'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       '876 Projects usage and verified Live presence are mandatory for all repository work'
     )
     expect(source).toContain('or rich artifacts')
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'silence never implies completion or failure'
+      'Silence never implies completion or failure'
     )
     expect(source).toContain('ten related candidates')
   })
@@ -63,7 +76,7 @@ describe('generated Projects guidance', () => {
 
   it('establishes distributed reporting with centralized governance', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Workers report own execution state directly'
+      'Workers report their own execution state directly'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'orchestrators govern shared Issues, Runs, Milestones'
