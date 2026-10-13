@@ -119,7 +119,7 @@ describe('task-centric Live card', () => {
     expect(screen.getAllByText('GPT 6 Sol')).toHaveLength(1)
     expect(screen.queryByRole('progressbar')).toBeNull()
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.getByRole('region', { name: 'Checklist' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Todos' })).toBeTruthy()
     expect(
       screen.getByRole('link', { name: scope.scope.title }).getAttribute('href')
     ).toBe('/milestones/milestone-1')

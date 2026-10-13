@@ -11,7 +11,7 @@ import { cn } from '@876/core/utils'
 import { AgentRow, ExecutionHarnessChip } from './agent-row'
 import { ExecutionList } from './execution-list'
 import { TaskProgress } from './task-progress'
-import { LiveChecklist } from './live-checklist'
+import { LiveTodos } from './live-todos'
 import {
   executionChildren,
   isExecutionLive,
@@ -91,8 +91,8 @@ export function LiveScopeCard({
     <article
       className={
         embedded
-          ? 'live-delivery @container min-w-0 py-4'
-          : 'live-delivery border-line bg-surface @container min-w-0 rounded-[20px] border p-5'
+          ? 'live-delivery @container min-w-0 pt-2 pb-4'
+          : 'live-delivery border-line bg-surface @container min-w-0 rounded-[20px] border px-5 pt-2 pb-5'
       }
     >
       <header>
@@ -258,7 +258,7 @@ export function LiveScopeCard({
           work?.run?.executionPattern === 'parallel' ? (
             <ExecutionList executions={executions} now={now} />
           ) : work?.run ? (
-            <LiveChecklist
+            <LiveTodos
               key={work.run.id}
               runId={work.run.id}
               updatedAt={lastActivity ?? null}

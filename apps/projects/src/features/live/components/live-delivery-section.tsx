@@ -7,6 +7,10 @@ import type {
   ActiveDeliveryWork,
 } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { LiveScopeCard } from './live-scope-card'
 import { homeLiveScopes } from '../visible-scopes'
 import { isExecutionLive, workExecutions } from '../execution-liveness'
@@ -80,7 +84,9 @@ export function LiveDeliverySection({
         : [card(scope, `${scope.scope.kind}:${scope.scope.id}`)]
     )
     return embedded ? (
-      <ul className="divide-line divide-y">{cards}</ul>
+      <ul className="divide-line divide-y [&>li:first-child>article]:pt-0">
+        {cards}
+      </ul>
     ) : (
       <div className="space-y-5">{cards}</div>
     )
@@ -108,7 +114,7 @@ export function LiveDeliverySection({
   const empty = (
     <div
       className={cn(
-        !embedded && 'border-line bg-surface-1 rounded-xl border p-4'
+        !embedded && 'border-line bg-surface rounded-xl border p-4'
       )}
     >
       <p className="text-fg text-sm">Nothing is running right now.</p>
@@ -126,12 +132,19 @@ export function LiveDeliverySection({
   )
   if (embedded) {
     return (
-      <section className="min-w-0 lg:col-span-7" aria-label="Live delivery">
+      <ProjectsSection className="lg:col-span-7" aria-label="Live delivery">
+        <ProjectsSectionHeader
+          title="Live & active work"
+          detail={`${liveExecutions.size} live ${liveExecutions.size === 1 ? 'agent' : 'agents'} · ${liveRuns.size} ${liveRuns.size === 1 ? 'run' : 'runs'}`}
+          href="/delivery/live"
+        />
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
-        <ProjectsCard>
-          {header}
+        <ProjectsCard
+          padding={false}
+          className={cn('px-5 pb-5', visible.length ? 'pt-2' : 'pt-5')}
+        >
           {failed ? (
             <p role="status" className="text-warn mb-3 text-xs">
               Couldn’t refresh. Retrying.
@@ -139,7 +152,7 @@ export function LiveDeliverySection({
           ) : null}
           {visible.length ? render(visible) : empty}
         </ProjectsCard>
-      </section>
+      </ProjectsSection>
     )
   }
   return (
