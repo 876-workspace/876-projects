@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { cn } from '@876/core/utils'
 import type {
   ActiveDeliveryScope,
   ActiveDeliveryWork,
@@ -104,22 +105,12 @@ export function LiveDeliverySection({
       ) : null}
     </div>
   )
-  const empty = embedded ? (
-    <div>
-      <p className="text-fg text-sm">Nothing is running right now.</p>
-      <p className="text-fg-muted mt-2 text-xs leading-5">
-        Delivery work appears here when an agent starts, and stays for a few
-        hours after it finishes.
-      </p>
-      <Link
-        className="text-fg flex min-h-11 items-center text-sm"
-        href="/delivery/live"
-      >
-        See recent delivery →
-      </Link>
-    </div>
-  ) : (
-    <div className="border-line bg-surface-1 rounded-xl border p-4">
+  const empty = (
+    <div
+      className={cn(
+        !embedded && 'border-line bg-surface-1 rounded-xl border p-4'
+      )}
+    >
       <p className="text-fg text-sm">Nothing is running right now.</p>
       <p className="text-fg-muted mt-2 text-xs leading-5">
         Delivery work appears here when an agent starts, and stays for a few
