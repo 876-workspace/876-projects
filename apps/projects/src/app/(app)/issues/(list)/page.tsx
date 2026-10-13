@@ -135,14 +135,13 @@ export default async function IssuesPage({ searchParams }: Props) {
       </div>
       {canAccessModule(access, 'delivery') &&
       canAccess(access, 'delivery.view') ? (
-        <section aria-label="Active now" className="mt-8">
-          <h2 className="text-fg mb-2 px-1 text-[13.5px] font-medium">
-            Active now
-          </h2>
-          <Suspense fallback={null}>
-            <ActiveNowData orgId={orgId} limit={5} />
-          </Suspense>
-        </section>
+        <div className="mt-8">
+          <ProjectsTableCard title="Active now">
+            <Suspense fallback={null}>
+              <ActiveNowData orgId={orgId} limit={5} />
+            </Suspense>
+          </ProjectsTableCard>
+        </div>
       ) : null}
     </div>
   )
