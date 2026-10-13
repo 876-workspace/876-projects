@@ -11,6 +11,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export const metadata = { title: 'Module report' }
@@ -56,21 +57,23 @@ export default async function ModuleReportPage({ params }: Props) {
       </p>
       <ProjectsPageHeader title={`${bundle.module.pluralName} report`} />
       <div className="flex min-w-0 flex-col gap-8">
-        <section aria-label="By status" className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-fg text-[13px] font-medium">By status</h2>
-            <CsvExportLink
-              href={moduleReportCsvHref(bundle.module.id, 'by-status')}
-              download={`${bundle.module.key}-by-status.csv`}
-            />
-          </div>
-          {byStatus.error ? (
-            <ProjectsNotice
-              title="The status report could not be loaded"
-              description={byStatus.error.message}
-            />
-          ) : (
-            <ul className="border-line divide-line divide-y border-y">
+        {byStatus.error ? (
+          <ProjectsNotice
+            title="The status report could not be loaded"
+            description={byStatus.error.message}
+          />
+        ) : (
+          <ProjectsTableCard
+            title="By status"
+            toolbar={
+              <CsvExportLink
+                href={moduleReportCsvHref(bundle.module.id, 'by-status')}
+                download={`${bundle.module.key}-by-status.csv`}
+              />
+            }
+            footer={`${byStatus.data?.total ?? 0} records in this view`}
+          >
+            <ul className="divide-line divide-y">
               {(byStatus.data?.byStatus ?? []).map((row) => (
                 <li
                   key={row.key}
@@ -87,23 +90,25 @@ export default async function ModuleReportPage({ params }: Props) {
                 </span>
               </li>
             </ul>
-          )}
-        </section>
-        <section aria-label="Created" className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-fg text-[13px] font-medium">Created</h2>
-            <CsvExportLink
-              href={moduleReportCsvHref(bundle.module.id, 'created')}
-              download={`${bundle.module.key}-created.csv`}
-            />
-          </div>
-          {created.error ? (
-            <ProjectsNotice
-              title="The created report could not be loaded"
-              description={created.error.message}
-            />
-          ) : (
-            <ul className="border-line divide-line divide-y border-y">
+          </ProjectsTableCard>
+        )}
+        {created.error ? (
+          <ProjectsNotice
+            title="The created report could not be loaded"
+            description={created.error.message}
+          />
+        ) : (
+          <ProjectsTableCard
+            title="Created"
+            toolbar={
+              <CsvExportLink
+                href={moduleReportCsvHref(bundle.module.id, 'created')}
+                download={`${bundle.module.key}-created.csv`}
+              />
+            }
+            footer={`${created.data?.total ?? 0} records in this view`}
+          >
+            <ul className="divide-line divide-y">
               {(created.data?.perDay ?? []).map((row) => (
                 <li
                   key={row.day}
@@ -120,8 +125,8 @@ export default async function ModuleReportPage({ params }: Props) {
                 </span>
               </li>
             </ul>
-          )}
-        </section>
+          </ProjectsTableCard>
+        )}
       </div>
     </div>
   )

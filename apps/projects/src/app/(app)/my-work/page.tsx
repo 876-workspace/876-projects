@@ -13,7 +13,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 
 export const metadata: Metadata = { title: 'My Work' }
 
@@ -29,27 +31,20 @@ export default async function MyWorkPage() {
         description="Everything assigned to you, due soon, or waiting on a reminder."
       />
       <div className="mt-5 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="min-w-0">
-          <h2 className="text-fg border-line text-body mb-2 border-b pb-3 font-medium">
-            Assigned to me
-          </h2>
+        <ProjectsTableCard title="Assigned to me">
           <Suspense fallback={<MyWorkSectionSkeleton />}>
             <MyWorkIssues myWork={myWork} />
           </Suspense>
-        </section>
+        </ProjectsTableCard>
         <div className="flex min-w-0 flex-col gap-5">
           <ProjectsCard>
-            <h2 className="text-fg mb-2 text-[13.5px] font-medium">
-              Upcoming events
-            </h2>
+            <ProjectsSectionHeading title="Upcoming events" />
             <Suspense fallback={<MyWorkSectionSkeleton />}>
               <MyWorkEvents myWork={myWork} />
             </Suspense>
           </ProjectsCard>
           <ProjectsCard>
-            <h2 className="text-fg mb-2 text-[13.5px] font-medium">
-              Reminders
-            </h2>
+            <ProjectsSectionHeading title="Reminders" />
             <Suspense fallback={<MyWorkSectionSkeleton />}>
               <MyWorkReminders myWork={myWork} />
             </Suspense>

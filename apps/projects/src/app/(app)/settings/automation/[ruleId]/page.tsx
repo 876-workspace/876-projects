@@ -7,6 +7,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -60,14 +61,16 @@ export default async function EditAutomationRulePage({ params }: Props) {
           initial={serviceRuleToUi(rule.data)}
         />
         <AutomationTestPanel ruleId={rule.data.id} />
-        <section aria-label="Runs" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Runs</h2>
-          {runs.error ? (
-            <ProjectsNotice
-              title="Runs could not be loaded"
-              description={runs.error.message}
-            />
-          ) : (
+        {runs.error ? (
+          <ProjectsNotice
+            title="Runs could not be loaded"
+            description={runs.error.message}
+          />
+        ) : (
+          <ProjectsTableCard
+            title="Runs"
+            footer={`${(runs.data?.data ?? []).length} runs in this view`}
+          >
             <ProjectsAutomationRunTable
               runs={(runs.data?.data ?? []).map((run) => ({
                 object: 'projects.automation-run' as const,
@@ -81,8 +84,8 @@ export default async function EditAutomationRulePage({ params }: Props) {
                 finishedAt: run.finishedAt,
               }))}
             />
-          )}
-        </section>
+          </ProjectsTableCard>
+        )}
       </div>
     </div>
   )

@@ -2,9 +2,11 @@
 
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
@@ -85,88 +87,91 @@ export function CustomModuleCreateForm() {
           description={error.message}
         />
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow
-          label="Singular name"
-          htmlFor="module-singular"
-          required
-        >
-          <ProjectsInput
-            id="module-singular"
-            value={singularName}
-            onChange={(event) => setSingularName(event.target.value)}
-            placeholder="Risk"
-            autoFocus
-          />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Plural name" htmlFor="module-plural" required>
-          <ProjectsInput
-            id="module-plural"
-            value={pluralName}
-            onChange={(event) => setPluralName(event.target.value)}
-            placeholder="Risks"
-          />
-        </ProjectsFormRow>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow
-          label="Key"
-          htmlFor="module-key"
-          hint="Kebab-case, used in URLs and layouts."
-        >
-          <ProjectsInput
-            id="module-key"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            placeholder={keyFromName(pluralName) || 'risks'}
-          />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Scope" htmlFor="module-scope">
-          <ProjectsNativeSelect
-            id="module-scope"
-            value={scope}
-            onChange={(event) =>
-              setScope(event.target.value as 'org' | 'project')
-            }
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Module" />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow
+            label="Singular name"
+            htmlFor="module-singular"
+            required
           >
-            <option value="org">Organization</option>
-            <option value="project">Project</option>
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Icon" htmlFor="module-icon">
-          <ProjectsNativeSelect
-            id="module-icon"
-            value={icon}
-            onChange={(event) => setIcon(event.target.value)}
+            <ProjectsInput
+              id="module-singular"
+              value={singularName}
+              onChange={(event) => setSingularName(event.target.value)}
+              placeholder="Risk"
+              autoFocus
+            />
+          </ProjectsFormRow>
+          <ProjectsFormRow label="Plural name" htmlFor="module-plural" required>
+            <ProjectsInput
+              id="module-plural"
+              value={pluralName}
+              onChange={(event) => setPluralName(event.target.value)}
+              placeholder="Risks"
+            />
+          </ProjectsFormRow>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow
+            label="Key"
+            htmlFor="module-key"
+            hint="Kebab-case, used in URLs and layouts."
           >
-            {ICON_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
-        <ProjectsFormRow
-          label="Restricted role keys"
-          htmlFor="module-roles"
-          hint="One per line. Empty means every viewer may use the module."
-        >
-          <ProjectsTextarea
-            id="module-roles"
-            value={roleKeys}
-            onChange={(event) => setRoleKeys(event.target.value)}
-            placeholder={'admin\nmanager'}
-            rows={3}
-          />
-        </ProjectsFormRow>
-      </div>
-      <div>
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Creating…' : 'Create module'}
-        </ProjectsButton>
-      </div>
+            <ProjectsInput
+              id="module-key"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              placeholder={keyFromName(pluralName) || 'risks'}
+            />
+          </ProjectsFormRow>
+          <ProjectsFormRow label="Scope" htmlFor="module-scope">
+            <ProjectsNativeSelect
+              id="module-scope"
+              value={scope}
+              onChange={(event) =>
+                setScope(event.target.value as 'org' | 'project')
+              }
+            >
+              <option value="org">Organization</option>
+              <option value="project">Project</option>
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow label="Icon" htmlFor="module-icon">
+            <ProjectsNativeSelect
+              id="module-icon"
+              value={icon}
+              onChange={(event) => setIcon(event.target.value)}
+            >
+              {ICON_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
+          <ProjectsFormRow
+            label="Restricted role keys"
+            htmlFor="module-roles"
+            hint="One per line. Empty means every viewer may use the module."
+          >
+            <ProjectsTextarea
+              id="module-roles"
+              value={roleKeys}
+              onChange={(event) => setRoleKeys(event.target.value)}
+              placeholder={'admin\nmanager'}
+              rows={3}
+            />
+          </ProjectsFormRow>
+        </div>
+        <div>
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Creating…' : 'Create module'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

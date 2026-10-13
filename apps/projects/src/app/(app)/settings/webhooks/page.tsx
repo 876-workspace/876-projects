@@ -8,6 +8,7 @@ import { toUiWebhookEndpoint } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookEndpointList } from './_components/webhook-endpoint-list'
@@ -39,7 +40,12 @@ export default async function WebhooksPage() {
         />
       ) : null}
       <div className="flex min-w-0 flex-col gap-4">
-        <ProjectsWebhookEndpointList endpoints={endpoints} />
+        <ProjectsTableCard
+          title="Webhook endpoints"
+          footer={`${endpoints.length} endpoints in this view`}
+        >
+          <ProjectsWebhookEndpointList endpoints={endpoints} />
+        </ProjectsTableCard>
         {endpoints.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {endpoints.map((endpoint) => (

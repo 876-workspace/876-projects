@@ -18,7 +18,9 @@ import { useMemo, useState } from 'react'
 import { discussionsClient } from '@/lib/client/collaboration'
 import { createReferenceResolver } from '@/lib/client/references'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { stripMentionTokens } from '../mentions'
@@ -71,69 +73,66 @@ export function NewDiscussionForm({
   }
 
   return (
-    <section
-      aria-labelledby="start-discussion-title"
-      className="border-line border-b pb-6"
-    >
-      <form
-        data-slot="new-discussion-form"
-        onSubmit={submit}
-        className="flex flex-col gap-3"
-      >
-        <h2
-          id="start-discussion-title"
-          className="text-fg text-[14px] font-medium"
+    <section aria-labelledby="start-discussion-title">
+      <ProjectsCard>
+        <form
+          data-slot="new-discussion-form"
+          onSubmit={submit}
+          className="flex flex-col gap-3"
         >
-          Start a discussion
-        </h2>
-        {error ? (
-          <ProjectsNotice
-            title="The discussion was not started"
-            description={error.message}
+          <ProjectsSectionHeading
+            id="start-discussion-title"
+            title="Start a discussion"
           />
-        ) : null}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="discussion-title"
-            className="text-fg text-[12.5px] font-medium"
-          >
-            Title
-          </label>
-          <ProjectsInput
-            id="discussion-title"
-            value={title}
-            disabled={pending}
-            maxLength={300}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="What should the team discuss?"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span
-            id="discussion-body-label"
-            className="text-fg text-[12.5px] font-medium"
-          >
-            Opening post
-          </span>
-          <MentionInput
-            id="discussion-body"
-            name="body"
-            value={body}
-            onValueChange={setBody}
-            members={members}
-            disabled={pending}
-          />
-        </div>
-        <div className="flex justify-end">
-          <ProjectsButton
-            type="submit"
-            size="md"
-            disabled={pending || !title.trim() || !body.trim()}
-          >
-            {pending ? 'Starting…' : 'Start discussion'}
-          </ProjectsButton>
-        </div>
-      </form>
+          {error ? (
+            <ProjectsNotice
+              title="The discussion was not started"
+              description={error.message}
+            />
+          ) : null}
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="discussion-title"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Title
+            </label>
+            <ProjectsInput
+              id="discussion-title"
+              value={title}
+              disabled={pending}
+              maxLength={300}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="What should the team discuss?"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span
+              id="discussion-body-label"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Opening post
+            </span>
+            <MentionInput
+              id="discussion-body"
+              name="body"
+              value={body}
+              onValueChange={setBody}
+              members={members}
+              disabled={pending}
+            />
+          </div>
+          <div className="flex justify-end">
+            <ProjectsButton
+              type="submit"
+              size="md"
+              disabled={pending || !title.trim() || !body.trim()}
+            >
+              {pending ? 'Starting…' : 'Start discussion'}
+            </ProjectsButton>
+          </div>
+        </form>
+      </ProjectsCard>
     </section>
   )
 }
@@ -253,77 +252,79 @@ export function DiscussionReplyForm({
   }
 
   return (
-    <form
-      data-slot="discussion-reply-form"
-      onSubmit={submit}
-      className="flex flex-col gap-3"
-    >
-      {error ? (
-        <ProjectsNotice
-          title="The reply was not posted"
-          description={error.message}
-        />
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <span
-            id="reply-body-label"
-            className="text-fg text-[12.5px] font-medium"
-          >
-            Reply
-          </span>
+    <ProjectsCard>
+      <form
+        data-slot="discussion-reply-form"
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
+        {error ? (
+          <ProjectsNotice
+            title="The reply was not posted"
+            description={error.message}
+          />
+        ) : null}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              id="reply-body-label"
+              className="text-fg text-[12.5px] font-medium"
+            >
+              Reply
+            </span>
+            <ProjectsButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending || locked}
+              onClick={() => {
+                if (richMode && fieldValue.contentFormat === 'markdown')
+                  setBody(fieldValue.body)
+                setRichMode((mode) => !mode)
+              }}
+            >
+              {richMode ? 'Use Markdown' : 'Use rich editor'}
+            </ProjectsButton>
+          </div>
+          {richMode ? (
+            <RichDocField
+              key={formKey}
+              id="reply-body-rich"
+              label="Reply"
+              profile="comment"
+              initialFormat="markdown"
+              markdown={body}
+              members={members}
+              disabled={pending || locked}
+              rows={6}
+              onChange={setFieldValue}
+            />
+          ) : (
+            <MentionInput
+              id="reply-body"
+              name="body"
+              value={body}
+              onValueChange={setBody}
+              members={members}
+              disabled={pending || locked}
+            />
+          )}
+        </div>
+        {locked ? (
+          <p className="text-fg-muted text-[12.5px]">
+            This discussion is locked.
+          </p>
+        ) : null}
+        <div className="flex justify-end">
           <ProjectsButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending || locked}
-            onClick={() => {
-              if (richMode && fieldValue.contentFormat === 'markdown')
-                setBody(fieldValue.body)
-              setRichMode((mode) => !mode)
-            }}
+            type="submit"
+            disabled={pending || locked || !canSubmit}
           >
-            {richMode ? 'Use Markdown' : 'Use rich editor'}
+            {pending ? 'Posting…' : 'Reply'}
           </ProjectsButton>
         </div>
-        {richMode ? (
-          <RichDocField
-            key={formKey}
-            id="reply-body-rich"
-            label="Reply"
-            profile="comment"
-            initialFormat="markdown"
-            markdown={body}
-            members={members}
-            disabled={pending || locked}
-            rows={6}
-            onChange={setFieldValue}
-          />
-        ) : (
-          <MentionInput
-            id="reply-body"
-            name="body"
-            value={body}
-            onValueChange={setBody}
-            members={members}
-            disabled={pending || locked}
-          />
-        )}
-      </div>
-      {locked ? (
-        <p className="text-fg-muted text-[12.5px]">
-          This discussion is locked.
-        </p>
-      ) : null}
-      <div className="flex justify-end">
-        <ProjectsButton
-          type="submit"
-          disabled={pending || locked || !canSubmit}
-        >
-          {pending ? 'Posting…' : 'Reply'}
-        </ProjectsButton>
-      </div>
-    </form>
+      </form>
+    </ProjectsCard>
   )
 }
 
@@ -374,18 +375,17 @@ export function DiscussionThreadView({
         </p>
       ) : (
         posts.map((post) => (
-          <article
-            key={post.id}
-            className="border-line rounded-[10px] border px-4 py-3"
-          >
-            <div className="text-fg-muted flex flex-wrap items-center gap-2 text-[11.5px]">
-              <span className="text-fg text-[12.5px] font-medium">
-                {post.authorLabel}
-              </span>
-              {post.editedAt !== null ? <span>Edited</span> : null}
-            </div>
-            <DiscussionPostBody post={post} resolve={resolve} />
-          </article>
+          <ProjectsCard key={post.id}>
+            <article>
+              <div className="text-fg-muted flex flex-wrap items-center gap-2 text-[11.5px]">
+                <span className="text-fg text-[12.5px] font-medium">
+                  {post.authorLabel}
+                </span>
+                {post.editedAt !== null ? <span>Edited</span> : null}
+              </div>
+              <DiscussionPostBody post={post} resolve={resolve} />
+            </article>
+          </ProjectsCard>
         ))
       )}
     </section>

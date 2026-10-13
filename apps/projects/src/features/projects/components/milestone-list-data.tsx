@@ -11,6 +11,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { MilestoneStatus } from '@/types/planning'
 
@@ -60,8 +61,11 @@ export async function MilestoneListData({
           description={loadError.message}
         />
       ) : null}
-      <div className="min-w-0">
-        <div className="hidden overflow-x-auto sm:block">
+      <ProjectsTableCard
+        title="Milestones"
+        footer={`${rows.length} milestones in this view`}
+      >
+        <div className="hidden sm:block">
           <ProjectsTable
             caption="Milestones"
             columns={[
@@ -127,7 +131,7 @@ export async function MilestoneListData({
             </ul>
           )}
         </div>
-      </div>
+      </ProjectsTableCard>
     </div>
   )
 }

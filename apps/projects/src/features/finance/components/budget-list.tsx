@@ -9,6 +9,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 
 export type BudgetListProps = {
   budgets: readonly Budget[]
@@ -49,7 +50,10 @@ export function BudgetList({
 }: BudgetListProps) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="border-line min-w-0 overflow-x-auto border-y">
+      <ProjectsTableCard
+        title="Hour budgets"
+        footer={`${budgets.length} budgets in this view`}
+      >
         <ProjectsTable
           caption="Hour budgets"
           columns={[
@@ -90,7 +94,7 @@ export function BudgetList({
             ))
           )}
         </ProjectsTable>
-      </div>
+      </ProjectsTableCard>
       {canEdit ? (
         <div>
           <Link

@@ -6,6 +6,8 @@ import { useState } from 'react'
 
 import { importJobsClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = {
@@ -40,8 +42,8 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
   }
 
   return (
-    <section aria-label="Commit import" className="flex flex-col gap-3">
-      <h2 className="text-fg text-[15px] font-medium">Commit</h2>
+    <ProjectsCard className="flex flex-col gap-3">
+      <ProjectsSectionHeading title="Commit" />
       {failureCount > 0 ? (
         <p className="text-fg-muted text-[12.5px]">
           {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
@@ -73,6 +75,6 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
           {pending ? 'Committing…' : 'Commit import'}
         </ProjectsButton>
       </div>
-    </section>
+    </ProjectsCard>
   )
 }

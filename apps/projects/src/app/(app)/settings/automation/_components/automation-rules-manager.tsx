@@ -9,6 +9,7 @@ import { automationRulesClient } from '@/lib/client'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import type { ServiceAutomationRule } from '@/types/automations'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsAutomationRuleList } from './automation-rule-list'
@@ -74,10 +75,15 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
           description={error.message}
         />
       ) : null}
-      <ProjectsAutomationRuleList
-        rules={rules.map(serviceRuleToUi)}
-        hrefBase={hrefBase}
-      />
+      <ProjectsTableCard
+        title="Automation rules"
+        footer={`${rules.length} rules in this view`}
+      >
+        <ProjectsAutomationRuleList
+          rules={rules.map(serviceRuleToUi)}
+          hrefBase={hrefBase}
+        />
+      </ProjectsTableCard>
       {rules.length > 0 ? (
         <section
           aria-label="Manage automation rules"

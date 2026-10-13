@@ -5,8 +5,10 @@ import { useState, type FormEvent } from 'react'
 
 import { integrationClientsClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsOneTimeSecret } from '../../../_components/one-time-secret'
 
@@ -71,27 +73,30 @@ export function IntegrationCreateForm() {
           description={error.message}
         />
       ) : null}
-      <div>
-        <ProjectsFieldLabel htmlFor="integration-client-name">
-          Name
-        </ProjectsFieldLabel>
-        <ProjectsInput
-          id="integration-client-name"
-          name="name"
-          maxLength={120}
-          placeholder="CI sync"
-          autoComplete="off"
-        />
-      </div>
-      <ProjectsIntegrationScopePicker />
-      <div className="flex items-center gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Creating…' : 'Create client'}
-        </ProjectsButton>
-        <ProjectsButton variant="secondary" href="/settings/integrations">
-          Cancel
-        </ProjectsButton>
-      </div>
+      <ProjectsCard className="flex flex-col gap-4">
+        <ProjectsSectionHeading title="Client" />
+        <div>
+          <ProjectsFieldLabel htmlFor="integration-client-name">
+            Name
+          </ProjectsFieldLabel>
+          <ProjectsInput
+            id="integration-client-name"
+            name="name"
+            maxLength={120}
+            placeholder="CI sync"
+            autoComplete="off"
+          />
+        </div>
+        <ProjectsIntegrationScopePicker />
+        <div className="flex items-center gap-2">
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Creating…' : 'Create client'}
+          </ProjectsButton>
+          <ProjectsButton variant="secondary" href="/settings/integrations">
+            Cancel
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

@@ -8,6 +8,8 @@ import {
 } from '../../_lib/member-utils'
 import type { OrgMember } from '@/types/users'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type EmployeeProfileView = {
@@ -29,10 +31,10 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-fg text-[13px] font-medium">{title}</h3>
+    <ProjectsCard>
+      <ProjectsSectionHeading title={title} />
       {children}
-    </section>
+    </ProjectsCard>
   )
 }
 

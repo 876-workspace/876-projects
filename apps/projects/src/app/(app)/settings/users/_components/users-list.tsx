@@ -8,6 +8,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { memberName, memberRoleLabel } from '../_lib/member-utils'
 import { resolveUserStatus } from '../_lib/user-status'
@@ -38,7 +39,10 @@ export function UsersList({ members }: { members: OrgMember[] }) {
 
   if (!selectedId) {
     return (
-      <div className="border-line min-w-0 overflow-x-auto border-y">
+      <ProjectsTableCard
+        title="Users"
+        footer={`${rows.length} users in this view`}
+      >
         <ProjectsTable
           caption="Users"
           columns={[
@@ -96,7 +100,7 @@ export function UsersList({ members }: { members: OrgMember[] }) {
             })
           )}
         </ProjectsTable>
-      </div>
+      </ProjectsTableCard>
     )
   }
 

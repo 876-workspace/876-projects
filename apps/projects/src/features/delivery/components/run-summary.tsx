@@ -6,6 +6,7 @@ import type {
   AcceptanceCriterion,
 } from '@876/projects/contracts'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ExecutionAttribution } from './execution-attribution'
 
 export function VerificationSummary({
@@ -88,67 +89,69 @@ export function RunSummary({
           </Link>
         ) : null}
       </div>
-      <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <dt className="text-fg-muted">Owner</dt>
-          <dd className="text-fg [overflow-wrap:anywhere] break-words">
-            {ownerLabel ?? run.createdByUserId ?? 'Not recorded'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Executions</dt>
-          <dd className="text-fg">{executions?.length ?? 'Unavailable'}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Reports on this page</dt>
-          <dd className="text-fg">
-            {reportCount ?? 'Unavailable'}
-            {reportsHaveMore ? '+' : ''}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Verification</dt>
-          <dd className="text-fg">
-            {checks ? <VerificationSummary checks={checks} /> : 'Unavailable'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Acceptance</dt>
-          <dd className="text-fg">
-            {criteria
-              ? `${criteria.filter((c) => c.status === 'passed' || c.status === 'waived').length} / ${criteria.length} resolved`
-              : 'Unavailable'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Base branch</dt>
-          <dd className="text-fg [overflow-wrap:anywhere] break-words">
-            {run.baseBranch ?? 'Not recorded'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Working branch</dt>
-          <dd className="text-fg [overflow-wrap:anywhere] break-words">
-            {run.workingBranch ?? 'Not recorded'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted">Duration</dt>
-          <dd className="text-fg">
-            {duration === null
-              ? 'Not started'
-              : `${Math.floor(duration / 60)} minutes`}
-          </dd>
-        </div>
-      </dl>
-      {orchestrators.length ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-fg text-[12.5px] font-medium">Orchestrators</h3>
-          {orchestrators.map((e) => (
-            <ExecutionAttribution key={e.id} execution={e} />
-          ))}
-        </div>
-      ) : null}
+      <ProjectsCard>
+        <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-fg-muted">Owner</dt>
+            <dd className="text-fg [overflow-wrap:anywhere] break-words">
+              {ownerLabel ?? run.createdByUserId ?? 'Not recorded'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Executions</dt>
+            <dd className="text-fg">{executions?.length ?? 'Unavailable'}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Reports on this page</dt>
+            <dd className="text-fg">
+              {reportCount ?? 'Unavailable'}
+              {reportsHaveMore ? '+' : ''}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Verification</dt>
+            <dd className="text-fg">
+              {checks ? <VerificationSummary checks={checks} /> : 'Unavailable'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Acceptance</dt>
+            <dd className="text-fg">
+              {criteria
+                ? `${criteria.filter((c) => c.status === 'passed' || c.status === 'waived').length} / ${criteria.length} resolved`
+                : 'Unavailable'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Base branch</dt>
+            <dd className="text-fg [overflow-wrap:anywhere] break-words">
+              {run.baseBranch ?? 'Not recorded'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Working branch</dt>
+            <dd className="text-fg [overflow-wrap:anywhere] break-words">
+              {run.workingBranch ?? 'Not recorded'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Duration</dt>
+            <dd className="text-fg">
+              {duration === null
+                ? 'Not started'
+                : `${Math.floor(duration / 60)} minutes`}
+            </dd>
+          </div>
+        </dl>
+        {orchestrators.length ? (
+          <div className="mt-4 flex flex-col gap-2">
+            <h3 className="text-fg text-[12.5px] font-medium">Orchestrators</h3>
+            {orchestrators.map((e) => (
+              <ExecutionAttribution key={e.id} execution={e} />
+            ))}
+          </div>
+        ) : null}
+      </ProjectsCard>
     </div>
   )
 }

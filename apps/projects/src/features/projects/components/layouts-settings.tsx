@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { layoutsClient } from '@/lib/client'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -74,21 +75,23 @@ export function LayoutsSettings({
       </div>
 
       {groupKeys.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">
-          No layouts yet. Create one to control which fields forms show.
-        </p>
+        <ProjectsTableCard title="Layouts">
+          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+            No layouts yet. Create one to control which fields forms show.
+          </p>
+        </ProjectsTableCard>
       ) : null}
 
       {groupKeys.map((groupKey) => {
         const [entity, typeId] = groupKey.split('::')
         const items = grouped.get(groupKey) ?? []
         return (
-          <section key={groupKey} aria-label={entityTitle(entity ?? '')}>
-            <h2 className="text-fg mb-2 text-[13px] font-medium">
-              {entityTitle(entity ?? '')}
-              {typeId ? ` · ${typeNames[typeId] ?? typeId}` : null}
-            </h2>
-            <div className="border-line divide-line divide-y border-y">
+          <ProjectsTableCard
+            key={groupKey}
+            title={`${entityTitle(entity ?? '')}${typeId ? ` · ${typeNames[typeId] ?? typeId}` : ''}`}
+            footer={`${items.length} layouts in this view`}
+          >
+            <div className="divide-line divide-y">
               {items.map((layout) => (
                 <div
                   key={layout.id}
@@ -145,7 +148,7 @@ export function LayoutsSettings({
                 </div>
               ))}
             </div>
-          </section>
+          </ProjectsTableCard>
         )
       })}
     </div>

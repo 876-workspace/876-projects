@@ -7,6 +7,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 
 import type { CapacityRow } from '@/types/reporting'
 
@@ -16,7 +17,10 @@ function editHref(capacityId: string): string {
 
 export function CapacityTable({ rows }: { rows: CapacityRow[] }) {
   return (
-    <div className="border-line min-w-0 overflow-x-auto border-y">
+    <ProjectsTableCard
+      title="Capacity"
+      footer={`${rows.length} rows in this view`}
+    >
       <ProjectsTable
         caption="Capacity"
         columns={[
@@ -60,6 +64,6 @@ export function CapacityTable({ rows }: { rows: CapacityRow[] }) {
           ))
         )}
       </ProjectsTable>
-    </div>
+    </ProjectsTableCard>
   )
 }

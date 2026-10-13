@@ -7,6 +7,7 @@ import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsTable } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const linkClass =
@@ -24,17 +25,18 @@ function Section({
   period: AiDeliveryReportQuery
 }) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-fg text-[13.5px] font-medium">{title}</h2>
+    <ProjectsTableCard
+      title={title}
+      toolbar={
         <CsvExportLink
           href={aiDeliveryExportHref(report, period)}
           download={`ai-delivery-${report.replace('/', '-')}.csv`}
           label={`Export ${title.toLowerCase()} CSV`}
         />
-      </div>
+      }
+    >
       {children}
-    </section>
+    </ProjectsTableCard>
   )
 }
 
@@ -44,24 +46,22 @@ function MetricTable({ totals }: { totals: Record<string, number> }) {
     return <p className="text-fg-muted text-[12.5px]">No activity</p>
 
   return (
-    <div className="border-line min-w-0 overflow-x-auto border-y">
-      <ProjectsTable
-        caption="Totals"
-        columns={[
-          { key: 'metric', header: 'Metric' },
-          { key: 'value', header: 'Value', className: 'text-right' },
-        ]}
-      >
-        {entries.map(([metric, count]) => (
-          <tr key={metric}>
-            <td className="text-fg capitalize">
-              {metric.replace(/([a-z])([A-Z])/g, '$1 $2')}
-            </td>
-            <td className="text-right tabular-nums">{count}</td>
-          </tr>
-        ))}
-      </ProjectsTable>
-    </div>
+    <ProjectsTable
+      caption="Totals"
+      columns={[
+        { key: 'metric', header: 'Metric' },
+        { key: 'value', header: 'Value', className: 'text-right' },
+      ]}
+    >
+      {entries.map(([metric, count]) => (
+        <tr key={metric}>
+          <td className="text-fg capitalize">
+            {metric.replace(/([a-z])([A-Z])/g, '$1 $2')}
+          </td>
+          <td className="text-right tabular-nums">{count}</td>
+        </tr>
+      ))}
+    </ProjectsTable>
   )
 }
 
@@ -195,29 +195,25 @@ export async function AiDeliveryRetriesData({
       ) : retries.data.rows.length === 0 ? (
         <p className="text-fg-muted text-[12.5px]">No retries</p>
       ) : (
-        <div className="border-line min-w-0 overflow-x-auto border-y">
-          <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
-            {retries.data.rows.map((row, index) => (
-              <tr
-                key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
-              >
-                <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
-                <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
-                <td className="text-right tabular-nums">{row.executions}</td>
-                <td className="text-right tabular-nums">
-                  {row.retryExecutions}
-                </td>
-                {[row.quotaExhausted, row.failed, row.killed].map(
-                  (count, cellIndex) => (
-                    <td key={cellIndex} className="text-right tabular-nums">
-                      {count}
-                    </td>
-                  )
-                )}
-              </tr>
-            ))}
-          </ProjectsTable>
-        </div>
+        <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
+          {retries.data.rows.map((row, index) => (
+            <tr
+              key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
+            >
+              <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
+              <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
+              <td className="text-right tabular-nums">{row.executions}</td>
+              <td className="text-right tabular-nums">{row.retryExecutions}</td>
+              {[row.quotaExhausted, row.failed, row.killed].map(
+                (count, cellIndex) => (
+                  <td key={cellIndex} className="text-right tabular-nums">
+                    {count}
+                  </td>
+                )
+              )}
+            </tr>
+          ))}
+        </ProjectsTable>
       )}
     </Section>
   )
@@ -344,62 +340,55 @@ function UsageTable({
 
   return (
     <div className="min-w-0">
-      <div className="border-line min-w-0 overflow-x-auto border-y">
-        <ProjectsTable
-          caption={`Usage by ${dimension}`}
-          columns={USAGE_COLUMNS}
-        >
-          {rows.map((row) => {
-            const params = new URLSearchParams()
-            if (row.key !== 'unknown')
-              params.set(
-                dimension === 'provider'
-                  ? 'modelProviderKey'
-                  : `${dimension}Key`,
-                row.key
-              )
-            if (role) params.set('role', role)
-            if (projectId) params.set('projectId', projectId)
-
-            return (
-              <tr key={row.key}>
-                <td className="text-fg">
-                  {row.key !== 'unknown' ? (
-                    <Link
-                      href={`/reports/delivery?${params}`}
-                      className={linkClass}
-                    >
-                      {row.label}
-                    </Link>
-                  ) : (
-                    row.label
-                  )}
-                </td>
-                {[
-                  row.executions,
-                  row.orchestrator,
-                  row.implementer,
-                  row.reviewer,
-                  row.researcher,
-                  row.verifier,
-                  row.completed,
-                  row.failed,
-                  row.finalReports,
-                  row.averageDurationMs === null
-                    ? '—'
-                    : Math.round(row.averageDurationMs),
-                  row.distinctRuns,
-                  row.distinctIssues,
-                ].map((value, index) => (
-                  <td key={index} className="text-right tabular-nums">
-                    {value}
-                  </td>
-                ))}
-              </tr>
+      <ProjectsTable caption={`Usage by ${dimension}`} columns={USAGE_COLUMNS}>
+        {rows.map((row) => {
+          const params = new URLSearchParams()
+          if (row.key !== 'unknown')
+            params.set(
+              dimension === 'provider' ? 'modelProviderKey' : `${dimension}Key`,
+              row.key
             )
-          })}
-        </ProjectsTable>
-      </div>
+          if (role) params.set('role', role)
+          if (projectId) params.set('projectId', projectId)
+
+          return (
+            <tr key={row.key}>
+              <td className="text-fg">
+                {row.key !== 'unknown' ? (
+                  <Link
+                    href={`/reports/delivery?${params}`}
+                    className={linkClass}
+                  >
+                    {row.label}
+                  </Link>
+                ) : (
+                  row.label
+                )}
+              </td>
+              {[
+                row.executions,
+                row.orchestrator,
+                row.implementer,
+                row.reviewer,
+                row.researcher,
+                row.verifier,
+                row.completed,
+                row.failed,
+                row.finalReports,
+                row.averageDurationMs === null
+                  ? '—'
+                  : Math.round(row.averageDurationMs),
+                row.distinctRuns,
+                row.distinctIssues,
+              ].map((value, index) => (
+                <td key={index} className="text-right tabular-nums">
+                  {value}
+                </td>
+              ))}
+            </tr>
+          )
+        })}
+      </ProjectsTable>
       <p className="text-fg-muted mt-2 text-[11.5px]">
         Report links show submission history across all dates; execution counts
         use the selected creation period.

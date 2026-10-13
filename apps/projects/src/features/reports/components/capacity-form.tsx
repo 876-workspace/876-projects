@@ -4,7 +4,9 @@ import type { MemberCapacity } from '@876/projects'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
@@ -151,76 +153,85 @@ export function CapacityForm(props: Props) {
         />
       ) : null}
 
-      {editing ? (
-        <ProjectsFormRow label="Member">
-          <p className="text-fg py-1.5 text-[12.5px] font-medium">
-            {memberLabel}
-          </p>
-        </ProjectsFormRow>
-      ) : (
-        <ProjectsFormRow label="Member" htmlFor="capacity-member" required>
-          <ProjectsNativeSelect
-            id="capacity-member"
-            value={userId}
-            onChange={(event) => setUserId(event.target.value)}
-            className="w-full"
-          >
-            <option value="">Choose a member</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.label}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
-      )}
-
-      <ProjectsFormRow label="Hours per week" htmlFor="capacity-hours" required>
-        <ProjectsInput
-          id="capacity-hours"
-          value={hours}
-          onChange={(event) => setHours(event.target.value)}
-          placeholder="40"
-          inputMode="decimal"
+      <ProjectsCard className="flex flex-col gap-5">
+        <ProjectsSectionHeading
+          title={editing ? 'Edit capacity' : 'New capacity'}
         />
-      </ProjectsFormRow>
+        {editing ? (
+          <ProjectsFormRow label="Member">
+            <p className="text-fg py-1.5 text-[12.5px] font-medium">
+              {memberLabel}
+            </p>
+          </ProjectsFormRow>
+        ) : (
+          <ProjectsFormRow label="Member" htmlFor="capacity-member" required>
+            <ProjectsNativeSelect
+              id="capacity-member"
+              value={userId}
+              onChange={(event) => setUserId(event.target.value)}
+              className="w-full"
+            >
+              <option value="">Choose a member</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.label}
+                </option>
+              ))}
+            </ProjectsNativeSelect>
+          </ProjectsFormRow>
+        )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
         <ProjectsFormRow
-          label="Effective from"
-          htmlFor="capacity-from"
+          label="Hours per week"
+          htmlFor="capacity-hours"
           required
         >
           <ProjectsInput
-            id="capacity-from"
-            type="date"
-            value={effectiveFrom}
-            onChange={(event) => setEffectiveFrom(event.target.value)}
+            id="capacity-hours"
+            value={hours}
+            onChange={(event) => setHours(event.target.value)}
+            placeholder="40"
+            inputMode="decimal"
           />
         </ProjectsFormRow>
-        <ProjectsFormRow label="Effective to" htmlFor="capacity-to">
-          <ProjectsInput
-            id="capacity-to"
-            type="date"
-            value={effectiveTo}
-            onChange={(event) => setEffectiveTo(event.target.value)}
-          />
-        </ProjectsFormRow>
-      </div>
 
-      <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-          disabled={pending}
-        >
-          Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </ProjectsButton>
-      </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow
+            label="Effective from"
+            htmlFor="capacity-from"
+            required
+          >
+            <ProjectsInput
+              id="capacity-from"
+              type="date"
+              value={effectiveFrom}
+              onChange={(event) => setEffectiveFrom(event.target.value)}
+            />
+          </ProjectsFormRow>
+          <ProjectsFormRow label="Effective to" htmlFor="capacity-to">
+            <ProjectsInput
+              id="capacity-to"
+              type="date"
+              value={effectiveTo}
+              onChange={(event) => setEffectiveTo(event.target.value)}
+            />
+          </ProjectsFormRow>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <ProjectsButton
+            type="button"
+            variant="secondary"
+            onClick={() => router.back()}
+            disabled={pending}
+          >
+            Cancel
+          </ProjectsButton>
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

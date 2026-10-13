@@ -7,6 +7,8 @@ import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 
 export function CycleIssues({
   cycleId,
@@ -33,37 +35,42 @@ export function CycleIssues({
   }
 
   return (
-    <section aria-label="Work items" className="flex flex-col gap-3">
-      <h2 className="text-fg text-[13.5px] font-medium">Work items</h2>
-      {assignedIssues.length === 0 ? (
-        <div className="text-fg-muted text-[12.5px]">
-          No work items assigned.
-        </div>
-      ) : (
-        <ul className="divide-line border-line divide-y border-y">
-          {assignedIssues.map((issue) => (
-            <li
-              key={issue.id}
-              className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-[12.5px]"
-            >
-              <Link
-                href={`/issues/${encodeURIComponent(issue.id)}`}
-                className="focus-visible:outline-info text-fg min-w-0 truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+    <section aria-label="Work items">
+      <ProjectsCard>
+        <ProjectsSectionHeading
+          title="Work items"
+          detail={`${assignedIssues.length} assigned`}
+        />
+        {assignedIssues.length === 0 ? (
+          <div className="text-fg-muted text-[12.5px]">
+            No work items assigned.
+          </div>
+        ) : (
+          <ul className="divide-line divide-y">
+            {assignedIssues.map((issue) => (
+              <li
+                key={issue.id}
+                className="flex min-h-9 items-center justify-between gap-3 py-1.5 text-[12.5px]"
               >
-                {issue.identifier} · {issue.title}
-              </Link>
-              <ProjectsButton
-                variant="secondary"
-                size="sm"
-                onClick={() => removeIssue(issue.id)}
-                disabled={pending}
-              >
-                Remove
-              </ProjectsButton>
-            </li>
-          ))}
-        </ul>
-      )}
+                <Link
+                  href={`/issues/${encodeURIComponent(issue.id)}`}
+                  className="focus-visible:outline-info text-fg min-w-0 truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {issue.identifier} · {issue.title}
+                </Link>
+                <ProjectsButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => removeIssue(issue.id)}
+                  disabled={pending}
+                >
+                  Remove
+                </ProjectsButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ProjectsCard>
     </section>
   )
 }

@@ -7,6 +7,7 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { GitHubConfiguration } from '@/features/projects/components/github-configuration'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
@@ -67,18 +68,23 @@ async function ConfigurationData({
   const project = projectList.data?.data.find((item) => item.id === selected)
   if (!project)
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-fg text-[12.5px]">Select a project:</p>
-        {projectList.data?.data.map((item) => (
-          <Link
-            className={`${linkClass} block w-fit text-[12.5px]`}
-            key={item.id}
-            href={`/settings/github?project=${item.id}`}
-          >
-            {item.name}
-          </Link>
-        ))}
-      </div>
+      <ProjectsTableCard
+        title="Projects"
+        footer={`${projectList.data?.data.length ?? 0} projects in this view`}
+      >
+        <div className="flex flex-col gap-2">
+          <p className="text-fg text-[12.5px]">Select a project:</p>
+          {projectList.data?.data.map((item) => (
+            <Link
+              className={`${linkClass} block w-fit text-[12.5px]`}
+              key={item.id}
+              href={`/settings/github?project=${item.id}`}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </div>
+      </ProjectsTableCard>
     )
   const [config, associations, repositories] = await Promise.all([
     projects.externalWorkItems.getConfig(orgId, project.id),

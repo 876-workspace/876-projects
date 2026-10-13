@@ -4,7 +4,9 @@ import { useState } from 'react'
 
 import type { Blueprint, Transition } from '@876/projects-ui/automation/types'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
@@ -159,17 +161,9 @@ export function ProjectsBlueprintEditor({
         </p>
       ) : null}
 
-      <section
-        aria-labelledby="blueprint-transitions"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id="blueprint-transitions"
-            className="text-fg text-[13px] font-medium"
-          >
-            Transitions
-          </h3>
+      <ProjectsCard className="flex flex-col gap-3">
+        <ProjectsSectionHeading title="Transitions" />
+        <div className="flex items-center justify-end gap-2">
           <ProjectsButton
             type="button"
             variant="secondary"
@@ -346,7 +340,7 @@ export function ProjectsBlueprintEditor({
             </label>
           </div>
         ))}
-      </section>
+      </ProjectsCard>
     </div>
   )
 }

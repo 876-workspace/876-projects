@@ -313,10 +313,9 @@ export function MilestoneDetailView({
         </div>
 
         <section aria-label={`${milestoneNoun} details`}>
-          <h2 className="text-fg-muted mb-2 px-1 text-[11px] font-medium">
-            Details
-          </h2>
-          <FactRail>
+          <ProjectsCard>
+            <ProjectsSectionHeading title="Details" />
+            <FactRail>
             <dl>
               <FactRow label="Project">{projectName}</FactRow>
               <FactRow label="Owner">{owner}</FactRow>
@@ -329,7 +328,8 @@ export function MilestoneDetailView({
                 {formatDate(milestone.updatedAt)}
               </FactRow>
             </dl>
-          </FactRail>
+            </FactRail>
+          </ProjectsCard>
         </section>
       </div>
       {previewIssue ? (

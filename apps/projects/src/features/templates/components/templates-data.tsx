@@ -1,4 +1,5 @@
 import { projects } from '@/lib/clients/projects'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsTemplateList } from './template-list'
@@ -14,10 +15,15 @@ export async function TemplatesData({ orgId }: { orgId: string }) {
           description={result.error.message}
         />
       ) : null}
-      <ProjectsTemplateList
-        templates={result.data?.data ?? []}
-        hrefBase="/settings/templates"
-      />
+      <ProjectsTableCard
+        title="Templates"
+        footer={`${(result.data?.data ?? []).length} templates in this view`}
+      >
+        <ProjectsTemplateList
+          templates={result.data?.data ?? []}
+          hrefBase="/settings/templates"
+        />
+      </ProjectsTableCard>
     </div>
   )
 }

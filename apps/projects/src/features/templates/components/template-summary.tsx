@@ -1,7 +1,8 @@
 import type { ProjectTemplate } from '@876/projects-ui/templates/types'
 import { formatDay } from '@876/projects-ui/finance/format-money'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 
 function Fact({
   label,
@@ -46,18 +47,16 @@ export function ProjectsTemplateSummary({
   template: ProjectTemplate
 }) {
   return (
-    <section aria-label="Template summary">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-fg text-[13.5px] font-medium">{template.name}</h3>
-          <p className="text-fg-muted mt-1 text-[12px]">
-            {template.description ?? '—'}
-          </p>
-        </div>
-        <StatusDot tone="neutral">{`v${template.currentVersion}`}</StatusDot>
-      </div>
+    <ProjectsCard>
+      <ProjectsSectionHeading
+        title={template.name}
+        detail={`v${template.currentVersion}`}
+      />
+      <p className="text-fg-muted mt-1 text-[12px]">
+        {template.description ?? '—'}
+      </p>
 
-      <dl className="border-line mt-4 grid gap-4 border-y py-4 sm:grid-cols-4">
+      <dl className="mt-4 grid gap-4 sm:grid-cols-4">
         <Fact label="Key" value={template.key} mono />
         <Fact
           label="Source project"
@@ -74,6 +73,6 @@ export function ProjectsTemplateSummary({
         <Count label="Work items" value={template.counts.workItems} />
         <Count label="Dependencies" value={template.counts.dependencies} />
       </dl>
-    </section>
+    </ProjectsCard>
   )
 }

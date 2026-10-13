@@ -6,6 +6,8 @@ import { IMPORT_SOURCE_VALUES, toUiImportJob } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsImportJobList } from './_components/import-job-list'
@@ -27,15 +29,14 @@ export default async function ImportsPage() {
         description="Files must be 5 MB or smaller."
       />
       <div className="flex min-w-0 flex-col gap-8">
-        <section
-          aria-label="New import"
-          className="flex max-w-3xl flex-col gap-3"
-        >
-          <h2 className="text-fg text-[15px] font-medium">New import</h2>
-          <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
-        </section>
-        <section aria-label="Exports" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Exports</h2>
+        <div className="max-w-3xl">
+          <ProjectsCard>
+            <ProjectsSectionHeading title="New import" />
+            <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
+          </ProjectsCard>
+        </div>
+        <ProjectsCard>
+          <ProjectsSectionHeading title="Exports" />
           <div className="flex flex-wrap gap-2">
             <ProjectsButton
               variant="secondary"
@@ -52,9 +53,8 @@ export default async function ImportsPage() {
               Export time entries (CSV)
             </ProjectsButton>
           </div>
-        </section>
-        <section aria-label="Import jobs" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Jobs</h2>
+        </ProjectsCard>
+        <div className="flex flex-col gap-3">
           {result.error ? (
             <ProjectsNotice
               title="Import jobs could not be loaded"
@@ -76,7 +76,7 @@ export default async function ImportsPage() {
               ))}
             </ul>
           ) : null}
-        </section>
+        </div>
       </div>
     </div>
   )

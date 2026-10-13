@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import type { UiActivityItem } from '@/types/collaboration'
 
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+
 function subjectHref(
   hrefBases: Record<UiActivityItem['subjectType'], string>,
   item: UiActivityItem
@@ -44,33 +47,35 @@ export function ActivityFeed({
         </p>
       ) : (
         Array.from(days, ([day, entries]) => (
-          <section key={day} aria-label={day} className="flex flex-col gap-2">
-            <h2 className="text-fg text-[12.5px] font-medium">{day}</h2>
-            <ul className="border-line border-l">
-              {entries.map((item) => (
-                <li
-                  key={item.id}
-                  className="relative pb-4 pl-5 text-[12.5px] last:pb-0"
-                >
-                  <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                  <div className="text-fg-muted text-[11.5px]">
-                    {item.kind}
-                  </div>
-                  <Link
-                    href={subjectHref(hrefBases, item)}
-                    className={`${linkClass} text-fg font-medium`}
+          <section key={day} aria-label={day}>
+            <ProjectsCard>
+              <ProjectsSectionHeading title={day} />
+              <ul className="border-line border-l">
+                {entries.map((item) => (
+                  <li
+                    key={item.id}
+                    className="relative pb-4 pl-5 text-[12.5px] last:pb-0"
                   >
-                    {item.subjectLabel}
-                  </Link>
-                  <p className="text-fg mt-0.5">{item.summary}</p>
-                  {item.actorLabel !== null ? (
-                    <p className="text-fg-muted mt-0.5 text-[11.5px]">
-                      {item.actorLabel}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+                    <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                    <div className="text-fg-muted text-[11.5px]">
+                      {item.kind}
+                    </div>
+                    <Link
+                      href={subjectHref(hrefBases, item)}
+                      className={`${linkClass} text-fg font-medium`}
+                    >
+                      {item.subjectLabel}
+                    </Link>
+                    <p className="text-fg mt-0.5">{item.summary}</p>
+                    {item.actorLabel !== null ? (
+                      <p className="text-fg-muted mt-0.5 text-[11.5px]">
+                        {item.actorLabel}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </ProjectsCard>
           </section>
         ))
       )}

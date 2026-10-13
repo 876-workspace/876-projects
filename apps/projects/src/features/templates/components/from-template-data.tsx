@@ -2,6 +2,8 @@ import { Suspense } from 'react'
 
 import { formatDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
@@ -52,13 +54,15 @@ export async function FromTemplateData({
       />
 
       {query === null ? (
-        <section aria-label="Preview" className="max-w-3xl text-[12.5px]">
-          <h2 className="text-fg font-medium">Preview</h2>
-          <p className="text-fg-muted mt-1">
-            Choose a template and a start date to preview the project it
-            creates.
-          </p>
-        </section>
+        <div className="max-w-3xl">
+          <ProjectsCard>
+            <ProjectsSectionHeading title="Preview" />
+            <p className="text-fg-muted mt-1 text-[12.5px]">
+              Choose a template and a start date to preview the project it
+              creates.
+            </p>
+          </ProjectsCard>
+        </div>
       ) : (
         <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
           <TemplatePreviewData
