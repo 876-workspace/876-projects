@@ -10,12 +10,28 @@ const source = readFileSync(
 ).trimEnd()
 
 describe('generated Projects guidance', () => {
-  it('requires progress reconciliation and readback before status replies', () => {
+  it('requires renewed presence on crash recovery, continuation and takeover', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Reconcile Tasks and Steps at work boundaries and before progress replies'
+      'After crash, manual resume or takeover'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'read back counts and current work'
+      'new observed lease plus subsequent renewal'
+    )
+    expect(source).toContain('a later increased leaseObservedAt from renewal')
+    expect(source).toContain('one authoritative adapter binding per execution')
+    expect(source).toContain('Never cycle execution status')
+    expect(source).toContain('replacement roots have no parentExecutionId')
+    for (const file of ['AGENTS.md', 'CLAUDE.md'])
+      expect(readFileSync(resolve(root, file), 'utf8')).toContain(
+        'Crash recovery, manual resume, continuation and takeover'
+      )
+  })
+  it('requires progress reconciliation and readback before status replies', () => {
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'reconcile before progress replies'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'read back current Run counts and work'
     )
     expect(source).toContain('before every progress/status reply and handoff')
     expect(source).toContain('read run_tasks_list and')
@@ -65,7 +81,7 @@ describe('generated Projects guidance', () => {
 
   it('requires automatic record creation and active recovery without bypass', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'Create missing records automatically within authorized scope'
+      'create missing ones automatically within scope'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'active repair while authorized work continues'
@@ -104,6 +120,6 @@ describe('generated Projects guidance', () => {
       realpathSync(resolve(root, '.claude/rules/876-projects-mcp.md'))
     ).toBe(realpathSync(resolve(root, '.agents/rules/876-projects-mcp.md')))
     expect(runtime.trim().split(/\s+/).length).toBeLessThanOrEqual(450)
-    expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(3500)
+    expect(portable.trim().split(/\s+/).length).toBeLessThanOrEqual(5000)
   })
 })
