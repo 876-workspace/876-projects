@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { projectIdentitySchema } from './project-identity'
 
 import {
   activeDeliveryWorkSchema,
@@ -24,6 +25,7 @@ export type HomeDashboardIssueSummary = z.infer<
 >
 
 export const homeDashboardProjectSummarySchema = z.object({
+  identity: projectIdentitySchema.optional(),
   id: z.string(),
   key: z.string(),
   name: z.string(),

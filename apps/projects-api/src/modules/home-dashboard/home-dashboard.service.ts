@@ -138,6 +138,7 @@ export async function retrieveHomeDashboard(
       id: project.id,
       key: project.key,
       name: project.name,
+      identity: project.identity,
       status: project.status,
       targetDate: project.targetDate,
       updatedAt: project.updatedAt,

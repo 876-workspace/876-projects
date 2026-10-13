@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { projectIdentitySchema } from './project-identity'
 
 import {
   activeDeliveryWorkSchema,
   activeExecutionSummarySchema,
+  liveTaskPreviewSchema,
 } from './delivery-provenance-types'
 
 const count = z.number().int().nonnegative()
@@ -67,6 +69,7 @@ export const activeDeliveryScopeSchema = z.strictObject({
     id: z.string().min(1),
     key: z.string().min(1),
     name: z.string(),
+    identity: projectIdentitySchema.optional(),
   }),
   deliveryState: z.enum([
     'active',
@@ -76,6 +79,20 @@ export const activeDeliveryScopeSchema = z.strictObject({
     'paused',
   ]),
   lifecycle: liveDeliveryLifecycleSchema.optional(),
+  summary: z.string().max(280).nullable().optional(),
+  clocks: z
+    .strictObject({
+      liveSince: timestamp.nullable(),
+      currentWorkStartedAt: timestamp.nullable(),
+      lastMeaningfulActivityAt: timestamp.nullable(),
+    })
+    .optional(),
+  signal: z
+    .strictObject({
+      state: z.enum(['live', 'stale', 'lost']),
+      lastSeenAt: timestamp.nullable(),
+    })
+    .optional(),
   milestoneBreadcrumb: z
     .object({ id: z.string(), title: z.string() })
     .nullable()
@@ -92,6 +109,9 @@ export const activeDeliveryScopeSchema = z.strictObject({
     quietSince: timestamp.nullable().optional(),
   }),
   progress: z.strictObject({
+    current: z.array(liveTaskPreviewSchema).max(2).optional(),
+    upcoming: z.array(liveTaskPreviewSchema).max(2).optional(),
+    recent: z.array(liveTaskPreviewSchema).max(1).optional(),
     issueTotal: count,
     issueCompleted: count,
     issueActive: count,

@@ -4,6 +4,11 @@ import {
   type ActiveDeliveryScope,
   type ActiveDeliveryWork,
 } from '@876/projects/contracts'
+import {
+  manualProjectIdentitySchema,
+  projectIdentitySchema,
+  resolveProjectIdentity,
+} from '@876/projects/project-identity'
 
 import type { ListPayload, ServiceResult } from '../../http/result.js'
 import * as repository from './delivery.active-repository.js'
@@ -75,10 +80,19 @@ function serializeMilestoneScope(
       title: milestone.name,
       status: milestone.status,
     },
+    summary: milestone.summary,
     project: {
       id: milestone.projectId,
       key: milestone.projectKey,
       name: milestone.projectName,
+      identity: resolveProjectIdentity(
+        milestone.manualIdentity == null
+          ? null
+          : manualProjectIdentitySchema.parse(milestone.manualIdentity),
+        milestone.detectedIdentity == null
+          ? null
+          : projectIdentitySchema.parse(milestone.detectedIdentity)
+      ),
     },
     deliveryState,
     presence: {
@@ -120,6 +134,7 @@ function serializeIssueScope(item: ActiveDeliveryWork, now: number) {
       identifier: item.issue.identifier,
       title: item.issue.title,
     },
+    summary: item.issue.summary ?? null,
     project: item.project,
     deliveryState: item.run?.status === 'verifying' ? 'verifying' : 'active',
     presence: {

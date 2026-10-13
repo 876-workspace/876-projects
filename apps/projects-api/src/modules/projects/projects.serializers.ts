@@ -3,8 +3,17 @@ import {
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import type { SerializedProjectCustomFieldValue } from '../custom-fields/index.js'
+import {
+  manualProjectIdentitySchema,
+  projectIdentitySchema,
+  resolveProjectIdentity,
+  type ProjectIdentity,
+} from '@876/projects/project-identity'
 
 export type ProjectRow = {
+  manualIdentity?: unknown
+  detectedIdentity?: unknown
+  identityObservation?: unknown
   id: string
   tenantId: string
   name: string
@@ -37,6 +46,7 @@ export type ProjectMemberRow = {
 }
 
 export type SerializedProject = {
+  identity: ProjectIdentity
   object: 'projects.project'
   id: string
   tenantId: string
@@ -91,6 +101,14 @@ export function serializeProject(
 
   return {
     object: 'projects.project',
+    identity: resolveProjectIdentity(
+      row.manualIdentity == null
+        ? null
+        : manualProjectIdentitySchema.parse(row.manualIdentity),
+      row.detectedIdentity == null
+        ? null
+        : projectIdentitySchema.parse(row.detectedIdentity)
+    ),
     id: row.id,
     tenantId: row.tenantId,
     name: row.name,

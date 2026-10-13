@@ -1,4 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { classifyProjectIdentity } from '@876/projects/project-identity'
+
+const identityKinds = vi.hoisted(() => vi.fn())
+vi.mock('../../software/index.js', () => ({
+  projectIdentityKinds: identityKinds,
+}))
 
 const {
   layoutsRepo,
@@ -261,6 +267,7 @@ const mockMemberRow = {
 }
 
 beforeEach(() => {
+  identityKinds.mockResolvedValue(new Map())
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
@@ -293,6 +300,84 @@ describe('project schemas', () => {
 })
 
 describe('projects service', () => {
+  it('backfills in bounded batches, skips manual identities, and makes a second pass a no-op', async () => {
+    const observation = {
+      rootPath: '',
+      observedRevision: 'abc',
+      manifests: [
+        {
+          path: 'package.json',
+          dependencies: ['next'],
+          language: 'TypeScript',
+        },
+      ],
+      entityKinds: [],
+    }
+    let automatic = {
+      ...mockProjectRow,
+      id: 'prj_auto',
+      identityObservation: observation,
+      detectedIdentity: null as unknown,
+    }
+    const manual = {
+      ...mockProjectRow,
+      id: 'prj_manual',
+      manualIdentity: { projectType: 'library', iconKey: 'package' },
+    }
+    repository.list.mockImplementation(async () => [manual, automatic])
+    repository.update.mockImplementation(async (_tenant, _id, data) => {
+      automatic = { ...automatic, ...data }
+      return automatic
+    })
+    const first = await service.backfillIdentities('org_test_1', {
+      apply: true,
+      limit: 100,
+    })
+    expect(first.data).toEqual({
+      object: 'project-identity-backfill',
+      updated: 1,
+      wouldUpdate: 1,
+      unchanged: 0,
+      skipped: 1,
+      nextCursor: null,
+    })
+    expect(identityKinds).toHaveBeenCalledWith(tenant.id, ['prj_auto'])
+    expect(repository.update).toHaveBeenCalledTimes(1)
+    expect(repository.update.mock.calls[0]![2]).not.toHaveProperty(
+      'manualIdentity'
+    )
+    repository.update.mockClear()
+    expect(
+      (await service.backfillIdentities('org_test_1', { apply: true })).data
+    ).toMatchObject({ updated: 0, wouldUpdate: 0, unchanged: 1, skipped: 1 })
+    expect(repository.update).not.toHaveBeenCalled()
+  })
+  it('refreshes identical detected metadata without changing project timestamps', async () => {
+    const identityObservation = {
+      rootPath: '',
+      observedRevision: 'abc',
+      entityKinds: [],
+      manifests: [
+        {
+          path: 'package.json',
+          dependencies: ['next'],
+          language: 'TypeScript',
+        },
+      ],
+    }
+    const detectedIdentity = classifyProjectIdentity(identityObservation, 100)
+    repository.retrieve.mockResolvedValue({
+      ...mockProjectRow,
+      identityObservation,
+      detectedIdentity,
+    })
+    const result = await service.update('org_test_1', mockProjectRow.id, {
+      refreshIdentity: true,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.identity).toEqual(detectedIdentity)
+    expect(repository.update).not.toHaveBeenCalled()
+  })
   it('derives and uniquifies keys when no explicit key is supplied', async () => {
     repository.retrieveByKey
       .mockResolvedValueOnce(mockProjectRow)

@@ -1,4 +1,9 @@
 import { externalTrackingReferenceSchema } from './types/external-work-item'
+import {
+  projectIdentitySchema,
+  type ManualProjectIdentity,
+  type ProjectIdentityObservation,
+} from './project-identity'
 import { runDocumentationEvidenceSchema } from './documentation-evidence'
 export { runDocumentationEvidenceSchema } from './documentation-evidence'
 export type { RunDocumentationEvidence } from './documentation-evidence'
@@ -498,6 +503,7 @@ export const layoutSchema = z.object({
 export type Layout = z.infer<typeof layoutSchema>
 
 export const projectSchema = z.object({
+  identity: projectIdentitySchema.optional(),
   object: z.literal('projects.project'),
   id: z.string(),
   tenantId: z.string(),
@@ -1098,6 +1104,7 @@ export interface ListProjectsQuery {
 }
 
 export interface CreateProjectInput {
+  identity?: ManualProjectIdentity | null
   name: string
   key?: string
   description?: string | null
@@ -1112,6 +1119,9 @@ export interface CreateProjectInput {
 }
 
 export interface UpdateProjectInput {
+  identity?: ManualProjectIdentity | null
+  identityObservation?: ProjectIdentityObservation
+  refreshIdentity?: true
   name?: string
   key?: string
   description?: string | null
@@ -3412,6 +3422,7 @@ export type UpdateRepositoryInput = {
 }
 
 export const projectRepositorySchema = z.object({
+  rootPath: z.string().optional(),
   object: z.literal('projects.project-repository'),
   id: z.string(),
   tenantId: z.string(),

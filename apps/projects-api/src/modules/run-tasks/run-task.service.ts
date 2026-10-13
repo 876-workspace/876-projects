@@ -604,11 +604,12 @@ export async function syncTasks(
   }))
   const snapshotHash = createHash('sha256')
     .update(
-      stableJson(
-        [...snapshotRows].sort((a, b) =>
+      stableJson({
+        authoritative: body.authoritative ?? false,
+        tasks: [...snapshotRows].sort((a, b) =>
           a.externalTaskId.localeCompare(b.externalTaskId)
-        )
-      )
+        ),
+      })
     )
     .digest('hex')
   const timestamp = now()

@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import { projectIdentitySchema } from './project-identity'
 import { trackingWarningSchema, workIntentSchema } from './work-intake'
 
 import {
+  taskStatusSchema,
   executionRoleSchema,
   executionStatusSchema,
   reasoningEffortSchema,
@@ -283,6 +285,14 @@ export const activeExecutionSummarySchema = z.object({
 export type ActiveExecutionSummary = z.infer<
   typeof activeExecutionSummarySchema
 >
+export const liveTaskPreviewSchema = z.strictObject({
+  id: z.string(),
+  title: z.string().max(300),
+  status: taskStatusSchema,
+  startedAt: z.number().int().nullable(),
+  completedAt: z.number().int().nullable(),
+})
+
 export const activeDeliveryWorkSchema = z.object({
   object: z.literal('projects.active-delivery-work'),
   softwareEntities: z
@@ -292,15 +302,22 @@ export const activeDeliveryWorkSchema = z.object({
     id: z.string(),
     identifier: z.string(),
     title: z.string(),
+    summary: z.string().max(280).nullable().optional(),
     status: z.string(),
     assigneeUserId: z.string().nullable(),
   }),
-  project: z.object({ id: z.string(), key: z.string(), name: z.string() }),
+  project: z.object({
+    id: z.string(),
+    key: z.string(),
+    name: z.string(),
+    identity: projectIdentitySchema.optional(),
+  }),
   milestone: z
     .object({
       id: z.string(),
       key: z.string(),
       name: z.string(),
+      summary: z.string().max(280).nullable().optional(),
       status: z.string(),
     })
     .nullable()
@@ -341,8 +358,16 @@ export const activeDeliveryWorkSchema = z.object({
       key: z.string(),
       title: z.string(),
       status: stepStatusSchema,
+      startedAt: z.number().nullable().optional(),
     })
     .nullable(),
+  taskPreview: z
+    .object({
+      current: z.array(liveTaskPreviewSchema).max(2),
+      upcoming: z.array(liveTaskPreviewSchema).max(2),
+      recent: z.array(liveTaskPreviewSchema).max(1),
+    })
+    .optional(),
   stepProgress: z
     .object({
       currentIndex: z.number().int().positive(),

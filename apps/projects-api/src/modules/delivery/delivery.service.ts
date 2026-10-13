@@ -302,7 +302,8 @@ export async function listProjectRepositories(
 export async function linkProjectRepository(
   organizationId: string,
   repositoryId: string,
-  projectId: string
+  projectId: string,
+  rootPath?: string
 ): Promise<ServiceResult<SerializedProjectRepository>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -320,10 +321,21 @@ export async function linkProjectRepository(
     project.id,
     repoRow.id
   )
-  if (existing)
-    return { data: serializeProjectRepository(existing), error: null }
+  if (existing) {
+    const row =
+      rootPath !== undefined && rootPath !== (existing.rootPath ?? '')
+        ? await repository.updateProjectRepositoryRoot(
+            resolved.data.id,
+            existing.id,
+            rootPath,
+            now()
+          )
+        : existing
+    return { data: serializeProjectRepository(row), error: null }
+  }
   const timestamp = now()
   const row = await repository.createProjectRepository({
+    rootPath: rootPath ?? '',
     id: generateId('projectRepository'),
     tenantId: resolved.data.id,
     projectId: project.id,

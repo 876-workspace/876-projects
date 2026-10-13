@@ -130,6 +130,7 @@ export async function retrieveProjectRepository(
 }
 
 export async function createProjectRepository(params: {
+  rootPath?: string
   id: string
   tenantId: string
   projectId: string
@@ -139,6 +140,18 @@ export async function createProjectRepository(params: {
 }): Promise<ProjectRepositoryRow> {
   const row = await prisma.projectRepository.create({ data: params })
   return row as ProjectRepositoryRow
+}
+
+export function updateProjectRepositoryRoot(
+  tenantId: string,
+  id: string,
+  rootPath: string,
+  updatedAt: bigint
+) {
+  return prisma.projectRepository.update({
+    where: { id, tenantId },
+    data: { rootPath, updatedAt },
+  })
 }
 
 export async function deleteProjectRepository(id: string): Promise<void> {

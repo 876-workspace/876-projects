@@ -1,5 +1,11 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { z } from 'zod'
+import {
+  manualProjectIdentitySchema,
+  projectIdentitySchema,
+  resolveProjectIdentity,
+} from '@876/projects/project-identity'
 import type { ListActiveDeliveryWorkQuery } from '@876/projects/contracts'
 import { LIVE_EXECUTION_TTL_SECONDS } from './delivery.presence.js'
 import {
@@ -186,6 +192,7 @@ export function buildActiveWorkQuery(
       LEFT JOIN LATERAL (
         SELECT a.occurred_at FROM projects_delivery_events a
         WHERE a.tenant_id = ${tenantId} AND a.execution_id = e.id
+          AND a.event_type NOT IN ('heartbeat', 'presence-renewed', 'session-heartbeat')
         ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1
       ) a ON TRUE
       LEFT JOIN LATERAL (
@@ -200,11 +207,12 @@ export function buildActiveWorkQuery(
     SELECT jsonb_build_object(
       'object', 'projects.active-delivery-work',
       'softwareEntities', COALESCE(software_entities.items, '[]'::jsonb),
-      'issue', jsonb_build_object('id', i.id, 'identifier', i.identifier, 'title', i.title,
+      'issue', jsonb_build_object('id', i.id, 'identifier', i.identifier, 'title', i.title, 'summary', i.summary,
         'status', i.status, 'assigneeUserId', i.assignee_user_id),
-      'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name),
+      'project', jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name,
+        'manualIdentity', p.manual_identity, 'detectedIdentity', p.detected_identity),
       'milestone', CASE WHEN milestone.id IS NULL THEN NULL ELSE jsonb_build_object(
-        'id', milestone.id, 'key', milestone.key, 'name', milestone.name, 'status', milestone.status) END,
+        'id', milestone.id, 'key', milestone.key, 'name', milestone.name, 'summary', milestone.summary, 'status', milestone.status) END,
       'cycle', CASE WHEN cycle.id IS NULL THEN NULL ELSE jsonb_build_object(
         'id', cycle.id, 'number', cycle.number, 'name', cycle.name,
         'startsAt', cycle.starts_at, 'endsAt', cycle.ends_at) END,
@@ -221,10 +229,11 @@ export function buildActiveWorkQuery(
       'activeExecutions', COALESCE(executions.items, '[]'::jsonb),
       'briefs', COALESCE(briefs.items, '[]'::jsonb),
       'branch', r.working_branch, 'blocked', COALESCE(r.status = 'blocked', FALSE),
-      'meaningfulActivityAt', GREATEST(r.updated_at,
+      'meaningfulActivityAt', GREATEST(r.updated_at, COALESCE(task_counts.activity_at, 0),
         COALESCE((SELECT MAX(e.updated_at) FROM projects_executions e WHERE e.tenant_id = ${tenantId} AND e.run_id = r.id), 0),
-        COALESCE((SELECT MAX(a.occurred_at) FROM projects_delivery_events a WHERE a.tenant_id = ${tenantId} AND a.run_id = r.id), 0)),
+        COALESCE((SELECT MAX(a.occurred_at) FROM projects_delivery_events a WHERE a.tenant_id = ${tenantId} AND a.run_id = r.id AND a.event_type NOT IN ('heartbeat', 'presence-renewed', 'session-heartbeat')), 0)),
       'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
+      'taskPreview', COALESCE(task_counts.preview, '{"current":[],"upcoming":[],"recent":[]}'::jsonb),
       'verification', COALESCE(verification.item, '{"passed":0,"failed":0,"pending":0,"skipped":0}'::jsonb),
       'harnessSession', session.item,
       'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
@@ -276,7 +285,7 @@ export function buildActiveWorkQuery(
       ) selected
     ) software_entities ON TRUE
     LEFT JOIN LATERAL (
-      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status) AS item,
+      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status, 'startedAt', s.started_at) AS item,
         jsonb_build_object(
           'currentIndex', (SELECT COUNT(*) FROM projects_run_steps prior
             WHERE prior.tenant_id = ${tenantId} AND prior.run_id = r.id AND prior.position <= s.position),
@@ -318,12 +327,24 @@ export function buildActiveWorkQuery(
         'canceled', COUNT(*) FILTER (WHERE task_status = 'canceled'),
         'skipped', COUNT(*) FILTER (WHERE task_status = 'skipped'),
         'failed', COUNT(*) FILTER (WHERE task_status = 'failed')
-      ) AS item
+      ) AS item,
+      MAX(activity_at) AS activity_at,
+      jsonb_build_object(
+        'current', COALESCE(jsonb_agg(preview ORDER BY position, id) FILTER (WHERE task_status = 'in-progress' AND rank <= 2), '[]'::jsonb),
+        'upcoming', COALESCE(jsonb_agg(preview ORDER BY position, id) FILTER (WHERE task_status = 'pending' AND rank <= 2), '[]'::jsonb),
+        'recent', COALESCE(jsonb_agg(preview ORDER BY completed_at DESC, id) FILTER (WHERE task_status = 'completed' AND rank <= 1), '[]'::jsonb)
+      ) AS preview
       FROM (
-        SELECT attempt.status AS task_status
+        SELECT task.id, task.position, attempt.status AS task_status, attempt.completed_at,
+          GREATEST(task.updated_at, attempt.updated_at) AS activity_at,
+          ROW_NUMBER() OVER (PARTITION BY attempt.status ORDER BY
+            CASE WHEN attempt.status = 'completed' THEN attempt.completed_at END DESC NULLS LAST,
+            task.position, task.id) AS rank,
+          jsonb_build_object('id', task.id, 'title', task.title, 'status', attempt.status,
+            'startedAt', attempt.started_at, 'completedAt', attempt.completed_at) AS preview
         FROM projects_run_tasks task
         JOIN LATERAL (
-          SELECT status FROM projects_run_task_attempts attempt
+          SELECT status, started_at, completed_at, updated_at FROM projects_run_task_attempts attempt
           WHERE attempt.tenant_id = ${tenantId}
             AND attempt.task_id = task.id AND attempt.run_id = r.id
           ORDER BY attempt.attempt_number DESC LIMIT 1
@@ -376,9 +397,32 @@ export async function listActiveWork(
     includeAttention?: boolean
   }
 ): Promise<{ item: unknown }[]> {
-  return prisma.$queryRaw<{ item: unknown }[]>(
+  const rows = await prisma.$queryRaw<{ item: unknown }[]>(
     buildActiveWorkQuery(tenantId, query)
   )
+  return rows.map(({ item }) => {
+    const parsed = z
+      .object({
+        project: z
+          .object({
+            manualIdentity: manualProjectIdentitySchema.nullable(),
+            detectedIdentity: projectIdentitySchema.nullable(),
+          })
+          .passthrough(),
+      })
+      .passthrough()
+      .parse(item)
+    const { manualIdentity, detectedIdentity, ...project } = parsed.project
+    return {
+      item: {
+        ...parsed,
+        project: {
+          ...project,
+          identity: resolveProjectIdentity(manualIdentity, detectedIdentity),
+        },
+      },
+    }
+  })
 }
 
 export async function listActiveMilestoneRollups(
@@ -396,6 +440,9 @@ export async function listActiveMilestoneRollups(
       projectId: string
       projectKey: string
       projectName: string
+      manualIdentity: unknown
+      detectedIdentity: unknown
+      summary: string | null
       completedAt: number | null
       issueTotal: number
       issueCompleted: number
@@ -482,7 +529,8 @@ export async function listActiveMilestoneRollups(
       GROUP BY milestone_id
     )
     SELECT m.id, m.key, m.name, m.status, m.completed_at AS "completedAt", p.id AS "projectId",
-      p.key AS "projectKey", p.name AS "projectName",
+      p.key AS "projectKey", p.name AS "projectName", m.summary,
+      p.manual_identity AS "manualIdentity", p.detected_identity AS "detectedIdentity",
       rollup.issue_total AS "issueTotal", rollup.issue_completed AS "issueCompleted",
       rollup.issue_active AS "issueActive", rollup.issue_blocked AS "issueBlocked",
       (SELECT jsonb_build_object('id', issue.id, 'identifier', issue.identifier,

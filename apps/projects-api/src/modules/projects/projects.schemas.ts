@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  manualProjectIdentitySchema,
+  projectIdentityObservationSchema,
+} from '@876/projects/project-identity'
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -42,6 +46,7 @@ export const listProjectsQuerySchema = z
   })
 
 export const createProjectBodySchema = z.strictObject({
+  identity: manualProjectIdentitySchema.nullable().optional(),
   name: z.string().trim().min(1).max(120),
   key: z.string().trim().optional(),
   description: z.string().trim().nullable().optional(),
@@ -57,6 +62,9 @@ export const createProjectBodySchema = z.strictObject({
 
 export const updateProjectBodySchema = z
   .strictObject({
+    identity: manualProjectIdentitySchema.nullable().optional(),
+    identityObservation: projectIdentityObservationSchema.optional(),
+    refreshIdentity: z.literal(true).optional(),
     name: z.string().trim().min(1).max(120).optional(),
     key: z.string().trim().optional(),
     description: z.string().trim().nullable().optional(),

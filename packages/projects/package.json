@@ -7,6 +7,14 @@
   "private": false,
   "sideEffects": false,
   "exports": {
+    "./primary-development-link": {
+      "types": "./src/primary-development-link.ts",
+      "default": "./src/primary-development-link.ts"
+    },
+    "./project-identity": {
+      "types": "./src/project-identity.ts",
+      "default": "./src/project-identity.ts"
+    },
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
