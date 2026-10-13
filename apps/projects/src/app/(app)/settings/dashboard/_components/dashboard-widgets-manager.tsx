@@ -3,9 +3,12 @@
 import type { CustomModule, DashboardWidget } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -107,125 +110,134 @@ export function DashboardWidgetsManager({
         <ProjectsNotice title="Widgets not saved" description={error.message} />
       ) : null}
       {ordered.length === 0 ? (
-        <p className="text-fg-muted text-sm">
-          No widgets yet. Add the first one below.
-        </p>
+        <ProjectsTableCard title="Widgets">
+          <p className="text-fg-muted py-12 text-center text-[12.5px]">
+            No widgets yet. Add the first one below.
+          </p>
+        </ProjectsTableCard>
       ) : (
-        <ul className="border-line divide-line divide-y border-y">
-          {ordered.map((widget, index) => (
-            <li
-              key={widget.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="text-fg truncate text-[12.5px] font-medium">
-                  {moduleName(widget.moduleId)} · {widget.kind}
-                </p>
-                <p className="text-fg-muted truncate text-xs">
-                  {widget.userId === null ? 'Shared' : 'Personal'} · position{' '}
-                  {widget.position}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <ProjectsButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={index === 0}
-                  onClick={() => onMove(widget, -1)}
-                  aria-label={`Move widget ${widget.id} up`}
-                >
-                  Up
-                </ProjectsButton>
-                <ProjectsButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={index === ordered.length - 1}
-                  onClick={() => onMove(widget, 1)}
-                  aria-label={`Move widget ${widget.id} down`}
-                >
-                  Down
-                </ProjectsButton>
-                <ProjectsButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onRemove(widget.id)}
-                  aria-label={`Remove widget ${widget.id}`}
-                >
-                  Remove
-                </ProjectsButton>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <ProjectsTableCard
+          title="Widgets"
+          footer={`${ordered.length} widgets in this view`}
+        >
+          <ul className="divide-line divide-y">
+            {ordered.map((widget, index) => (
+              <li
+                key={widget.id}
+                className="flex items-center justify-between gap-3 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-fg truncate text-[12.5px] font-medium">
+                    {moduleName(widget.moduleId)} · {widget.kind}
+                  </p>
+                  <p className="text-fg-muted truncate text-xs">
+                    {widget.userId === null ? 'Shared' : 'Personal'} · position{' '}
+                    {widget.position}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <ProjectsButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={index === 0}
+                    onClick={() => onMove(widget, -1)}
+                    aria-label={`Move widget ${widget.id} up`}
+                  >
+                    Up
+                  </ProjectsButton>
+                  <ProjectsButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={index === ordered.length - 1}
+                    onClick={() => onMove(widget, 1)}
+                    aria-label={`Move widget ${widget.id} down`}
+                  >
+                    Down
+                  </ProjectsButton>
+                  <ProjectsButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onRemove(widget.id)}
+                    aria-label={`Remove widget ${widget.id}`}
+                  >
+                    Remove
+                  </ProjectsButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </ProjectsTableCard>
       )}
       <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
-        <h3 className="text-fg text-[13px] font-medium">New widget</h3>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow label="Module" htmlFor="widget-module">
-            <ProjectsNativeSelect
-              id="widget-module"
-              value={moduleId}
-              onChange={(event) => setModuleId(event.target.value)}
+        <ProjectsCard className="flex flex-col gap-5">
+          <ProjectsSectionHeading title="New widget" />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ProjectsFormRow label="Module" htmlFor="widget-module">
+              <ProjectsNativeSelect
+                id="widget-module"
+                value={moduleId}
+                onChange={(event) => setModuleId(event.target.value)}
+              >
+                {modules.map((module) => (
+                  <option key={module.id} value={module.id}>
+                    {module.pluralName}
+                  </option>
+                ))}
+              </ProjectsNativeSelect>
+            </ProjectsFormRow>
+            <ProjectsFormRow label="Kind" htmlFor="widget-kind">
+              <ProjectsNativeSelect
+                id="widget-kind"
+                value={kind}
+                onChange={(event) => setKind(event.target.value as typeof kind)}
+              >
+                {KINDS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </ProjectsNativeSelect>
+            </ProjectsFormRow>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ProjectsFormRow
+              label="Title"
+              htmlFor="widget-title"
+              hint="Optional. Defaults to the module name."
             >
-              {modules.map((module) => (
-                <option key={module.id} value={module.id}>
-                  {module.pluralName}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Kind" htmlFor="widget-kind">
-            <ProjectsNativeSelect
-              id="widget-kind"
-              value={kind}
-              onChange={(event) => setKind(event.target.value as typeof kind)}
+              <ProjectsInput
+                id="widget-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Risks by status"
+              />
+            </ProjectsFormRow>
+            <ProjectsFormRow
+              label="Shared"
+              htmlFor="widget-shared"
+              hint="Shared widgets show for everyone."
             >
-              {KINDS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow
-            label="Title"
-            htmlFor="widget-title"
-            hint="Optional. Defaults to the module name."
-          >
-            <ProjectsInput
-              id="widget-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Risks by status"
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow
-            label="Shared"
-            htmlFor="widget-shared"
-            hint="Shared widgets show for everyone."
-          >
-            <input
-              id="widget-shared"
-              type="checkbox"
-              checked={shared}
-              onChange={(event) => setShared(event.target.checked)}
-              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-            />
-          </ProjectsFormRow>
-        </div>
-        <div>
-          <ProjectsButton
-            type="submit"
-            disabled={pending || modules.length === 0}
-          >
-            {pending ? 'Adding…' : 'Add widget'}
-          </ProjectsButton>
-        </div>
+              <input
+                id="widget-shared"
+                type="checkbox"
+                checked={shared}
+                onChange={(event) => setShared(event.target.checked)}
+                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+              />
+            </ProjectsFormRow>
+          </div>
+          <div>
+            <ProjectsButton
+              type="submit"
+              disabled={pending || modules.length === 0}
+            >
+              {pending ? 'Adding…' : 'Add widget'}
+            </ProjectsButton>
+          </div>
+        </ProjectsCard>
       </form>
     </div>
   )
