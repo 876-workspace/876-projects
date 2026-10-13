@@ -13,7 +13,7 @@ import {
   resolveDeliveryModelIconKey,
 } from '@876/projects/delivery-catalog'
 
-import { AiMark } from '@/features/delivery/components/ai-mark'
+import { AiBrandIcon as AiMark } from '@876/ai-branding/react'
 
 function CatalogSection({
   title,

@@ -25,6 +25,7 @@
     "test:github-db": "vitest run --config vitest.github-db.config.ts"
   },
   "dependencies": {
+    "@876/ai-branding": "workspace:*",
     "@876/billing": "workspace:*",
     "@876/core": "workspace:*",
     "@876/projects": "workspace:*",

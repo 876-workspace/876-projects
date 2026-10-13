@@ -1,4 +1,5 @@
 import type { Execution } from '@876/projects/contracts'
+import { resolveAiIdentity } from '@876/ai-branding'
 import {
   findDeliveryModel,
   findDeliveryHarness,
@@ -51,30 +52,36 @@ export function resolveExecutionAttribution(
     catalogName
       .toLocaleLowerCase()
       .startsWith(`${rawModelIdentifier.toLocaleLowerCase()} `)
+  const modelName =
+    rawModelIdentifier && !rawIsCatalogKey && !rawIsBroaderThanCatalog
+      ? rawModelIdentifier
+      : (catalogName ?? rawModelIdentifier ?? execution.modelKey)
+  const identity = resolveAiIdentity({
+    harness: execution.harnessKey,
+    model: modelName,
+    role: execution.role,
+  })
 
   return {
     model: {
       key: execution.modelKey,
-      name:
-        rawModelIdentifier && !rawIsCatalogKey && !rawIsBroaderThanCatalog
-          ? rawModelIdentifier
-          : (catalogName ??
-            rawModelIdentifier ??
-            execution.modelKey ??
-            'Unknown model'),
+      name: identity.model.name,
       iconKey:
         execution.modelIconKey ??
+        identity.model.iconKey ??
         (model ? resolveDeliveryModelIconKey(model) : undefined),
       providerKey: execution.modelProviderKey ?? model?.providerKey ?? null,
     },
     harness: {
       key: execution.harnessKey,
       name:
-        execution.harnessName ??
-        harness?.name ??
-        execution.harnessKey ??
-        'Unknown harness',
-      iconKey: execution.harnessIconKey ?? harness?.iconKey,
+        (execution.harnessName && execution.harnessName !== execution.harnessKey
+          ? execution.harnessName
+          : null) ?? identity.harness.name,
+      iconKey:
+        execution.harnessIconKey ??
+        identity.harness.iconKey ??
+        harness?.iconKey,
     },
     route: {
       key: execution.routeKey,

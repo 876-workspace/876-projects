@@ -4,6 +4,7 @@ import {
   effectiveRuntimeSelection,
   type RuntimeSelectionInput,
 } from '@876/projects/ai-execution-runtime'
+import { resolveAiIdentity } from '@876/ai-branding'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
 import type {
   AiHarness,
@@ -186,11 +187,22 @@ export function resolveExecutionDisplayAttribution(
     )
   const harnessKey = config?.harness.harnessKey ?? execution.harnessKey
   const harness = harnesses.find((candidate) => candidate.key === harnessKey)
+  const identity = resolveAiIdentity({
+    harness: harnessKey,
+    model: model?.name ?? raw ?? key,
+  })
+  if (identity.unresolved)
+    log.debug({ harnessKey, modelKey: key }, 'ai_identity_unresolved')
   return {
-    modelName: model?.name ?? raw ?? key ?? null,
-    harnessName: harness?.name ?? harnessKey ?? null,
-    modelIconKey: model?.iconKey ?? null,
-    harnessIconKey: harness?.iconKey ?? null,
+    modelName:
+      raw || key
+        ? identity.model.iconKey
+          ? identity.model.name
+          : (model?.name?.replaceAll('-', ' ') ?? identity.model.name)
+        : null,
+    harnessName: harnessKey ? (harness?.name ?? identity.harness.name) : null,
+    modelIconKey: model?.iconKey ?? identity.model.iconKey,
+    harnessIconKey: harness?.iconKey ?? identity.harness.iconKey,
     attributionResolution: model
       ? config?.model.modelKey === model.key
         ? 'snapshot'
