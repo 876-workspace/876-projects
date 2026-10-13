@@ -24,7 +24,7 @@ export function AiBrandIcon({
   if (asset) {
     const classes = [
       `${dimension} shrink-0 object-contain`,
-      asset.monochrome ? 'dark:invert' : '',
+      asset.monochrome ? 'grayscale dark:invert' : '',
       className ?? '',
     ]
       .filter((part) => part.length > 0)
