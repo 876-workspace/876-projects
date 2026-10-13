@@ -1179,12 +1179,20 @@ export async function updateExecutionIfStatus(
   })
   if (!execution) return null
   return withRunTransaction(tenantId, execution.runId, async (tx, run) => {
-    if (isTerminalRunStatus(run.status)) return null
+    const terminalRun = isTerminalRunStatus(run.status)
+    const finalizerCompletion =
+      expectedStatus === 'running' &&
+      params.status === 'completed' &&
+      Object.keys(params).every((key) =>
+        ['status', 'finishedAt', 'updatedAt'].includes(key)
+      )
+    if (terminalRun && !finalizerCompletion) return null
     const rows = await tx.execution.updateManyAndReturn({
       where: {
         tenantId,
         id,
         status: expectedStatus,
+        ...(terminalRun ? { parentExecutionId: null } : {}),
         ...(params.startedAt !== undefined ? { startedAt: null } : {}),
         ...(params.finishedAt !== undefined ? { finishedAt: null } : {}),
         ...(expectedUpdatedAt != null ? { updatedAt: expectedUpdatedAt } : {}),
