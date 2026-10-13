@@ -125,12 +125,8 @@ describe('MCP_TOOL_POLICY structure', () => {
   })
 
   it('reserves execution creation and canonical knowledge for the orchestrator', () => {
-    expect(MCP_TOOL_POLICY.agent_execution_create.profiles).toEqual([
-      'orchestrator',
-    ])
-    expect(MCP_TOOL_POLICY.agent_execution_create.capability).toBe(
-      'execution.create'
-    )
+    expect(MCP_TOOL_POLICY.execution_create.profiles).toEqual(['orchestrator'])
+    expect(MCP_TOOL_POLICY.execution_create.capability).toBe('execution.create')
     expect(MCP_TOOL_POLICY.wiki_page_update.profiles).toEqual(['orchestrator'])
     expect(MCP_TOOL_POLICY.wiki_page_update.capability).toBe(
       'documentation.manage'

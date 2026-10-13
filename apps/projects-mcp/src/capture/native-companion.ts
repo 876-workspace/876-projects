@@ -1,7 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { AgentExecution } from '@876/projects/contracts'
+import type { Execution } from '@876/projects/contracts'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from '../config'
 import { runNativePresence } from './native-presence'
@@ -25,7 +25,7 @@ async function owningHost(harness: 'codex' | 'muse') {
 export async function attachNativePresence(
   client: ProjectsOperatorClient,
   config: Config,
-  execution: AgentExecution
+  execution: Execution
 ): Promise<string | null> {
   const existing = companions.get(execution.id)
   if (execution.status !== 'running') {

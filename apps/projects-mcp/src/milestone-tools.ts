@@ -11,17 +11,12 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format'
 import { humanTitleWarnings } from './planning-diagnostics'
 
 const fields = {
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .describe('Outcome-oriented Phase name.'),
+  name: z.string().trim().min(1).max(100).describe('Milestone name.'),
   description: z
     .string()
     .nullable()
     .optional()
-    .describe('Outcome, scope and exit criteria in Markdown.'),
+    .describe('Purpose, scope and exit criteria in Markdown.'),
   summary: z
     .string()
     .trim()
@@ -29,13 +24,13 @@ const fields = {
     .max(280)
     .nullable()
     .optional()
-    .describe('Plain-language outcome summary, up to 280 characters.'),
+    .describe('Plain-language milestone summary, up to 280 characters.'),
   ownerUserId: z
     .string()
     .min(1)
     .nullable()
     .optional()
-    .describe('Existing user ID owning this outcome.'),
+    .describe('Existing user ID owning this milestone.'),
   startDate: z
     .number()
     .int()
@@ -49,7 +44,7 @@ const fields = {
     .optional()
     .describe('Target date as Unix seconds; not a Cycle.'),
 }
-export const phaseCreateSchema = z.strictObject({
+export const milestoneCreateSchema = z.strictObject({
   projectId: z.string().min(1).describe('Existing Project database ID.'),
   key: z
     .string()
@@ -57,24 +52,24 @@ export const phaseCreateSchema = z.strictObject({
     .describe('Stable kebab-case key within the Project.'),
   ...fields,
 })
-export const phaseUpdateSchema = z.strictObject({
-  phase: z.string().min(1).describe('Existing Phase database ID.'),
+export const milestoneUpdateSchema = z.strictObject({
+  milestone: z.string().min(1).describe('Existing Milestone database ID.'),
   ...z.object(fields).partial().shape,
 })
 
-export function registerPhaseWriteTools(
+export function registerMilestoneWriteTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config
 ) {
   server.registerTool(
-    'phase_create',
+    'milestone_create',
     {
       description:
-        'Create an outcome-oriented Project Phase (Milestone) after a bounded phases_list search. Use only for a meaningful outcome spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Phases. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
-      inputSchema: phaseCreateSchema,
+        'Create a Milestone after a bounded milestones_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Milestones. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
+      inputSchema: milestoneCreateSchema,
       outputSchema: z.object({
-        phase: milestoneDetailSchema,
+        milestone: milestoneDetailSchema,
         trackingWarnings: z.array(trackingWarningSchema),
       }),
       annotations: {
@@ -90,24 +85,24 @@ export function registerPhaseWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const phaseAuthz = requireWriteCapability(config, 'phase.manage')
-      if (phaseAuthz) return phaseAuthz
+      const milestoneAuthz = requireWriteCapability(config, 'milestone.manage')
+      if (milestoneAuthz) return milestoneAuthz
       const result = await client.milestones.create(config.organizationId, args)
       if (result.error) return toolError(result.error)
       const trackingWarnings = humanTitleWarnings(args.name, args.key)
       return toolSuccess(`${result.data.id} — ${result.data.name}`, {
-        phase: result.data,
+        milestone: result.data,
         trackingWarnings,
       })
     })
   )
   server.registerTool(
-    'phase_update',
+    'milestone_update',
     {
       description:
-        'Refine an existing Project Phase outcome, dates or owner. Issue membership uses issue_update.milestoneId; Phase completion is separate from Run completion.',
-      inputSchema: phaseUpdateSchema,
-      outputSchema: z.object({ phase: milestoneDetailSchema }),
+        'Refine the name, dates or owner of an existing Milestone. Issue membership uses issue_update.milestoneId; Milestone completion is separate from Run completion.',
+      inputSchema: milestoneUpdateSchema,
+      outputSchema: z.object({ milestone: milestoneDetailSchema }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -121,17 +116,17 @@ export function registerPhaseWriteTools(
           'projects/forbidden',
           'projects:write scope is required.'
         )
-      const phaseAuthz = requireWriteCapability(config, 'phase.manage')
-      if (phaseAuthz) return phaseAuthz
-      const { phase, ...input } = args
+      const milestoneAuthz = requireWriteCapability(config, 'milestone.manage')
+      if (milestoneAuthz) return milestoneAuthz
+      const { milestone, ...input } = args
       const result = await client.milestones.update(
         config.organizationId,
-        phase,
+        milestone,
         input
       )
       if (result.error) return toolError(result.error)
       return toolSuccess(`${result.data.id} — ${result.data.name}`, {
-        phase: result.data,
+        milestone: result.data,
       })
     })
   )

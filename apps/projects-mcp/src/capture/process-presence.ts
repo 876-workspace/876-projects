@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import type {
-  AgentExecution,
+  Execution,
   HarnessSession,
-  ImplementationRun,
+  Run,
   Issue,
   Result,
 } from '@876/projects'
@@ -77,7 +77,7 @@ async function readOwnedActiveSession(
   }
 
   let sessionResult: Result<HarnessSession>
-  let executionResult: Result<AgentExecution>
+  let executionResult: Result<Execution>
   try {
     const signal = requestSignal(lifetime)
     ;[sessionResult, executionResult] = await Promise.all([
@@ -114,7 +114,7 @@ async function readOwnedActiveSession(
     return null
   }
 
-  let runResult: Result<ImplementationRun>
+  let runResult: Result<Run>
   try {
     runResult = await client.delivery.runs.retrieve(
       config.organizationId,

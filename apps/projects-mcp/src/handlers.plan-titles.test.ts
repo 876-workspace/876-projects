@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { implementationPlanSchema } from '@876/projects/contracts'
+import { issuePlanSchema } from '@876/projects/contracts'
 
 import { config, createClient, textOf } from './handlers.test-fixtures'
-import { handleImplementationPlansUpsert } from './handlers'
-import { agentExecutionCreateSchema } from './schemas'
+import { handleIssuePlansUpsert } from './handlers'
+import { executionCreateSchema } from './schemas'
 
 function mockPlan(title: string) {
-  return implementationPlanSchema.parse({
-    object: 'projects.implementation-plan',
+  return issuePlanSchema.parse({
+    object: 'projects.plan',
     id: 'ip_1',
     tenantId: 'tnt_123',
     projectId: 'prj_1',
@@ -21,15 +21,15 @@ function mockPlan(title: string) {
 }
 
 describe('plan title enforcement', () => {
-  it('upsert strips a redundant Implementation Plan affix', async () => {
+  it('upsert strips a redundant Plan affix', async () => {
     const { client } = createClient()
     const upsertSpy = vi
       .spyOn(client.delivery.plans, 'upsert')
       .mockResolvedValueOnce({ data: mockPlan('Attribution'), error: null })
 
-    const result = await handleImplementationPlansUpsert(client, config, {
+    const result = await handleIssuePlansUpsert(client, config, {
       issue: 'PROJ-1',
-      title: 'Implementation Plan — Attribution',
+      title: 'Plan — Attribution',
       bodyMarkdown: 'approach',
     })
 
@@ -46,27 +46,27 @@ describe('plan title enforcement', () => {
     const upsertSpy = vi
       .spyOn(client.delivery.plans, 'upsert')
       .mockResolvedValueOnce({
-        data: mockPlan('Implementation Planner rollout'),
+        data: mockPlan('Planner rollout'),
         error: null,
       })
 
-    await handleImplementationPlansUpsert(client, config, {
+    await handleIssuePlansUpsert(client, config, {
       issue: 'PROJ-1',
-      title: 'Implementation Planner rollout',
+      title: 'Planner rollout',
       bodyMarkdown: 'approach',
     })
 
     expect(upsertSpy).toHaveBeenCalledWith(
       'org_test_123',
       'PROJ-1',
-      expect.objectContaining({ title: 'Implementation Planner rollout' })
+      expect.objectContaining({ title: 'Planner rollout' })
     )
   })
 })
 
 describe('execution reporting guidance', () => {
   it('instructs against inferring the harness from the model', () => {
-    expect(agentExecutionCreateSchema.shape.harnessKey.description).toContain(
+    expect(executionCreateSchema.shape.harnessKey.description).toContain(
       'never infer it from the model'
     )
   })

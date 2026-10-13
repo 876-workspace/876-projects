@@ -14,7 +14,7 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures'
-import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
+import { buildServerInstructions } from './vocabulary-instructions'
 import { buildProjectsMcpServer } from './server'
 
 describe('protocol era compatibility', () => {
@@ -86,7 +86,7 @@ describe('protocol era compatibility', () => {
       '2026-07-28'
     )
     expect(client.getDiscoverResult()?.instructions).toBe(
-      PROJECTS_SERVER_INSTRUCTIONS
+      buildServerInstructions()
     )
     expect(client.getServerVersion()).toEqual({
       name: '876-projects',
@@ -103,7 +103,7 @@ describe('protocol era compatibility', () => {
 
     expect(client.getProtocolEra()).toBe('legacy')
     expect(client.getDiscoverResult()).toBeUndefined()
-    expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
+    expect(client.getInstructions()).toBe(buildServerInstructions())
     expect(client.getServerVersion()).toEqual({
       name: '876-projects',
       version: '0.2.0',

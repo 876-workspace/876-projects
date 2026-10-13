@@ -85,7 +85,7 @@ describe('formatComments', () => {
     const bodies = [
       'Kickoff notes',
       'Design sketch',
-      'Implementation plan',
+      'Plan',
       'Review feedback',
       'Sign-off',
     ]

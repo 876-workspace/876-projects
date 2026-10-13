@@ -1,6 +1,6 @@
 import { registerGitHubTools } from './github-tools'
 import { registerPlanningTools } from './planning-tools'
-import { registerPhaseWriteTools } from './phase-tools'
+import { registerMilestoneWriteTools } from './milestone-tools'
 import { registerDevelopmentWorkTools } from './development-work-tools'
 import { registerLiveDeliveryTools } from './live-delivery-tools'
 import { registerSoftwareTools } from './software-tools'
@@ -21,16 +21,16 @@ import {
   handleDevelopmentPolicyAdoptV2,
   handleDevelopmentPolicyUpdate,
   handleDevelopmentSessionStart,
-  handleAgentExecutionContext,
-  handleAgentExecutionCreate,
-  handleAgentExecutionDelegate,
+  handleExecutionContext,
+  handleExecutionCreate,
+  handleExecutionDelegate,
   handleDelegationTokenCreate,
   handleDelegationTokenRevoke,
-  handleAgentExecutionReport,
-  handleAgentExecutionReportGet,
-  handleAgentExecutionReportSubmit,
-  handleAgentExecutionReportsList,
-  handleAgentExecutionUpdate,
+  handleExecutionReport,
+  handleExecutionReportGet,
+  handleExecutionReportSubmit,
+  handleExecutionReportsList,
+  handleExecutionUpdate,
   handleAiCatalogAttributionResolve,
   handleAiCatalogHarnessGet,
   handleAiCatalogHarnessesList,
@@ -57,42 +57,41 @@ import {
   handleIssueDevelopmentLinks,
   handleIssuesList,
   handleIssueUpdate,
-  handleImplementationBriefContext,
-  handleImplementationBriefsCreate,
-  handleImplementationBriefsDelete,
-  handleImplementationBriefsGet,
-  handleImplementationBriefsList,
-  handleImplementationBriefsUpdate,
-  handleImplementationContext,
-  handleImplementationDecisionsCreate,
-  handleImplementationDecisionsGet,
-  handleImplementationDecisionsList,
-  handleImplementationDecisionsUpdate,
-  handleImplementationHandoff,
-  handleImplementationRunsComplete,
-  handleImplementationRunsCreate,
-  handleImplementationRunsGet,
-  handleImplementationRunsList,
-  handleImplementationRunsUpdate,
-  handleImplementationPlansGet,
-  handleImplementationPlansHistory,
-  handleImplementationPlansUpsert,
-  handleImplementationTasksCreate,
-  handleImplementationTasksList,
-  handleImplementationTasksSync,
-  handleImplementationStepsCreate,
-  handleImplementationStepsDelete,
-  handleImplementationStepsGet,
-  handleImplementationStepsList,
-  handleImplementationStepsUpdate,
+  handleBriefContext,
+  handleBriefsCreate,
+  handleBriefsDelete,
+  handleBriefsGet,
+  handleBriefsList,
+  handleBriefsUpdate,
+  handleRunContext,
+  handleDecisionsCreate,
+  handleDecisionsGet,
+  handleDecisionsList,
+  handleDecisionsUpdate,
+  handleRunHandoff,
+  handleRunsComplete,
+  handleRunsCreate,
+  handleRunsGet,
+  handleRunsList,
+  handleRunsUpdate,
+  handleIssuePlansGet,
+  handleIssuePlansHistory,
+  handleIssuePlansUpsert,
+  handleRunTasksCreate,
+  handleRunTasksList,
+  handleRunTasksSync,
+  handleRunStepsCreate,
+  handleRunStepsDelete,
+  handleRunStepsGet,
+  handleRunStepsList,
+  handleRunStepsUpdate,
   handleLabelCreate,
   handleCaptureCreate,
   handleCapturesList,
   handleCapturePromote,
   handleLabelsList,
   handleMilestonesList,
-  handlePhaseGet,
-  handlePhasesList,
+  handleMilestoneGet,
   handleProjectCreate,
   handleProjectGet,
   handleProjectsList,
@@ -112,8 +111,8 @@ import {
   handleTimeEntriesList,
   handleTimeEntryCreate,
   handleTimeSummary,
-  handleVerificationCheckCreate,
-  handleVerificationCheckUpdate,
+  handleVerificationCreate,
+  handleVerificationUpdate,
   handleWikiPageGet,
   handleWikiPageCreate,
   handleWikiPagesList,
@@ -133,22 +132,22 @@ import {
   acceptanceCriterionOutputSchema,
   activityListOutputSchema,
   activityListSchema,
-  agentExecutionContextOutputSchema,
-  agentExecutionContextSchema,
-  agentExecutionCreateSchema,
-  agentExecutionDelegateSchema,
-  agentExecutionOutputSchema,
+  executionContextOutputSchema,
+  executionContextSchema,
+  executionCreateSchema,
+  executionDelegateSchema,
+  executionOutputSchema,
   delegationTokenCreateOutputSchema,
   delegationTokenCreateSchema,
   delegationTokenRevokeOutputSchema,
   delegationTokenRevokeSchema,
-  agentExecutionReportGetSchema,
-  agentExecutionReportOutputSchema,
-  agentExecutionReportSchema,
-  agentExecutionReportSubmitSchema,
-  agentExecutionReportsListOutputSchema,
-  agentExecutionReportsListSchema,
-  agentExecutionUpdateSchema,
+  executionReportGetSchema,
+  executionReportOutputSchema,
+  executionReportSchema,
+  executionReportSubmitSchema,
+  executionReportsListOutputSchema,
+  executionReportsListSchema,
+  executionUpdateSchema,
   aiCatalogAttributionOutputSchema,
   aiCatalogAttributionResolveSchema,
   aiCatalogEntriesOutputSchema,
@@ -193,18 +192,18 @@ import {
   issuesListSchema,
   issueUpdateOutputSchema,
   issueUpdateSchema,
-  implementationBriefContextOutputSchema,
-  implementationBriefContextSchema,
-  implementationBriefDeletedOutputSchema,
-  implementationBriefOutputSchema,
-  implementationBriefsCreateSchema,
-  implementationBriefsDeleteSchema,
-  implementationBriefsGetSchema,
-  implementationBriefsListOutputSchema,
-  implementationBriefsListSchema,
-  implementationBriefsUpdateSchema,
-  implementationContextOutputSchema,
-  implementationContextSchema,
+  briefContextOutputSchema,
+  briefContextSchema,
+  briefDeletedOutputSchema,
+  briefOutputSchema,
+  briefsCreateSchema,
+  briefsDeleteSchema,
+  briefsGetSchema,
+  briefsListOutputSchema,
+  briefsListSchema,
+  briefsUpdateSchema,
+  runContextOutputSchema,
+  runContextSchema,
   developmentContextCompactOutputSchema,
   developmentContextCompactSchema,
   developmentPolicyGetSchema,
@@ -213,40 +212,40 @@ import {
   developmentPolicyUpdateSchema,
   developmentSessionStartOutputSchema,
   developmentSessionStartSchema,
-  implementationTasksSyncOutputSchema,
-  implementationTasksSyncSchema,
-  implementationTasksCreateSchema,
-  implementationTasksListSchema,
-  implementationTasksListOutputSchema,
-  implementationTaskOutputSchema,
-  implementationDecisionsCreateSchema,
-  implementationDecisionsGetSchema,
-  implementationDecisionsListOutputSchema,
-  implementationDecisionsListSchema,
-  implementationDecisionsUpdateSchema,
-  implementationDecisionOutputSchema,
-  implementationHandoffOutputSchema,
-  implementationHandoffSchema,
-  implementationRunsCompleteSchema,
-  implementationRunsCreateSchema,
-  implementationRunsGetSchema,
-  implementationRunsListOutputSchema,
-  implementationRunsListSchema,
-  implementationRunsUpdateSchema,
-  implementationRunOutputSchema,
-  implementationPlanOutputSchema,
-  implementationPlansGetSchema,
-  implementationPlansHistoryOutputSchema,
-  implementationPlansHistorySchema,
-  implementationPlansUpsertSchema,
-  implementationStepsCreateSchema,
-  implementationStepsDeleteSchema,
-  implementationStepsGetSchema,
-  implementationStepsListOutputSchema,
-  implementationStepsListSchema,
-  implementationStepsUpdateSchema,
-  implementationStepDeletedOutputSchema,
-  implementationStepOutputSchema,
+  runTasksSyncOutputSchema,
+  runTasksSyncSchema,
+  runTasksCreateSchema,
+  runTasksListSchema,
+  runTasksListOutputSchema,
+  runTaskOutputSchema,
+  decisionsCreateSchema,
+  decisionsGetSchema,
+  decisionsListOutputSchema,
+  decisionsListSchema,
+  decisionsUpdateSchema,
+  decisionOutputSchema,
+  runHandoffOutputSchema,
+  runHandoffSchema,
+  runsCompleteSchema,
+  runsCreateSchema,
+  runsGetSchema,
+  runsListOutputSchema,
+  runsListSchema,
+  runsUpdateSchema,
+  runOutputSchema,
+  issuePlanOutputSchema,
+  issuePlansGetSchema,
+  issuePlansHistoryOutputSchema,
+  issuePlansHistorySchema,
+  issuePlansUpsertSchema,
+  runStepsCreateSchema,
+  runStepsDeleteSchema,
+  runStepsGetSchema,
+  runStepsListOutputSchema,
+  runStepsListSchema,
+  runStepsUpdateSchema,
+  runStepDeletedOutputSchema,
+  runStepOutputSchema,
   labelCreateOutputSchema,
   labelCreateSchema,
   captureCreateOutputSchema,
@@ -259,10 +258,8 @@ import {
   labelsListSchema,
   milestonesListOutputSchema,
   milestonesListSchema,
-  phaseGetOutputSchema,
-  phaseGetSchema,
-  phasesListOutputSchema,
-  phasesListSchema,
+  milestoneGetOutputSchema,
+  milestoneGetSchema,
   projectCreateOutputSchema,
   projectCreateSchema,
   projectGetOutputSchema,
@@ -303,9 +300,9 @@ import {
   timeEntryCreateSchema,
   timeSummaryOutputSchema,
   timeSummaryQuerySchema,
-  verificationCheckCreateSchema,
-  verificationCheckOutputSchema,
-  verificationCheckUpdateSchema,
+  verificationCreateSchema,
+  verificationOutputSchema,
+  verificationUpdateSchema,
   wikiPageGetOutputSchema,
   wikiPageGetSchema,
   wikiPageCreateSchema,
@@ -351,7 +348,7 @@ export function registerProjectTools(
 ): void {
   registerGitHubTools(server, client, config)
   registerPlanningTools(server, client, config)
-  registerPhaseWriteTools(server, client, config)
+  registerMilestoneWriteTools(server, client, config)
   registerDevelopmentWorkTools(server, client, config)
   registerLiveDeliveryTools(server, client, config)
   registerSoftwareTools(server, client, config)
@@ -492,7 +489,7 @@ export function registerProjectTools(
     'issue_development_link',
     {
       description:
-        'Record what was built for an issue: a branch, pull request, commit or deployment. Idempotent on the external id, so re-recording the same pull request updates it instead of duplicating it. Use this at the end of an implementation run so the issue itself shows the work, for someone reading it away from the codebase.',
+        'Record what was built for an issue: a branch, pull request, commit or deployment. Idempotent on the external id, so re-recording the same pull request updates it instead of duplicating it. Use this at the end of a Run so the issue itself shows the work, for someone reading it away from the codebase.',
       inputSchema: issueDevelopmentLinkSchema,
       outputSchema: issueDevelopmentLinkOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -519,7 +516,7 @@ export function registerProjectTools(
     'issue_create',
     {
       description:
-        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Epic, or Subtask role. Omit it only when intentionally accepting the Project default. Optionally set workKind for Task/Subtask engineering intent; type is structural, work kind is intent, labels are context. Use work_item_types_list and workflow_states_list to resolve configured values.',
+        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Goal, or Subtask role. Omit it only when intentionally accepting the Project default. Optionally set workKind for Task/Subtask engineering intent; type is structural, work kind is intent, labels are context. Use work_item_types_list and workflow_states_list to resolve configured values.',
       inputSchema: issueCreateSchema,
       outputSchema: issueCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -668,12 +665,12 @@ export function registerProjectTools(
     )
   )
 
-  // 17. milestones_list
+  // 18. milestones_list
   server.registerTool(
     'milestones_list',
     {
       description:
-        'List Project Phases (durable Milestones) for one project. Use returned IDs when assigning an Issue to its outcome-oriented Project Phase.',
+        'List Milestones with optional project and status filters. Omit projectId to list across the organization. Milestones group Issues by delivery result; Cycles group work by time.',
       inputSchema: milestonesListSchema,
       outputSchema: milestonesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -681,30 +678,17 @@ export function registerProjectTools(
     withToolErrorBoundary((args) => handleMilestonesList(client, config, args))
   )
 
-  // 18. phases_list
+  // 19. milestone_get
   server.registerTool(
-    'phases_list',
+    'milestone_get',
     {
       description:
-        'List Project Phases (durable Milestones) with optional project and status filters. Omit projectId to list across the organization. Project Phases group Issues by delivery outcome; Cycles group work by time.',
-      inputSchema: phasesListSchema,
-      outputSchema: phasesListOutputSchema,
+        'Retrieve one Milestone by ID. A Milestone groups Issues by delivery result.',
+      inputSchema: milestoneGetSchema,
+      outputSchema: milestoneGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) => handlePhasesList(client, config, args))
-  )
-
-  // 19. phase_get
-  server.registerTool(
-    'phase_get',
-    {
-      description:
-        'Retrieve one Project Phase (durable Milestone) by ID. A Project Phase groups Issues by delivery outcome.',
-      inputSchema: phaseGetSchema,
-      outputSchema: phaseGetOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) => handlePhaseGet(client, config, args))
+    withToolErrorBoundary((args) => handleMilestoneGet(client, config, args))
   )
 
   // 20. cycles_list
@@ -921,7 +905,7 @@ export function registerProjectTools(
     'wiki_page_create',
     {
       description:
-        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and implementationRunId when relevant. Use implementation_plan_upsert for the canonical implementation plan. Supply authorExecutionId for agent authorship; the API verifies tenant, project and run. Human authorship comes from authenticated web context and cannot be supplied through MCP.',
+        'Create canonical project documentation (specification, architecture, decision record, runbook). Link issueId and runId when relevant. Use issue_plan_upsert for the canonical Plan. Supply authorExecutionId for agent authorship; the API verifies tenant, project and run. Human authorship comes from authenticated web context and cannot be supplied through MCP.',
       inputSchema: wikiPageCreateSchema,
       outputSchema: wikiPageGetOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -943,7 +927,7 @@ export function registerProjectTools(
     'wiki_page_update',
     {
       description:
-        'Write a new Wiki revision with validated agent-execution authorship when supplied. Human authorship comes from authenticated web context and cannot be supplied through MCP. Historical revisions remain unchanged.',
+        'Write a new Wiki revision with validated execution authorship when supplied. Human authorship comes from authenticated web context and cannot be supplied through MCP. Historical revisions remain unchanged.',
       inputSchema: wikiPageUpdateSchema,
       outputSchema: wikiPageGetOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1093,101 +1077,87 @@ export function registerProjectTools(
     )
   )
 
-  // 42. implementation_runs_list
+  // 42. runs_list
   server.registerTool(
-    'implementation_runs_list',
+    'runs_list',
     {
-      description:
-        'List implementation runs for an issue, ordered by run number.',
-      inputSchema: implementationRunsListSchema,
-      outputSchema: implementationRunsListOutputSchema,
+      description: 'List Runs for an issue, ordered by run number.',
+      inputSchema: runsListSchema,
+      outputSchema: runsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationRunsList(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunsList(client, config, args))
   )
 
-  // 43. implementation_runs_create
+  // 43. runs_create
   server.registerTool(
-    'implementation_runs_create',
+    'runs_create',
     {
       description:
-        'Start an implementation run for an issue. executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines/changes. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
-      inputSchema: implementationRunsCreateSchema,
-      outputSchema: implementationRunOutputSchema,
+        'Start a Run for an issue. executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines/changes. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+      inputSchema: runsCreateSchema,
+      outputSchema: runOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationRunsCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunsCreate(client, config, args))
   )
 
-  // 44. implementation_runs_get
+  // 44. runs_get
   server.registerTool(
-    'implementation_runs_get',
+    'runs_get',
     {
-      description:
-        'Retrieve one implementation run with its current status and targets.',
-      inputSchema: implementationRunsGetSchema,
-      outputSchema: implementationRunOutputSchema,
+      description: 'Retrieve one Run with its current status and targets.',
+      inputSchema: runsGetSchema,
+      outputSchema: runOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationRunsGet(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunsGet(client, config, args))
   )
 
-  // 45. implementation_runs_update
+  // 45. runs_update
   server.registerTool(
-    'implementation_runs_update',
+    'runs_update',
     {
       description:
-        'Update an implementation run. Adopt a new plan revision by supplying planPageId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with implementation_runs_complete instead. Requires the projects:write scope.',
-      inputSchema: implementationRunsUpdateSchema,
-      outputSchema: implementationRunOutputSchema,
+        'Update a Run. Adopt a new plan revision by supplying planPageId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
+      inputSchema: runsUpdateSchema,
+      outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationRunsUpdate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunsUpdate(client, config, args))
   )
 
-  // 46. implementation_runs_complete
+  // 46. runs_complete
   server.registerTool(
-    'implementation_runs_complete',
+    'runs_complete',
     {
       description:
-        'Complete an implementation run on implementation lifecycle truth. Provide a truthful outcome and completionSummary, required for tracking-v2 Runs. Active executions, invalid transitions, and invalid completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
-      inputSchema: implementationRunsCompleteSchema,
-      outputSchema: implementationRunOutputSchema,
+        'Complete a Run on implementation lifecycle truth. Provide a truthful result and completionSummary, required for tracking-v2 Runs. Active executions, invalid transitions, and invalid completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
+      inputSchema: runsCompleteSchema,
+      outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationRunsComplete(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunsComplete(client, config, args))
   )
 
-  // 47. implementation_context
+  // 47. run_context
   server.registerTool(
-    'implementation_context',
+    'run_context',
     {
       description:
         'Load the bounded run summary for an implementing agent: issue, run, targets, accepted decisions, criteria, step summary, development links, and verification status.',
-      inputSchema: implementationContextSchema,
-      outputSchema: implementationContextOutputSchema,
+      inputSchema: runContextSchema,
+      outputSchema: runContextOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationContext(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunContext(client, config, args))
   )
 
   server.registerTool(
     'development_context',
     {
       description:
-        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Project Phase and all run-local Implementation Steps, plan, task counts, execution attribution, linked branches/PRs, lifecycle termination readiness, verification facts, and trackingHealth. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use implementation_context only when full detail is needed.',
+        'Read a compact development snapshot: Issue/Run identity, Work Intent, non-blocking tracking warnings, Milestone and all run-local Steps, plan, task counts, execution attribution, linked branches/PRs, lifecycle termination readiness, verification facts, and trackingHealth. It omits descriptions, comments, report bodies, and event history. Use this for routine agent context; use run_context only when full detail is needed.',
       inputSchema: developmentContextCompactSchema,
       outputSchema: developmentContextCompactOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1198,45 +1168,39 @@ export function registerProjectTools(
   )
 
   server.registerTool(
-    'implementation_tasks_list',
+    'run_tasks_list',
     {
       description:
         'List durable issue-owned implementation tasks by issue, or include the current run attempt by passing a run ID. Project Task Lists remain separate.',
-      inputSchema: implementationTasksListSchema,
-      outputSchema: implementationTasksListOutputSchema,
+      inputSchema: runTasksListSchema,
+      outputSchema: runTasksListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationTasksList(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunTasksList(client, config, args))
   )
 
   server.registerTool(
-    'implementation_tasks_create',
+    'run_tasks_create',
     {
       description:
         'Create durable issue-owned implementation work. Optionally attach an attempt to a run with runId. Requires the projects:write scope.',
-      inputSchema: implementationTasksCreateSchema,
-      outputSchema: implementationTaskOutputSchema,
+      inputSchema: runTasksCreateSchema,
+      outputSchema: runTaskOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationTasksCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunTasksCreate(client, config, args))
   )
 
   server.registerTool(
-    'implementation_tasks_sync',
+    'run_tasks_sync',
     {
       description:
         'Synchronize one harness-native task snapshot to durable issue tasks. Identity is stable per harness session, native list, and external task ID. Repeated snapshots are idempotent; older revisions are rejected. Set authoritative only when the snapshot is complete. Requires the projects:write scope.',
-      inputSchema: implementationTasksSyncSchema,
-      outputSchema: implementationTasksSyncOutputSchema,
+      inputSchema: runTasksSyncSchema,
+      outputSchema: runTasksSyncOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationTasksSync(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunTasksSync(client, config, args))
   )
 
   server.registerTool(
@@ -1282,325 +1246,285 @@ export function registerProjectTools(
   )
 
   server.registerTool(
-    'implementation_plan_get',
+    'issue_plan_get',
     {
       description:
-        'Read the current durable issue-owned implementation plan. The body is omitted by default; set includeBody only when the plan detail is needed.',
-      inputSchema: implementationPlansGetSchema,
-      outputSchema: implementationPlanOutputSchema,
+        'Read the current durable issue-owned Plan. The body is omitted by default; set includeBody only when the plan detail is needed.',
+      inputSchema: issuePlansGetSchema,
+      outputSchema: issuePlanOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationPlansGet(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleIssuePlansGet(client, config, args))
   )
 
   server.registerTool(
-    'implementation_plan_upsert',
+    'issue_plan_upsert',
     {
       description:
-        'Create or revise the Issue-owned implementation approach. Each write creates an immutable Wiki-backed revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Phase to preserve a prior plan. Titles stay subject-only (no "Implementation Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
-      inputSchema: implementationPlansUpsertSchema,
-      outputSchema: implementationPlanOutputSchema,
+        'Create or revise the Issue-owned implementation approach. Each write creates an immutable Wiki-backed revision of the same plan page; changed approaches stay active, and superseded means replacement by another page. Never create a superseded Milestone to preserve a prior plan. Titles stay subject-only (no "Plan" affix). Optionally pin the revision to a Run. Requires the projects:write scope.',
+      inputSchema: issuePlansUpsertSchema,
+      outputSchema: issuePlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleImplementationPlansUpsert(client, config, args)
+      handleIssuePlansUpsert(client, config, args)
     )
   )
 
   server.registerTool(
-    'implementation_plan_history',
+    'issue_plan_history',
     {
       description:
         'List durable plan revisions for an issue without returning every plan body.',
-      inputSchema: implementationPlansHistorySchema,
-      outputSchema: implementationPlansHistoryOutputSchema,
+      inputSchema: issuePlansHistorySchema,
+      outputSchema: issuePlansHistoryOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleImplementationPlansHistory(client, config, args)
+      handleIssuePlansHistory(client, config, args)
     )
   )
 
-  // 48. implementation_handoff
+  // 48. run_handoff
   server.registerTool(
-    'implementation_handoff',
+    'run_handoff',
     {
       description:
         'Load the run handoff summary: where things stand, open briefs, failing checks, and next actions for continuing the run.',
-      inputSchema: implementationHandoffSchema,
-      outputSchema: implementationHandoffOutputSchema,
+      inputSchema: runHandoffSchema,
+      outputSchema: runHandoffOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationHandoff(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunHandoff(client, config, args))
   )
 
-  // 49. implementation_steps_list
+  // 49. run_steps_list
   server.registerTool(
-    'implementation_steps_list',
+    'run_steps_list',
     {
       description:
-        'List Implementation Steps (run-local execution stages, never Project Phases) for an implementation Run in position order.',
-      inputSchema: implementationStepsListSchema,
-      outputSchema: implementationStepsListOutputSchema,
+        'List Steps (run-local execution stages, never Milestones) for a Run in position order.',
+      inputSchema: runStepsListSchema,
+      outputSchema: runStepsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationStepsList(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunStepsList(client, config, args))
   )
 
-  // 50. implementation_steps_create
+  // 50. run_steps_create
   server.registerTool(
-    'implementation_steps_create',
+    'run_steps_create',
     {
       description:
-        'Add an Implementation Step (run-local execution stage, never a Project Phase) to an implementation Run. Requires the projects:write scope.',
-      inputSchema: implementationStepsCreateSchema,
-      outputSchema: implementationStepOutputSchema,
+        'Add an Step (run-local execution stage, never a Milestone) to a Run. Requires the projects:write scope.',
+      inputSchema: runStepsCreateSchema,
+      outputSchema: runStepOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationStepsCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunStepsCreate(client, config, args))
   )
 
-  // 51. implementation_steps_get
+  // 51. run_steps_get
   server.registerTool(
-    'implementation_steps_get',
+    'run_steps_get',
     {
       description:
-        'Retrieve one Implementation Step (run-local execution stage, never a Project Phase) with its status and position.',
-      inputSchema: implementationStepsGetSchema,
-      outputSchema: implementationStepOutputSchema,
+        'Retrieve one Step (run-local execution stage, never a Milestone) with its status and position.',
+      inputSchema: runStepsGetSchema,
+      outputSchema: runStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationStepsGet(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunStepsGet(client, config, args))
   )
 
-  // 52. implementation_steps_update
+  // 52. run_steps_update
   server.registerTool(
-    'implementation_steps_update',
+    'run_steps_update',
     {
       description:
-        'Update an Implementation Step (run-local execution stage, never a Project Phase). Requires the projects:write scope.',
-      inputSchema: implementationStepsUpdateSchema,
-      outputSchema: implementationStepOutputSchema,
+        'Update an Step (run-local execution stage, never a Milestone). Requires the projects:write scope.',
+      inputSchema: runStepsUpdateSchema,
+      outputSchema: runStepOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationStepsUpdate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunStepsUpdate(client, config, args))
   )
 
-  // 53. implementation_steps_delete
+  // 53. run_steps_delete
   server.registerTool(
-    'implementation_steps_delete',
+    'run_steps_delete',
     {
-      description:
-        'Delete an implementation step. Requires the projects:write scope.',
-      inputSchema: implementationStepsDeleteSchema,
-      outputSchema: implementationStepDeletedOutputSchema,
+      description: 'Delete an Step. Requires the projects:write scope.',
+      inputSchema: runStepsDeleteSchema,
+      outputSchema: runStepDeletedOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationStepsDelete(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleRunStepsDelete(client, config, args))
   )
 
-  // 54. implementation_briefs_list
+  // 54. briefs_list
   server.registerTool(
-    'implementation_briefs_list',
+    'briefs_list',
     {
-      description: 'List dispatchable briefs for an implementation run.',
-      inputSchema: implementationBriefsListSchema,
-      outputSchema: implementationBriefsListOutputSchema,
+      description: 'List dispatchable Briefs with scope and status for a Run.',
+      inputSchema: briefsListSchema,
+      outputSchema: briefsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefsList(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefsList(client, config, args))
   )
 
-  // 55. implementation_briefs_create
+  // 55. briefs_create
   server.registerTool(
-    'implementation_briefs_create',
+    'briefs_create',
     {
       description:
         'Create a bounded worker instruction with scope, forbidden paths, and optional continuation, follow-up, or replacement lineage. Executed Brief instructions are immutable; create a successor when instructions change. Requires the projects:write scope.',
-      inputSchema: implementationBriefsCreateSchema,
-      outputSchema: implementationBriefOutputSchema,
+      inputSchema: briefsCreateSchema,
+      outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefsCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefsCreate(client, config, args))
   )
 
-  // 56. implementation_briefs_get
+  // 56. briefs_get
   server.registerTool(
-    'implementation_briefs_get',
+    'briefs_get',
     {
-      description:
-        'Retrieve one implementation brief with its scope and status.',
-      inputSchema: implementationBriefsGetSchema,
-      outputSchema: implementationBriefOutputSchema,
+      description: 'Retrieve one Brief with its scope and status.',
+      inputSchema: briefsGetSchema,
+      outputSchema: briefOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefsGet(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefsGet(client, config, args))
   )
 
-  // 57. implementation_briefs_update
+  // 57. briefs_update
   server.registerTool(
-    'implementation_briefs_update',
+    'briefs_update',
     {
-      description:
-        'Update an implementation brief. Requires the projects:write scope.',
-      inputSchema: implementationBriefsUpdateSchema,
-      outputSchema: implementationBriefOutputSchema,
+      description: 'Update an Brief. Requires the projects:write scope.',
+      inputSchema: briefsUpdateSchema,
+      outputSchema: briefOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefsUpdate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefsUpdate(client, config, args))
   )
 
-  // 58. implementation_briefs_delete
+  // 58. briefs_delete
   server.registerTool(
-    'implementation_briefs_delete',
+    'briefs_delete',
     {
-      description:
-        'Delete an implementation brief. Requires the projects:write scope.',
-      inputSchema: implementationBriefsDeleteSchema,
-      outputSchema: implementationBriefDeletedOutputSchema,
+      description: 'Delete an Brief. Requires the projects:write scope.',
+      inputSchema: briefsDeleteSchema,
+      outputSchema: briefDeletedOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefsDelete(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefsDelete(client, config, args))
   )
 
-  // 59. implementation_brief_context
+  // 59. brief_context
   server.registerTool(
-    'implementation_brief_context',
+    'brief_context',
     {
       description:
-        'Load the bounded dispatch markdown for one brief: objective, accepted decisions, scope, read list, deliverables, forbidden paths, dependencies, acceptance criteria, verification, and the report contract. Prefer this over implementation_briefs_get when dispatching an implementing agent.',
-      inputSchema: implementationBriefContextSchema,
-      outputSchema: implementationBriefContextOutputSchema,
+        'Load the bounded dispatch markdown for one brief: objective, accepted decisions, scope, read list, deliverables, forbidden paths, dependencies, acceptance criteria, verification, and the report contract. Prefer this over briefs_get when dispatching an implementing agent.',
+      inputSchema: briefContextSchema,
+      outputSchema: briefContextOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationBriefContext(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleBriefContext(client, config, args))
   )
 
-  // 60. implementation_decisions_list
+  // 60. decisions_list
   server.registerTool(
-    'implementation_decisions_list',
+    'decisions_list',
     {
-      description: 'List decisions recorded for an implementation run.',
-      inputSchema: implementationDecisionsListSchema,
-      outputSchema: implementationDecisionsListOutputSchema,
+      description: 'List Decisions with their rationale recorded for a Run.',
+      inputSchema: decisionsListSchema,
+      outputSchema: decisionsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationDecisionsList(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleDecisionsList(client, config, args))
   )
 
-  // 61. implementation_decisions_create
+  // 61. decisions_create
   server.registerTool(
-    'implementation_decisions_create',
+    'decisions_create',
     {
       description:
-        'Record a decision for an implementation run. Requires the projects:write scope.',
-      inputSchema: implementationDecisionsCreateSchema,
-      outputSchema: implementationDecisionOutputSchema,
+        'Record a decision for a Run. Requires the projects:write scope.',
+      inputSchema: decisionsCreateSchema,
+      outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationDecisionsCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleDecisionsCreate(client, config, args))
   )
 
-  // 62. implementation_decisions_get
+  // 62. decisions_get
   server.registerTool(
-    'implementation_decisions_get',
+    'decisions_get',
     {
       description:
         'Retrieve one implementation decision with its status and rationale.',
-      inputSchema: implementationDecisionsGetSchema,
-      outputSchema: implementationDecisionOutputSchema,
+      inputSchema: decisionsGetSchema,
+      outputSchema: decisionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationDecisionsGet(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleDecisionsGet(client, config, args))
   )
 
-  // 63. implementation_decisions_update
+  // 63. decisions_update
   server.registerTool(
-    'implementation_decisions_update',
+    'decisions_update',
     {
       description:
         'Update an implementation decision. Superseding requires supersededById pointing at another decision in the same run. Requires the projects:write scope.',
-      inputSchema: implementationDecisionsUpdateSchema,
-      outputSchema: implementationDecisionOutputSchema,
+      inputSchema: decisionsUpdateSchema,
+      outputSchema: decisionOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleImplementationDecisionsUpdate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleDecisionsUpdate(client, config, args))
   )
 
-  // 64. agent_execution_create
+  // 64. execution_create
   server.registerTool(
-    'agent_execution_create',
+    'execution_create',
     {
       description:
         'Record an agent execution (orchestrator, implementer, reviewer, researcher, or verifier) against a run. Record the exact model variant and reasoning effort reported by the harness; use the precise catalog model key and preserve a more detailed raw identifier when available. Keep model, provider, harness, and reasoning effort distinct. Requires the projects:write scope.',
-      inputSchema: agentExecutionCreateSchema,
-      outputSchema: agentExecutionOutputSchema,
+      inputSchema: executionCreateSchema,
+      outputSchema: executionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleAgentExecutionCreate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleExecutionCreate(client, config, args))
   )
 
   server.registerTool(
-    'agent_execution_context',
+    'execution_context',
     {
       description:
         'Load the deterministic work context for an execution: the execution, its run, issue, assigned brief/step, parent execution, granted capabilities, and reporting expectations. Defaults to the calling execution.',
-      inputSchema: agentExecutionContextSchema,
-      outputSchema: agentExecutionContextOutputSchema,
+      inputSchema: executionContextSchema,
+      outputSchema: executionContextOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleAgentExecutionContext(client, config, args)
+      handleExecutionContext(client, config, args)
     )
   )
 
   server.registerTool(
-    'agent_execution_delegate',
+    'execution_delegate',
     {
       description:
         'Delegate a child execution of the calling execution. The child inherits the parent run; the parent must equal the authenticated caller, delegation depth is bounded, and assigned step/brief must belong to the granted run. Requires the projects:write scope.',
-      inputSchema: agentExecutionDelegateSchema,
-      outputSchema: agentExecutionOutputSchema,
+      inputSchema: executionDelegateSchema,
+      outputSchema: executionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleAgentExecutionDelegate(client, config, args)
+      handleExecutionDelegate(client, config, args)
     )
   )
 
@@ -1632,63 +1556,59 @@ export function registerProjectTools(
     )
   )
 
-  // 65. agent_execution_update
+  // 65. execution_update
   server.registerTool(
-    'agent_execution_update',
+    'execution_update',
     {
       description:
         'Update an agent execution status or harness metadata. Requires the projects:write scope.',
-      inputSchema: agentExecutionUpdateSchema,
-      outputSchema: agentExecutionOutputSchema,
+      inputSchema: executionUpdateSchema,
+      outputSchema: executionOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleAgentExecutionUpdate(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleExecutionUpdate(client, config, args))
   )
 
-  // 66. agent_execution_report (compatibility: legacy projection writer;
-  // prefer agent_execution_report_submit for first-class reports)
+  // 66. execution_report (compatibility: legacy projection writer;
+  // prefer execution_report_submit for first-class reports)
   server.registerTool(
-    'agent_execution_report',
+    'execution_report',
     {
       description:
-        'Submit an execution report. A partial outcome keeps the execution running; completed or failed outcomes finish it. Requires the projects:write scope.',
-      inputSchema: agentExecutionReportSchema,
-      outputSchema: agentExecutionOutputSchema,
+        'Submit an execution report. A partial result keeps the execution running; completed or failed results finish it. Requires the projects:write scope.',
+      inputSchema: executionReportSchema,
+      outputSchema: executionOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
-    withToolErrorBoundary((args) =>
-      handleAgentExecutionReport(client, config, args)
-    )
+    withToolErrorBoundary((args) => handleExecutionReport(client, config, args))
   )
 
-  // 66a. agent_execution_reports_list
+  // 66a. execution_reports_list
   server.registerTool(
-    'agent_execution_reports_list',
+    'execution_reports_list',
     {
       description:
-        'List first-class execution reports with project, issue, run, execution, kind, role, model, harness, route, outcome, status, and date filters. Returns summaries without report bodies.',
-      inputSchema: agentExecutionReportsListSchema,
-      outputSchema: agentExecutionReportsListOutputSchema,
+        'List first-class execution reports with project, issue, run, execution, kind, role, model, harness, route, result, status, and date filters. Returns summaries without report bodies.',
+      inputSchema: executionReportsListSchema,
+      outputSchema: executionReportsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleAgentExecutionReportsList(client, config, args)
+      handleExecutionReportsList(client, config, args)
     )
   )
 
-  // 66b. agent_execution_report_get
+  // 66b. execution_report_get
   server.registerTool(
-    'agent_execution_report_get',
+    'execution_report_get',
     {
       description: 'Retrieve a single first-class execution report by ID.',
-      inputSchema: agentExecutionReportGetSchema,
-      outputSchema: agentExecutionReportOutputSchema,
+      inputSchema: executionReportGetSchema,
+      outputSchema: executionReportOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleAgentExecutionReportGet(client, config, args)
+      handleExecutionReportGet(client, config, args)
     )
   )
 
@@ -1780,48 +1700,48 @@ export function registerProjectTools(
     )
   )
 
-  // 66c. agent_execution_report_submit
+  // 66c. execution_report_submit
   server.registerTool(
-    'agent_execution_report_submit',
+    'execution_report_submit',
     {
       description:
         'Submit a first-class execution report (partial or final). Retrying with the same sourceRef returns the existing report instead of duplicating it. Requires the projects:write scope.',
-      inputSchema: agentExecutionReportSubmitSchema,
-      outputSchema: agentExecutionReportOutputSchema,
+      inputSchema: executionReportSubmitSchema,
+      outputSchema: executionReportOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleAgentExecutionReportSubmit(client, config, args)
+      handleExecutionReportSubmit(client, config, args)
     )
   )
 
-  // 67. verification_check_create
+  // 67. verification_create
   server.registerTool(
-    'verification_check_create',
+    'verification_create',
     {
       description:
         'Record a verification check (typecheck, lint, tests, build, or review) for a run. Requires the projects:write scope.',
-      inputSchema: verificationCheckCreateSchema,
-      outputSchema: verificationCheckOutputSchema,
+      inputSchema: verificationCreateSchema,
+      outputSchema: verificationOutputSchema,
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleVerificationCheckCreate(client, config, args)
+      handleVerificationCreate(client, config, args)
     )
   )
 
-  // 68. verification_check_update
+  // 68. verification_update
   server.registerTool(
-    'verification_check_update',
+    'verification_update',
     {
       description:
         'Update a verification check, including follow-up verification after a Run terminates. Passing or failing stamps verifiedAt automatically; failed or pending checks remain visible in trackingHealth without blocking Run termination. Requires the projects:write scope.',
-      inputSchema: verificationCheckUpdateSchema,
-      outputSchema: verificationCheckOutputSchema,
+      inputSchema: verificationUpdateSchema,
+      outputSchema: verificationOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
-      handleVerificationCheckUpdate(client, config, args)
+      handleVerificationUpdate(client, config, args)
     )
   )
 

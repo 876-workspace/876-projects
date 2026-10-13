@@ -6,8 +6,8 @@ import {
   customRecordsListSchema,
   cycleGetSchema,
   cyclesListSchema,
-  phaseGetSchema,
-  phasesListSchema,
+  milestoneGetSchema,
+  milestonesListSchema,
   reportBudgetVarianceSchema,
   reportHealthSchema,
   reportTimeSchema,
@@ -23,23 +23,29 @@ import {
 } from './schemas'
 
 describe('rollout input schemas', () => {
-  it('phases_list accepts empty filters and rejects unknown status', () => {
-    expect(phasesListSchema.safeParse({}).success).toBe(true)
+  it('milestones_list accepts empty filters and rejects unknown status', () => {
+    expect(milestonesListSchema.safeParse({}).success).toBe(true)
     expect(
-      phasesListSchema.safeParse({ projectId: 'prj_1', status: 'open' }).success
+      milestonesListSchema.safeParse({ projectId: 'prj_1', status: 'open' })
+        .success
     ).toBe(true)
-    expect(phasesListSchema.safeParse({ status: 'bogus' }).success).toBe(false)
+    expect(milestonesListSchema.safeParse({ status: 'bogus' }).success).toBe(
+      false
+    )
     expect(
-      phasesListSchema.safeParse({ projectId: 'prj_1', extra: true }).success
+      milestonesListSchema.safeParse({ projectId: 'prj_1', extra: true })
+        .success
     ).toBe(false)
   })
 
-  it('phase_get requires a phase identifier', () => {
-    expect(phaseGetSchema.safeParse({ phase: 'ms_1' }).success).toBe(true)
-    expect(phaseGetSchema.safeParse({}).success).toBe(false)
-    expect(phaseGetSchema.safeParse({ phase: '' }).success).toBe(false)
+  it('milestone_get requires a milestone identifier', () => {
+    expect(milestoneGetSchema.safeParse({ milestone: 'ms_1' }).success).toBe(
+      true
+    )
+    expect(milestoneGetSchema.safeParse({}).success).toBe(false)
+    expect(milestoneGetSchema.safeParse({ milestone: '' }).success).toBe(false)
     expect(
-      phaseGetSchema.safeParse({ phase: 'ms_1', extra: true }).success
+      milestoneGetSchema.safeParse({ milestone: 'ms_1', extra: true }).success
     ).toBe(false)
   })
 

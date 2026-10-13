@@ -6,7 +6,7 @@ import { createServiceCredential } from '@876/core/service-auth/client'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config'
-import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
+import { buildServerInstructions } from './vocabulary-instructions'
 import { serviceCredential } from './service-credential'
 import { registerProjectTools } from './tool-definitions'
 import { forToolProfile } from './tool-profile'
@@ -50,7 +50,7 @@ export function buildProjectsMcpServer(
       version: '0.2.0',
     },
     {
-      instructions: PROJECTS_SERVER_INSTRUCTIONS,
+      instructions: buildServerInstructions(),
     }
   )
 

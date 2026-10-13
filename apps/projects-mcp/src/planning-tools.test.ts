@@ -20,11 +20,11 @@ const mockPage = {
   currentRevisionId: 'wrv_9',
   parentPageId: null,
   issueId: null,
-  implementationRunId: null,
+  runId: null,
   kind: 'plan' as const,
-  implementationPlanStatus: null,
-  implementationPlanSourceRef: null,
-  implementationPlanSummary: null,
+  planStatus: null,
+  planSourceRef: null,
+  planSummary: null,
   revisionCount: 1,
   authorUserId: 'usr_1',
   authorExecutionId: null,
@@ -167,7 +167,7 @@ describe('planning tools', () => {
       .spyOn(operatorClient.delivery.plans, 'upsert')
       .mockResolvedValue({
         data: {
-          object: 'projects.implementation-plan',
+          object: 'projects.plan',
           webUrl: 'https://example.test/plans/wpg_9',
           id: 'wpg_9',
           tenantId: 'tnt_123',
@@ -190,7 +190,7 @@ describe('planning tools', () => {
         error: null,
       })
     const result = await client.callTool({
-      name: 'implementation_plan_upsert',
+      name: 'issue_plan_upsert',
       arguments: {
         issue: 'iss_1',
         contentFormat: 'richdoc',
@@ -517,7 +517,7 @@ describe('withSubjectOnlyTitle', () => {
   it('strips redundant plan affixes and preserves other fields', () => {
     expect(
       withSubjectOnlyTitle({
-        title: 'Attribution — Implementation Plan',
+        title: 'Attribution — Plan',
         body: 'content',
       })
     ).toEqual({ title: 'Attribution', body: 'content' })

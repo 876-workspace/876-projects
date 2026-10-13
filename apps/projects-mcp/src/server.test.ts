@@ -9,7 +9,7 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures'
-import { PROJECTS_SERVER_INSTRUCTIONS } from './instructions'
+import { buildServerInstructions } from './vocabulary-instructions'
 import { buildProjectsMcpServer } from './server'
 
 describe('server', () => {
@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 143 tools', async () => {
+  it('builds server with instructions and registers all 142 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -30,8 +30,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(client.getInstructions()).toBe(PROJECTS_SERVER_INSTRUCTIONS)
-    expect(toolsRes.tools.length).toBe(143)
+    expect(client.getInstructions()).toBe(buildServerInstructions())
+    expect(toolsRes.tools.length).toBe(142)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -40,16 +40,16 @@ describe('server', () => {
         'acceptance_criteria_list',
         'acceptance_criteria_update',
         'activity_list',
-        'agent_execution_context',
-        'agent_execution_create',
-        'agent_execution_delegate',
+        'execution_context',
+        'execution_create',
+        'execution_delegate',
         'delegation_token_create',
         'delegation_token_revoke',
-        'agent_execution_report',
-        'agent_execution_report_get',
-        'agent_execution_report_submit',
-        'agent_execution_reports_list',
-        'agent_execution_update',
+        'execution_report',
+        'execution_report_get',
+        'execution_report_submit',
+        'execution_reports_list',
+        'execution_update',
         'ai_catalog_attribution_resolve',
         'ai_catalog_harness_get',
         'ai_catalog_harnesses_list',
@@ -85,34 +85,34 @@ describe('server', () => {
         'harness_sessions_complete',
         'harness_sessions_create_or_resume',
         'harness_sessions_get',
-        'implementation_brief_context',
-        'implementation_briefs_create',
-        'implementation_briefs_delete',
-        'implementation_briefs_get',
-        'implementation_briefs_list',
-        'implementation_briefs_update',
-        'implementation_context',
-        'implementation_decisions_create',
-        'implementation_decisions_get',
-        'implementation_decisions_list',
-        'implementation_decisions_update',
-        'implementation_handoff',
-        'implementation_plan_get',
-        'implementation_plan_history',
-        'implementation_plan_upsert',
-        'implementation_runs_complete',
-        'implementation_runs_create',
-        'implementation_runs_get',
-        'implementation_runs_list',
-        'implementation_runs_update',
-        'implementation_steps_create',
-        'implementation_steps_delete',
-        'implementation_steps_get',
-        'implementation_steps_list',
-        'implementation_steps_update',
-        'implementation_tasks_create',
-        'implementation_tasks_list',
-        'implementation_tasks_sync',
+        'brief_context',
+        'briefs_create',
+        'briefs_delete',
+        'briefs_get',
+        'briefs_list',
+        'briefs_update',
+        'run_context',
+        'decisions_create',
+        'decisions_get',
+        'decisions_list',
+        'decisions_update',
+        'run_handoff',
+        'issue_plan_get',
+        'issue_plan_history',
+        'issue_plan_upsert',
+        'runs_complete',
+        'runs_create',
+        'runs_get',
+        'runs_list',
+        'runs_update',
+        'run_steps_create',
+        'run_steps_delete',
+        'run_steps_get',
+        'run_steps_list',
+        'run_steps_update',
+        'run_tasks_create',
+        'run_tasks_list',
+        'run_tasks_sync',
         'issue_brief',
         'issue_comment',
         'issue_comments',
@@ -128,9 +128,9 @@ describe('server', () => {
         'label_create',
         'labels_list',
         'milestones_list',
-        'phase_get',
-        'phase_create',
-        'phase_update',
+        'milestone_get',
+        'milestone_create',
+        'milestone_update',
         'plan_artifact_create',
         'plan_artifact_get',
         'plan_artifact_publish',
@@ -144,7 +144,6 @@ describe('server', () => {
         'plan_update',
         'planning_capabilities_get',
         'plans_list',
-        'phases_list',
         'project_create',
         'project_get',
         'project_update',
@@ -168,8 +167,8 @@ describe('server', () => {
         'time_entries_list',
         'time_entry_create',
         'time_summary',
-        'verification_check_create',
-        'verification_check_update',
+        'verification_create',
+        'verification_update',
         'wiki_page_create',
         'wiki_page_get',
         'wiki_page_update',
@@ -196,7 +195,7 @@ describe('server', () => {
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(names.length).toBeLessThanOrEqual(36)
-    expect(names).toContain('implementation_brief_context')
+    expect(names).toContain('brief_context')
     expect(names).toContain('development_reconcile')
     expect(names).not.toContain('issue_update')
     expect(names).not.toContain('project_create')
@@ -233,8 +232,8 @@ describe('server', () => {
       'work_item_types_list',
       'workflow_states_list',
       'milestones_list',
-      'phases_list',
-      'phase_get',
+      'milestones_list',
+      'milestone_get',
       'cycles_list',
       'cycle_get',
       'task_lists_list',
@@ -255,17 +254,17 @@ describe('server', () => {
       'wiki_pages_list',
       'repositories_list',
       'repositories_get',
-      'implementation_runs_list',
-      'implementation_runs_get',
-      'implementation_context',
-      'implementation_handoff',
-      'implementation_steps_list',
-      'implementation_steps_get',
-      'implementation_briefs_list',
-      'implementation_briefs_get',
-      'implementation_brief_context',
-      'implementation_decisions_list',
-      'implementation_decisions_get',
+      'runs_list',
+      'runs_get',
+      'run_context',
+      'run_handoff',
+      'run_steps_list',
+      'run_steps_get',
+      'briefs_list',
+      'briefs_get',
+      'brief_context',
+      'decisions_list',
+      'decisions_get',
       'acceptance_criteria_list',
       'acceptance_criteria_get',
     ]
@@ -297,13 +296,13 @@ describe('server', () => {
       'issue_development_link',
       'time_entry_create',
       'repositories_create',
-      'implementation_runs_create',
-      'implementation_steps_create',
-      'implementation_briefs_create',
-      'implementation_decisions_create',
-      'agent_execution_create',
-      'agent_execution_report_submit',
-      'verification_check_create',
+      'runs_create',
+      'run_steps_create',
+      'briefs_create',
+      'decisions_create',
+      'execution_create',
+      'execution_report_submit',
+      'verification_create',
       'acceptance_criteria_create',
     ]
     for (const name of creationTools) {
@@ -328,16 +327,16 @@ describe('server', () => {
       'project_update',
       'issue_update',
       'repositories_update',
-      'implementation_runs_update',
-      'implementation_runs_complete',
-      'implementation_steps_update',
-      'implementation_steps_delete',
-      'implementation_briefs_update',
-      'implementation_briefs_delete',
-      'implementation_decisions_update',
-      'agent_execution_update',
-      'agent_execution_report',
-      'verification_check_update',
+      'runs_update',
+      'runs_complete',
+      'run_steps_update',
+      'run_steps_delete',
+      'briefs_update',
+      'briefs_delete',
+      'decisions_update',
+      'execution_update',
+      'execution_report',
+      'verification_update',
       'acceptance_criteria_update',
       'acceptance_criteria_delete',
     ]
@@ -384,8 +383,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(143)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(143)
+    expect(toolsRes.tools.length).toBe(142)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(142)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -453,13 +452,13 @@ describe('server', () => {
     expect(workPrepare?.annotations?.readOnlyHint).toBe(false)
     expect(workPrepare?.description).toContain('never creates a Run')
 
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+    expect(buildServerInstructions()).toContain(
       'MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+    expect(buildServerInstructions()).toContain(
       'Create missing records automatically within authorized scope'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+    expect(buildServerInstructions()).toContain(
       'Never fabricate leases or bypass authorization'
     )
 
@@ -498,7 +497,7 @@ describe('server', () => {
     const milestones = toolMap.get('milestones_list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
     expect(workflowStates?.inputSchema.properties).toEqual({})
-    expect(milestones?.inputSchema.required).toEqual(['projectId'])
+    expect(milestones?.inputSchema.properties).toHaveProperty('projectId')
 
     const issueComments = toolMap.get('issue_comments')
     expect(issueComments?.inputSchema.required).toEqual(['issue'])
