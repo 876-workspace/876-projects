@@ -10,6 +10,8 @@ import { uiRuleToServiceInput } from '@/lib/automation-mappers'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsAutomationRuleEditor } from './automation-rule-editor'
@@ -94,37 +96,40 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
           Rule saved.
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <ProjectsFieldLabel htmlFor="automation-rule-project">
-            Project ID (optional)
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="automation-rule-project"
-            value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            placeholder="Leave empty for the whole workspace"
-          />
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Scope" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <ProjectsFieldLabel htmlFor="automation-rule-project">
+              Project ID (optional)
+            </ProjectsFieldLabel>
+            <ProjectsInput
+              id="automation-rule-project"
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              placeholder="Leave empty for the whole workspace"
+            />
+          </div>
+          <div>
+            <ProjectsFieldLabel htmlFor="automation-rule-secret">
+              Webhook secret
+            </ProjectsFieldLabel>
+            <ProjectsInput
+              id="automation-rule-secret"
+              name="webhookSecret"
+              type="password"
+              value={webhookSecret}
+              onChange={(event) => setWebhookSecret(event.target.value)}
+              placeholder={
+                initial.hasWebhookSecret
+                  ? 'Set — leave blank to keep it'
+                  : 'Only needed for call-webhook actions'
+              }
+              autoComplete="new-password"
+            />
+          </div>
         </div>
-        <div>
-          <ProjectsFieldLabel htmlFor="automation-rule-secret">
-            Webhook secret
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="automation-rule-secret"
-            name="webhookSecret"
-            type="password"
-            value={webhookSecret}
-            onChange={(event) => setWebhookSecret(event.target.value)}
-            placeholder={
-              initial.hasWebhookSecret
-                ? 'Set — leave blank to keep it'
-                : 'Only needed for call-webhook actions'
-            }
-            autoComplete="new-password"
-          />
-        </div>
-      </div>
+      </ProjectsCard>
       <ProjectsAutomationRuleEditor initial={initial} />
       <div className="flex items-center gap-2">
         <ProjectsButton type="submit" disabled={pending}>

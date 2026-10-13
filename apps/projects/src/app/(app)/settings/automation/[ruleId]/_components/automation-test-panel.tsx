@@ -10,6 +10,8 @@ import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type Props = { ruleId: string }
@@ -48,8 +50,8 @@ export function AutomationTestPanel({ ruleId }: Props) {
   }
 
   return (
-    <section aria-label="Test rule" className="flex flex-col gap-3">
-      <h2 className="text-fg text-[15px] font-medium">Test</h2>
+    <ProjectsCard className="flex flex-col gap-3">
+      <ProjectsSectionHeading title="Test rule" />
       <p className="text-fg-muted text-[12.5px]">
         Dry-run this rule against a work item identifier. Nothing is changed —
         the panel shows which conditions matched and which actions would run.
@@ -137,6 +139,6 @@ export function AutomationTestPanel({ ruleId }: Props) {
           </div>
         </div>
       ) : null}
-    </section>
+    </ProjectsCard>
   )
 }

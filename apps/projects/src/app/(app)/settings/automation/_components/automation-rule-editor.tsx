@@ -13,6 +13,8 @@ import type {
   AutomationRule,
   AutomationTrigger,
 } from '@876/projects-ui/automation/types'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -195,63 +197,58 @@ export function ProjectsAutomationRuleEditor({
     <div data-slot="automation-rule-editor" className="flex flex-col gap-6">
       <input type="hidden" name="rule" value={serialized} readOnly />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-48 flex-1">
-          <ProjectsFieldLabel htmlFor="automation-rule-name">
-            Name
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="automation-rule-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <div>
-          <ProjectsFieldLabel htmlFor="automation-rule-trigger">
-            Trigger
-          </ProjectsFieldLabel>
-          <ProjectsNativeSelect
-            id="automation-rule-trigger"
-            value={trigger}
-            onChange={(event) =>
-              setTrigger(event.target.value as AutomationTrigger)
-            }
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Rule" />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-48 flex-1">
+            <ProjectsFieldLabel htmlFor="automation-rule-name">
+              Name
+            </ProjectsFieldLabel>
+            <ProjectsInput
+              id="automation-rule-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div>
+            <ProjectsFieldLabel htmlFor="automation-rule-trigger">
+              Trigger
+            </ProjectsFieldLabel>
+            <ProjectsNativeSelect
+              id="automation-rule-trigger"
+              value={trigger}
+              onChange={(event) =>
+                setTrigger(event.target.value as AutomationTrigger)
+              }
+            >
+              {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {TRIGGER_LABELS[value]}
+                  </option>
+                )
+              )}
+            </ProjectsNativeSelect>
+          </div>
+          <label
+            htmlFor="automation-rule-enabled"
+            className="text-fg flex h-8 cursor-pointer items-center gap-2 text-[12px] font-medium"
           >
-            {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
-              (value) => (
-                <option key={value} value={value}>
-                  {TRIGGER_LABELS[value]}
-                </option>
-              )
-            )}
-          </ProjectsNativeSelect>
+            <input
+              id="automation-rule-enabled"
+              type="checkbox"
+              checked={enabled}
+              onChange={(event) => setEnabled(event.target.checked)}
+              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+            />
+            Enabled
+          </label>
         </div>
-        <label
-          htmlFor="automation-rule-enabled"
-          className="text-fg flex h-8 cursor-pointer items-center gap-2 text-[12px] font-medium"
-        >
-          <input
-            id="automation-rule-enabled"
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) => setEnabled(event.target.checked)}
-            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-          />
-          Enabled
-        </label>
-      </div>
+      </ProjectsCard>
 
-      <section
-        aria-labelledby="automation-conditions"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id="automation-conditions"
-            className="text-fg text-[13px] font-medium"
-          >
-            Conditions
-          </h3>
+      <ProjectsCard className="flex flex-col gap-3">
+        <ProjectsSectionHeading title="Conditions" />
+        <div className="flex items-center justify-end gap-2">
           <ProjectsButton
             type="button"
             variant="secondary"
@@ -345,19 +342,11 @@ export function ProjectsAutomationRuleEditor({
             </ProjectsButton>
           </div>
         ))}
-      </section>
+      </ProjectsCard>
 
-      <section
-        aria-labelledby="automation-actions"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id="automation-actions"
-            className="text-fg text-[13px] font-medium"
-          >
-            Actions
-          </h3>
+      <ProjectsCard className="flex flex-col gap-3">
+        <ProjectsSectionHeading title="Actions" />
+        <div className="flex items-center justify-end gap-2">
           <ProjectsButton
             type="button"
             variant="secondary"
@@ -509,10 +498,10 @@ export function ProjectsAutomationRuleEditor({
             ) : null}
           </div>
         ))}
-      </section>
+      </ProjectsCard>
 
       {showsWebhookSecret ? (
-        <div className="max-w-md">
+        <ProjectsCard>
           <ProjectsFieldLabel htmlFor="automation-rule-webhook-secret">
             Webhook secret
           </ProjectsFieldLabel>
@@ -523,7 +512,7 @@ export function ProjectsAutomationRuleEditor({
             autoComplete="new-password"
             placeholder="Leave blank to keep the existing secret"
           />
-        </div>
+        </ProjectsCard>
       ) : null}
     </div>
   )
