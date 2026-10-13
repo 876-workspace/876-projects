@@ -125,6 +125,7 @@ describe('ProjectDetailData', () => {
     expect(markup).toContain('ALP-1')
     expect(markup).toContain('Work breakdown')
     expect(markup).toContain('Attachments')
+    expect(markup).toContain('rounded-card')
   })
 
   it('shows edit actions only when the viewer can edit', async () => {

@@ -27,6 +27,7 @@ describe('ProjectsBoardCard', () => {
     expect(markup).toContain('Ship the release')
     expect(markup).toContain('In Progress')
     expect(markup).toContain('High')
+    expect(markup).toContain('grid-cols-[auto_minmax(0,1fr)]')
   })
 
   it('shows the assignee label when mapped', () => {

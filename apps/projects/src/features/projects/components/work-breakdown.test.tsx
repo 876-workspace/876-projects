@@ -199,10 +199,11 @@ describe('WorkBreakdown', () => {
   })
 
   it('keeps task lists without a milestone in their own group', () => {
-    renderBreakdown()
+    const { container } = renderBreakdown()
 
     expect(desktopBreakdown().getByText('No milestone')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
+    expect(container.querySelector('.rounded-card')).not.toBeNull()
   })
 
   it('keeps work items outside any task list in an unlisted group', () => {

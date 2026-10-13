@@ -8,6 +8,7 @@ import {
   toneForStateCategory,
 } from '@/design-system/data/status-dot'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
+import { WorkItemRow } from '@/design-system/data/work-item-row'
 
 /**
  * Projects-native board card: identifier, title, quiet status/priority
@@ -38,38 +39,54 @@ export function ProjectsBoardCard({
           {issue.state?.name ?? issue.status}
         </StatusDot>
       </div>
-      <Link
-        href={href}
-        title={issue.title}
-        className="focus-visible:outline-info text-fg text-body mt-2 line-clamp-2 block rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <WorkItemIcon typeKey={issue.typeKey} workKind={issue.workKind} />
-        {issue.title}
-      </Link>
-      <div className="mt-1.5 flex items-center gap-2">
-        {issue.priority !== 'none' ? (
-          <StatusDot
-            tone={
-              issue.priority === 'urgent'
-                ? 'negative'
-                : issue.priority === 'high'
-                  ? 'warning'
-                  : 'neutral'
-            }
-            className="text-caption"
+      <WorkItemRow
+        className="mt-2"
+        icon={
+          <WorkItemIcon
+            typeKey={issue.typeKey}
+            workKind={issue.workKind}
+            className="mr-0"
+          />
+        }
+        title={
+          <Link
+            href={href}
+            title={issue.title}
+            className="focus-visible:outline-info text-fg text-body line-clamp-2 block rounded-sm leading-snug font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {formatIssuePriority(issue.priority)}
-          </StatusDot>
-        ) : null}
-        {issue.assigneeUserId ? (
-          <span
-            className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
-            title={assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
-          >
-            {assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
-          </span>
-        ) : null}
-      </div>
+            {issue.title}
+          </Link>
+        }
+        metadata={
+          <>
+            {issue.priority !== 'none' ? (
+              <StatusDot
+                tone={
+                  issue.priority === 'urgent'
+                    ? 'negative'
+                    : issue.priority === 'high'
+                      ? 'warning'
+                      : 'neutral'
+                }
+                className="text-caption"
+              >
+                {formatIssuePriority(issue.priority)}
+              </StatusDot>
+            ) : null}
+            {issue.assigneeUserId ? (
+              <span
+                className="text-fg-muted text-caption ml-auto max-w-[12ch] truncate"
+                title={
+                  assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId
+                }
+              >
+                {assigneeLabels[issue.assigneeUserId] ?? issue.assigneeUserId}
+              </span>
+            ) : null}
+          </>
+        }
+        metadataClassName="mt-1.5 flex items-center gap-2"
+      />
       {footer}
     </div>
   )

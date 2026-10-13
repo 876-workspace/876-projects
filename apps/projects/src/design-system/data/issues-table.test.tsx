@@ -96,6 +96,7 @@ describe('IssuesTable', () => {
     expect(markup).toContain('aria-label="Bug"')
     expect(markup).toContain('🧹')
     expect(markup).toContain('aria-label="Cleanup"')
+    expect(markup).toContain('grid-cols-[auto_minmax(0,1fr)]')
   })
 
   it('renders no icon for an unclassified task', () => {
