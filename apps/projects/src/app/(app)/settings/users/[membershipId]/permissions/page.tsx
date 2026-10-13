@@ -5,6 +5,8 @@ import {
 import { appPermissionCatalogs } from '@876/core/access/catalogs'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadMemberAppMemberships } from '../../_data'
@@ -33,19 +35,14 @@ export default async function MemberPermissionsPage({
         .map((membership) => {
           const catalog = appPermissionCatalogs[membership.app_slug]
           return (
-            <section
+            <ProjectsCard
               key={membership.app_id}
-              aria-label={`${membership.app_name} permissions`}
               className="flex flex-col gap-3"
             >
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="text-fg text-[13px] font-medium">
-                  {membership.app_name}
-                </h3>
-                <span className="text-fg-muted text-[11.5px]">
-                  {membership.app_role?.name ?? 'No access'}
-                </span>
-              </div>
+              <ProjectsSectionHeading
+                title={membership.app_name}
+                detail={membership.app_role?.name ?? 'No access'}
+              />
               {catalog ? (
                 <PermissionMatrix
                   modules={matrixModulesFromCatalog(catalog)}
@@ -56,7 +53,7 @@ export default async function MemberPermissionsPage({
                   Permission details are not available for this app.
                 </p>
               )}
-            </section>
+            </ProjectsCard>
           )
         })}
     </div>

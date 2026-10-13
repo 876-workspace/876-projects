@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { memberName } from '../../_lib/member-utils'
 import type { OrgMember } from '@/types/users'
 
@@ -26,7 +27,7 @@ export function MemberCard({
       >
         ← Users
       </Link>
-      {header}
+      <ProjectsCard>{header}</ProjectsCard>
       <ProjectsTabStrip
         tabs={[
           { label: 'Overview', href: base },
