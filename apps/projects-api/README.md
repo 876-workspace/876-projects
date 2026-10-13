@@ -198,3 +198,20 @@ returned `nextCursor` as `--starting-after=<id>` on the next invocation until it
 is null. The command uses database credentials, never a tenant-facing endpoint;
 each page is transactional. Reconciliation updates derived execution categories
 and preserves raw identifiers and runtime snapshots. It never makes fuzzy merges.
+
+## Plan lineage
+
+`POST /v1/organizations/:organizationId/projects/:projectId/plans/:successor/supersede`
+accepts `predecessorIds`, `targetType` (project, issue, milestone), `targetId`,
+optional `reason`, and attributed user/execution IDs. It serializes Project plan
+selection, validates scope, retains historical links, replaces the explicit
+primary-plan association, and stores immutable lineage with declared provenance.
+Issue targets also receive an Activity event. Recording does not start a Run.
+
+`GET .../plans/:page/lineage` returns up to 100 lineage records. The typed client
+exposes `plans.supersede` and `plans.lineage`. New relation roles are additive;
+legacy links are never automatically promoted or superseded. Wiki summaries
+derive `planStanding` per issue/project target. The partial unique index enforces
+one explicit primary plan per target. Apply both lineage and relation migrations
+before deploying read paths. `test:wiki-db` covers history, primary uniqueness,
+scope validation, chains, and absence of execution/discussion side effects.
