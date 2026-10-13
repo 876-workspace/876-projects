@@ -8,7 +8,7 @@
  * - picks a Projects project by app/product keywords (via projects.list), fallback PROJ
  * - matches an existing issue by explicit identifier, else title search; else creates
  *   an issue titled from the plan H1 (status done, label legacy-import)
- * - creates an Run with sourceRef = run dir path (idempotent)
+ * - creates a Run with sourceRef = run dir path (idempotent)
  * - stores plan.md as WikiPage kind issue-plan (HANDOFF.md as handoff)
  * - each brief file -> Brief (completed); each report file -> Execution
  *   (implementer, completed, accepted) with harness/route/model mapping

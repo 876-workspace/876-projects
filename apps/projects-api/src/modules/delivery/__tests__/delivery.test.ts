@@ -578,7 +578,7 @@ describe('Runs', () => {
     )
   })
 
-  it('requires an result and summary for newly snapshotted v2 Runs', async () => {
+  it('requires a result and summary for newly snapshotted v2 Runs', async () => {
     repository.retrieveRun.mockResolvedValue(
       runRow({
         status: 'verifying',

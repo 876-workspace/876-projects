@@ -441,7 +441,7 @@ describe('legacy backfill mapping', () => {
 })
 
 describe('report request validation', () => {
-  it('requires an result for final submissions while preserving partial defaults', () => {
+  it('requires a result for final submissions while preserving partial defaults', () => {
     expect(
       createExecutionReportBodySchema.safeParse({
         bodyMarkdown: 'Report',
