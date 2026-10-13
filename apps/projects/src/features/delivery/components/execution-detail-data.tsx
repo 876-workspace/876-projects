@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
 import { nowUnixSeconds } from '@876/core/timestamps'
 import { Markdown } from '@876/ui/markdown'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { loadExecutionDetail } from '../lib/load-execution-detail'
 import { resolveExecutionAttribution } from '../lib/execution-attribution'
@@ -16,8 +17,8 @@ function timestamp(value: number | null) {
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-fg text-[13.5px] font-medium">{children}</h2>
+function SectionTitle({ title }: { title: string }) {
+  return <ProjectsSectionHeading title={title} />
 }
 
 export async function ExecutionDetailData({
@@ -127,199 +128,217 @@ export async function ExecutionDetailData({
         />
       ) : null}
       <section aria-label="Execution facts" className="min-w-0">
-        <dl className="grid gap-x-8 sm:grid-cols-2">
-          {Object.entries(facts).map(([label, value]) => (
-            <div
-              key={label}
-              className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
-            >
-              <dt className="text-fg-muted shrink-0 text-[11.5px]">{label}</dt>
-              <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ProjectsCard>
+          <dl className="grid gap-x-8 sm:grid-cols-2">
+            {Object.entries(facts).map(([label, value]) => (
+              <div
+                key={label}
+                className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2"
+              >
+                <dt className="text-fg-muted shrink-0 text-[11.5px]">
+                  {label}
+                </dt>
+                <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </ProjectsCard>
       </section>
       <section aria-label="Runtime configuration" className="min-w-0">
-        <SectionTitle>Runtime configuration</SectionTitle>
-        <ExecutionRuntimeSnapshot
-          configuration={execution.runtimeConfiguration}
-        />
+        <ProjectsCard>
+          <SectionTitle title="Runtime configuration" />
+          <ExecutionRuntimeSnapshot
+            configuration={execution.runtimeConfiguration}
+          />
+        </ProjectsCard>
       </section>
       <section className="flex flex-col gap-3">
-        <SectionTitle>Orchestration</SectionTitle>
-        {executions.error ? (
-          <ProjectsNotice
-            title="Related executions unavailable"
-            description={executions.error.message}
-          />
-        ) : (
-          <>
-            {execution.parentExecutionId ? (
-              <Link
-                className={`${linkClass} text-[12.5px]`}
-                href={`/delivery/executions/${execution.parentExecutionId}`}
-              >
-                Parent execution
-              </Link>
-            ) : (
-              <p className="text-fg text-[12.5px]">Root execution</p>
-            )}
-            <ul className="flex flex-col gap-3">
-              {executions.data.data
-                .filter(
-                  (candidate) => candidate.parentExecutionId === execution.id
-                )
-                .map((child) => (
-                  <li key={child.id}>
+        <ProjectsCard>
+          <SectionTitle title="Orchestration" />
+          {executions.error ? (
+            <ProjectsNotice
+              title="Related executions unavailable"
+              description={executions.error.message}
+            />
+          ) : (
+            <>
+              {execution.parentExecutionId ? (
+                <Link
+                  className={`${linkClass} text-[12.5px]`}
+                  href={`/delivery/executions/${execution.parentExecutionId}`}
+                >
+                  Parent execution
+                </Link>
+              ) : (
+                <p className="text-fg text-[12.5px]">Root execution</p>
+              )}
+              <ul className="flex flex-col gap-3">
+                {executions.data.data
+                  .filter(
+                    (candidate) => candidate.parentExecutionId === execution.id
+                  )
+                  .map((child) => (
+                    <li key={child.id}>
+                      <Link
+                        className={`${linkClass} block`}
+                        href={`/delivery/executions/${child.id}`}
+                      >
+                        <ExecutionAttribution execution={child} />
+                      </Link>
+                      <p className="text-fg-muted text-[12.5px]">
+                        {child.status}
+                      </p>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          )}
+        </ProjectsCard>
+      </section>
+      <section id="assignment" className="flex flex-col gap-3">
+        <ProjectsCard>
+          <SectionTitle title="Assignment" />
+          {step?.error ? (
+            <ProjectsNotice
+              title="Step unavailable"
+              description={step.error.message}
+            />
+          ) : step?.data ? (
+            <div>
+              <h3 className="text-fg font-medium">{step.data.title}</h3>
+              <Markdown content={step.data.descriptionMarkdown} />
+            </div>
+          ) : (
+            <p className="text-fg text-[12.5px]">No step assigned.</p>
+          )}
+          {brief?.error ? (
+            <ProjectsNotice
+              title="Brief unavailable"
+              description={brief.error.message}
+            />
+          ) : brief?.data ? (
+            <details>
+              <summary className="text-fg cursor-pointer text-[12.5px]">
+                {brief.data.title}
+              </summary>
+              <Markdown content={brief.data.bodyMarkdown} />
+            </details>
+          ) : (
+            <p className="text-fg text-[12.5px]">No brief assigned.</p>
+          )}
+        </ProjectsCard>
+      </section>
+      <section className="flex flex-col gap-3">
+        <ProjectsCard>
+          <SectionTitle title="Report history" />
+          {reports.error ? (
+            <ProjectsNotice
+              title="Reports unavailable"
+              description={reports.error.message}
+            />
+          ) : (
+            <>
+              <ul className="flex flex-col gap-3">
+                {reports.data.data.map((report) => (
+                  <li key={report.id}>
                     <Link
-                      className={`${linkClass} block`}
-                      href={`/delivery/executions/${child.id}`}
+                      className={`${linkClass} text-fg font-medium`}
+                      href={`/reports/delivery/${report.id}`}
                     >
-                      <ExecutionAttribution execution={child} />
+                      {report.title}
                     </Link>
                     <p className="text-fg-muted text-[12.5px]">
-                      {child.status}
+                      #{report.sequence} · {report.kind} · {report.status} ·{' '}
+                      {report.result ?? 'Result unknown'}
                     </p>
+                    <p className="text-fg text-[12.5px]">{report.summary}</p>
+                  </li>
+                ))}
+              </ul>
+              {!reports.data.data.length ? (
+                <p className="text-fg text-[12.5px]">
+                  No reports on this page.
+                </p>
+              ) : null}
+              <nav
+                className="flex gap-4 text-[12.5px]"
+                aria-label="Execution report pagination"
+              >
+                {query.reportCursor ? (
+                  <Link
+                    className={linkClass}
+                    href={`/delivery/executions/${execution.id}`}
+                  >
+                    Newest reports
+                  </Link>
+                ) : null}
+                {reports.data.has_more && reports.data.data.at(-1) ? (
+                  <Link
+                    className={linkClass}
+                    href={`/delivery/executions/${execution.id}?reportCursor=${encodeURIComponent(reports.data.data.at(-1)!.id)}`}
+                  >
+                    Older reports
+                  </Link>
+                ) : null}
+              </nav>
+            </>
+          )}
+        </ProjectsCard>
+      </section>
+      <section id="verification" className="flex flex-col gap-3">
+        <ProjectsCard>
+          <SectionTitle title="Independent verification" />
+          {checks.error ? (
+            <ProjectsNotice
+              title="Verification unavailable"
+              description={checks.error.message}
+            />
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {checks.data.data
+                .filter((check) => check.executionId === execution.id)
+                .map((check) => (
+                  <li key={check.id}>
+                    <p className="text-fg text-[12.5px] font-medium">
+                      {check.name} · {check.status}
+                    </p>
+                    <code className="text-fg block overflow-x-auto text-[11.5px]">
+                      {check.command}
+                    </code>
+                    <p className="text-fg text-[12.5px]">{check.summary}</p>
                   </li>
                 ))}
             </ul>
-          </>
-        )}
-      </section>
-      <section id="assignment" className="flex flex-col gap-3">
-        <SectionTitle>Assignment</SectionTitle>
-        {step?.error ? (
-          <ProjectsNotice
-            title="Step unavailable"
-            description={step.error.message}
-          />
-        ) : step?.data ? (
-          <div>
-            <h3 className="text-fg font-medium">{step.data.title}</h3>
-            <Markdown content={step.data.descriptionMarkdown} />
-          </div>
-        ) : (
-          <p className="text-fg text-[12.5px]">No step assigned.</p>
-        )}
-        {brief?.error ? (
-          <ProjectsNotice
-            title="Brief unavailable"
-            description={brief.error.message}
-          />
-        ) : brief?.data ? (
-          <details>
-            <summary className="text-fg cursor-pointer text-[12.5px]">
-              {brief.data.title}
-            </summary>
-            <Markdown content={brief.data.bodyMarkdown} />
-          </details>
-        ) : (
-          <p className="text-fg text-[12.5px]">No brief assigned.</p>
-        )}
+          )}
+        </ProjectsCard>
       </section>
       <section className="flex flex-col gap-3">
-        <SectionTitle>Report history</SectionTitle>
-        {reports.error ? (
-          <ProjectsNotice
-            title="Reports unavailable"
-            description={reports.error.message}
-          />
-        ) : (
-          <>
-            <ul className="flex flex-col gap-3">
-              {reports.data.data.map((report) => (
-                <li key={report.id}>
-                  <Link
-                    className={`${linkClass} text-fg font-medium`}
-                    href={`/reports/delivery/${report.id}`}
-                  >
-                    {report.title}
-                  </Link>
-                  <p className="text-fg-muted text-[12.5px]">
-                    #{report.sequence} · {report.kind} · {report.status} ·{' '}
-                    {report.result ?? 'Result unknown'}
-                  </p>
-                  <p className="text-fg text-[12.5px]">{report.summary}</p>
-                </li>
-              ))}
-            </ul>
-            {!reports.data.data.length ? (
-              <p className="text-fg text-[12.5px]">No reports on this page.</p>
-            ) : null}
-            <nav
-              className="flex gap-4 text-[12.5px]"
-              aria-label="Execution report pagination"
-            >
-              {query.reportCursor ? (
-                <Link
-                  className={linkClass}
-                  href={`/delivery/executions/${execution.id}`}
-                >
-                  Newest reports
-                </Link>
-              ) : null}
-              {reports.data.has_more && reports.data.data.at(-1) ? (
-                <Link
-                  className={linkClass}
-                  href={`/delivery/executions/${execution.id}?reportCursor=${encodeURIComponent(reports.data.data.at(-1)!.id)}`}
-                >
-                  Older reports
-                </Link>
-              ) : null}
-            </nav>
-          </>
-        )}
-      </section>
-      <section id="verification" className="flex flex-col gap-3">
-        <SectionTitle>Independent verification</SectionTitle>
-        {checks.error ? (
-          <ProjectsNotice
-            title="Verification unavailable"
-            description={checks.error.message}
-          />
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {checks.data.data
-              .filter((check) => check.executionId === execution.id)
-              .map((check) => (
-                <li key={check.id}>
-                  <p className="text-fg text-[12.5px] font-medium">
-                    {check.name} · {check.status}
-                  </p>
-                  <code className="text-fg block overflow-x-auto text-[11.5px]">
-                    {check.command}
-                  </code>
-                  <p className="text-fg text-[12.5px]">{check.summary}</p>
-                </li>
-              ))}
-          </ul>
-        )}
-      </section>
-      <section className="flex flex-col gap-3">
-        <SectionTitle>Development evidence</SectionTitle>
-        {run.data ? (
-          <RunDevelopmentPanel
-            detail={{
-              run: run.data,
-              development: development.error
-                ? development
-                : {
-                    ...development,
-                    data: {
-                      ...development.data,
-                      data: development.data.data.filter(
-                        (link) => link.executionId === execution.id
-                      ),
+        <ProjectsCard>
+          <SectionTitle title="Development evidence" />
+          {run.data ? (
+            <RunDevelopmentPanel
+              detail={{
+                run: run.data,
+                development: development.error
+                  ? development
+                  : {
+                      ...development,
+                      data: {
+                        ...development.data,
+                        data: development.data.data.filter(
+                          (link) => link.executionId === execution.id
+                        ),
+                      },
                     },
-                  },
-              executions,
-            }}
-          />
-        ) : (
-          <p className="text-fg text-[12.5px]">Run context unavailable.</p>
-        )}
+                executions,
+              }}
+            />
+          ) : (
+            <p className="text-fg text-[12.5px]">Run context unavailable.</p>
+          )}
+        </ProjectsCard>
       </section>
     </div>
   )
