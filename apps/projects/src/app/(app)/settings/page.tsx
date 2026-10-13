@@ -2,6 +2,8 @@ import Link from 'next/link'
 
 import { requireAppPermission } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { SETTINGS_GROUPS } from './_lib/settings-nav'
 
@@ -17,14 +19,12 @@ export default async function SettingsPage() {
         description="Workspace configuration for Projects."
       />
       {SETTINGS_GROUPS.map((group) => (
-        <section key={group.label} aria-labelledby={`settings-${group.label}`}>
-          <h2
+        <ProjectsCard key={group.label}>
+          <ProjectsSectionHeading
+            title={group.label}
             id={`settings-${group.label}`}
-            className="text-fg-muted mb-1 text-[11px] font-medium tracking-wide"
-          >
-            {group.label}
-          </h2>
-          <ul className="border-line divide-line divide-y border-y">
+          />
+          <ul className="divide-line divide-y">
             {group.items.map((item) =>
               item.availability === 'available' && item.href ? (
                 <li key={item.label}>
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
               )
             )}
           </ul>
-        </section>
+        </ProjectsCard>
       ))}
     </div>
   )

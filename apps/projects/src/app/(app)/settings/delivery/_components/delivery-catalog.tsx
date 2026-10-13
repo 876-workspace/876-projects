@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
 
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+
 import {
   DELIVERY_HARNESSES,
   DELIVERY_MODELS,
@@ -20,10 +23,10 @@ function CatalogSection({
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-fg text-[15px] font-medium">{title}</h2>
+    <ProjectsCard>
+      <ProjectsSectionHeading title={title} />
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>
-    </section>
+    </ProjectsCard>
   )
 }
 

@@ -1,5 +1,8 @@
 import type { MetricsSummary } from '@876/projects-ui/platform/types'
 
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+
 export const METRICS_WINDOW_LABELS: Record<'24h' | '7d', string> = {
   '24h': 'Last 24 hours',
   '7d': 'Last 7 days',
@@ -33,9 +36,11 @@ export function ProjectsMetricsSummaryPanel({
 }) {
   if (summary.windows.length === 0) {
     return (
-      <p className="text-fg-muted py-12 text-center text-[12.5px]">
-        No metrics yet
-      </p>
+      <ProjectsCard>
+        <p className="text-fg-muted py-12 text-center text-[12.5px]">
+          No metrics yet
+        </p>
+      </ProjectsCard>
     )
   }
 
@@ -45,14 +50,9 @@ export function ProjectsMetricsSummaryPanel({
       className="grid gap-6 lg:grid-cols-2"
     >
       {summary.windows.map((entry) => (
-        <section
-          key={entry.window}
-          aria-label={METRICS_WINDOW_LABELS[entry.window]}
-        >
-          <h3 className="text-fg mb-2 text-[13px] font-medium">
-            {METRICS_WINDOW_LABELS[entry.window]}
-          </h3>
-          <dl className="border-line divide-line divide-y border-y">
+        <ProjectsCard key={entry.window}>
+          <ProjectsSectionHeading title={METRICS_WINDOW_LABELS[entry.window]} />
+          <dl className="divide-line divide-y">
             {SECTIONS.map((section) => {
               const counts = entry[section.key]
               return (
@@ -76,7 +76,7 @@ export function ProjectsMetricsSummaryPanel({
               )
             })}
           </dl>
-        </section>
+        </ProjectsCard>
       ))}
     </div>
   )
