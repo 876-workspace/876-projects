@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { LiveChecklist } from './live-checklist'
+import { LiveTodos } from './live-todos'
 
 const mocks = vi.hoisted(() => ({ runTasks: vi.fn() }))
 vi.mock('@/lib/client/delivery', () => ({
@@ -8,11 +8,14 @@ vi.mock('@/lib/client/delivery', () => ({
 }))
 afterEach(cleanup)
 
-it('shows the full current Run checklist, marks completions and links issue references', async () => {
+it('shows the full current Run todos, marks completions and links issue references', async () => {
   const tasks = Array.from({ length: 7 }, (_, index) => ({
     id: `task-${index}`,
     title: index === 6 ? 'Verify PROJ-619' : `Task ${index}`,
-    runAttempt: { runId: 'run-1', status: index < 3 ? 'completed' : 'pending' },
+    runAttempt: {
+      runId: 'run-1',
+      status: index < 3 ? 'completed' : index === 3 ? 'in-progress' : 'pending',
+    },
   }))
   mocks.runTasks.mockResolvedValue({
     data: {
@@ -28,9 +31,16 @@ it('shows the full current Run checklist, marks completions and links issue refe
     },
     error: null,
   })
-  render(<LiveChecklist runId="run-1" updatedAt={1000} />)
+  render(<LiveTodos runId="run-1" updatedAt={1000} />)
   await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(7))
-  expect(screen.getAllByText('completed')).toHaveLength(3)
+  expect(screen.queryByText('completed')).toBeNull()
+  expect(screen.queryByText('pending')).toBeNull()
+  expect(screen.queryByText('In progress')).toBeNull()
+  expect(screen.getByRole('img', { name: 'In progress' })).toHaveClass(
+    'motion-safe:animate-spin'
+  )
+  expect(screen.getAllByRole('img', { name: 'Completed' })).toHaveLength(3)
+  expect(screen.getAllByRole('img', { name: 'Pending' })).toHaveLength(3)
   expect(screen.getByText('Task 0').parentElement).toHaveClass('line-through')
   expect(screen.queryByText('Old attempt')).toBeNull()
   expect(screen.getByRole('link', { name: 'PROJ-619' })).toHaveAttribute(
@@ -39,13 +49,13 @@ it('shows the full current Run checklist, marks completions and links issue refe
   )
 })
 
-it('shows a failed checklist read rather than claiming there are no tasks', async () => {
+it('shows a failed todos read rather than claiming there are no tasks', async () => {
   mocks.runTasks.mockResolvedValue({
     data: null,
     error: { message: 'Unavailable' },
   })
-  render(<LiveChecklist runId="run-1" updatedAt={1000} />)
+  render(<LiveTodos runId="run-1" updatedAt={1000} />)
   expect(await screen.findByRole('status')).toHaveTextContent('Unavailable')
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
-  expect(screen.queryByText('No checklist items for this run.')).toBeNull()
+  expect(screen.queryByText('No todos for this run.')).toBeNull()
 })

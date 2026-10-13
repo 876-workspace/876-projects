@@ -5,7 +5,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssuesTable } from '@/design-system/data/issues-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
 
@@ -34,43 +34,35 @@ export async function IssuesData({
           description={loadError.message}
         />
       ) : null}
-      {groupBy === 'none' ? (
-        <ProjectsTableCard
-          title="Issues"
-          footer={`${rows.length} issues in this view`}
-        >
+      {groupBy === 'none' || groups.length === 0 ? (
+        <>
           <IssuesTable
-            issues={rows}
+            issues={groupBy === 'none' ? rows : []}
             issuesHref="/issues"
             showProject
             emptyTitle="No issues found"
             emptyDescription="Try adjusting the filters, or create a new issue."
           />
-        </ProjectsTableCard>
-      ) : groups.length === 0 ? (
-        <ProjectsTableCard title="Issues" footer="0 issues in this view">
-          <IssuesTable
-            issues={[]}
-            issuesHref="/issues"
-            showProject
-            emptyTitle="No issues found"
-            emptyDescription="Try adjusting the filters, or create a new issue."
-          />
-        </ProjectsTableCard>
+          <p className="text-fg-muted border-line mt-2 border-t pt-2.5 text-[12px]">
+            {groupBy === 'none'
+              ? `${rows.length} issues in this view`
+              : '0 issues in this view'}
+          </p>
+        </>
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
-            <ProjectsTableCard
-              key={group.key}
-              title={group.label}
-              description={`${group.issues.length} issues`}
-            >
+            <section key={group.key} aria-label={group.label}>
+              <ProjectsSectionHeading
+                title={group.label}
+                detail={`${group.issues.length} issues`}
+              />
               <IssuesTable
                 issues={group.issues}
                 issuesHref="/issues"
                 showProject
               />
-            </ProjectsTableCard>
+            </section>
           ))}
         </div>
       )}

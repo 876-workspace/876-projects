@@ -66,7 +66,7 @@ export default async function PlansPage({
         }
       />
       <ProjectsTableCard
-        title="Project plans"
+        ariaLabel="Project plans"
         description="Plans and their current revisions."
         toolbar={
           <PlanFilterBar

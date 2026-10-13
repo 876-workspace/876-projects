@@ -4,7 +4,10 @@ import type {
 } from '@876/projects/contracts'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 
 function formatValue(value: ProjectCustomFieldValue['value']): string {
   if (value === null) return '—'
@@ -24,9 +27,9 @@ export function ProjectCustomFieldsPanel({
   const byId = new Map(values.map((entry) => [entry.fieldId, entry]))
 
   return (
-    <section aria-label="Project fields">
+    <ProjectsSection aria-label="Project fields">
+      <ProjectsSectionHeader title="Project fields" />
       <ProjectsCard>
-        <ProjectsSectionHeading title="Project fields" />
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
           {fields.map((field) => (
             <div key={field.id}>
@@ -40,6 +43,6 @@ export function ProjectCustomFieldsPanel({
           ))}
         </dl>
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }

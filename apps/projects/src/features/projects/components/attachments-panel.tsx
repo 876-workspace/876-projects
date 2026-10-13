@@ -11,6 +11,10 @@ import {
   ProjectsButton,
 } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 /** One linked file, resolved server-side to what a row has to show. */
@@ -152,13 +156,11 @@ export function AttachmentsPanel({
   }
 
   return (
-    <section aria-label="Attachments" className="min-w-0">
-      <ProjectsCard>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-fg text-[15px] leading-6 font-medium tracking-[-0.01em]">
-            Attachments
-          </h2>
-          {canEdit ? (
+    <ProjectsSection aria-label="Attachments" className="min-w-0">
+      <ProjectsSectionHeader
+        title="Attachments"
+        action={
+          canEdit ? (
             <>
               <input
                 ref={fileInput}
@@ -189,9 +191,10 @@ export function AttachmentsPanel({
                 </ProjectsButton>
               </div>
             </>
-          ) : null}
-        </div>
-
+          ) : undefined
+        }
+      />
+      <ProjectsCard>
         {error ? (
           <ProjectsNotice
             title="Attachment not saved"
@@ -284,6 +287,6 @@ export function AttachmentsPanel({
           </ul>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }

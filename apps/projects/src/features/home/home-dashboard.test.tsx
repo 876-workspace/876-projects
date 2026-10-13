@@ -21,8 +21,10 @@ vi.mock('next/link', () => ({
 }))
 
 vi.mock('@/design-system/primitives/projects-card', () => ({
+  // Keeps the card boundary class so section-anatomy assertions can tell
+  // headings rendered above a card from content rendered inside one.
   ProjectsCard: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
+    <div className="rounded-card">{children}</div>
   ),
 }))
 
@@ -372,5 +374,51 @@ describe('Home live delivery', () => {
       screen.getByText('Started issue without live execution')
     ).toBeTruthy()
     expect(screen.getByText('1 live agent · 1 run')).toBeTruthy()
+  })
+})
+
+describe('Home section anatomy', () => {
+  it('renders section titles above their cards, not inside them', () => {
+    renderHome()
+
+    for (const name of [
+      'Live & active work',
+      'My work',
+      'Projects',
+      'Recently completed',
+    ]) {
+      const heading = screen.getByRole('heading', { level: 2, name })
+      const section = heading.closest('section')
+      expect(section).not.toBeNull()
+      expect(heading.closest('.rounded-card')).toBeNull()
+      expect(section!.querySelector('.rounded-card')).not.toBeNull()
+    }
+  })
+
+  it('aligns See all links with the section headings', () => {
+    renderHome()
+
+    const links = screen.getAllByRole('link', { name: 'See all' })
+    expect(links.map((link) => link.getAttribute('href')).sort()).toEqual([
+      '/delivery',
+      '/issues',
+      '/projects',
+      '/reports/delivery',
+    ])
+    for (const link of links) {
+      expect(link.closest('.rounded-card')).toBeNull()
+    }
+  })
+
+  it('keeps empty states inside the content cards', () => {
+    renderHome()
+
+    for (const text of [
+      'Nothing assigned to you.',
+      'No active projects.',
+      'Completed Runs and reports will appear here.',
+    ]) {
+      expect(screen.getByText(text).closest('.rounded-card')).not.toBeNull()
+    }
   })
 })

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
@@ -38,5 +38,72 @@ describe('ProjectsTabStrip', () => {
       'aria-current',
       'page'
     )
+  })
+
+  it('renders every tab inside a labelled navigation rail', () => {
+    render(<ProjectsTabStrip tabs={tabs} />)
+
+    const nav = screen.getByRole('navigation', { name: 'Detail sections' })
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(3)
+    for (const link of links) {
+      expect(nav).toContainElement(link)
+    }
+  })
+
+  it('gives the active tab the selected surface', () => {
+    render(<ProjectsTabStrip tabs={tabs} />)
+
+    expect(screen.getByRole('link', { name: 'Plans' })).toHaveClass(
+      'bg-surface'
+    )
+    expect(screen.getByRole('link', { name: 'Activity' })).not.toHaveClass(
+      'bg-surface'
+    )
+  })
+
+  it('updates overflow cues as the track scrolls and resizes', () => {
+    const { unmount } = render(<ProjectsTabStrip tabs={tabs} />)
+    const track = screen.getByRole('navigation')
+      .firstElementChild as HTMLElement
+    Object.defineProperties(track, {
+      scrollWidth: { configurable: true, value: 600 },
+      clientWidth: { configurable: true, value: 200 },
+      scrollLeft: { configurable: true, writable: true, value: 0 },
+    })
+
+    fireEvent(window, new Event('resize'))
+    expect(track.dataset.fadeLeft).toBe('false')
+    expect(track.dataset.fadeRight).toBe('true')
+
+    track.scrollLeft = 200
+    fireEvent.scroll(track)
+    expect(track.dataset.fadeLeft).toBe('true')
+    expect(track.dataset.fadeRight).toBe('true')
+
+    track.scrollLeft = 400
+    fireEvent.scroll(track)
+    expect(track.dataset.fadeRight).toBe('false')
+
+    Object.defineProperty(track, 'clientWidth', { value: 600 })
+    track.scrollLeft = 0
+    fireEvent(window, new Event('resize'))
+    expect(track.dataset.fadeLeft).toBe('false')
+    expect(track.dataset.fadeRight).toBe('false')
+
+    unmount()
+    track.scrollLeft = 200
+    fireEvent.scroll(track)
+    expect(track.dataset.fadeLeft).toBe('false')
+  })
+
+  it('scrolls the selected link into view', () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(<ProjectsTabStrip tabs={tabs} />)
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    expect(scroll.mock.instances.at(-1)).toBe(
+      screen.getByRole('link', { name: 'Plans' })
+    )
+    scroll.mockRestore()
   })
 })

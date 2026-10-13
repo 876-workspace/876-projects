@@ -17,7 +17,10 @@ import { termLabel } from '@876/projects/vocabulary'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
 import { IssueOverview } from '@/app/(app)/issues/[issueRef]/_components/issue-overview'
 
@@ -126,16 +129,16 @@ export function MilestoneDetailView({
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label={`${milestoneNoun} progress`}>
+          <ProjectsSection aria-label={`${milestoneNoun} progress`}>
+            <ProjectsSectionHeader
+              title="Progress"
+              detail={
+                summary
+                  ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete · ${summary.progressPercent}%`
+                  : 'Progress unavailable'
+              }
+            />
             <ProjectsCard>
-              <ProjectsSectionHeading
-                title="Progress"
-                detail={
-                  summary
-                    ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete · ${summary.progressPercent}%`
-                    : 'Progress unavailable'
-                }
-              />
               <div
                 role="progressbar"
                 aria-label={`${milestoneNoun} progress`}
@@ -150,14 +153,14 @@ export function MilestoneDetailView({
                 />
               </div>
             </ProjectsCard>
-          </section>
+          </ProjectsSection>
 
-          <section aria-labelledby="milestone-issues">
+          <ProjectsSection aria-labelledby="milestone-issues">
+            <ProjectsSectionHeader
+              id="milestone-issues"
+              title={`Issues (${summary?.issueCount ?? issues.length})`}
+            />
             <ProjectsCard>
-              <ProjectsSectionHeading
-                id="milestone-issues"
-                title={`Issues (${summary?.issueCount ?? issues.length})`}
-              />
               {issues.length === 0 ? (
                 <p className="text-fg-muted text-[12.5px]">
                   No issues are assigned to this {milestoneNoun.toLowerCase()}{' '}
@@ -202,13 +205,13 @@ export function MilestoneDetailView({
                 </ul>
               )}
             </ProjectsCard>
-          </section>
+          </ProjectsSection>
 
           {planning &&
           (planning.sections.length > 0 || planning.exitCriteria.length > 0) ? (
-            <section aria-label="Milestone and exit criteria">
+            <ProjectsSection aria-label="Milestone and exit criteria">
+              <ProjectsSectionHeader title="Milestone and exit criteria" />
               <ProjectsCard>
-                <ProjectsSectionHeading title="Milestone and exit criteria" />
                 {planning.sections.map((section) => (
                   <details
                     key={section.id}
@@ -238,13 +241,13 @@ export function MilestoneDetailView({
                   </ul>
                 ) : null}
               </ProjectsCard>
-            </section>
+            </ProjectsSection>
           ) : null}
 
           {fieldValues.length > 0 ? (
-            <section aria-label="Custom fields">
+            <ProjectsSection aria-label="Custom fields">
+              <ProjectsSectionHeader title="Custom fields" />
               <ProjectsCard>
-                <ProjectsSectionHeading title="Custom fields" />
                 <dl>
                   {fieldValues.map((value) => (
                     <div
@@ -261,12 +264,12 @@ export function MilestoneDetailView({
                   ))}
                 </dl>
               </ProjectsCard>
-            </section>
+            </ProjectsSection>
           ) : null}
 
-          <section aria-label="Activity">
+          <ProjectsSection aria-label="Activity">
+            <ProjectsSectionHeader title="Activity" />
             <ProjectsCard>
-              <ProjectsSectionHeading title="Activity" />
               {events.length === 0 ? (
                 <p className="text-fg-muted text-[12.5px]">No activity yet.</p>
               ) : (
@@ -309,13 +312,12 @@ export function MilestoneDetailView({
                 </ol>
               )}
             </ProjectsCard>
-          </section>
+          </ProjectsSection>
         </div>
 
-        <section aria-label={`${milestoneNoun} details`}>
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Details" />
-            <FactRail>
+        <ProjectsSection aria-label={`${milestoneNoun} details`}>
+          <ProjectsSectionHeader title="Details" />
+          <FactRail>
             <dl>
               <FactRow label="Project">{projectName}</FactRow>
               <FactRow label="Owner">{owner}</FactRow>
@@ -328,9 +330,8 @@ export function MilestoneDetailView({
                 {formatDate(milestone.updatedAt)}
               </FactRow>
             </dl>
-            </FactRail>
-          </ProjectsCard>
-        </section>
+          </FactRail>
+        </ProjectsSection>
       </div>
       {previewIssue ? (
         <aside

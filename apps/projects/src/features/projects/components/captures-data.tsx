@@ -50,7 +50,7 @@ export async function CapturesData({
         />
       ) : null}
       <ProjectsTableCard
-        title="Inbox"
+        ariaLabel="Inbox"
         description="Captured ideas waiting to become work."
         footer={`${captures.length} captures in this view`}
       >

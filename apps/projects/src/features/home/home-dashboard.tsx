@@ -14,7 +14,10 @@ import type {
 } from '@876/projects/contracts'
 import { CheckCircle, XCircle } from '@876/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@876/core/utils'
 
@@ -183,17 +186,20 @@ function LiveNow({
     liveItems.length > 0 ? HOME_POLL_ACTIVE_MS : HOME_POLL_IDLE_MS
 
   return (
-    <section id="live-now" className="min-w-0 lg:col-span-7">
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Live & active work"
-          href={canViewDelivery ? '/delivery' : undefined}
-          detail={
-            canViewDelivery
-              ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} run${activeRunCount === 1 ? '' : 's'}`
-              : undefined
-          }
-        />
+    <ProjectsSection id="live-now" className="lg:col-span-7">
+      <ProjectsSectionHeader
+        title="Live & active work"
+        href={canViewDelivery ? '/delivery' : undefined}
+        detail={
+          canViewDelivery
+            ? `${agentCount} live ${agentCount === 1 ? 'agent' : 'agents'} · ${activeRunCount}${liveItems.length > 0 && result.data?.has_more ? '+' : ''} run${activeRunCount === 1 ? '' : 's'}`
+            : undefined
+        }
+      />
+      <ProjectsCard
+        padding={false}
+        className={cn('px-5 pb-5', sorted.length ? 'pt-2' : 'pt-5')}
+      >
         {result.error ? (
           <ProjectsNotice
             title="Live work could not be loaded"
@@ -210,11 +216,11 @@ function LiveNow({
             Live delivery activity is not available for this workspace.
           </p>
         ) : sorted.length === 0 && !result.error ? (
-          <p className="text-fg-muted py-2 text-[12.5px]">
+          <p className="text-fg-muted text-[12.5px]">
             No active Runs or agents right now.
           </p>
         ) : (
-          <ul className="divide-line divide-y">
+          <ul className="divide-line divide-y [&>li:first-child>article]:pt-0">
             {sorted.map((item) => (
               <LiveWorkRow
                 key={item.run?.id ?? item.issue.id}
@@ -230,7 +236,7 @@ function LiveNow({
             : ''}
         </span>
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }
 
@@ -277,9 +283,9 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
 function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
   const rows = [...issues].sort(issueOrder).slice(0, ISSUE_LIMIT)
   return (
-    <section className="min-w-0 lg:col-span-5">
+    <ProjectsSection className="lg:col-span-5">
+      <ProjectsSectionHeader title="My work" href="/issues" />
       <ProjectsCard>
-        <ProjectsSectionHeading title="My work" href="/issues" />
         {rows.length ? (
           <ul className="divide-line divide-y">
             {rows.map((issue) => (
@@ -325,7 +331,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
           </p>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }
 
@@ -364,9 +370,9 @@ function ActiveProjects({
     .slice(0, PROJECT_LIMIT)
 
   return (
-    <section className="min-w-0 lg:col-span-7">
+    <ProjectsSection className="lg:col-span-7">
+      <ProjectsSectionHeader title="Projects" href="/projects" />
       <ProjectsCard>
-        <ProjectsSectionHeading title="Projects" href="/projects" />
         {rows.length ? (
           <ul className="divide-line divide-y">
             {rows.map((project) => {
@@ -409,7 +415,7 @@ function ActiveProjects({
           </p>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }
 
@@ -421,12 +427,12 @@ function RecentReports({
   now: number
 }) {
   return (
-    <section className="min-w-0 lg:col-span-5">
+    <ProjectsSection className="lg:col-span-5">
+      <ProjectsSectionHeader
+        title="Recently completed"
+        href="/reports/delivery"
+      />
       <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Recently completed"
-          href="/reports/delivery"
-        />
         {reports.length ? (
           <ul className="divide-line min-w-0 divide-y">
             {reports.slice(0, REPORTS_LIMIT).map((report) => (
@@ -474,7 +480,7 @@ function RecentReports({
           </p>
         )}
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }
 
@@ -582,7 +588,7 @@ export function HomeDashboard({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:grid-cols-12">
+    <div className="grid min-w-0 grid-cols-1 gap-6 pb-[calc(env(safe-area-inset-bottom)+8rem)] lg:grid-cols-12 lg:gap-8">
       <SummaryStrip summary={effectiveSummary} />
       {initialScopes !== undefined ? (
         canViewDelivery ? (

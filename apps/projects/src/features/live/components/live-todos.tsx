@@ -2,10 +2,33 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import type { RunTaskList } from '@876/projects/contracts'
-import { CheckCircle } from '@876/ui/icons'
+import type { RunTaskAttempt, RunTaskList } from '@876/projects/contracts'
+import {
+  AlertCircle,
+  CheckCircle,
+  Loader2Icon,
+  Minus,
+  XCircle,
+} from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 import { deliveryClient } from '@/lib/client/delivery'
+
+const TODO_STATE = {
+  pending: { label: 'Pending', icon: null, tone: 'text-fg-muted' },
+  'in-progress': {
+    label: 'In progress',
+    icon: Loader2Icon,
+    tone: 'text-info motion-safe:animate-spin',
+  },
+  completed: { label: 'Completed', icon: CheckCircle, tone: 'text-good' },
+  blocked: { label: 'Blocked', icon: AlertCircle, tone: 'text-warn' },
+  failed: { label: 'Failed', icon: XCircle, tone: 'text-bad' },
+  canceled: { label: 'Canceled', icon: XCircle, tone: 'text-fg-muted' },
+  skipped: { label: 'Skipped', icon: Minus, tone: 'text-fg-muted' },
+} satisfies Record<
+  RunTaskAttempt['status'],
+  { label: string; icon: typeof CheckCircle | null; tone: string }
+>
 
 function TaskTitle({ title }: { title: string }) {
   return title.split(/(\b[A-Z][A-Z0-9]{1,11}-\d+\b)/).map((part, index) =>
@@ -23,8 +46,8 @@ function TaskTitle({ title }: { title: string }) {
   )
 }
 
-/** Mounted only while expanded; reads the complete, current Run checklist. */
-export function LiveChecklist({
+/** Mounted only while expanded; reads the complete, current Run todos. */
+export function LiveTodos({
   runId,
   updatedAt,
 }: {
@@ -47,16 +70,15 @@ export function LiveChecklist({
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setError('Could not load the checklist.')
+        if (!controller.signal.aborted) setError('Could not load todos.')
       })
     return () => controller.abort()
   }, [runId, updatedAt, retry])
   const tasks =
     result?.data.filter((task) => task.runAttempt?.runId === runId) ?? []
   return (
-    <section aria-label="Checklist" className="space-y-2">
-      <h4 className="text-fg text-sm font-medium">Checklist</h4>
+    <section aria-label="Todos" className="space-y-2">
+      <h4 className="text-fg text-base font-semibold">Todos</h4>
       {error ? (
         <p role="status" className="text-warn text-xs">
           {error}{' '}
@@ -70,36 +92,40 @@ export function LiveChecklist({
         </p>
       ) : null}
       {!result && !error ? (
-        <p className="text-fg-muted text-xs">Loading checklist…</p>
+        <p className="text-fg-muted text-xs">Loading todos…</p>
       ) : null}
       {result && tasks.length === 0 ? (
-        <p className="text-fg-muted text-xs">
-          No checklist items for this run.
-        </p>
+        <p className="text-fg-muted text-xs">No todos for this run.</p>
       ) : null}
-      <ul className="space-y-2">
+      <ul className="space-y-3">
         {tasks.map((task) => {
           const status = task.runAttempt!.status
           const completed = status === 'completed'
+          const state = TODO_STATE[status]
+          const Icon = state.icon
           return (
             <li key={task.id} className="flex items-start gap-2 text-sm">
-              {completed ? (
-                <CheckCircle
-                  aria-hidden
-                  className="text-good mt-0.5 size-4 shrink-0"
-                />
-              ) : (
-                <span
-                  aria-hidden
-                  className="border-line mt-1 size-3.5 shrink-0 rounded-[3px] border"
-                />
-              )}
+              <span
+                role="img"
+                aria-label={state.label}
+                title={state.label}
+                className={cn(
+                  'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center',
+                  state.tone
+                )}
+              >
+                {Icon ? (
+                  <Icon aria-hidden className="size-4" />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="border-line size-3.5 rounded-[3px] border"
+                  />
+                )}
+              </span>
               <span className="min-w-0 flex-1 break-words">
                 <span className={cn(completed && 'text-fg-muted line-through')}>
                   <TaskTitle title={task.title} />
-                </span>
-                <span className="text-fg-muted ml-2 text-xs">
-                  {status.replaceAll('-', ' ')}
                 </span>
               </span>
             </li>

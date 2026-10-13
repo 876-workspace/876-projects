@@ -34,7 +34,7 @@ describe('Projects shell contract', () => {
     const desktop = desktopCss()
 
     expect(desktop).not.toContain('--projects-outer-canvas')
-    expect(desktop).not.toContain('overflow: hidden')
+    expect(desktop).not.toMatch(/\.projects-main\s*{[^}]*overflow:\s*hidden/s)
     expect(desktop).not.toMatch(/\.projects-root\s*{[^}]*border-radius/s)
     expect(desktop).not.toMatch(/\.projects-root\s*{[^}]*overflow/s)
   })

@@ -103,4 +103,15 @@ describe('ProjectsData', () => {
     expect(markup).toContain('No projects yet')
     expect(markup).toContain('href="/projects/new"')
   })
+  it('keeps the route label accessible without repeating its heading', async () => {
+    mocks.list.mockResolvedValue({ data: { data: [ALPHA] }, error: null })
+
+    const markup = renderToStaticMarkup(
+      await ProjectsData({ status: 'active' })
+    )
+
+    expect(markup).toContain('aria-label="Projects"')
+    expect(markup).not.toContain('<h2')
+    expect(markup).toContain('1 projects in this view')
+  })
 })

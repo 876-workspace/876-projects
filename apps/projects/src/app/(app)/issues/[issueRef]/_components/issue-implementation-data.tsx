@@ -4,7 +4,10 @@ import type { Run } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const RUN_TONE: Record<Run['status'], StatusTone> = {
@@ -51,21 +54,21 @@ export async function IssueImplementationData({
     : null
   if (runs.length === 0)
     return (
-      <section aria-label="Runs" className="min-w-0">
+      <ProjectsSection aria-label="Runs" className="min-w-0">
+        <ProjectsSectionHeader title="Runs" />
         <ProjectsCard>
-          <ProjectsSectionHeading title="Runs" />
           <p className="text-fg-muted text-[12.5px]">
             No Runs yet. Runs appear here when an agent starts work on this
             issue.
           </p>
         </ProjectsCard>
-      </section>
+      </ProjectsSection>
     )
 
   return (
-    <section aria-label="Runs" className="min-w-0">
+    <ProjectsSection aria-label="Runs" className="min-w-0">
+      <ProjectsSectionHeader title="Runs" detail={`${runs.length} runs`} />
       <ProjectsCard>
-        <ProjectsSectionHeading title="Runs" detail={`${runs.length} runs`} />
         <ol className="divide-line divide-y">
           {runs.map((run) => (
             <li key={run.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
@@ -117,6 +120,6 @@ export async function IssueImplementationData({
           ))}
         </ol>
       </ProjectsCard>
-    </section>
+    </ProjectsSection>
   )
 }
