@@ -462,6 +462,89 @@ describe('Runs', () => {
     expect(result.data?.status).toBe('completed')
   })
 
+  it('completes with its active root Execution as the finalizer', async () => {
+    const run = runRow({ status: 'verifying' })
+    repository.retrieveRun.mockResolvedValue(run)
+    repository.listChecksByRun.mockResolvedValue([])
+    repository.listCriteriaByIssue.mockResolvedValue([])
+    repository.withRunCompletionWrite.mockImplementationOnce(
+      async (_tenant, _run, operation) =>
+        operation({
+          run,
+          state: async () => ({
+            run,
+            checks: [],
+            criteria: [],
+            executions: [
+              {
+                id: 'root',
+                status: 'running',
+                role: 'implementer',
+                parentExecutionId: null,
+              },
+            ],
+            reports: [],
+          }),
+          complete: repository.completeLockedRun,
+        })
+    )
+    repository.completeLockedRun.mockResolvedValue(
+      runRow({ status: 'completed' })
+    )
+
+    const result = await service.completeRun('org_1', 'imprun_1', {
+      result: 'completed',
+      completionSummary: 'Verified and reconciled.',
+      finalizingExecutionId: 'root',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.completeLockedRun).toHaveBeenCalledOnce()
+  })
+
+  it('still blocks other active Executions when the root finalizes the Run', async () => {
+    const run = runRow({ status: 'verifying' })
+    repository.retrieveRun.mockResolvedValue(run)
+    repository.listChecksByRun.mockResolvedValue([])
+    repository.listCriteriaByIssue.mockResolvedValue([])
+    repository.withRunCompletionWrite.mockImplementationOnce(
+      async (_tenant, _run, operation) =>
+        operation({
+          run,
+          state: async () => ({
+            run,
+            checks: [],
+            criteria: [],
+            executions: [
+              {
+                id: 'root',
+                status: 'running',
+                role: 'implementer',
+                parentExecutionId: null,
+              },
+              {
+                id: 'worker',
+                status: 'running',
+                role: 'implementer',
+                parentExecutionId: 'root',
+              },
+            ],
+            reports: [],
+          }),
+          complete: repository.completeLockedRun,
+        })
+    )
+
+    const result = await service.completeRun('org_1', 'imprun_1', {
+      result: 'completed',
+      completionSummary: 'Verified and reconciled.',
+      finalizingExecutionId: 'root',
+    })
+
+    expect(result.error?.code).toBe('projects/completion-blocked')
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
+  })
+
   it('completes with tracking gaps while criteria are unverified', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
     repository.listChecksByRun.mockResolvedValue([checkRow()])
@@ -597,7 +680,7 @@ describe('Runs', () => {
       {},
       { result: 'completed' },
       { result: 'partial', completionSummary: '  ' },
-    ]) {
+    ] as const) {
       const result = await service.completeRun('org_1', 'imprun_1', declaration)
       expect(result.error?.code).toBe('projects/invalid-request')
     }
@@ -1047,6 +1130,45 @@ describe('executions', () => {
     const patch = repository.updateExecutionIfStatus.mock.calls[0][3]
     expect(patch).not.toHaveProperty('finishedAt')
     expect(patch).not.toHaveProperty('startedAt')
+  })
+
+  it('allows the active root Execution to finish after its Run completes', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'running', parentExecutionId: null })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'completed' }))
+    repository.updateExecutionIfStatus.mockResolvedValue(
+      executionRow({ status: 'completed', parentExecutionId: null })
+    )
+
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+    })
+
+    expect(result.error).toBeNull()
+    expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+      tenant.id,
+      'agex_1',
+      'running',
+      expect.objectContaining({ status: 'completed' }),
+      expect.anything(),
+      null
+    )
+  })
+
+  it('rejects non-finalization writes to an Execution after its Run completes', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ status: 'running', parentExecutionId: null })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'completed' }))
+
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+      rawModelIdentifier: 'gpt-6.1-sol',
+    })
+
+    expect(result.error?.code).toBe('projects/run-immutable')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
   })
 
   it('refuses a conflicting concurrent status write', async () => {

@@ -577,7 +577,7 @@ const compactRunContextInputSchema = z.strictObject({
       webUrl: z.string().optional(),
     })
     .nullable(),
-  projectMilestone: z
+  milestone: z
     .object({ id: z.string(), key: z.string(), name: z.string() })
     .nullable()
     .default(null),
@@ -635,8 +635,7 @@ const compactRunContextInputSchema = z.strictObject({
 
 // MCP advertises serialized output. Input and output share one strict shape:
 // `steps` is required and the legacy `milestones` alias is rejected, never
-// stripped. Run-local stages are Steps; planning Milestones stay on
-// `projectMilestone` only.
+// stripped. Run-local stages are Steps; planning results use `milestone`.
 export const compactRunContextOutputSchema = compactRunContextInputSchema
 
 export const compactRunContextSchema = compactRunContextInputSchema

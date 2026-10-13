@@ -48,6 +48,7 @@ export type ProcessPresenceClient = {
 
 type PresenceEnvironment = Record<string, string | undefined>
 type WarningCode = 'config' | 'identity' | 'lookup' | 'refresh' | 'command'
+type LeaseLossReason = 'claim' | 'renewal'
 
 function safeWarning(warn: (message: string) => void, code: WarningCode) {
   warn(`[876 Projects presence] ${code}; command continues.`)
@@ -176,7 +177,8 @@ export function startProcessPresence(
   env: PresenceEnvironment,
   lifetime: AbortSignal,
   warn: (message: string) => void = (message) =>
-    process.stderr.write(`${message}\n`)
+    process.stderr.write(`${message}\n`),
+  onLeaseLost?: (reason: LeaseLossReason) => void
 ): () => void {
   let stopped = false
   let refreshing = false
@@ -227,7 +229,11 @@ export function startProcessPresence(
       lifetime,
       reportWarning
     )
-    if (!session || stopped || lifetime.aborted) return
+    if (!session) {
+      if (!stopped && !lifetime.aborted) onLeaseLost?.('claim')
+      return
+    }
+    if (stopped || lifetime.aborted) return
 
     const lease = await client.delivery.sessions.beginPresence(
       config.organizationId,
@@ -237,6 +243,7 @@ export function startProcessPresence(
     )
     if (lease.error) {
       warnRefreshOnce()
+      onLeaseLost?.('claim')
       return
     }
 
@@ -253,6 +260,7 @@ export function startProcessPresence(
         if (result.error) {
           warnRefreshOnce()
           stop()
+          onLeaseLost?.('renewal')
         }
       } catch {
         if (!lifetime.aborted) warnRefreshOnce()
@@ -267,7 +275,10 @@ export function startProcessPresence(
   }
 
   void initialize().catch(() => {
-    if (!stopped && !lifetime.aborted) safeWarning(reportWarning, 'lookup')
+    if (!stopped && !lifetime.aborted) {
+      safeWarning(reportWarning, 'lookup')
+      onLeaseLost?.('claim')
+    }
   })
   return stop
 }

@@ -97,9 +97,11 @@ Register the root session with its canonical `prj_...` Project ID and real
 `externalSessionId`, then register a running root execution. Execution updates
 automatically attach a native companion for local Codex and Muse sessions when
 the MCP server is descended from that harness and the matching session log is
-available. The companion reads only lifecycle fields, observes the owning host,
-renews while native tasks are active, and stops when they end. It covers root
-integration and verification after workers finish. An idle MCP connection does
+available. The companion reads only lifecycle fields and observes the owning
+host. It renews across native turn completion until both the Run and root
+Execution are terminal, the native session ends, or the host exits. For a root, complete
+the Run while its finalizer Execution remains running, then finish that
+Execution; this stops presence after Run completion. An idle MCP connection does
 not grant presence. Check `delivery_live_scopes_list`: only an observed lease
 proves Live; registration without an adapter remains Recent.
 

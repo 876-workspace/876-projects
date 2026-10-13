@@ -3710,6 +3710,7 @@ export type UpdateRunInput = {
 export type CompleteRunInput = {
   result: NonNullable<UpdateRunInput['result']>
   completionSummary: string
+  finalizingExecutionId?: string
 }
 
 export const runStepSchema = z.object({

@@ -168,7 +168,7 @@ describe('compact run context', () => {
         summary: 'Keep existing Delivery clients working.',
         revisionCount: 3,
       },
-      projectMilestone: null,
+      milestone: null,
       steps: [
         {
           id: 'impstp_1',
@@ -228,7 +228,7 @@ describe('compact run context', () => {
 
     const result = await getCompactRunContext('org_1', 'imprun_1')
 
-    expect(result.data?.projectMilestone).toEqual({
+    expect(result.data?.milestone).toEqual({
       id: 'ms_1',
       key: 'milestone-workspace-v1',
       name: 'Milestone Workspace & Progressive Software Planning V1',

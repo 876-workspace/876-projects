@@ -498,6 +498,9 @@ export type AdoptTrackingPolicyVersionBody = z.infer<
 export const completeRunBodySchema = z.strictObject({
   result: runResultSchema.nullable().optional(),
   completionSummary: z.string().max(5000).nullable().optional(),
+  // Allows one active root Execution to remain Live until this Run becomes
+  // terminal; its subsequent status-only completion is the final handoff.
+  finalizingExecutionId: z.string().trim().min(1).optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
 

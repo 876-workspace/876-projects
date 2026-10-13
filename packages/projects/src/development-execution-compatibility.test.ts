@@ -20,7 +20,8 @@ describe('development execution compatibility', () => {
     expect(schema.required).not.toContain('milestones')
     expect(schema.required).toContain('lifecycle')
     expect(schema.required).toContain('trackingHealth')
-    expect(schema.properties).toHaveProperty('projectMilestone')
+    expect(schema.properties).toHaveProperty('milestone')
+    expect(schema.properties).not.toHaveProperty('projectMilestone')
     expect(schema.properties).not.toHaveProperty('milestones')
   })
   it('requires steps and rejects the legacy milestones alias without stripping it', () => {
@@ -91,11 +92,21 @@ describe('development execution compatibility', () => {
     const context = compactRunContextSchema.parse(input)
     expect(context.steps).toEqual([minimalStep])
     expect(context).not.toHaveProperty('milestones')
-    expect(context.projectMilestone).toBeNull()
+    expect(context.milestone).toBeNull()
     // The legacy alias is rejected, not stripped; steps is required.
     expect(
       compactRunContextSchema.safeParse({ ...input, milestones: [minimalStep] })
         .success
+    ).toBe(false)
+    expect(
+      compactRunContextSchema.safeParse({
+        ...input,
+        projectMilestone: {
+          id: 'ms_1',
+          key: 'old-context-field',
+          name: 'Old context field',
+        },
+      }).success
     ).toBe(false)
     expect(
       compactRunContextSchema.safeParse({ ...input, steps: undefined }).success

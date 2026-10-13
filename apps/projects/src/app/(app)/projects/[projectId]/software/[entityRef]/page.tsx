@@ -14,6 +14,8 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SoftwareReviewActions } from '@/features/software/components/software-review-actions'
 import { SourceReviewActions } from '@/features/software/components/source-review-actions'
 import { ProjectTabs } from '../../_components/project-tabs'
+import { softwareKindLabel } from '@876/projects/software-vocabulary'
+import { termLabel } from '@876/projects/vocabulary'
 
 type Props = { params: Promise<{ projectId: string; entityRef: string }> }
 
@@ -86,7 +88,7 @@ async function SoftwareEntityData({
     <article className="flex max-w-5xl flex-col gap-8">
       <header className="border-line border-b pb-6">
         <div className="mb-2 flex flex-wrap gap-2">
-          <StatusDot tone="neutral">{entity.kind}</StatusDot>
+          <StatusDot tone="neutral">{softwareKindLabel(entity.kind)}</StatusDot>
           <StatusDot tone="neutral">{entity.lifecycle}</StatusDot>
           {entity.reviewState === 'proposed' ? (
             <StatusDot tone="warning">Proposed</StatusDot>
@@ -229,7 +231,9 @@ async function SoftwareEntityData({
         <ProjectsCard>
           <ProjectsSectionHeading id="software-delivery" title="Delivery" />
           {links.length === 0 ? (
-            <p className="text-fg-muted text-[12.5px]">No work linked yet.</p>
+            <p className="text-fg-muted text-[12.5px]">
+              No linked delivery records yet.
+            </p>
           ) : (
             <ul className="flex flex-col gap-2 text-[12.5px]">
               {links.map((link) => (
@@ -240,21 +244,21 @@ async function SoftwareEntityData({
                       className={linkClass}
                       href={`/issues/${encodeURIComponent(link.subjectId)}`}
                     >
-                      Open Issue
+                      Open {termLabel('issue')}
                     </Link>
                   ) : link.subjectType === 'milestone' ? (
                     <Link
                       className={linkClass}
                       href={`/milestones/${encodeURIComponent(link.subjectId)}`}
                     >
-                      Open Milestone
+                      Open {termLabel('milestone')}
                     </Link>
                   ) : link.subjectType === 'run' ? (
                     <Link
                       className={linkClass}
                       href={`/delivery/runs/${encodeURIComponent(link.subjectId)}`}
                     >
-                      Open Run
+                      Open {termLabel('run')}
                     </Link>
                   ) : link.subjectType === 'wiki-page' ? (
                     <Link

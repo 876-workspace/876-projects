@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { softwareKindLabel } from '@876/projects/software-vocabulary'
+import { termLabel } from '@876/projects/vocabulary'
 import {
   softwareBindingInputSchema,
   softwareEntityInputSchema,
@@ -89,7 +91,7 @@ export function registerSoftwareTools(
         result.data.data
           .map(
             (entity) =>
-              `${entity.id} ${entity.kind}: ${entity.name} — ${(entity.summary ?? '').slice(0, 200)}`
+              `${entity.id} ${softwareKindLabel(entity.kind)}: ${entity.name} — ${(entity.summary ?? '').slice(0, 200)}`
           )
           .join('\n') || 'No entities.',
         { entities: result.data.data, hasMore: result.data.has_more }
@@ -211,7 +213,7 @@ export function registerSoftwareTools(
           entities
             .map(
               (entity) =>
-                `${entity.name} (${entity.kind}, ${entity.verificationState}): ${entity.summary ?? ''}\nDocumentation: ${entity.docPageId ?? 'none'}; parent: ${entity.parentEntityId ?? 'none'}\nEntry points: ${entity.bindings.map((binding) => `${binding.locator} [${binding.freshness}]`).join(', ') || 'none'}\nRecent Runs: ${entity.recentRuns.join(', ') || 'none'}`
+                `${entity.name} (${softwareKindLabel(entity.kind)}, ${entity.verificationState}): ${entity.summary ?? ''}\nDocumentation: ${entity.docPageId ?? 'none'}; parent: ${entity.parentEntityId ?? 'none'}\nEntry points: ${entity.bindings.map((binding) => `${binding.locator} [${binding.freshness}]`).join(', ') || 'none'}\nRecent ${termLabel('run', { plural: true })}: ${entity.recentRuns.join(', ') || 'none'}`
             )
             .join('\n\n') || 'No known software context.'
         ).slice(0, 6000),

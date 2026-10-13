@@ -151,7 +151,7 @@ describe('delivery handlers', () => {
           planRevisionId: null,
         },
         plan: null,
-        projectMilestone: {
+        milestone: {
           id: 'ms_1',
           key: 'result-workspace-v1',
           name: 'Milestone Workspace & Progressive Software Planning V1',
@@ -212,6 +212,7 @@ describe('delivery handlers', () => {
       'Milestone: result-workspace-v1 — Milestone Workspace & Progressive Software Planning V1'
     )
     expect(textOf(result)).not.toContain('Milestone: contracts')
+    expect(textOf(result)).not.toContain('projectMilestone')
   })
 
   const mockBrief: Brief = {
@@ -492,6 +493,7 @@ describe('delivery handlers', () => {
       run: 'imprun_1',
       result: 'partial',
       completionSummary: 'Shipped behind a flag; docs pending.',
+      finalizingExecutionId: 'agex_root',
     })
     expect(completeSpy).toHaveBeenCalledWith(
       'org_test_123',
@@ -500,6 +502,7 @@ describe('delivery handlers', () => {
       {
         result: 'partial',
         completionSummary: 'Shipped behind a flag; docs pending.',
+        finalizingExecutionId: 'agex_root',
       }
     )
     expect(textOf(result)).toContain('[completed]')
@@ -520,13 +523,16 @@ describe('delivery handlers', () => {
     expect(complete?.def.description).toContain('lifecycle')
     expect(complete?.def.description).toContain('development_context')
     expect(complete?.def.description).toContain('trackingHealth')
+    expect(complete?.def.description).toContain('finalizingExecutionId')
     expect(complete?.def.description).not.toContain('tracking health findings')
     const parsed = runsCompleteSchema.parse({
       run: 'imprun_1',
       result: 'partial',
       completionSummary: 'Shipped behind a flag; docs pending.',
+      finalizingExecutionId: 'agex_root',
     })
     expect(parsed.result).toBe('partial')
+    expect(parsed.finalizingExecutionId).toBe('agex_root')
   })
 
   it('run_context returns the run markdown', async () => {

@@ -565,6 +565,30 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).not.toBeNull()
     })
 
+    it('pins the active Issue Plan revision to its Run', async () => {
+      const plan = data(
+        await plans.upsertIssuePlan(organizationId, issueId, {
+          title: 'Run approach',
+          bodyMarkdown: 'Implement the Issue safely.',
+          status: 'active',
+        })
+      )
+
+      const updated = data(
+        await runs.updateRun(organizationId, runId, {
+          planPageId: plan.id,
+          planRevisionId: plan.revisionId,
+          expectedCurrentRevisionId: null,
+          planAdoptionReason: 'Pin the current Issue Plan before work.',
+        })
+      )
+
+      expect(updated).toMatchObject({
+        planPageId: plan.id,
+        planRevisionId: plan.revisionId,
+      })
+    })
+
     it('retains failed attempt one, completed retry two and a distinct second-run attempt', async () => {
       const task = data(
         await tasks.createRunTask(organizationId, runId, {

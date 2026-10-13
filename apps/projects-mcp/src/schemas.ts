@@ -2064,7 +2064,7 @@ export const runsUpdateSchema = z
 export const runsCompleteSchema = z
   .object({
     run: deliveryRunRef(
-      'The Run ID. The run terminates on implementation lifecycle truth: only active executions and invalid transitions reject completion.'
+      'The Run ID. Other active Executions and invalid transitions reject completion; the named finalizing root Execution may remain active until the Run is terminal.'
     ),
     result: deliveryRunResults.describe(
       'Required for tracking-v2 Runs: what actually happened (completed, partial, failed, blocked, canceled), distinct from tracking completeness.'
@@ -2076,6 +2076,14 @@ export const runsCompleteSchema = z
       .max(5000)
       .describe(
         'Required for tracking-v2 Runs: short truthful summary of the implementation result.'
+      ),
+    finalizingExecutionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'The ID of this Run’s active root Execution when finalizing the Run while keeping its Live lease through completion. All other active Executions must already be finished; mark this root Execution completed immediately after the Run completes.'
       ),
   })
   .strict()

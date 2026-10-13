@@ -8,6 +8,7 @@ import type {
   UpdateProjectInput,
 } from '@876/projects/contracts'
 import { normalizePlanTitle } from '@876/projects/contracts'
+import { termLabel } from '@876/projects/vocabulary'
 import { z } from 'zod'
 
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -2263,6 +2264,7 @@ export async function handleRunsComplete(
     {
       result: parsed.data.result,
       completionSummary: parsed.data.completionSummary,
+      finalizingExecutionId: parsed.data.finalizingExecutionId,
     }
   )
   if (result.error !== null) return toolError(result.error)
@@ -2303,16 +2305,16 @@ export async function handleDevelopmentContextCompact(
     context.steps.find((item) => item.status === 'running') ??
     context.steps.find((item) => item.status === 'ready')
   const lines = [
-    `${context.issue.identifier}: ${context.issue.title}`,
-    `Run #${context.run.number} [${context.run.status}] ${context.run.title}`,
+    `${termLabel('issue')} ${context.issue.identifier}: ${context.issue.title}`,
+    `${termLabel('run')} #${context.run.number} [${context.run.status}] ${context.run.title}`,
     ...(context.workIntent
       ? [
           `Work intent: ${context.workIntent.shape} — ${context.workIntent.summary}`,
         ]
       : []),
-    ...(context.projectMilestone
+    ...(context.milestone
       ? [
-          `Milestone: ${context.projectMilestone.key} — ${context.projectMilestone.name}`,
+          `${termLabel('milestone')}: ${context.milestone.key} — ${context.milestone.name}`,
         ]
       : []),
     ...(context.trackingWarnings ?? []).map(
@@ -2320,11 +2322,11 @@ export async function handleDevelopmentContextCompact(
     ),
     ...(currentStep
       ? [
-          `Step: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,
+          `${termLabel('runStep')}: ${currentStep.key} [${currentStep.status}] ${currentStep.title}`,
         ]
       : []),
     `Tasks: ${context.taskCounts.completed}/${context.taskCounts.total} completed; ${context.taskCounts.pending} pending; ${context.taskCounts.inProgress} in progress; ${context.taskCounts.blocked} blocked.`,
-    `Executions: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
+    `${termLabel('execution', { plural: true })}: ${context.executions.length}; ${context.executions.filter((item) => item.status === 'running').length} running.`,
     `Lifecycle termination: ${context.lifecycle.canTerminate ? 'ready' : context.lifecycle.hardBlockers.map((blocker) => `${blocker.kind}:${blocker.ids.length}`).join(', ')}`,
     `Tracking health: ${context.trackingHealth.status}`,
     ...context.trackingHealth.requirements
