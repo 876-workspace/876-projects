@@ -11,6 +11,7 @@ import {
 } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ImportJobCommitPanel } from './_components/import-job-commit-panel'
@@ -65,14 +66,18 @@ export default async function ImportJobPage({ params }: Props) {
         description={`${job.data.source} · ${job.data.status} · ${job.data.rowCount} rows · ${job.data.successCount} ready · ${job.data.failureCount} with errors`}
       />
       <div className="flex max-w-4xl flex-col gap-8">
-        <section aria-label="Preview" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Preview</h2>
+        <ProjectsTableCard
+          title="Preview"
+          footer={`${preview.length} rows in this view`}
+        >
           <ProjectsImportPreviewTable rows={preview} />
-        </section>
-        <section aria-label="Unmapped fields" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Unmapped fields</h2>
+        </ProjectsTableCard>
+        <ProjectsTableCard
+          title="Unmapped fields"
+          footer={`${unmapped.length} fields in this view`}
+        >
           <ProjectsUnmappedFieldsTable fields={unmapped} />
-        </section>
+        </ProjectsTableCard>
         {rows.error ? (
           <ProjectsNotice
             title="Import rows could not be loaded"
