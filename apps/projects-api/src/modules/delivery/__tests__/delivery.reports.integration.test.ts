@@ -487,6 +487,76 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBeNull()
     })
 
+    it('finishes only a running root after its Run completes', async () => {
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { status: 'running', startedAt: stamp },
+      })
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'completed', completedAt: stamp },
+      })
+      expect(
+        await updateExecutionIfStatus(tenantId, executionId, 'running', {
+          status: 'completed',
+          rawModelIdentifier: 'changed',
+          updatedAt: stamp,
+        })
+      ).toBeNull()
+      const completed = await updateExecutionIfStatus(
+        tenantId,
+        executionId,
+        'running',
+        {
+          status: 'completed',
+          finishedAt: stamp,
+          updatedAt: stamp,
+        }
+      )
+      expect(completed).toMatchObject({
+        status: 'completed',
+        finishedAt: stamp,
+      })
+      expect(
+        await updateExecutionIfStatus(tenantId, executionId, 'completed', {
+          status: 'running',
+          updatedAt: stamp,
+        })
+      ).toBeNull()
+    })
+
+    it('does not finish a child Execution after its Run completes', async () => {
+      await prisma.execution.create({
+        data: {
+          id: 'delivery_db_test_parent',
+          tenantId,
+          runId,
+          role: 'orchestrator',
+          status: 'completed',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: {
+          status: 'running',
+          parentExecutionId: 'delivery_db_test_parent',
+        },
+      })
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: 'completed', completedAt: stamp },
+      })
+      expect(
+        await updateExecutionIfStatus(tenantId, executionId, 'running', {
+          status: 'completed',
+          finishedAt: stamp,
+          updatedAt: stamp,
+        })
+      ).toBeNull()
+    })
+
     it('serializes simultaneous sequence allocation without duplicate reports', async () => {
       const results = await Promise.all(
         Array.from({ length: 8 }, (_, n) => submit(`parallel:${n}`))
