@@ -89,7 +89,7 @@ export function LiveScopeCard({
   return (
     <article className="live-delivery border-line bg-surface min-w-0 rounded-[20px] border p-5">
       <header>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <div className="flex min-w-0 items-center gap-1 text-xs sm:flex-wrap sm:gap-x-2 sm:gap-y-1">
           <span className="text-fg-muted min-w-0 truncate" title={projectName}>
             {projectName}
           </span>
@@ -98,7 +98,9 @@ export function LiveScopeCard({
               <span aria-hidden className="text-fg-subtle">
                 ·
               </span>
-              <span className="text-fg font-mono">{work.issue.identifier}</span>
+              <span className="text-fg shrink-0 font-mono">
+                {work.issue.identifier}
+              </span>
             </>
           ) : null}
           {scope.cycle ? (
@@ -110,7 +112,7 @@ export function LiveScopeCard({
               {scope.cycle.name}
             </Link>
           ) : null}
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 sm:gap-1.5">
             <span
               aria-hidden
               className={cn(
@@ -132,8 +134,10 @@ export function LiveScopeCard({
                 suppressHydrationWarning
                 className="text-fg-muted tabular-nums"
                 dateTime={new Date(lastActivity * 1000).toISOString()}
+                title={`Last updated ${formatRelativeTime(lastActivity, now)}`}
               >
-                Last updated {formatCompactRelativeTime(lastActivity, now)}
+                <span className="sr-only sm:not-sr-only">Last updated </span>
+                {formatCompactRelativeTime(lastActivity, now)}
               </time>
             ) : null}
           </span>
@@ -143,7 +147,7 @@ export function LiveScopeCard({
             aria-expanded={expanded}
             aria-controls={expanded ? id : undefined}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
-            className="focus-visible:outline-info flex size-11 shrink-0 items-center justify-center rounded focus-visible:outline-2"
+            className="focus-visible:outline-info flex h-11 w-7 shrink-0 items-center justify-center rounded focus-visible:outline-2 sm:w-11"
           >
             <ChevronDown
               className={cn(

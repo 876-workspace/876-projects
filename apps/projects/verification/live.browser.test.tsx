@@ -46,6 +46,16 @@ for (const width of [320, 375, 390, 430])
         .element(page.getByRole('heading', { name: scope.scope.title }))
         .toBeVisible()
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+      const metadata = host.querySelector('header > div')!
+      const timestamp = metadata.querySelector('time')!
+      const toggle = metadata.querySelector('button')!
+      expect(timestamp.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        toggle.getBoundingClientRect().top
+      )
+      expect(timestamp.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        toggle.getBoundingClientRect().bottom
+      )
+      expect(metadata.getBoundingClientRect().height).toBe(44)
       const bar = host.querySelector('[role="progressbar"]')!
       expect(bar.children).toHaveLength(9)
       for (const block of bar.children) {
