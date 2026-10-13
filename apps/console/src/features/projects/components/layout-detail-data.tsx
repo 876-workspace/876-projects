@@ -16,7 +16,7 @@ const SYSTEM_FIELD_LABELS: Record<string, string> = {
   startDate: 'Start date',
   estimate: 'Estimate',
   labels: 'Labels',
-  phase: 'Phase',
+  milestone: 'Milestone',
   taskList: 'Task list',
 }
 

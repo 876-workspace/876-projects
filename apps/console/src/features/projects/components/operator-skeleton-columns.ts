@@ -15,7 +15,7 @@ export const CYCLES_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
 
 export const TASK_LISTS_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Task list' },
-  { label: 'Phase', width: '180px' },
+  { label: 'Milestone', width: '180px' },
   { label: 'Owner', width: '150px' },
   { label: 'Progress', width: '130px' },
   { label: 'Target', width: '130px' },
@@ -76,16 +76,15 @@ export const CALENDAR_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Project', width: '180px' },
 ]
 
-export const OPERATOR_TIME_ENTRY_SKELETON_COLUMNS: DataTableSkeletonColumn[] =
-  [
-    { label: 'Date', width: '120px' },
-    { label: 'Project' },
-    { label: 'Work item' },
-    { label: 'Note' },
-    { label: 'Duration', width: '90px' },
-    { label: 'Billable', width: '110px' },
-    { label: 'Status', cell: 'badge', width: '110px' },
-  ]
+export const OPERATOR_TIME_ENTRY_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Date', width: '120px' },
+  { label: 'Project' },
+  { label: 'Work item' },
+  { label: 'Note' },
+  { label: 'Duration', width: '90px' },
+  { label: 'Billable', width: '110px' },
+  { label: 'Status', cell: 'badge', width: '110px' },
+]
 
 export const TIMESHEETS_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Period' },

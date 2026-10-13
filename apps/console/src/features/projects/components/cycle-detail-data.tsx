@@ -14,7 +14,8 @@ import { formatOperatorDateOrDash } from './operator-format'
 
 function statusBadge(status: string) {
   if (status === 'active') return <Badge variant="success">Active</Badge>
-  if (status === 'completed') return <Badge variant="secondary">Completed</Badge>
+  if (status === 'completed')
+    return <Badge variant="secondary">Completed</Badge>
   return <Badge variant="info">Upcoming</Badge>
 }
 
@@ -69,9 +70,7 @@ export async function CycleDetailData({
   const progressPercent =
     cycle.progress.total === 0
       ? 0
-      : Math.round(
-          (cycle.progress.completed / cycle.progress.total) * 100
-        )
+      : Math.round((cycle.progress.completed / cycle.progress.total) * 100)
 
   return (
     <div className="space-y-6">
@@ -90,8 +89,10 @@ export async function CycleDetailData({
               Cycle {cycle.number}
             </p>
             <h2 className="mt-1 text-lg font-semibold">{cycle.name}</h2>
-            {cycle.goal ? (
-              <p className="text-muted-foreground mt-1 text-sm">{cycle.goal}</p>
+            {cycle.focus ? (
+              <p className="text-muted-foreground mt-1 text-sm">
+                {cycle.focus}
+              </p>
             ) : null}
           </div>
           {statusBadge(cycle.status)}
