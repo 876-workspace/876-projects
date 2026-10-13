@@ -89,6 +89,21 @@ describe('IssueHeader', () => {
     expect(markup).toContain('CONSOLE-1')
     expect(markup).toContain('/issues/CONSOLE-1')
   })
+
+  it('omits the work-item icon on the open issue page', () => {
+    const markup = renderToStaticMarkup(
+      <IssueHeader
+        issue={makeIssue({
+          typeKey: 'bug',
+          type: { name: 'Bug', hierarchyLevel: 1 },
+        })}
+      />
+    )
+
+    expect(markup).toContain('Verify the release')
+    expect(markup).not.toContain('role="img"')
+    expect(markup).not.toContain('🐛')
+  })
 })
 
 describe('IssueOverview', () => {
