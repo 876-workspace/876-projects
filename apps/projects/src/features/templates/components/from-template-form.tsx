@@ -9,8 +9,10 @@ import { templatesClient } from '@/lib/client/templates'
 import { parseDateInput } from '@/lib/date-input'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsInstantiateOptions } from './instantiate-options'
@@ -166,78 +168,81 @@ export function FromTemplateForm({
         />
       ) : null}
 
-      <ProjectsFormRow label="Template" htmlFor="from-template-id" required>
-        <ProjectsNativeSelect
-          id="from-template-id"
-          value={templateId}
-          onChange={onTemplateChange}
-          className="w-full"
-        >
-          <option value="">Choose a template</option>
-          {templates.map((template) => (
-            <option key={template.id} value={template.id}>
-              {`${template.name} (${template.key})`}
-            </option>
-          ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+      <ProjectsCard className="flex flex-col gap-5">
+        <ProjectsSectionHeading title="New project from template" />
+        <ProjectsFormRow label="Template" htmlFor="from-template-id" required>
+          <ProjectsNativeSelect
+            id="from-template-id"
+            value={templateId}
+            onChange={onTemplateChange}
+            className="w-full"
+          >
+            <option value="">Choose a template</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {`${template.name} (${template.key})`}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
 
-      <ProjectsFormRow label="Name" htmlFor="from-template-name" required>
-        <ProjectsInput
-          id="from-template-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Console Revamp"
-          autoFocus
-        />
-      </ProjectsFormRow>
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow
-          label="Key"
-          htmlFor="from-template-key"
-          hint="Empty derives one from the name."
-        >
+        <ProjectsFormRow label="Name" htmlFor="from-template-name" required>
           <ProjectsInput
-            id="from-template-key"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
+            id="from-template-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Console Revamp"
+            autoFocus
           />
         </ProjectsFormRow>
-        <ProjectsFormRow
-          label="Start date"
-          htmlFor="from-template-start"
-          required
-        >
-          <ProjectsInput
-            id="from-template-start"
-            type="date"
-            value={start}
-            onChange={onStartChange}
-          />
-        </ProjectsFormRow>
-      </div>
 
-      <div onChange={onFlagsChange}>
-        <ProjectsInstantiateOptions defaultValues={initial.include} />
-      </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow
+            label="Key"
+            htmlFor="from-template-key"
+            hint="Empty derives one from the name."
+          >
+            <ProjectsInput
+              id="from-template-key"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+            />
+          </ProjectsFormRow>
+          <ProjectsFormRow
+            label="Start date"
+            htmlFor="from-template-start"
+            required
+          >
+            <ProjectsInput
+              id="from-template-start"
+              type="date"
+              value={start}
+              onChange={onStartChange}
+            />
+          </ProjectsFormRow>
+        </div>
 
-      <div className="flex justify-end gap-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-          disabled={pending}
-        >
-          Cancel
-        </ProjectsButton>
-        <ProjectsButton
-          type="submit"
-          disabled={templateId === '' || !name.trim() || pending}
-        >
-          {pending ? 'Creating…' : 'Create'}
-        </ProjectsButton>
-      </div>
+        <div onChange={onFlagsChange}>
+          <ProjectsInstantiateOptions defaultValues={initial.include} />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <ProjectsButton
+            type="button"
+            variant="secondary"
+            onClick={() => router.back()}
+            disabled={pending}
+          >
+            Cancel
+          </ProjectsButton>
+          <ProjectsButton
+            type="submit"
+            disabled={templateId === '' || !name.trim() || pending}
+          >
+            {pending ? 'Creating…' : 'Create'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

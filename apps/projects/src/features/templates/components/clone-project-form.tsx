@@ -8,7 +8,9 @@ import { templatesClient } from '@/lib/client/templates'
 import { parseDateInput } from '@/lib/date-input'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 const START_ERROR: ClientAppError = {
@@ -74,62 +76,65 @@ export function CloneProjectForm({
         />
       ) : null}
 
-      <div className="flex flex-col gap-1 text-[12.5px]">
-        <p className="text-fg font-medium">Clone contents</p>
-        <p className="text-fg-muted">
-          Milestones, task lists, work items, dependencies, and budget defaults
-          are copied. Members, time entries, and comments are not copied. Leave
-          the start date empty to keep the original schedule.
-        </p>
-      </div>
+      <ProjectsCard className="flex flex-col gap-5">
+        <ProjectsSectionHeading title="Clone project" />
+        <div className="flex flex-col gap-1 text-[12.5px]">
+          <p className="text-fg font-medium">Clone contents</p>
+          <p className="text-fg-muted">
+            Milestones, task lists, work items, dependencies, and budget
+            defaults are copied. Members, time entries, and comments are not
+            copied. Leave the start date empty to keep the original schedule.
+          </p>
+        </div>
 
-      <ProjectsFormRow label="Name" htmlFor="project-clone-name" required>
-        <ProjectsInput
-          id="project-clone-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          autoFocus
-        />
-      </ProjectsFormRow>
+        <ProjectsFormRow label="Name" htmlFor="project-clone-name" required>
+          <ProjectsInput
+            id="project-clone-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoFocus
+          />
+        </ProjectsFormRow>
 
-      <ProjectsFormRow label="Key" htmlFor="project-clone-key" required>
-        <ProjectsInput
-          id="project-clone-key"
-          value={key}
-          onChange={(event) => setKey(event.target.value)}
-        />
-      </ProjectsFormRow>
+        <ProjectsFormRow label="Key" htmlFor="project-clone-key" required>
+          <ProjectsInput
+            id="project-clone-key"
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+          />
+        </ProjectsFormRow>
 
-      <ProjectsFormRow
-        label="Start date"
-        htmlFor="project-clone-start"
-        hint="Empty keeps the original dates."
-      >
-        <ProjectsInput
-          id="project-clone-start"
-          type="date"
-          value={start}
-          onChange={(event) => setStart(event.target.value)}
-          className="w-full sm:w-56"
-        />
-      </ProjectsFormRow>
-
-      <div className="flex justify-end gap-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-          disabled={pending}
+        <ProjectsFormRow
+          label="Start date"
+          htmlFor="project-clone-start"
+          hint="Empty keeps the original dates."
         >
-          Cancel
-        </ProjectsButton>
-        <ProjectsButton
-          type="submit"
-          disabled={!name.trim() || !key.trim() || pending}
-        >
-          {pending ? 'Cloning…' : 'Clone'}
-        </ProjectsButton>
-      </div>
+          <ProjectsInput
+            id="project-clone-start"
+            type="date"
+            value={start}
+            onChange={(event) => setStart(event.target.value)}
+            className="w-full sm:w-56"
+          />
+        </ProjectsFormRow>
+
+        <div className="flex justify-end gap-2">
+          <ProjectsButton
+            type="button"
+            variant="secondary"
+            onClick={() => router.back()}
+            disabled={pending}
+          >
+            Cancel
+          </ProjectsButton>
+          <ProjectsButton
+            type="submit"
+            disabled={!name.trim() || !key.trim() || pending}
+          >
+            {pending ? 'Cloning…' : 'Clone'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

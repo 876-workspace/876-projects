@@ -7,7 +7,9 @@ import { useState, type FormEvent } from 'react'
 import { templatesClient } from '@/lib/client/templates'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -73,63 +75,66 @@ export function SaveAsTemplateForm({
         />
       ) : null}
 
-      <div className="flex flex-col gap-1 text-[12.5px]">
-        <p className="text-fg font-medium">Template contents</p>
-        <p className="text-fg-muted">
-          Milestones, task lists, work items, dependencies, and budget defaults
-          are captured with dates as offsets in days. Members, time entries, and
-          comments are never captured.
-        </p>
-      </div>
+      <ProjectsCard className="flex flex-col gap-5">
+        <ProjectsSectionHeading title="Save as template" />
+        <div className="flex flex-col gap-1 text-[12.5px]">
+          <p className="text-fg font-medium">Template contents</p>
+          <p className="text-fg-muted">
+            Milestones, task lists, work items, dependencies, and budget
+            defaults are captured with dates as offsets in days. Members, time
+            entries, and comments are never captured.
+          </p>
+        </div>
 
-      <ProjectsFormRow
-        label="Key"
-        htmlFor="template-key"
-        required
-        hint="Lowercase letters, numbers, and dashes — unique across templates."
-      >
-        <ProjectsInput
-          id="template-key"
-          value={key}
-          onChange={(event) => setKey(event.target.value)}
-          placeholder={keyFromName(name)}
-          autoFocus
-        />
-      </ProjectsFormRow>
-
-      <ProjectsFormRow label="Name" htmlFor="template-name" required>
-        <ProjectsInput
-          id="template-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </ProjectsFormRow>
-
-      <ProjectsFormRow label="Description" htmlFor="template-description">
-        <ProjectsTextarea
-          id="template-description"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          rows={4}
-        />
-      </ProjectsFormRow>
-
-      <div className="flex justify-end gap-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-          disabled={pending}
+        <ProjectsFormRow
+          label="Key"
+          htmlFor="template-key"
+          required
+          hint="Lowercase letters, numbers, and dashes — unique across templates."
         >
-          Cancel
-        </ProjectsButton>
-        <ProjectsButton
-          type="submit"
-          disabled={!resolvedKey || !name.trim() || pending}
-        >
-          {pending ? 'Saving…' : 'Save'}
-        </ProjectsButton>
-      </div>
+          <ProjectsInput
+            id="template-key"
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+            placeholder={keyFromName(name)}
+            autoFocus
+          />
+        </ProjectsFormRow>
+
+        <ProjectsFormRow label="Name" htmlFor="template-name" required>
+          <ProjectsInput
+            id="template-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </ProjectsFormRow>
+
+        <ProjectsFormRow label="Description" htmlFor="template-description">
+          <ProjectsTextarea
+            id="template-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={4}
+          />
+        </ProjectsFormRow>
+
+        <div className="flex justify-end gap-2">
+          <ProjectsButton
+            type="button"
+            variant="secondary"
+            onClick={() => router.back()}
+            disabled={pending}
+          >
+            Cancel
+          </ProjectsButton>
+          <ProjectsButton
+            type="submit"
+            disabled={!resolvedKey || !name.trim() || pending}
+          >
+            {pending ? 'Saving…' : 'Save'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }
