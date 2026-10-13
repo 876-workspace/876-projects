@@ -4,7 +4,7 @@ import {
   effectiveRuntimeSelection,
   type RuntimeSelectionInput,
 } from '@876/projects/ai-execution-runtime'
-import { resolveAiIdentity } from '@876/ai-branding'
+import { cleanRawModelIdentifier, resolveAiIdentity } from '@876/ai-branding'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
 import type {
   AiHarness,
@@ -186,10 +186,21 @@ export function resolveExecutionDisplayAttribution(
       candidate.aliases.some((alias) => alias === raw || alias === key)
     )
   const harnessKey = config?.harness.harnessKey ?? execution.harnessKey
+  const preciseRaw = raw?.trim()
+  const rawMatchesCatalogue =
+    !preciseRaw ||
+    preciseRaw.toLowerCase() === model?.key.toLowerCase() ||
+    model?.aliases.some(
+      (alias) => alias.toLowerCase() === preciseRaw.toLowerCase()
+    )
+  const displayModel = rawMatchesCatalogue ? model : undefined
   const harness = harnesses.find((candidate) => candidate.key === harnessKey)
   const identity = resolveAiIdentity({
     harness: harnessKey,
-    model: model?.name ?? raw ?? key,
+    model:
+      displayModel?.name ??
+      (raw ? cleanRawModelIdentifier(raw) : undefined) ??
+      key,
   })
   if (identity.unresolved)
     log.debug({ harnessKey, modelKey: key }, 'ai_identity_unresolved')
@@ -198,13 +209,13 @@ export function resolveExecutionDisplayAttribution(
       raw || key
         ? identity.model.iconKey
           ? identity.model.name
-          : (model?.name?.replaceAll('-', ' ') ?? identity.model.name)
+          : (displayModel?.name?.replaceAll('-', ' ') ?? identity.model.name)
         : null,
     harnessName: harnessKey ? (harness?.name ?? identity.harness.name) : null,
-    modelIconKey: model?.iconKey ?? identity.model.iconKey,
+    modelIconKey: displayModel?.iconKey ?? identity.model.iconKey,
     harnessIconKey: harness?.iconKey ?? identity.harness.iconKey,
-    attributionResolution: model
-      ? config?.model.modelKey === model.key
+    attributionResolution: displayModel
+      ? config?.model.modelKey === displayModel.key
         ? 'snapshot'
         : 'catalogue'
       : raw || key

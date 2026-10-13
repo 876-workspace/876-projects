@@ -1,39 +1,50 @@
 import { fallbackInitials, resolveBrandIcon } from '../resolver'
 import { resolveAiIdentity } from '../identity'
 
+const sizeClasses = {
+  14: 'size-3.5',
+  16: 'size-4',
+  20: 'size-5',
+  24: 'size-6',
+} as const
+
 export function AiBrandIcon({
   iconKey,
   name,
   className,
+  size = 16,
 }: {
   iconKey: string | undefined | null
   name: string
   className?: string
+  size?: keyof typeof sizeClasses
 }) {
   const asset = iconKey ? resolveBrandIcon(iconKey) : null
+  const dimension = sizeClasses[size]
   if (asset) {
     const classes = [
-      'size-4 shrink-0 object-contain',
+      `${dimension} shrink-0 object-contain`,
       asset.monochrome ? 'dark:invert' : '',
       className ?? '',
     ]
       .filter((part) => part.length > 0)
       .join(' ')
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- 16px static bundled SVGs; this package stays framework-agnostic by design
+      // eslint-disable-next-line @next/next/no-img-element -- static bundled SVGs; this package stays framework-agnostic by design
       <img
         src={asset.url}
         alt=""
         aria-hidden
-        width={16}
-        height={16}
+        width={size}
+        height={size}
         className={classes}
       />
     )
   }
 
   const classes = [
-    'bg-surface-2 text-fg-muted inline-flex size-4 shrink-0 items-center justify-center rounded text-[0.5rem] font-semibold',
+    `bg-surface-2 text-fg-muted inline-flex ${dimension} shrink-0 items-center justify-center rounded font-semibold`,
+    size >= 20 ? 'text-[0.625rem]' : 'text-[0.5rem]',
     className ?? '',
   ]
     .filter((part) => part.length > 0)

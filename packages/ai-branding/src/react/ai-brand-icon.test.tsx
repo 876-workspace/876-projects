@@ -32,4 +32,23 @@ describe('AiBrandIcon', () => {
     render(<AiBrandIcon iconKey={null} name="Future X" />)
     expect(screen.getByText('FX')).toBeInTheDocument()
   })
+
+  it('sizes the mark without conflicting size classes', () => {
+    const { container, rerender } = render(
+      <AiBrandIcon iconKey="providers/anthropic" name="Anthropic" size={20} />
+    )
+    const img = container.querySelector('img')
+    expect(img?.getAttribute('width')).toBe('20')
+    const sizes = img?.className
+      .split(/\s+/)
+      .filter((part) => part.startsWith('size-'))
+    expect(sizes).toEqual(['size-5'])
+    rerender(<AiBrandIcon iconKey="providers/anthropic" name="Anthropic" />)
+    expect(
+      container
+        .querySelector('img')
+        ?.className.split(/\s+/)
+        .filter((part) => part.startsWith('size-'))
+    ).toEqual(['size-4'])
+  })
 })

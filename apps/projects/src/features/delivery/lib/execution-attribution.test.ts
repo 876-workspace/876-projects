@@ -71,6 +71,19 @@ describe('resolveExecutionAttribution', () => {
     })
   })
 
+  it('strips routing qualifiers from raw runtime identifiers', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: null,
+        rawModelIdentifier: 'Muse Spark (muse-spark) via Muse Code',
+        modelProviderKey: null,
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark')
+  })
+
   it('keeps unknown identities renderable without catalogue data', () => {
     expect(
       resolveExecutionAttribution({
