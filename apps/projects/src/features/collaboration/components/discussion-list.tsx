@@ -12,18 +12,11 @@ export function DiscussionList({
   hrefBase: string
 }) {
   if (discussions.length === 0) {
-    return (
-      <p className="text-fg-muted border-line text-small border-t py-6">
-        No discussions yet
-      </p>
-    )
+    return <p className="text-fg-muted text-small py-6">No discussions yet</p>
   }
 
   return (
-    <ul
-      data-slot="discussion-list"
-      className="divide-line border-line divide-y border-y"
-    >
+    <ul data-slot="discussion-list" className="divide-line divide-y">
       {discussions.map((discussion) => (
         <li key={discussion.id} className="py-3.5">
           <div className="flex flex-wrap items-center gap-2">

@@ -14,6 +14,8 @@ import {
 } from './time-summary-rows'
 import { TimesheetCard } from './timesheet-card'
 import { TimesheetCreateButton } from './timesheet-create-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 
 type Props = {
   orgId: string
@@ -110,32 +112,34 @@ export async function MyTimeData({
           </p>
         </div>
       ) : null}
-      <dl className="border-line grid grid-cols-2 border-y sm:grid-cols-3">
-        <div className="py-3 pr-4">
-          <dt className="text-fg-muted text-small">Hours this period</dt>
-          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-            {hasDurationData
-              ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
-              : '—'}
-          </dd>
-        </div>
-        <div className="border-line border-l py-3 pl-4 sm:px-5">
-          <dt className="text-fg-muted text-small">Entries</dt>
-          <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-            {periodEntries.length}
-          </dd>
-        </div>
-        <div className="border-line col-span-2 border-t py-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5">
-          <dt className="text-fg-muted text-small">Timesheet</dt>
-          <dd className="text-fg text-body mt-1 font-medium capitalize">
-            {periodSheet?.status ?? 'No timesheet'}
-          </dd>
-        </div>
-      </dl>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-fg text-[13.5px] font-medium">
-          Entries in this period
-        </h2>
+      <ProjectsCard>
+        <dl className="grid grid-cols-2 sm:grid-cols-3">
+          <div className="pr-4">
+            <dt className="text-fg-muted text-small">Hours this period</dt>
+            <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+              {hasDurationData
+                ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+                : '—'}
+            </dd>
+          </div>
+          <div className="border-line border-l pl-4 sm:px-5">
+            <dt className="text-fg-muted text-small">Entries</dt>
+            <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+              {periodEntries.length}
+            </dd>
+          </div>
+          <div className="border-line col-span-2 border-t pt-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5 sm:pt-0">
+            <dt className="text-fg-muted text-small">Timesheet</dt>
+            <dd className="text-fg text-body mt-1 font-medium capitalize">
+              {periodSheet?.status ?? 'No timesheet'}
+            </dd>
+          </div>
+        </dl>
+      </ProjectsCard>
+      <ProjectsTableCard
+        title="Entries in this period"
+        footer={`${periodEntries.length} entries in this view`}
+      >
         <TimeEntriesPanel
           rows={toTimeEntryRows(
             periodEntries,
@@ -150,7 +154,7 @@ export async function MyTimeData({
           editingEntry={editingEntry}
           emptyTitle="No time logged in this period."
         />
-      </section>
+      </ProjectsTableCard>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-fg text-[13.5px] font-medium">Timesheets</h2>

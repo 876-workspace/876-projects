@@ -3,6 +3,8 @@ import { Markdown } from '@876/ui/markdown'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapDiscussion, mapDiscussionPost } from '../mappers'
@@ -54,16 +56,16 @@ export async function ProjectDiscussionsData({
     <div className="flex min-w-0 flex-col gap-7">
       <NewDiscussionForm projectId={projectId} members={members} />
       <section aria-labelledby="recent-discussions-title" className="min-w-0">
-        <h2
-          id="recent-discussions-title"
-          className="text-fg text-body mb-3 font-medium"
-        >
-          Recent discussions
-        </h2>
-        <DiscussionList
-          discussions={sorted.map(mapDiscussion)}
-          hrefBase={`/projects/${encodeURIComponent(projectId)}/discussions`}
-        />
+        <ProjectsCard>
+          <ProjectsSectionHeading
+            id="recent-discussions-title"
+            title="Recent discussions"
+          />
+          <DiscussionList
+            discussions={sorted.map(mapDiscussion)}
+            hrefBase={`/projects/${encodeURIComponent(projectId)}/discussions`}
+          />
+        </ProjectsCard>
       </section>
     </div>
   )
