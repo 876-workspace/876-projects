@@ -3,9 +3,11 @@
 import type { CustomModule } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -74,48 +76,54 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
           Module updated.
         </p>
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Singular name" htmlFor="module-access-singular">
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Module" />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ProjectsFormRow
+            label="Singular name"
+            htmlFor="module-access-singular"
+          >
+            <ProjectsInput
+              id="module-access-singular"
+              value={singularName}
+              onChange={(event) => setSingularName(event.target.value)}
+            />
+          </ProjectsFormRow>
+          <ProjectsFormRow label="Plural name" htmlFor="module-access-plural">
+            <ProjectsInput
+              id="module-access-plural"
+              value={pluralName}
+              onChange={(event) => setPluralName(event.target.value)}
+            />
+          </ProjectsFormRow>
+        </div>
+        <ProjectsFormRow label="Icon key" htmlFor="module-access-icon">
           <ProjectsInput
-            id="module-access-singular"
-            value={singularName}
-            onChange={(event) => setSingularName(event.target.value)}
+            id="module-access-icon"
+            value={icon}
+            onChange={(event) => setIcon(event.target.value)}
+            placeholder="forms"
           />
         </ProjectsFormRow>
-        <ProjectsFormRow label="Plural name" htmlFor="module-access-plural">
-          <ProjectsInput
-            id="module-access-plural"
-            value={pluralName}
-            onChange={(event) => setPluralName(event.target.value)}
+        <ProjectsFormRow
+          label="Restricted role keys"
+          htmlFor="module-access-roles"
+          hint="One per line. Empty means every viewer may use the module."
+        >
+          <ProjectsTextarea
+            id="module-access-roles"
+            value={roleKeys}
+            onChange={(event) => setRoleKeys(event.target.value)}
+            rows={4}
+            placeholder={'admin\nmanager'}
           />
         </ProjectsFormRow>
-      </div>
-      <ProjectsFormRow label="Icon key" htmlFor="module-access-icon">
-        <ProjectsInput
-          id="module-access-icon"
-          value={icon}
-          onChange={(event) => setIcon(event.target.value)}
-          placeholder="forms"
-        />
-      </ProjectsFormRow>
-      <ProjectsFormRow
-        label="Restricted role keys"
-        htmlFor="module-access-roles"
-        hint="One per line. Empty means every viewer may use the module."
-      >
-        <ProjectsTextarea
-          id="module-access-roles"
-          value={roleKeys}
-          onChange={(event) => setRoleKeys(event.target.value)}
-          rows={4}
-          placeholder={'admin\nmanager'}
-        />
-      </ProjectsFormRow>
-      <div>
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save module'}
-        </ProjectsButton>
-      </div>
+        <div>
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Saving…' : 'Save module'}
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

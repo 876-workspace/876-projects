@@ -5,7 +5,9 @@ import { ProjectsLayoutEditor } from '@/features/projects/components/layout-edit
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -113,13 +115,16 @@ export function CustomModuleLayoutSection({
         </p>
       ) : null}
       <div className="max-w-2xl">
-        <ProjectsFormRow label="Name" htmlFor="module-layout-name" required>
-          <ProjectsInput
-            id="module-layout-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </ProjectsFormRow>
+        <ProjectsCard>
+          <ProjectsSectionHeading title="Layout" />
+          <ProjectsFormRow label="Name" htmlFor="module-layout-name" required>
+            <ProjectsInput
+              id="module-layout-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </ProjectsFormRow>
+        </ProjectsCard>
       </div>
       <ProjectsLayoutEditor
         initial={initial}
