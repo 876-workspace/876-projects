@@ -5,6 +5,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 
 export function TemplateVersionTable({
   versions,
@@ -12,13 +13,10 @@ export function TemplateVersionTable({
   versions: readonly ProjectTemplateVersion[]
 }) {
   return (
-    <section aria-labelledby="template-versions">
-      <h3
-        id="template-versions"
-        className="text-fg mb-2 text-[13px] font-medium"
-      >
-        Versions
-      </h3>
+    <ProjectsTableCard
+      title="Versions"
+      footer={`${versions.length} versions in this view`}
+    >
       <ProjectsTable
         caption="Template versions"
         columns={[
@@ -41,6 +39,6 @@ export function TemplateVersionTable({
           ))
         )}
       </ProjectsTable>
-    </section>
+    </ProjectsTableCard>
   )
 }

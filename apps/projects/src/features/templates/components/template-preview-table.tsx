@@ -5,6 +5,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 type MissingGroup = { label: string; keys: string[] }
@@ -55,13 +56,10 @@ export function ProjectsTemplatePreviewTable({
         {`Starts ${formatDay(preview.startDate)}`}
       </p>
 
-      <section aria-labelledby="template-preview-milestones">
-        <h3
-          id="template-preview-milestones"
-          className="text-fg mb-2 text-[13px] font-medium"
-        >
-          Milestones
-        </h3>
+      <ProjectsTableCard
+        title="Milestones"
+        footer={`${preview.milestones.length} milestones in this view`}
+      >
         <ProjectsTable
           caption="Preview milestones"
           columns={[
@@ -84,15 +82,12 @@ export function ProjectsTemplatePreviewTable({
             ))
           )}
         </ProjectsTable>
-      </section>
+      </ProjectsTableCard>
 
-      <section aria-labelledby="template-preview-work-items">
-        <h3
-          id="template-preview-work-items"
-          className="text-fg mb-2 text-[13px] font-medium"
-        >
-          Work items
-        </h3>
+      <ProjectsTableCard
+        title="Work items"
+        footer={`${preview.workItems.length} work items in this view`}
+      >
         <ProjectsTable
           caption="Preview work items"
           columns={[
@@ -115,7 +110,7 @@ export function ProjectsTemplatePreviewTable({
             ))
           )}
         </ProjectsTable>
-      </section>
+      </ProjectsTableCard>
     </div>
   )
 }
