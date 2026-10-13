@@ -382,9 +382,9 @@ async function lockPage(
 ): Promise<LockedPage | null> {
   const rows = await tx.$queryRaw<LockedPage[]>`
     SELECT id, kind, current_revision_id AS "currentRevisionId",
-      issue_plan_status AS "planStatus",
-      issue_plan_summary AS "planSummary",
-      issue_plan_source_ref AS "planSourceRef"
+      plan_status AS "planStatus",
+      plan_summary AS "planSummary",
+      plan_source_ref AS "planSourceRef"
     FROM projects_wiki_pages
     WHERE id = ${pageId} AND tenant_id = ${tenantId} AND deleted_at IS NULL
     FOR UPDATE

@@ -55,6 +55,7 @@ export const ENTITY_PREFIXES = {
   wikiPage: 'wpg_',
   wikiPageAssociation: 'wpga_',
   wikiRevision: 'wrv_',
+  planSupersession: 'psup_',
   clientGrant: 'cgt_',
   attachmentLink: 'att_',
   customModule: 'cmod_',

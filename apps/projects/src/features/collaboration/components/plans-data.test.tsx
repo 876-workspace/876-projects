@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Plan } from '@876/projects/contracts'
 
@@ -31,6 +31,7 @@ vi.mock('@/lib/clients/projects', () => ({
 vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: mocks.labels,
 }))
+vi.mock('./plan-lineage-data', () => ({ PlanLineageData: () => null }))
 
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
@@ -338,8 +339,9 @@ describe('PlanData reader', () => {
       })
     )
     expect(screen.getByText('exploration')).toBeInTheDocument()
-    expect(screen.getByText('Written by')).toBeInTheDocument()
-    expect(screen.getByText('Test Model')).toBeInTheDocument()
+    expect(screen.queryByText('Written by')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /via/ }))
+    expect(await screen.findByText('Test Model')).toBeInTheDocument()
     expect(screen.getByText('Ada')).toBeInTheDocument()
     expect(screen.getByText(/Updated/)).toBeInTheDocument()
     expect(mocks.executionRetrieve).toHaveBeenCalledWith('org_1', 'agex_1')

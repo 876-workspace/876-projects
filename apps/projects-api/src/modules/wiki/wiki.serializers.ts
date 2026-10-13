@@ -38,6 +38,8 @@ export type WikiRevisionRow = {
 }
 
 export type SerializedWikiPage = {
+  planStanding?: 'current' | 'previous' | null
+  linkRole?: string | null
   object: 'projects.wiki-page'
   id: string
   tenantId: string

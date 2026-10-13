@@ -1,5 +1,5 @@
 import type { DocumentLink } from '@876/projects/contracts'
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
@@ -52,7 +52,8 @@ export async function validateAssociationTargets(
   tx: Prisma.TransactionClient,
   tenantId: string,
   projectId: string,
-  links: DocumentLink[]
+  links: DocumentLink[],
+  pageId?: string
 ) {
   for (const link of links) {
     const where = { id: link.targetId, tenantId, projectId }
@@ -104,6 +105,33 @@ export async function validateAssociationTargets(
     }
     if (!target)
       return 'Every association target must exist in this tenant and Project.'
+    if (link.relation === 'primary_plan') {
+      if (
+        pageId &&
+        (await tx.wikiPlanSupersession.findFirst({
+          where: {
+            tenantId,
+            projectId,
+            targetType: link.targetType,
+            targetId: link.targetId,
+            predecessorIds: { has: pageId },
+          },
+        }))
+      )
+        return 'A previous plan cannot be reattached as current. Create a successor plan instead.'
+      const primary = await tx.wikiPageAssociation.findFirst({
+        where: {
+          tenantId,
+          projectId,
+          targetType: link.targetType,
+          targetId: link.targetId,
+          relation: 'primary_plan',
+          ...(pageId ? { pageId: { not: pageId } } : {}),
+        },
+      })
+      if (primary)
+        return 'This target already has a primary plan. Supersede it or attach this document as supporting.'
+    }
   }
   return null
 }
@@ -144,6 +172,10 @@ export async function replaceAssociations(
   authorExecutionId?: string
 ) {
   return prisma.$transaction(async (tx) => {
+    if (links.some((link) => link.relation === 'primary_plan'))
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM projects_projects WHERE id = ${page.projectId} AND tenant_id = ${page.tenantId} FOR UPDATE`
+      )
     const current = await tx.wikiPage.findFirst({
       where: {
         id: page.id,
@@ -157,7 +189,8 @@ export async function replaceAssociations(
       tx,
       page.tenantId,
       page.projectId,
-      links
+      links,
+      page.id
     )
     if (invalid) return invalid
     if (

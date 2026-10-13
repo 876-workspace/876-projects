@@ -690,3 +690,4 @@ export type {
 export * from './plans'
 export * from './plan-artifacts'
 export * from './work-intake'
+export * from './types/plan-lineage'

@@ -11,6 +11,7 @@ import { requireInternalKey } from '../../http/internal-auth.js'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { projectParamsSchema, pageParamsSchema } from './wiki.schemas.js'
 import * as service from './wiki.plans.service.js'
+import * as lineage from './wiki.lineage.service.js'
 
 const linksBodySchema = z.strictObject({
   associations: planLinksSchema,
@@ -20,6 +21,27 @@ const linksBodySchema = z.strictObject({
 
 export function createPlansRouter() {
   const router = Router({ mergeParams: true })
+  router.post('/:pageRef/supersede', requireInternalKey, async (req, res) => {
+    const p = pageParamsSchema.parse(req.params)
+    return sendProjectsResult(
+      res,
+      await lineage.supersede(
+        p.organizationId,
+        p.projectId,
+        p.pageRef,
+        req.body
+      ),
+      201
+    )
+  })
+  router.get('/:pageRef/lineage', requireInternalKey, async (req, res) => {
+    const p = pageParamsSchema.parse(req.params)
+    return sendProjectsList(
+      res,
+      await lineage.lineage(p.organizationId, p.projectId, p.pageRef),
+      `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plans/${p.pageRef}/lineage`
+    )
+  })
   router.post('/:pageRef/work', requireInternalKey, async (req, res) => {
     const p = pageParamsSchema.parse(req.params)
     const body = z

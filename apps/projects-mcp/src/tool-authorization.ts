@@ -6,6 +6,7 @@ import type { Config } from './config'
 import { toolError, withToolErrorBoundary, type ToolResult } from './format'
 import { DelegationError, resolveDelegationPrincipal } from './principal'
 import { MCP_TOOL_POLICY } from './tool-policy'
+import { documentWritingWarnings } from '@876/projects/document-quality'
 
 /** Enforce authority on every invocation, including tools on the full surface. */
 export function withToolAuthorization(
@@ -62,7 +63,34 @@ export function withToolAuthorization(
               )
               if (denied) return denied
             }
-            return handler(...args)
+            const result = await handler(...args)
+            if (result.isError || policy?.access !== 'write') return result
+            const input = args[0]
+            if (!input || typeof input !== 'object') return result
+            const root = input as Record<string, unknown>
+            const record =
+              root.input && typeof root.input === 'object'
+                ? (root.input as Record<string, unknown>)
+                : root
+            const warnings = documentWritingWarnings({
+              title:
+                typeof record.title === 'string' ? record.title : undefined,
+              body: [record.body, record.bodyMarkdown, record.description]
+                .filter((value): value is string => typeof value === 'string')
+                .join('\n'),
+              comment: name.includes('comment'),
+            })
+            if (!warnings.length) return result
+            return {
+              ...result,
+              content: [
+                ...result.content,
+                {
+                  type: 'text',
+                  text: `Writing guidance:\n${warnings.map((warning) => `- ${warning}`).join('\n')}`,
+                },
+              ],
+            }
           })
         )
     },

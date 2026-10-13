@@ -1,5 +1,6 @@
 import { plansQuerySchema, type PlansQuery } from '@876/projects/contracts'
 import type { z } from 'zod'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
   planCreateSchema,
   planUpdateSchema,
@@ -192,6 +193,10 @@ export async function createPlan(
   captureId?: string
 ) {
   return prisma.$transaction(async (tx) => {
+    if (input.associations.some((link) => link.relation === 'primary_plan'))
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM projects_projects WHERE id = ${projectId} AND tenant_id = ${tenantId} FOR UPDATE`
+      )
     if (captureId) {
       const capture = await tx.capture.findFirst({
         where: {

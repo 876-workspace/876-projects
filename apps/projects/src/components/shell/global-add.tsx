@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 
 import { ExclamationCircleIcon, Folder, PlusIcon } from '@876/ui/icons'
 import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
@@ -82,12 +83,25 @@ export function GlobalAdd() {
 }
 
 export function FloatingGlobalAdd() {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    let previous = window.scrollY
+    function onScroll() {
+      const current = window.scrollY
+      if (Math.abs(current - previous) < 8) return
+      setHidden(current > 32 && current > previous)
+      previous = current
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   return (
     <CreateMenuTrigger
       touch
       className={cn(
         'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         'fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40',
+        hidden && 'pointer-events-none invisible',
         'flex size-14 items-center justify-center rounded-full',
         'shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] transition-transform duration-100 active:scale-95 sm:hidden'
       )}

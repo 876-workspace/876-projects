@@ -2671,6 +2671,8 @@ export const wikiPageSchema = z.object({
   issueId: z.string().nullable(),
   runId: z.string().nullable(),
   kind: wikiPageKindSchema.nullable(),
+  planStanding: z.enum(['current', 'previous']).nullable().optional(),
+  linkRole: z.string().nullable().optional(),
   planStatus: z
     .enum(['draft', 'active', 'superseded', 'completed'])
     .nullable()
