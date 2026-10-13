@@ -7,6 +7,8 @@ export default defineConfig({
     'src/presence-cli.ts',
     'src/doctor-cli.ts',
     'src/defer-cli.ts',
+    'src/identity-backfill-cli.ts',
+    'src/opencode-task-plugin.ts',
   ],
   outDir: 'dist',
   format: ['esm'],

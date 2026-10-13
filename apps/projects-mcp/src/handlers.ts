@@ -9,6 +9,7 @@ import type {
 } from '@876/projects/contracts'
 import { normalizePlanTitle } from '@876/projects/contracts'
 import { termLabel } from '@876/projects/vocabulary'
+import { discoverProjectIdentity } from './project-identity-discovery'
 import { z } from 'zod'
 
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -442,6 +443,19 @@ export async function handleProjectUpdate(
   if (resolved.error !== null) return toolError(resolved.error)
 
   const input: UpdateProjectInput = {}
+  if (parsed.data.identity !== undefined) input.identity = parsed.data.identity
+  if (parsed.data.identityObservation !== undefined)
+    input.identityObservation = parsed.data.identityObservation
+  if (parsed.data.refreshIdentity !== undefined)
+    input.refreshIdentity = parsed.data.refreshIdentity
+  if (parsed.data.detectFromDirectory) {
+    const source = parsed.data.detectFromDirectory
+    input.identityObservation = await discoverProjectIdentity(
+      source.directory,
+      source.rootPath,
+      source.observedRevision
+    )
+  }
   if (parsed.data.name !== undefined) input.name = parsed.data.name
   if (parsed.data.key !== undefined) input.key = parsed.data.key
   if (parsed.data.description !== undefined)
