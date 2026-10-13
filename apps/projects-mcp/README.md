@@ -185,6 +185,57 @@ override an already-set environment variable, and both `.mcp.json` and
 `export PROJECTS_API_URL=http://localhost:4030` in your shell profile will
 therefore silently override this default for every MCP client you launch.
 
+## Native checklist adapters
+
+Native todos are Run Tasks, never automatically Issues. All harnesses can use
+`run_tasks_sync` with stable native IDs; the Project's `nativeTaskSync` policy
+must be enabled. Identical snapshots do not update work/presence timestamps.
+A higher source revision only advances the ordering fence, so delayed snapshots
+cannot overwrite newer state. Lists are capped at 100 tasks and two active tasks.
+
+The PROJ-619 feasibility audit deliberately excludes prompts, reasoning,
+transcripts, terminal output and tool payloads:
+
+| Harness     | Structured checklist source                                                                          | Safe fields / identity                                               | Decision                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Codex       | Existing observer exposes native turn lifecycle only                                                 | Turn IDs are not checklist IDs                                       | MCP sync only; do not inspect plan tool payloads                 |
+| Muse Code   | Existing observer exposes session/task lifecycle only                                                | Runtime task IDs describe execution, not todos                       | MCP sync only                                                    |
+| OpenCode    | Native `todo.updated` plugin event                                                                   | `sessionID`, todo `id`, `content`, `status`; ignore all other fields | Feasible; opt-in adapter implemented                             |
+| Claude Code | Shared task lists are documented, but no supported independent filesystem schema is established here | Do not assume internal task files or read tool output                | MCP sync only until an independent metadata contract is verified |
+| Cline       | Checklist text does not establish stable row IDs for rename/reorder                                  | No title/position-derived identity                                   | MCP sync only                                                    |
+
+Sources: [OpenCode native Todo type and event](https://github.com/anomalyco/opencode/blob/dev/packages/sdk/js/src/gen/types.gen.ts),
+[OpenCode plugin events](https://docs.opencode.ai/docs/plugins/), and
+[Claude Code task lists](https://code.claude.com/docs/en/interactive-mode#task-list).
+Unsupported or changed event schemas are ignored; adapters never fall back to
+scraping private payloads or inventing IDs.
+
+Build this package, then import its `dist/opencode-task-plugin.js` entry from an
+OpenCode local plugin file (see the native plugin guide). Enable only the supported
+adapter with `PROJECTS_TASK_SYNC_OPENCODE=1` in the host environment. Supply actual
+`PROJECTS_EXTERNAL_SESSION_ID`, `PROJECTS_HARNESS_SESSION_ID`,
+`PROJECTS_EXECUTION_ID`, `PROJECTS_RUN_ID` and the standard operator configuration.
+The plugin verifies the active native session/execution/Run linkage before every
+send; the API separately enforces tenant, Project policy and mutable Run scope.
+No adapter is enabled by default. Never place credentials in a plugin file.
+
+The hook returns immediately, coalesces bursts for 250ms, sends only changed
+whitelisted snapshots, serializes requests and bounds transport to five seconds.
+Failures print a fixed diagnostic and retry only on a later native event. No
+background retry loop, transcript upload, or agent-blocking network call is used.
+
+## Project identity discovery
+
+`project_update.detectFromDirectory` reads only conventional metadata manifests
+under the specified repository root. It rejects traversal/symlinks, caps each
+file at 64KB and retains dependency names/languages only. Scripts, manifest bodies
+and images are not sent. Manual appearance wins over detected identity.
+
+After the identity migration, preview batched backfill with
+`pnpm --filter @876/projects-mcp identity:backfill`; add `-- --apply` to write.
+Backfill skips manual choices and is idempotent. Images are excluded by the
+owner's instruction; appearance controls choose bundled icons or name initials.
+
 ## Package Notes
 
 - The server requires the Node `react-server` export condition because `@876/projects/operator` imports `server-only`.
