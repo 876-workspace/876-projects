@@ -93,7 +93,8 @@ describe('generated docs', () => {
   it('pins compact-context fields and state wording in the block', () => {
     const block = agentVocabularyBlock()
     expect(block).toContain('`steps`')
-    expect(block).toContain('`projectMilestone`')
+    expect(block).toContain('`milestone`')
+    expect(block).not.toContain('`projectMilestone`')
     expect(block).toContain('no\n    `milestones` alias field')
     expect(block).toContain('completed, partial, blocked, failed,')
     expect(block).toContain('passed, failed, or skipped')

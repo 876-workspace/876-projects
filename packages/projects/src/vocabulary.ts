@@ -211,8 +211,7 @@ Rules
 1. A Goal is work you break down into Issues. A Milestone is a result you can
    observe once enough work is done. An Issue may belong to a Goal and
    contribute to a Milestone. Neither is required.
-2. A Milestone is not a Step. Steps are stages inside a Run (execution).
-   Milestones are project-level (planning).
+2. A Milestone is not a Step. Steps are bounded stages inside a Run.
 3. A Cycle answers "when." Do not create or assign a Cycle unless the user
    mentions timing or the project already schedules this kind of work in Cycles.
 4. Do not create a Milestone per Issue. Attach to an existing Milestone when one
@@ -224,7 +223,7 @@ Rules
 8. Tool names, field names, and enum values use these exact terms.
 9. Never rewrite stored text. When quoting historical records, quote verbatim.
 10. In compact context, run-local stages go in the \`steps\` field and the
-    Issue's planning result goes in \`projectMilestone\`. There is no
+    Issue's planning result goes in \`milestone\`. There is no
     \`milestones\` alias field.
 11. Run results use Result wording (completed, partial, blocked, failed,
     canceled). Verification checks use passed, failed, or skipped. Milestone

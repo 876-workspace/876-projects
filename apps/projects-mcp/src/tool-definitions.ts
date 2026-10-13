@@ -1132,7 +1132,7 @@ export function registerProjectTools(
     'runs_complete',
     {
       description:
-        'Complete a Run on implementation lifecycle truth. Provide a truthful result and completionSummary, required for tracking-v2 Runs. Active executions, invalid transitions, and invalid completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
+        'Complete a Run on implementation lifecycle truth. Provide a truthful result and completionSummary, required for tracking-v2 Runs. Other active Executions block completion. To keep the root Live through Run completion, pass finalizingExecutionId for its active root Execution; finish that Execution immediately after this succeeds. Invalid transitions and completion declarations reject this write; missing plans, reports, verification, documentation, or reconciliation never block termination. Returns the Run. Read development_context after completion to inspect trackingHealth. Requires the projects:write scope.',
       inputSchema: runsCompleteSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

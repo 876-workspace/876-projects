@@ -91,6 +91,10 @@
       "types": "./src/vocabulary.ts",
       "default": "./src/vocabulary.ts"
     },
+    "./software-vocabulary": {
+      "types": "./src/software-vocabulary.ts",
+      "default": "./src/software-vocabulary.ts"
+    },
     "./vocabulary-analytics": {
       "types": "./src/vocabulary-analytics.ts",
       "default": "./src/vocabulary-analytics.ts"

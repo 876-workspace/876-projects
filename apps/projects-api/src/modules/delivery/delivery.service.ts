@@ -14,6 +14,7 @@ import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
+import type { CompleteRunBody } from './delivery.schemas.js'
 import { resolveHardCompletionBlockers } from './delivery.completion.js'
 import {
   buildRunPolicySnapshot,
@@ -44,10 +45,11 @@ async function validateRunPlanPin(
   if (snapshot.error !== null) return snapshot.error
   if (
     snapshot.data.page.issueId !== issueId ||
-    snapshot.data.page.kind !== 'plan'
+    (snapshot.data.page.kind !== 'plan' &&
+      snapshot.data.page.kind !== 'issue-plan')
   )
     return getError('projects/invalid-request', {
-      description: 'The pinned plan must belong to the run issue.',
+      description: 'The pinned Plan must belong to the Run Issue.',
     })
   return null
 }
@@ -661,7 +663,7 @@ export async function updateRun(
 export async function completeRun(
   organizationId: string,
   runId: string,
-  body: { result?: string | null; completionSummary?: string | null } = {}
+  body: CompleteRunBody = {}
 ): Promise<ServiceResult<SerializedRun>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -683,7 +685,10 @@ export async function completeRun(
       // Tracking v2: only hard invariants (active executions) may reject
       // completion. Inspect tracking gaps separately via development_context.
       const completionState = await store.state('lifecycle')
-      const blockers = resolveHardCompletionBlockers(completionState)
+      const blockers = resolveHardCompletionBlockers(
+        completionState,
+        body.finalizingExecutionId
+      )
       if (blockers.length)
         return {
           data: null,

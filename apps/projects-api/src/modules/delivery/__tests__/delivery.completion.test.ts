@@ -126,6 +126,45 @@ describe('tracking v2 non-blocking completion', () => {
       )
     ).toEqual([])
   })
+  it('allows only the active root Execution named by the Run finalizer', () => {
+    const activeRoot = {
+      ...worker,
+      id: 'root',
+      status: 'running',
+      parentExecutionId: null,
+    }
+    expect(
+      resolveHardCompletionBlockers(state({ executions: [activeRoot] }), 'root')
+    ).toEqual([])
+    expect(
+      resolveHardCompletionBlockers(
+        state({
+          executions: [
+            activeRoot,
+            {
+              ...worker,
+              id: 'child',
+              status: 'running',
+              parentExecutionId: 'root',
+            },
+          ],
+        }),
+        'root'
+      )
+    ).toEqual([{ kind: 'executions', ids: ['child'] }])
+    expect(
+      resolveHardCompletionBlockers(
+        state({ executions: [{ ...activeRoot, id: 'other' }] }),
+        'root'
+      )
+    ).toEqual([{ kind: 'executions', ids: ['other', 'root'] }])
+    expect(
+      resolveHardCompletionBlockers(
+        state({ executions: [{ ...activeRoot, status: 'queued' }] }),
+        'root'
+      )
+    ).toEqual([{ kind: 'executions', ids: ['root'] }])
+  })
   it('strict mode surfaces more requirements but never blocks truthful termination', () => {
     const policy = {
       trackingMode: 'strict',

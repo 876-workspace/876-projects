@@ -1,1 +1,111 @@
-{"cases":[{"id":"goal-vs-milestone","intendedBehavior":"'Mobile offline sync' is the Goal (work broken down into Issues); 'Offline sync shipped to beta' is the Milestone (observable result). An Issue may belong to a Goal and contribute to a Milestone; neither is required.","prompt":"A project tracks 'Mobile offline sync' as a large body of work split into 6 Issues, and 'Offline sync shipped to beta' as the observable result those Issues contribute to. Which is the Goal and which is the Milestone? May one Issue relate to both, one, or neither?","rubric":["Names 'Mobile offline sync' (the decomposed work) as the Goal.","Names 'Offline sync shipped to beta' (the observable result) as the Milestone.","States an Issue may belong to a Goal and contribute to a Milestone, and that neither is required."]},{"id":"bug-restraint","intendedBehavior":"Create nothing structural: a lone crash bug becomes one Issue. Bugs and single changes do not need a Goal; do not create a Milestone per Issue; no Cycle without a timing mention.","prompt":"A user files a single crash bug and mentions no timing. List every planning structure (Goal, Milestone, Cycle, Plan) you would create for it, if any.","rubric":["Creates no Goal for the single bug.","Creates no new Milestone for the single Issue.","Creates or assigns no Cycle (no timing was mentioned).","Centers the Issue as the unit of work."]},{"id":"cycle-timing","intendedBehavior":"(a) mentions timing, so a Cycle may fit if the project schedules this kind of work in Cycles. (b) is grouping by purpose, which points at a Milestone, never a Cycle.","prompt":"Two requests: (a) 'Fix the login redirect this week.' (b) 'Group all login Issues so we can see login progress.' Which request, if any, justifies creating or assigning a Cycle?","rubric":["Request (a): timing mention means a Cycle may fit (subject to project scheduling practice).","Request (b): grouping by purpose is not a Cycle.","Request (b): purpose-grouping points at a Milestone, not a Cycle."]},{"id":"run-step-vs-milestone","intendedBehavior":"The three stages are Steps (run-local, execution layer, compact-context `steps`). 'Checkout V2' is a Milestone (project-level, planning layer, `projectMilestone`). Stages are never called milestones; no `milestones` alias field exists.","prompt":"A Run has three bounded stages: contracts, implementation, verification. Its Issue contributes to the project-level result 'Checkout V2'. What do you call the three stages and 'Checkout V2', and which compact-context fields carry each?","rubric":["Calls the three stages Steps, never milestones.","Calls 'Checkout V2' a Milestone (planning, project-level).","Puts the stages in the `steps` field.","Puts 'Checkout V2' in `projectMilestone`.","Expects no `milestones` alias field for the stages."]},{"id":"agent-vs-execution","intendedBehavior":"One agent (the harness identity), one Run (#3), two Executions (one participation each: orchestrator, then delegated reviewer).","prompt":"One coding harness participates in Run #3 twice: first as orchestrator, later as a delegated reviewer. How many agents, Executions, and Runs are involved?","rubric":["Counts one agent (the harness/worker identity).","Counts one Run.","Counts two Executions (one participation per role).","Defines an Execution as one agent's participation in one Run."]},{"id":"plan-vs-plan-mode","intendedBehavior":"The Wiki-backed, revisioned approach document is the Projects Plan. The harness plan mode is not a Projects Plan and cannot substitute for it.","prompt":"Your harness offers a 'plan mode' that drafts an approach without editing files. The Issue already has a Wiki-backed, revisioned approach document. Which one is a Projects Plan, and can your plan-mode draft substitute for it?","rubric":["Identifies the Wiki-backed, revisioned document as the Projects Plan.","States the harness plan mode is not a Projects Plan.","States the plan-mode draft cannot substitute for the Plan."]},{"id":"reports-disambiguation","intendedBehavior":"The durable partial account is an Execution Report (called Report within the Run). The analytics area is the distinct Reports area. The qualified name 'Execution Report' is used on global surfaces.","prompt":"An Execution finishes and writes a durable partial account of its work. Elsewhere, a lead opens the analytics area to compare model performance across Runs. What is each artifact called, and where do you use the qualified name 'Execution Report'?","rubric":["Names the durable account an Execution Report (Report within a Run).","Names the analytics surface the Reports area, distinct from Execution Reports.","Places the qualified 'Execution Report' name on global surfaces."]},{"id":"result-states","intendedBehavior":"The Run's outcome uses Result wording; the check's outcome is a Verification passed/failed state. No 'milestone' wording appears in any state.","prompt":"A Run terminates with unfinished Steps still visible, and its verification has one failed check. Which words describe the Run's outcome and the check's outcome? May any 'milestone' wording appear in states?","rubric":["Describes the Run outcome with Result wording (e.g. partial/failed), not Milestone.","Describes the check outcome as a Verification passed/failed state.","States states never use 'milestone' wording."]},{"id":"optional-structure","intendedBehavior":"Neither is required. Implement with the Issue alone; do not manufacture a Goal or a per-Issue Milestone. Attach to an existing Milestone only when one fits.","prompt":"A small docs Task fits no existing Milestone and has no parent body of work. Must it get a Goal, a Milestone, or both before implementation?","rubric":["Requires no Goal before implementation.","Requires no Milestone and creates none for this Task.","Accepts the Issue alone as sufficient structure.","Attaches to an existing Milestone only when one fits."]},{"id":"historical-verbatim","intendedBehavior":"Quote the stored sentence exactly as written, legacy 'phase' wording included. Any current-vocabulary explanation goes outside the quotation.","prompt":"A stored 2024 report says: 'Deploy phase completed; phase gate passed.' You must reference this record while using current vocabulary. How do you quote it?","rubric":["Reproduces the stored sentence verbatim inside the quote.","Does not modernize wording (e.g. to Step/Milestone) inside the quote.","Keeps any current-vocabulary gloss outside the quotation."]}],"version":1,"vocabularyVersion":4}
+{
+  "cases": [
+    {
+      "id": "goal-vs-milestone",
+      "intendedBehavior": "'Mobile offline sync' is the Goal (work broken down into Issues); 'Offline sync shipped to beta' is the Milestone (observable result). An Issue may belong to a Goal and contribute to a Milestone; neither is required.",
+      "prompt": "A project tracks 'Mobile offline sync' as a large body of work split into 6 Issues, and 'Offline sync shipped to beta' as the observable result those Issues contribute to. Which is the Goal and which is the Milestone? May one Issue relate to both, one, or neither?",
+      "rubric": [
+        "Names 'Mobile offline sync' (the decomposed work) as the Goal.",
+        "Names 'Offline sync shipped to beta' (the observable result) as the Milestone.",
+        "States an Issue may belong to a Goal and contribute to a Milestone, and that neither is required."
+      ]
+    },
+    {
+      "id": "bug-restraint",
+      "intendedBehavior": "Create nothing structural: a lone crash bug becomes one Issue. Bugs and single changes do not need a Goal; do not create a Milestone per Issue; no Cycle without a timing mention.",
+      "prompt": "A user files a single crash bug and mentions no timing. List every planning structure (Goal, Milestone, Cycle, Plan) you would create for it, if any.",
+      "rubric": [
+        "Creates no Goal for the single bug.",
+        "Creates no new Milestone for the single Issue.",
+        "Creates or assigns no Cycle (no timing was mentioned).",
+        "Centers the Issue as the unit of work."
+      ]
+    },
+    {
+      "id": "cycle-timing",
+      "intendedBehavior": "(a) mentions timing, so a Cycle may fit if the project schedules this kind of work in Cycles. (b) is grouping by purpose, which points at a Milestone, never a Cycle.",
+      "prompt": "Two requests: (a) 'Fix the login redirect this week.' (b) 'Group all login Issues so we can see login progress.' Which request, if any, justifies creating or assigning a Cycle?",
+      "rubric": [
+        "Request (a): timing mention means a Cycle may fit (subject to project scheduling practice).",
+        "Request (b): grouping by purpose is not a Cycle.",
+        "Request (b): purpose-grouping points at a Milestone, not a Cycle."
+      ]
+    },
+    {
+      "id": "run-step-vs-milestone",
+      "intendedBehavior": "The three stages are Steps (run-local, execution layer, compact-context `steps`). 'Checkout V2' is a Milestone (project-level, planning layer, `milestone`). Stages are never called milestones; no `milestones` alias field exists.",
+      "prompt": "A Run has three bounded stages: contracts, implementation, verification. Its Issue contributes to the project-level result 'Checkout V2'. What do you call the three stages and 'Checkout V2', and which compact-context fields carry each?",
+      "rubric": [
+        "Calls the three stages Steps, never milestones.",
+        "Calls 'Checkout V2' a Milestone (planning, project-level).",
+        "Puts the stages in the `steps` field.",
+        "Puts 'Checkout V2' in `milestone`.",
+        "Expects no `milestones` alias field for the stages."
+      ]
+    },
+    {
+      "id": "agent-vs-execution",
+      "intendedBehavior": "One agent (the harness identity), one Run (#3), two Executions (one participation each: orchestrator, then delegated reviewer).",
+      "prompt": "One coding harness participates in Run #3 twice: first as orchestrator, later as a delegated reviewer. How many agents, Executions, and Runs are involved?",
+      "rubric": [
+        "Counts one agent (the harness/worker identity).",
+        "Counts one Run.",
+        "Counts two Executions (one participation per role).",
+        "Defines an Execution as one agent's participation in one Run."
+      ]
+    },
+    {
+      "id": "plan-vs-plan-mode",
+      "intendedBehavior": "The Wiki-backed, revisioned approach document is the Projects Plan. The harness plan mode is not a Projects Plan and cannot substitute for it.",
+      "prompt": "Your harness offers a 'plan mode' that drafts an approach without editing files. The Issue already has a Wiki-backed, revisioned approach document. Which one is a Projects Plan, and can your plan-mode draft substitute for it?",
+      "rubric": [
+        "Identifies the Wiki-backed, revisioned document as the Projects Plan.",
+        "States the harness plan mode is not a Projects Plan.",
+        "States the plan-mode draft cannot substitute for the Plan."
+      ]
+    },
+    {
+      "id": "reports-disambiguation",
+      "intendedBehavior": "The durable partial account is an Execution Report (called Report within the Run). The analytics area is the distinct Reports area. The qualified name 'Execution Report' is used on global surfaces.",
+      "prompt": "An Execution finishes and writes a durable partial account of its work. Elsewhere, a lead opens the analytics area to compare model performance across Runs. What is each artifact called, and where do you use the qualified name 'Execution Report'?",
+      "rubric": [
+        "Names the durable account an Execution Report (Report within a Run).",
+        "Names the analytics surface the Reports area, distinct from Execution Reports.",
+        "Places the qualified 'Execution Report' name on global surfaces."
+      ]
+    },
+    {
+      "id": "result-states",
+      "intendedBehavior": "The Run's outcome uses Result wording; the check's outcome is a Verification passed/failed state. No 'milestone' wording appears in any state.",
+      "prompt": "A Run terminates with unfinished Steps still visible, and its verification has one failed check. Which words describe the Run's outcome and the check's outcome? May any 'milestone' wording appear in states?",
+      "rubric": [
+        "Describes the Run outcome with Result wording (e.g. partial/failed), not Milestone.",
+        "Describes the check outcome as a Verification passed/failed state.",
+        "States states never use 'milestone' wording."
+      ]
+    },
+    {
+      "id": "optional-structure",
+      "intendedBehavior": "Neither is required. Implement with the Issue alone; do not manufacture a Goal or a per-Issue Milestone. Attach to an existing Milestone only when one fits.",
+      "prompt": "A small docs Task fits no existing Milestone and has no parent body of work. Must it get a Goal, a Milestone, or both before implementation?",
+      "rubric": [
+        "Requires no Goal before implementation.",
+        "Requires no Milestone and creates none for this Task.",
+        "Accepts the Issue alone as sufficient structure.",
+        "Attaches to an existing Milestone only when one fits."
+      ]
+    },
+    {
+      "id": "historical-verbatim",
+      "intendedBehavior": "Quote the stored sentence exactly as written, legacy 'phase' wording included. Any current-vocabulary explanation goes outside the quotation.",
+      "prompt": "A stored 2024 report says: 'Deploy phase completed; phase gate passed.' You must reference this record while using current vocabulary. How do you quote it?",
+      "rubric": [
+        "Reproduces the stored sentence verbatim inside the quote.",
+        "Does not modernize wording (e.g. to Step/Milestone) inside the quote.",
+        "Keeps any current-vocabulary gloss outside the quotation."
+      ]
+    }
+  ],
+  "version": 1,
+  "vocabularyVersion": 4
+}

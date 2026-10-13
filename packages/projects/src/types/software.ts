@@ -16,6 +16,7 @@ export const SOFTWARE_ENTITY_KINDS = [
   'ui-surface',
   'integration',
 ] as const
+export type SoftwareEntityKind = (typeof SOFTWARE_ENTITY_KINDS)[number]
 
 export const SOFTWARE_RELATION_TYPES = [
   'depends-on',

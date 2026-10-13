@@ -479,8 +479,17 @@ export async function updateExecution(
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
-  if (immutable !== null) return { data: null, error: immutable }
   const status = body.status ?? executionStatusSchema.parse(existing.status)
+  const isFinalizerCompletion =
+    immutable !== null &&
+    existing.parentExecutionId === null &&
+    existing.status === 'running' &&
+    status === 'completed' &&
+    Object.keys(body).every((key) =>
+      ['status', 'expectedUpdatedAt'].includes(key)
+    )
+  if (immutable !== null && !isFinalizerCompletion)
+    return { data: null, error: immutable }
   if (
     !canTransitionExecution(
       executionStatusSchema.parse(existing.status),

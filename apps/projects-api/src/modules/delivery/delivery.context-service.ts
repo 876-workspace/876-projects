@@ -279,7 +279,7 @@ export async function getCompactRunContext(
             ),
           }
         : null,
-      projectMilestone: issue.milestone
+      milestone: issue.milestone
         ? {
             id: issue.milestone.id,
             key: issue.milestone.key,

@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile, appendFile, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, writeFile, appendFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ vi.mock('./process-presence', () => ({ startProcessPresence: presence.start }))
 const state = (): NativePresenceState => ({
   sessionId: null,
   activeTasks: new Set(),
+  hasObservedWork: false,
   ended: false,
 })
 const codex = (type: string, turn = 'root') => ({
@@ -26,20 +27,14 @@ const muse = (kind: string, task = 'root', session = 'native-1') => ({
 
 describe('native root presence lifecycle', () => {
   it.each(['codex', 'muse'] as const)(
-    'runs the %s lease companion until the actual native root task ends',
+    'keeps the %s lease across turn completion until the Projects Run completes',
     async (harness) => {
-      const framedMuse = (
-        await readFile(
-          new URL('./fixtures/muse-retained-presence.jsonl', import.meta.url),
-          'utf8'
-        )
-      )
-        .trim()
-        .split('\n')
       const directory = await mkdtemp(join(tmpdir(), '876-native-presence-'))
       const path = join(directory, 'session.jsonl')
       const nativeSessionId = 'native-1'
       const { client } = createClient()
+      let runStatus = 'implementing'
+      let executionStatus = 'running'
       vi.spyOn(client.delivery.sessions, 'retrieve').mockResolvedValue({
         data: {
           object: 'projects.harness-session',
@@ -65,6 +60,15 @@ describe('native root presence lifecycle', () => {
         },
         error: null,
       })
+      vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+        get data() {
+          return { status: executionStatus }
+        },
+        error: null,
+      } as never)
+      vi.spyOn(client.delivery.runs, 'retrieve').mockImplementation(
+        async () => ({ data: { status: runStatus }, error: null }) as never
+      )
       const lifetime = new AbortController()
       presence.start.mockReturnValue(presence.stop)
       presence.stop.mockClear()
@@ -73,7 +77,7 @@ describe('native root presence lifecycle', () => {
         await writeFile(
           path,
           harness === 'muse'
-            ? `${framedMuse[0]}\n`
+            ? `${JSON.stringify(muse('started', 'root', nativeSessionId))}\n`
             : `${JSON.stringify({ type: 'session_meta', payload: { id: nativeSessionId } })}\n${JSON.stringify(codex('task_started'))}\n`
         )
         const done = runNativePresence(
@@ -86,6 +90,8 @@ describe('native root presence lifecycle', () => {
           {
             PROJECTS_EXTERNAL_SESSION_ID: nativeSessionId,
             PROJECTS_HARNESS_SESSION_ID: 'session',
+            PROJECTS_EXECUTION_ID: 'execution',
+            PROJECTS_RUN_ID: 'run',
           },
           path,
           harness,
@@ -97,7 +103,7 @@ describe('native root presence lifecycle', () => {
         await appendFile(
           path,
           harness === 'muse'
-            ? `${framedMuse[1]}\n`
+            ? `${JSON.stringify(muse('completed', 'root', nativeSessionId))}\n`
             : `${JSON.stringify(codex('task_complete', 'child'))}\n`
         )
         await new Promise((resolve) => setTimeout(resolve, 1100))
@@ -105,16 +111,24 @@ describe('native root presence lifecycle', () => {
         await appendFile(
           path,
           harness === 'muse'
-            ? `${framedMuse[2]}\n`
+            ? `${JSON.stringify(muse('started', 'next-turn', nativeSessionId))}\n${JSON.stringify(muse('completed', 'next-turn', nativeSessionId))}\n`
             : `${JSON.stringify(codex('task_complete'))}\n`
         )
+        expect(presence.stop).not.toHaveBeenCalled()
+        runStatus = 'completed'
+        await new Promise((resolve) => setTimeout(resolve, 1100))
+        expect(presence.stop).not.toHaveBeenCalled()
+        executionStatus = 'completed'
+        await vi.waitFor(() => expect(presence.stop).toHaveBeenCalledOnce(), {
+          timeout: 7000,
+        })
         await done
-        expect(presence.stop).toHaveBeenCalledOnce()
       } finally {
         lifetime.abort()
         await rm(directory, { recursive: true, force: true })
       }
-    }
+    },
+    12000
   )
   it('keeps Codex root work active when a delegate finishes, then stops on root completion', () => {
     const current = state()
@@ -199,6 +213,7 @@ describe('native root presence lifecycle', () => {
     expect(current).toEqual({
       sessionId: 'native-1',
       activeTasks: new Set(['child']),
+      hasObservedWork: true,
       ended: false,
     })
     observeNativePresence(
@@ -221,6 +236,7 @@ describe('native root presence lifecycle', () => {
     expect(current).toEqual({
       sessionId: 'native-1',
       activeTasks: new Set(),
+      hasObservedWork: true,
       ended: true,
     })
   })
@@ -279,6 +295,7 @@ describe('native root presence lifecycle', () => {
     expect(current).toEqual({
       sessionId: 'native-1',
       activeTasks: new Set(),
+      hasObservedWork: true,
       ended: true,
     })
     observeNativePresence(
@@ -290,6 +307,7 @@ describe('native root presence lifecycle', () => {
     expect(current).toEqual({
       sessionId: 'native-1',
       activeTasks: new Set(['resumed']),
+      hasObservedWork: true,
       ended: false,
     })
   })

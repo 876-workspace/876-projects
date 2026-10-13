@@ -92,15 +92,35 @@ function absence(
 // completion. Everything else is a tracking gap and never blocks truthful
 // Run termination. See docs/projects tracking v2 plan.
 export function resolveHardCompletionBlockers(
-  state: RunCompletionState
+  state: RunCompletionState,
+  finalizingExecutionId?: string
 ): CompletionBlocker[] {
+  const finalizer = finalizingExecutionId
+    ? state.executions.find(
+        (execution) =>
+          execution.id === finalizingExecutionId &&
+          execution.status === 'running' &&
+          execution.parentExecutionId === null
+      )
+    : undefined
   const active = state.executions.filter(
     (execution) =>
-      execution.status === 'queued' || execution.status === 'running'
+      (execution.status === 'queued' || execution.status === 'running') &&
+      execution.id !== finalizer?.id
   )
   const blockers: CompletionBlocker[] = []
-  if (active.length)
-    blockers.push({ kind: 'executions', ids: active.map((e) => e.id) })
+  if (active.length || (finalizingExecutionId && !finalizer))
+    blockers.push({
+      kind: 'executions',
+      ids: [
+        ...new Set([
+          ...active.map((execution) => execution.id),
+          ...(finalizingExecutionId && !finalizer
+            ? [finalizingExecutionId]
+            : []),
+        ]),
+      ],
+    })
   if (
     state.run.status &&
     (!runStatusSchema.safeParse(state.run.status).success ||

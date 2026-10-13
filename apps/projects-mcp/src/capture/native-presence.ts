@@ -57,7 +57,10 @@ function observeNativeRecord(
     }
     if (state.sessionId === null || row.type !== 'event_msg') return
     const task = typeof payload.turn_id === 'string' ? payload.turn_id : null
-    if (payload.type === 'task_started' && task) state.activeTasks.add(task)
+    if (payload.type === 'task_started' && task) {
+      state.hasObservedWork = true
+      state.activeTasks.add(task)
+    }
     if (payload.type === 'task_complete' || payload.type === 'turn_aborted') {
       if (task) state.activeTasks.delete(task)
       else state.activeTasks.clear()
@@ -77,6 +80,7 @@ function observeNativeRecord(
   const task = event?.task_id
   if (typeof task !== 'string') return
   if (event.kind === 'started') {
+    state.hasObservedWork = true
     state.ended = false
     state.activeTasks.add(task)
   }
@@ -119,6 +123,7 @@ export async function runNativePresence(
   const state: NativePresenceState = {
     sessionId: null,
     activeTasks: new Set(),
+    hasObservedWork: false,
     ended: false,
   }
   const hostIdentity = async () => {
@@ -131,10 +136,12 @@ export async function runNativePresence(
   let offset = 0
   let skippingOversizedRecord = false
   let started = false
+  let lastLifecycleCheckAt = 0
   let stop: (() => void) | undefined
   try {
     while (!signal.aborted) {
-      // The PID must be supplied by the harness that owns this exact native session.
+      // The PID must be supplied by the harness that owns this exact native
+      // session.
       if ((await hostIdentity()) !== originalHost)
         throw new Error('native-host-replaced')
       const size = (await stat(path)).size
@@ -160,11 +167,38 @@ export async function runNativePresence(
           if (offset < size && chunk.byteSize > 0) continue
         }
       }
-      if (state.ended || (state.sessionId && state.activeTasks.size === 0))
-        return
-      if (state.sessionId && state.activeTasks.size && !started) {
+      if (state.ended) return
+      if (state.sessionId && state.hasObservedWork && !started) {
         started = true
         stop = startProcessPresence(client, config, env, signal, warn)
+      }
+      // A completed assistant turn is not the end of a Projects Run. Keep the
+      // root Execution visible until both durable records are terminal. Run
+      // completion and root Execution completion are deliberately separate.
+      if (started && Date.now() - lastLifecycleCheckAt >= 5_000) {
+        lastLifecycleCheckAt = Date.now()
+        try {
+          const [execution, run] = await Promise.all([
+            client.delivery.executions.retrieve(
+              config.organizationId,
+              env.PROJECTS_EXECUTION_ID ?? '',
+              { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
+            ),
+            client.delivery.runs.retrieve(
+              config.organizationId,
+              env.PROJECTS_RUN_ID ?? '',
+              { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
+            ),
+          ])
+          const executionTerminal =
+            !execution.error && execution.data.status !== 'running'
+          const runTerminal =
+            !run.error &&
+            ['completed', 'failed', 'canceled'].includes(run.data.status)
+          if (executionTerminal && runTerminal) return
+        } catch {
+          // A temporary status-read failure cannot make an active Run vanish.
+        }
       }
       await new Promise<void>((resolve) => {
         const done = () => {
