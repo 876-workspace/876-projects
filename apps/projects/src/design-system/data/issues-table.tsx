@@ -9,6 +9,7 @@ import {
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
+import { WorkItemRow } from '@/design-system/data/work-item-row'
 import {
   StatusChip,
   StatusDot,
@@ -95,37 +96,47 @@ export function IssuesTable({
                   </Link>
                 </td>
                 <td>
-                  <Link
-                    href={`${issuesHref}/${issue.identifier}`}
-                    className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <WorkItemIcon
-                      typeKey={issue.typeKey}
-                      workKind={issue.workKind}
-                    />
-                    {issue.title}
-                  </Link>
-                  {issue.labels && issue.labels.length > 0 ? (
-                    <span className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                      {issue.labels.map((label) => (
-                        <span
-                          key={label.id}
-                          className="text-fg-muted text-caption inline-flex items-center gap-1"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="size-1 shrink-0 rounded-full"
-                            style={
-                              label.color
-                                ? { backgroundColor: label.color }
-                                : undefined
-                            }
-                          />
-                          {label.name}
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
+                  <WorkItemRow
+                    icon={
+                      <WorkItemIcon
+                        typeKey={issue.typeKey}
+                        workKind={issue.workKind}
+                        className="mr-0"
+                      />
+                    }
+                    title={
+                      <Link
+                        href={`${issuesHref}/${issue.identifier}`}
+                        className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {issue.title}
+                      </Link>
+                    }
+                    metadata={
+                      issue.labels && issue.labels.length > 0 ? (
+                        <>
+                          {issue.labels.map((label) => (
+                            <span
+                              key={label.id}
+                              className="text-fg-muted text-caption inline-flex items-center gap-1"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="size-1 shrink-0 rounded-full"
+                                style={
+                                  label.color
+                                    ? { backgroundColor: label.color }
+                                    : undefined
+                                }
+                              />
+                              {label.name}
+                            </span>
+                          ))}
+                        </>
+                      ) : null
+                    }
+                    metadataClassName="flex flex-wrap gap-x-2 gap-y-0.5"
+                  />
                 </td>
                 <td>
                   <StatusChip tone={statusTone(issue.status)}>
@@ -173,17 +184,19 @@ export function IssuesTable({
               href={`${issuesHref}/${issue.identifier}`}
               className="border-line focus-visible:outline-info block border-b px-4 py-3 last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
-              <span className="text-fg block truncate text-[13px] font-medium">
-                <WorkItemIcon
-                  typeKey={issue.typeKey}
-                  workKind={issue.workKind}
-                />
-                {issue.title}
-              </span>
-              <span className="text-fg-muted mt-0.5 block truncate text-[11.5px]">
-                {issue.identifier} · {formatIssueStatus(issue.status)} ·{' '}
-                {formatIssuePriority(issue.priority)}
-              </span>
+              <WorkItemRow
+                icon={
+                  <WorkItemIcon
+                    typeKey={issue.typeKey}
+                    workKind={issue.workKind}
+                    className="mr-0"
+                  />
+                }
+                title={issue.title}
+                titleClassName="text-fg truncate text-[13px] font-medium"
+                metadata={`${issue.identifier} · ${formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`}
+                metadataClassName="text-fg-muted truncate text-[11.5px]"
+              />
             </Link>
           ))
         )}
