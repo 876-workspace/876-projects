@@ -12,6 +12,7 @@ import {
   hasRuntimeAttributionChange,
   canonicalRuntimeIntent,
   runtimeSelectionsFromSnapshot,
+  type EffectiveRuntimeSelection,
   type RuntimeSelectionInput,
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
@@ -89,6 +90,34 @@ function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
     ? executionConfigurationSchema.parse(execution.runtimeConfiguration)
     : null
   return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
+}
+
+// Runtime identity fields bound at creation. A bound (non-null) value can
+// never be switched to a different value on an existing Execution; a
+// successor Execution continues the work instead. Null-to-value late binding
+// and nulling an optional field are still permitted.
+const BOUND_IDENTITY_FIELDS = [
+  'modelKey',
+  'rawModelIdentifier',
+  'harnessKey',
+  'harnessVersion',
+  'controllerHarnessKey',
+  'routeKey',
+  'rawProfile',
+  'reasoningEffort',
+  'rawReasoningEffort',
+] as const
+
+function isBoundIdentityChange(
+  previous: RuntimeSelectionInput,
+  selection: EffectiveRuntimeSelection
+): boolean {
+  return BOUND_IDENTITY_FIELDS.some(
+    (key) =>
+      previous[key] != null &&
+      selection[key] != null &&
+      selection[key] !== previous[key]
+  )
 }
 
 const EXECUTION_STATUS_EVENTS = {
@@ -528,7 +557,13 @@ export async function updateExecution(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
-  const selection = effectiveRuntimeSelection(body, previousRuntime(existing))
+  const previous = previousRuntime(existing)
+  const selection = effectiveRuntimeSelection(body, previous)
+  if (isBoundIdentityChange(previous, selection))
+    return {
+      data: null,
+      error: getError('projects/identity-immutable'),
+    }
   const routeError = await invalidExecutionRoute(
     selection.harnessKey,
     selection.routeKey

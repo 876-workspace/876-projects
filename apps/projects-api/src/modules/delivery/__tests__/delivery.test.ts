@@ -1506,6 +1506,42 @@ describe('executions', () => {
     )
   })
 
+  it('rejects switching a bound harness identity on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ harnessKey: 'codex-cli' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      harnessKey: 'opencode',
+    })
+    expect(result.error?.code).toBe('projects/identity-immutable')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
+  it('rejects switching a bound model identity on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ rawModelIdentifier: 'gpt-6.1-sol' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      rawModelIdentifier: 'muse-spark-1.3-free',
+    })
+    expect(result.error?.code).toBe('projects/identity-immutable')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
+  it('rejects switching bound reasoning effort on update', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ reasoningEffort: 'low' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      runtime: { reasoningEffort: 'high' },
+    })
+    expect(result.error?.code).toBe('projects/identity-immutable')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
   it('accepts through the atomic execution/brief boundary', async () => {
     repository.retrieveExecution.mockResolvedValue(
       executionRow({ briefId: 'impbrf_1' })
