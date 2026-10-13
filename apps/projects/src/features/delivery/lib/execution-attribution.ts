@@ -58,17 +58,11 @@ export function resolveExecutionAttribution(
   const rawIsCatalogKey =
     rawModelIdentifier?.toLocaleLowerCase() ===
     execution.modelKey?.toLocaleLowerCase()
-  const rawIsBroaderThanCatalog =
-    rawModelIdentifier &&
-    catalogName &&
-    catalogName
-      .toLocaleLowerCase()
-      .startsWith(`${rawModelIdentifier.toLocaleLowerCase()} `)
   const cleanedRaw = rawModelIdentifier
     ? cleanRawModelIdentifier(rawModelIdentifier)
     : undefined
   const modelName =
-    rawModelIdentifier && !rawIsCatalogKey && !rawIsBroaderThanCatalog
+    rawModelIdentifier && !rawIsCatalogKey
       ? cleanedRaw
       : (catalogName ?? cleanedRaw ?? execution.modelKey)
   const identity = resolveAiIdentity({

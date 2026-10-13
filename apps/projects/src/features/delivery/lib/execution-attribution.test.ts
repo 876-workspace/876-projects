@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { resolveExecutionAttribution } from './execution-attribution'
 
 describe('resolveExecutionAttribution', () => {
+  it('does not expand a reported model into an unreported catalogue variant', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'muse-spark-1.3',
+        rawModelIdentifier: 'Muse Spark 1.3',
+        modelName: 'Muse Spark 1.3 Contributor',
+        modelProviderKey: 'meta',
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark 1.3')
+  })
   it('uses the catalogue label when the raw identifier is the canonical key', () => {
     expect(
       resolveExecutionAttribution({
