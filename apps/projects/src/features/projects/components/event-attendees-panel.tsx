@@ -6,6 +6,8 @@ import { useState } from 'react'
 
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
 
@@ -71,54 +73,61 @@ export function EventAttendeesPanel({
 
   return (
     <section aria-label="Attendees" className="min-w-0">
-      <h2 className="text-fg mb-3 text-[13.5px] font-medium">Attendees</h2>
-
-      {error ? (
-        <ProjectsNotice
-          title="The response was not saved"
-          description={error.message}
+      <ProjectsCard>
+        <ProjectsSectionHeading
+          title="Attendees"
+          detail={`${attendees.length} invited`}
         />
-      ) : null}
 
-      {attendees.length === 0 ? (
-        <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
-      ) : (
-        <ul aria-label="Attendees" className="divide-line divide-y">
-          {attendees.map((attendee) => (
-            <li
-              key={attendee.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-2 text-[12.5px] first:pt-0 last:pb-0"
-            >
-              <span className="text-fg flex items-center gap-2">
-                {nameOf(attendee.userId)}
-                <StatusDot
-                  tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
-                >
-                  {RESPONSE_LABELS[attendee.response] ?? attendee.response}
-                </StatusDot>
-              </span>
-              {attendee.userId === currentUserId ? (
-                <span className="flex gap-1.5">
-                  {RESPONSE_ACTIONS.map((action) => (
-                    <ProjectsButton
-                      key={action.response}
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => respond(attendee.userId, action.response)}
-                      disabled={
-                        pending || attendee.response === action.response
-                      }
-                    >
-                      {action.label}
-                    </ProjectsButton>
-                  ))}
+        {error ? (
+          <ProjectsNotice
+            title="The response was not saved"
+            description={error.message}
+          />
+        ) : null}
+
+        {attendees.length === 0 ? (
+          <p className="text-fg-muted text-[12.5px]">Nobody invited yet.</p>
+        ) : (
+          <ul aria-label="Attendees" className="divide-line divide-y">
+            {attendees.map((attendee) => (
+              <li
+                key={attendee.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2 text-[12.5px] first:pt-0 last:pb-0"
+              >
+                <span className="text-fg flex items-center gap-2">
+                  {nameOf(attendee.userId)}
+                  <StatusDot
+                    tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
+                  >
+                    {RESPONSE_LABELS[attendee.response] ?? attendee.response}
+                  </StatusDot>
                 </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+                {attendee.userId === currentUserId ? (
+                  <span className="flex gap-1.5">
+                    {RESPONSE_ACTIONS.map((action) => (
+                      <ProjectsButton
+                        key={action.response}
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          respond(attendee.userId, action.response)
+                        }
+                        disabled={
+                          pending || attendee.response === action.response
+                        }
+                      >
+                        {action.label}
+                      </ProjectsButton>
+                    ))}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ProjectsCard>
     </section>
   )
 }

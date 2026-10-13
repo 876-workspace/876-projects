@@ -6,6 +6,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 function captureTone(status: string): StatusTone {
@@ -48,8 +49,12 @@ export async function CapturesData({
           description={result.error.message}
         />
       ) : null}
-      <div className="min-w-0">
-        <div className="border-line hidden min-w-0 overflow-x-auto border-y sm:block">
+      <ProjectsTableCard
+        title="Inbox"
+        description="Captured ideas waiting to become work."
+        footer={`${captures.length} captures in this view`}
+      >
+        <div className="hidden min-w-0 sm:block">
           <ProjectsTable
             caption="Inbox captures"
             columns={[
@@ -88,7 +93,7 @@ export async function CapturesData({
             )}
           </ProjectsTable>
         </div>
-        <div className="border-line border-y sm:hidden">
+        <div className="sm:hidden">
           {captures.length === 0 ? (
             <p className="text-fg-muted py-8 text-center text-[12.5px]">
               No captures
@@ -120,7 +125,7 @@ export async function CapturesData({
             </ul>
           )}
         </div>
-      </div>
+      </ProjectsTableCard>
     </div>
   )
 }
