@@ -11,8 +11,8 @@ A Wiki page belongs to one Project and can reference an Issue and an
 implementation Run. Agents can create and revise documents through
 `wiki_page_create` and `wiki_page_update`. Search bounded metadata with
 `wiki_pages_list`, then read a selected page with `wiki_page_get`. Reuse an existing document when its
-subject already exists. Use `implementation_plan_upsert` for the Issue's
-canonical execution plan, which has its own revision and Run-pinning semantics.
+subject already exists. Use `issue_plan_upsert` for the Issue's
+canonical Issue Plan, which has its own revision and Run-pinning semantics.
 
 `wiki.summaries` lists bounded metadata with optional `issueId` and
 `implementationRunId` filters. It omits document bodies and revision histories,
@@ -32,7 +32,7 @@ history. Document discovery requires `projects.view`, independently of
 ## Revision authorship
 
 Every content edit appends a Wiki revision. A revision records either its human
-author or its AgentExecution. Execution authors must resolve in the same tenant
+author or its Execution. Execution authors must resolve in the same tenant
 and Project, and in the linked Run when present. The existing execution record
 owns harness, exact model identifier and reasoning effort; Wiki does not copy or
 guess these values. Historical missing authors remain unknown. Restoring an old
@@ -46,7 +46,7 @@ to main; they are not the documentation store.
 ## Current boundary
 
 These links establish Issue/Run-level discovery, not a complete Software Catalog
-or Phase Docs workspace. Future Software Entity and Project Phase projections
-should reuse Wiki and these bounded reads rather than create another document
-store. Canonical Run plans and sequenced execution reports keep their existing
-owners and lifecycle rules.
+or Docs section. Future Software Entity and Milestone views should reuse Wiki
+and these bounded reads rather than create another document store. Canonical
+Issue Plans and sequenced Execution Reports keep their existing owners and
+lifecycle rules.

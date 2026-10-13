@@ -48,15 +48,42 @@ Use these meanings when selecting Projects tools and recording work:
 - **Project** — durable workspace for an application, product, service, program, or other body of managed work.
 - **Software Entity** — durable knowledge describing an application, such as a Feature, Subsystem, Component, Service, API Resource, Data Model, or Workflow.
 - **Software Feature** — durable application capability that remains after the work that creates or changes it. This is different from an Issue with WorkItemType `Feature`.
-- **Milestone** — bounded, milestone-oriented planning stage in a Project. The durable model is `Milestone`; the product vocabulary is Milestone. It can contain many Issues, while one Software Feature may span several Milestones.
-- **Cycle** — recurring scheduling time box. A Milestone answers what delivery milestone work contributes to; a Cycle answers when the work is scheduled. Milestone groups work by milestone; Cycle groups work by time.
+- **Milestone** — observable result a Project is pursuing. Issues contribute to a Milestone by purpose; it is not a scheduling window or a stage inside a Run.
+- **Cycle** — scheduling window that answers when work is intended. A Cycle does not describe the result work delivers.
 - **Issue** — concrete schedulable unit of work. A coherent requested change maps to one Issue.
-- **Goal** — configured Issue WorkItemType that contains a substantial work hierarchy. It remains an Issue and is not a Milestone.
+- **Goal** — substantial body of work broken down into related Issues. It remains an Issue and is distinct from the observable result described by a Milestone.
 - **Run** — one implementation attempt for one Issue. One Issue can have multiple Runs over time.
 - **Run Step** — a run-local execution stage inside one Run. It is never a Milestone.
 - **Brief** — bounded instruction for delegated work or another bounded execution.
 - **Execution Report** — durable report from one Execution; reports may be partial or final.
 - **Verification** — structured evidence that required checks passed, failed, were skipped, or remain pending.
+
+Keep a root Execution Live until both its Run and root Execution are terminal.
+A completed assistant turn does not end the Run: the native presence companion
+renews across turn boundaries and stops after both records become terminal, the
+native session ends, or its owning host exits. Finish delegated Executions first, call
+`runs_complete` with `finalizingExecutionId` for the active root Execution, then
+immediately mark that root Execution completed. Stopping its adapter is the
+final handoff step. Never finish the root Execution before the Run, because
+active Executions block Run completion.
+
+## Progressive software understanding
+
+Software Entities describe what the application is; Projects work records
+describe the changes being managed. Search existing Software Entities before
+creating one, and create entities only for durable product or architectural
+concepts. A Software Feature is a lasting application capability, distinct from
+a Feature Issue. Use more than one source of evidence, keep inference explicit,
+and document only the software touched by the current work. A full-application
+baseline is separate explicit work.
+
+Keep the levels readable without dropping engineering truth: At a glance,
+Understand, Technical, and Reference are views of the same structured knowledge.
+Use the canonical Projects vocabulary for work context: Goals organize work,
+Milestones describe observable results, Issues describe changes, Plans describe
+intended work, Runs are implementation attempts, Steps divide Runs, Executions
+record participation, Reports record what Executions did, Verification records
+evidence, and Cycles describe scheduling.
 
 ## Work-shape intake — classify before Issue/Run setup
 
@@ -89,7 +116,7 @@ registration without an observed lease is never reported as Live.
   `direct`); no new Milestone.
 - **Feature** — add or change a user-visible or API-visible capability whose
   parts can be delivered and verified independently. Substantial feature work
-  may earn an Goal, child Issues, and a Milestone.
+  may use a Goal, child Issues, and a Milestone when they fit the work.
 - **Multi-issue work** — a multi-Issue program steered toward one milestone over time.
   It is structure — Goal, child Issues, Milestones, dependencies — never
   one giant Issue.
@@ -478,8 +505,9 @@ Create Run Steps only for real Run stages and update each Step at
 its boundary. Do not call them Milestones. Submit verification and a
 concise partial report at each boundary for long/weaker-model work, then submit
 the final report before Run completion. Do not issue routine model heartbeat
-calls: meaningful development writes establish activity, adapters renew observed
-leases outside the LLM turn, and stale leases are allowed to expire.
+calls: meaningful development writes establish activity, and the root adapter
+renews across assistant-turn boundaries until both the Run and root Execution
+become terminal. Presence expiry never substitutes for Run completion.
 `Live now` requires an observed, unexpired adapter lease and a running execution.
 Registration and development writes establish activity only (Recent). Resolve
 the canonical `prj_...` ID from `development_work_prepare.intent.projectId` or
@@ -490,22 +518,25 @@ Presence expiry never rewrites historical Run or Execution status.
 
 Every harness follows the same intake contract, including interactive roots,
 IDE agents, remote hosts, and CLI workers: bind the real session and Project,
-attach a running execution with its own runtime identity, select a lifecycle
-adapter, verify that execution's observed lease, and stop renewal at task end.
+attach a running Execution with its own runtime identity, select a lifecycle
+adapter, verify that Execution's observed lease, and keep a root lease through
+Run completion. A process wrapper may stop a worker lease when its owned child
+process exits; it does not stand in for the root's Run-lifetime lease.
 `development_session_start` accepts Project keys and resolves the canonical ID
 before writing the session. A root without a CLI child uses a supported native
 or host integration, not a worker-only launch recipe.
 
 When no native adapter supports the current task format and there is no actual
-command to wrap, a session-bounded holder through the existing wrapper is a
-temporary fallback for any harness. It requires runtime-guaranteed termination
-with the owning session, an explicit termination handle, and only that root's
-validated session/execution/Run/Project IDs. Never auto-register the holder as
-an AI worker. Disclose the fallback, verify the projection, and stop it at task
-end, cancellation, handoff, or idle waiting. A timeout or detached shell job
-alone does not establish session ownership. If the runtime cannot guarantee
-cleanup, report the exact presence failure and actively repair it alongside work; pending reconciliation does not satisfy Live presence. Prefer the native
-integration whenever supported; Run completion does not terminate a holder.
+command to wrap, a session-bounded holder is a temporary fallback. It requires
+runtime-guaranteed termination with the owning session, an explicit
+termination handle, and only that root's validated session, Execution, Run,
+and Project IDs. Never auto-register the holder as an AI worker. Disclose the
+fallback and verify the projection. Keep it through Run completion, finish the
+root Execution, then terminate it as the final handoff step. A timeout or
+detached shell job alone does not establish session ownership. If the runtime
+cannot guarantee cleanup, report the exact presence failure and actively repair
+it alongside work; pending reconciliation does not satisfy Live presence.
+Prefer native integration whenever supported.
 
 Record known catalog model/harness keys separately from the raw identifier for
 every harness; do not guess missing provider, route, or reasoning fields. For
@@ -515,10 +546,13 @@ Muse Spark running through Muse Code, the accurate convention is
 report their own identities rather than inheriting that example.
 
 Register the real root before dispatching workers and keep it running through
-integration and verification. Each child finishes independently. Live View
-groups those executions under the actual Project/Milestone/Issue and Run; a child
-exit must not end the root's lease. Supported native companions observe Codex
-and Muse task start/end events and host exit. The MCP server attempts automatic
+integration, verification and Run completion. Complete the Run while the root
+Execution is still running, then finish that Execution and stop its adapter.
+Each child finishes independently. Live View groups those executions under the
+actual Project/Milestone/Issue and Run; a child exit must not end the root's
+lease. Supported native companions observe Codex and Muse task start/end events
+to detect turns, then keep the lease across turn completion until both Run and
+root Execution completion, native-session end, or host exit. The MCP server attempts automatic
 attachment on execution updates when it is under the matching local harness,
 the session has its real externalSessionId, and its native log can be resolved.
 An attachment message is not proof of Live; verify the projection. Remote hosts

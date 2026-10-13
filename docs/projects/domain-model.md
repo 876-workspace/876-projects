@@ -72,6 +72,13 @@ Software Entities retain Feature, Subsystem, Component, Service, API, Data Model
 Workflow, Decision, and Documentation. Qualify cross-layer Features as Software
 Feature. Task Lists retain their own grouping and scheduling behavior.
 
+Software vocabulary is separate from Projects work vocabulary. A Software
+Feature is durable application capability, while a Feature Issue is schedulable
+work. Product Areas, Subsystems, and Software Features describe the application;
+Goals, Milestones, Issues, and Runs describe managed work and delivery. Compact
+Run context uses `milestone` for the Issue result and `steps` for stages inside
+that Run.
+
 Delivery and Reports retain their area names. Existing Milestone navigation now
 uses Milestones and `/milestones`; the removed Phase routes have no redirects.
 
