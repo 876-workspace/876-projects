@@ -13,6 +13,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 
 export const metadata: Metadata = { title: 'Reports' }
@@ -41,32 +42,19 @@ export default async function ReportsPage({ searchParams }: Props) {
         />
         <ReportLinks current={null} period={period} />
 
-        <section
-          aria-labelledby="reports-health"
-          className="flex flex-col gap-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2
-              id="reports-health"
-              className="text-fg text-[13.5px] font-medium"
-            >
-              Project health
-            </h2>
+        <ProjectsTableCard
+          title="Project health"
+          toolbar={
             <CsvExportLink
               href={csvExportHref('health')}
               download="health-report.csv"
             />
-          </div>
-          <Suspense
-            fallback={
-              <div className="border-line min-w-0 overflow-x-auto border-y">
-                <ProjectsTableSkeleton rows={5} columns={5} />
-              </div>
-            }
-          >
+          }
+        >
+          <Suspense fallback={<ProjectsTableSkeleton rows={5} columns={5} />}>
             <HealthReportData orgId={orgId} projectHrefBase="/projects" />
           </Suspense>
-        </section>
+        </ProjectsTableCard>
 
         <section aria-labelledby="reports-work" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
