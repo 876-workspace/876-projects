@@ -60,7 +60,7 @@ export async function TaskListsData({
     )
   }
 
-  const [projectResult, taskListsResult, phasesResult] = await Promise.all([
+  const [projectResult, taskListsResult, milestonesResult] = await Promise.all([
     projects.projects.retrieve(organizationId, projectId),
     projects.taskLists.list(organizationId, projectId),
     projects.milestones.list(organizationId, projectId),
@@ -79,9 +79,12 @@ export async function TaskListsData({
     )
   }
 
-  const loadError = taskListsResult.error ?? phasesResult.error
-  const phaseNames = new Map(
-    (phasesResult.data?.data ?? []).map((phase) => [phase.id, phase.name])
+  const loadError = taskListsResult.error ?? milestonesResult.error
+  const milestoneNames = new Map(
+    (milestonesResult.data?.data ?? []).map((milestone) => [
+      milestone.id,
+      milestone.name,
+    ])
   )
   const taskLists = taskListsResult.data?.data ?? []
 
@@ -115,7 +118,7 @@ export async function TaskListsData({
               <thead className="bg-muted/40 text-muted-foreground text-left text-xs">
                 <tr>
                   <th className="px-4 py-3 font-medium">Task list</th>
-                  <th className="px-4 py-3 font-medium">Phase</th>
+                  <th className="px-4 py-3 font-medium">Milestone</th>
                   <th className="px-4 py-3 font-medium">Owner</th>
                   <th className="px-4 py-3 font-medium">Progress</th>
                   <th className="px-4 py-3 font-medium">Target</th>
@@ -134,7 +137,7 @@ export async function TaskListsData({
                     </td>
                     <td className="px-4 py-3">
                       {taskList.milestoneId
-                        ? (phaseNames.get(taskList.milestoneId) ??
+                        ? (milestoneNames.get(taskList.milestoneId) ??
                           taskList.milestoneId)
                         : '—'}
                     </td>

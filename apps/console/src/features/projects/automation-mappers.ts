@@ -12,7 +12,7 @@ const TRIGGER_VALUES: readonly UiAutomationTrigger[] = [
   'work-item.created',
   'work-item.updated',
   'work-item.state-changed',
-  'phase.completed',
+  'milestone.completed',
   'due-date.approaching',
   'time-entry.submitted',
   'budget.threshold-reached',
@@ -73,10 +73,7 @@ function serviceActionToParams(
         title: action.title,
       }
       if (action.typeKey !== undefined) params.typeKey = action.typeKey
-      if (
-        action.assigneeUserId !== undefined &&
-        action.assigneeUserId !== null
-      )
+      if (action.assigneeUserId !== undefined && action.assigneeUserId !== null)
         params.assigneeUserId = action.assigneeUserId
       return params
     }

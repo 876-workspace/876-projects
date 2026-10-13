@@ -19,7 +19,7 @@ describe('Projects platform navigation children', () => {
       '/projects/issues',
       '/projects/board',
       '/projects/labels',
-      '/projects/phases',
+      '/projects/milestones',
       '/projects/cycles',
       '/projects/task-lists',
       '/projects/calendar',

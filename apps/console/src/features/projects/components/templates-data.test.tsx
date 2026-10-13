@@ -49,7 +49,9 @@ describe('TemplatesData', () => {
     expect(screen.getAllByText('Web Launch')).toHaveLength(2)
     expect(screen.getByText('v3')).toBeInTheDocument()
     expect(
-      screen.getByText('2 phases · 1 task list · 4 work items · 1 dependency')
+      screen.getByText(
+        '2 milestones · 1 task list · 4 work items · 1 dependency'
+      )
     ).toBeInTheDocument()
   })
 

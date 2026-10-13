@@ -17,7 +17,7 @@ import type {
 
 const KNOWN_ACTIVITY_SUBJECTS = [
   'project',
-  'phase',
+  'milestone',
   'work-item',
   'timesheet',
   'automation-run',
@@ -47,9 +47,7 @@ function summarizeActivity(item: ServiceActivityItem): string {
   return action
 }
 
-export function toUiActivityItem(
-  item: ServiceActivityItem,
-): UiActivityItem {
+export function toUiActivityItem(item: ServiceActivityItem): UiActivityItem {
   return {
     object: 'projects.activity',
     id: item.id,
@@ -63,9 +61,7 @@ export function toUiActivityItem(
   }
 }
 
-export function toUiDiscussion(
-  discussion: ServiceDiscussion,
-): UiDiscussion {
+export function toUiDiscussion(discussion: ServiceDiscussion): UiDiscussion {
   return {
     object: 'projects.discussion',
     id: discussion.id,
@@ -81,7 +77,7 @@ export function toUiDiscussion(
 }
 
 export function toUiDiscussionPost(
-  post: ServiceDiscussionPost,
+  post: ServiceDiscussionPost
 ): UiDiscussionPost {
   return {
     object: 'projects.discussion-post',
@@ -108,7 +104,7 @@ export function toUiWikiPage(page: ServiceWikiPage): UiWikiPage {
 
 export function toUiWikiRevision(
   revision: ServiceWikiRevision,
-  position: { index: number; total: number },
+  position: { index: number; total: number }
 ): UiWikiRevision {
   return {
     object: 'projects.wiki-revision',
@@ -121,9 +117,7 @@ export function toUiWikiRevision(
   }
 }
 
-export function toUiClientGrant(
-  grant: ServiceClientGrant,
-): UiClientGrant {
+export function toUiClientGrant(grant: ServiceClientGrant): UiClientGrant {
   return {
     object: 'projects.client-grant',
     id: grant.id,

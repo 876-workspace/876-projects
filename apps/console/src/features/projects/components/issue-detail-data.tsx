@@ -5,7 +5,7 @@ import { Markdown } from '@876/ui/markdown'
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
-import { IssueDetail } from '@876/projects-ui/issue-detail'
+import { IssueActivityPanel, IssueDetail } from '@876/projects-ui/issue-detail'
 
 import { AttachmentsData } from './attachments-data'
 import { formatOperatorDuration } from './operator-format'
@@ -109,9 +109,9 @@ export async function IssueDetailData({
       ) : null}
       <IssueDetail
         issue={issue}
-        events={eventsResult.data?.data ?? []}
         projectHref={`${base}/projects/${issue.projectId}`}
       />
+      <IssueActivityPanel events={eventsResult.data?.data ?? []} />
       <IssueCommentThread comments={commentsResult.data?.data ?? []} />
       <div className="space-y-3">
         <h2 className="text-sm font-semibold">

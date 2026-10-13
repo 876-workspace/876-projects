@@ -84,10 +84,10 @@ export const navConfig = defineNavigation([
             requires: { permission: 'projects/dashboard.view' },
           },
           {
-            key: 'projects-phases',
-            title: 'Phases',
-            href: '/projects/phases',
-            icon: 'phases',
+            key: 'projects-milestones',
+            title: 'Milestones',
+            href: '/projects/milestones',
+            icon: 'milestones',
             requires: { permission: 'projects/dashboard.view' },
           },
           {

@@ -112,7 +112,7 @@ describe('TemplateDetailData', () => {
     expect(screen.getByText('No versions yet.')).toBeInTheDocument()
   })
 
-  it('renders the shared preview phases and work items', async () => {
+  it('renders the shared preview milestones and work items', async () => {
     render(await renderDetail())
 
     expect(screen.getByText('Discover')).toBeInTheDocument()
@@ -158,9 +158,7 @@ describe('TemplateDetailData', () => {
       screen.getByText('Some template details could not be loaded')
     ).toBeInTheDocument()
     expect(screen.getByText('Web Launch')).toBeInTheDocument()
-    expect(
-      screen.getByText('Preview could not be loaded.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Preview could not be loaded.')).toBeInTheDocument()
   })
 
   it('links back to the host templates root', async () => {
@@ -173,9 +171,8 @@ describe('TemplateDetailData', () => {
       })
     )
 
-    expect(screen.getByRole('link', { name: 'Back to templates' })).toHaveAttribute(
-      'href',
-      '/workspace/acme/projects/templates'
-    )
+    expect(
+      screen.getByRole('link', { name: 'Back to templates' })
+    ).toHaveAttribute('href', '/workspace/acme/projects/templates')
   })
 })

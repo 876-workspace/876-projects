@@ -14,7 +14,7 @@ function activityHrefs(base: string, projectId: string) {
   const record = `${base}/projects/${encodeURIComponent(projectId)}`
   return {
     project: `${base}/projects`,
-    phase: `${base}/phases`,
+    milestone: `${base}/milestones`,
     'work-item': `${base}/issues`,
     timesheet: `${base}/time`,
     'automation-run': `${base}/automation`,
@@ -126,8 +126,8 @@ export async function ActivityData({
         .listProjectActivity(organizationId, project.id, {
           limit: GLOBAL_PER_PROJECT_LIMIT,
         })
-        .then((result) => ({ project, result })),
-    ),
+        .then((result) => ({ project, result }))
+    )
   )
 
   const loadError =
@@ -139,7 +139,7 @@ export async function ActivityData({
       (feed.result.data?.items ?? []).map((item) => ({
         item: toUiActivityItem(item),
         projectId: feed.project.id,
-      })),
+      }))
     )
     .sort((a, b) => b.item.createdAt - a.item.createdAt)
     .slice(0, GLOBAL_MERGED_LIMIT)
@@ -158,7 +158,7 @@ export async function ActivityData({
         items={merged.map((entry) => entry.item)}
         hrefBases={{
           project: `${base}/projects`,
-          phase: `${base}/phases`,
+          milestone: `${base}/milestones`,
           'work-item': `${base}/issues`,
           timesheet: `${base}/time`,
           'automation-run': `${base}/automation`,

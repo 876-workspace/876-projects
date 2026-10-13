@@ -208,7 +208,7 @@ export function makeIssueEvent(
   }
 }
 
-export function makePhase(
+export function makeMilestone(
   overrides: Partial<MilestoneDetail> = {}
 ): MilestoneDetail {
   return {
@@ -218,7 +218,7 @@ export function makePhase(
     projectId: 'proj_test',
     key: 'M1',
     name: 'Integration',
-    description: 'Stage integration phase',
+    description: 'Stage integration milestone',
     status: 'open',
     startDate: 1700000000,
     targetDate: 1720000000,
@@ -231,7 +231,7 @@ export function makePhase(
   }
 }
 
-export function makePhaseSummary(
+export function makeMilestoneSummary(
   overrides: Partial<MilestoneSummary> = {}
 ): MilestoneSummary {
   return {
@@ -244,7 +244,7 @@ export function makePhaseSummary(
   }
 }
 
-export function makePhaseEvent(
+export function makeMilestoneEvent(
   overrides: Partial<MilestoneEvent> = {}
 ): MilestoneEvent {
   return {
@@ -252,7 +252,7 @@ export function makePhaseEvent(
     id: 'msevt_1',
     milestoneId: 'ms_test',
     actorUserId: 'user_lead',
-    type: 'phase-created',
+    type: 'milestone-created',
     fromValue: null,
     toValue: null,
     createdAt: 1700000000,
@@ -260,7 +260,7 @@ export function makePhaseEvent(
   }
 }
 
-export function makePhaseField(
+export function makeMilestoneField(
   overrides: Partial<MilestoneCustomField> = {}
 ): MilestoneCustomField {
   return {
@@ -281,7 +281,7 @@ export function makePhaseField(
   }
 }
 
-export function makePhaseFieldValue(
+export function makeMilestoneFieldValue(
   overrides: Partial<MilestoneCustomFieldValue> = {}
 ): MilestoneCustomFieldValue {
   return {
@@ -308,7 +308,7 @@ export function makeCycle(overrides: Partial<Cycle> = {}): Cycle {
     number: 7,
     name: 'Sprint 7',
     description: 'Propulsion sprint',
-    goal: 'Finish static fire',
+    focus: 'Finish static fire',
     startsAt: 1720000000,
     endsAt: 1720604800,
     completedAt: null,
@@ -646,7 +646,7 @@ export function makeProjectTemplate(
     description: 'Standard launch plan',
     currentVersion: 3,
     sourceProjectId: null,
-    counts: { phases: 2, taskLists: 1, workItems: 4, dependencies: 1 },
+    counts: { milestones: 2, taskLists: 1, workItems: 4, dependencies: 1 },
     createdAt: 1720000000,
     updatedAt: 1720604800,
     ...overrides,
@@ -672,9 +672,9 @@ export function makeTemplatePreview(
   return {
     object: 'projects.template-preview',
     startDate: 1720000000,
-    phases: [
+    milestones: [
       {
-        ref: 'phase-discover',
+        ref: 'milestone-discover',
         name: 'Discover',
         start: 1720000000,
         end: 1720604800,
@@ -938,11 +938,13 @@ export function makeWikiPage(overrides: Partial<WikiPage> = {}): WikiPage {
     body: 'Welcome body',
     parentPageId: null,
     issueId: null,
-    implementationRunId: null,
+    runId: null,
     kind: null,
-    implementationPlanStatus: null,
-    implementationPlanSourceRef: null,
-    implementationPlanSummary: null,
+    planStatus: null,
+    planSourceRef: null,
+    planSummary: null,
+    authorUserId: null,
+    authorExecutionId: null,
     revisionCount: 3,
     createdAt: 1700000000,
     updatedAt: 1700000000,

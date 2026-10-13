@@ -3,13 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-import { listOf, makePhase, makeProject, makeTaskList } from '../test-fixtures'
+import {
+  listOf,
+  makeMilestone,
+  makeProject,
+  makeTaskList,
+} from '../test-fixtures'
 
 const mocks = vi.hoisted(() => ({
   listProjects: vi.fn(),
   retrieveProject: vi.fn(),
   listTaskLists: vi.fn(),
-  listPhases: vi.fn(),
+  listMilestones: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -29,7 +34,7 @@ vi.mock('@/lib/clients/projects', () => ({
       list: mocks.listTaskLists,
     },
     milestones: {
-      list: mocks.listPhases,
+      list: mocks.listMilestones,
     },
   },
 }))
@@ -53,23 +58,21 @@ describe('TaskListsData', () => {
       data: listOf([makeTaskList()]),
       error: null,
     })
-    mocks.listPhases.mockResolvedValue({
-      data: listOf([makePhase()]),
+    mocks.listMilestones.mockResolvedValue({
+      data: listOf([makeMilestone()]),
       error: null,
     })
   })
 
   it('renders the project picker when no project is selected', async () => {
-    render(
-      await TaskListsData({ organizationId: 'org_1', base: '/projects' })
-    )
+    render(await TaskListsData({ organizationId: 'org_1', base: '/projects' }))
 
     expect(mocks.listTaskLists).not.toHaveBeenCalled()
     expect(screen.getByText('Select a project')).toBeInTheDocument()
     expect(screen.getByText('Falcon Heavy')).toBeInTheDocument()
   })
 
-  it('renders task-list rows with phase and progress for a project', async () => {
+  it('renders task-list rows with milestone and progress for a project', async () => {
     render(
       await TaskListsData({
         organizationId: 'org_1',
