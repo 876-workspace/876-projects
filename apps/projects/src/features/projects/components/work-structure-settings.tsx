@@ -9,9 +9,12 @@ import type {
 } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/core/client'
 import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
@@ -216,170 +219,177 @@ export function WorkStructureSettings(props: Props) {
         onSubmit={onSubmit}
         className="flex max-w-2xl min-w-0 flex-col gap-3"
       >
-        <h2 className="text-fg text-[13px] font-medium">
-          Add {title.toLowerCase().replace(/s$/, '')}
-        </h2>
-        <ProjectsFormRow label="Name" htmlFor="name" required>
-          <ProjectsInput
-            id="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+        <ProjectsCard className="flex flex-col gap-3">
+          <ProjectsSectionHeading
+            title={`Add ${title.toLowerCase().replace(/s$/, '')}`}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Key" htmlFor="key">
-          <ProjectsInput
-            id="key"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            placeholder={keyFromName(name) || 'auto-generated'}
-          />
-        </ProjectsFormRow>
-        {props.kind === 'milestones' ? (
-          <ProjectsFormRow label="Project" htmlFor="project" required>
-            <ProjectsNativeSelect
-              id="project"
-              value={milestoneProjectId}
-              onChange={(event) => setMilestoneProjectId(event.target.value)}
-              className="w-full"
-            >
-              <option value="">Select a project…</option>
-              {props.projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
+          <ProjectsFormRow label="Name" htmlFor="name" required>
+            <ProjectsInput
+              id="name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
           </ProjectsFormRow>
-        ) : props.kind === 'custom-fields' ? (
-          <>
-            <ProjectsFormRow label="Field type" htmlFor="field-type" required>
+          <ProjectsFormRow label="Key" htmlFor="key">
+            <ProjectsInput
+              id="key"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              placeholder={keyFromName(name) || 'auto-generated'}
+            />
+          </ProjectsFormRow>
+          {props.kind === 'milestones' ? (
+            <ProjectsFormRow label="Project" htmlFor="project" required>
               <ProjectsNativeSelect
-                id="field-type"
-                value={fieldType}
-                onChange={(event) =>
-                  setFieldType(event.target.value as CustomFieldType)
-                }
+                id="project"
+                value={milestoneProjectId}
+                onChange={(event) => setMilestoneProjectId(event.target.value)}
                 className="w-full"
               >
-                {CUSTOM_FIELD_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
+                <option value="">Select a project…</option>
+                {props.projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
                   </option>
                 ))}
               </ProjectsNativeSelect>
             </ProjectsFormRow>
-            {optionField ? (
-              <ProjectsFormRow label="Options" htmlFor="options" required>
-                <ProjectsTextarea
-                  id="options"
-                  value={optionsText}
-                  onChange={(event) => setOptionsText(event.target.value)}
-                  placeholder="One option per line"
-                  rows={3}
+          ) : props.kind === 'custom-fields' ? (
+            <>
+              <ProjectsFormRow label="Field type" htmlFor="field-type" required>
+                <ProjectsNativeSelect
+                  id="field-type"
+                  value={fieldType}
+                  onChange={(event) =>
+                    setFieldType(event.target.value as CustomFieldType)
+                  }
+                  className="w-full"
+                >
+                  {CUSTOM_FIELD_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </ProjectsNativeSelect>
+              </ProjectsFormRow>
+              {optionField ? (
+                <ProjectsFormRow label="Options" htmlFor="options" required>
+                  <ProjectsTextarea
+                    id="options"
+                    value={optionsText}
+                    onChange={(event) => setOptionsText(event.target.value)}
+                    placeholder="One option per line"
+                    rows={3}
+                  />
+                </ProjectsFormRow>
+              ) : null}
+              <ProjectsFormRow label="Required" htmlFor="required">
+                <input
+                  id="required"
+                  type="checkbox"
+                  checked={required}
+                  onChange={(event) => setRequired(event.target.checked)}
+                  className="border-line-strong accent-primary size-4 cursor-pointer rounded"
                 />
               </ProjectsFormRow>
-            ) : null}
-            <ProjectsFormRow label="Required" htmlFor="required">
-              <input
-                id="required"
-                type="checkbox"
-                checked={required}
-                onChange={(event) => setRequired(event.target.checked)}
-                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+              <ProjectsFormRow label="Applies to">
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {props.workItemTypes.map((type) => (
+                    <label
+                      key={type.id}
+                      className="text-fg flex cursor-pointer items-center gap-2 text-[12.5px]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={typeIds.includes(type.id)}
+                        className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+                        onChange={(event) =>
+                          setTypeIds((current) =>
+                            event.target.checked
+                              ? [...current, type.id]
+                              : current.filter((id) => id !== type.id)
+                          )
+                        }
+                      />
+                      {type.name}
+                    </label>
+                  ))}
+                </div>
+              </ProjectsFormRow>
+            </>
+          ) : (
+            <ProjectsFormRow label="Color" htmlFor="color">
+              <ProjectsInput
+                id="color"
+                type="color"
+                value={color}
+                onChange={(event) => setColor(event.target.value)}
+                className="h-9 w-16"
               />
             </ProjectsFormRow>
-            <ProjectsFormRow label="Applies to">
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {props.workItemTypes.map((type) => (
-                  <label
-                    key={type.id}
-                    className="text-fg flex cursor-pointer items-center gap-2 text-[12.5px]"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={typeIds.includes(type.id)}
-                      className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-                      onChange={(event) =>
-                        setTypeIds((current) =>
-                          event.target.checked
-                            ? [...current, type.id]
-                            : current.filter((id) => id !== type.id)
-                        )
-                      }
-                    />
-                    {type.name}
-                  </label>
-                ))}
-              </div>
-            </ProjectsFormRow>
-          </>
-        ) : (
-          <ProjectsFormRow label="Color" htmlFor="color">
-            <ProjectsInput
-              id="color"
-              type="color"
-              value={color}
-              onChange={(event) => setColor(event.target.value)}
-              className="h-9 w-16"
-            />
-          </ProjectsFormRow>
-        )}
-        <div className="flex justify-end">
-          <ProjectsButton
-            type="submit"
+          )}
+          <div className="flex justify-end">
+            <ProjectsButton
+              type="submit"
 
-            disabled={
-              !name.trim() ||
-              pending ||
-              (props.kind === 'milestones' && !milestoneProjectId) ||
-              (props.kind === 'custom-fields' &&
-                optionField &&
-                !optionsText.trim())
-            }
-          >
-            {pending ? 'Saving…' : 'Add'}
-          </ProjectsButton>
-        </div>
-      </form>
-      <div className="border-line divide-line divide-y border-y">
-        {props.items.length === 0 ? (
-          <p className="text-fg-muted p-4 text-sm">
-            No {title.toLowerCase()} yet.
-          </p>
-        ) : (
-          props.items.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between gap-4 py-3"
+              disabled={
+                !name.trim() ||
+                pending ||
+                (props.kind === 'milestones' && !milestoneProjectId) ||
+                (props.kind === 'custom-fields' &&
+                  optionField &&
+                  !optionsText.trim())
+              }
             >
-              <div>
-                <p className="text-fg text-[12.5px] font-medium">
-                  {'label' in item ? item.label : item.name}
-                </p>
-                <p className="text-fg-muted text-xs">{item.key}</p>
-                {'fieldType' in item ? (
-                  <p className="text-fg-muted text-xs">{item.fieldType}</p>
-                ) : null}
-                {'category' in item ? (
-                  <p className="text-fg-muted text-xs">{item.category}</p>
-                ) : null}
-                {'status' in item ? (
-                  <p className="text-fg-muted text-xs">{item.status}</p>
-                ) : null}
-              </div>
-              <ProjectsButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={pending || ('isDefault' in item && item.isDefault)}
-                onClick={() => remove(item.id)}
+              {pending ? 'Saving…' : 'Add'}
+            </ProjectsButton>
+          </div>
+        </ProjectsCard>
+      </form>
+      <ProjectsTableCard
+        title={title}
+        footer={`${props.items.length} ${title.toLowerCase()} in this view`}
+      >
+        <div className="divide-line divide-y">
+          {props.items.length === 0 ? (
+            <p className="text-fg-muted py-12 text-center text-[12.5px]">
+              No {title.toLowerCase()} yet.
+            </p>
+          ) : (
+            props.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-4 py-3"
               >
-                Remove
-              </ProjectsButton>
-            </div>
-          ))
-        )}
-      </div>
+                <div>
+                  <p className="text-fg text-[12.5px] font-medium">
+                    {'label' in item ? item.label : item.name}
+                  </p>
+                  <p className="text-fg-muted text-xs">{item.key}</p>
+                  {'fieldType' in item ? (
+                    <p className="text-fg-muted text-xs">{item.fieldType}</p>
+                  ) : null}
+                  {'category' in item ? (
+                    <p className="text-fg-muted text-xs">{item.category}</p>
+                  ) : null}
+                  {'status' in item ? (
+                    <p className="text-fg-muted text-xs">{item.status}</p>
+                  ) : null}
+                </div>
+                <ProjectsButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending || ('isDefault' in item && item.isDefault)}
+                  onClick={() => remove(item.id)}
+                >
+                  Remove
+                </ProjectsButton>
+              </div>
+            ))
+          )}
+        </div>
+      </ProjectsTableCard>
     </div>
   )
 }
