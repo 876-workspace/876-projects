@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ProjectMark } from './project-mark'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { Project } from '@876/projects/contracts'
@@ -69,7 +70,7 @@ function ProjectCell({
     <MobileListCell
       href={`${projectsHref}/${project.id}`}
       label={`View project ${project.name}`}
-      avatar={project.key.slice(0, 2)}
+      avatar={<ProjectMark name={project.name} identity={project.identity} />}
       avatarClassName={avatarTone(project.key)}
       title={project.name}
       subtitle={

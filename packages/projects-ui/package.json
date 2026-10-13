@@ -7,6 +7,10 @@
   "private": true,
   "sideEffects": false,
   "exports": {
+    "./project-mark": {
+      "types": "./src/project-mark.tsx",
+      "default": "./src/project-mark.tsx"
+    },
     "./status-badges": {
       "types": "./src/status-badges.tsx",
       "default": "./src/status-badges.tsx"

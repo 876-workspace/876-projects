@@ -46,16 +46,16 @@ describe('AgentIdentity responsive contract', () => {
   it('shows the full model name on mobile without single-line truncate', () => {
     render(
       <AgentIdentity
-        execution={execution({ modelName: 'Muse Spark (muse-spark)' })}
+        execution={execution({ modelName: 'gpt-6.1-sol' })}
         now={NOW}
       />
     )
     const mobile = screen.getByTestId('agent-identity-mobile')
     const name = within(mobile).getByTestId('agent-model-name')
-    expect(name).toHaveTextContent('Muse Spark (muse-spark)')
+    expect(name).toHaveTextContent('GPT 6.1 Sol')
     expect(name).toHaveClass('line-clamp-2')
     expect(name.className.split(/\s+/)).not.toContain('truncate')
-    expect(name).toHaveAttribute('title', 'Muse Spark (muse-spark)')
+    expect(name).toHaveAttribute('title', 'GPT 6.1 Sol')
   })
 
   it('keeps harness name and icon visible on mobile', () => {

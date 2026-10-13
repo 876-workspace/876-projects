@@ -1,6 +1,7 @@
 import type { ActiveExecutionSummary } from '@876/projects/contracts'
+import Link from 'next/link'
 import { ExecutionIdentity } from './execution-identity'
-import { formatDuration } from '../relative-time'
+import { formatDuration, formatRelativeTime } from '../relative-time'
 
 export function executionTree(executions: ActiveExecutionSummary[]) {
   const byId = new Map(executions.map((execution) => [execution.id, execution]))
@@ -38,18 +39,35 @@ export function ExecutionList({
             data-depth={depth}
             style={{ marginInlineStart: Math.min(depth, 4) * 12 }}
           >
-            <details className="border-line border-b py-2 last:border-0">
-              <summary className="min-h-11 cursor-pointer text-xs">
-                <ExecutionIdentity execution={execution} />
-                <span className="text-fg-muted">
-                  {execution.status}, {execution.presence?.state ?? 'offline'}
-                  {execution.startedAt
-                    ? `, ${execution.finishedAt ? 'ran' : execution.presence?.state === 'live' ? 'live' : 'open'} for ${formatDuration((execution.finishedAt ?? now) - execution.startedAt)}`
-                    : ''}
-                </span>
-              </summary>
-              <ExecutionIdentity execution={execution} detailed />
-            </details>
+            <div className="border-line border-b py-2 last:border-0">
+              <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <ExecutionIdentity execution={execution} />
+                  <span className="text-fg-muted">
+                    {execution.status}
+                    {execution.startedAt
+                      ? ` · ${formatDuration(Math.max(0, (execution.finishedAt ?? now) - execution.startedAt))}`
+                      : ''}
+                  </span>
+                  {execution.status === 'running' &&
+                  execution.presence?.state !== 'live' ? (
+                    <p className="text-warn mt-1 text-xs">
+                      No signal
+                      {execution.leaseObservedAt != null
+                        ? ` · last seen ${formatRelativeTime(execution.leaseObservedAt, now)}`
+                        : ''}
+                    </p>
+                  ) : null}
+                </div>
+                <Link
+                  href={`/delivery/executions/${execution.id}`}
+                  className="text-fg-muted flex min-h-11 shrink-0 items-center px-2 underline"
+                  aria-label={`Open ${execution.role} execution`}
+                >
+                  Details
+                </Link>
+              </div>
+            </div>
           </li>
         ))}
       </ol>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useNow } from './use-now'
 import {
   activeDeliveryScopeListSchema,
   type ActiveDeliveryScope,
@@ -31,7 +32,7 @@ export function useLiveDelivery(
   includeAttention = false
 ) {
   const [scopes, setScopes] = useState(initialScopes)
-  const [now, setNow] = useState(generatedAt)
+  const [now, setNow] = useNow(generatedAt, enabled)
   const [failed, setFailed] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const previous = useRef(initialScopes)
@@ -114,20 +115,15 @@ export function useLiveDelivery(
       if (!document.hidden) void refresh()
     }
     const poll = window.setInterval(() => void refresh(), interval)
-    const tick = window.setInterval(() => {
-      if (!document.hidden)
-        setNow(Math.floor(Date.now() / 1000) + offset.current)
-    }, 30_000)
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('online', visibility)
     return () => {
       stopped = true
       controller?.abort()
       window.clearInterval(poll)
-      window.clearInterval(tick)
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('online', visibility)
     }
-  }, [enabled, includeAttention, interval])
+  }, [enabled, includeAttention, interval, setNow])
   return { scopes, now, failed, announcement }
 }
