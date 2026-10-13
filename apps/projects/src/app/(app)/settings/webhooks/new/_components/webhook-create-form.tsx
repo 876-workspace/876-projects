@@ -6,8 +6,10 @@ import { useState, type FormEvent } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsWebhookEventPicker } from '../../_components/webhook-event-picker'
 
@@ -61,40 +63,43 @@ export function WebhookCreateForm({ eventOptions }: Props) {
           description={error.message}
         />
       ) : null}
-      <div>
-        <ProjectsFieldLabel htmlFor="webhook-endpoint-url">
-          URL
-        </ProjectsFieldLabel>
-        <ProjectsInput
-          id="webhook-endpoint-url"
-          name="url"
-          inputMode="url"
-          placeholder="https://hooks.example.com/projects"
-          autoComplete="off"
-        />
-      </div>
-      <ProjectsWebhookEventPicker options={eventOptions} />
-      <label
-        htmlFor="webhook-endpoint-enabled"
-        className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
-      >
-        <input
-          id="webhook-endpoint-enabled"
-          name="enabled"
-          type="checkbox"
-          defaultChecked
-          className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-        />
-        Enabled
-      </label>
-      <div className="flex items-center gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
-          {pending ? 'Creating…' : 'Create endpoint'}
-        </ProjectsButton>
-        <ProjectsButton variant="secondary" href="/settings/webhooks">
-          Cancel
-        </ProjectsButton>
-      </div>
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Endpoint" />
+        <div>
+          <ProjectsFieldLabel htmlFor="webhook-endpoint-url">
+            URL
+          </ProjectsFieldLabel>
+          <ProjectsInput
+            id="webhook-endpoint-url"
+            name="url"
+            inputMode="url"
+            placeholder="https://hooks.example.com/projects"
+            autoComplete="off"
+          />
+        </div>
+        <ProjectsWebhookEventPicker options={eventOptions} />
+        <label
+          htmlFor="webhook-endpoint-enabled"
+          className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
+        >
+          <input
+            id="webhook-endpoint-enabled"
+            name="enabled"
+            type="checkbox"
+            defaultChecked
+            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+          />
+          Enabled
+        </label>
+        <div className="flex items-center gap-2">
+          <ProjectsButton type="submit" disabled={pending}>
+            {pending ? 'Creating…' : 'Create endpoint'}
+          </ProjectsButton>
+          <ProjectsButton variant="secondary" href="/settings/webhooks">
+            Cancel
+          </ProjectsButton>
+        </div>
+      </ProjectsCard>
     </form>
   )
 }

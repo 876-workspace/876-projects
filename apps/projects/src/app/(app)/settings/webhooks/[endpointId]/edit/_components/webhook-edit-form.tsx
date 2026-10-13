@@ -7,8 +7,10 @@ import { useState, type FormEvent } from 'react'
 import { webhookEndpointsClient } from '@/lib/client'
 import { generateWebhookSecret } from '@/lib/integration-mappers'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsOneTimeSecret } from '../../../../_components/one-time-secret'
 import { ProjectsWebhookEventPicker } from '../../../_components/webhook-event-picker'
@@ -102,49 +104,52 @@ export function WebhookEditForm({
             Endpoint saved.
           </p>
         ) : null}
-        <div>
-          <ProjectsFieldLabel htmlFor="webhook-edit-url">
-            URL
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="webhook-edit-url"
-            name="url"
-            inputMode="url"
-            defaultValue={initialUrl}
-            autoComplete="off"
+        <ProjectsCard>
+          <ProjectsSectionHeading title="Endpoint" />
+          <div>
+            <ProjectsFieldLabel htmlFor="webhook-edit-url">
+              URL
+            </ProjectsFieldLabel>
+            <ProjectsInput
+              id="webhook-edit-url"
+              name="url"
+              inputMode="url"
+              defaultValue={initialUrl}
+              autoComplete="off"
+            />
+          </div>
+          <ProjectsWebhookEventPicker
+            options={eventOptions}
+            defaultSelected={initialEventTypes}
           />
-        </div>
-        <ProjectsWebhookEventPicker
-          options={eventOptions}
-          defaultSelected={initialEventTypes}
-        />
-        <label
-          htmlFor="webhook-edit-enabled"
-          className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
-        >
-          <input
-            id="webhook-edit-enabled"
-            name="enabled"
-            type="checkbox"
-            defaultChecked={initialEnabled}
-            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-          />
-          Enabled
-        </label>
-        <div className="flex items-center gap-2">
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending ? 'Saving…' : 'Save endpoint'}
-          </ProjectsButton>
-          <ProjectsButton
-            variant="secondary"
-            href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
+          <label
+            htmlFor="webhook-edit-enabled"
+            className="text-fg flex w-fit cursor-pointer items-center gap-2 text-[12px] font-medium"
           >
-            Cancel
-          </ProjectsButton>
-        </div>
+            <input
+              id="webhook-edit-enabled"
+              name="enabled"
+              type="checkbox"
+              defaultChecked={initialEnabled}
+              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+            />
+            Enabled
+          </label>
+          <div className="flex items-center gap-2">
+            <ProjectsButton type="submit" disabled={pending}>
+              {pending ? 'Saving…' : 'Save endpoint'}
+            </ProjectsButton>
+            <ProjectsButton
+              variant="secondary"
+              href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
+            >
+              Cancel
+            </ProjectsButton>
+          </div>
+        </ProjectsCard>
       </form>
-      <section aria-label="Rotate secret" className="flex flex-col gap-3">
-        <h2 className="text-fg text-[15px] font-medium">Signing secret</h2>
+      <ProjectsCard className="flex flex-col gap-3">
+        <ProjectsSectionHeading title="Signing secret" />
         <p className="text-fg-muted text-[12.5px]">
           Rotation replaces the signing secret immediately. The new value is
           shown once — update the receiver before rotating.
@@ -162,7 +167,7 @@ export function WebhookEditForm({
         {rotatedSecret !== null ? (
           <ProjectsOneTimeSecret secret={rotatedSecret} />
         ) : null}
-      </section>
+      </ProjectsCard>
     </div>
   )
 }

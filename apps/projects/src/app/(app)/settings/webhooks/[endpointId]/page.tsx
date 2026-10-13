@@ -9,6 +9,7 @@ import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table'
@@ -74,17 +75,19 @@ export default async function WebhookEndpointPage({ params }: Props) {
         }
       />
       <div className="flex min-w-0 flex-col gap-6">
-        <section aria-label="Deliveries" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[15px] font-medium">Deliveries</h2>
-          {deliveries.error ? (
-            <ProjectsNotice
-              title="Deliveries could not be loaded"
-              description={deliveries.error.message}
-            />
-          ) : (
+        {deliveries.error ? (
+          <ProjectsNotice
+            title="Deliveries could not be loaded"
+            description={deliveries.error.message}
+          />
+        ) : (
+          <ProjectsTableCard
+            title="Deliveries"
+            footer={`${rows.length} deliveries in this view`}
+          >
             <ProjectsWebhookDeliveryTable deliveries={rows} />
-          )}
-        </section>
+          </ProjectsTableCard>
+        )}
         <WebhookDeliveryManager deliveries={rows} />
       </div>
     </div>
