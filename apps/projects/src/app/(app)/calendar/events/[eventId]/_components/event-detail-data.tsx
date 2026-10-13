@@ -11,6 +11,8 @@ import { describeRecurrence } from '@/features/projects/event-input'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -132,10 +134,9 @@ export async function EventDetailData({
         </div>
 
         <section aria-label="Event details">
-          <h2 className="text-fg-muted mb-2 px-1 text-[11px] font-medium">
-            Details
-          </h2>
-          <FactRail>
+          <ProjectsCard>
+            <ProjectsSectionHeading title="Details" />
+            <FactRail>
             <dl>
               <FactRow label="Project">
                 <Link
@@ -182,7 +183,8 @@ export async function EventDetailData({
                 <FactRow label="Repeats">{recurrence}</FactRow>
               ) : null}
             </dl>
-          </FactRail>
+            </FactRail>
+          </ProjectsCard>
         </section>
       </div>
     </div>

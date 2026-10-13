@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 
 type Platform = 'ios' | 'android' | 'desktop'
 
@@ -82,7 +84,7 @@ export function InstallGuide() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       {canPrompt ? (
         <div>
           <ProjectsButton disabled={prompting} onClick={() => void install()}>
@@ -94,12 +96,14 @@ export function InstallGuide() {
         <PlatformInstructions key={platform} platform={platform} />
       ))}
       <section>
-        <h2 className="text-fg text-[15px] font-medium">After you install</h2>
-        <ul className="text-fg-muted mt-3 flex list-disc flex-col gap-2 pl-5 text-[13px]">
-          <li>Opens without browser chrome.</li>
-          <li>Keeps you signed in.</li>
-          <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
-        </ul>
+        <ProjectsCard>
+          <ProjectsSectionHeading title="After you install" />
+          <ul className="text-fg-muted flex list-disc flex-col gap-2 pl-5 text-[13px]">
+            <li>Opens without browser chrome.</li>
+            <li>Keeps you signed in.</li>
+            <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
+          </ul>
+        </ProjectsCard>
       </section>
     </div>
   )
@@ -109,18 +113,19 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'ios') {
     return (
       <section>
-        <h2 className="text-fg text-[15px] font-medium">
-          iPhone / iPad (Safari)
-        </h2>
-        <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
-          <li>
-            Open 876 Projects in Safari; Chrome on iOS cannot install a web app.
-          </li>
-          <li>Tap Share.</li>
-          <li>
-            Tap <em>Add to Home Screen</em>, then Add.
-          </li>
-        </ol>
+        <ProjectsCard>
+          <ProjectsSectionHeading title="iPhone / iPad (Safari)" />
+          <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+            <li>
+              Open 876 Projects in Safari; Chrome on iOS cannot install a web
+              app.
+            </li>
+            <li>Tap Share.</li>
+            <li>
+              Tap <em>Add to Home Screen</em>, then Add.
+            </li>
+          </ol>
+        </ProjectsCard>
       </section>
     )
   }
@@ -128,29 +133,33 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'android') {
     return (
       <section>
-        <h2 className="text-fg text-[15px] font-medium">Android (Chrome)</h2>
-        <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
-          <li>Open the ⋮ menu.</li>
-          <li>
-            Tap <em>Add to Home screen</em> or <em>Install app</em>.
-          </li>
-          <li>Tap Install.</li>
-        </ol>
+        <ProjectsCard>
+          <ProjectsSectionHeading title="Android (Chrome)" />
+          <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+            <li>Open the ⋮ menu.</li>
+            <li>
+              Tap <em>Add to Home screen</em> or <em>Install app</em>.
+            </li>
+            <li>Tap Install.</li>
+          </ol>
+        </ProjectsCard>
       </section>
     )
   }
 
   return (
     <section>
-      <h2 className="text-fg text-[15px] font-medium">
-        Desktop (Chrome / Edge)
-      </h2>
-      <ol className="text-fg-muted mt-3 flex list-decimal flex-col gap-2 pl-5 text-[13px]">
-        <li>Click the install icon in the address bar, or open the ⋮ menu.</li>
-        <li>
-          Click <em>Install 876 Projects</em>.
-        </li>
-      </ol>
+      <ProjectsCard>
+        <ProjectsSectionHeading title="Desktop (Chrome / Edge)" />
+        <ol className="text-fg-muted flex list-decimal flex-col gap-2 pl-5 text-[13px]">
+          <li>
+            Click the install icon in the address bar, or open the ⋮ menu.
+          </li>
+          <li>
+            Click <em>Install 876 Projects</em>.
+          </li>
+        </ol>
+      </ProjectsCard>
     </section>
   )
 }

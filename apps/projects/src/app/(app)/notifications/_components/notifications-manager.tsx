@@ -6,6 +6,7 @@ import { useState } from 'react'
 
 import { notificationsClient } from '@/lib/client'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsNotificationList } from './notification-list'
@@ -77,10 +78,12 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
           </ProjectsButton>
         ) : null}
       </div>
-      <ProjectsNotificationList
-        notifications={notifications}
-        hrefFor={hrefFor}
-      />
+      <ProjectsCard>
+        <ProjectsNotificationList
+          notifications={notifications}
+          hrefFor={hrefFor}
+        />
+      </ProjectsCard>
       {unread.length > 0 ? (
         <section
           aria-label="Mark notifications read"
