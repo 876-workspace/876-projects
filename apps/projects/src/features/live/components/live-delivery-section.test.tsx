@@ -22,7 +22,7 @@ it('uses the shared cards on Home, attention first, capped at three with See all
   expect(
     screen.getByRole('link', { name: 'See all' }).getAttribute('href')
   ).toBe('/delivery/live')
-  expect(screen.queryByText(/live agent/)).toBeNull()
+  expect(screen.getByText(/live agent/)).toBeTruthy()
 })
 it('renders all scopes on the Live page and bounds recent activity to five', () => {
   const { container } = render(

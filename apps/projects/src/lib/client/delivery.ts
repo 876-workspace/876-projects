@@ -5,6 +5,7 @@ import type {
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
   Run,
+  RunTaskList,
   AiObservationResolutionInput,
   AiModelObservation,
 } from '@876/projects/contracts'
@@ -14,6 +15,12 @@ import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
+  runTasks(runId: string, signal?: AbortSignal) {
+    return request<RunTaskList>(
+      `/api/delivery/runs/${encodeURIComponent(runId)}/tasks`,
+      { signal }
+    )
+  },
   reconcileObservation(id: string, body: AiObservationResolutionInput) {
     return request<AiModelObservation>(
       `/api/ai-catalog/observations/${encodeURIComponent(id)}/reconcile`,

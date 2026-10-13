@@ -6,6 +6,27 @@ import { homeLiveScopes } from '../visible-scopes'
 
 afterEach(cleanup)
 describe('task-centric Live card', () => {
+  it('shows five Tasks as the sole progress denominator and never lists its root as a subagent', () => {
+    const scope = liveScope()
+    scope.progress.steps = { total: 3, currentIndex: 2 }
+    scope.progress.tasks = {
+      total: 5,
+      completed: 2,
+      inProgress: 1,
+      blocked: 0,
+      failed: 0,
+    }
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuemax',
+      '5'
+    )
+    expect(screen.getByText('2/5 · 1 active')).toBeTruthy()
+    expect(screen.getByLabelText('1 executing')).toHaveTextContent('1')
+    expect(screen.queryByText(/executing/)).toBeNull()
+    expect(screen.queryByText(/Step \d|Run #|Subagents/)).toBeNull()
+    expect(screen.queryByText('Codex')).toBeNull()
+  })
   it('keeps verification visible with a check icon and the actual check stage', () => {
     const scope = liveScope()
     scope.lifecycle!.state = 'verifying'
@@ -17,10 +38,10 @@ describe('task-centric Live card', () => {
       status: 'running',
     }
     const { container } = render(<LiveScopeCard scope={scope} now={1000} />)
-    expect(screen.getByText('verifying')).toBeTruthy()
-    const stage = screen.getByLabelText('Current verification stage')
-    expect(stage.textContent).toBe('Run tests, typechecks and lint')
-    expect(stage.querySelector('[aria-hidden]')).not.toBeNull()
+    expect(screen.getByText('Verifying')).toBeTruthy()
+    expect(screen.getByText('Run tests, typechecks and lint')).toBeTruthy()
+    expect(screen.queryByText('Implementing')).toBeNull()
+    expect(screen.queryByText(/Run #/)).toBeNull()
     expect(container.querySelector('article')).not.toBeNull()
     expect(screen.queryByText('No signal')).toBeNull()
   })
@@ -35,10 +56,13 @@ describe('task-centric Live card', () => {
     expect(screen.getAllByText('GPT 6 Sol')).toHaveLength(1)
     expect(screen.queryByRole('progressbar')).toBeNull()
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.queryByRole('heading', { name: 'Executions' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Checklist' })).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Open Milestone' }).getAttribute('href')
+      screen.getByRole('link', { name: scope.scope.title }).getAttribute('href')
     ).toBe('/milestones/milestone-1')
+    expect(
+      screen.queryByText(/View Issue|View Run|View Project|Base:|Branch:/)
+    ).toBeNull()
   })
   it('keeps the current-work timer stable across presence refetches and scopes expansion to the Run', () => {
     const scope = liveScope()
@@ -98,7 +122,7 @@ describe('task-centric Live card', () => {
       '1 of 3 tasks complete'
     )
     expect(screen.getByText(/last seen/i)).toBeTruthy()
-    expect(screen.getAllByText('No signal')).toHaveLength(1)
+    expect(screen.getByText(/No signal/)).toBeTruthy()
   })
   it('caps Home at three and orders actionable states first', () => {
     const scopes = Array.from({ length: 6 }, () => liveScope())

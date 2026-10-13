@@ -6,11 +6,13 @@ import {
 
 import {
   activeAgentCount,
-  executionTopologyLabel,
+  isGraceVisible,
   isLiveHomeWork,
   liveHomeWork,
+  mergeLiveWork,
   resolveHomePresence,
   sortHomeActiveWork,
+  stableExecutionOrder,
   subAgents,
 } from './live-presence'
 
@@ -95,13 +97,18 @@ describe('Home live presence', () => {
     expect(liveHomeWork([live], 1000)).toEqual([live])
   })
 
-  it('excludes an item whose published live presence has expired', () => {
+  it('degrades an item whose published live presence just expired instead of dropping it', () => {
     const expired = work({
       presence: { ...work().presence!, expiresAt: 999 },
     })
 
     expect(isLiveHomeWork(expired, 1000)).toBe(false)
-    expect(liveHomeWork([expired], 1000)).toEqual([])
+    expect(liveHomeWork([expired], 1000)).toEqual([expired])
+
+    const cold = work({
+      presence: { ...work().presence!, expiresAt: 100 },
+    })
+    expect(liveHomeWork([cold], 1000)).toEqual([])
   })
 
   it.each(['recent', 'idle', 'stale', 'offline'] as const)(
@@ -165,42 +172,6 @@ describe('Home live presence', () => {
     ])
   })
 
-  it('uses topology-specific labels and identifies Run-local work as steps', () => {
-    const direct = work()
-    expect(executionTopologyLabel(direct, 1000)).toBe('Direct · Run #1')
-
-    const singleStep = work({
-      run: { ...work().run!, executionPattern: 'orchestrated' },
-      currentStep: {
-        id: 'step-1',
-        key: 'api',
-        title: 'API implementation',
-        status: 'running',
-      },
-      stepProgress: { currentIndex: 1, total: 1 },
-    })
-    expect(executionTopologyLabel(singleStep, 1000)).toBe('Orchestrated')
-
-    const milestoned = work({
-      run: { ...work().run!, executionPattern: 'orchestrated' },
-      currentStep: {
-        id: 'step-2',
-        key: 'ui',
-        title: 'Home UI',
-        status: 'running',
-      },
-      stepProgress: { currentIndex: 2, total: 5 },
-    })
-    expect(executionTopologyLabel(milestoned, 1000)).toBe(
-      'Orchestrated · Step 2 of 5 · Home UI'
-    )
-
-    const parallel = work({
-      run: { ...work().run!, executionPattern: 'parallel' },
-    })
-    expect(executionTopologyLabel(parallel, 1000)).toBe('Parallel · 1 worker')
-  })
-
   it('shows every child agent without listing the orchestrator twice', () => {
     const orchestrator = {
       ...work().activeExecutions[0]!,
@@ -208,10 +179,16 @@ describe('Home live presence', () => {
       role: 'orchestrator' as const,
     }
     const children = [
-      { ...work().activeExecutions[0]!, id: 'child-1' },
-      { ...work().activeExecutions[0]!, id: 'child-2' },
-      { ...work().activeExecutions[0]!, id: 'child-3' },
-      { ...work().activeExecutions[0]!, id: 'child-4' },
+      {
+        ...work().activeExecutions[0]!,
+        id: 'child-1',
+        parentExecutionId: 'orchestrator-1',
+      },
+      {
+        ...work().activeExecutions[0]!,
+        id: 'child-2',
+        parentExecutionId: 'orchestrator-1',
+      },
     ]
     const item = work({
       run: { ...work().run!, executionPattern: 'orchestrated' },
@@ -220,5 +197,82 @@ describe('Home live presence', () => {
     })
 
     expect(subAgents(item)).toEqual(children)
+  })
+
+  it('treats resumed replacement roots as history, never subagents', () => {
+    const crashed = {
+      ...work().activeExecutions[0]!,
+      id: 'root-old',
+      parentExecutionId: null,
+    }
+    const resumed = {
+      ...work().activeExecutions[0]!,
+      id: 'root-new',
+      parentExecutionId: null,
+    }
+    const item = work({
+      run: { ...work().run!, executionPattern: 'continued' },
+      activeExecutions: [crashed, resumed],
+    })
+
+    expect(subAgents(item)).toEqual([])
+  })
+
+  it('does not call parallel root peers subagents without parent links', () => {
+    const peers = [
+      { ...work().activeExecutions[0]!, id: 'peer-1' },
+      { ...work().activeExecutions[0]!, id: 'peer-2' },
+    ]
+    const item = work({
+      run: { ...work().run!, executionPattern: 'parallel' },
+      activeExecutions: peers,
+    })
+
+    expect(subAgents(item)).toEqual([])
+  })
+
+  it('keeps a row visible briefly after its lease lapses', () => {
+    const lapsed = (expiresAt: number) => {
+      const base = work()
+      return work({
+        presence: { ...base.presence!, expiresAt },
+        activeExecutions: base.activeExecutions.map((execution) => ({
+          ...execution,
+          presence: { ...execution.presence!, expiresAt },
+        })),
+      })
+    }
+    const gap = lapsed(990)
+    expect(isGraceVisible(gap, 1000)).toBe(true)
+    expect(liveHomeWork([gap], 1000)).toEqual([gap])
+    expect(activeAgentCount(gap, 1000)).toBe(0)
+
+    const cold = lapsed(500)
+    expect(isGraceVisible(cold, 1000)).toBe(false)
+    expect(liveHomeWork([cold], 1000)).toEqual([])
+  })
+
+  it('merges polls without dropping rows inside the grace window', () => {
+    const gap = work({
+      presence: { ...work().presence!, expiresAt: 990 },
+    })
+    const cold = work({
+      issue: { ...work().issue, id: 'issue-2', identifier: 'PROJ-2' },
+      run: { ...work().run!, id: 'run-2' },
+      presence: { ...work().presence!, expiresAt: 500 },
+    })
+    expect(mergeLiveWork([gap, cold], [], 1000)).toEqual([gap])
+    expect(mergeLiveWork([gap], [gap], 1000)).toEqual([gap])
+  })
+
+  it('orders executions deterministically regardless of input order', () => {
+    const first = { ...work().activeExecutions[0]!, id: 'a-first' }
+    const second = { ...work().activeExecutions[0]!, id: 'b-second' }
+    expect(
+      stableExecutionOrder([second, first]).map((item) => item.id)
+    ).toEqual(['a-first', 'b-second'])
+    expect(
+      stableExecutionOrder([first, second]).map((item) => item.id)
+    ).toEqual(['a-first', 'b-second'])
   })
 })

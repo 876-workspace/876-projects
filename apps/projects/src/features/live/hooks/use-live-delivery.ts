@@ -32,6 +32,11 @@ export function useLiveDelivery(
   includeAttention = false
 ) {
   const [scopes, setScopes] = useState(initialScopes)
+  const [seed, setSeed] = useState({ scopes: initialScopes, generatedAt })
+  if (seed.scopes !== initialScopes && generatedAt > seed.generatedAt) {
+    setSeed({ scopes: initialScopes, generatedAt })
+    setScopes(initialScopes)
+  }
   const [now, setNow] = useNow(generatedAt, enabled)
   const [failed, setFailed] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -117,12 +122,16 @@ export function useLiveDelivery(
     const poll = window.setInterval(() => void refresh(), interval)
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('online', visibility)
+    window.addEventListener('focus', visibility)
+    // Returning through client navigation revalidates immediately.
+    void refresh()
     return () => {
       stopped = true
       controller?.abort()
       window.clearInterval(poll)
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('online', visibility)
+      window.removeEventListener('focus', visibility)
     }
   }, [enabled, includeAttention, interval, setNow])
   return { scopes, now, failed, announcement }
