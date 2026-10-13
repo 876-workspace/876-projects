@@ -7,6 +7,8 @@ import {
 } from './process-presence'
 import type { Config } from '../config'
 
+const PRESENCE_RETRY_MS = 25_000
+
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -137,6 +139,7 @@ export async function runNativePresence(
   let skippingOversizedRecord = false
   let started = false
   let lastLifecycleCheckAt = 0
+  let retryPresenceAt = 0
   let stop: (() => void) | undefined
   try {
     while (!signal.aborted) {
@@ -168,9 +171,19 @@ export async function runNativePresence(
         }
       }
       if (state.ended) return
-      if (state.sessionId && state.hasObservedWork && !started) {
+      if (
+        state.sessionId &&
+        state.hasObservedWork &&
+        !started &&
+        Date.now() >= retryPresenceAt
+      ) {
         started = true
-        stop = startProcessPresence(client, config, env, signal, warn)
+        stop = startProcessPresence(client, config, env, signal, warn, () => {
+          stop?.()
+          stop = undefined
+          started = false
+          retryPresenceAt = Date.now() + PRESENCE_RETRY_MS
+        })
       }
       // A completed assistant turn is not the end of a Projects Run. Keep the
       // root Execution visible until both durable records are terminal. Run

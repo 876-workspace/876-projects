@@ -296,6 +296,45 @@ describe('process-owned Projects session presence', () => {
     expect(sessions.renewPresence).toHaveBeenCalledTimes(2)
   })
 
+  it('notifies the native owner when an existing lease cannot be claimed', async () => {
+    vi.useFakeTimers()
+    const { client, sessions } = createClient()
+    sessions.beginPresence.mockResolvedValueOnce(failure<{ token: string }>())
+    const onLeaseLost = vi.fn()
+    const stop = startProcessPresence(
+      client,
+      config,
+      env,
+      new AbortController().signal,
+      vi.fn(),
+      onLeaseLost
+    )
+
+    await vi.waitFor(() => expect(onLeaseLost).toHaveBeenCalledWith('claim'))
+    expect(sessions.renewPresence).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('notifies the native owner and stops renewal when a lease is rejected', async () => {
+    vi.useFakeTimers()
+    const { client, sessions } = createClient({
+      refresh: async () => failure<HarnessSession>(),
+    })
+    const onLeaseLost = vi.fn()
+    const stop = startProcessPresence(
+      client,
+      config,
+      env,
+      new AbortController().signal,
+      vi.fn(),
+      onLeaseLost
+    )
+
+    await vi.waitFor(() => expect(onLeaseLost).toHaveBeenCalledWith('renewal'))
+    expect(sessions.renewPresence).toHaveBeenCalledOnce()
+    stop()
+  })
+
   it('refuses mismatched session and execution ownership', async () => {
     vi.useFakeTimers()
     const wrongExecution = { ...execution, harnessSessionId: 'hses_other' }

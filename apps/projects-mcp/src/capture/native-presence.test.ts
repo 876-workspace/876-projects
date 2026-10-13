@@ -70,6 +70,8 @@ describe('native root presence lifecycle', () => {
         async () => ({ data: { status: runStatus }, error: null }) as never
       )
       const lifetime = new AbortController()
+      let now = Date.now()
+      const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
       presence.start.mockReturnValue(presence.stop)
       presence.stop.mockClear()
       presence.start.mockClear()
@@ -115,16 +117,25 @@ describe('native root presence lifecycle', () => {
             : `${JSON.stringify(codex('task_complete'))}\n`
         )
         expect(presence.stop).not.toHaveBeenCalled()
+        const onLeaseLost = presence.start.mock.calls[0]?.[5]
+        expect(onLeaseLost).toBeTypeOf('function')
+        onLeaseLost?.('renewal')
+        now += 25_000
+        await vi.waitFor(() => expect(presence.start).toHaveBeenCalledTimes(2))
+        presence.stop.mockClear()
         runStatus = 'completed'
+        now += 6_000
         await new Promise((resolve) => setTimeout(resolve, 1100))
         expect(presence.stop).not.toHaveBeenCalled()
         executionStatus = 'completed'
+        now += 6_000
         await vi.waitFor(() => expect(presence.stop).toHaveBeenCalledOnce(), {
           timeout: 7000,
         })
         await done
       } finally {
         lifetime.abort()
+        nowSpy.mockRestore()
         await rm(directory, { recursive: true, force: true })
       }
     },
