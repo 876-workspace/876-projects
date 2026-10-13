@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { resolveExecutionAttribution } from './execution-attribution'
 
 describe('resolveExecutionAttribution', () => {
+  it('does not expand a reported model into an unreported catalogue variant', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'muse-spark-1.3',
+        rawModelIdentifier: 'Muse Spark 1.3',
+        modelName: 'Muse Spark 1.3 Contributor',
+        modelProviderKey: 'meta',
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark 1.3')
+  })
   it('uses the catalogue label when the raw identifier is the canonical key', () => {
     expect(
       resolveExecutionAttribution({
@@ -82,6 +95,88 @@ describe('resolveExecutionAttribution', () => {
         role: 'implementer',
       }).model.name
     ).toBe('Muse Spark')
+  })
+
+  it('prefers the exact runtime identifier over a broader catalogue name', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'muse-spark-1.3',
+        rawModelIdentifier: 'Muse Spark 1.3 Contributor',
+        modelName: 'Muse Spark 1.3',
+        modelProviderKey: 'meta',
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark 1.3 Contributor')
+  })
+
+  it('keeps routing qualifiers out of the exact runtime name', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'muse-spark-1.3',
+        rawModelIdentifier: 'Muse Spark 1.3 Contributor via Muse Code',
+        modelName: 'Muse Spark 1.3',
+        modelProviderKey: 'meta',
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark 1.3 Contributor')
+  })
+
+  it('never guesses a variant the runtime data does not provide', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'muse-spark-1.3',
+        rawModelIdentifier: null,
+        modelProviderKey: null,
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      }).model.name
+    ).toBe('Muse Spark 1.3')
+  })
+
+  it('resolves the Muse harness separately from the exact model', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: null,
+        rawModelIdentifier: 'Muse Spark 1.3 Contributor',
+        modelProviderKey: null,
+        harnessKey: 'muse-code',
+        routeKey: null,
+        role: 'implementer',
+      })
+    ).toMatchObject({
+      model: { name: 'Muse Spark 1.3 Contributor' },
+      harness: { name: 'Muse Code', iconKey: 'harnesses/muse-code' },
+    })
+  })
+
+  it('prefers the runtime configuration raw identifier over stored fields', () => {
+    expect(
+      resolveExecutionAttribution({
+        modelKey: 'gpt-6-sol',
+        rawModelIdentifier: 'gpt-6-sol',
+        modelProviderKey: 'openai',
+        harnessKey: 'codex-cli',
+        routeKey: null,
+        role: 'implementer',
+        runtimeConfiguration: {
+          model: {
+            modelKey: null,
+            rawIdentifier: 'Muse Spark 1.3 Contributor',
+          },
+          harness: { harnessKey: 'muse-code', version: null },
+          route: { routeKey: null, rawProfile: null },
+          options: [],
+        },
+      })
+    ).toMatchObject({
+      model: { name: 'Muse Spark 1.3 Contributor' },
+      harness: { name: 'Muse Code' },
+    })
   })
 
   it('keeps unknown identities renderable without catalogue data', () => {

@@ -165,7 +165,7 @@ describe('shared Delivery presentation', () => {
         })
       )
     ).toMatchObject({
-      model: { name: 'GPT 6 Luna' },
+      model: { name: 'GPT 6' },
       reasoningEffort: 'low',
     })
     expect(result.model.providerKey).toBe('historical')

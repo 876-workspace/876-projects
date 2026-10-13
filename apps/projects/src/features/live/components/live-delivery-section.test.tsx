@@ -53,7 +53,7 @@ it('uses the shared cards on Home, attention first, capped at three with See all
   ).toBe('/delivery/live')
   expect(screen.getByText(/live agent/)).toBeTruthy()
 })
-it('renders all scopes on the Live page and bounds recent activity to five', () => {
+it('renders all scopes on the Live page', () => {
   const { container } = render(
     <LiveDeliverySection scopes={scopes()} now={1000} includeAttention />
   )
@@ -62,4 +62,36 @@ it('renders all scopes on the Live page and bounds recent activity to five', () 
   expect(
     screen.getByRole('region', { name: 'Blocked and paused' })
   ).toBeTruthy()
+})
+it('renders Home embedded runs in one divider-separated surface', () => {
+  const { container } = render(
+    <LiveDeliverySection scopes={scopes()} now={1000} variant="embedded" />
+  )
+  const articles = container.querySelectorAll('article')
+  expect(articles).toHaveLength(3)
+  for (const article of articles) {
+    expect(article.className).not.toContain('rounded-')
+    expect(article.className).not.toContain('border')
+  }
+  expect(container.querySelector('ul.divide-y')).not.toBeNull()
+  expect(screen.getByText('Live & active work')).toBeTruthy()
+  expect(screen.getByText(/live agent/)).toBeTruthy()
+  expect(
+    screen.getByRole('link', { name: 'See all' }).getAttribute('href')
+  ).toBe('/delivery/live')
+})
+it('keeps standalone cards on the attention-grouped Live page', () => {
+  const { container } = render(
+    <LiveDeliverySection
+      scopes={scopes()}
+      now={1000}
+      includeAttention
+      variant="embedded"
+    />
+  )
+  const articles = container.querySelectorAll('article')
+  expect(articles).toHaveLength(5)
+  for (const article of articles) {
+    expect(article.className).toContain('rounded-[20px]')
+  }
 })

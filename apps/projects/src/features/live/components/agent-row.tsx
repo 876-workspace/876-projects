@@ -1,9 +1,10 @@
 import type { ActiveExecutionSummary } from '@876/projects/contracts'
 import { AiBrandIcon } from '@876/ai-branding/react'
-import { Terminal } from '@876/ui/icons'
+import { Sparkles, Terminal } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 import { isExecutionLive } from '../execution-liveness'
+import { formatReasoningEffortLabel } from '../reasoning-label'
 import { formatCompactRelativeTime } from '../relative-time'
 
 export function resolveReasoning(execution: {
@@ -24,9 +25,8 @@ export function resolveReasoning(execution: {
       label: null,
       unsupported: reasoning?.source === 'unsupported',
     }
-  const label = String(effort)
   return {
-    label: `${label[0]?.toLocaleUpperCase()}${label.slice(1)}`,
+    label: formatReasoningEffortLabel(String(effort)),
     unsupported: false,
   }
 }
@@ -76,12 +76,14 @@ export function HarnessChip({
   state,
   size = 'md',
   label,
+  className,
 }: {
   iconKey: string | null | undefined
   name: string
   state: 'live' | 'queued' | 'idle'
   size?: 'md' | 'sm'
   label?: string
+  className?: string
 }) {
   const stateLabel =
     state === 'live' ? 'Live' : state === 'queued' ? 'Queued' : 'Last active'
@@ -93,7 +95,8 @@ export function HarnessChip({
       title={text}
       className={cn(
         'border-line bg-surface-2 relative inline-flex shrink-0 items-center justify-center rounded-[8px] border',
-        size === 'md' ? 'size-7' : 'size-6'
+        size === 'md' ? 'size-7' : 'size-6',
+        className
       )}
     >
       {iconKey ? (
@@ -163,18 +166,19 @@ export function ExecutionHarnessChip({
   )
 }
 
-// One structured agent row shared by Home and Live Delivery: harness logo
-// chip with presence dot, canonical model name, reasoning chip, and
-// capitalized role with recency. The harness logo is the only agent logo;
-// the harness name survives in the chip tooltip and accessible label.
+// One structured agent row shared by Home and Live Delivery: harness icon,
+// exact model name, harness + role + recency metadata, reasoning chip, and
+// the executing count. Compact grid by default; at roomier card widths the
+// same group lays out as one row. Icon, model, and metadata share the
+// flexible middle so long exact names wrap instead of collapsing.
 export function AgentRow({
   execution,
   now,
-  density = 'comfortable',
+  executingCount,
 }: {
   execution: ActiveExecutionSummary
   now: number
-  density?: 'comfortable' | 'compact'
+  executingCount?: number
 }) {
   const attribution = resolveExecutionAttribution(execution)
   const { harness, model } = attribution
@@ -183,37 +187,55 @@ export function AgentRow({
   const queued = execution.status === 'queued'
   const roleLabel = capitalizeRole(execution.role)
   const stateLabel = queued ? 'Queued' : live ? 'Live' : 'Last active'
+  const activityAge = formatCompactRelativeTime(execution.lastActivityAt, now)
+  const meta = `${harness.name} · ${roleLabel} · ${activityAge}${queued ? ' · Queued' : ''}`
   return (
     <div
       data-testid="agent-identity"
       role="group"
       aria-label={`${model.name}, running via ${harness.name}${reasoning.label ? `, ${reasoning.label} reasoning` : ''}, ${roleLabel}, ${stateLabel}`}
-      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 @min-[34rem]:flex @min-[34rem]:flex-wrap @min-[34rem]:gap-y-1"
     >
       <HarnessChip
         iconKey={harness.iconKey}
         name={harness.name}
         state={live ? 'live' : queued ? 'queued' : 'idle'}
-        size={density === 'compact' ? 'sm' : 'md'}
+        className="row-span-2"
       />
       <span
         data-testid="agent-model-name"
         title={model.name}
-        className={cn(
-          'text-fg min-w-0 flex-1 basis-24 truncate font-medium',
-          density === 'compact' ? 'text-[13px]' : 'text-sm'
-        )}
+        className="text-fg col-start-2 row-start-1 line-clamp-2 min-w-0 text-[13px] font-medium break-words @min-[34rem]:flex-1 @min-[34rem]:basis-24 @min-[34rem]:text-sm"
       >
         {model.name}
       </span>
-      {reasoning.label ? <ReasoningChip effort={reasoning.label} /> : null}
-      <span className="text-fg-muted text-xs whitespace-nowrap">
-        {roleLabel} ·{' '}
+      <span
+        data-testid="agent-meta"
+        title={meta}
+        className="text-fg-muted col-start-2 row-start-2 min-w-0 truncate text-xs"
+      >
+        {harness.name} · {roleLabel} ·{' '}
         <span data-testid="agent-activity-age" suppressHydrationWarning>
-          {formatCompactRelativeTime(execution.lastActivityAt, now)}
+          {activityAge}
         </span>
         {queued ? ' · Queued' : ''}
       </span>
+      {reasoning.label ? (
+        <span className="col-start-3 row-start-2 justify-self-end">
+          <ReasoningChip effort={reasoning.label} />
+        </span>
+      ) : null}
+      {executingCount != null ? (
+        <span
+          data-testid="agent-count"
+          aria-label={`${executingCount} executing`}
+          title={`${executingCount} executing`}
+          className="text-fg-muted col-start-3 row-start-1 inline-flex items-center gap-1 self-start justify-self-end text-xs @min-[34rem]:self-center"
+        >
+          <Sparkles aria-hidden className="size-3.5" />
+          {executingCount}
+        </span>
+      ) : null}
     </div>
   )
 }
