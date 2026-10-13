@@ -3,6 +3,7 @@ import { page } from 'vitest/browser'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { suppressProjectsHydrationDiagnostics } from '../src/lib/hydration-diagnostics'
 import { LiveScopeCard } from '../src/features/live/components/live-scope-card'
+import { LiveDeliverySection } from '../src/features/live/components/live-delivery-section'
 import { liveScope } from '../src/features/live/live-fixtures'
 import '../src/app/globals.css'
 
@@ -47,6 +48,9 @@ for (const width of [320, 375, 390, 430])
         .toBeVisible()
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
       const metadata = host.querySelector('header > div')!
+      expect(getComputedStyle(host.querySelector('article')!).paddingTop).toBe(
+        '8px'
+      )
       const timestamp = metadata.querySelector('time')!
       const toggle = metadata.querySelector('button')!
       expect(timestamp.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -78,6 +82,66 @@ for (const width of [320, 375, 390, 430])
         expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     })
   }
+
+for (const width of [320, 1024])
+  it(`keeps the embedded Live header outside a compact card at ${width}px`, async () => {
+    await page.viewport(width, 900)
+    document.body.style.cssText =
+      'margin:0;padding:16px;font-family:Arial,sans-serif'
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    root.render(
+      <LiveDeliverySection
+        scopes={[liveScope()]}
+        now={1000}
+        variant="embedded"
+      />
+    )
+    await expect
+      .element(page.getByRole('heading', { name: 'Live & active work' }))
+      .toBeVisible()
+    const heading = host.querySelector('h2')!
+    const card = host.querySelector<HTMLElement>('.rounded-card')!
+    const article = card.querySelector('article')!
+    expect(card.contains(heading)).toBe(false)
+    expect(getComputedStyle(card).paddingTop).toBe('8px')
+    expect(getComputedStyle(card).paddingLeft).toBe('20px')
+    expect(getComputedStyle(card).paddingRight).toBe('20px')
+    expect(getComputedStyle(article).paddingTop).toBe('0px')
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+    await page
+      .getByRole('button', { name: 'Expand Truthful Live Delivery Tracking' })
+      .click()
+    expect(getComputedStyle(card).paddingTop).toBe('8px')
+    expect(getComputedStyle(article).paddingTop).toBe('0px')
+  })
+
+for (const width of [320, 1024])
+  it(`pads the empty Live card on every side at ${width}px`, async () => {
+    await page.viewport(width, 900)
+    document.body.style.cssText =
+      'margin:0;padding:16px;font-family:Arial,sans-serif'
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    root.render(
+      <LiveDeliverySection scopes={[]} now={1000} variant="embedded" />
+    )
+    await expect
+      .element(page.getByText('Nothing is running right now.'))
+      .toBeVisible()
+    const card = host.querySelector<HTMLElement>('.rounded-card')!
+    const style = getComputedStyle(card)
+    for (const inset of [
+      style.paddingTop,
+      style.paddingRight,
+      style.paddingBottom,
+      style.paddingLeft,
+    ])
+      expect(inset).toBe('20px')
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+  })
 
 it('suppresses a real hydration mismatch through the Projects app-wide filter', async () => {
   const restore = suppressProjectsHydrationDiagnostics()
