@@ -13,30 +13,30 @@ export async function retrieve(
   milestoneId: string,
   options: { limit: number; startingAfter?: string }
 ): Promise<ServiceResult<unknown>> {
-  const phase = await core.retrieveMilestone(organizationId, milestoneId)
-  if (phase.error || !phase.data)
+  const milestone = await core.retrieveMilestone(organizationId, milestoneId)
+  if (milestone.error || !milestone.data)
     return {
       data: null,
-      error: phase.error ?? getError('projects/milestone-not-found'),
+      error: milestone.error ?? getError('projects/milestone-not-found'),
     }
 
-  const [summary, outcome, issues] = await Promise.all([
-    milestoneDetails.milestoneSummary(organizationId, phase.data.id),
-    planning.retrieveMilestonePlanning(organizationId, phase.data.id),
+  const [summary, planningResult, issues] = await Promise.all([
+    milestoneDetails.milestoneSummary(organizationId, milestone.data.id),
+    planning.retrieveMilestonePlanning(organizationId, milestone.data.id),
     repository.listMilestoneWorkspaceIssues(
-      phase.data.tenantId,
-      phase.data.id,
+      milestone.data.tenantId,
+      milestone.data.id,
       options
     ),
   ])
-  const failed = summary.error ?? outcome.error
+  const failed = summary.error ?? planningResult.error
   if (failed) return { data: null, error: failed }
-  const planningData = milestonePlanningSchema.parse(outcome.data)
+  const planningData = milestonePlanningSchema.parse(planningResult.data)
 
   return {
     data: {
-      object: 'projects.phase-workspace',
-      phase: phase.data,
+      object: 'projects.milestone-workspace',
+      milestone: milestone.data,
       summary: summary.data,
       planning: {
         ...planningData,
@@ -49,7 +49,7 @@ export async function retrieve(
         })),
       },
       issues,
-      updatedAt: phase.data.updatedAt,
+      updatedAt: milestone.data.updatedAt,
     },
     error: null,
   }

@@ -154,7 +154,7 @@ describe('portal service visibility', () => {
       expect(result.data?.[0]).not.toHaveProperty(forbidden)
   })
 
-  it('exposes time only as hours grouped by phase', async () => {
+  it('exposes time only as hours grouped by milestone', async () => {
     timeMod.listTimeEntries.mockResolvedValue({
       data: [
         { milestoneId: 'mls_1', durationMinutes: 90 },
@@ -164,22 +164,22 @@ describe('portal service visibility', () => {
       error: null,
     })
     workStructureMod.listVisibleMilestones.mockResolvedValue({
-      data: [{ id: 'mls_1', name: 'Phase 1' }],
+      data: [{ id: 'mls_1', name: 'Milestone 1' }],
       error: null,
     })
 
-    const result = await service.getTimeByPhase(scope)
+    const result = await service.getTimeByMilestone(scope)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual([
       {
-        object: 'portal.phase-hours',
+        object: 'portal.milestone-hours',
         milestoneId: 'mls_1',
-        milestoneName: 'Phase 1',
+        milestoneName: 'Milestone 1',
         hours: 2,
       },
       {
-        object: 'portal.phase-hours',
+        object: 'portal.milestone-hours',
         milestoneId: null,
         milestoneName: null,
         hours: 1,
@@ -194,7 +194,7 @@ describe('portal service visibility', () => {
   it('denies time aggregates when the grant flag is off', async () => {
     const denied = { ...scope, grant: grant({ allowTime: false }) }
 
-    const result = await service.getTimeByPhase(denied)
+    const result = await service.getTimeByMilestone(denied)
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/portal-forbidden')

@@ -16,7 +16,7 @@ import { listWorkflowStates } from '../work-structure/index.js'
 const ISSUE_LIMIT = 100
 const PROJECT_LIMIT = 100
 const ACTIVE_LIMIT = 100
-const OUTCOME_LIMIT = 8
+const REPORTS_LIMIT = 8
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
 export async function retrieveHomeDashboard(
@@ -39,7 +39,7 @@ export async function retrieveHomeDashboard(
     mineResult,
     projectsResult,
     activeResult,
-    outcomesResult,
+    reportsResult,
   ] = await Promise.all([
     listIssues(organizationId, {
       status,
@@ -62,7 +62,7 @@ export async function retrieveHomeDashboard(
     query.includeDelivery
       ? listExecutionReports(organizationId, {
           status: 'final',
-          limit: OUTCOME_LIMIT,
+          limit: REPORTS_LIMIT,
         })
       : Promise.resolve({
           data: { items: [], hasMore: false, totalCount: 0 },
@@ -74,7 +74,7 @@ export async function retrieveHomeDashboard(
   if (mineResult.error) return { data: null, error: mineResult.error }
   if (projectsResult.error) return { data: null, error: projectsResult.error }
   if (activeResult.error) return { data: null, error: activeResult.error }
-  if (outcomesResult.error) return { data: null, error: outcomesResult.error }
+  if (reportsResult.error) return { data: null, error: reportsResult.error }
 
   const now = Math.floor(Date.now() / 1000)
   const scopes = activeResult.data.items
@@ -185,7 +185,7 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentOutcomes: outcomesResult.data.items,
+      recentReports: reportsResult.data.items,
     }),
     error: null,
   }

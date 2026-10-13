@@ -110,8 +110,8 @@ export type PortalActivityItem = {
   createdAt: number
 }
 
-export type PortalPhaseHours = {
-  object: 'portal.phase-hours'
+export type PortalMilestoneHours = {
+  object: 'portal.milestone-hours'
   milestoneId: string | null
   milestoneName: string | null
   hours: number
@@ -167,7 +167,9 @@ export type PortalCommentSource = {
   updatedAt: bigint | number
 }
 
-export function serializePortalComment(row: PortalCommentSource): PortalComment {
+export function serializePortalComment(
+  row: PortalCommentSource
+): PortalComment {
   return {
     object: 'portal.comment',
     id: row.id,

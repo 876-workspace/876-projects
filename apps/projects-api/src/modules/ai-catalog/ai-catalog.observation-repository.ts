@@ -79,7 +79,7 @@ export async function reconcileObservation(input: {
       },
     })
     if (model) {
-      await db().agentExecution.updateMany({
+      await db().execution.updateMany({
         where: {
           tenantId: input.tenantId,
           harnessKey: observation.harnessKey,

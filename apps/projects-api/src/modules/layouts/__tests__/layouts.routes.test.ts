@@ -136,12 +136,12 @@ describe('layout routes', () => {
   it('filters the layout list by entity', async () => {
     layoutsRepo.listLayouts.mockResolvedValue([
       layoutRow(),
-      layoutRow({ id: 'lay_2', entity: 'phase', isDefault: false }),
+      layoutRow({ id: 'lay_2', entity: 'milestone', isDefault: false }),
     ])
 
     const { status, body } = await requestJson(
       'GET',
-      `${ORG}/layouts?entity=phase`
+      `${ORG}/layouts?entity=milestone`
     )
 
     expect(status).toBe(200)
@@ -294,9 +294,13 @@ describe('layout routes', () => {
   it('bumps the version on update', async () => {
     layoutsRepo.retrieveLayout.mockResolvedValue(layoutRow())
 
-    const { status, body } = await requestJson('PATCH', `${ORG}/layouts/lay_1`, {
-      name: 'Renamed',
-    })
+    const { status, body } = await requestJson(
+      'PATCH',
+      `${ORG}/layouts/lay_1`,
+      {
+        name: 'Renamed',
+      }
+    )
 
     expect(status).toBe(200)
     expect(body.data.version).toBe(2)
@@ -309,14 +313,18 @@ describe('layout routes', () => {
   it('validates replacement sections on update', async () => {
     layoutsRepo.retrieveLayout.mockResolvedValue(layoutRow())
 
-    const { status, body } = await requestJson('PATCH', `${ORG}/layouts/lay_1`, {
-      sections: [
-        {
-          ...mainSection,
-          fields: [{ fieldKey: 'ghost', width: 1, visible: true }],
-        },
-      ],
-    })
+    const { status, body } = await requestJson(
+      'PATCH',
+      `${ORG}/layouts/lay_1`,
+      {
+        sections: [
+          {
+            ...mainSection,
+            fields: [{ fieldKey: 'ghost', width: 1, visible: true }],
+          },
+        ],
+      }
+    )
 
     expect(status).toBe(400)
     expect(body.error.code).toBe('projects/invalid-request')
@@ -324,9 +332,13 @@ describe('layout routes', () => {
   })
 
   it('maps an unknown layout id to a 404 on update', async () => {
-    const { status, body } = await requestJson('PATCH', `${ORG}/layouts/lay_missing`, {
-      name: 'Renamed',
-    })
+    const { status, body } = await requestJson(
+      'PATCH',
+      `${ORG}/layouts/lay_missing`,
+      {
+        name: 'Renamed',
+      }
+    )
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/layout-not-found')
@@ -335,10 +347,7 @@ describe('layout routes', () => {
   it('soft-deletes layouts and returns a tombstone', async () => {
     layoutsRepo.retrieveLayout.mockResolvedValue(layoutRow())
 
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/layouts/lay_1`
-    )
+    const { status, body } = await requestJson('DELETE', `${ORG}/layouts/lay_1`)
 
     expect(status).toBe(200)
     expect(body.data).toEqual({

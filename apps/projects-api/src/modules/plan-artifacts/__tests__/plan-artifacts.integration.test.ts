@@ -451,9 +451,9 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
-      const authorRun = await prisma.implementationRun.create({
+      const authorRun = await prisma.run.create({
         data: {
-          id: generateId('implementationRun'),
+          id: generateId('run'),
           tenantId,
           issueId,
           projectId,
@@ -464,9 +464,9 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
-      const author = await prisma.agentExecution.create({
+      const author = await prisma.execution.create({
         data: {
-          id: generateId('agentExecution'),
+          id: generateId('execution'),
           tenantId,
           runId: authorRun.id,
           role: 'implementer',
@@ -543,7 +543,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         })
       )
       const revisionId = plan.page.currentRevisionId ?? ''
-      await prisma.implementationRun.update({
+      await prisma.run.update({
         where: { id: authorRun.id },
         data: {
           planPageId: plan.id,
@@ -575,7 +575,7 @@ describe.runIf(process.env.PROJECTS_WIKI_DB_TESTS === '1')(
         where: { id: revisionId },
       })
       expect(JSON.stringify(after.contentJson)).toBe(beforeJson)
-      const run = await prisma.implementationRun.findFirstOrThrow({
+      const run = await prisma.run.findFirstOrThrow({
         where: { tenantId, planPageId: plan.id },
       })
       expect(run.planRevisionId).toBe(revisionId)

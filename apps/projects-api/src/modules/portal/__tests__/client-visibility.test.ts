@@ -31,10 +31,17 @@ const {
   layoutsMod: {},
   workflowsMod: { checkTransition: vi.fn() },
   workStructureIndexMod: { resolveMilestoneById: vi.fn() },
-  issuesRepo: { retrieve: vi.fn(), retrieveByIdentifier: vi.fn(), setIssueVisibility: vi.fn() },
+  issuesRepo: {
+    retrieve: vi.fn(),
+    retrieveByIdentifier: vi.fn(),
+    setIssueVisibility: vi.fn(),
+  },
   issueLinksRepo: {},
   commentsRepo: { retrieve: vi.fn(), setCommentVisibility: vi.fn() },
-  milestonesRepo: { retrieveMilestone: vi.fn(), setMilestoneVisibility: vi.fn() },
+  milestonesRepo: {
+    retrieveMilestone: vi.fn(),
+    setMilestoneVisibility: vi.fn(),
+  },
   cyclesRepo: {},
   taskListsRepo: {},
   milestoneDetailsRepo: {
@@ -63,20 +70,27 @@ vi.mock('../../work-structure/index.js', () => workStructureIndexMod)
 vi.mock('../../issues/issues.repository.js', () => issuesRepo)
 vi.mock('../../issues/issue-links.repository.js', () => issueLinksRepo)
 vi.mock('../../comments/comments.repository.js', () => commentsRepo)
-vi.mock('../../work-structure/work-structure.repository.js', () => milestonesRepo)
+vi.mock(
+  '../../work-structure/work-structure.repository.js',
+  () => milestonesRepo
+)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
-vi.mock('../../work-structure/milestone-details.repository.js', () => milestoneDetailsRepo)
+vi.mock(
+  '../../work-structure/milestone-details.repository.js',
+  () => milestoneDetailsRepo
+)
 vi.mock('../../discussions/discussions.repository.js', () => discussionsRepo)
 vi.mock('../attachment-links.repository.js', () => attachmentsRepo)
 
 const issuesService = await import('../../issues/issues.service.js')
 const commentsService = await import('../../comments/comments.service.js')
-const milestonesService = await import('../../work-structure/work-structure.service.js')
-const milestoneCommentsService = await import(
-  '../../work-structure/milestone-details.service.js'
-)
-const discussionsService = await import('../../discussions/discussions.service.js')
+const milestonesService =
+  await import('../../work-structure/work-structure.service.js')
+const milestoneCommentsService =
+  await import('../../work-structure/milestone-details.service.js')
+const discussionsService =
+  await import('../../discussions/discussions.service.js')
 const attachmentsService = await import('../attachment-links.service.js')
 
 const tenant = { id: 'ten_alpha' }
@@ -128,9 +142,16 @@ beforeEach(() => {
 describe('work item visibility', () => {
   it('publishes a work item to the portal', async () => {
     issuesRepo.retrieve.mockResolvedValue(issueRow)
-    issuesRepo.setIssueVisibility.mockResolvedValue({ id: 'iss_1', clientVisible: true })
+    issuesRepo.setIssueVisibility.mockResolvedValue({
+      id: 'iss_1',
+      clientVisible: true,
+    })
 
-    const result = await issuesService.setIssueVisibility('org_1', 'iss_1', true)
+    const result = await issuesService.setIssueVisibility(
+      'org_1',
+      'iss_1',
+      true
+    )
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
@@ -147,9 +168,16 @@ describe('work item visibility', () => {
 
   it('hides a work item from the portal', async () => {
     issuesRepo.retrieve.mockResolvedValue(issueRow)
-    issuesRepo.setIssueVisibility.mockResolvedValue({ id: 'iss_1', clientVisible: false })
+    issuesRepo.setIssueVisibility.mockResolvedValue({
+      id: 'iss_1',
+      clientVisible: false,
+    })
 
-    const result = await issuesService.setIssueVisibility('org_1', 'iss_1', false)
+    const result = await issuesService.setIssueVisibility(
+      'org_1',
+      'iss_1',
+      false
+    )
 
     expect(result.error).toBeNull()
     expect(result.data?.clientVisible).toBe(false)
@@ -159,7 +187,11 @@ describe('work item visibility', () => {
     issuesRepo.retrieve.mockResolvedValue(null)
     issuesRepo.retrieveByIdentifier.mockResolvedValue(null)
 
-    const result = await issuesService.setIssueVisibility('org_1', 'iss_missing', true)
+    const result = await issuesService.setIssueVisibility(
+      'org_1',
+      'iss_missing',
+      true
+    )
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/issue-not-found')
@@ -171,7 +203,10 @@ describe('comment visibility', () => {
   it('publishes a comment to the portal', async () => {
     issuesRepo.retrieve.mockResolvedValue(issueRow)
     commentsRepo.retrieve.mockResolvedValue(commentRow)
-    commentsRepo.setCommentVisibility.mockResolvedValue({ id: 'cmt_1', clientVisible: true })
+    commentsRepo.setCommentVisibility.mockResolvedValue({
+      id: 'cmt_1',
+      clientVisible: true,
+    })
 
     const result = await commentsService.setCommentVisibility(
       'org_1',
@@ -226,8 +261,8 @@ describe('comment visibility', () => {
   })
 })
 
-describe('phase visibility', () => {
-  it('publishes a phase to the portal', async () => {
+describe('milestone visibility', () => {
+  it('publishes a milestone to the portal', async () => {
     milestonesRepo.retrieveMilestone.mockResolvedValue(milestoneRow)
     milestonesRepo.setMilestoneVisibility.mockResolvedValue({
       id: 'mls_1',
@@ -253,7 +288,7 @@ describe('phase visibility', () => {
     )
   })
 
-  it('returns 404 for unknown phases without writing', async () => {
+  it('returns 404 for unknown milestones without writing', async () => {
     milestonesRepo.retrieveMilestone.mockResolvedValue(null)
 
     const result = await milestonesService.setMilestoneVisibility(
@@ -268,10 +303,12 @@ describe('phase visibility', () => {
   })
 })
 
-describe('phase comment visibility', () => {
-  it('publishes a phase comment to the portal', async () => {
+describe('milestone comment visibility', () => {
+  it('publishes a milestone comment to the portal', async () => {
     milestonesRepo.retrieveMilestone.mockResolvedValue(milestoneRow)
-    milestoneDetailsRepo.retrieveMilestoneComment.mockResolvedValue(milestoneCommentRow)
+    milestoneDetailsRepo.retrieveMilestoneComment.mockResolvedValue(
+      milestoneCommentRow
+    )
     milestoneDetailsRepo.setMilestoneCommentVisibility.mockResolvedValue({
       id: 'mcm_1',
       clientVisible: true,
@@ -292,7 +329,7 @@ describe('phase comment visibility', () => {
     })
   })
 
-  it('returns 404 for unknown phase comments without writing', async () => {
+  it('returns 404 for unknown milestone comments without writing', async () => {
     milestonesRepo.retrieveMilestone.mockResolvedValue(milestoneRow)
     milestoneDetailsRepo.retrieveMilestoneComment.mockResolvedValue(null)
 
@@ -305,7 +342,9 @@ describe('phase comment visibility', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/comment-not-found')
-    expect(milestoneDetailsRepo.setMilestoneCommentVisibility).not.toHaveBeenCalled()
+    expect(
+      milestoneDetailsRepo.setMilestoneCommentVisibility
+    ).not.toHaveBeenCalled()
   })
 })
 

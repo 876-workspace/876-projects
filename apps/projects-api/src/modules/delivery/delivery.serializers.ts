@@ -1,12 +1,12 @@
 import {
-  agentExecutionReportSchema,
-  agentExecutionReportSummarySchema,
-  implementationRunPlanAdoptionSchema,
-  agentExecutionSchema,
+  executionReportSchema,
+  executionReportSummarySchema,
+  runPlanAdoptionSchema,
+  executionSchema,
   runDocumentationEvidenceSchema,
-  type AgentExecution,
-  type AgentExecutionReport,
-  type AgentExecutionReportSummary,
+  type Execution,
+  type ExecutionReport,
+  type ExecutionReportSummary,
 } from '@876/projects/contracts'
 import type {
   ExecutionReportRow,
@@ -24,19 +24,19 @@ import {
 type DbTime = bigint | number
 type NullableDbTime = bigint | number | null
 
-export function serializeAgentExecutionReport(
+export function serializeExecutionReport(
   row: ExecutionReportRow
-): AgentExecutionReport {
+): ExecutionReport {
   const metadata =
     row.artifactMetadata !== null &&
     typeof row.artifactMetadata === 'object' &&
     !Array.isArray(row.artifactMetadata)
       ? row.artifactMetadata
       : null
-  return agentExecutionReportSchema.parse({
+  return executionReportSchema.parse({
     ...row,
     artifactMetadata: metadata,
-    object: 'projects.agent-execution-report',
+    object: 'projects.execution-report',
     submittedAt: fromDbUnixSeconds(row.submittedAt),
     finalizedAt: nullableFromDbUnixSeconds(row.finalizedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -44,15 +44,15 @@ export function serializeAgentExecutionReport(
   })
 }
 
-export function serializeAgentExecutionReportSummary(
+export function serializeExecutionReportSummary(
   row: ExecutionReportSummaryRow
-): AgentExecutionReportSummary {
+): ExecutionReportSummary {
   const { execution, ...report } = row
   const { run, ...attribution } = execution
-  return agentExecutionReportSummarySchema.parse({
+  return executionReportSummarySchema.parse({
     ...report,
     ...attribution,
-    object: 'projects.agent-execution-report',
+    object: 'projects.execution-report',
     runId: run.id,
     runNumber: run.number,
     issueId: run.issueId,
@@ -86,7 +86,7 @@ export type ProjectRepositoryRow = {
   updatedAt: DbTime
 }
 
-export type ImplementationRunRow = {
+export type RunRow = {
   waitReason?: string | null
   waitExpectedUntil?: NullableDbTime
   id: string
@@ -109,7 +109,7 @@ export type ImplementationRunRow = {
   harnessSessionId: string | null
   executionPattern: string | null
   baseRevision: string | null
-  outcome: string | null
+  result: string | null
   completionSummary: string | null
   trackingPolicySnapshot?: string | null
   reconciledAt?: DbTime | null
@@ -120,7 +120,7 @@ export type ImplementationRunRow = {
   updatedAt: DbTime
 }
 
-export type ImplementationStepRow = {
+export type RunStepRow = {
   id: string
   tenantId: string
   runId: string
@@ -129,7 +129,7 @@ export type ImplementationStepRow = {
   descriptionMarkdown: string
   status: string
   kind: string | null
-  goalMarkdown: string | null
+  objectiveMarkdown: string | null
   completionCriteria: string[] | null
   sourceRef: string | null
   position: number
@@ -139,7 +139,7 @@ export type ImplementationStepRow = {
   updatedAt: DbTime
 }
 
-export type ImplementationBriefRow = {
+export type BriefRow = {
   id: string
   tenantId: string
   runId: string
@@ -147,7 +147,7 @@ export type ImplementationBriefRow = {
   key: string
   title: string
   bodyMarkdown: string
-  goal: string | null
+  objective: string | null
   predecessorBriefId: string | null
   lineageKind: string | null
   continuationReason: string | null
@@ -165,7 +165,7 @@ export type ImplementationBriefRow = {
   updatedAt: DbTime
 }
 
-export type ImplementationDependencyRow = {
+export type RunDependencyRow = {
   id: string
   tenantId: string
   runId: string
@@ -176,7 +176,7 @@ export type ImplementationDependencyRow = {
   createdAt: DbTime
 }
 
-export type ImplementationDecisionRow = {
+export type DecisionRow = {
   id: string
   tenantId: string
   runId: string
@@ -193,7 +193,7 @@ export type ImplementationDecisionRow = {
   updatedAt: DbTime
 }
 
-export type AgentExecutionRow = {
+export type ExecutionRow = {
   id: string
   tenantId: string
   runId: string
@@ -229,7 +229,7 @@ export type AgentExecutionRow = {
   terminationReason: string | null
   reportMarkdown: string | null
   reportSummary: string | null
-  reportOutcome: string | null
+  reportResult: string | null
   accepted: boolean
   acceptedAt: NullableDbTime
   acceptedByUserId: string | null
@@ -238,7 +238,7 @@ export type AgentExecutionRow = {
   updatedAt: DbTime
 }
 
-export type VerificationCheckRow = {
+export type VerificationRow = {
   id: string
   tenantId: string
   runId: string
@@ -305,9 +305,9 @@ export type SerializedProjectRepository = {
   updatedAt: number
 }
 
-export type SerializedImplementationRun = {
+export type SerializedRun = {
   declaredWait?: { reason: string; expectedUntil: number } | null
-  object: 'projects.implementation-run'
+  object: 'projects.run'
   id: string
   tenantId: string
   issueId: string
@@ -328,7 +328,7 @@ export type SerializedImplementationRun = {
   harnessSessionId: string | null
   executionPattern: string | null
   baseRevision: string | null
-  outcome: string | null
+  result: string | null
   completionSummary: string | null
   trackingPolicySnapshot: TrackingPolicySnapshotLike | null
   reconciledAt: number | null
@@ -343,8 +343,8 @@ export type SerializedImplementationRun = {
   updatedAt: number
 }
 
-export type SerializedImplementationStep = {
-  object: 'projects.implementation-step'
+export type SerializedRunStep = {
+  object: 'projects.run-step'
   id: string
   tenantId: string
   runId: string
@@ -353,7 +353,7 @@ export type SerializedImplementationStep = {
   descriptionMarkdown: string
   status: string
   kind: string | null
-  goalMarkdown: string | null
+  objectiveMarkdown: string | null
   completionCriteria: string[] | null
   sourceRef: string | null
   position: number
@@ -363,8 +363,8 @@ export type SerializedImplementationStep = {
   updatedAt: number
 }
 
-export type SerializedImplementationBrief = {
-  object: 'projects.implementation-brief'
+export type SerializedBrief = {
+  object: 'projects.brief'
   id: string
   tenantId: string
   runId: string
@@ -372,7 +372,7 @@ export type SerializedImplementationBrief = {
   key: string
   title: string
   bodyMarkdown: string
-  goal: string | null
+  objective: string | null
   predecessorBriefId: string | null
   lineageKind: 'continuation' | 'follow-up' | 'replacement' | null
   continuationReason: string | null
@@ -408,15 +408,15 @@ export type RunPlanAdoptionRow = {
 }
 
 export function serializeRunPlanAdoption(row: RunPlanAdoptionRow) {
-  return implementationRunPlanAdoptionSchema.parse({
-    object: 'projects.implementation-run-plan-adoption',
+  return runPlanAdoptionSchema.parse({
+    object: 'projects.run-plan-adoption',
     ...row,
     adoptedAt: fromDbUnixSeconds(row.adoptedAt),
   })
 }
 
-export type SerializedImplementationDependency = {
-  object: 'projects.implementation-dependency'
+export type SerializedRunDependency = {
+  object: 'projects.run-dependency'
   id: string
   tenantId: string
   runId: string
@@ -427,8 +427,8 @@ export type SerializedImplementationDependency = {
   createdAt: number
 }
 
-export type SerializedImplementationDecision = {
-  object: 'projects.implementation-decision'
+export type SerializedDecision = {
+  object: 'projects.decision'
   id: string
   tenantId: string
   runId: string
@@ -445,10 +445,10 @@ export type SerializedImplementationDecision = {
   updatedAt: number
 }
 
-export type SerializedAgentExecution = AgentExecution
+export type SerializedExecution = Execution
 
-export type SerializedVerificationCheck = {
-  object: 'projects.verification-check'
+export type SerializedVerification = {
+  object: 'projects.verification'
   id: string
   tenantId: string
   runId: string
@@ -520,11 +520,9 @@ export function serializeProjectRepository(
   }
 }
 
-export function serializeImplementationRun(
-  row: ImplementationRunRow
-): SerializedImplementationRun {
+export function serializeRun(row: RunRow): SerializedRun {
   return {
-    object: 'projects.implementation-run',
+    object: 'projects.run',
     declaredWait:
       row.waitReason && row.waitExpectedUntil != null
         ? {
@@ -552,7 +550,7 @@ export function serializeImplementationRun(
     harnessSessionId: row.harnessSessionId,
     executionPattern: row.executionPattern,
     baseRevision: row.baseRevision,
-    outcome: row.outcome,
+    result: row.result,
     completionSummary: row.completionSummary,
     trackingPolicySnapshot: parseTrackingPolicySnapshot(
       row.trackingPolicySnapshot ?? null
@@ -571,11 +569,9 @@ export function serializeImplementationRun(
   }
 }
 
-export function serializeImplementationStep(
-  row: ImplementationStepRow
-): SerializedImplementationStep {
+export function serializeRunStep(row: RunStepRow): SerializedRunStep {
   return {
-    object: 'projects.implementation-step',
+    object: 'projects.run-step',
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
@@ -584,7 +580,7 @@ export function serializeImplementationStep(
     descriptionMarkdown: row.descriptionMarkdown,
     status: row.status,
     kind: row.kind,
-    goalMarkdown: row.goalMarkdown,
+    objectiveMarkdown: row.objectiveMarkdown,
     completionCriteria: row.completionCriteria,
     sourceRef: row.sourceRef,
     position: row.position,
@@ -595,11 +591,9 @@ export function serializeImplementationStep(
   }
 }
 
-export function serializeImplementationBrief(
-  row: ImplementationBriefRow
-): SerializedImplementationBrief {
+export function serializeBrief(row: BriefRow): SerializedBrief {
   return {
-    object: 'projects.implementation-brief',
+    object: 'projects.brief',
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
@@ -607,10 +601,9 @@ export function serializeImplementationBrief(
     key: row.key,
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
-    goal: row.goal ?? null,
+    objective: row.objective ?? null,
     predecessorBriefId: row.predecessorBriefId ?? null,
-    lineageKind:
-      (row.lineageKind as SerializedImplementationBrief['lineageKind']) ?? null,
+    lineageKind: (row.lineageKind as SerializedBrief['lineageKind']) ?? null,
     continuationReason: row.continuationReason ?? null,
     issuedAt: nullableFromDbUnixSeconds(row.issuedAt),
     closedAt: nullableFromDbUnixSeconds(row.closedAt),
@@ -628,11 +621,11 @@ export function serializeImplementationBrief(
   }
 }
 
-export function serializeImplementationDependency(
-  row: ImplementationDependencyRow
-): SerializedImplementationDependency {
+export function serializeRunDependency(
+  row: RunDependencyRow
+): SerializedRunDependency {
   return {
-    object: 'projects.implementation-dependency',
+    object: 'projects.run-dependency',
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
@@ -644,11 +637,9 @@ export function serializeImplementationDependency(
   }
 }
 
-export function serializeImplementationDecision(
-  row: ImplementationDecisionRow
-): SerializedImplementationDecision {
+export function serializeDecision(row: DecisionRow): SerializedDecision {
   return {
-    object: 'projects.implementation-decision',
+    object: 'projects.decision',
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,
@@ -666,12 +657,10 @@ export function serializeImplementationDecision(
   }
 }
 
-export function serializeAgentExecution(
-  row: AgentExecutionRow
-): SerializedAgentExecution {
-  return agentExecutionSchema.parse({
+export function serializeExecution(row: ExecutionRow): SerializedExecution {
+  return executionSchema.parse({
     ...row,
-    object: 'projects.agent-execution',
+    object: 'projects.execution',
     startedAt: nullableFromDbUnixSeconds(row.startedAt),
     finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
     acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
@@ -680,11 +669,11 @@ export function serializeAgentExecution(
   })
 }
 
-export function serializeVerificationCheck(
-  row: VerificationCheckRow
-): SerializedVerificationCheck {
+export function serializeVerification(
+  row: VerificationRow
+): SerializedVerification {
   return {
-    object: 'projects.verification-check',
+    object: 'projects.verification',
     id: row.id,
     tenantId: row.tenantId,
     runId: row.runId,

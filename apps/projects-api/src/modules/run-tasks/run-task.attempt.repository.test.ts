@@ -11,16 +11,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db/index.js', () => ({ prisma: {} }))
 
-const { writeTaskAttempt } = await import('./implementation-task.attempt.repository.js')
+const { writeTaskAttempt } = await import('./run-task.attempt.repository.js')
 
 const transaction = {
   $queryRaw: mocks.queryRaw,
-  implementationTaskAttempt: {
+  runTaskAttempt: {
     findFirst: mocks.findFirst,
     create: mocks.create,
     update: vi.fn(),
   },
-  agentExecution: {
+  execution: {
     findFirst: mocks.executionFindFirst,
     updateMany: mocks.executionUpdateMany,
   },

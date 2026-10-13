@@ -152,7 +152,7 @@ describe('execution report HTTP contract', () => {
     const body = {
       bodyMarkdown: 'Failure evidence',
       status: 'final',
-      outcome: 'failed',
+      result: 'failed',
       sourceRef: 'retry-key',
     }
     expect((await post('/executions/worker/reports', body)).status).toBe(201)
@@ -163,7 +163,7 @@ describe('execution report HTTP contract', () => {
     )
   })
   it.each([
-    { status: 'final', bodyMarkdown: 'Missing outcome' },
+    { status: 'final', bodyMarkdown: 'Missing result' },
     { bodyMarkdown: '' },
     { bodyMarkdown: 'Body', status: 'superseded' },
   ])('rejects malformed report submission', async (body) => {
@@ -177,12 +177,12 @@ describe('execution report HTTP contract', () => {
       'report'
     )
     expect(
-      (await post('/reports/report/finalize', { outcome: 'failed' })).status
+      (await post('/reports/report/finalize', { result: 'failed' })).status
     ).toBe(200)
     expect(reports.finalizeExecutionReport).toHaveBeenCalledWith(
       'org',
       'report',
-      { outcome: 'failed' }
+      { result: 'failed' }
     )
     expect(
       (
@@ -199,7 +199,7 @@ describe('execution report HTTP contract', () => {
       error: getError('projects/execution-report-final'),
     })
     const response = await post('/reports/report/finalize', {
-      outcome: 'completed',
+      result: 'completed',
     })
     expect(response.status).toBe(409)
     expect(response.body.error.code).toBe('projects/execution-report-final')

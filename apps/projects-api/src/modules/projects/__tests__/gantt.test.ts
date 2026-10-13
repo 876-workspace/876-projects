@@ -236,11 +236,11 @@ const project = {
 
 function milestoneRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: 'ms_phase_1',
+    id: 'ms_milestone_1',
     tenantId: tenant.id,
     projectId: project.id,
-    key: 'phase-1',
-    name: 'Phase One',
+    key: 'milestone-1',
+    name: 'Milestone One',
     startDate: 1788000000n,
     targetDate: 1788600000n,
     position: 0,
@@ -253,7 +253,7 @@ function taskListRow(overrides: Record<string, unknown> = {}) {
     id: 'tl_list_1',
     tenantId: tenant.id,
     projectId: project.id,
-    milestoneId: 'ms_phase_1',
+    milestoneId: 'ms_milestone_1',
     name: 'Build tasks',
     startDate: 1788000000n,
     targetDate: 1788300000n,
@@ -271,7 +271,7 @@ function issueRow(overrides: Record<string, unknown> = {}) {
     title: 'First work item',
     status: 'todo',
     taskListId: 'tl_list_1',
-    milestoneId: 'ms_phase_1',
+    milestoneId: 'ms_milestone_1',
     parentIssueId: null,
     plannedStartDate: 1788000000n,
     plannedFinishDate: 1788086400n,
@@ -322,7 +322,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockResolvedValue(project)
@@ -347,7 +349,7 @@ describe('gantt read model', () => {
     expect(result.data?.range).toEqual({ start: null, end: null })
   })
 
-  it('orders rows depth-first phase to task-list to work-item to sub-item', async () => {
+  it('orders rows depth-first milestone to task-list to work-item to sub-item', async () => {
     ganttRepo.listGanttMilestones.mockResolvedValue([milestoneRow()])
     ganttRepo.listGanttTaskLists.mockResolvedValue([taskListRow()])
     const parent = issueRow()
@@ -367,7 +369,7 @@ describe('gantt read model', () => {
       includeSubItems: true,
     })
     const kinds = (result.data?.rows ?? []).map((row) => row.kind)
-    expect(kinds).toEqual(['phase', 'task-list', 'work-item', 'sub-item'])
+    expect(kinds).toEqual(['milestone', 'task-list', 'work-item', 'sub-item'])
     const sub = (result.data?.rows ?? []).find((row) => row.kind === 'sub-item')
     const work = (result.data?.rows ?? []).find(
       (row) => row.kind === 'work-item'

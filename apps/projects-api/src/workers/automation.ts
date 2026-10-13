@@ -1,11 +1,6 @@
 import { generateId } from '../platform/ids.js'
-import {
-  unsealWebhookSecret,
-} from '../platform/secure-field.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../platform/timestamps.js'
+import { unsealWebhookSecret } from '../platform/secure-field.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../platform/timestamps.js'
 import * as calendar from '../modules/calendar/index.js'
 import * as issues from '../modules/issues/index.js'
 import * as labels from '../modules/labels/index.js'
@@ -33,9 +28,7 @@ import {
   createNotificationRecord,
   sweepAutomationEvents,
 } from '../modules/automation/automation.service.js'
-import {
-  postWebhook,
-} from '../modules/automation/webhook.js'
+import { postWebhook } from '../modules/automation/webhook.js'
 import {
   drainWebhookDeliveries,
   enqueueWebhookDeliveries,
@@ -55,9 +48,8 @@ export type AutomationActionContext = {
   causationDepth: number
 }
 
-export type ActionOutcome =
-  | { ok: true; responseCode?: number }
-  | { ok: false; errorCode: string }
+export type ActionResult =
+  { ok: true; responseCode?: number } | { ok: false; errorCode: string }
 
 function actorFor(ruleId: string): string {
   return `automation:${ruleId}`
@@ -70,9 +62,7 @@ function ruleConditions(row: AutomationRuleRow): LayoutCondition[] {
 }
 
 function ruleActions(row: AutomationRuleRow): AutomationAction[] {
-  return Array.isArray(row.actions)
-    ? (row.actions as AutomationAction[])
-    : []
+  return Array.isArray(row.actions) ? (row.actions as AutomationAction[]) : []
 }
 
 function issueMutationContext(ctx: AutomationActionContext) {
@@ -86,7 +76,11 @@ function issueMutationContext(ctx: AutomationActionContext) {
 function coerceOptionalNumber(value: unknown): number | null | undefined {
   if (value === null || value === undefined) return value as null | undefined
   if (typeof value === 'number') return value
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+  if (
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    Number.isFinite(Number(value))
+  )
     return Number(value)
   return undefined
 }
@@ -96,15 +90,22 @@ async function executeSetField(
   value: unknown,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   if (subject.subjectType === 'custom-record') {
     const modules = await import('../modules/custom-modules/index.js')
-    if (fieldKey !== 'title' && fieldKey !== 'status' && !fieldKey.startsWith('cf:'))
+    if (
+      fieldKey !== 'title' &&
+      fieldKey !== 'status' &&
+      !fieldKey.startsWith('cf:')
+    )
       return { ok: false, errorCode: 'automation/unknown-field' }
     const patch: {
       title?: string | null
       statusKey?: string
-      fields?: Array<{ key: string; value: string | number | boolean | string[] | null }>
+      fields?: Array<{
+        key: string
+        value: string | number | boolean | string[] | null
+      }>
     } =
       fieldKey === 'title'
         ? typeof value === 'string' || value === null
@@ -146,7 +147,7 @@ async function executeSetField(
       break
     case 'state':
     case 'assignee':
-    case 'phase':
+    case 'milestone':
     case 'taskList':
       if (typeof value !== 'string' && value !== null)
         return { ok: false, errorCode: 'automation/invalid-value' }
@@ -174,7 +175,10 @@ async function executeSetField(
         : { ok: true }
     }
     case 'labels':
-      if (!Array.isArray(value) || !value.every((item) => typeof item === 'string'))
+      if (
+        !Array.isArray(value) ||
+        !value.every((item) => typeof item === 'string')
+      )
         return { ok: false, errorCode: 'automation/invalid-value' }
       break
     default:
@@ -195,7 +199,7 @@ async function executeSetField(
               ? { assigneeUserId: value }
               : fieldKey === 'labels'
                 ? { labelIds: value }
-                : fieldKey === 'phase'
+                : fieldKey === 'milestone'
                   ? { milestoneId: value }
                   : { taskListId: value }
   const result = await issues.update(
@@ -228,7 +232,7 @@ async function executeToggleLabel(
   labelRef: string,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   if (subject.subjectType !== 'work-item')
     return { ok: false, errorCode: 'automation/subject-mismatch' }
   const current = await issues.retrieve(ctx.organizationId, subject.subjectId)
@@ -261,9 +265,9 @@ async function executeCreateReminder(
   action: { remindAt?: number | null; offsetMinutesBeforeDue?: number | null },
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   const timing =
-    action.remindAt ?? action.offsetMinutesBeforeDue
+    (action.remindAt ?? action.offsetMinutesBeforeDue)
       ? {
           ...(action.remindAt !== undefined && action.remindAt !== null
             ? { remindAt: action.remindAt }
@@ -276,11 +280,12 @@ async function executeCreateReminder(
       : subject.values.dueDate
         ? { offsetMinutesBeforeDue: 1440 }
         : null
-  if (!timing) return { ok: false, errorCode: 'automation/reminder-timing-missing' }
+  if (!timing)
+    return { ok: false, errorCode: 'automation/reminder-timing-missing' }
   const target =
     subject.subjectType === 'work-item'
       ? { issueId: subject.subjectId }
-      : subject.subjectType === 'phase'
+      : subject.subjectType === 'milestone'
         ? { milestoneId: subject.subjectId }
         : null
   if (!target) return { ok: false, errorCode: 'automation/subject-mismatch' }
@@ -303,7 +308,7 @@ async function executeCreateEvent(
   },
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   if (!subject.projectId)
     return { ok: false, errorCode: 'automation/project-missing' }
   const created = await calendar.createEvent(ctx.organizationId, {
@@ -311,7 +316,7 @@ async function executeCreateEvent(
     ...(subject.subjectType === 'work-item'
       ? { issueId: subject.subjectId }
       : {}),
-    ...(subject.subjectType === 'phase'
+    ...(subject.subjectType === 'milestone'
       ? { milestoneId: subject.subjectId }
       : {}),
     title: action.title,
@@ -330,9 +335,10 @@ async function executeWebhook(
   event: AutomationEventRow,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   const sealed = readRuleSecret(rule)
-  if (!sealed) return { ok: false, errorCode: 'automation/webhook-secret-missing' }
+  if (!sealed)
+    return { ok: false, errorCode: 'automation/webhook-secret-missing' }
   let secret: string
   try {
     secret = await unsealWebhookSecret(ctx.tenantId, rule.id, sealed)
@@ -362,7 +368,7 @@ async function executeCreateSubItem(
   action: { title: string; typeKey?: string; assigneeUserId?: string | null },
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   if (subject.subjectType !== 'work-item' || !subject.projectId)
     return { ok: false, errorCode: 'automation/subject-mismatch' }
   const created = await issues.create(
@@ -389,7 +395,7 @@ export async function executeAutomationAction(
   event: AutomationEventRow,
   subject: SubjectSnapshot,
   ctx: AutomationActionContext
-): Promise<ActionOutcome> {
+): Promise<ActionResult> {
   switch (action.type) {
     case 'set-field':
       return executeSetField(action.fieldKey, action.value, subject, ctx)
@@ -589,19 +595,19 @@ export async function processAutomationEvent(
     let responseCode: number | null = null
     try {
       for (const action of ruleActions(rule)) {
-        const outcome = await executeAutomationAction(
+        const actionResult = await executeAutomationAction(
           action,
           rule,
           event,
           subject,
           ctx
         )
-        if (!outcome.ok) {
-          failure = outcome.errorCode
+        if (!actionResult.ok) {
+          failure = actionResult.errorCode
           break
         }
-        if (outcome.responseCode !== undefined)
-          responseCode = outcome.responseCode
+        if (actionResult.responseCode !== undefined)
+          responseCode = actionResult.responseCode
       }
     } catch {
       failure = 'automation/action-failed'
@@ -671,7 +677,13 @@ export async function drainAutomation(
     failed: 0,
     skipped: 0,
     swept,
-    webhooks: { claimed: 0, delivered: 0, scheduled: 0, failed: 0, disabled: 0 },
+    webhooks: {
+      claimed: 0,
+      delivered: 0,
+      scheduled: 0,
+      failed: 0,
+      disabled: 0,
+    },
   }
   for (const event of claimed) {
     await enqueueWebhookDeliveries({

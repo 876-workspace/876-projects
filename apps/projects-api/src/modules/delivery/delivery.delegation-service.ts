@@ -58,7 +58,7 @@ export async function issueDelegationToken(
   const tenantId = tenantResolution.data.id
   const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution)
-    return { data: null, error: getError('projects/agent-execution-not-found') }
+    return { data: null, error: getError('projects/execution-not-found') }
   if (isTerminalExecutionStatus(execution.status))
     return {
       data: null,
@@ -83,7 +83,7 @@ export async function issueDelegationToken(
     if (!creator || creator.runId !== execution.runId)
       return {
         data: null,
-        error: getError('projects/agent-execution-not-found'),
+        error: getError('projects/execution-not-found'),
       }
   }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())

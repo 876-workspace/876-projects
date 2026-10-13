@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-export const followSubjectTypeSchema = z.enum(['project', 'phase', 'work-item'])
+export const followSubjectTypeSchema = z.enum([
+  'project',
+  'milestone',
+  'work-item',
+])
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),

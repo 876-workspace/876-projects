@@ -10,7 +10,7 @@
 // Layers: MODEL IDENTITY (AiModel + AiOrganization developers) vs HARNESS
 // IDENTITY (AiHarness) vs ROUTE (AiRoute) vs EXPOSED RUNTIME
 // (AiHarnessModel option descriptors) vs EXECUTION CONFIGURATION (snapshot on
-// AgentExecution). Reasoning controls live on AiHarnessModel, never as one
+// Execution). Reasoning controls live on AiHarnessModel, never as one
 // global enum on AiModel.
 
 model AiOrganization {

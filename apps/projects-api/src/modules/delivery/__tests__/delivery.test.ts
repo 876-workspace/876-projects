@@ -44,7 +44,7 @@ const {
   },
   policyRepository: { ensurePolicy: vi.fn() },
   wikiWrites: {
-    writeImplementationPlan: vi.fn(),
+    writeIssuePlan: vi.fn(),
     createPage: vi.fn(),
     updatePage: vi.fn(),
     removePage: vi.fn(),
@@ -60,7 +60,7 @@ const {
       (input: {
         acceptedByUserId?: string | null
         acceptedByExecutionId?: string | null
-        agentExecutionId?: string | null
+        executionId?: string | null
       }) => {
         if (input.acceptedByUserId)
           return {
@@ -74,11 +74,11 @@ const {
             actorUserId: null,
             actorExecutionId: input.acceptedByExecutionId,
           }
-        if (input.agentExecutionId)
+        if (input.executionId)
           return {
             actorType: 'execution',
             actorUserId: null,
-            actorExecutionId: input.agentExecutionId,
+            actorExecutionId: input.executionId,
           }
         return {
           actorType: 'system',
@@ -101,7 +101,7 @@ vi.mock('../../wiki/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../wiki/index.js')>()
   return {
     ...actual,
-    writeImplementationPlan: wikiWrites.writeImplementationPlan,
+    writeIssuePlan: wikiWrites.writeIssuePlan,
     createPage: wikiWrites.createPage,
     updatePage: wikiWrites.updatePage,
     removePage: wikiWrites.removePage,
@@ -251,7 +251,7 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     terminationReason: null,
     reportMarkdown: null,
     reportSummary: null,
-    reportOutcome: null,
+    reportResult: null,
     accepted: false,
     acceptedAt: null,
     acceptedByUserId: null,
@@ -309,7 +309,7 @@ beforeEach(() => {
   )
 })
 
-describe('implementation runs', () => {
+describe('Runs', () => {
   it('rejects declared waits outside the four-hour bound before writing', async () => {
     const result = await service.updateRun('org_1', 'imprun_1', {
       declaredWait: {
@@ -398,7 +398,7 @@ describe('implementation runs', () => {
 
   it('never writes plan state while transitioning run lifecycle', async () => {
     const wiki = await import('../../wiki/index.js')
-    expect(vi.isMockFunction(wiki.writeImplementationPlan)).toBe(true)
+    expect(vi.isMockFunction(wiki.writeIssuePlan)).toBe(true)
     const transitions = [
       ['ready', 'implementing'],
       ['implementing', 'verifying'],
@@ -537,7 +537,7 @@ describe('implementation runs', () => {
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
-      { outcome: undefined, completionSummary: undefined }
+      { result: undefined, completionSummary: undefined }
     )
     expect(result.data?.status).toBe('completed')
     expect(eventWrite.emitDeliveryEvent).toHaveBeenCalledWith(
@@ -546,7 +546,7 @@ describe('implementation runs', () => {
     )
   })
 
-  it('records the declared outcome distinctly from tracking health', async () => {
+  it('records the declared result distinctly from tracking health', async () => {
     repository.retrieveRun.mockResolvedValue(
       runRow({
         status: 'verifying',
@@ -565,20 +565,20 @@ describe('implementation runs', () => {
       runRow({ status: 'completed' })
     )
     const result = await service.completeRun('org_1', 'imprun_1', {
-      outcome: 'partial',
+      result: 'partial',
       completionSummary: 'Shipped behind a flag; docs pending.',
     })
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
       {
-        outcome: 'partial',
+        result: 'partial',
         completionSummary: 'Shipped behind a flag; docs pending.',
       }
     )
   })
 
-  it('requires an outcome and summary for newly snapshotted v2 Runs', async () => {
+  it('requires an result and summary for newly snapshotted v2 Runs', async () => {
     repository.retrieveRun.mockResolvedValue(
       runRow({
         status: 'verifying',
@@ -595,8 +595,8 @@ describe('implementation runs', () => {
     repository.listCriteriaByIssue.mockResolvedValue([])
     for (const declaration of [
       {},
-      { outcome: 'completed' },
-      { outcome: 'partial', completionSummary: '  ' },
+      { result: 'completed' },
+      { result: 'partial', completionSummary: '  ' },
     ]) {
       const result = await service.completeRun('org_1', 'imprun_1', declaration)
       expect(result.error?.code).toBe('projects/invalid-request')
@@ -821,7 +821,7 @@ describe('executions', () => {
       'child',
       'foreign'
     )
-    expect(error?.code).toBe('projects/agent-execution-not-found')
+    expect(error?.code).toBe('projects/execution-not-found')
     expect(repository.retrieveExecution).toHaveBeenCalledWith(
       tenant.id,
       'foreign'
@@ -1089,7 +1089,7 @@ describe('executions', () => {
     const result = await executionService.submitExecutionReport(
       'org_1',
       'agex_1',
-      { reportOutcome: 'completed', reportMarkdown: 'finished' }
+      { reportResult: 'completed', reportMarkdown: 'finished' }
     )
     expect(result.error).toBeNull()
     expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
@@ -1113,23 +1113,23 @@ describe('executions', () => {
     const result = await executionService.submitExecutionReport(
       'org_1',
       'agex_1',
-      { reportOutcome: 'completed' }
+      { reportResult: 'completed' }
     )
     expect(result.error?.code).toBe('projects/invalid-execution-transition')
     expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
   })
 
-  it('maps a partial report outcome to running', async () => {
+  it('maps a partial report result to running', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.updateExecutionIfStatus.mockResolvedValue(
-      executionRow({ reportOutcome: 'partial' })
+      executionRow({ reportResult: 'partial' })
     )
     const result = await executionService.submitExecutionReport(
       'org_1',
       'agex_1',
       {
-        reportOutcome: 'partial',
+        reportResult: 'partial',
         reportMarkdown: 'progress',
         reportSummary: 'wip',
       }

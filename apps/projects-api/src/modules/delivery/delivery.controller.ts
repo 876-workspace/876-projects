@@ -775,7 +775,7 @@ export async function listChecks(req: Request, res: Response) {
   return sendProjectsList(
     res,
     await executionService.listChecks(params.organizationId, params.runId),
-    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verification-checks`
+    `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verifications`
   )
 }
 

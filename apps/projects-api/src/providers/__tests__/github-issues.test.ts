@@ -175,7 +175,7 @@ describe('GitHub App issue provider', () => {
     const provider = await setup('read')
     await expect(provider.createIssue('Title', 'Body')).rejects.toMatchObject({
       code: 'projects/github-permission-required',
-      outcomeUnknown: false,
+      resultUnknown: false,
     })
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
@@ -202,11 +202,11 @@ describe('GitHub App issue provider', () => {
     const provider = await setup()
     fetchMock.mockRejectedValueOnce(new Error('timeout secret'))
     await expect(provider.createIssue('Title', 'Body')).rejects.toMatchObject({
-      outcomeUnknown: true,
+      resultUnknown: true,
     })
     fetchMock.mockResolvedValueOnce(response({}, 422))
     await expect(provider.createIssue('Title', 'Body')).rejects.toMatchObject({
-      outcomeUnknown: false,
+      resultUnknown: false,
     })
   })
   it('marks malformed successful creation as ambiguous', async () => {
@@ -214,7 +214,7 @@ describe('GitHub App issue provider', () => {
     fetchMock.mockResolvedValueOnce(response({ id: 900 }))
     await expect(provider.createIssue('Title', 'Body')).rejects.toMatchObject({
       code: 'projects/github-invalid-response',
-      outcomeUnknown: true,
+      resultUnknown: true,
     })
   })
   it('rejects a pull request where an issue was requested', async () => {

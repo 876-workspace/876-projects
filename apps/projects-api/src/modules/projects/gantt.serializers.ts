@@ -54,7 +54,7 @@ export type GanttDependencyRow = {
   lagMinutes: number
 }
 
-export type GanttRowKind = 'phase' | 'task-list' | 'work-item' | 'sub-item'
+export type GanttRowKind = 'milestone' | 'task-list' | 'work-item' | 'sub-item'
 
 export type SerializedGanttRow = {
   object: 'gantt-row'
@@ -114,8 +114,8 @@ export function serializeGanttEdge(
   }
 }
 
-export function phaseRowId(milestoneId: string): string {
-  return `phase:${milestoneId}`
+export function milestoneRowId(milestoneId: string): string {
+  return `milestone:${milestoneId}`
 }
 
 export function taskListRowId(taskListId: string): string {

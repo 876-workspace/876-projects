@@ -17,23 +17,20 @@ import {
   resolveRun,
   retrieveExecution,
 } from '../delivery/index.js'
-import * as repository from './implementation-task.repository.js'
-import { taskLifecycleTimestamps } from './implementation-task.lifecycle.js'
+import * as repository from './run-task.repository.js'
+import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 import {
-  serializeImplementationTask,
+  serializeRunTask,
   serializeTaskAttempt,
   serializeTaskSyncResult,
-  type SerializedImplementationTask,
-} from './implementation-task.serializers.js'
+  type SerializedRunTask,
+} from './run-task.serializers.js'
 import type {
   CreateTaskBody,
   SyncTasksBody,
   UpdateTaskBody,
-} from './implementation-task.schemas.js'
-import type {
-  ImplementationTaskDeleted,
-  ImplementationTaskSyncResult,
-} from '@876/projects/contracts'
+} from './run-task.schemas.js'
+import type { RunTaskDeleted, RunTaskSyncResult } from '@876/projects/contracts'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -73,7 +70,7 @@ async function resolveRunForIssue(
     return {
       run: null,
       error: getError('projects/invalid-request', {
-        description: 'The implementation run does not belong to this issue.',
+        description: 'The Run does not belong to this issue.',
       }),
     } as const
   if (mutable) {
@@ -122,11 +119,11 @@ async function validatePlanPage(
   if (
     page.data.projectId !== projectId ||
     page.data.issueId !== issueId ||
-    page.data.kind !== 'implementation-plan'
+    page.data.kind !== 'plan'
   )
     return getError('projects/invalid-request', {
       description:
-        'An implementation task plan must be an implementation plan for the same issue.',
+        'An implementation task plan must be an Plan for the same issue.',
     })
   return null
 }
@@ -134,17 +131,17 @@ async function validatePlanPage(
 export async function listIssueTasks(
   organizationId: string,
   issueRef: string
-): Promise<ServiceResult<SerializedImplementationTask[]>> {
+): Promise<ServiceResult<SerializedRunTask[]>> {
   const context = await resolveIssueContext(organizationId, issueRef)
   if ('error' in context) return { data: null, error: context.error }
   const rows = await repository.listByIssue(context.tenantId, context.issueId)
-  return { data: rows.map(serializeImplementationTask), error: null }
+  return { data: rows.map(serializeRunTask), error: null }
 }
 
 export async function listRunTasks(
   organizationId: string,
   runId: string
-): Promise<ServiceResult<SerializedImplementationTask[]>> {
+): Promise<ServiceResult<SerializedRunTask[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const run = await resolveRun(tenant.data.id, runId)
@@ -154,14 +151,14 @@ export async function listRunTasks(
     run.data.issueId,
     run.data.id
   )
-  return { data: rows.map(serializeImplementationTask), error: null }
+  return { data: rows.map(serializeRunTask), error: null }
 }
 
 export async function createTask(
   organizationId: string,
   issueRef: string,
   body: CreateTaskBody
-): Promise<ServiceResult<SerializedImplementationTask>> {
+): Promise<ServiceResult<SerializedRunTask>> {
   const context = await resolveIssueContext(organizationId, issueRef)
   if ('error' in context) return { data: null, error: context.error }
   const runResolution = await resolveRunForIssue(
@@ -223,15 +220,14 @@ export async function createTask(
           }),
         }
       const runId = runResolution.run?.id
-      if (!runId)
-        return { data: serializeImplementationTask(prior), error: null }
+      if (!runId) return { data: serializeRunTask(prior), error: null }
       const current = await repository.retrieveTask(
         context.tenantId,
         prior.id,
         runId
       )
       if (current?.runAttempt)
-        return { data: serializeImplementationTask(current), error: null }
+        return { data: serializeRunTask(current), error: null }
       const timestamp = now()
       const attached = await repository.updateTask(
         context.tenantId,
@@ -250,7 +246,7 @@ export async function createTask(
         }
       )
       return attached
-        ? { data: serializeImplementationTask(attached), error: null }
+        ? { data: serializeRunTask(attached), error: null }
         : { data: null, error: getError('projects/run-immutable') }
     }
   }
@@ -261,12 +257,12 @@ export async function createTask(
   const timestamp = now()
   try {
     const row = await repository.createTask({
-      id: generateId('implementationTask'),
+      id: generateId('runTask'),
       tenantId: context.tenantId,
       projectId: context.projectId,
       issueId: context.issueId,
       planPageId: body.planPageId ?? null,
-      phaseKey: body.phaseKey ?? null,
+      milestoneKey: body.milestoneKey ?? null,
       parentTaskId: body.parentTaskId ?? null,
       key: body.key ?? null,
       title: body.title,
@@ -292,7 +288,7 @@ export async function createTask(
       executionId: body.assignedExecutionId,
     })
     if (!row) return { data: null, error: getError('projects/run-immutable') }
-    return { data: serializeImplementationTask(row), error: null }
+    return { data: serializeRunTask(row), error: null }
   } catch (error) {
     if ((error as { code?: string })?.code !== 'P2002') throw error
     return {
@@ -308,7 +304,7 @@ export async function createRunTask(
   organizationId: string,
   runId: string,
   body: CreateTaskBody
-): Promise<ServiceResult<SerializedImplementationTask>> {
+): Promise<ServiceResult<SerializedRunTask>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const run = await resolveRun(tenant.data.id, runId)
@@ -320,23 +316,23 @@ export async function retrieveTask(
   organizationId: string,
   taskId: string,
   runId?: string
-): Promise<ServiceResult<SerializedImplementationTask>> {
+): Promise<ServiceResult<SerializedRunTask>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const row = await repository.retrieveTask(tenant.data.id, taskId, runId)
   if (!row)
     return {
       data: null,
-      error: getError('projects/implementation-task-not-found'),
+      error: getError('projects/run-task-not-found'),
     }
-  return { data: serializeImplementationTask(row), error: null }
+  return { data: serializeRunTask(row), error: null }
 }
 
 export async function updateTask(
   organizationId: string,
   taskId: string,
   body: UpdateTaskBody
-): Promise<ServiceResult<SerializedImplementationTask>> {
+): Promise<ServiceResult<SerializedRunTask>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const tenantId = tenant.data.id
@@ -344,7 +340,7 @@ export async function updateTask(
   if (!existing)
     return {
       data: null,
-      error: getError('projects/implementation-task-not-found'),
+      error: getError('projects/run-task-not-found'),
     }
   const runResolution = await resolveRunForIssue(
     tenantId,
@@ -407,7 +403,9 @@ export async function updateTask(
     taskId,
     {
       ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
-      ...(body.phaseKey !== undefined ? { phaseKey: body.phaseKey } : {}),
+      ...(body.milestoneKey !== undefined
+        ? { milestoneKey: body.milestoneKey }
+        : {}),
       ...(body.parentTaskId !== undefined
         ? { parentTaskId: body.parentTaskId }
         : {}),
@@ -463,20 +461,20 @@ export async function updateTask(
       : undefined
   )
   if (!row) return { data: null, error: getError('projects/run-immutable') }
-  return { data: serializeImplementationTask(row), error: null }
+  return { data: serializeRunTask(row), error: null }
 }
 
 export async function deleteTask(
   organizationId: string,
   taskId: string
-): Promise<ServiceResult<ImplementationTaskDeleted>> {
+): Promise<ServiceResult<RunTaskDeleted>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const existing = await repository.retrieveTask(tenant.data.id, taskId)
   if (!existing)
     return {
       data: null,
-      error: getError('projects/implementation-task-not-found'),
+      error: getError('projects/run-task-not-found'),
     }
   if (existing.status !== 'canceled')
     await repository.updateTask(tenant.data.id, taskId, {
@@ -486,7 +484,7 @@ export async function deleteTask(
       updatedAt: now(),
     })
   return {
-    data: { object: 'projects.implementation-task', id: taskId, deleted: true },
+    data: { object: 'projects.run-task', id: taskId, deleted: true },
     error: null,
   }
 }
@@ -498,7 +496,7 @@ export async function listAttempts(organizationId: string, taskId: string) {
   if (!task)
     return {
       data: null,
-      error: getError('projects/implementation-task-not-found'),
+      error: getError('projects/run-task-not-found'),
     }
   const rows = await repository.listAttempts(tenant.data.id, taskId)
   return { data: rows.map(serializeTaskAttempt), error: null }
@@ -519,7 +517,7 @@ export async function syncTasks(
   organizationId: string,
   runId: string,
   body: SyncTasksBody
-): Promise<ServiceResult<ImplementationTaskSyncResult>> {
+): Promise<ServiceResult<RunTaskSyncResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const run = await resolveRun(tenant.data.id, runId)
@@ -615,7 +613,7 @@ export async function syncTasks(
     .digest('hex')
   const timestamp = now()
   const result = await repository.applyNativeTaskSnapshot({
-    stateId: generateId('implementationTaskSyncState'),
+    stateId: generateId('runTaskSyncState'),
     tenantId: tenant.data.id,
     projectId: run.data.projectId,
     issueId: run.data.issueId,
@@ -628,7 +626,7 @@ export async function syncTasks(
     authoritative: body.authoritative ?? false,
     rows: snapshotRows.map((item) => ({
       ...item,
-      id: generateId('implementationTask'),
+      id: generateId('runTask'),
     })),
     timestamp,
   })

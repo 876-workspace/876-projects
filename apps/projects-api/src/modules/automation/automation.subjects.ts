@@ -22,15 +22,15 @@ export type SubjectSnapshot = {
 function scalar(value: unknown): string | null {
   const normalized = toLayoutValue(value)
   if (normalized === null || normalized === undefined) return null
-  return Array.isArray(normalized) ? normalized[0] ?? null : normalized
+  return Array.isArray(normalized) ? (normalized[0] ?? null) : normalized
 }
 
 export function triggerSubjectType(
   trigger: AutomationTrigger
 ): AutomationSubjectType {
   switch (trigger) {
-    case 'phase.completed':
-      return 'phase'
+    case 'milestone.completed':
+      return 'milestone'
     case 'time-entry.submitted':
       return 'time-entry'
     case 'budget.threshold-reached':
@@ -59,7 +59,8 @@ export async function buildSubjectSnapshot(
       if (result.error || !result.data)
         return {
           snapshot: null,
-          error: result.error ?? getError('projects/automation-subject-not-found'),
+          error:
+            result.error ?? getError('projects/automation-subject-not-found'),
         }
       const issue = result.data
       return {
@@ -77,14 +78,14 @@ export async function buildSubjectSnapshot(
             startDate: scalar(issue.plannedStartDate),
             estimate: scalar(issue.estimate),
             labels: issue.labels.map((label) => label.id),
-            phase: scalar(issue.milestone?.id ?? null),
+            milestone: scalar(issue.milestone?.id ?? null),
             taskList: scalar(issue.taskListId),
           },
         },
         error: null,
       }
     }
-    case 'phase': {
+    case 'milestone': {
       const result = await workStructure.retrieveMilestone(
         organizationId,
         subjectId
@@ -92,7 +93,8 @@ export async function buildSubjectSnapshot(
       if (result.error || !result.data)
         return {
           snapshot: null,
-          error: result.error ?? getError('projects/automation-subject-not-found'),
+          error:
+            result.error ?? getError('projects/automation-subject-not-found'),
         }
       const milestone = result.data
       return {
@@ -117,7 +119,8 @@ export async function buildSubjectSnapshot(
       if (result.error || !result.data)
         return {
           snapshot: null,
-          error: result.error ?? getError('projects/automation-subject-not-found'),
+          error:
+            result.error ?? getError('projects/automation-subject-not-found'),
         }
       const entry = result.data
       return {
@@ -154,7 +157,8 @@ export async function buildSubjectSnapshot(
       if (result.error || !result.data)
         return {
           snapshot: null,
-          error: result.error ?? getError('projects/automation-subject-not-found'),
+          error:
+            result.error ?? getError('projects/automation-subject-not-found'),
         }
       const budget = result.data
       return {
@@ -180,7 +184,8 @@ export async function buildSubjectSnapshot(
       if (result.error || !result.data)
         return {
           snapshot: null,
-          error: result.error ?? getError('projects/automation-subject-not-found'),
+          error:
+            result.error ?? getError('projects/automation-subject-not-found'),
         }
       const record = result.data
       const values: LayoutValues = {
@@ -190,7 +195,9 @@ export async function buildSubjectSnapshot(
         module: scalar(record.moduleKey),
       }
       for (const [fieldKey, fieldValue] of Object.entries(record.fields))
-        values[`cf:${fieldKey}`] = scalar(fieldValue as string | string[] | null)
+        values[`cf:${fieldKey}`] = scalar(
+          fieldValue as string | string[] | null
+        )
       return {
         snapshot: {
           subjectType,

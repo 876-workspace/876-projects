@@ -33,8 +33,7 @@ import * as core from './work-structure.service.js'
 import * as structureRepository from './work-structure.repository.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 class MilestoneMutationError extends Error {
   constructor(readonly projectsError: ProjectsError) {
@@ -56,7 +55,10 @@ async function resolveTenant(organizationId: string) {
 async function resolveMilestone(organizationId: string, id: string) {
   const result = await core.retrieveMilestone(organizationId, id)
   return result.error || !result.data
-    ? { milestone: null, error: result.error ?? getError('projects/milestone-not-found') }
+    ? {
+        milestone: null,
+        error: result.error ?? getError('projects/milestone-not-found'),
+      }
     : { milestone: result.data, error: null }
 }
 
@@ -85,8 +87,7 @@ function milestoneLayoutIncoming(
 ): layouts.LayoutFieldInput {
   const incoming: layouts.LayoutFieldInput = {}
   if (body.name !== undefined) incoming.title = body.name
-  if (body.description !== undefined)
-    incoming.description = body.description
+  if (body.description !== undefined) incoming.description = body.description
   if (body.status !== undefined) incoming.state = body.status
   if (body.ownerUserId !== undefined) incoming.assignee = body.ownerUserId
   if (body.startDate !== undefined) incoming.startDate = body.startDate
@@ -101,7 +102,7 @@ export async function createMilestone(
   const { actorUserId, ...input } = body
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
-    entity: 'phase',
+    entity: 'milestone',
     existing: {},
     incoming: milestoneLayoutIncoming(body),
   })
@@ -132,19 +133,25 @@ export async function createMilestone(
     : []
   await collaboration.ensureFollowsForTenant(milestone.tenantId, [
     ...(actorUserId
-      ? [{ subjectType: 'phase', subjectId: milestone.id, userId: actorUserId }]
+      ? [
+          {
+            subjectType: 'milestone',
+            subjectId: milestone.id,
+            userId: actorUserId,
+          },
+        ]
       : []),
     ...(milestone.ownerUserId
       ? [
           {
-            subjectType: 'phase',
+            subjectType: 'milestone',
             subjectId: milestone.id,
             userId: milestone.ownerUserId,
           },
         ]
       : []),
     ...createdMentioned.map((userId) => ({
-      subjectType: 'phase' as const,
+      subjectType: 'milestone' as const,
       subjectId: milestone.id,
       userId,
     })),
@@ -152,7 +159,7 @@ export async function createMilestone(
   await collaboration.notifyMentionedUsers({
     tenantId: milestone.tenantId,
     userIds: createdMentioned,
-    subjectType: 'phase',
+    subjectType: 'milestone',
     subjectId: milestone.id,
     title: `You were mentioned in ${milestone.name}`,
   })
@@ -166,7 +173,10 @@ export async function updateMilestone(
 ) {
   const before = await resolveMilestone(organizationId, id)
   if (before.error || !before.milestone)
-    return { data: null, error: before.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: before.error ?? getError('projects/milestone-not-found'),
+    }
 
   const { actorUserId, ...input } = body
   const storedValues = await listCustomFieldValues(organizationId, id)
@@ -176,7 +186,7 @@ export async function updateMilestone(
     storedCustomFields[`cf:${value.fieldKey}`] = value.value
   const layoutCheck = await layouts.enforceLayoutRules({
     organizationId,
-    entity: 'phase',
+    entity: 'milestone',
     existing: {
       title: before.milestone.name,
       description: before.milestone.description,
@@ -205,8 +215,8 @@ export async function updateMilestone(
       ) {
         await automation.appendOutboxEvent(tx.client, {
           tenantId: result.data.tenantId,
-          type: 'phase.completed',
-          subjectType: 'phase',
+          type: 'milestone.completed',
+          subjectType: 'milestone',
           subjectId: result.data.id,
           payload: {
             organizationId,
@@ -237,23 +247,23 @@ export async function updateMilestone(
 
   const ownerChanged =
     input.ownerUserId !== undefined &&
-    input.ownerUserId !== before.milestone.ownerUserId;
+    input.ownerUserId !== before.milestone.ownerUserId
   const updatedMentioned =
     input.description !== undefined && input.description !== null
       ? collaboration.mentionedUserIds(input.description, actorUserId ?? null)
-      : [];
+      : []
   await collaboration.ensureFollowsForTenant(updated.data.tenantId, [
     ...(ownerChanged && input.ownerUserId
       ? [
           {
-            subjectType: 'phase',
+            subjectType: 'milestone',
             subjectId: updated.data.id,
             userId: input.ownerUserId,
           },
         ]
       : []),
     ...updatedMentioned.map((userId) => ({
-      subjectType: 'phase' as const,
+      subjectType: 'milestone' as const,
       subjectId: updated.data.id,
       userId,
     })),
@@ -261,7 +271,7 @@ export async function updateMilestone(
   await collaboration.notifyMentionedUsers({
     tenantId: updated.data.tenantId,
     userIds: updatedMentioned,
-    subjectType: 'phase',
+    subjectType: 'milestone',
     subjectId: updated.data.id,
     title: `You were mentioned in ${updated.data.name}`,
   })
@@ -271,7 +281,10 @@ export async function updateMilestone(
 export async function milestoneSummary(organizationId: string, id: string) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
 
   const progress = await details.milestoneProgress(
     resolved.milestone.tenantId,
@@ -295,7 +308,10 @@ export async function milestoneSummary(organizationId: string, id: string) {
 export async function listComments(organizationId: string, id: string) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   return {
     data: (
       await details.listMilestoneComments(resolved.milestone.tenantId, id)
@@ -311,7 +327,10 @@ export async function createComment(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   const timestamp = now()
   const row = await details.createMilestoneComment({
     id: generateId('comment'),
@@ -333,9 +352,9 @@ export async function createComment(
     body.authorUserId
   )
   await collaboration.ensureFollowsForTenant(resolved.milestone.tenantId, [
-    { subjectType: 'phase', subjectId: id, userId: body.authorUserId },
+    { subjectType: 'milestone', subjectId: id, userId: body.authorUserId },
     ...commentMentioned.map((userId) => ({
-      subjectType: 'phase' as const,
+      subjectType: 'milestone' as const,
       subjectId: id,
       userId,
     })),
@@ -343,11 +362,14 @@ export async function createComment(
   await collaboration.notifyMentionedUsers({
     tenantId: resolved.milestone.tenantId,
     userIds: commentMentioned,
-    subjectType: 'phase',
+    subjectType: 'milestone',
     subjectId: id,
     title: `You were mentioned in ${resolved.milestone.name}`,
   })
-  return { data: serializeMilestoneComment(row as MilestoneCommentRow), error: null }
+  return {
+    data: serializeMilestoneComment(row as MilestoneCommentRow),
+    error: null,
+  }
 }
 
 export async function updateComment(
@@ -358,13 +380,17 @@ export async function updateComment(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   const existing = await details.retrieveMilestoneComment(
     resolved.milestone.tenantId,
     id,
     commentId
   )
-  if (!existing) return { data: null, error: getError('projects/comment-not-found') }
+  if (!existing)
+    return { data: null, error: getError('projects/comment-not-found') }
   if (existing.authorUserId !== body.actorUserId)
     return { data: null, error: getError('projects/comment-not-owned') }
   const row = await details.updateMilestoneComment(commentId, body.body, now())
@@ -374,7 +400,10 @@ export async function updateComment(
     body.actorUserId,
     'comment-updated'
   )
-  return { data: serializeMilestoneComment(row as MilestoneCommentRow), error: null }
+  return {
+    data: serializeMilestoneComment(row as MilestoneCommentRow),
+    error: null,
+  }
 }
 
 export async function deleteComment(
@@ -385,13 +414,17 @@ export async function deleteComment(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   const existing = await details.retrieveMilestoneComment(
     resolved.milestone.tenantId,
     id,
     commentId
   )
-  if (!existing) return { data: null, error: getError('projects/comment-not-found') }
+  if (!existing)
+    return { data: null, error: getError('projects/comment-not-found') }
   if (existing.authorUserId !== actorUserId)
     return { data: null, error: getError('projects/comment-not-owned') }
   await details.deleteMilestoneComment(commentId, now())
@@ -402,7 +435,11 @@ export async function deleteComment(
     'comment-deleted'
   )
   return {
-    data: { object: 'projects.milestone-comment' as const, id: commentId, deleted: true as const },
+    data: {
+      object: 'projects.milestone-comment' as const,
+      id: commentId,
+      deleted: true as const,
+    },
     error: null,
   }
 }
@@ -410,7 +447,10 @@ export async function deleteComment(
 export async function listEvents(organizationId: string, id: string) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   return {
     data: (
       await details.listMilestoneEvents(resolved.milestone.tenantId, id)
@@ -437,7 +477,10 @@ export async function createCustomField(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   if (
-    await details.retrieveMilestoneCustomFieldByKey(resolved.tenant.id, body.key)
+    await details.retrieveMilestoneCustomFieldByKey(
+      resolved.tenant.id,
+      body.key
+    )
   )
     return { data: null, error: getError('projects/custom-field-key-taken') }
   const timestamp = now()
@@ -454,7 +497,10 @@ export async function createCustomField(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  return { data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow), error: null }
+  return {
+    data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow),
+    error: null,
+  }
 }
 
 export async function updateCustomField(
@@ -481,7 +527,10 @@ export async function updateCustomField(
     ...body,
     updatedAt: now(),
   })
-  return { data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow), error: null }
+  return {
+    data: serializeMilestoneCustomField(row as MilestoneCustomFieldRow),
+    error: null,
+  }
 }
 
 export async function deleteCustomField(
@@ -498,7 +547,11 @@ export async function deleteCustomField(
     return { data: null, error: getError('projects/custom-field-not-found') }
   await details.archiveMilestoneCustomField(fieldId, now())
   return {
-    data: { object: 'projects.milestone-custom-field' as const, id: fieldId, deleted: true as const },
+    data: {
+      object: 'projects.milestone-custom-field' as const,
+      id: fieldId,
+      deleted: true as const,
+    },
     error: null,
   }
 }
@@ -509,10 +562,16 @@ export async function listCustomFieldValues(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   return {
     data: (
-      await details.listMilestoneCustomFieldValues(resolved.milestone.tenantId, id)
+      await details.listMilestoneCustomFieldValues(
+        resolved.milestone.tenantId,
+        id
+      )
     ).map((row) =>
       serializeMilestoneCustomFieldValue(row as MilestoneCustomFieldValueRow)
     ),
@@ -527,8 +586,13 @@ export async function setCustomFieldValues(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
-  const fields = await details.listMilestoneCustomFields(resolved.milestone.tenantId)
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
+  const fields = await details.listMilestoneCustomFields(
+    resolved.milestone.tenantId
+  )
   const byId = new Map(fields.map((field) => [field.id, field]))
   const seen = new Set<string>()
   for (const input of body.customFields) {
@@ -595,7 +659,10 @@ export async function cloneMilestone(
 ) {
   const source = await resolveMilestone(organizationId, id)
   if (source.error || !source.milestone)
-    return { data: null, error: source.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: source.error ?? getError('projects/milestone-not-found'),
+    }
   const created = await createMilestone(organizationId, {
     projectId: source.milestone.projectId,
     key: body.key,
@@ -610,7 +677,10 @@ export async function cloneMilestone(
   })
   if (created.error || !created.data) return created
 
-  const values = await listCustomFieldValues(organizationId, source.milestone.id)
+  const values = await listCustomFieldValues(
+    organizationId,
+    source.milestone.id
+  )
   if (values.error) return { data: null, error: values.error }
   if (values.data.length > 0) {
     const copied = await setCustomFieldValues(organizationId, created.data.id, {
@@ -631,15 +701,16 @@ export async function listVisibleMilestoneComments(
 ) {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   const rows = await details.listMilestoneComments(
     resolved.milestone.tenantId,
     id
   )
   return {
-    data: (rows as MilestoneCommentRow[]).filter(
-      (row) => row.clientVisible
-    ),
+    data: (rows as MilestoneCommentRow[]).filter((row) => row.clientVisible),
     error: null,
   }
 }
@@ -654,7 +725,10 @@ export async function setMilestoneCommentVisibility(
 > {
   const resolved = await resolveMilestone(organizationId, id)
   if (resolved.error || !resolved.milestone)
-    return { data: null, error: resolved.error ?? getError('projects/milestone-not-found') }
+    return {
+      data: null,
+      error: resolved.error ?? getError('projects/milestone-not-found'),
+    }
   const existing = await details.retrieveMilestoneComment(
     resolved.milestone.tenantId,
     id,

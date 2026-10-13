@@ -182,7 +182,7 @@ model Cycle {
   number      Int
   name        String
   description String?
-  goal        String?
+  focus        String?
   startsAt    BigInt  @map("starts_at")
   endsAt      BigInt  @map("ends_at")
   completedAt BigInt? @map("completed_at")

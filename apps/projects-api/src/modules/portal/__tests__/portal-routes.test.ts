@@ -21,7 +21,7 @@ const { tenantsMod, projectsMod, grantsRepo, portalService } = vi.hoisted(
       retrieveWikiPage: vi.fn(),
       listAttachments: vi.fn(),
       listActivity: vi.fn(),
-      getTimeByPhase: vi.fn(),
+      getTimeByMilestone: vi.fn(),
       listInvoices: vi.fn(),
     },
   })
@@ -99,32 +99,49 @@ beforeEach(() => {
   projectsMod.resolveProject.mockResolvedValue(project)
   grantsRepo.resolveActiveGrant.mockResolvedValue(grant)
   portalService.listIssues.mockResolvedValue(okList())
-  portalService.retrieveIssue.mockResolvedValue({ data: { id: 'iss_1' }, error: null })
+  portalService.retrieveIssue.mockResolvedValue({
+    data: { id: 'iss_1' },
+    error: null,
+  })
   portalService.listIssueComments.mockResolvedValue({ data: [], error: null })
   portalService.listMilestones.mockResolvedValue(okList())
-  portalService.retrieveMilestone.mockResolvedValue({ data: { id: 'mls_1' }, error: null })
-  portalService.listMilestoneComments.mockResolvedValue({ data: [], error: null })
+  portalService.retrieveMilestone.mockResolvedValue({
+    data: { id: 'mls_1' },
+    error: null,
+  })
+  portalService.listMilestoneComments.mockResolvedValue({
+    data: [],
+    error: null,
+  })
   portalService.listDiscussions.mockResolvedValue(okList())
   portalService.retrieveDiscussion.mockResolvedValue({
     data: { discussion: { id: 'dsc_1' }, posts: [] },
     error: null,
   })
   portalService.listWikiPages.mockResolvedValue(okList())
-  portalService.retrieveWikiPage.mockResolvedValue({ data: { id: 'wpg_1' }, error: null })
+  portalService.retrieveWikiPage.mockResolvedValue({
+    data: { id: 'wpg_1' },
+    error: null,
+  })
   portalService.listAttachments.mockResolvedValue(okList())
   portalService.listActivity.mockResolvedValue({
     data: { items: [], nextCursor: null, hasMore: false },
     error: null,
   })
-  portalService.getTimeByPhase.mockResolvedValue({ data: [], error: null })
+  portalService.getTimeByMilestone.mockResolvedValue({ data: [], error: null })
   portalService.listInvoices.mockResolvedValue({ data: [], error: null })
 })
 
 describe('portal guard', () => {
   it('rejects portal reads without the internal key', async () => {
-    const { status, body } = await requestJson('GET', `${BASE}/issues`, undefined, {
-      'x-876-service-token': 'wrong-key',
-    })
+    const { status, body } = await requestJson(
+      'GET',
+      `${BASE}/issues`,
+      undefined,
+      {
+        'x-876-service-token': 'wrong-key',
+      }
+    )
 
     expect(status).toBe(401)
     expect(body.error.code).toBe('projects/unauthorized')
@@ -186,14 +203,18 @@ describe.each([
   ['issue comments', `${BASE}/issues/ALPHA-1/comments`, 'listIssueComments'],
   ['milestones', `${BASE}/milestones`, 'listMilestones'],
   ['milestone detail', `${BASE}/milestones/mls_1`, 'retrieveMilestone'],
-  ['milestone comments', `${BASE}/milestones/mls_1/comments`, 'listMilestoneComments'],
+  [
+    'milestone comments',
+    `${BASE}/milestones/mls_1/comments`,
+    'listMilestoneComments',
+  ],
   ['discussions', `${BASE}/discussions`, 'listDiscussions'],
   ['discussion detail', `${BASE}/discussions/dsc_1`, 'retrieveDiscussion'],
   ['wiki pages', `${BASE}/wiki`, 'listWikiPages'],
   ['wiki page', `${BASE}/wiki/kickoff`, 'retrieveWikiPage'],
   ['attachments', `${BASE}/attachments`, 'listAttachments'],
   ['activity', `${BASE}/activity`, 'listActivity'],
-  ['time by phase', `${BASE}/time-by-phase`, 'getTimeByPhase'],
+  ['time by milestone', `${BASE}/time-by-milestone`, 'getTimeByMilestone'],
   ['invoices', `${BASE}/invoices`, 'listInvoices'],
 ] as Array<[string, string, keyof typeof portalService]>)(
   'portal route %s',

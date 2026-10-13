@@ -1,9 +1,9 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
-import * as controller from './implementation-task.controller.js'
+import * as controller from './run-task.controller.js'
 
-export function createImplementationTaskRouter(): Router {
+export function createRunTaskRouter(): Router {
   const router = Router({ mergeParams: true })
 
   router.get(

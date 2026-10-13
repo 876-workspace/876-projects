@@ -481,10 +481,12 @@ beforeEach(() => {
   calendarRepo.createEventLink.mockImplementation(async (params: unknown) => ({
     ...(params as Record<string, unknown>),
   }))
-  calendarRepo.updateEventLink.mockImplementation(async (_tenant: string, _event: string, patch: unknown) => ({
-    ...eventLink(),
-    ...(patch as Record<string, unknown>),
-  }))
+  calendarRepo.updateEventLink.mockImplementation(
+    async (_tenant: string, _event: string, patch: unknown) => ({
+      ...eventLink(),
+      ...(patch as Record<string, unknown>),
+    })
+  )
   calendarRepo.retrieveEvent.mockResolvedValue(null)
   calendarRepo.listAttendeesForEvents.mockResolvedValue([])
   calendarRepo.retrieveAttendee.mockResolvedValue(null)
@@ -529,20 +531,27 @@ beforeEach(() => {
   })
   workEvents.list.mockResolvedValue(workListEnvelope([]))
   workEvents.retrieve.mockResolvedValue({ data: workEvent(), error: null })
-  workEvents.create.mockImplementation(async (_org: string, input: unknown) => ({
-    data: workEvent({ ...(input as Record<string, unknown>) }),
-    error: null,
-  }))
-  workEvents.update.mockImplementation(async (_org: string, _id: string, input: unknown) => ({
-    data: workEvent({ ...(input as Record<string, unknown>) }),
-    error: null,
-  }))
+  workEvents.create.mockImplementation(
+    async (_org: string, input: unknown) => ({
+      data: workEvent({ ...(input as Record<string, unknown>) }),
+      error: null,
+    })
+  )
+  workEvents.update.mockImplementation(
+    async (_org: string, _id: string, input: unknown) => ({
+      data: workEvent({ ...(input as Record<string, unknown>) }),
+      error: null,
+    })
+  )
   workEvents.delete.mockResolvedValue({
     data: { object: 'event', id: 'prjev_1', deleted: true },
     error: null,
   })
   workEvents.recurrenceRetrieve.mockResolvedValue({ data: null, error: null })
-  workEvents.recurrenceClear.mockResolvedValue({ data: workEvent(), error: null })
+  workEvents.recurrenceClear.mockResolvedValue({
+    data: workEvent(),
+    error: null,
+  })
   workParticipants.create.mockImplementation(
     async (_org: string, eventId: string, input: Record<string, unknown>) => ({
       data: {
@@ -621,7 +630,17 @@ describe('calendar events', () => {
         workEvent({
           participants: [
             {
-              ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_2', email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null, delegatedFrom: null, respondedAt: null,
+              ...attendeeRow(),
+              object: 'event_participant',
+              kind: 'USER',
+              participantId: 'usr_2',
+              email: null,
+              name: null,
+              role: 'REQUIRED',
+              status: 'NEEDS_ACTION',
+              delegatedTo: null,
+              delegatedFrom: null,
+              respondedAt: null,
             },
           ],
         }),
@@ -729,7 +748,10 @@ describe('calendar events', () => {
       id: 'prjev_1',
       deleted: true,
     })
-    expect(calendarRepo.deleteEventLink).toHaveBeenCalledWith(tenant.id, 'prjev_1')
+    expect(calendarRepo.deleteEventLink).toHaveBeenCalledWith(
+      tenant.id,
+      'prjev_1'
+    )
   })
 
   it('returns 404 when deleting an unknown event', async () => {
@@ -768,7 +790,23 @@ describe('event attendees', () => {
   it('rejects a duplicate attendee', async () => {
     calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
     workEvents.retrieve.mockResolvedValue({
-      data: workEvent({ participants: [{ ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_2', email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
+      data: workEvent({
+        participants: [
+          {
+            ...attendeeRow(),
+            object: 'event_participant',
+            kind: 'USER',
+            participantId: 'usr_2',
+            email: null,
+            name: null,
+            role: 'REQUIRED',
+            status: 'NEEDS_ACTION',
+            delegatedTo: null,
+            delegatedFrom: null,
+            respondedAt: null,
+          },
+        ],
+      }),
       error: null,
     })
     const response = await requestJson(
@@ -793,7 +831,23 @@ describe('event attendees', () => {
   it('records an attendee response', async () => {
     calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
     workEvents.retrieve.mockResolvedValue({
-      data: workEvent({ participants: [{ ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_2', email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
+      data: workEvent({
+        participants: [
+          {
+            ...attendeeRow(),
+            object: 'event_participant',
+            kind: 'USER',
+            participantId: 'usr_2',
+            email: null,
+            name: null,
+            role: 'REQUIRED',
+            status: 'NEEDS_ACTION',
+            delegatedTo: null,
+            delegatedFrom: null,
+            respondedAt: null,
+          },
+        ],
+      }),
       error: null,
     })
     const response = await requestJson(
@@ -819,7 +873,23 @@ describe('event attendees', () => {
   it('removes an attendee with a tombstone', async () => {
     calendarRepo.retrieveEventLink.mockResolvedValue(eventLink())
     workEvents.retrieve.mockResolvedValue({
-      data: workEvent({ participants: [{ ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_2', email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
+      data: workEvent({
+        participants: [
+          {
+            ...attendeeRow(),
+            object: 'event_participant',
+            kind: 'USER',
+            participantId: 'usr_2',
+            email: null,
+            name: null,
+            role: 'REQUIRED',
+            status: 'NEEDS_ACTION',
+            delegatedTo: null,
+            delegatedFrom: null,
+            respondedAt: null,
+          },
+        ],
+      }),
       error: null,
     })
     const response = await requestJson(
@@ -862,38 +932,89 @@ describe('Work event mapping regressions', () => {
       expect(result.status).toBe(201)
       expect(result.body).toEqual({
         data: {
-          object: 'projects.event-attendee', id: 'prjeva_1', eventId: 'prjev_1', userId: 'usr_2', response, createdAt: 1787900000, updatedAt: 1787900000,
+          object: 'projects.event-attendee',
+          id: 'prjeva_1',
+          eventId: 'prjev_1',
+          userId: 'usr_2',
+          response,
+          createdAt: 1787900000,
+          updatedAt: 1787900000,
         },
         error: null,
       })
-      expect(workParticipants.create).toHaveBeenCalledWith('org_cal_1', 'prjev_1', {
-        kind: 'USER', participantId: 'usr_2', status,
-      })
+      expect(workParticipants.create).toHaveBeenCalledWith(
+        'org_cal_1',
+        'prjev_1',
+        {
+          kind: 'USER',
+          participantId: 'usr_2',
+          status,
+        }
+      )
     })
 
     it(`maps Work attendee ${status} back to ${response}`, async () => {
       calendarRepo.listEventLinks.mockResolvedValue([eventLink()])
-      workEvents.list.mockResolvedValue(workListEnvelope([
-        workEvent({ participants: [{ ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_2', email: null, name: null, role: 'REQUIRED', status, delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
-      ]))
-      const result = await requestJson('GET', '/v1/organizations/org_cal_1/events')
+      workEvents.list.mockResolvedValue(
+        workListEnvelope([
+          workEvent({
+            participants: [
+              {
+                ...attendeeRow(),
+                object: 'event_participant',
+                kind: 'USER',
+                participantId: 'usr_2',
+                email: null,
+                name: null,
+                role: 'REQUIRED',
+                status,
+                delegatedTo: null,
+                delegatedFrom: null,
+                respondedAt: null,
+              },
+            ],
+          }),
+        ])
+      )
+      const result = await requestJson(
+        'GET',
+        '/v1/organizations/org_cal_1/events'
+      )
       expect(result.status).toBe(200)
       expect(result.body.data.data[0].attendees[0].response).toBe(response)
     })
   }
 
   for (const [allDay, meetingUrl] of [
-    [false, null], [false, 'https://meet.example/review'], [true, null], [true, 'https://meet.example/review'],
+    [false, null],
+    [false, 'https://meet.example/review'],
+    [true, null],
+    [true, 'https://meet.example/review'],
   ] as const) {
     it(`creates ${allDay ? 'an all-day' : 'a timed'} event ${meetingUrl ? 'with' : 'without'} a meeting URL`, async () => {
-      const result = await requestJson('POST', '/v1/organizations/org_cal_1/events', {
-        projectId: project.id, title: 'Launch review', startsAt: 1788000000, endsAt: 1788086400, allDay, meetingUrl,
-      })
+      const result = await requestJson(
+        'POST',
+        '/v1/organizations/org_cal_1/events',
+        {
+          projectId: project.id,
+          title: 'Launch review',
+          startsAt: 1788000000,
+          endsAt: 1788086400,
+          allDay,
+          meetingUrl,
+        }
+      )
       expect(result.status).toBe(201)
       expect(result.body.data.meetingUrl).toBe(meetingUrl)
-      expect(workEvents.create).toHaveBeenCalledWith('org_cal_1', expect.objectContaining({
-        calendarId: 'cal_projects_1', context: { service: 'projects', resource: 'project', id: project.id }, allDay, meetingUrl,
-      }))
+      expect(workEvents.create).toHaveBeenCalledWith(
+        'org_cal_1',
+        expect.objectContaining({
+          calendarId: 'cal_projects_1',
+          context: { service: 'projects', resource: 'project', id: project.id },
+          allDay,
+          meetingUrl,
+        })
+      )
     })
   }
 })
@@ -1351,7 +1472,7 @@ describe('calendar read model', () => {
       {
         id: 'ms_1',
         projectId: 'prj_cal_1',
-        name: 'Phase one',
+        name: 'Milestone one',
         startDate: BigInt(WINDOW_START + DAY),
         targetDate: BigInt(WINDOW_START + 2 * DAY),
       },
@@ -1373,18 +1494,37 @@ describe('calendar read model', () => {
       eventLink({ eventId: 'prjev_meet', kind: 'meeting' }),
       eventLink({ eventId: 'prjev_daily' }),
     ])
-    workEvents.list.mockResolvedValue(workListEnvelope([
-      workEvent({ id: 'prjev_plain', title: 'Plain event', startAt: WINDOW_START + 4 * DAY, endAt: WINDOW_START + 4 * DAY + 3600 }),
-      workEvent({ id: 'prjev_meet', title: 'Team sync', startAt: WINDOW_START + DAY, endAt: WINDOW_START + DAY + 1800 }),
-      workEvent({ id: 'prjev_daily', title: 'Daily standup', startAt: WINDOW_START, endAt: WINDOW_START + 900 }),
-    ]))
-    workEvents.recurrenceRetrieve.mockImplementation(async (_org: string, id: string) => ({
-      data: id === 'prjev_daily' ? workRuleRow() : null,
-      error: null,
-    }))
+    workEvents.list.mockResolvedValue(
+      workListEnvelope([
+        workEvent({
+          id: 'prjev_plain',
+          title: 'Plain event',
+          startAt: WINDOW_START + 4 * DAY,
+          endAt: WINDOW_START + 4 * DAY + 3600,
+        }),
+        workEvent({
+          id: 'prjev_meet',
+          title: 'Team sync',
+          startAt: WINDOW_START + DAY,
+          endAt: WINDOW_START + DAY + 1800,
+        }),
+        workEvent({
+          id: 'prjev_daily',
+          title: 'Daily standup',
+          startAt: WINDOW_START,
+          endAt: WINDOW_START + 900,
+        }),
+      ])
+    )
+    workEvents.recurrenceRetrieve.mockImplementation(
+      async (_org: string, id: string) => ({
+        data: id === 'prjev_daily' ? workRuleRow() : null,
+        error: null,
+      })
+    )
   }
 
-  it('merges projects, phases, work items, events and meetings', async () => {
+  it('merges projects, milestones, work items, events and meetings', async () => {
     seedMergeWindow()
     const response = await requestJson(
       'GET',
@@ -1398,7 +1538,7 @@ describe('calendar read model', () => {
     }>
     const kinds = new Set(entries.map((entry) => entry.kind))
     expect(kinds).toEqual(
-      new Set(['project', 'phase', 'work-item', 'event', 'meeting'])
+      new Set(['project', 'milestone', 'work-item', 'event', 'meeting'])
     )
     const workItems = entries.filter((entry) => entry.kind === 'work-item')
     expect(workItems).toHaveLength(2)
@@ -1518,10 +1658,51 @@ describe('my work', () => {
       eventLink({ eventId: 'prjev_future' }),
       eventLink({ eventId: 'prjev_past' }),
     ])
-    workEvents.list.mockResolvedValue(workListEnvelope([
-      workEvent({ id: 'prjev_future', startAt: 2000000000, endAt: 2000003600, participants: [{ ...attendeeRow(), object: 'event_participant', kind: 'USER', participantId: 'usr_1', email: null, name: null, role: 'REQUIRED', status: 'ACCEPTED', delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
-      workEvent({ id: 'prjev_past', startAt: 1000000000, endAt: 1000003600, participants: [{ ...attendeeRow(), id: 'prjeva_2', object: 'event_participant', kind: 'USER', participantId: 'usr_1', email: null, name: null, role: 'REQUIRED', status: 'ACCEPTED', delegatedTo: null, delegatedFrom: null, respondedAt: null }] }),
-    ]))
+    workEvents.list.mockResolvedValue(
+      workListEnvelope([
+        workEvent({
+          id: 'prjev_future',
+          startAt: 2000000000,
+          endAt: 2000003600,
+          participants: [
+            {
+              ...attendeeRow(),
+              object: 'event_participant',
+              kind: 'USER',
+              participantId: 'usr_1',
+              email: null,
+              name: null,
+              role: 'REQUIRED',
+              status: 'ACCEPTED',
+              delegatedTo: null,
+              delegatedFrom: null,
+              respondedAt: null,
+            },
+          ],
+        }),
+        workEvent({
+          id: 'prjev_past',
+          startAt: 1000000000,
+          endAt: 1000003600,
+          participants: [
+            {
+              ...attendeeRow(),
+              id: 'prjeva_2',
+              object: 'event_participant',
+              kind: 'USER',
+              participantId: 'usr_1',
+              email: null,
+              name: null,
+              role: 'REQUIRED',
+              status: 'ACCEPTED',
+              delegatedTo: null,
+              delegatedFrom: null,
+              respondedAt: null,
+            },
+          ],
+        }),
+      ])
+    )
     workReminders.list.mockResolvedValue(
       workListEnvelope([
         reminderRow({ id: 'prjrem_mine', remindAt: 1000000000 }),

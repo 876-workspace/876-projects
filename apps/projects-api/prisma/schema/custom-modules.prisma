@@ -121,7 +121,7 @@ model CustomModuleLink {
   id             String @id
   tenantId       String @map("tenant_id")
   sourceRecordId String @map("source_record_id")
-  targetType     String @map("target_type") // record|work-item|project|phase
+  targetType     String @map("target_type") // record|work-item|project|milestone
   targetId       String @map("target_id")
   relation       String
   createdBy      String? @map("created_by")

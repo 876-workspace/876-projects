@@ -16,8 +16,8 @@ export type DevelopmentLinkRow = {
   label: string | null
   externalId: string
   state: string | null
-  implementationRunId: string | null
-  agentExecutionId: string | null
+  runId: string | null
+  executionId: string | null
   repositoryId: string | null
   metadata: Record<string, unknown> | null
   createdAt: bigint | number
@@ -34,8 +34,8 @@ export type SerializedDevelopmentLink = {
   label: string | null
   externalId: string
   state: string | null
-  implementationRunId: string | null
-  agentExecutionId: string | null
+  runId: string | null
+  executionId: string | null
   repositoryId: string | null
   metadata: Record<string, unknown> | null
   createdAt: number
@@ -55,8 +55,8 @@ export function serializeDevelopmentLink(
     label: row.label,
     externalId: row.externalId,
     state: row.state,
-    implementationRunId: row.implementationRunId,
-    agentExecutionId: row.agentExecutionId,
+    runId: row.runId,
+    executionId: row.executionId,
     repositoryId: row.repositoryId,
     metadata: toMetadata(row.metadata),
     createdAt: fromDbUnixSeconds(row.createdAt),

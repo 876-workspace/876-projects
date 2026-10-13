@@ -42,8 +42,8 @@ model Project {
   projectRepositories ProjectRepository[]
   softwareEntities SoftwareEntity[]
   softwareBindingLinks SoftwareBindingLink[]
-  implementationRuns ImplementationRun[]
-  implementationTasks ImplementationTask[]
+  runs Run[]
+  runTasks RunTask[]
   harnessSessions HarnessSession[]
   developmentTrackingPolicy ProjectDevelopmentPolicy?
 

@@ -20,7 +20,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           report_policy TEXT DEFAULT 'delegated-only',
           docs_impact_policy TEXT DEFAULT 'ask-on-change'
         );
-        CREATE TEMP TABLE projects_implementation_runs (id TEXT PRIMARY KEY);
+        CREATE TEMP TABLE projects_runs (id TEXT PRIMARY KEY);
         CREATE TEMP TABLE projects_software_entity_links (id TEXT PRIMARY KEY);
         INSERT INTO projects_project_development_policies (id) VALUES ('legacy');
       `)

@@ -1,14 +1,11 @@
 import { z } from 'zod'
 
-const baseLayoutEntitySchema = z.enum(['project', 'phase', 'work-item'])
+const baseLayoutEntitySchema = z.enum(['project', 'milestone', 'work-item'])
 const customModuleEntitySchema = z
   .string()
   .regex(/^custom-module:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 export type LayoutEntity =
-  | 'project'
-  | 'phase'
-  | 'work-item'
-  | `custom-module:${string}`
+  'project' | 'milestone' | 'work-item' | `custom-module:${string}`
 export const layoutEntitySchema = z.union([
   baseLayoutEntitySchema,
   customModuleEntitySchema,

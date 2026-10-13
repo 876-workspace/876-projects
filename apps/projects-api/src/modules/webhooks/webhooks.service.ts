@@ -7,10 +7,7 @@ import {
   sealWebhookEndpointSecret,
   unsealWebhookEndpointSecret,
 } from '../../platform/secure-field.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   postWebhook,
   signWebhookBody,
@@ -22,10 +19,7 @@ import type { SecureResolver } from '../../platform/ssrf.js'
 import { parseSealedSecret } from '../automation/automation.serializers.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './webhooks.repository.js'
-import {
-  assertSafeWebhookUrl,
-  type DnsLookup,
-} from '../../platform/ssrf.js'
+import { assertSafeWebhookUrl, type DnsLookup } from '../../platform/ssrf.js'
 import {
   computeWebhookRetryDelaySeconds,
   webhookAttemptExhausted,
@@ -46,8 +40,7 @@ import {
 } from './webhooks.serializers.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 export { WEBHOOK_SIGNATURE_HEADER, signWebhookBody }
 export { WEBHOOK_MAX_ATTEMPTS }
@@ -76,7 +69,9 @@ export function endpointMatchesEvent(
   eventType: string
 ): boolean {
   if (!endpoint.enabled) return false
-  return endpoint.eventTypes.includes('*') || endpoint.eventTypes.includes(eventType)
+  return (
+    endpoint.eventTypes.includes('*') || endpoint.eventTypes.includes(eventType)
+  )
 }
 
 export async function listEndpoints(
@@ -110,8 +105,7 @@ export async function createEndpoint(
     endpointId,
     secret
   ).catch(() => null)
-  if (!sealed)
-    return { data: null, error: getError('projects/internal-error') }
+  if (!sealed) return { data: null, error: getError('projects/internal-error') }
   const timestamp = nowDb()
   const row = await repository.createEndpoint({
     id: endpointId,
@@ -124,7 +118,11 @@ export async function createEndpoint(
     updatedAt: timestamp,
   })
   log.info(
-    { endpoint_id: row.id, tenant_id: row.tenantId, event_types: row.eventTypes },
+    {
+      endpoint_id: row.id,
+      tenant_id: row.tenantId,
+      event_types: row.eventTypes,
+    },
     'webhook.endpoint_created'
   )
   return { data: serializeWebhookEndpoint(row), error: null }
@@ -185,9 +183,7 @@ export async function updateEndpoint(
   const row = await repository.updateEndpoint(existing.id, {
     ...(body.url !== undefined ? { url: body.url } : {}),
     ...(body.eventTypes !== undefined ? { eventTypes: body.eventTypes } : {}),
-    ...(body.secret !== undefined && nextSealed
-      ? { secret: nextSealed }
-      : {}),
+    ...(body.secret !== undefined && nextSealed ? { secret: nextSealed } : {}),
     ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
     ...(body.enabled === true ? { consecutiveFailures: 0 } : {}),
     updatedAt: nowDb(),
@@ -200,7 +196,11 @@ export async function removeEndpoint(
   organizationId: string,
   endpointId: string
 ): Promise<
-  ServiceResult<{ object: 'projects.webhook-endpoint'; id: string; deleted: true }>
+  ServiceResult<{
+    object: 'projects.webhook-endpoint'
+    id: string
+    deleted: true
+  }>
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -216,7 +216,11 @@ export async function removeEndpoint(
   await repository.removeEndpoint(existing.id)
   log.info({ endpoint_id: endpointId }, 'webhook.endpoint_deleted')
   return {
-    data: { object: 'projects.webhook-endpoint', id: endpointId, deleted: true },
+    data: {
+      object: 'projects.webhook-endpoint',
+      id: endpointId,
+      deleted: true,
+    },
     error: null,
   }
 }
@@ -261,7 +265,12 @@ function toStoredPayload(event: EnqueueWebhookEvent): Prisma.InputJsonValue {
 function readStoredSnapshot(delivery: {
   payload: unknown
   createdAt: bigint | number
-}): { subjectType: string; subjectId: string; data: Record<string, unknown>; createdAt: number } {
+}): {
+  subjectType: string
+  subjectId: string
+  data: Record<string, unknown>
+  createdAt: number
+} {
   const fallbackCreatedAt =
     typeof delivery.createdAt === 'bigint'
       ? Number(delivery.createdAt)
@@ -382,15 +391,15 @@ export async function drainWebhookDeliveries(
     disabled: 0,
   }
   for (const delivery of due) {
-    const outcome = await attemptDelivery(delivery, {
+    const attempt = await attemptDelivery(delivery, {
       transport: options.transport,
       lookup: options.lookup,
       resolver: options.resolver,
       nowSeconds,
     })
-    if (outcome === 'delivered') result.delivered += 1
-    else if (outcome === 'scheduled') result.scheduled += 1
-    else if (outcome === 'disabled') result.disabled += 1
+    if (attempt === 'delivered') result.delivered += 1
+    else if (attempt === 'scheduled') result.scheduled += 1
+    else if (attempt === 'disabled') result.disabled += 1
     else result.failed += 1
   }
   return result
@@ -428,24 +437,42 @@ async function attemptDelivery(
   }
   const safe = await assertSafeWebhookUrl(endpoint.url, options.lookup)
   if (!safe.ok) {
-    return recordDeliveryFailure(delivery, endpoint, null, 'webhook-url-blocked', options.nowSeconds)
+    return recordDeliveryFailure(
+      delivery,
+      endpoint,
+      null,
+      'webhook-url-blocked',
+      options.nowSeconds
+    )
   }
   const secret = await readEndpointSecret(delivery.tenantId, endpoint)
   if (!secret) {
-    return recordDeliveryFailure(delivery, endpoint, null, 'webhook-secret-unseal-failed', options.nowSeconds)
+    return recordDeliveryFailure(
+      delivery,
+      endpoint,
+      null,
+      'webhook-secret-unseal-failed',
+      options.nowSeconds
+    )
   }
   const payload = buildWebhookEventBody(delivery)
   let status: number
   const startedAt = Date.now()
   try {
-    const outcome = await postWebhook(endpoint.url, secret, payload, {
+    const response = await postWebhook(endpoint.url, secret, payload, {
       transport: options.transport,
       resolver: options.resolver,
       now: () => options.nowSeconds * 1000,
     })
-    status = outcome.status
+    status = response.status
   } catch {
-    return recordDeliveryFailure(delivery, endpoint, null, 'webhook-request-failed', options.nowSeconds)
+    return recordDeliveryFailure(
+      delivery,
+      endpoint,
+      null,
+      'webhook-request-failed',
+      options.nowSeconds
+    )
   }
   const durationMs = Date.now() - startedAt
   if (status >= 200 && status < 300) {
@@ -474,7 +501,13 @@ async function attemptDelivery(
     )
     return 'delivered'
   }
-  return recordDeliveryFailure(delivery, endpoint, status, 'webhook-bad-response', options.nowSeconds)
+  return recordDeliveryFailure(
+    delivery,
+    endpoint,
+    status,
+    'webhook-bad-response',
+    options.nowSeconds
+  )
 }
 
 async function recordDeliveryFailure(

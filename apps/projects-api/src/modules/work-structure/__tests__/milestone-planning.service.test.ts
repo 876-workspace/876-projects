@@ -21,8 +21,8 @@ const milestone = {
   id: 'milestone_1',
   tenantId: tenant.id,
   projectId: 'project_1',
-  key: 'phase-one',
-  name: 'Phase One',
+  key: 'milestone-one',
+  name: 'Milestone One',
   status: 'open',
   description: null,
 }
@@ -50,7 +50,7 @@ beforeEach(() => {
   })
 })
 
-describe('Project Phase planning service', () => {
+describe('Milestone planning service', () => {
   it('returns a bounded planning projection with truncation metadata', async () => {
     repository.listMilestonePlanning.mockResolvedValue({
       sections: [],

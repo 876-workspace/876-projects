@@ -1,7 +1,4 @@
-import type {
-  ImplementationPlan,
-  ImplementationPlanRevision,
-} from '@876/projects/contracts'
+import type { IssuePlan, IssuePlanRevision } from '@876/projects/contracts'
 import { planWebUrl } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
@@ -15,13 +12,13 @@ import type {
   UpsertPlanBody,
 } from './delivery.schemas.js'
 
-const PLAN_KIND = 'implementation-plan'
+const PLAN_KIND = 'plan'
 
 function activePage(pages: wiki.SerializedWikiPage[]) {
   return (
-    pages.find((page) => page.implementationPlanStatus === 'active') ??
-    pages.find((page) => page.implementationPlanStatus === 'completed') ??
-    pages.find((page) => page.implementationPlanStatus === null) ??
+    pages.find((page) => page.planStatus === 'active') ??
+    pages.find((page) => page.planStatus === 'completed') ??
+    pages.find((page) => page.planStatus === null) ??
     null
   )
 }
@@ -53,8 +50,8 @@ function serializePlan(
   issueId: string,
   latest: wiki.SerializedWikiRevision | null,
   options: { includeBody: boolean; runId?: string | null }
-): ImplementationPlan {
-  const rawStatus = page.implementationPlanStatus
+): IssuePlan {
+  const rawStatus = page.planStatus
   const status =
     rawStatus === 'draft' ||
     rawStatus === 'active' ||
@@ -63,7 +60,7 @@ function serializePlan(
       ? rawStatus
       : 'active'
   return {
-    object: 'projects.implementation-plan',
+    object: 'projects.plan',
     webUrl: planWebUrl(
       page.projectId,
       page.id,
@@ -76,11 +73,11 @@ function serializePlan(
     runId: options.runId ?? null,
     revisionId: latest?.id ?? null,
     status,
-    sourceRef: page.implementationPlanSourceRef,
+    sourceRef: page.planSourceRef,
     createdByUserId: latest?.authorUserId ?? null,
     createdByExecutionId: latest?.authorExecutionId ?? null,
     title: latest?.title ?? page.title,
-    summary: page.implementationPlanSummary,
+    summary: page.planSummary,
     bodyMarkdown: options.includeBody ? (latest?.body ?? page.body) : null,
     contentFormat:
       (latest?.contentFormat ?? page.contentFormat) === 'richdoc'
@@ -97,7 +94,7 @@ async function resolvePlan(
   issueRef: string,
   query: PlanQuery,
   runId?: string | null
-): Promise<ServiceResult<ImplementationPlan>> {
+): Promise<ServiceResult<IssuePlan>> {
   const issueResult = await resolveIssue(organizationId, issueRef)
   if (issueResult.error !== null)
     return { data: null, error: getError('projects/issue-not-found') }
@@ -112,7 +109,7 @@ async function resolvePlan(
   if (!page)
     return {
       data: null,
-      error: getError('projects/implementation-plan-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   const revisions = await revisionsForPage(
     organizationId,
@@ -162,7 +159,7 @@ export async function upsertIssuePlan(
   organizationId: string,
   issueRef: string,
   body: UpsertPlanBody
-): Promise<ServiceResult<ImplementationPlan>> {
+): Promise<ServiceResult<IssuePlan>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const issueResult = await resolveIssue(organizationId, issueRef)
@@ -177,11 +174,11 @@ export async function upsertIssuePlan(
   )
   if (authorError !== null) return { data: null, error: authorError }
 
-  return wiki.writeImplementationPlan(
+  return wiki.writeIssuePlan(
     organizationId,
     issue.projectId,
     issue.id,
-    `implementation-plan-${issue.identifier.toLowerCase()}`,
+    `plan-${issue.identifier.toLowerCase()}`,
     body
   )
 }
@@ -190,7 +187,7 @@ export async function listIssuePlanHistory(
   organizationId: string,
   issueRef: string,
   query: PlanHistoryQuery
-): Promise<ServiceResult<ImplementationPlanRevision[]>> {
+): Promise<ServiceResult<IssuePlanRevision[]>> {
   const issueResult = await resolveIssue(organizationId, issueRef)
   if (issueResult.error !== null)
     return { data: null, error: getError('projects/issue-not-found') }
@@ -205,7 +202,7 @@ export async function listIssuePlanHistory(
   if (!page)
     return {
       data: null,
-      error: getError('projects/implementation-plan-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   const revisions = await revisionsForPage(
     organizationId,
@@ -216,7 +213,7 @@ export async function listIssuePlanHistory(
   if (revisions.error !== null) return { data: null, error: revisions.error }
   return {
     data: revisions.data.items.map((revision, index) => ({
-      object: 'projects.implementation-plan-revision',
+      object: 'projects.plan-revision',
       id: revision.id,
       planId: page.id,
       version: Math.max(page.revisionCount - index, 1),
@@ -234,7 +231,7 @@ export async function getPlan(
   organizationId: string,
   runId: string,
   query: PlanQuery
-): Promise<ServiceResult<ImplementationPlan>> {
+): Promise<ServiceResult<IssuePlan>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
@@ -266,7 +263,7 @@ export async function upsertPlan(
   organizationId: string,
   runId: string,
   body: UpsertPlanBody
-): Promise<ServiceResult<ImplementationPlan>> {
+): Promise<ServiceResult<IssuePlan>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
@@ -281,7 +278,7 @@ export async function listPlanHistory(
   organizationId: string,
   runId: string,
   query: PlanHistoryQuery
-): Promise<ServiceResult<ImplementationPlanRevision[]>> {
+): Promise<ServiceResult<IssuePlanRevision[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
@@ -294,7 +291,7 @@ export async function listPlanHistory(
     return {
       data: [
         {
-          object: 'projects.implementation-plan-revision',
+          object: 'projects.plan-revision',
           id: plan.data.revisionId!,
           planId: plan.data.id,
           version: plan.data.revisionCount,

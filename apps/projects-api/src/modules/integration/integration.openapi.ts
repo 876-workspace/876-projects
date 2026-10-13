@@ -27,7 +27,7 @@ import {
   updateWebhookEndpointBodySchema,
   webhookEndpointParamsSchema,
 } from '../webhooks/webhooks.schemas.js'
-import { phaseParamsSchema } from './integration.phases.js'
+import { milestoneParamsSchema } from './integration.milestones.js'
 import type { IntegrationScope } from './integration.schemas.js'
 
 export type IntegrationOperation = {
@@ -109,36 +109,36 @@ export const INTEGRATION_OPERATIONS: IntegrationOperation[] = [
     body: updateIssueBodySchema,
   },
   {
-    operationId: 'integration.listPhases',
+    operationId: 'integration.listMilestones',
     method: 'get',
-    path: '/v1/integration/phases',
-    summary: 'List phases (milestones) for a project.',
+    path: '/v1/integration/milestones',
+    summary: 'List milestones (milestones) for a project.',
     scopes: ['projects:read'],
     query: milestoneListQuerySchema,
   },
   {
-    operationId: 'integration.createPhase',
+    operationId: 'integration.createMilestone',
     method: 'post',
-    path: '/v1/integration/phases',
-    summary: 'Create a phase (milestone).',
+    path: '/v1/integration/milestones',
+    summary: 'Create a milestone (milestone).',
     scopes: ['projects:write'],
     body: createMilestoneBodySchema,
   },
   {
-    operationId: 'integration.retrievePhase',
+    operationId: 'integration.retrieveMilestone',
     method: 'get',
-    path: '/v1/integration/phases/{phaseId}',
-    summary: 'Retrieve a phase (milestone).',
+    path: '/v1/integration/milestones/{milestoneId}',
+    summary: 'Retrieve a milestone (milestone).',
     scopes: ['projects:read'],
-    params: phaseParamsSchema,
+    params: milestoneParamsSchema,
   },
   {
-    operationId: 'integration.updatePhase',
+    operationId: 'integration.updateMilestone',
     method: 'patch',
-    path: '/v1/integration/phases/{phaseId}',
-    summary: 'Update a phase (milestone).',
+    path: '/v1/integration/milestones/{milestoneId}',
+    summary: 'Update a milestone (milestone).',
     scopes: ['projects:write'],
-    params: phaseParamsSchema,
+    params: milestoneParamsSchema,
     body: updateMilestoneBodySchema,
   },
   {
@@ -230,10 +230,7 @@ export type IntegrationOpenApiDocument = {
 export function buildIntegrationOpenApi(): IntegrationOpenApiDocument {
   const paths: Record<string, Record<string, unknown>> = {}
   for (const operation of INTEGRATION_OPERATIONS) {
-    const expressPath = operation.path.replace(
-      /:([a-zA-Z0-9_]+)/g,
-      '{$1}'
-    )
+    const expressPath = operation.path.replace(/:([a-zA-Z0-9_]+)/g, '{$1}')
     const entry: Record<string, unknown> = {
       operationId: operation.operationId,
       summary: operation.summary,
@@ -251,10 +248,15 @@ export function buildIntegrationOpenApi(): IntegrationOpenApiDocument {
       entry.requestBody = {
         required: true,
         content: {
-          'application/json': { schema: z.toJSONSchema(operation.body, { unrepresentable: 'any' }) },
+          'application/json': {
+            schema: z.toJSONSchema(operation.body, { unrepresentable: 'any' }),
+          },
         },
       }
-    paths[expressPath] = { ...(paths[expressPath] ?? {}), [operation.method]: entry }
+    paths[expressPath] = {
+      ...(paths[expressPath] ?? {}),
+      [operation.method]: entry,
+    }
   }
   return {
     openapi: '3.1.0',

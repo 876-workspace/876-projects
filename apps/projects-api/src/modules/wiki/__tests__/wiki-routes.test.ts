@@ -476,13 +476,13 @@ describe('run artifact summary reads', () => {
     repository.listPages.mockResolvedValue([
       pageRow({
         issueId: 'iss_1',
-        implementationRunId: 'run_1',
-        kind: 'implementation-plan',
+        runId: 'run_1',
+        kind: 'plan',
       }),
     ])
     const { status, body } = await requestJson(
       'GET',
-      `${BASE}/-/summaries?implementationRunId=run_1&issueId=iss_1&limit=5`
+      `${BASE}/-/summaries?runId=run_1&issueId=iss_1&limit=5`
     )
     expect(status).toBe(200)
     expect(repository.listPages).toHaveBeenCalledWith(tenant.id, project.id, {
@@ -490,7 +490,7 @@ describe('run artifact summary reads', () => {
       startingAfter: undefined,
       parentPageId: undefined,
       issueId: 'iss_1',
-      implementationRunId: 'run_1',
+      runId: 'run_1',
     })
     expect(body.data.data).toEqual([
       {
@@ -503,8 +503,8 @@ describe('run artifact summary reads', () => {
         currentRevisionId: 'wrv_1',
         parentPageId: null,
         issueId: 'iss_1',
-        implementationRunId: 'run_1',
-        kind: 'implementation-plan',
+        runId: 'run_1',
+        kind: 'plan',
         createdAt: Number(CREATED_AT),
         updatedAt: Number(CREATED_AT),
       },

@@ -148,11 +148,11 @@ const taskListRow = {
   updatedAt: SECOND,
 }
 
-const phasedTaskListRow = {
+const milestonedTaskListRow = {
   ...taskListRow,
   id: 'tl_2',
   milestoneId: 'ms_1',
-  name: 'Phased work',
+  name: 'Milestoned work',
   position: 1,
 }
 
@@ -164,7 +164,7 @@ function cycleRow(overrides: Record<string, unknown> = {}) {
     number: 1,
     name: 'Sprint 1',
     description: null,
-    goal: null,
+    focus: null,
     startsAt: SECOND,
     endsAt: SECOND + 604800n,
     completedAt: null,
@@ -211,7 +211,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   projects.resolveProject.mockResolvedValue(project)
@@ -249,7 +251,7 @@ beforeEach(() => {
   cyclesRepo.createCycle.mockImplementation(
     async (data: Record<string, unknown>) => ({
       description: null,
-      goal: null,
+      focus: null,
       projectId: null,
       completedAt: null,
       deletedAt: null,
@@ -368,7 +370,7 @@ describe('task-list routes', () => {
     expect(taskListsRepo.createTaskList).not.toHaveBeenCalled()
   })
 
-  it('rejects a task-list create when the phase belongs to another project', async () => {
+  it('rejects a task-list create when the milestone belongs to another project', async () => {
     workStructureRepo.retrieveMilestone.mockResolvedValue({
       ...milestone,
       projectId: 'prj_other',
@@ -376,7 +378,7 @@ describe('task-list routes', () => {
     const { status, body } = await requestJson(
       'POST',
       `${ORG}/projects/prj_1/task-lists`,
-      { name: 'Bad phase', milestoneId: 'ms_1' }
+      { name: 'Bad milestone', milestoneId: 'ms_1' }
     )
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/milestone-not-found')
@@ -516,10 +518,10 @@ describe('task-list routes', () => {
   it('reorders task lists by ordered ids', async () => {
     taskListsRepo.retrieveTaskList
       .mockResolvedValueOnce(taskListRow)
-      .mockResolvedValueOnce(phasedTaskListRow)
+      .mockResolvedValueOnce(milestonedTaskListRow)
     taskListsRepo.listTaskLists.mockResolvedValue([
       taskListRow,
-      phasedTaskListRow,
+      milestonedTaskListRow,
     ])
     const { status, body } = await requestJson(
       'PUT',
@@ -560,8 +562,8 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
-  it('moves issues into a task list and applies the phase rule', async () => {
-    taskListsRepo.retrieveTaskList.mockResolvedValue(phasedTaskListRow)
+  it('moves issues into a task list and applies the milestone rule', async () => {
+    taskListsRepo.retrieveTaskList.mockResolvedValue(milestonedTaskListRow)
     const { status, body } = await requestJson(
       'POST',
       `${ORG}/task-lists/tl_2/issues`,
@@ -570,7 +572,7 @@ describe('task-list routes', () => {
     expect(status).toBe(200)
     expect(taskListsRepo.assignIssuesToTaskList).toHaveBeenCalledWith(
       tenant.id,
-      phasedTaskListRow,
+      milestonedTaskListRow,
       ['iss_1', 'iss_2'],
       null,
       expect.any(BigInt)
@@ -588,17 +590,17 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
-  it('returns a work breakdown with phases, unphased lists, and unlisted items', async () => {
+  it('returns a work breakdown with milestones, unmilestoned lists, and unlisted items', async () => {
     workStructureRepo.listMilestones.mockResolvedValue([milestone])
     taskListsRepo.listTaskLists.mockResolvedValue([
       taskListRow,
-      phasedTaskListRow,
+      milestonedTaskListRow,
     ])
     taskListsRepo.listProjectIssuesForBreakdown.mockResolvedValue([
       {
         id: 'iss_1',
         identifier: 'CONSOLE-1',
-        title: 'Root in phased list',
+        title: 'Root in milestoned list',
         status: 'todo',
         taskListId: 'tl_2',
         milestoneId: 'ms_1',
@@ -630,13 +632,13 @@ describe('task-list routes', () => {
     expect(status).toBe(200)
     expect(body.data.object).toBe('work-breakdown')
     expect(body.data.projectId).toBe('prj_1')
-    expect(body.data.phases).toHaveLength(1)
-    expect(body.data.phases[0].taskLists).toHaveLength(1)
-    expect(body.data.phases[0].taskLists[0].issues[0]).toMatchObject({
+    expect(body.data.milestones).toHaveLength(1)
+    expect(body.data.milestones[0].taskLists).toHaveLength(1)
+    expect(body.data.milestones[0].taskLists[0].issues[0]).toMatchObject({
       id: 'iss_1',
       subIssueCount: 1,
     })
-    expect(body.data.unphasedTaskLists).toHaveLength(1)
+    expect(body.data.ungroupedTaskLists).toHaveLength(1)
     expect(body.data.unlistedIssues).toHaveLength(1)
   })
 })

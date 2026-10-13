@@ -16,12 +16,12 @@ import {
   resolveExecutionDisplayAttribution,
 } from '../ai-catalog/index.js'
 
-type PhaseRollup = Awaited<
-  ReturnType<typeof repository.listActivePhaseRollups>
+type MilestoneRollup = Awaited<
+  ReturnType<typeof repository.listActiveMilestoneRollups>
 >[number]
 
-function serializePhaseScope(
-  phase: PhaseRollup,
+function serializeMilestoneScope(
+  milestone: MilestoneRollup,
   work: ActiveDeliveryWork[],
   now: number
 ): ActiveDeliveryScope {
@@ -44,18 +44,18 @@ function serializePhaseScope(
   const latestActivityAt =
     Math.max(
       latestWorkAt ?? 0,
-      Number(phase.latestActivityAt ?? 0),
-      Number(phase.lastCompletedIssue?.completedAt ?? 0)
+      Number(milestone.latestActivityAt ?? 0),
+      Number(milestone.lastCompletedIssue?.completedAt ?? 0)
     ) || null
   const hasVerifyingRun = work.some((item) => item.run?.status === 'verifying')
   const deliveryState =
-    phase.status === 'paused'
+    milestone.status === 'paused'
       ? 'paused'
       : liveAgentIds.size > 0
         ? 'active'
         : hasVerifyingRun
           ? 'verifying'
-          : phase.issueBlocked > 0 && !phase.nextIssue
+          : milestone.issueBlocked > 0 && !milestone.nextIssue
             ? 'blocked'
             : 'waiting'
   const presence =
@@ -69,16 +69,16 @@ function serializePhaseScope(
   return activeDeliveryScopeSchema.parse({
     object: 'active-delivery-scope',
     scope: {
-      kind: 'phase',
-      id: phase.id,
-      key: phase.key,
-      title: phase.name,
-      status: phase.status,
+      kind: 'milestone',
+      id: milestone.id,
+      key: milestone.key,
+      title: milestone.name,
+      status: milestone.status,
     },
     project: {
-      id: phase.projectId,
-      key: phase.projectKey,
-      name: phase.projectName,
+      id: milestone.projectId,
+      key: milestone.projectKey,
+      name: milestone.projectName,
     },
     deliveryState,
     presence: {
@@ -88,25 +88,25 @@ function serializePhaseScope(
       lastActivityAt: latestActivityAt,
     },
     progress: {
-      issueTotal: phase.issueTotal,
-      issueCompleted: phase.issueCompleted,
-      issueActive: phase.issueActive,
-      issueBlocked: phase.issueBlocked,
+      issueTotal: milestone.issueTotal,
+      issueCompleted: milestone.issueCompleted,
+      issueActive: milestone.issueActive,
+      issueBlocked: milestone.issueBlocked,
       percent:
-        phase.issueTotal === 0
+        milestone.issueTotal === 0
           ? 0
-          : Math.round((phase.issueCompleted / phase.issueTotal) * 100),
+          : Math.round((milestone.issueCompleted / milestone.issueTotal) * 100),
     },
     currentWork: preview,
     currentWorkHasMore: work.length > preview.length,
-    lastCompletedIssue: phase.lastCompletedIssue
+    lastCompletedIssue: milestone.lastCompletedIssue
       ? {
-          ...phase.lastCompletedIssue,
-          completedAt: Number(phase.lastCompletedIssue.completedAt),
+          ...milestone.lastCompletedIssue,
+          completedAt: Number(milestone.lastCompletedIssue.completedAt),
         }
       : null,
-    nextIssue: phase.nextIssue,
-    cycle: phase.cycle,
+    nextIssue: milestone.nextIssue,
+    cycle: milestone.cycle,
     latestActivityAt,
   })
 }
@@ -166,21 +166,21 @@ export async function listActiveDeliveryScopes(
   if (tenant.error !== null) return tenant
 
   const limit = input.limit ?? 25
-  const phaseReadLimit = 100
-  const phaseRows = await repository.listActivePhaseRollups(
+  const milestoneReadLimit = 100
+  const milestoneRows = await repository.listActiveMilestoneRollups(
     tenant.data.id,
     input.projectId,
-    phaseReadLimit,
+    milestoneReadLimit,
     input.includeAttention
   )
-  const phases = phaseRows.slice(0, phaseReadLimit)
-  const [phaseRowsOfWork, issueRowsOfWork] = await Promise.all([
-    phases.length
+  const milestones = milestoneRows.slice(0, milestoneReadLimit)
+  const [milestoneRowsOfWork, issueRowsOfWork] = await Promise.all([
+    milestones.length
       ? repository.listActiveWork(tenant.data.id, {
           projectId: input.projectId,
-          milestoneIds: phases.map((phase) => phase.id),
+          milestoneIds: milestones.map((milestone) => milestone.id),
           perMilestoneLimit: 6,
-          limit: phases.length * 6,
+          limit: milestones.length * 6,
           liveOnly: false,
           liveView: true,
           includeAttention: input.includeAttention,
@@ -188,7 +188,7 @@ export async function listActiveDeliveryScopes(
       : Promise.resolve([]),
     repository.listActiveWork(tenant.data.id, {
       projectId: input.projectId,
-      excludeMilestoneIds: phases.map((phase) => phase.id),
+      excludeMilestoneIds: milestones.map((milestone) => milestone.id),
       limit: 100,
       liveOnly: false,
       liveView: true,
@@ -197,7 +197,7 @@ export async function listActiveDeliveryScopes(
   ])
 
   const now = Math.floor(Date.now() / 1000)
-  const hasWork = phaseRowsOfWork.length + issueRowsOfWork.length > 0
+  const hasWork = milestoneRowsOfWork.length + issueRowsOfWork.length > 0
   const [modelsResult, harnessesResult] = hasWork
     ? await Promise.all([
         listModels(organizationId),
@@ -227,7 +227,7 @@ export async function listActiveDeliveryScopes(
     }
     return item
   }
-  const phaseWork = phaseRowsOfWork.map((row) =>
+  const milestoneWork = milestoneRowsOfWork.map((row) =>
     attribute(
       addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
     )
@@ -239,19 +239,21 @@ export async function listActiveDeliveryScopes(
         addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
       )
     )
-  const phaseScopes = phases.map((phase) => {
-    const work = phaseWork.filter((item) => item.phase?.id === phase.id)
+  const milestoneScopes = milestones.map((milestone) => {
+    const work = milestoneWork.filter(
+      (item) => item.milestone?.id === milestone.id
+    )
     return decorateScope(
-      serializePhaseScope(phase, work, now),
+      serializeMilestoneScope(milestone, work, now),
       work,
       now,
-      phase.completedAt == null ? null : Number(phase.completedAt)
+      milestone.completedAt == null ? null : Number(milestone.completedAt)
     )
   })
   const issueScopes = issueWork.map((item) => {
     const scope = serializeIssueScope(item, now)
-    scope.phaseBreadcrumb = item.phase
-      ? { id: item.phase.id, title: item.phase.name }
+    scope.milestoneBreadcrumb = item.milestone
+      ? { id: item.milestone.id, title: item.milestone.name }
       : null
     return decorateScope(scope, [item], now)
   })
@@ -266,7 +268,7 @@ export async function listActiveDeliveryScopes(
     'completed-recently',
     'needs-attention',
   ]
-  const scopes = [...phaseScopes, ...issueScopes]
+  const scopes = [...milestoneScopes, ...issueScopes]
     .filter(
       ({ classification, scope }) =>
         classification.homeVisible ||
@@ -292,7 +294,7 @@ export async function listActiveDeliveryScopes(
     data: {
       items: scopes.slice(0, limit),
       hasMore:
-        phaseRows.length > phaseReadLimit ||
+        milestoneRows.length > milestoneReadLimit ||
         scopes.length > limit ||
         issueRowsOfWork.length > 100,
       totalCount: null,

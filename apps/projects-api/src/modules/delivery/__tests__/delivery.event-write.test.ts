@@ -124,7 +124,7 @@ describe('delivery event writer', () => {
       { actorType: 'execution', actorUserId: null, actorExecutionId: 'agex_9' },
     ],
     [
-      { agentExecutionId: 'agex_9' },
+      { executionId: 'agex_9' },
       { actorType: 'execution', actorUserId: null, actorExecutionId: 'agex_9' },
     ],
     [{}, { actorType: 'system', actorUserId: null, actorExecutionId: null }],

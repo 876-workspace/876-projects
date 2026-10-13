@@ -7,13 +7,11 @@ import {
 
 describe('integration openapi registry', () => {
   it('registers stable operation ids', () => {
-    const ids = INTEGRATION_OPERATIONS.map(
-      (operation) => operation.operationId
-    )
+    const ids = INTEGRATION_OPERATIONS.map((operation) => operation.operationId)
     expect(ids).toContain('integration.listProjects')
     expect(ids).toContain('integration.createWorkItem')
     expect(ids).toContain('integration.updateWorkItem')
-    expect(ids).toContain('integration.listPhases')
+    expect(ids).toContain('integration.listMilestones')
     expect(ids).toContain('integration.createTimeEntry')
     expect(ids).toContain('integration.createWebhookEndpoint')
     expect(ids).toContain('integration.deleteWebhookEndpoint')
@@ -26,7 +24,7 @@ describe('integration openapi registry', () => {
     for (const family of [
       '/v1/integration/projects',
       '/v1/integration/work-items',
-      '/v1/integration/phases',
+      '/v1/integration/milestones',
       '/v1/integration/time-entries',
       '/v1/integration/webhook-endpoints',
     ])
@@ -55,12 +53,14 @@ describe('integration openapi registry', () => {
     const entry = (
       document.paths['/v1/integration/work-items'] as Record<
         string,
-        { requestBody?: { content: { 'application/json': { schema: unknown } } } }
+        {
+          requestBody?: { content: { 'application/json': { schema: unknown } } }
+        }
       >
     ).post
-    expect(
-      entry.requestBody?.content['application/json'].schema
-    ).toMatchObject({ type: 'object' })
+    expect(entry.requestBody?.content['application/json'].schema).toMatchObject(
+      { type: 'object' }
+    )
   })
 
   it('exposes bearer security per scope', () => {
@@ -71,8 +71,6 @@ describe('integration openapi registry', () => {
         { security?: unknown }
       >
     ).get
-    expect(entry.security).toEqual([
-      { integrationBearer: ['time:read'] },
-    ])
+    expect(entry.security).toEqual([{ integrationBearer: ['time:read'] }])
   })
 })

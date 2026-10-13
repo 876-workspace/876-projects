@@ -97,17 +97,17 @@ export async function syncBootstrapAiCatalog(options?: {
       incomingSource: 'seed',
       identityFields,
     })
-    if (merged.outcome === 'conflicted') summary.conflicts += 1
-    else if (merged.outcome === 'unchanged') summary.unchanged += 1
-    else if (merged.outcome === 'skipped-by-precedence')
+    if (merged.result === 'conflicted') summary.conflicts += 1
+    else if (merged.result === 'unchanged') summary.unchanged += 1
+    else if (merged.result === 'skipped-by-precedence')
       summary.skippedByPrecedence += 1
     else {
       const counter: `${typeof kind}Created` | `${typeof kind}Updated` =
-        merged.outcome === 'created' ? `${kind}Created` : `${kind}Updated`
+        merged.result === 'created' ? `${kind}Created` : `${kind}Updated`
       summary[counter] += 1
       if (apply) await write(merged.data)
     }
-    return merged.outcome
+    return merged.result
   }
 
   let catalog
@@ -271,7 +271,7 @@ export async function syncBootstrapAiCatalog(options?: {
           createdAt: existing?.createdAt ?? now,
         }
 
-        const outcome = await saveEntity(
+        const mergeResult = await saveEntity(
           existing,
           {
             ...base,
@@ -282,7 +282,7 @@ export async function syncBootstrapAiCatalog(options?: {
           'models',
           ['providerKey']
         )
-        if (!apply || outcome === 'conflicted') continue
+        if (!apply || mergeResult === 'conflicted') continue
 
         // Developer relationship (primary) for reporting.
         if (model.runtimeOptions.length > 0)

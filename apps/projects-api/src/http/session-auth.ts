@@ -73,17 +73,17 @@ export function requireSessionAccess(
       if (!organizationId || verified.organizationId !== organizationId)
         return sendProjectsError(res, 'projects/forbidden')
 
-      const outcome = await resolveSessionAccess({
+      const result = await resolveSessionAccess({
         token,
         userId: verified.userId,
         organizationId,
       })
-      if (outcome.status === 'unavailable')
+      if (result.status === 'unavailable')
         return sendProjectsError(res, 'projects/identity-unavailable')
-      if (outcome.status === 'denied')
+      if (result.status === 'denied')
         return sendProjectsError(res, 'projects/forbidden')
 
-      const { access } = outcome
+      const { access } = result
       if (requirement.module && !access.modules.includes(requirement.module))
         return sendProjectsError(res, 'projects/forbidden')
       if (!access.permissions.includes(requirement.permission))

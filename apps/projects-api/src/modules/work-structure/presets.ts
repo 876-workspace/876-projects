@@ -58,8 +58,8 @@ const softwareDevelopment: WorkStructurePreset = {
       position: 2,
     },
     {
-      key: 'epic',
-      name: 'Epic',
+      key: 'goal',
+      name: 'Goal',
       iconKey: 'layers',
       color: '#7c3aed',
       hierarchyLevel: 2,
@@ -135,8 +135,8 @@ const businessOperations: WorkStructurePreset = {
       position: 0,
     },
     {
-      key: 'initiative',
-      name: 'Initiative',
+      key: 'goal',
+      name: 'Goal',
       iconKey: 'layers',
       color: '#7c3aed',
       hierarchyLevel: 2,

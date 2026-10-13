@@ -29,7 +29,7 @@ export {
   createDiscussionPost,
   createIssueComment,
   createMilestoneComment,
-  getTimeByPhase,
+  getTimeByMilestone,
   listActivity,
   listAttachments,
   listDiscussions,

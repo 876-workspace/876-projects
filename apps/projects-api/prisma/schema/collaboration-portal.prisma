@@ -1,7 +1,7 @@
 model Follower {
   id          String @id
   tenantId    String @map("tenant_id")
-  subjectType String @map("subject_type") // project|phase|work-item
+  subjectType String @map("subject_type") // project|milestone|work-item
   subjectId   String @map("subject_id")
   userId      String @map("user_id")
   createdAt   BigInt @map("created_at")
@@ -82,11 +82,11 @@ model WikiPage {
   title        String
   parentPageId String? @map("parent_page_id")
   issueId      String? @map("issue_id")
-  implementationRunId String? @map("implementation_run_id")
+  runId String? @map("run_id")
   kind         String?
-  implementationPlanStatus String? @map("implementation_plan_status")
-  implementationPlanSourceRef String? @map("implementation_plan_source_ref")
-  implementationPlanSummary String? @map("implementation_plan_summary")
+  planStatus String? @map("plan_status")
+  planSourceRef String? @map("plan_source_ref")
+  planSummary String? @map("plan_summary")
   currentRevisionId String? @map("current_revision_id")
   deletedAt    BigInt? @map("deleted_at")
   createdAt    BigInt  @map("created_at")
@@ -97,15 +97,15 @@ model WikiPage {
   parent    WikiPage?      @relation("WikiPageTree", fields: [parentPageId], references: [id], onDelete: SetNull)
   children  WikiPage[]     @relation("WikiPageTree")
   revisions WikiRevision[]
-  implementationTasks ImplementationTask[]
+  runTasks RunTask[]
   associations WikiPageAssociation[]
   planMetadata WikiPlanMetadata?
 
   @@unique([tenantId, projectId, id])
   @@unique([projectId, slug])
   @@index([tenantId, projectId])
-  @@index([tenantId, issueId, kind, implementationPlanStatus])
-  @@index([tenantId, projectId, implementationRunId, updatedAt, id], map: "projects_wiki_pages_run_summary_idx")
+  @@index([tenantId, issueId, kind, planStatus])
+  @@index([tenantId, projectId, runId, updatedAt, id], map: "projects_wiki_pages_run_summary_idx")
   @@map("projects_wiki_pages")
 }
 

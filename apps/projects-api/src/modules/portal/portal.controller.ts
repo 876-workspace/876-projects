@@ -30,7 +30,10 @@ export async function retrieveIssue(req: Request, res: Response) {
   const params = portalIssueParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveIssue(portalScope(portalContext(res)), params.issueRef)
+    await service.retrieveIssue(
+      portalScope(portalContext(res)),
+      params.issueRef
+    )
   )
 }
 
@@ -38,7 +41,10 @@ export async function listIssueComments(req: Request, res: Response) {
   const params = portalIssueParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.listIssueComments(portalScope(portalContext(res)), params.issueRef)
+    await service.listIssueComments(
+      portalScope(portalContext(res)),
+      params.issueRef
+    )
   )
 }
 
@@ -57,7 +63,10 @@ export async function retrieveMilestone(req: Request, res: Response) {
   const params = portalMilestoneParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveMilestone(portalScope(portalContext(res)), params.milestoneId)
+    await service.retrieveMilestone(
+      portalScope(portalContext(res)),
+      params.milestoneId
+    )
   )
 }
 
@@ -65,7 +74,10 @@ export async function listMilestoneComments(req: Request, res: Response) {
   const params = portalMilestoneParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.listMilestoneComments(portalScope(portalContext(res)), params.milestoneId)
+    await service.listMilestoneComments(
+      portalScope(portalContext(res)),
+      params.milestoneId
+    )
   )
 }
 
@@ -85,7 +97,10 @@ export async function retrieveDiscussion(req: Request, res: Response) {
   const params = portalDiscussionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveDiscussion(portalScope(portalContext(res)), params.discussionId)
+    await service.retrieveDiscussion(
+      portalScope(portalContext(res)),
+      params.discussionId
+    )
   )
 }
 
@@ -105,7 +120,10 @@ export async function retrieveWikiPage(req: Request, res: Response) {
   const params = portalPageParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveWikiPage(portalScope(portalContext(res)), params.pageRef)
+    await service.retrieveWikiPage(
+      portalScope(portalContext(res)),
+      params.pageRef
+    )
   )
 }
 
@@ -125,17 +143,14 @@ export async function listActivity(req: Request, res: Response) {
   const scope = portalScope(portalContext(res))
   void portalParamsSchema.parse(req.params)
   const query = portalActivityQuerySchema.parse(req.query)
-  return sendProjectsResult(
-    res,
-    await service.listActivity(scope, query)
-  )
+  return sendProjectsResult(res, await service.listActivity(scope, query))
 }
 
-export async function getTimeByPhase(req: Request, res: Response) {
+export async function getTimeByMilestone(req: Request, res: Response) {
   void portalParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.getTimeByPhase(portalScope(portalContext(res)))
+    await service.getTimeByMilestone(portalScope(portalContext(res)))
   )
 }
 

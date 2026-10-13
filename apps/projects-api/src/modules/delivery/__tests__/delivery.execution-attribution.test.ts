@@ -62,7 +62,7 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     terminationReason: null,
     reportMarkdown: null,
     reportSummary: null,
-    reportOutcome: null,
+    reportResult: null,
     accepted: false,
     acceptedAt: null,
     acceptedByUserId: null,

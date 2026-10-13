@@ -8,11 +8,11 @@ export type WikiPageRow = {
   title: string
   parentPageId: string | null
   issueId: string | null
-  implementationRunId: string | null
+  runId: string | null
   kind: string | null
-  implementationPlanStatus: string | null
-  implementationPlanSourceRef: string | null
-  implementationPlanSummary: string | null
+  planStatus: string | null
+  planSourceRef: string | null
+  planSummary: string | null
   currentRevisionId: string | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
@@ -51,11 +51,11 @@ export type SerializedWikiPage = {
   currentRevisionId: string | null
   parentPageId: string | null
   issueId: string | null
-  implementationRunId: string | null
+  runId: string | null
   kind: string | null
-  implementationPlanStatus: string | null
-  implementationPlanSourceRef: string | null
-  implementationPlanSummary: string | null
+  planStatus: string | null
+  planSourceRef: string | null
+  planSummary: string | null
   revisionCount: number
   authorUserId: string | null
   authorExecutionId: string | null
@@ -105,11 +105,11 @@ export function serializeWikiPageSummary(
     currentRevisionId: row.currentRevisionId,
     parentPageId: row.parentPageId,
     issueId: row.issueId,
-    implementationRunId: row.implementationRunId,
+    runId: row.runId,
     kind: row.kind,
-    implementationPlanStatus: row.implementationPlanStatus,
-    implementationPlanSourceRef: row.implementationPlanSourceRef,
-    implementationPlanSummary: row.implementationPlanSummary,
+    planStatus: row.planStatus,
+    planSourceRef: row.planSourceRef,
+    planSummary: row.planSummary,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

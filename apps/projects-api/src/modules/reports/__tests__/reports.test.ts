@@ -98,7 +98,7 @@ const {
     upsertMilestoneCustomFieldValue: vi.fn(),
     clearMilestoneCustomFieldValue: vi.fn(),
   },
-  milestoneListRepo: { listOrganizationMilestones: vi.fn() },
+  milestoneListRepo: { listOrganizationResults: vi.fn() },
   taskListsRepo: {
     listTaskLists: vi.fn(),
     retrieveTaskList: vi.fn(),
@@ -175,7 +175,7 @@ const {
     hardDelete: vi.fn(),
   },
   ganttRepo: {
-    listGanttMilestones: vi.fn(),
+    listGanttResults: vi.fn(),
     listGanttTaskLists: vi.fn(),
     listGanttIssues: vi.fn(),
     listGanttDependencies: vi.fn(),
@@ -209,7 +209,7 @@ const {
     updateReminder: vi.fn(),
     deleteReminder: vi.fn(),
     listCalendarProjects: vi.fn(),
-    listCalendarMilestones: vi.fn(),
+    listCalendarResults: vi.fn(),
     listCalendarIssues: vi.fn(),
     listAssignedIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
@@ -262,11 +262,11 @@ vi.mock(
   () => workStructureRepo
 )
 vi.mock(
-  '../../work-structure/milestone-details.repository.js',
+  '../../work-structure/result-details.repository.js',
   () => milestoneDetailsRepo
 )
 vi.mock(
-  '../../work-structure/milestone-list.repository.js',
+  '../../work-structure/result-list.repository.js',
   () => milestoneListRepo
 )
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)

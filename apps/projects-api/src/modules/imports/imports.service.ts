@@ -3,10 +3,7 @@ import { createHash } from 'node:crypto'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as time from '../time/index.js'
@@ -37,8 +34,7 @@ import { mapZohoCsv } from './mappers/zoho-csv.js'
 import { isKnownStatus } from './mappers/normalize.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 export const IMPORT_COMMIT_BATCH_SIZE = 200
@@ -75,7 +71,11 @@ function validateRow(
   if (row.kind === 'work-item') {
     const item = row.workItem
     if (item.title.trim() === '') errors.push('title is required.')
-    if (item.status !== null && item.status !== undefined && !isKnownStatus(item.status))
+    if (
+      item.status !== null &&
+      item.status !== undefined &&
+      !isKnownStatus(item.status)
+    )
       errors.push(`status '${item.status}' is not a valid key.`)
     if (
       item.estimate !== null &&
@@ -103,9 +103,7 @@ function validateRow(
     entry.endedAt < entry.startedAt
   )
     errors.push('endedAt must be at or after startedAt.')
-  if (
-    (entry.projectId ?? jobProjectId ?? entry.projectKey ?? null) === null
-  )
+  if ((entry.projectId ?? jobProjectId ?? entry.projectKey ?? null) === null)
     errors.push('project is required: set a job projectId or a row project.')
   return errors
 }
@@ -167,7 +165,9 @@ export async function createJob(
     projectId: body.projectId ?? null,
     status: 'preview',
     rowCount: bundle.rows.length,
-    contentHash: createHash('sha256').update(body.content, 'utf8').digest('hex'),
+    contentHash: createHash('sha256')
+      .update(body.content, 'utf8')
+      .digest('hex'),
     bundle: { rows: bundle.rows },
     preview: { rows: preview, notes: mapped.notes },
     unmappedFields: mapped.unmappedFields,
@@ -220,7 +220,8 @@ export async function retrieveJob(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const row = await repository.retrieveJob(resolved.tenant.id, id)
-  if (!row) return { data: null, error: getError('projects/import-job-not-found') }
+  if (!row)
+    return { data: null, error: getError('projects/import-job-not-found') }
   return { data: serializeImportJob(row), error: null }
 }
 
@@ -231,7 +232,8 @@ export async function listJobRows(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const job = await repository.retrieveJob(resolved.tenant.id, id)
-  if (!job) return { data: null, error: getError('projects/import-job-not-found') }
+  if (!job)
+    return { data: null, error: getError('projects/import-job-not-found') }
   const rows = await repository.listJobRows(job.id)
   return { data: rows.map(serializeImportJobRow), error: null }
 }
@@ -251,7 +253,8 @@ export async function commitJob(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const job = await repository.retrieveJob(resolved.tenant.id, id)
-  if (!job) return { data: null, error: getError('projects/import-job-not-found') }
+  if (!job)
+    return { data: null, error: getError('projects/import-job-not-found') }
   if (job.status !== 'preview' && job.status !== 'partial')
     return { data: null, error: getError('projects/import-job-not-ready') }
   await repository.updateJob(job.id, {
@@ -265,7 +268,11 @@ export async function commitJob(
   const committable = persistedRows.filter(
     (row) => row.status === 'pending' || row.status === 'failed'
   )
-  for (let offset = 0; offset < committable.length; offset += IMPORT_COMMIT_BATCH_SIZE) {
+  for (
+    let offset = 0;
+    offset < committable.length;
+    offset += IMPORT_COMMIT_BATCH_SIZE
+  ) {
     const batch = committable.slice(offset, offset + IMPORT_COMMIT_BATCH_SIZE)
     for (const persisted of batch) {
       if (persisted.status === 'succeeded') continue
@@ -274,29 +281,35 @@ export async function commitJob(
         failureCount += 1
         await repository.updateJobRow(persisted.id, {
           status: 'failed',
-          error: { code: 'projects/invalid-request', message: 'Row payload is missing.' },
+          error: {
+            code: 'projects/invalid-request',
+            message: 'Row payload is missing.',
+          },
           updatedAt: toDbUnixSeconds(nowUnixSeconds()),
         })
         continue
       }
-      const outcome = await commitRow(
+      const committed = await commitRow(
         organizationId,
         resolved.tenant.id,
         job.projectId,
         input
       )
-      if (outcome.error) {
+      if (committed.error) {
         failureCount += 1
         await repository.updateJobRow(persisted.id, {
           status: 'failed',
-          error: { code: outcome.error.code, message: outcome.error.message },
+          error: {
+            code: committed.error.code,
+            message: committed.error.message,
+          },
           updatedAt: toDbUnixSeconds(nowUnixSeconds()),
         })
       } else {
         successCount += 1
         await repository.updateJobRow(persisted.id, {
           status: 'succeeded',
-          createdId: outcome.createdId,
+          createdId: committed.createdId,
           error: null,
           updatedAt: toDbUnixSeconds(nowUnixSeconds()),
         })
@@ -321,7 +334,9 @@ async function commitRow(
   tenantId: string,
   jobProjectId: string | null,
   input: ImportRowInput
-): Promise<{ createdId: string; error: null } | { createdId: null; error: ProjectsError }> {
+): Promise<
+  { createdId: string; error: null } | { createdId: null; error: ProjectsError }
+> {
   if (input.kind === 'work-item') {
     const item = input.workItem
     const result = await issues.create(organizationId, {
@@ -341,7 +356,9 @@ async function commitRow(
       ...(item.dueDate !== null && item.dueDate !== undefined
         ? { dueDate: item.dueDate }
         : {}),
-      ...(item.labels && item.labels.length > 0 ? { labelIds: item.labels } : {}),
+      ...(item.labels && item.labels.length > 0
+        ? { labelIds: item.labels }
+        : {}),
     })
     if (result.error) return { createdId: null, error: result.error }
     return { createdId: result.data.id, error: null }

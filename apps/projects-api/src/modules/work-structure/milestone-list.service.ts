@@ -7,8 +7,7 @@ import {
 } from './work-structure.serializers.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 export async function listOrganizationMilestones(
   organizationId: string,

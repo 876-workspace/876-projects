@@ -48,7 +48,7 @@ export async function getCatalogUsage(
   from: bigint,
   to: bigint
 ) {
-  const identity: Prisma.AgentExecutionWhereInput =
+  const identity: Prisma.ExecutionWhereInput =
     kind === 'model'
       ? { canonicalModelKey: key }
       : kind === 'harness'
@@ -60,22 +60,22 @@ export async function getCatalogUsage(
             : { routeKey: key }
   const where = { tenantId, ...identity, createdAt: { gte: from, lt: to } }
   const [executions, versions, routes, controllers] = await Promise.all([
-    db().agentExecution.count({ where }),
-    db().agentExecution.groupBy({
+    db().execution.count({ where }),
+    db().execution.groupBy({
       by: ['harnessVersion'],
       where,
       _count: true,
       orderBy: { _count: { harnessVersion: 'desc' } },
       take: 20,
     }),
-    db().agentExecution.groupBy({
+    db().execution.groupBy({
       by: ['routeKey'],
       where,
       _count: true,
       orderBy: { _count: { routeKey: 'desc' } },
       take: 20,
     }),
-    db().agentExecution.groupBy({
+    db().execution.groupBy({
       by: ['controllerHarnessKey'],
       where,
       _count: true,
@@ -371,7 +371,7 @@ export async function upsertProviderModelBinding(data: {
     incomingSourcePriority: incomingSource?.priority,
     identityFields: ['modelKey'],
   })
-  if (merged.outcome === 'conflicted')
+  if (merged.result === 'conflicted')
     throw new Error('Conflicting provider model identity')
   const update = merged.data
   const row = await db().aiProviderModel.upsert({
@@ -675,7 +675,7 @@ export async function upsertHarnessModelBinding(data: {
     incomingSourcePriority: incomingSource?.priority,
     identityFields: ['modelKey'],
   })
-  if (merged.outcome === 'conflicted')
+  if (merged.result === 'conflicted')
     throw new Error('Conflicting harness model identity')
   data = merged.data
   const row = await db().aiHarnessModel.upsert({
@@ -755,7 +755,7 @@ export async function upsertModelAliasRecord(data: {
     incomingSourcePriority: incomingSource?.priority,
     identityFields: ['modelKey'],
   })
-  if (merged.outcome === 'conflicted')
+  if (merged.result === 'conflicted')
     throw new Error('Conflicting catalogue alias target')
   const row = await db().aiModelAlias.upsert({
     where: {

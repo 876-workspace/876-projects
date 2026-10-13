@@ -54,8 +54,8 @@ model Issue {
   projectEventLinks ProjectEventLink[]
   timeEntries TimeEntry[]
   developmentLinks WorkItemDevelopmentLink[]
-  implementationRuns ImplementationRun[]
-  implementationTasks ImplementationTask[]
+  runs Run[]
+  runTasks RunTask[]
   acceptanceCriteria IssueAcceptanceCriterion[]
   sections       IssueSection[]
 
@@ -173,7 +173,7 @@ model IssueSection {
 
   tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issue           Issue           @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  authorExecution AgentExecution? @relation("IssueSectionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+  authorExecution Execution? @relation("IssueSectionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, issueId, position])
   @@map("projects_issue_sections")

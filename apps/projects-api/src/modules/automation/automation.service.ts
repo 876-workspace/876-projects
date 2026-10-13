@@ -5,10 +5,7 @@ import {
   sealWebhookSecret,
   type SealedValue,
 } from '../../platform/secure-field.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   matchesConditions,
   type LayoutCondition,
@@ -41,8 +38,7 @@ import {
 } from './automation.subjects.js'
 
 export type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 export const DUE_APPROACHING_WINDOW_SECONDS = 3 * 24 * 3600
 
@@ -72,7 +68,8 @@ export async function appendOutboxEvent(
   input: {
     tenantId: string
     type: AutomationTrigger
-    subjectType: 'work-item' | 'phase' | 'time-entry' | 'budget' | 'custom-record'
+    subjectType:
+      'work-item' | 'milestone' | 'time-entry' | 'budget' | 'custom-record'
     subjectId: string
     payload: Record<string, unknown>
     causationDepth?: number
@@ -208,7 +205,11 @@ export async function removeRule(
   organizationId: string,
   id: string
 ): Promise<
-  ServiceResult<{ object: 'projects.automation-rule'; id: string; deleted: true }>
+  ServiceResult<{
+    object: 'projects.automation-rule'
+    id: string
+    deleted: true
+  }>
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -220,7 +221,11 @@ export async function removeRule(
     }
   await repository.softDeleteRule(existing.id, now())
   return {
-    data: { object: 'projects.automation-rule', id: existing.id, deleted: true },
+    data: {
+      object: 'projects.automation-rule',
+      id: existing.id,
+      deleted: true,
+    },
     error: null,
   }
 }
@@ -264,9 +269,7 @@ export async function testRule(
       data: null,
       error: getError('projects/automation-rule-not-found'),
     }
-  const subjectType = triggerSubjectType(
-    rule.trigger as AutomationTrigger
-  )
+  const subjectType = triggerSubjectType(rule.trigger as AutomationTrigger)
   const snapshot = await buildSubjectSnapshot(
     organizationId,
     subjectType,
@@ -343,10 +346,7 @@ export async function readNotification(
 ): Promise<ServiceResult<SerializedNotification>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await repository.retrieveNotification(
-    resolved.tenant.id,
-    id
-  )
+  const existing = await repository.retrieveNotification(resolved.tenant.id, id)
   if (!existing)
     return { data: null, error: getError('projects/notification-not-found') }
   if (existing.readAt !== null)

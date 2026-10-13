@@ -4,12 +4,12 @@ import {
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
-  runOutcomeSchema,
+  runResultSchema,
   workItemRolesSchema,
   canonicalReasoningEffortSchema,
   runtimeOptionSelectionSchema,
   runtimeSelectionInputSchema,
-  agentExecutionUsageInputSchema,
+  executionUsageInputSchema,
   AI_MODEL_KEY_MAX,
   AI_HARNESS_KEY_MAX,
   AI_ROUTE_KEY_MAX,
@@ -43,7 +43,7 @@ export const STEP_STATUSES = [
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
 
-export const STEP_KINDS = ['phase', 'milestone'] as const
+export const STEP_KINDS = ['group', 'gate'] as const
 export const stepKindSchema = z.enum(STEP_KINDS)
 
 export const TASK_STATUSES = [
@@ -109,8 +109,8 @@ export const EXECUTION_STATUSES = [
 ] as const
 export const executionStatusSchema = z.enum(EXECUTION_STATUSES)
 
-export const REPORT_OUTCOMES = ['completed', 'partial', 'failed'] as const
-export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES)
+export const REPORT_RESULTS = ['completed', 'partial', 'failed'] as const
+export const reportResultSchema = z.enum(REPORT_RESULTS)
 
 export const CHECK_KINDS = [
   'typecheck',
@@ -227,19 +227,19 @@ export const createExecutionReportBodySchema = z
     summary: z.string().max(5000).optional(),
     bodyMarkdown: z.string().min(1).max(100000),
     status: z.enum(['partial', 'final']).default('partial'),
-    outcome: reportOutcomeSchema.nullable().optional(),
+    result: reportResultSchema.nullable().optional(),
     sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
     artifactType: z.string().trim().min(1).max(100).nullable().optional(),
     artifactMetadata: executionMetadataSchema.nullable().optional(),
     supersedesReportId: z.string().trim().min(1).nullable().optional(),
   })
-  .refine((body) => body.status !== 'final' || body.outcome != null, {
-    message: 'A final report requires an outcome.',
-    path: ['outcome'],
+  .refine((body) => body.status !== 'final' || body.result != null, {
+    message: 'A final report requires a result.',
+    path: ['result'],
   })
 
 export const finalizeExecutionReportBodySchema = z.strictObject({
-  outcome: reportOutcomeSchema,
+  result: reportResultSchema,
   title: z.string().trim().min(1).max(300).optional(),
   summary: z.string().max(5000).optional(),
   bodyMarkdown: z.string().min(1).max(100000).optional(),
@@ -295,7 +295,7 @@ export const listExecutionReportsQuerySchema = z
     harnessKey: reportFilter(z.string().trim().min(1).max(200)),
     routeKey: reportFilter(z.string().trim().min(1).max(200)),
     status: reportFilter(executionReportStatusSchema),
-    outcome: reportFilter(reportOutcomeSchema),
+    result: reportFilter(reportResultSchema),
     submittedFrom: z.coerce.number().int().nonnegative().optional(),
     submittedTo: z.coerce.number().int().nonnegative().optional(),
     q: z.string().trim().min(1).max(300).optional(),
@@ -345,8 +345,8 @@ export const criteriaIssueParamsSchema = z.strictObject({
   issueRef: z.string().trim().min(1),
 })
 
-const agentExecutionIdField = {
-  agentExecutionId: z.string().trim().min(1).nullable().optional(),
+const executionIdField = {
+  executionId: z.string().trim().min(1).nullable().optional(),
 }
 
 export const updateModuleStateBodySchema = z.strictObject({
@@ -388,7 +388,7 @@ export const createRunBodySchema = z.strictObject({
   harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
   executionPattern: executionPatternSchema.nullable().optional(),
   baseRevision: z.string().trim().min(1).max(300).nullable().optional(),
-  outcome: runOutcomeSchema.nullable().optional(),
+  result: runResultSchema.nullable().optional(),
   completionSummary: z.string().max(5000).nullable().optional(),
 })
 
@@ -417,9 +417,9 @@ export const updateRunBodySchema = z
     harnessSessionId: z.string().trim().min(1).max(200).nullable().optional(),
     executionPattern: executionPatternSchema.nullable().optional(),
     baseRevision: z.string().trim().min(1).max(300).nullable().optional(),
-    outcome: runOutcomeSchema.nullable().optional(),
+    result: runResultSchema.nullable().optional(),
     completionSummary: z.string().max(5000).nullable().optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine(
     (body) =>
@@ -496,7 +496,7 @@ export type AdoptTrackingPolicyVersionBody = z.infer<
 // from tracking completeness. Legacy Runs may omit it; the service requires
 // both fields for v2 Runs. Tracking outages never gate the agent's own exit.
 export const completeRunBodySchema = z.strictObject({
-  outcome: runOutcomeSchema.nullable().optional(),
+  result: runResultSchema.nullable().optional(),
   completionSummary: z.string().max(5000).nullable().optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
@@ -514,7 +514,7 @@ export const createStepBodySchema = z.strictObject({
   descriptionMarkdown: z.string().max(50000).optional(),
   status: stepStatusSchema.optional(),
   kind: stepKindSchema.nullable().optional(),
-  goalMarkdown: z.string().max(50000).nullable().optional(),
+  objectiveMarkdown: z.string().max(50000).nullable().optional(),
   completionCriteria: z
     .array(z.string().trim().min(1).max(500))
     .max(100)
@@ -523,7 +523,7 @@ export const createStepBodySchema = z.strictObject({
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
   position: z.number().int().min(0).optional(),
   startedAt: z.number().int().nonnegative().nullable().optional(),
-  ...agentExecutionIdField,
+  ...executionIdField,
 })
 
 export const updateStepBodySchema = z
@@ -532,7 +532,7 @@ export const updateStepBodySchema = z
     descriptionMarkdown: z.string().max(50000).nullable().optional(),
     status: stepStatusSchema.optional(),
     kind: stepKindSchema.nullable().optional(),
-    goalMarkdown: z.string().max(50000).nullable().optional(),
+    objectiveMarkdown: z.string().max(50000).nullable().optional(),
     completionCriteria: z
       .array(z.string().trim().min(1).max(500))
       .max(100)
@@ -542,7 +542,7 @@ export const updateStepBodySchema = z
     position: z.number().int().min(0).optional(),
     startedAt: z.number().int().nonnegative().nullable().optional(),
     finishedAt: z.number().int().nonnegative().nullable().optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one step field must be provided.',
@@ -585,7 +585,7 @@ export const createBriefBodySchema = z.strictObject({
     }),
   title: requiredText(300),
   bodyMarkdown: z.string().trim().min(1).max(100000),
-  goal: z.string().trim().min(1).max(500).nullable().optional(),
+  objective: z.string().trim().min(1).max(500).nullable().optional(),
   predecessorBriefId: z.string().trim().min(1).nullable().optional(),
   lineageKind: z
     .enum(['continuation', 'follow-up', 'replacement'])
@@ -607,14 +607,14 @@ export const createBriefBodySchema = z.strictObject({
     .nullable()
     .optional(),
   position: z.number().int().min(0).optional(),
-  ...agentExecutionIdField,
+  ...executionIdField,
 })
 
 export const updateBriefBodySchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
     bodyMarkdown: z.string().trim().min(1).max(100000).optional(),
-    goal: z.string().trim().min(1).max(500).nullable().optional(),
+    objective: z.string().trim().min(1).max(500).nullable().optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: briefStatusSchema.optional(),
     scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
@@ -630,7 +630,7 @@ export const updateBriefBodySchema = z
       .nullable()
       .optional(),
     position: z.number().int().min(0).optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one brief field must be provided.',
@@ -641,7 +641,7 @@ export const createDependencyBodySchema = z.strictObject({
   fromId: z.string().trim().min(1),
   toType: dependencyNodeTypeSchema,
   toId: z.string().trim().min(1),
-  ...agentExecutionIdField,
+  ...executionIdField,
 })
 
 export const createDecisionBodySchema = z.strictObject({
@@ -653,7 +653,7 @@ export const createDecisionBodySchema = z.strictObject({
   rationaleMarkdown: z.string().max(50000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   status: decisionStatusSchema.optional(),
-  ...agentExecutionIdField,
+  ...executionIdField,
 })
 
 export const updateDecisionBodySchema = z
@@ -667,7 +667,7 @@ export const updateDecisionBodySchema = z
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one decision field must be provided.',
@@ -675,7 +675,7 @@ export const updateDecisionBodySchema = z
 
 export const executionRuntimeOptionSchema = runtimeOptionSelectionSchema
 export const executionRuntimeSchema = runtimeSelectionInputSchema
-export const executionUsageSchema = agentExecutionUsageInputSchema
+export const executionUsageSchema = executionUsageInputSchema
 
 export const createExecutionBodySchema = z.strictObject({
   role: executionRoleSchema,
@@ -764,7 +764,7 @@ export const submitReportBodySchema = z
   .strictObject({
     reportMarkdown: z.string().trim().min(1).max(100000).optional(),
     reportSummary: z.string().trim().min(1).max(5000).optional(),
-    reportOutcome: reportOutcomeSchema.optional(),
+    reportResult: reportResultSchema.optional(),
     status: executionStatusSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -786,7 +786,6 @@ export const createCheckBodySchema = z.strictObject({
   durationMs: z.number().int().min(0).nullable().optional(),
   externalUrl: z.url().max(2000).nullable().optional(),
   verifiedAt: z.number().int().nullable().optional(),
-  ...agentExecutionIdField,
 })
 
 export const updateCheckBodySchema = z
@@ -800,7 +799,7 @@ export const updateCheckBodySchema = z
     durationMs: z.number().int().min(0).nullable().optional(),
     externalUrl: z.url().max(2000).nullable().optional(),
     verifiedAt: z.number().int().nullable().optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one check field must be provided.',
@@ -810,7 +809,7 @@ export const createCriterionBodySchema = z.strictObject({
   description: requiredText(2000),
   position: z.number().int().min(0).optional(),
   status: criterionStatusSchema.optional(),
-  ...agentExecutionIdField,
+  ...executionIdField,
 })
 
 export const updateCriterionBodySchema = z
@@ -820,7 +819,7 @@ export const updateCriterionBodySchema = z
     status: criterionStatusSchema.optional(),
     verifiedByUserId: z.string().trim().min(1).max(200).nullable().optional(),
     verifiedByExecutionId: z.string().trim().min(1).nullable().optional(),
-    ...agentExecutionIdField,
+    ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one criterion field must be provided.',

@@ -2,7 +2,10 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 
 import { sendProjectsList } from '../../http/result.js'
-import { organizationParamsSchema, milestoneStatusSchema } from './work-structure.schemas.js'
+import {
+  organizationParamsSchema,
+  milestoneStatusSchema,
+} from './work-structure.schemas.js'
 import { listOrganizationMilestones } from './milestone-list.service.js'
 
 const querySchema = z.strictObject({

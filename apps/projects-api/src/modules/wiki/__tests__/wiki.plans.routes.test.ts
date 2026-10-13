@@ -104,7 +104,11 @@ describe('Plan API', () => {
     expect(service.list).not.toHaveBeenCalled()
   })
   it('rejects duplicate links before persistence', async () => {
-    const link = { targetType: 'phase', targetId: 'ms_1', relation: 'plans' }
+    const link = {
+      targetType: 'milestone',
+      targetId: 'ms_1',
+      relation: 'plans',
+    }
     expect(
       (await request('PUT', '/wpg_1/links', { associations: [link, link] }))
         .status

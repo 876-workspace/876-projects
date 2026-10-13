@@ -8,9 +8,9 @@
  * - picks a Projects project by app/product keywords (via projects.list), fallback PROJ
  * - matches an existing issue by explicit identifier, else title search; else creates
  *   an issue titled from the plan H1 (status done, label legacy-import)
- * - creates an ImplementationRun with sourceRef = run dir path (idempotent)
- * - stores plan.md as WikiPage kind implementation-plan (HANDOFF.md as handoff)
- * - each brief file -> ImplementationBrief (completed); each report file -> AgentExecution
+ * - creates an Run with sourceRef = run dir path (idempotent)
+ * - stores plan.md as WikiPage kind issue-plan (HANDOFF.md as handoff)
+ * - each brief file -> Brief (completed); each report file -> Execution
  *   (implementer, completed, accepted) with harness/route/model mapping
  * - PR numbers / commit SHAs explicitly named in plan.md -> dev links on the issue
  *
@@ -533,7 +533,7 @@ async function createCompletedExecution(params: {
 }): Promise<void> {
   const now = toDbUnixSeconds(nowUnixSeconds())
   const row = await deliveryRepo.createExecution({
-    id: generateId('agentExecution'),
+    id: generateId('execution'),
     tenantId: TENANT_ID,
     runId: params.runId,
     stepId: null,
@@ -558,22 +558,20 @@ async function createCompletedExecution(params: {
     await deliveryRepo.updateExecution(row.id, {
       reportMarkdown: params.reportMarkdown,
       reportSummary: params.reportSummary,
-      reportOutcome: 'completed',
+      reportResult: 'completed',
       status: 'completed',
       accepted: true,
       finishedAt: now,
       updatedAt: now,
     })
   } catch (e) {
-    await prisma.agentExecution
-      .delete({ where: { id: row.id } })
-      .catch(() => null)
+    await prisma.execution.delete({ where: { id: row.id } }).catch(() => null)
     throw e
   }
   // New imports write first-class reports directly instead of relying on a
   // later migration pass. Idempotent on the deterministic legacy sourceRef.
   const legacyRef = legacyBackfillSourceRef(row.id)
-  const existingReport = await prisma.agentExecutionReport
+  const existingReport = await prisma.executionReport
     .findFirst({ where: { executionId: row.id, sourceRef: legacyRef } })
     .catch(() => null)
   if (!existingReport) {
@@ -582,18 +580,18 @@ async function createCompletedExecution(params: {
       role: 'implementer',
       reportMarkdown: params.reportMarkdown,
       reportSummary: params.reportSummary,
-      reportOutcome: 'completed',
+      reportResult: 'completed',
       finishedAt: now,
       updatedAt: now,
     })
     if (mapped) {
-      const count = await prisma.agentExecutionReport
+      const count = await prisma.executionReport
         .count({ where: { executionId: row.id } })
         .catch(() => 0)
-      await prisma.agentExecutionReport
+      await prisma.executionReport
         .create({
           data: {
-            id: generateId('agentExecutionReport'),
+            id: generateId('executionReport'),
             tenantId: TENANT_ID,
             executionId: row.id,
             sequence: count + 1,
@@ -1085,7 +1083,7 @@ async function main(): Promise<void> {
           const now = toDbUnixSeconds(nowUnixSeconds())
           try {
             const row = await deliveryRepo.createBrief({
-              id: generateId('implementationBrief'),
+              id: generateId('brief'),
               tenantId: TENANT_ID,
               runId,
               stepId: null,
@@ -1197,7 +1195,7 @@ async function main(): Promise<void> {
           slug: string,
           title: string,
           body: string,
-          kind: 'implementation-plan' | 'handoff'
+          kind: 'issue-plan' | 'handoff'
         ): Promise<void> {
           const existing = await wikiService
             .retrievePage(organizationId, wikiProjectKey, slug)
@@ -1214,7 +1212,7 @@ async function main(): Promise<void> {
               body: truncate(body, 100000),
               slug,
               issueId: issue.id.startsWith('dry-run') ? null : issue.id,
-              implementationRunId: runId,
+              runId: runId,
               kind,
             }
           )
@@ -1233,7 +1231,7 @@ async function main(): Promise<void> {
           planSlug,
           `Implementation plan: ${run.h1}`.slice(0, 300),
           run.planContent,
-          'implementation-plan'
+          'issue-plan'
         )
         if (run.handoffContent) {
           await ensureWikiPage(
@@ -1278,7 +1276,7 @@ async function main(): Promise<void> {
                 url,
                 label: `PR #${pr}`,
                 externalId: `legacy-pr-${pr}`,
-                implementationRunId: runId,
+                runId: runId,
               }
             )
             if (res.error) {
@@ -1304,7 +1302,7 @@ async function main(): Promise<void> {
                 url,
                 label: `commit ${sha.slice(0, 8)}`,
                 externalId: `legacy-commit-${sha}`,
-                implementationRunId: runId,
+                runId: runId,
               }
             )
             if (res.error) {
@@ -1574,7 +1572,7 @@ async function main(): Promise<void> {
         body: truncate(params.body, 100000),
         slug: params.slug,
         issueId: params.issueId,
-        implementationRunId: params.runId,
+        runId: params.runId,
         kind: 'document',
       }
     )

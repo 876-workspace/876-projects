@@ -59,11 +59,11 @@ function definitionFixture(): TemplateDefinition {
   return {
     schemaVersion: 1,
     project: { description: null, status: 'active', health: 'on-track' },
-    phases: [
+    milestones: [
       {
-        ref: 'phase-a',
+        ref: 'milestone-a',
         key: 'a',
-        name: 'Phase A',
+        name: 'Milestone A',
         startOffsetDays: 0,
         durationDays: 7,
       },
@@ -118,8 +118,8 @@ beforeEach(() => {
   capturedTransaction = null
   tenants.resolveTenant.mockResolvedValue({ id: 'prjten_1' })
   projects.resolveProject.mockResolvedValue(null)
-  projects.isValidProjectKey.mockImplementation(
-    (key: string) => /^[A-Z0-9]{2,10}$/.test(key),
+  projects.isValidProjectKey.mockImplementation((key: string) =>
+    /^[A-Z0-9]{2,10}$/.test(key)
   )
   projects.deriveUniqueKey.mockResolvedValue('GENKEY')
   projects.deriveUniqueSlug.mockResolvedValue('gen-slug')
@@ -150,7 +150,7 @@ beforeEach(() => {
     error: { code: 'projects/billing-config-not-found' },
   })
   templatesRepo.retrieveTemplate.mockResolvedValue(
-    templateRowFixture(definitionFixture()),
+    templateRowFixture(definitionFixture())
   )
   templatesRepo.retrieveTemplateByKey.mockResolvedValue(null)
   templatesRepo.findInstantiation.mockResolvedValue(null)
@@ -158,31 +158,32 @@ beforeEach(() => {
     (input: InstantiateTransactionInput) => {
       capturedTransaction = input
       return Promise.resolve({ projectId: 'prj_new', replayed: false })
-    },
+    }
   )
-  templatesRepo.createTemplate.mockImplementation((params: {
-    id: string
-    tenantId: string
-    key: string
-    name: string
-    description: string | null
-    definition: unknown
-    sourceProjectId: string | null
-  }) =>
-    Promise.resolve({
-      ...templateRowFixture(params.definition),
-      id: params.id,
-      key: params.key,
-      name: params.name,
-      description: params.description,
-      sourceProjectId: params.sourceProjectId,
-    }),
+  templatesRepo.createTemplate.mockImplementation(
+    (params: {
+      id: string
+      tenantId: string
+      key: string
+      name: string
+      description: string | null
+      definition: unknown
+      sourceProjectId: string | null
+    }) =>
+      Promise.resolve({
+        ...templateRowFixture(params.definition),
+        id: params.id,
+        key: params.key,
+        name: params.name,
+        description: params.description,
+        sourceProjectId: params.sourceProjectId,
+      })
   )
   templatesRepo.updateTemplate.mockImplementation(() =>
-      Promise.resolve({
-        ...templateRowFixture(definitionFixture()),
-        currentVersion: 2,
-      }),
+    Promise.resolve({
+      ...templateRowFixture(definitionFixture()),
+      currentVersion: 2,
+    })
   )
 })
 
@@ -199,7 +200,7 @@ describe('instantiateTemplate validation', () => {
       },
     ]
     templatesRepo.retrieveTemplate.mockResolvedValue(
-      templateRowFixture(definition),
+      templateRowFixture(definition)
     )
     const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
       name: 'New',
@@ -222,7 +223,7 @@ describe('instantiateTemplate validation', () => {
       },
     ]
     templatesRepo.retrieveTemplate.mockResolvedValue(
-      templateRowFixture(definition),
+      templateRowFixture(definition)
     )
     const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
       name: 'New',
@@ -243,7 +244,7 @@ describe('instantiateTemplate validation', () => {
       { fromRef: 'b', toRef: 'a' },
     ]
     templatesRepo.retrieveTemplate.mockResolvedValue(
-      templateRowFixture(definition),
+      templateRowFixture(definition)
     )
     const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
       name: 'New',
@@ -302,19 +303,19 @@ describe('instantiateTemplate validation', () => {
     })
     expect(result.error).toBeNull()
     expect(capturedTransaction?.plan.workItems).toHaveLength(0)
-    expect(capturedTransaction?.plan.phases).toHaveLength(1)
+    expect(capturedTransaction?.plan.milestones).toHaveLength(1)
   })
 })
 
 describe('previewTemplate', () => {
-  it('returns dated phases and work items without writing', async () => {
+  it('returns dated milestones and work items without writing', async () => {
     const result = await service.previewTemplate('org_1', 'prjtpl_1', {
       startDate: START,
     })
     expect(result.error).toBeNull()
     expect(result.data?.object).toBe('projects.template-preview')
-    expect(result.data?.phases[0]).toMatchObject({
-      ref: 'phase-a',
+    expect(result.data?.milestones[0]).toMatchObject({
+      ref: 'milestone-a',
       start: START,
     })
     expect(result.data?.workItems[0]).toMatchObject({
@@ -342,7 +343,7 @@ describe('previewTemplate', () => {
       },
     ]
     templatesRepo.retrieveTemplate.mockResolvedValue(
-      templateRowFixture(definition),
+      templateRowFixture(definition)
     )
     const result = await service.previewTemplate('org_1', 'prjtpl_1', {
       startDate: START,
@@ -430,7 +431,7 @@ describe('tenant isolation', () => {
     const result = await service.retrieveTemplate('org_other', 'prjtpl_1')
     expect(templatesRepo.retrieveTemplate).toHaveBeenCalledWith(
       'prjten_other',
-      'prjtpl_1',
+      'prjtpl_1'
     )
     expect(result.error?.code).toBe('projects/template-not-found')
   })
@@ -464,7 +465,7 @@ describe('cloneProject', () => {
     id: string,
     identifier: string,
     parentIssueId: string | null,
-    typeKey = 'task',
+    typeKey = 'task'
   ) {
     return {
       id,
@@ -577,7 +578,7 @@ describe('saveAsTemplate', () => {
 
   it('rejects a taken template key without capturing', async () => {
     templatesRepo.retrieveTemplateByKey.mockResolvedValue(
-      templateRowFixture(definitionFixture()),
+      templateRowFixture(definitionFixture())
     )
     const result = await service.saveAsTemplate('org_1', 'prj_src', {
       key: 'sprint-pack',
@@ -590,7 +591,7 @@ describe('saveAsTemplate', () => {
 describe('createTemplate', () => {
   it('rejects a taken template key', async () => {
     templatesRepo.retrieveTemplateByKey.mockResolvedValue(
-      templateRowFixture(definitionFixture()),
+      templateRowFixture(definitionFixture())
     )
     const result = await service.createTemplate('org_1', {
       key: 'sprint-pack',

@@ -17,21 +17,21 @@ export async function listPlans(
   projectId: string,
   query: PlansQuery
 ) {
-  const { status, kind, phaseId, limit, starting_after } =
+  const { status, kind, milestoneId, limit, starting_after } =
     plansQuerySchema.parse(query)
   return prisma.wikiPage.findMany({
     where: {
       tenantId,
       projectId,
       deletedAt: null,
-      ...(phaseId
+      ...(milestoneId
         ? {
             associations: {
               some: {
                 tenantId,
                 projectId,
-                targetType: 'phase',
-                targetId: phaseId,
+                targetType: 'milestone',
+                targetId: milestoneId,
               },
             },
           }
@@ -53,16 +53,13 @@ export async function listPlans(
         ...(!kind || kind === 'implementation'
           ? [
               {
-                kind: 'implementation-plan',
+                kind: 'issue-plan',
                 ...(status === 'active'
                   ? {
-                      OR: [
-                        { implementationPlanStatus: 'active' },
-                        { implementationPlanStatus: null },
-                      ],
+                      OR: [{ planStatus: 'active' }, { planStatus: null }],
                     }
                   : status
-                    ? { implementationPlanStatus: status }
+                    ? { planStatus: status }
                     : {}),
               },
             ]
@@ -101,7 +98,7 @@ export async function planContext(
 ) {
   const [metadata, pinnedRuns] = await Promise.all([
     prisma.wikiPlanMetadata.findUnique({ where: { pageId } }),
-    prisma.implementationRun.findMany({
+    prisma.run.findMany({
       where: { tenantId, projectId, planPageId: pageId },
       select: { id: true, planRevisionId: true },
       take: 100,
@@ -147,16 +144,21 @@ export async function associationTitles(
     links
       .filter((link) => link.targetType === type)
       .map((link) => link.targetId)
-  const [issues, phases, runs, captures, projects] = await Promise.all([
+  const [issues, milestones, runs, captures, projects] = await Promise.all([
     prisma.issue.findMany({
       where: { tenantId, projectId, id: { in: ids('issue') }, deletedAt: null },
       select: { id: true, title: true },
     }),
     prisma.milestone.findMany({
-      where: { tenantId, projectId, id: { in: ids('phase') }, deletedAt: null },
+      where: {
+        tenantId,
+        projectId,
+        id: { in: ids('milestone') },
+        deletedAt: null,
+      },
       select: { id: true, name: true },
     }),
-    prisma.implementationRun.findMany({
+    prisma.run.findMany({
       where: { tenantId, projectId, id: { in: ids('run') } },
       select: { id: true, title: true },
     }),
@@ -175,7 +177,7 @@ export async function associationTitles(
   ])
   return new Map([
     ...issues.map((row) => [row.id, row.title] as const),
-    ...phases.map((row) => [row.id, row.name] as const),
+    ...milestones.map((row) => [row.id, row.name] as const),
     ...runs.map((row) => [row.id, row.title] as const),
     ...captures.map((row) => [row.id, row.title] as const),
     ...projects.map((row) => [row.id, row.name] as const),
@@ -276,8 +278,7 @@ export async function createPlan(
         createdAt: timestamp,
         updatedAt: timestamp,
         issueId: issueLinks.length === 1 ? issueLinks[0]!.targetId : null,
-        implementationRunId:
-          runLinks.length === 1 ? runLinks[0]!.targetId : null,
+        runId: runLinks.length === 1 ? runLinks[0]!.targetId : null,
         planMetadata: {
           create: {
             kind: input.kind,

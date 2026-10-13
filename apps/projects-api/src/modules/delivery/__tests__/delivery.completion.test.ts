@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildRunPolicySnapshot,
-  resolveCompletionBlockers,
   resolveHardCompletionBlockers,
   resolveTrackingHealth,
   resolveTrackingRequirements,
@@ -51,7 +50,6 @@ describe('tracking v2 non-blocking completion', () => {
     }
     const s = state({ policy })
     expect(resolveHardCompletionBlockers(s)).toEqual([])
-    expect(resolveCompletionBlockers(s)).toEqual([])
     const health = resolveTrackingHealth(s)
     expect(health.status).toBe('attention-required')
     expect(
@@ -462,16 +460,14 @@ describe('tracking v2 requirement evaluation', () => {
       policy,
       executions: [worker],
       run: { id: 'run', strategy: 'direct', workingBranch: 'feature/x' },
-      developmentLinks: [{ kind: 'branch', implementationRunId: 'run' }],
+      developmentLinks: [{ kind: 'branch', runId: 'run' }],
     })
     expect(kinds(linked).get('development-link')).toBe('satisfied')
     const anotherRunsBranch = state({
       policy,
       executions: [worker],
       run: { id: 'run', strategy: 'direct', workingBranch: 'feature/x' },
-      developmentLinks: [
-        { kind: 'branch', implementationRunId: 'another-run' },
-      ],
+      developmentLinks: [{ kind: 'branch', runId: 'another-run' }],
     })
     expect(kinds(anotherRunsBranch).get('development-link')).toBe('missing')
   })

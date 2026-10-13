@@ -32,8 +32,8 @@ async function resolveIssue(organizationId: string, issueRef: string) {
 async function validateAttribution(
   organizationId: string,
   issueId: string,
-  implementationRunId: string | null | undefined,
-  agentExecutionId: string | null | undefined,
+  runId: string | null | undefined,
+  executionId: string | null | undefined,
   repositoryId: string | null | undefined
 ): Promise<ProjectsError | null> {
   if (repositoryId) {
@@ -43,22 +43,19 @@ async function validateAttribution(
     )
     if (result.error !== null) return result.error
   }
-  if (implementationRunId) {
-    const result = await delivery.retrieveRun(
-      organizationId,
-      implementationRunId
-    )
+  if (runId) {
+    const result = await delivery.retrieveRun(organizationId, runId)
     if (result.error !== null) return result.error
     if (result.data.issueId !== issueId)
       return getError('projects/development-link-run-mismatch')
   }
-  if (!agentExecutionId) return null
+  if (!executionId) return null
   const execution = await delivery.retrieveExecution(
     organizationId,
-    agentExecutionId
+    executionId
   )
   if (execution.error !== null) return execution.error
-  if (implementationRunId && execution.data.runId !== implementationRunId)
+  if (runId && execution.data.runId !== runId)
     return getError('projects/development-link-execution-mismatch')
   const run = await delivery.retrieveRun(organizationId, execution.data.runId)
   if (run.error !== null) return run.error
@@ -91,8 +88,8 @@ export async function create(
   const attribution = await validateAttribution(
     organizationId,
     issue.id,
-    body.implementationRunId,
-    body.agentExecutionId,
+    body.runId,
+    body.executionId,
     body.repositoryId
   )
   if (attribution !== null) return { data: null, error: attribution }
@@ -106,8 +103,8 @@ export async function create(
     label: body.label ?? null,
     externalId: body.externalId ?? body.url,
     state: body.state ?? null,
-    implementationRunId: body.implementationRunId ?? null,
-    agentExecutionId: body.agentExecutionId ?? null,
+    runId: body.runId ?? null,
+    executionId: body.executionId ?? null,
     repositoryId: body.repositoryId ?? null,
     metadata: body.metadata ?? null,
     createdAt: now,
@@ -131,14 +128,9 @@ export async function update(
     }
   const issue = await resolveIssue(organizationId, existing.workItemId)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
-  const effectiveRunId =
-    body.implementationRunId !== undefined
-      ? body.implementationRunId
-      : existing.implementationRunId
+  const effectiveRunId = body.runId !== undefined ? body.runId : existing.runId
   const effectiveExecutionId =
-    body.agentExecutionId !== undefined
-      ? body.agentExecutionId
-      : existing.agentExecutionId
+    body.executionId !== undefined ? body.executionId : existing.executionId
   const attribution = await validateAttribution(
     organizationId,
     issue.id,
@@ -150,11 +142,9 @@ export async function update(
   const row = await repository.update(resolved.tenant.id, id, {
     ...(body.label !== undefined ? { label: body.label } : {}),
     ...(body.state !== undefined ? { state: body.state } : {}),
-    ...(body.implementationRunId !== undefined
-      ? { implementationRunId: body.implementationRunId }
-      : {}),
-    ...(body.agentExecutionId !== undefined
-      ? { agentExecutionId: body.agentExecutionId }
+    ...(body.runId !== undefined ? { runId: body.runId } : {}),
+    ...(body.executionId !== undefined
+      ? { executionId: body.executionId }
       : {}),
     ...(body.repositoryId !== undefined
       ? { repositoryId: body.repositoryId }

@@ -6,9 +6,9 @@ import * as controller from './reports.controller.js'
 export function createReportsRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
-    '/reports/ai-delivery/outcomes',
+    '/reports/ai-delivery/results',
     requireInternalKey,
-    controller.getAiOutcomes
+    controller.getAiResults
   )
 
   router.get(

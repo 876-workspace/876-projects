@@ -5,8 +5,8 @@ import {
   writeNativeTaskAttempts,
   lockMutableTaskRun,
   type AttemptWrite,
-} from './implementation-task.attempt.repository.js'
-import { taskLifecycleTimestamps } from './implementation-task.lifecycle.js'
+} from './run-task.attempt.repository.js'
+import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 
 export type TaskRow = {
   id: string
@@ -14,7 +14,7 @@ export type TaskRow = {
   projectId: string
   issueId: string
   planPageId: string | null
-  phaseKey: string | null
+  milestoneKey: string | null
   parentTaskId: string | null
   key: string | null
   title: string
@@ -58,7 +58,7 @@ export async function listByIssue(
   issueId: string,
   runId?: string
 ): Promise<TaskRow[]> {
-  const rows = await prisma.implementationTask.findMany({
+  const rows = await prisma.runTask.findMany({
     where: { tenantId, issueId },
     include: runId
       ? {
@@ -82,7 +82,7 @@ export async function retrieveTask(
   id: string,
   runId?: string
 ): Promise<TaskRow | null> {
-  const row = await prisma.implementationTask.findFirst({
+  const row = await prisma.runTask.findFirst({
     where: { tenantId, id },
     include: runId
       ? {
@@ -106,7 +106,7 @@ export async function retrieveByKey(
   issueId: string,
   key: string
 ): Promise<TaskRow | null> {
-  return prisma.implementationTask.findFirst({
+  return prisma.runTask.findFirst({
     where: { tenantId, issueId, key },
   }) as Promise<TaskRow | null>
 }
@@ -115,7 +115,7 @@ export async function retrieveBySourceRef(
   tenantId: string,
   sourceRef: string
 ): Promise<TaskRow | null> {
-  return prisma.implementationTask.findFirst({
+  return prisma.runTask.findFirst({
     where: { tenantId, sourceRef },
   }) as Promise<TaskRow | null>
 }
@@ -126,7 +126,7 @@ export async function createTask(params: {
   projectId: string
   issueId: string
   planPageId: string | null
-  phaseKey: string | null
+  milestoneKey: string | null
   parentTaskId: string | null
   key: string | null
   title: string
@@ -153,7 +153,7 @@ export async function createTask(params: {
   return prisma.$transaction(async (tx) => {
     if (runId && !(await lockMutableTaskRun(tx, params.tenantId, runId)))
       return null
-    const row = await tx.implementationTask.create({ data: task })
+    const row = await tx.runTask.create({ data: task })
     let runAttempt = null
     if (runId) {
       runAttempt = await writeTaskAttempt(tx, {
@@ -177,7 +177,7 @@ export async function updateTask(
   id: string,
   params: Partial<{
     planPageId: string | null
-    phaseKey: string | null
+    milestoneKey: string | null
     parentTaskId: string | null
     key: string | null
     title: string
@@ -200,7 +200,7 @@ export async function updateTask(
     if (attempt && !(await lockMutableTaskRun(tx, tenantId, attempt.runId)))
       return null
     if (attempt?.sourceRef) {
-      const prior = await tx.implementationTaskAttempt.findFirst({
+      const prior = await tx.runTaskAttempt.findFirst({
         where: {
           tenantId,
           taskId: id,
@@ -209,13 +209,13 @@ export async function updateTask(
         },
       })
       if (prior) {
-        const task = await tx.implementationTask.findFirst({
+        const task = await tx.runTask.findFirst({
           where: { tenantId, id },
         })
         return task ? ({ ...task, runAttempt: prior } as TaskRow) : null
       }
     }
-    const row = await tx.implementationTask.update({
+    const row = await tx.runTask.update({
       where: { tenantId, id },
       data: params,
     })
@@ -228,7 +228,7 @@ export async function listAttempts(
   tenantId: string,
   taskId: string
 ): Promise<TaskAttemptRow[]> {
-  const rows = await prisma.implementationTaskAttempt.findMany({
+  const rows = await prisma.runTaskAttempt.findMany({
     where: { tenantId, taskId },
     orderBy: [{ run: { number: 'asc' } }, { attemptNumber: 'asc' }],
   })
@@ -275,7 +275,7 @@ export async function applyNativeTaskSnapshot(params: {
   return prisma.$transaction(
     async (tx) => {
       const runRows = await tx.$queryRaw<{ status: string }[]>(Prisma.sql`
-      SELECT status FROM projects_implementation_runs
+      SELECT status FROM projects_runs
       WHERE tenant_id = ${params.tenantId} AND id = ${params.runId}
       FOR UPDATE
     `)
@@ -296,17 +296,17 @@ export async function applyNativeTaskSnapshot(params: {
           externalListId: params.listId,
         },
       }
-      const previous = await tx.implementationTaskSyncState.findUnique({
+      const previous = await tx.runTaskSyncState.findUnique({
         where: key,
       })
       if (previous) {
         await tx.$queryRaw(Prisma.sql`
-        SELECT id FROM projects_implementation_task_sync_states
+        SELECT id FROM projects_run_task_sync_states
         WHERE id = ${previous.id} FOR UPDATE
       `)
       }
       const locked = previous
-        ? await tx.implementationTaskSyncState.findUnique({ where: key })
+        ? await tx.runTaskSyncState.findUnique({ where: key })
         : null
       const identical =
         locked !== null &&
@@ -321,7 +321,7 @@ export async function applyNativeTaskSnapshot(params: {
       )
         return { stale: true as const, revision: locked.revision }
 
-      const links = await tx.implementationTaskSyncLink.findMany({
+      const links = await tx.runTaskSyncLink.findMany({
         where: {
           tenantId: params.tenantId,
           harnessSessionId: params.sessionId,
@@ -352,7 +352,7 @@ export async function applyNativeTaskSnapshot(params: {
         (row) => !byExternalId.has(row.externalTaskId)
       )
       if (newRows.length) {
-        await tx.implementationTask.createMany({
+        await tx.runTask.createMany({
           data: newRows.map((row) => ({
             id: row.id,
             tenantId: params.tenantId,
@@ -371,7 +371,7 @@ export async function applyNativeTaskSnapshot(params: {
             updatedAt: params.timestamp,
           })),
         })
-        await tx.implementationTaskSyncLink.createMany({
+        await tx.runTaskSyncLink.createMany({
           data: newRows.map((row) => ({
             id: `${row.id}_sync`,
             tenantId: params.tenantId,
@@ -391,7 +391,7 @@ export async function applyNativeTaskSnapshot(params: {
       }
       const newTasks = new Map(
         (newRows.length
-          ? await tx.implementationTask.findMany({
+          ? await tx.runTask.findMany({
               where: {
                 tenantId: params.tenantId,
                 id: { in: newRows.map((row) => row.id) },
@@ -422,7 +422,7 @@ export async function applyNativeTaskSnapshot(params: {
               task,
               params.timestamp
             )
-            await tx.implementationTask.update({
+            await tx.runTask.update({
               where: { id: task.id },
               data: {
                 title: row.title,
@@ -435,7 +435,7 @@ export async function applyNativeTaskSnapshot(params: {
             })
             updated.push(task.id)
           } else unchanged.push(task.id)
-          await tx.implementationTaskSyncLink.update({
+          await tx.runTaskSyncLink.update({
             where: { id: link.id },
             data: {
               lastExternalRevision: params.revision,
@@ -466,7 +466,7 @@ export async function applyNativeTaskSnapshot(params: {
           continue
         const alreadyChanged =
           created.includes(taskId) || updated.includes(taskId)
-        await tx.implementationTask.update({
+        await tx.runTask.update({
           where: { id: taskId },
           data: {
             parentTaskId,
@@ -500,7 +500,7 @@ export async function applyNativeTaskSnapshot(params: {
         },
         data: { lastSeenAt: params.timestamp, updatedAt: params.timestamp },
       })
-      await tx.agentExecution.updateMany({
+      await tx.execution.updateMany({
         where: {
           tenantId: params.tenantId,
           harnessSessionId: params.sessionId,
@@ -511,7 +511,7 @@ export async function applyNativeTaskSnapshot(params: {
       if (params.authoritative) {
         for (const link of links) {
           if (seen.has(link.externalTaskId)) continue
-          const otherLinks = await tx.implementationTaskSyncLink.findMany({
+          const otherLinks = await tx.runTaskSyncLink.findMany({
             where: {
               tenantId: params.tenantId,
               taskId: link.task.id,
@@ -528,7 +528,7 @@ export async function applyNativeTaskSnapshot(params: {
                 other.metadata.stale === true
               )
           )
-          const otherAttempts = await tx.implementationTaskAttempt.count({
+          const otherAttempts = await tx.runTaskAttempt.count({
             where: {
               tenantId: params.tenantId,
               taskId: link.task.id,
@@ -554,7 +554,7 @@ export async function applyNativeTaskSnapshot(params: {
             otherAttempts === 0 &&
             link.task.status !== 'canceled'
           ) {
-            await tx.implementationTask.update({
+            await tx.runTask.update({
               where: { id: link.task.id },
               data: {
                 status: 'canceled',
@@ -568,7 +568,7 @@ export async function applyNativeTaskSnapshot(params: {
             link.metadata && typeof link.metadata === 'object'
               ? (link.metadata as Record<string, unknown>)
               : {}
-          await tx.implementationTaskSyncLink.update({
+          await tx.runTaskSyncLink.update({
             where: { id: link.id },
             data: {
               lastExternalRevision: params.revision,
@@ -583,7 +583,7 @@ export async function applyNativeTaskSnapshot(params: {
       const nextRevision = identical
         ? locked.revision
         : (params.revision ?? (locked?.revision ?? 0) + 1)
-      await tx.implementationTaskSyncState.upsert({
+      await tx.runTaskSyncState.upsert({
         where: key,
         create: {
           id: params.stateId,

@@ -175,7 +175,7 @@ export type SerializedDueReminder = SerializedReminder & {
 }
 
 export type CalendarEntryKind =
-  'project' | 'phase' | 'work-item' | 'event' | 'meeting'
+  'project' | 'milestone' | 'work-item' | 'event' | 'meeting'
 
 export type SerializedCalendarEntry = {
   object: 'calendar-entry'

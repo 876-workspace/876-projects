@@ -180,12 +180,12 @@ export async function subjectBelongsToProject(
       )
     case 'run':
       return Boolean(
-        await prisma.implementationRun.findFirst({
+        await prisma.run.findFirst({
           where,
           select: { id: true },
         })
       )
-    case 'phase':
+    case 'milestone':
       return Boolean(
         await prisma.milestone.findFirst({
           where: { ...where, deletedAt: null },
@@ -201,14 +201,14 @@ export async function subjectBelongsToProject(
       )
     case 'decision':
       return Boolean(
-        await prisma.implementationDecision.findFirst({
+        await prisma.decision.findFirst({
           where: { id: subjectId, tenantId, run: { projectId } },
           select: { id: true },
         })
       )
     case 'report':
       return Boolean(
-        await prisma.agentExecutionReport.findFirst({
+        await prisma.executionReport.findFirst({
           where: { id: subjectId, tenantId, execution: { run: { projectId } } },
           select: { id: true },
         })
@@ -321,7 +321,7 @@ export function listTourRuns(
   projectId: string,
   issueId: string
 ) {
-  return prisma.implementationRun.findMany({
+  return prisma.run.findMany({
     where: { tenantId, projectId, issueId },
     orderBy: [{ number: 'desc' }],
     select: {
@@ -352,7 +352,7 @@ export function findTourPlanRevision(
 }
 
 export function listTourFinalReports(tenantId: string, runId: string) {
-  return prisma.agentExecutionReport.findMany({
+  return prisma.executionReport.findMany({
     where: {
       tenantId,
       execution: { runId },
@@ -365,7 +365,7 @@ export function listTourFinalReports(tenantId: string, runId: string) {
 }
 
 export function listTourDecisions(tenantId: string, runId: string) {
-  return prisma.implementationDecision.findMany({
+  return prisma.decision.findMany({
     where: { tenantId, runId, status: 'accepted' },
     orderBy: { createdAt: 'asc' },
     take: 16,
@@ -373,7 +373,7 @@ export function listTourDecisions(tenantId: string, runId: string) {
 }
 
 export function listTourChecks(tenantId: string, runId: string) {
-  return prisma.verificationCheck.findMany({
+  return prisma.verification.findMany({
     where: { tenantId, runId },
     orderBy: { createdAt: 'asc' },
     take: 10,
@@ -416,7 +416,7 @@ export function listTourDevelopmentLinks(
     where: {
       tenantId,
       workItemId: issueId,
-      OR: [{ implementationRunId: runId }, { implementationRunId: null }],
+      OR: [{ runId: runId }, { runId: null }],
     },
     select: { kind: true, url: true, label: true },
     take: 20,
@@ -473,7 +473,7 @@ export function countProposedEntities(tenantId: string, projectId: string) {
 }
 
 export function countPendingDocRuns(tenantId: string, projectId: string) {
-  return prisma.implementationRun.count({
+  return prisma.run.count({
     where: { tenantId, projectId, docsStatus: 'pending' },
   })
 }
@@ -483,7 +483,7 @@ export function findReconcileRun(
   projectId: string,
   runId: string
 ) {
-  return prisma.implementationRun.findFirst({
+  return prisma.run.findFirst({
     where: { id: runId, tenantId, projectId },
   })
 }
@@ -494,10 +494,10 @@ export async function lockReconcileRun(
   runId: string
 ) {
   await tx.$queryRaw(Prisma.sql`
-    SELECT id FROM projects_implementation_runs
+    SELECT id FROM projects_runs
     WHERE tenant_id = ${tenantId} AND id = ${runId} FOR UPDATE
   `)
-  return tx.implementationRun.findFirst({ where: { tenantId, id: runId } })
+  return tx.run.findFirst({ where: { tenantId, id: runId } })
 }
 
 export function findReconcileExecution(
@@ -505,7 +505,7 @@ export function findReconcileExecution(
   runId: string,
   executionId: string
 ) {
-  return prisma.agentExecution.findFirst({
+  return prisma.execution.findFirst({
     where: { id: executionId, tenantId, runId },
     select: { id: true },
   })
@@ -763,7 +763,7 @@ export function updateRunDocs(
     updatedAt: bigint
   }
 ) {
-  return tx.implementationRun.update({
+  return tx.run.update({
     where: { id: runId },
     data: {
       docsStatus: input.docsStatus,

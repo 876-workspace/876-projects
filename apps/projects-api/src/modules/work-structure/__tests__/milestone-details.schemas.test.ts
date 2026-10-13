@@ -8,8 +8,8 @@ import {
   updateMilestoneWithActorBodySchema,
 } from '../milestone-details.schemas.js'
 
-describe('Phase detail schemas', () => {
-  it('accepts Phase create metadata with an opaque owner and server actor', () => {
+describe('Milestone detail schemas', () => {
+  it('accepts Milestone create metadata with an opaque owner and server actor', () => {
     expect(
       createMilestoneWithActorBodySchema.parse({
         projectId: 'prj_1',
@@ -25,14 +25,14 @@ describe('Phase detail schemas', () => {
     })
   })
 
-  it('does not treat actor identity alone as a Phase update', () => {
+  it('does not treat actor identity alone as a Milestone update', () => {
     expect(
       updateMilestoneWithActorBodySchema.safeParse({ actorUserId: 'usr_actor' })
         .success
     ).toBe(false)
   })
 
-  it('accepts a real Phase update alongside actor identity', () => {
+  it('accepts a real Milestone update alongside actor identity', () => {
     expect(
       updateMilestoneWithActorBodySchema.safeParse({
         status: 'completed',
@@ -41,7 +41,7 @@ describe('Phase detail schemas', () => {
     ).toBe(true)
   })
 
-  it('requires valid options for select Phase fields', () => {
+  it('requires valid options for select Milestone fields', () => {
     expect(
       createMilestoneCustomFieldBodySchema.safeParse({
         key: 'risk',
@@ -77,7 +77,7 @@ describe('Phase detail schemas', () => {
     ).toBe(false)
   })
 
-  it('keeps Phase comments bounded and clone keys normalized', () => {
+  it('keeps Milestone comments bounded and clone keys normalized', () => {
     expect(
       milestoneCommentBodySchema.safeParse({
         body: 'Ready to ship',

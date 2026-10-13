@@ -54,11 +54,11 @@ function createWikiPage(overrides: Record<string, unknown> = {}) {
     currentRevisionId: 'wrv_1',
     parentPageId: null,
     issueId: null,
-    implementationRunId: null,
+    runId: null,
     kind: 'plan',
-    implementationPlanStatus: null,
-    implementationPlanSourceRef: null,
-    implementationPlanSummary: null,
+    planStatus: null,
+    planSourceRef: null,
+    planSummary: null,
     revisionCount: 2,
     authorUserId: 'usr_1',
     authorExecutionId: null,
@@ -68,16 +68,16 @@ function createWikiPage(overrides: Record<string, unknown> = {}) {
   }
 }
 
-function setupPlanRetrieve(kind: 'plan' | 'implementation-plan' = 'plan') {
+function setupPlanRetrieve(kind: 'plan' | 'issue-plan' = 'plan') {
   const page =
     kind === 'plan'
       ? createWikiPage()
       : createWikiPage({
-          kind: 'implementation-plan',
+          kind: 'issue-plan',
           title: 'Canonical plan',
           issueId: 'iss_1',
-          implementationPlanStatus: 'active',
-          implementationPlanSummary: 'Canonical summary',
+          planStatus: 'active',
+          planSummary: 'Canonical summary',
         })
   mocks.wiki.retrievePage.mockResolvedValue({ data: page, error: null })
   mocks.repository.planContext.mockResolvedValue({
@@ -117,8 +117,8 @@ describe('Wiki Plans service validation', () => {
         projectId: PROJECT.id,
         title: 'Launch intent',
         kind: 'plan',
-        implementationPlanStatus: null,
-        implementationPlanSummary: null,
+        planStatus: null,
+        planSummary: null,
         updatedAt: CREATED_AT,
         currentRevisionId: 'wrv_3',
         planMetadata: {
@@ -165,14 +165,14 @@ describe('Wiki Plans service validation', () => {
     expect(item).not.toHaveProperty('associations')
   })
 
-  it('rejects canonical implementation plan updates without touching persistence', async () => {
-    setupPlanRetrieve('implementation-plan')
+  it('rejects canonical Plan updates without touching persistence', async () => {
+    setupPlanRetrieve('issue-plan')
     const result = await service.update('org_1', 'prj_1', 'wpg_1', {
       title: 'Try to edit canonical',
     })
     expect(result.data).toBeNull()
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
-    expect(result.error?.description).toContain('implementation_plan_upsert')
+    expect(result.error?.description).toContain('issue_plan_upsert')
     expect(mocks.repository.updatePlan).not.toHaveBeenCalled()
     const retrieved = await service.retrieve('org_1', 'prj_1', 'wpg_1')
     expect(retrieved.data?.pinnedRuns).toEqual([
@@ -212,7 +212,7 @@ describe('Wiki Plans service validation', () => {
   it('validates revision author execution before writing', async () => {
     setupPlanRetrieve('plan')
     mocks.authorship.validateExecutionAuthor.mockResolvedValue({
-      code: 'projects/agent-execution-not-found',
+      code: 'projects/execution-not-found',
       message: 'The agent execution could not be found.',
       httpStatus: 404,
     })
@@ -222,19 +222,19 @@ describe('Wiki Plans service validation', () => {
     })
     expect(updated.data).toBeNull()
     expect(updated.error).toMatchObject({
-      code: 'projects/agent-execution-not-found',
+      code: 'projects/execution-not-found',
     })
     expect(mocks.repository.updatePlan).not.toHaveBeenCalled()
     const linked = await service.linksUpdate(
       'org_1',
       'prj_1',
       'wpg_1',
-      [{ targetType: 'phase', targetId: 'ms_1', relation: 'plans' }],
+      [{ targetType: 'milestone', targetId: 'ms_1', relation: 'plans' }],
       undefined,
       'agex_missing'
     )
     expect(linked.error).toMatchObject({
-      code: 'projects/agent-execution-not-found',
+      code: 'projects/execution-not-found',
     })
     expect(mocks.associations.replaceAssociations).not.toHaveBeenCalled()
   })
@@ -346,10 +346,10 @@ describe('Wiki Plans service validation', () => {
     expect(result.error?.description?.toLowerCase()).toContain('duplication')
   })
 
-  it('inherits one linked Phase and carries the selected type and priority to created work', async () => {
+  it('inherits one linked Milestone and carries the selected type and priority to created work', async () => {
     setupPlanRetrieve('plan')
     mocks.associations.readAssociations.mockResolvedValue([
-      { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
+      { targetType: 'milestone', targetId: 'ms_1', relation: 'plans' },
     ])
     mocks.repository.associationTitles.mockResolvedValue(new Map())
     mocks.workStructure.listMilestones.mockResolvedValue({
@@ -385,11 +385,11 @@ describe('Wiki Plans service validation', () => {
     )
   })
 
-  it('requires an explicit choice when a Plan links multiple Phases', async () => {
+  it('requires an explicit choice when a Plan links multiple Milestones', async () => {
     setupPlanRetrieve('plan')
     mocks.associations.readAssociations.mockResolvedValue([
-      { targetType: 'phase', targetId: 'ms_1', relation: 'plans' },
-      { targetType: 'phase', targetId: 'ms_2', relation: 'plans' },
+      { targetType: 'milestone', targetId: 'ms_1', relation: 'plans' },
+      { targetType: 'milestone', targetId: 'ms_2', relation: 'plans' },
     ])
     mocks.repository.associationTitles.mockResolvedValue(new Map())
 
@@ -401,13 +401,11 @@ describe('Wiki Plans service validation', () => {
       'usr_1'
     )
 
-    expect(result.error?.description).toContain(
-      'Choose one linked Project Phase'
-    )
+    expect(result.error?.description).toContain('Choose one linked Milestone')
     expect(mocks.issues.create).not.toHaveBeenCalled()
   })
 
-  it('allows intentional No Phase and applies the selected parent Issue', async () => {
+  it('allows intentional No Milestone and applies the selected parent Issue', async () => {
     setupPlanRetrieve('plan')
     mocks.issues.retrieve.mockResolvedValue({
       data: { id: 'iss_parent', projectId: PROJECT.id },
@@ -424,7 +422,7 @@ describe('Wiki Plans service validation', () => {
       'wpg_1',
       {
         action: 'create-issues',
-        phaseId: null,
+        milestoneId: null,
         parentIssueId: 'iss_parent',
         items: [{ title: 'Child' }],
       },
@@ -463,7 +461,7 @@ describe('Wiki Plans service validation', () => {
     expect(mocks.issues.create).not.toHaveBeenCalled()
   })
 
-  it('preserves supplied Phase outcome fields when creating a Phase from a Plan', async () => {
+  it('preserves supplied Milestone fields when creating a Milestone from a Plan', async () => {
     setupPlanRetrieve('plan')
     mocks.workStructure.milestoneDetails.createMilestone.mockResolvedValue({
       data: { id: 'ms_new' },
@@ -475,10 +473,10 @@ describe('Wiki Plans service validation', () => {
       'prj_1',
       'wpg_1',
       {
-        action: 'create-phase',
+        action: 'create-milestone',
         key: 'planning-v2',
         name: 'Planning V2',
-        description: 'Deliver the next planning outcome.',
+        description: 'Deliver the next planning milestone.',
         startDate: 1788000000,
         targetDate: 1789000000,
         ownerUserId: 'usr_owner',
@@ -491,7 +489,7 @@ describe('Wiki Plans service validation', () => {
     ).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
-        description: 'Deliver the next planning outcome.',
+        description: 'Deliver the next planning milestone.',
         startDate: 1788000000,
         targetDate: 1789000000,
         ownerUserId: 'usr_owner',

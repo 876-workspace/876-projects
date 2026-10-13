@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
-import * as service from './implementation-task.service.js'
+import * as service from './run-task.service.js'
 import {
   createTaskBodySchema,
   issueTasksParamsSchema,
@@ -9,7 +9,7 @@ import {
   syncTasksBodySchema,
   taskParamsSchema,
   updateTaskBodySchema,
-} from './implementation-task.schemas.js'
+} from './run-task.schemas.js'
 
 export async function listTasks(req: Request, res: Response) {
   const params = runTasksParamsSchema.parse(req.params)

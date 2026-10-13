@@ -91,18 +91,16 @@ async function resolveCaptureContext(
         )
       : null
   if (input.executionId && !execution)
-    return { data: null, error: getError('projects/agent-execution-not-found') }
+    return { data: null, error: getError('projects/execution-not-found') }
 
   const runId =
     input.runId ??
     (input.scope === 'session' ? null : (execution?.runId ?? null))
-  const run = runId
-    ? await repository.findRun(tenant.data.id, runId)
-    : null
+  const run = runId ? await repository.findRun(tenant.data.id, runId) : null
   if (runId && !run)
     return {
       data: null,
-      error: getError('projects/implementation-run-not-found'),
+      error: getError('projects/run-not-found'),
     }
 
   if (
@@ -315,9 +313,7 @@ export async function initializeCapture(
         : (context.data.execution?.runId ?? null)),
     executionId:
       input.executionId ??
-      (input.scope === 'session'
-        ? null
-        : (context.data.execution?.id ?? null)),
+      (input.scope === 'session' ? null : (context.data.execution?.id ?? null)),
   }
 
   const mode = policyMode(input, context.data.policy)
@@ -806,7 +802,7 @@ export async function listRunTranscripts(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return failure(tenant.error)
   const run = await repository.findRun(tenant.data.id, runId)
-  if (!run) return failure(getError('projects/implementation-run-not-found'))
+  if (!run) return failure(getError('projects/run-not-found'))
   const rows = await repository.listTranscriptsForRun(
     tenant.data.id,
     runId,
@@ -855,7 +851,7 @@ export async function listRunTraces(organizationId: string, runId: string) {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return failure(tenant.error)
   const run = await repository.findRun(tenant.data.id, runId)
-  if (!run) return failure(getError('projects/implementation-run-not-found'))
+  if (!run) return failure(getError('projects/run-not-found'))
   const rows = await repository.listTracesForRun(tenant.data.id, runId, 100)
   return {
     data: rows.map((row) =>

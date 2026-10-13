@@ -4,27 +4,44 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
-const { repository, projects, issues, workStructure, time, webhooks, exportsService } =
-  vi.hoisted(() => ({
-    repository: { retrieveClient: vi.fn(), markClientUsed: vi.fn() },
-    projects: { list: vi.fn(), create: vi.fn(), retrieve: vi.fn(), update: vi.fn() },
-    issues: { list: vi.fn(), create: vi.fn(), retrieve: vi.fn(), update: vi.fn() },
-    workStructure: {
-      listMilestones: vi.fn(),
-      createMilestone: vi.fn(),
-      retrieveMilestone: vi.fn(),
-      updateMilestone: vi.fn(),
-    },
-    time: { listTimeEntries: vi.fn(), createTimeEntry: vi.fn() },
-    webhooks: {
-      listEndpoints: vi.fn(),
-      createEndpoint: vi.fn(),
-      retrieveEndpoint: vi.fn(),
-      updateEndpoint: vi.fn(),
-      removeEndpoint: vi.fn(),
-    },
-    exportsService: { buildWorkItemsCsv: vi.fn(), buildTimeEntriesCsv: vi.fn() },
-  }))
+const {
+  repository,
+  projects,
+  issues,
+  workStructure,
+  time,
+  webhooks,
+  exportsService,
+} = vi.hoisted(() => ({
+  repository: { retrieveClient: vi.fn(), markClientUsed: vi.fn() },
+  projects: {
+    list: vi.fn(),
+    create: vi.fn(),
+    retrieve: vi.fn(),
+    update: vi.fn(),
+  },
+  issues: {
+    list: vi.fn(),
+    create: vi.fn(),
+    retrieve: vi.fn(),
+    update: vi.fn(),
+  },
+  workStructure: {
+    listMilestones: vi.fn(),
+    createMilestone: vi.fn(),
+    retrieveMilestone: vi.fn(),
+    updateMilestone: vi.fn(),
+  },
+  time: { listTimeEntries: vi.fn(), createTimeEntry: vi.fn() },
+  webhooks: {
+    listEndpoints: vi.fn(),
+    createEndpoint: vi.fn(),
+    retrieveEndpoint: vi.fn(),
+    updateEndpoint: vi.fn(),
+    removeEndpoint: vi.fn(),
+  },
+  exportsService: { buildWorkItemsCsv: vi.fn(), buildTimeEntriesCsv: vi.fn() },
+}))
 
 vi.mock('../integration.repository.js', () => repository)
 vi.mock('../../projects/index.js', () => projects)
@@ -65,7 +82,9 @@ async function requestJson(
   body?: unknown,
   clientOverrides = {}
 ) {
-  repository.retrieveClient.mockResolvedValue(clientRow(scopes, clientOverrides))
+  repository.retrieveClient.mockResolvedValue(
+    clientRow(scopes, clientOverrides)
+  )
   const app = express()
   app.use(express.json())
   app.use('/v1/integration', createIntegrationRouter())
@@ -107,9 +126,9 @@ describe('integration routes', () => {
       'projects:read',
     ])
     expect(response.status).toBe(200)
-    expect(
-      (response.body as { data: { openapi: string } }).data.openapi
-    ).toBe('3.1.0')
+    expect((response.body as { data: { openapi: string } }).data.openapi).toBe(
+      '3.1.0'
+    )
   })
 
   it('lists projects with projects:read', async () => {
@@ -157,7 +176,10 @@ describe('integration routes', () => {
   })
 
   it('retrieves and updates work items under projects scope', async () => {
-    issues.retrieve.mockResolvedValueOnce({ data: { id: 'iss_1' }, error: null })
+    issues.retrieve.mockResolvedValueOnce({
+      data: { id: 'iss_1' },
+      error: null,
+    })
     const retrieved = await requestJson(
       'GET',
       '/v1/integration/work-items/iss_1',
@@ -174,8 +196,8 @@ describe('integration routes', () => {
     expect(updated.status).toBe(200)
   })
 
-  it('requires a project for phase listing', async () => {
-    const response = await requestJson('GET', '/v1/integration/phases', [
+  it('requires a project for milestone listing', async () => {
+    const response = await requestJson('GET', '/v1/integration/milestones', [
       'projects:read',
     ])
     expect(response.status).toBe(400)

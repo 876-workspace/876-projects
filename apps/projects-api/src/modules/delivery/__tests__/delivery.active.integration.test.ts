@@ -85,7 +85,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     }
     async function run(issueId: string, status = 'implementing', number = 1) {
-      return prisma.implementationRun.create({
+      return prisma.run.create({
         data: {
           id: `active_run_${issueId}_${number}`,
           tenantId,
@@ -107,7 +107,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       status = 'running',
       role = 'implementer'
     ) {
-      return prisma.agentExecution.create({
+      return prisma.execution.create({
         data: {
           id,
           tenantId,
@@ -141,7 +141,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           },
         },
       })
-      await prisma.agentExecution.update({
+      await prisma.execution.update({
         where: { id: executionId },
         data: { harnessSessionId: session.id, updatedAt: current },
       })
@@ -149,7 +149,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('counts only the highest numbered attempt for the selected run', async () => {
       const owner = await issue()
       const currentRun = await run(owner.id)
-      await prisma.implementationTask.createMany({
+      await prisma.runTask.createMany({
         data: [
           {
             id: 'active_attempt_task',
@@ -173,7 +173,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           },
         ],
       })
-      await prisma.implementationTaskAttempt.createMany({
+      await prisma.runTaskAttempt.createMany({
         data: [
           {
             id: 'z_attempt_first',
@@ -231,7 +231,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const current = BigInt(Math.floor(Date.now() / 1000))
       await execution(liveRun.id, 'active_fresh_running')
       await renewLease('active_fresh_running')
-      await prisma.agentExecution.update({
+      await prisma.execution.update({
         where: { id: 'active_fresh_running' },
         data: { updatedAt: current },
       })
@@ -242,14 +242,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ])
       expect(result.data?.items[0]?.presence).toMatchObject({ state: 'live' })
     })
-    it('returns bounded Phase and Cycle context and nulls for unassigned Issues', async () => {
+    it('returns bounded Milestone and Cycle context and nulls for unassigned Issues', async () => {
       await prisma.milestone.create({
         data: {
-          id: 'active_phase',
+          id: 'active_milestone',
           tenantId,
           projectId,
-          key: 'phase-workspace',
-          name: 'Phase Workspace',
+          key: 'milestone-workspace',
+          name: 'Milestone Workspace',
           status: 'active',
           createdAt: stamp,
           updatedAt: stamp,
@@ -269,7 +269,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
       const assigned = await issue(false, {
-        milestoneId: 'active_phase',
+        milestoneId: 'active_milestone',
         cycleId: 'active_cycle',
       })
       const assignedRun = await run(assigned.id)
@@ -281,10 +281,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         expect.arrayContaining([
           expect.objectContaining({
             issue: expect.objectContaining({ id: assigned.id }),
-            phase: {
-              id: 'active_phase',
-              key: 'phase-workspace',
-              name: 'Phase Workspace',
+            milestone: {
+              id: 'active_milestone',
+              key: 'milestone-workspace',
+              name: 'Milestone Workspace',
               status: 'active',
             },
             cycle: {
@@ -297,7 +297,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           }),
           expect.objectContaining({
             issue: expect.objectContaining({ id: unassigned.id }),
-            phase: null,
+            milestone: null,
             cycle: null,
           }),
         ])
@@ -307,7 +307,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBeDefined()
       expect(
         (
-          await listActiveWork(org, { milestoneId: 'active_phase' })
+          await listActiveWork(org, { milestoneId: 'active_milestone' })
         ).data?.items.map((item) => item.issue.id)
       ).toEqual([assigned.id])
       expect(
@@ -316,10 +316,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         ).data?.items.map((item) => item.issue.id)
       ).toEqual([assigned.id])
     })
-    it('keeps an active Phase stable between consecutive Issue Runs', async () => {
+    it('keeps an active Milestone stable between consecutive Issue Runs', async () => {
       await prisma.milestone.create({
         data: {
-          id: 'active_continuity_phase',
+          id: 'active_continuity_milestone',
           tenantId,
           projectId,
           key: 'continuity',
@@ -330,10 +330,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
       const completedIssue = await issue(false, {
-        milestoneId: 'active_continuity_phase',
+        milestoneId: 'active_continuity_milestone',
       })
       const nextIssue = await issue(false, {
-        milestoneId: 'active_continuity_phase',
+        milestoneId: 'active_continuity_milestone',
       })
       await prisma.issue.update({
         where: { id: completedIssue.id },
@@ -346,7 +346,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const betweenRuns = await listActiveDeliveryScopes(org)
       expect(betweenRuns.data?.items).toMatchObject([
         {
-          scope: { kind: 'phase', id: 'active_continuity_phase' },
+          scope: { kind: 'milestone', id: 'active_continuity_milestone' },
           deliveryState: 'waiting',
           presence: { liveAgentCount: 0, liveRunCount: 0 },
           progress: { issueTotal: 2, issueCompleted: 1, percent: 50 },
@@ -358,13 +358,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       const nextRun = await run(nextIssue.id)
       const now = BigInt(Math.floor(Date.now() / 1000))
-      await prisma.implementationRun.update({
+      await prisma.run.update({
         where: { id: nextRun.id },
         data: { updatedAt: now },
       })
       const worker = await execution(nextRun.id, 'active_continuity_worker')
       await renewLease(worker.id)
-      await prisma.agentExecution.update({
+      await prisma.execution.update({
         where: { id: worker.id },
         data: { updatedAt: now },
       })
@@ -372,7 +372,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const resumed = await listActiveDeliveryScopes(org)
       expect(resumed.data?.items).toMatchObject([
         {
-          scope: { kind: 'phase', id: 'active_continuity_phase' },
+          scope: { kind: 'milestone', id: 'active_continuity_milestone' },
           deliveryState: 'active',
           presence: { state: 'live', liveAgentCount: 1, liveRunCount: 1 },
           currentWork: [{ issue: { id: nextIssue.id } }],
@@ -389,7 +389,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         'orchestrator'
       )
       await execution(attempt.id, 'active_worker')
-      await prisma.agentExecution.update({
+      await prisma.execution.update({
         where: { id: 'active_worker' },
         data: {
           modelProviderKey: 'openai',
@@ -399,7 +399,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           rawReasoningEffort: 'low',
         },
       })
-      await prisma.implementationStep.create({
+      await prisma.runStep.create({
         data: {
           id: 'active_step',
           tenantId,
@@ -411,7 +411,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         },
       })
-      await prisma.agentExecutionReport.create({
+      await prisma.executionReport.create({
         data: {
           id: 'active_report',
           tenantId,
@@ -481,7 +481,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const attempt = await run((await issue()).id, 'proposed')
       const worker = await execution(attempt.id)
       expect((await listActiveWork(org, {})).data?.items).toHaveLength(1)
-      await prisma.agentExecution.update({
+      await prisma.execution.update({
         where: { id: worker.id },
         data: { status: 'completed' },
       })
@@ -568,7 +568,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         updatedAt: stamp,
       }))
       await prisma.issue.createMany({ data: rows })
-      await prisma.implementationRun.createMany({
+      await prisma.run.createMany({
         data: rows.map((row) => ({
           id: `active_perf_run_${row.number}`,
           tenantId,
@@ -629,7 +629,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         expect(result.error).toBeNull()
         expect(result.data?.items).toHaveLength(1)
         expect(result.data?.items[0].lifecycle?.state).toBe('live')
-        expect(Buffer.byteLength(JSON.stringify(result.data))).toBeLessThanOrEqual(40 * 1024)
+        expect(
+          Buffer.byteLength(JSON.stringify(result.data))
+        ).toBeLessThanOrEqual(40 * 1024)
         durations.push(performance.now() - start)
       }
       const p95 = durations.sort((a, b) => a - b)[9]
@@ -653,20 +655,38 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       ])
     })
-    it.each([1, 2])('groups a Phase with %s Issues at the smallest meaningful scope', async (count) => {
-      const current = BigInt(Math.floor(Date.now() / 1000))
-      await prisma.milestone.create({ data: { id: 'grouped_phase', tenantId, projectId, key: 'grouped', name: 'Grouped delivery', status: 'active', createdAt: current, updatedAt: current } })
-      for (let index = 0; index < count; index++) {
-        const owner = await issue(false, { milestoneId: 'grouped_phase' })
-        const attempt = await run(owner.id)
-        await prisma.implementationRun.update({ where: { id: attempt.id }, data: { updatedAt: current } })
+    it.each([1, 2])(
+      'groups a Milestone with %s Issues at the smallest meaningful scope',
+      async (count) => {
+        const current = BigInt(Math.floor(Date.now() / 1000))
+        await prisma.milestone.create({
+          data: {
+            id: 'grouped_milestone',
+            tenantId,
+            projectId,
+            key: 'grouped',
+            name: 'Grouped delivery',
+            status: 'active',
+            createdAt: current,
+            updatedAt: current,
+          },
+        })
+        for (let index = 0; index < count; index++) {
+          const owner = await issue(false, { milestoneId: 'grouped_milestone' })
+          const attempt = await run(owner.id)
+          await prisma.run.update({
+            where: { id: attempt.id },
+            data: { updatedAt: current },
+          })
+        }
+        const scopes = (await listActiveDeliveryScopes(org)).data!.items
+        expect(scopes).toHaveLength(1)
+        expect(scopes[0].scope.kind).toBe(count === 1 ? 'issue' : 'milestone')
+        expect(scopes[0].currentWork).toHaveLength(count)
+        if (count === 1)
+          expect(scopes[0].milestoneBreadcrumb?.title).toBe('Grouped delivery')
       }
-      const scopes = (await listActiveDeliveryScopes(org)).data!.items
-      expect(scopes).toHaveLength(1)
-      expect(scopes[0].scope.kind).toBe(count === 1 ? 'issue' : 'phase')
-      expect(scopes[0].currentWork).toHaveLength(count)
-      if (count === 1) expect(scopes[0].phaseBreadcrumb?.title).toBe('Grouped delivery')
-    })
+    )
     it('surfaces recent development links without an execution only in attention', async () => {
       const owner = await issue()
       const current = BigInt(Math.floor(Date.now() / 1000))
@@ -698,14 +718,14 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('retains a recently completed Run only during completion grace', async () => {
       const current = BigInt(Math.floor(Date.now() / 1000))
       const attempt = await run((await issue()).id, 'completed')
-      await prisma.implementationRun.update({
+      await prisma.run.update({
         where: { id: attempt.id },
         data: { completedAt: current, updatedAt: current },
       })
       expect((await listActiveDeliveryScopes(org)).data?.items).toMatchObject([
         { lifecycle: { state: 'completed-recently' } },
       ])
-      await prisma.implementationRun.update({
+      await prisma.run.update({
         where: { id: attempt.id },
         data: { completedAt: current - 601n, updatedAt: current - 601n },
       })
@@ -714,7 +734,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('keeps a bounded declared wait visible without manufacturing a live worker', async () => {
       const current = BigInt(Math.floor(Date.now() / 1000))
       const attempt = await run((await issue()).id)
-      await prisma.implementationRun.update({
+      await prisma.run.update({
         where: { id: attempt.id },
         data: {
           waitReason: 'Waiting on CI',

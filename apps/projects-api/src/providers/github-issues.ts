@@ -10,7 +10,7 @@ import type {
 export class GitHubProviderError extends Error {
   constructor(
     readonly code: ProjectsErrorCode,
-    readonly outcomeUnknown = false
+    readonly resultUnknown = false
   ) {
     super(code)
   }

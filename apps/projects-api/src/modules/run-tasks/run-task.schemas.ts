@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import {
   taskStatusSchema,
-  implementationTaskAttemptSchema,
+  runTaskAttemptSchema,
   executionMetadataSchema,
 } from '@876/projects/contracts'
 
@@ -43,7 +43,7 @@ export const createTaskBodySchema = z.strictObject({
   title: z.string().trim().min(1).max(300),
   description: z.string().max(10000).optional(),
   planPageId: z.string().trim().min(1).max(200).nullable().optional(),
-  phaseKey: taskKeySchema.nullable().optional(),
+  milestoneKey: taskKeySchema.nullable().optional(),
   parentTaskId: z.string().trim().min(1).max(200).nullable().optional(),
   status: taskStatusSchema.optional(),
   position: z.number().int().min(0).optional(),
@@ -58,12 +58,12 @@ export const createTaskBodySchema = z.strictObject({
 export const updateTaskBodySchema = z
   .strictObject({
     retry: z.boolean().optional(),
-    attemptStatus: implementationTaskAttemptSchema.shape.status.optional(),
+    attemptStatus: runTaskAttemptSchema.shape.status.optional(),
     attemptSourceRef: z.string().trim().min(1).max(300).nullable().optional(),
     title: z.string().trim().min(1).max(300).optional(),
     description: z.string().max(10000).optional(),
     planPageId: z.string().trim().min(1).max(200).nullable().optional(),
-    phaseKey: taskKeySchema.nullable().optional(),
+    milestoneKey: taskKeySchema.nullable().optional(),
     parentTaskId: z.string().trim().min(1).max(200).nullable().optional(),
     status: taskStatusSchema.optional(),
     position: z.number().int().min(0).optional(),

@@ -40,7 +40,7 @@ export async function listPages(
   options: {
     limit: number
     issueId?: string
-    implementationRunId?: string
+    runId?: string
     startingAfter?: string
     parentPageId?: string | null
   }
@@ -69,17 +69,17 @@ export async function listPages(
               },
             ]
           : []),
-        ...(options.implementationRunId
+        ...(options.runId
           ? [
               {
                 OR: [
-                  { implementationRunId: options.implementationRunId },
+                  { runId: options.runId },
                   {
                     associations: {
                       some: {
                         tenantId,
                         targetType: 'run',
-                        targetId: options.implementationRunId,
+                        targetId: options.runId,
                       },
                     },
                   },
@@ -143,7 +143,7 @@ export async function listPagesByRun(
       tenantId,
       projectId,
       OR: [
-        { implementationRunId: runId },
+        { runId: runId },
         {
           associations: {
             some: { tenantId, targetType: 'run', targetId: runId },
@@ -192,11 +192,11 @@ export async function createPage(params: {
   title: string
   parentPageId: string | null
   issueId: string | null
-  implementationRunId: string | null
+  runId: string | null
   kind: string | null
-  implementationPlanStatus?: string | null
-  implementationPlanSourceRef?: string | null
-  implementationPlanSummary?: string | null
+  planStatus?: string | null
+  planSourceRef?: string | null
+  planSummary?: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<WikiPageRow> {
@@ -226,11 +226,11 @@ export type UpdatePageParams = {
   title?: string
   parentPageId?: string | null
   issueId?: string | null
-  implementationRunId?: string | null
+  runId?: string | null
   kind?: string | null
-  implementationPlanStatus?: string | null
-  implementationPlanSourceRef?: string | null
-  implementationPlanSummary?: string | null
+  planStatus?: string | null
+  planSourceRef?: string | null
+  planSummary?: string | null
   currentRevisionId?: string | null
   updatedAt: bigint
 }
@@ -241,7 +241,7 @@ async function syncPageAssociations(
   previous: {
     tenantId: string
     issueId: string | null
-    implementationRunId: string | null
+    runId: string | null
     kind: string | null
   },
   updated: {
@@ -249,13 +249,12 @@ async function syncPageAssociations(
     tenantId: string
     projectId: string
     issueId: string | null
-    implementationRunId: string | null
+    runId: string | null
     kind: string | null
   },
   params: UpdatePageParams
 ): Promise<void> {
-  if (params.issueId === undefined && params.implementationRunId === undefined)
-    return
+  if (params.issueId === undefined && params.runId === undefined) return
   for (const link of legacyAssociations(previous)) {
     await tx.wikiPageAssociation.deleteMany({
       where: { pageId: id, tenantId: previous.tenantId, ...link },
@@ -313,9 +312,9 @@ type LockedPage = {
   id: string
   kind: string | null
   currentRevisionId: string | null
-  implementationPlanStatus: string | null
-  implementationPlanSummary: string | null
-  implementationPlanSourceRef: string | null
+  planStatus: string | null
+  planSummary: string | null
+  planSourceRef: string | null
 }
 
 /** Insert a revision plus plan numbering and advance the page pointer. */
@@ -324,7 +323,7 @@ async function insertRevision(
   page: LockedPage,
   params: CreateRevisionParams
 ): Promise<WikiRevisionRow> {
-  const plan = page.kind === 'implementation-plan' || page.kind === 'plan'
+  const plan = page.kind === 'issue-plan' || page.kind === 'plan'
   const metadata =
     page.kind === 'plan'
       ? await tx.wikiPlanMetadata.findUniqueOrThrow({
@@ -350,11 +349,9 @@ async function insertRevision(
               (await tx.wikiRevision.count({
                 where: { pageId: params.pageId },
               })) + 1,
-            planStatus: metadata?.status ?? page.implementationPlanStatus,
-            planSummary: metadata
-              ? metadata.summary
-              : page.implementationPlanSummary,
-            planSourceRef: page.implementationPlanSourceRef,
+            planStatus: metadata?.status ?? page.planStatus,
+            planSummary: metadata ? metadata.summary : page.planSummary,
+            planSourceRef: page.planSourceRef,
           }
         : {}),
     },
@@ -385,9 +382,9 @@ async function lockPage(
 ): Promise<LockedPage | null> {
   const rows = await tx.$queryRaw<LockedPage[]>`
     SELECT id, kind, current_revision_id AS "currentRevisionId",
-      implementation_plan_status AS "implementationPlanStatus",
-      implementation_plan_summary AS "implementationPlanSummary",
-      implementation_plan_source_ref AS "implementationPlanSourceRef"
+      issue_plan_status AS "planStatus",
+      issue_plan_summary AS "planSummary",
+      issue_plan_source_ref AS "planSourceRef"
     FROM projects_wiki_pages
     WHERE id = ${pageId} AND tenant_id = ${tenantId} AND deleted_at IS NULL
     FOR UPDATE

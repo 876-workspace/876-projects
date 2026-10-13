@@ -1,6 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
-import type { AgentExecutionReport } from '@876/projects/contracts'
+import type { ExecutionReport } from '@876/projects/contracts'
 import type { ListExecutionReportsQuery } from './delivery.schemas.js'
 import {
   deliveryEventData,
@@ -8,11 +8,11 @@ import {
 } from './delivery.event-repository.js'
 
 export type ExecutionReportRow = Omit<
-  AgentExecutionReport,
+  ExecutionReport,
   | 'object'
   | 'kind'
   | 'status'
-  | 'outcome'
+  | 'result'
   | 'submittedAt'
   | 'finalizedAt'
   | 'createdAt'
@@ -21,7 +21,7 @@ export type ExecutionReportRow = Omit<
 > & {
   kind: string
   status: string
-  outcome: string | null
+  result: string | null
   submittedAt: bigint
   finalizedAt: bigint | null
   createdAt: bigint
@@ -36,7 +36,7 @@ export type ReportUpdate = Pick<ExecutionReportRow, 'status' | 'updatedAt'> &
   Partial<
     Pick<
       ExecutionReportRow,
-      'outcome' | 'title' | 'summary' | 'bodyMarkdown' | 'finalizedAt'
+      'result' | 'title' | 'summary' | 'bodyMarkdown' | 'finalizedAt'
     >
   >
 
@@ -49,17 +49,17 @@ export async function withReportWrite<T>(
 ): Promise<T | null> {
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id FROM projects_implementation_runs r
-      JOIN projects_agent_executions e ON e.run_id = r.id
+      SELECT r.id FROM projects_runs r
+      JOIN projects_executions e ON e.run_id = r.id
       WHERE r.tenant_id = ${tenantId} AND e.tenant_id = ${tenantId}
         AND e.id = ${executionId} FOR UPDATE OF r
     `)
     if (locked.length === 0) return null
     await tx.$queryRaw(Prisma.sql`
-      SELECT id FROM projects_agent_executions
+      SELECT id FROM projects_executions
       WHERE tenant_id = ${tenantId} AND id = ${executionId} FOR UPDATE
     `)
-    const execution = await tx.agentExecution.findFirst({
+    const execution = await tx.execution.findFirst({
       where: { tenantId, id: executionId },
       include: { run: true },
     })
@@ -69,24 +69,24 @@ export async function withReportWrite<T>(
       execution,
       run: execution.run,
       report: async (id) =>
-        (await tx.agentExecutionReport.findFirst({
+        (await tx.executionReport.findFirst({
           where: { ...scope, id },
         })) as ExecutionReportRow | null,
       source: async (sourceRef) =>
-        (await tx.agentExecutionReport.findFirst({
+        (await tx.executionReport.findFirst({
           where: { ...scope, sourceRef },
         })) as ExecutionReportRow | null,
       hasReports: async () =>
-        (await tx.agentExecutionReport.findFirst({
+        (await tx.executionReport.findFirst({
           where: scope,
           select: { id: true },
         })) !== null,
       create: async (data) => {
-        const max = await tx.agentExecutionReport.aggregate({
+        const max = await tx.executionReport.aggregate({
           where: scope,
           _max: { sequence: true },
         })
-        return (await tx.agentExecutionReport.create({
+        return (await tx.executionReport.create({
           data: {
             ...data,
             artifactMetadata:
@@ -99,7 +99,7 @@ export async function withReportWrite<T>(
         })) as ExecutionReportRow
       },
       update: async (id, data) =>
-        (await tx.agentExecutionReport.update({
+        (await tx.executionReport.update({
           where: { id, ...scope },
           data,
         })) as ExecutionReportRow,
@@ -122,17 +122,17 @@ export async function withReportWrite<T>(
         })
       },
       refreshProjection: async (updatedAt) => {
-        const latest = await tx.agentExecutionReport.findFirst({
+        const latest = await tx.executionReport.findFirst({
           where: { ...scope, status: 'final' },
           orderBy: { sequence: 'desc' },
-          select: { bodyMarkdown: true, summary: true, outcome: true },
+          select: { bodyMarkdown: true, summary: true, result: true },
         })
-        await tx.agentExecution.update({
+        await tx.execution.update({
           where: { id: executionId, tenantId },
           data: {
             reportMarkdown: latest?.bodyMarkdown ?? null,
             reportSummary: latest?.summary ?? null,
-            reportOutcome: latest?.outcome ?? null,
+            reportResult: latest?.result ?? null,
             updatedAt,
           },
         })
@@ -151,7 +151,7 @@ export type ReportWriteStore = {
     role: string
     reportMarkdown: string | null
     reportSummary: string | null
-    reportOutcome: string | null
+    reportResult: string | null
     finishedAt: bigint | null
     updatedAt: bigint
   }
@@ -166,7 +166,7 @@ export type ReportWriteStore = {
 }
 
 export function retrieveExecutionReport(tenantId: string, id: string) {
-  return prisma.agentExecutionReport.findFirst({ where: { tenantId, id } })
+  return prisma.executionReport.findFirst({ where: { tenantId, id } })
 }
 
 export function listReportsByExecution(
@@ -174,7 +174,7 @@ export function listReportsByExecution(
   executionId: string,
   options: { limit: number; startingAfter?: string }
 ) {
-  return prisma.agentExecutionReport.findMany({
+  return prisma.executionReport.findMany({
     where: { tenantId, executionId },
     orderBy: [{ sequence: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
@@ -189,7 +189,7 @@ export function retrieveReportInRun(
   runId: string,
   id: string
 ) {
-  return prisma.agentExecutionReport.findFirst({
+  return prisma.executionReport.findFirst({
     where: { tenantId, id, execution: { tenantId, runId } },
   })
 }
@@ -199,7 +199,7 @@ export function listReportsByRun(
   runId: string,
   options: { limit: number; startingAfter?: string }
 ) {
-  return prisma.agentExecutionReport.findMany({
+  return prisma.executionReport.findMany({
     where: { tenantId, execution: { tenantId, runId } },
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     take: options.limit + 1,
@@ -216,7 +216,7 @@ const REPORT_SUMMARY_SELECT = {
   sequence: true,
   kind: true,
   status: true,
-  outcome: true,
+  result: true,
   title: true,
   summary: true,
   sourceRef: true,
@@ -246,9 +246,9 @@ const REPORT_SUMMARY_SELECT = {
       },
     },
   },
-} satisfies Prisma.AgentExecutionReportSelect
+} satisfies Prisma.ExecutionReportSelect
 
-export type ExecutionReportSummaryRow = Prisma.AgentExecutionReportGetPayload<{
+export type ExecutionReportSummaryRow = Prisma.ExecutionReportGetPayload<{
   select: typeof REPORT_SUMMARY_SELECT
 }>
 
@@ -261,13 +261,13 @@ function filter<T>(value: T | T[] | undefined) {
 export function reportListWhere(
   tenantId: string,
   query: ListExecutionReportsQuery
-): Prisma.AgentExecutionReportWhereInput {
+): Prisma.ExecutionReportWhereInput {
   return {
     tenantId,
     executionId: query.executionId,
     kind: filter(query.kind),
     status: filter(query.status),
-    outcome: filter(query.outcome),
+    result: filter(query.result),
     submittedAt:
       query.submittedFrom === undefined && query.submittedTo === undefined
         ? undefined
@@ -310,7 +310,7 @@ export function listExecutionReportSummaries(
   tenantId: string,
   query: ListExecutionReportsQuery
 ) {
-  return prisma.agentExecutionReport.findMany({
+  return prisma.executionReport.findMany({
     where: reportListWhere(tenantId, query),
     select: REPORT_SUMMARY_SELECT,
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],

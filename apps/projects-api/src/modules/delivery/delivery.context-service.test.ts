@@ -18,10 +18,9 @@ const mocks = vi.hoisted(() => ({
     getHarnessSessionMetadata: vi.fn(),
   },
   developmentLinks: { list: vi.fn() },
-  implementationTasks: { listRunTasks: vi.fn() },
+  runTasks: { listRunTasks: vi.fn() },
   wiki: { getPlan: vi.fn() },
   completion: {
-    resolveCompletionBlockers: vi.fn(),
     resolveHardCompletionBlockers: vi.fn(),
     resolveTrackingHealth: vi.fn((): TrackingHealthResult => ({
       status: 'complete',
@@ -37,7 +36,7 @@ const mocks = vi.hoisted(() => ({
     })),
     resolveTrackingRequirements: vi.fn(() => []),
   },
-  serializers: { serializeAgentExecution: vi.fn((row: unknown) => row) },
+  serializers: { serializeExecution: vi.fn((row: unknown) => row) },
 }))
 
 vi.mock('../tenants/index.js', () => mocks.tenants)
@@ -45,7 +44,7 @@ vi.mock('../issues/index.js', () => mocks.issues)
 vi.mock('./delivery.service.js', () => mocks.delivery)
 vi.mock('./delivery.repository.js', () => mocks.repository)
 vi.mock('../development-links/index.js', () => mocks.developmentLinks)
-vi.mock('../implementation-tasks/index.js', () => mocks.implementationTasks)
+vi.mock('../run-tasks/index.js', () => mocks.runTasks)
 vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
 vi.mock('./delivery.completion.js', () => mocks.completion)
 vi.mock('./delivery.serializers.js', () => mocks.serializers)
@@ -90,9 +89,9 @@ beforeEach(() => {
       key: 'implementation',
       title: 'Implementation',
       descriptionMarkdown: 'SECRET_PHASE_DESCRIPTION',
-      kind: 'phase',
+      kind: 'milestone',
       status: 'running',
-      goalMarkdown: 'Ship the foundation.',
+      objectiveMarkdown: 'Ship the foundation.',
       position: 0,
     },
     {
@@ -102,7 +101,7 @@ beforeEach(() => {
       descriptionMarkdown: 'SECRET_VERIFICATION_STEP_DESCRIPTION',
       kind: null,
       status: 'ready',
-      goalMarkdown: 'Verify the live implementation.',
+      objectiveMarkdown: 'Verify the live implementation.',
       position: 1,
     },
   ])
@@ -131,7 +130,7 @@ beforeEach(() => {
   })
   mocks.repository.getHarnessSessionMetadata.mockResolvedValue(null)
   mocks.developmentLinks.list.mockResolvedValue({ data: [], error: null })
-  mocks.implementationTasks.listRunTasks.mockResolvedValue({
+  mocks.runTasks.listRunTasks.mockResolvedValue({
     data: [
       {
         status: 'completed',
@@ -144,7 +143,7 @@ beforeEach(() => {
   mocks.wiki.getPlan.mockResolvedValue({
     data: {
       id: 'wpg_1',
-      title: 'Implementation plan',
+      title: 'Plan',
       summary: 'Keep existing Delivery clients working.',
       status: 'active',
       revisionCount: 3,
@@ -152,9 +151,8 @@ beforeEach(() => {
     },
     error: null,
   })
-  mocks.completion.resolveCompletionBlockers.mockReturnValue([])
   mocks.completion.resolveHardCompletionBlockers.mockReturnValue([])
-  mocks.serializers.serializeAgentExecution.mockImplementation((row) => row)
+  mocks.serializers.serializeExecution.mockImplementation((row) => row)
 })
 
 describe('compact run context', () => {
@@ -170,34 +168,23 @@ describe('compact run context', () => {
         summary: 'Keep existing Delivery clients working.',
         revisionCount: 3,
       },
-      projectPhase: null,
+      projectMilestone: null,
       steps: [
         {
           id: 'impstp_1',
           key: 'implementation',
-          goalMarkdown: 'Ship the foundation.',
+          objectiveMarkdown: 'Ship the foundation.',
         },
         {
           id: 'impstp_2',
           key: 'verification',
-          goalMarkdown: 'Verify the live implementation.',
-        },
-      ],
-      phases: [
-        {
-          id: 'impstp_1',
-          key: 'implementation',
-          goalMarkdown: 'Ship the foundation.',
-        },
-        {
-          id: 'impstp_2',
-          key: 'verification',
-          goalMarkdown: 'Verify the live implementation.',
+          objectiveMarkdown: 'Verify the live implementation.',
         },
       ],
       taskCounts: { total: 1, inProgress: 1, completed: 0 },
       executions: [{ id: 'agex_1', summary: 'Still working.' }],
     })
+    expect(result.data).not.toHaveProperty('milestones')
 
     const serialized = JSON.stringify(result.data)
     for (const secret of [
@@ -214,7 +201,7 @@ describe('compact run context', () => {
   })
 
   it('counts failed run attempts independently of canonical task status', async () => {
-    mocks.implementationTasks.listRunTasks.mockResolvedValue({
+    mocks.runTasks.listRunTasks.mockResolvedValue({
       data: [{ status: 'completed', runAttempt: { status: 'failed' } }],
       error: null,
     })
@@ -226,14 +213,14 @@ describe('compact run context', () => {
     })
   })
 
-  it('includes a bounded Project Phase summary from the Issue milestone', async () => {
+  it('includes a bounded Milestone summary from the Issue milestone', async () => {
     mocks.issues.retrieve.mockResolvedValueOnce({
       data: {
         ...issue,
         milestone: {
           id: 'ms_1',
-          key: 'phase-workspace-v1',
-          name: 'Phase Workspace & Progressive Software Planning V1',
+          key: 'milestone-workspace-v1',
+          name: 'Milestone Workspace & Progressive Software Planning V1',
         },
       },
       error: null,
@@ -241,10 +228,10 @@ describe('compact run context', () => {
 
     const result = await getCompactRunContext('org_1', 'imprun_1')
 
-    expect(result.data?.projectPhase).toEqual({
+    expect(result.data?.projectMilestone).toEqual({
       id: 'ms_1',
-      key: 'phase-workspace-v1',
-      name: 'Phase Workspace & Progressive Software Planning V1',
+      key: 'milestone-workspace-v1',
+      name: 'Milestone Workspace & Progressive Software Planning V1',
     })
   })
 
@@ -254,13 +241,13 @@ describe('compact run context', () => {
         shape: 'feature',
         summary: 'Make active Runs visible with their workers.',
         projectId: 'prj_1',
-        phaseId: 'ms_1',
+        milestoneId: 'ms_1',
         issueId: 'iss_1',
       },
       trackingWarnings: [
         {
-          code: 'projects/phase-membership-missing',
-          message: 'The Issue is not assigned to its intended Phase.',
+          code: 'projects/milestone-membership-missing',
+          message: 'The Issue is not assigned to its intended Milestone.',
         },
       ],
       prompt: 'Do not copy this user prompt into context.',
@@ -272,13 +259,13 @@ describe('compact run context', () => {
       shape: 'feature',
       summary: 'Make active Runs visible with their workers.',
       projectId: 'prj_1',
-      phaseId: 'ms_1',
+      milestoneId: 'ms_1',
       issueId: 'iss_1',
     })
     expect(result.data?.trackingWarnings).toEqual([
       {
-        code: 'projects/phase-membership-missing',
-        message: 'The Issue is not assigned to its intended Phase.',
+        code: 'projects/milestone-membership-missing',
+        message: 'The Issue is not assigned to its intended Milestone.',
       },
     ])
     expect(JSON.stringify(result.data)).not.toContain(
@@ -295,7 +282,7 @@ describe('compact run context', () => {
       steps: [
         {
           ...mocks.repository.listStepsByRun.mock.results[0]?.value,
-          descriptionMarkdown: 'Phase implementation detail '.repeat(300),
+          descriptionMarkdown: 'Milestone implementation detail '.repeat(300),
         },
       ],
       briefs: [{ bodyMarkdown: 'worker instructions '.repeat(500) }],
@@ -314,7 +301,12 @@ describe('compact run context', () => {
         },
       ],
       developmentLinks: [],
-      verification: { openChecks: [], openCriteria: [], canComplete: false },
+      verification: {
+        openChecks: [],
+        openCriteria: [],
+        failedChecks: [],
+        pendingChecks: [],
+      },
       markdown: 'Full handoff context '.repeat(1500),
     }
     const compactBytes = Buffer.byteLength(JSON.stringify(compact.data))
@@ -327,7 +319,7 @@ describe('compact run context', () => {
     expect(compactBytes).toBeLessThan(2400)
     process.stdout.write(
       JSON.stringify({
-        benchmark: 'compact-implementation-context',
+        benchmark: 'compact-run-context',
         compactBytes,
         fullBytes,
       }) + '\n'
@@ -383,8 +375,7 @@ describe('compact run context', () => {
       pendingChecks: ['chk_pend'],
       openCriteria: ['crit_open'],
     })
-    // Deprecated compat stays defined as termination truth, not
-    // verification readiness.
-    expect(result.data?.verification.canComplete).toBe(false)
+    expect(result.data?.verification).not.toHaveProperty('canComplete')
+    expect(result.data?.verification).not.toHaveProperty('blockers')
   })
 })

@@ -35,8 +35,8 @@ const link = {
   label: null,
   externalId: 'abc',
   state: null,
-  implementationRunId: 'imprun_1',
-  agentExecutionId: 'agex_1',
+  runId: 'imprun_1',
+  executionId: 'agex_1',
   repositoryId: 'repo_1',
   metadata: null,
   createdAt: 1700000000n,
@@ -45,8 +45,8 @@ const link = {
 const body = {
   kind: 'commit' as const,
   url: link.url,
-  implementationRunId: 'imprun_1',
-  agentExecutionId: 'agex_1',
+  runId: 'imprun_1',
+  executionId: 'agex_1',
   repositoryId: 'repo_1',
 }
 beforeEach(() => {
@@ -74,7 +74,7 @@ describe('development link attribution', () => {
     const result = await service.create('org_1', 'PROJ-1', body)
     expect(result.data).toMatchObject({
       object: 'development-link',
-      agentExecutionId: 'agex_1',
+      executionId: 'agex_1',
       createdAt: 1700000000,
     })
     expect(mocks.retrieveExecution).toHaveBeenCalledWith('org_1', 'agex_1')
@@ -83,7 +83,7 @@ describe('development link attribution', () => {
       expect.objectContaining({
         tenantId: 'tenant_1',
         workItemId: 'iss_1',
-        agentExecutionId: 'agex_1',
+        executionId: 'agex_1',
       })
     )
   })
@@ -93,18 +93,18 @@ describe('development link attribution', () => {
     expect(mocks.retrieveRun).not.toHaveBeenCalled()
     expect(mocks.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        agentExecutionId: null,
-        implementationRunId: null,
+        executionId: null,
+        runId: null,
       })
     )
   })
   it('rejects execution from another tenant without writing', async () => {
     mocks.retrieveExecution.mockResolvedValue({
       data: null,
-      error: getError('projects/agent-execution-not-found'),
+      error: getError('projects/execution-not-found'),
     })
     expect((await service.create('org_1', 'PROJ-1', body)).error?.code).toBe(
-      'projects/agent-execution-not-found'
+      'projects/execution-not-found'
     )
     expect(mocks.upsert).not.toHaveBeenCalled()
   })
@@ -127,7 +127,7 @@ describe('development link attribution', () => {
       (
         await service.create('org_1', 'PROJ-1', {
           ...body,
-          implementationRunId: null,
+          runId: null,
         })
       ).error?.code
     ).toBe('projects/development-link-execution-mismatch')
@@ -142,7 +142,7 @@ describe('development link attribution', () => {
       (
         await service.create('org_1', 'PROJ-1', {
           ...body,
-          agentExecutionId: null,
+          executionId: null,
         })
       ).error?.code
     ).toBe('projects/development-link-run-mismatch')
@@ -162,7 +162,7 @@ describe('development link attribution', () => {
     expect(
       (
         await service.update('org_1', 'devl_1', {
-          implementationRunId: 'imprun_2',
+          runId: 'imprun_2',
         })
       ).error?.code
     ).toBe('projects/development-link-execution-mismatch')
@@ -170,20 +170,20 @@ describe('development link attribution', () => {
   })
   it('permits explicitly clearing execution attribution', async () => {
     const result = await service.update('org_1', 'devl_1', {
-      agentExecutionId: null,
+      executionId: null,
     })
     expect(result.error).toBeNull()
     expect(mocks.retrieveExecution).not.toHaveBeenCalled()
     expect(mocks.update).toHaveBeenCalledWith(
       'tenant_1',
       'devl_1',
-      expect.objectContaining({ agentExecutionId: null })
+      expect.objectContaining({ executionId: null })
     )
   })
   it('does not erase retained attribution on label-only updates', async () => {
     await service.update('org_1', 'devl_1', { label: 'Resulting commit' })
     expect(mocks.retrieveExecution).toHaveBeenCalledWith('org_1', 'agex_1')
-    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('agentExecutionId')
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('executionId')
   })
   it('rejects unknown link before reading other relationships', async () => {
     mocks.retrieve.mockResolvedValue(null)

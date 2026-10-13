@@ -73,7 +73,7 @@ function issueLayoutIncoming(
     incoming.startDate = body.plannedStartDate
   if (body.estimate !== undefined) incoming.estimate = body.estimate
   if (body.labelIds !== undefined) incoming.labels = body.labelIds
-  if (body.milestoneId !== undefined) incoming.phase = body.milestoneId
+  if (body.milestoneId !== undefined) incoming.milestone = body.milestoneId
   if (body.taskListId !== undefined) incoming.taskList = body.taskListId
   return incoming
 }
@@ -712,7 +712,7 @@ export async function update(
     estimate: existing.estimate,
     labels:
       layoutEnrichment.get(existing.id)?.labels?.map((label) => label.id) ?? [],
-    phase: existing.milestoneId,
+    milestone: existing.milestoneId,
     taskList: existing.taskListId ?? null,
     ...storedCustomFields,
   }

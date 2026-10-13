@@ -88,7 +88,7 @@ describe('slug normalisation edges', () => {
   })
 
   it('preserves digits and existing kebab slugs', () => {
-    expect(slugifyTitle('phase-2-retro')).toBe('phase-2-retro')
+    expect(slugifyTitle('milestone-2-retro')).toBe('milestone-2-retro')
     expect(slugifyTitle('Q3 2026 Review')).toBe('q3-2026-review')
   })
 

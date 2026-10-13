@@ -7,8 +7,8 @@ model WorkItemDevelopmentLink {
   label               String?
   externalId          String  @map("external_id")
   state               String?
-  implementationRunId String? @map("implementation_run_id")
-  agentExecutionId    String? @map("agent_execution_id")
+  runId String? @map("run_id")
+  executionId    String? @map("execution_id")
   repositoryId        String? @map("repository_id")
   metadata            Json?
   createdAt           BigInt  @map("created_at")
@@ -17,7 +17,7 @@ model WorkItemDevelopmentLink {
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   workItem       Issue           @relation(fields: [workItemId], references: [id], onDelete: Cascade)
   repository     Repository?     @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  agentExecution AgentExecution? @relation(fields: [agentExecutionId], references: [id], onDelete: SetNull)
+  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
 
   @@unique([workItemId, kind, externalId])
   @@index([tenantId, workItemId])

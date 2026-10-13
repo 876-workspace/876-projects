@@ -261,12 +261,12 @@ const mockTriageProject = {
 
 function issueRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: 'iss_phase4_a',
+    id: 'iss_milestone4_a',
     tenantId: tenant.id,
     projectId: mockProjectRow.id,
     number: 101,
     identifier: 'CONSOLE-101',
-    title: 'Phase four anchor',
+    title: 'Milestone four anchor',
     description: null,
     status: 'todo',
     workflowStateId: 'wfs_todo_1',
@@ -299,17 +299,17 @@ function issueRow(overrides: Record<string, unknown> = {}) {
 
 const issueA = issueRow()
 const issueB = issueRow({
-  id: 'iss_phase4_b',
+  id: 'iss_milestone4_b',
   number: 102,
   identifier: 'CONSOLE-102',
-  title: 'Phase four blocker',
+  title: 'Milestone four blocker',
   status: 'in-progress',
   plannedStartDate: 1787900000n,
   plannedFinishDate: 1787950000n,
   plannedDurationMinutes: 800,
 })
 const issueC = issueRow({
-  id: 'iss_phase4_c',
+  id: 'iss_milestone4_c',
   projectId: mockTriageProject.id,
   number: 1,
   identifier: 'TRI-1',
@@ -317,7 +317,7 @@ const issueC = issueRow({
   project: { key: 'TRI' },
 })
 const doneIssue = issueRow({
-  id: 'iss_phase4_done',
+  id: 'iss_milestone4_done',
   number: 103,
   identifier: 'CONSOLE-103',
   title: 'Finished issue',
@@ -325,7 +325,7 @@ const doneIssue = issueRow({
 })
 
 const schedIssue = issueRow({
-  id: 'iss_phase4_sched',
+  id: 'iss_milestone4_sched',
   number: 104,
   identifier: 'CONSOLE-104',
   title: 'Scheduled successor',
@@ -440,7 +440,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   projectsRepo.retrieve.mockImplementation(
     async (_tenantId: string, id: string) => {
@@ -1235,7 +1237,10 @@ describe('issue dependencies', () => {
 
   it('allows a diamond that converges without cycling', async () => {
     // ARRANGE — A -> B, A -> C, B -> D, C -> D; requesting B -> C is acyclic
-    const issueD = issueRow({ id: 'iss_phase4_d', identifier: 'CONSOLE-104' })
+    const issueD = issueRow({
+      id: 'iss_milestone4_d',
+      identifier: 'CONSOLE-104',
+    })
     issuesById[issueD.id] = issueD
     const edges: Record<string, string[]> = {
       [issueA.id]: [issueB.id, issueC.id],
@@ -1717,7 +1722,7 @@ describe('dependency schedule suggestions', () => {
   it('derives only the start when the duration is unknown', async () => {
     // ARRANGE — successor without a duration, one finish-to-start edge
     const undated = issueRow({
-      id: 'iss_phase4_nostart',
+      id: 'iss_milestone4_nostart',
       identifier: 'CONSOLE-105',
       plannedDurationMinutes: null,
     })
@@ -1743,7 +1748,7 @@ describe('dependency schedule suggestions', () => {
   it('derives only the finish for finish-to-finish without a duration', async () => {
     // ARRANGE — successor without a duration, one finish-to-finish edge
     const undated = issueRow({
-      id: 'iss_phase4_nodur',
+      id: 'iss_milestone4_nodur',
       plannedDurationMinutes: null,
     })
     issuesById[undated.id] = undated

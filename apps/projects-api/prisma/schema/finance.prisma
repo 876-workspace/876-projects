@@ -2,7 +2,7 @@ model ProjectBilling {
   id                String @id
   tenantId          String @map("tenant_id")
   projectId         String @unique @map("project_id")
-  billingMethod     String @default("non-billable") @map("billing_method") // non-billable|fixed-fee|time-and-materials|hourly|phase-based
+  billingMethod     String @default("non-billable") @map("billing_method") // non-billable|fixed-fee|time-and-materials|hourly|milestone-based
   currency          String @default("USD")
   billingCustomerId String? @map("billing_customer_id") // opaque Billing customer id; Billing owns the record
   fixedFeeAmount    Int?   @map("fixed_fee_amount") // minor units, integer; required when billingMethod is fixed-fee

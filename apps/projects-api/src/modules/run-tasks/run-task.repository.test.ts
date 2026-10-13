@@ -60,7 +60,7 @@ function syncKey(sessionId: string, harnessKey: string, listId: string) {
 }
 
 const tx = {
-  implementationTaskAttempt: {
+  runTaskAttempt: {
     findMany: vi.fn(async () => []),
     createMany: vi.fn(async () => ({ count: 0 })),
     findFirst: vi.fn(async () => null),
@@ -68,9 +68,9 @@ const tx = {
     count: vi.fn(async () => 0),
   },
   harnessSession: { updateMany: vi.fn(async () => ({ count: 1 })) },
-  agentExecution: { updateMany: vi.fn(async () => ({ count: 1 })) },
+  execution: { updateMany: vi.fn(async () => ({ count: 1 })) },
   $queryRaw: vi.fn(async () => [{ status: 'implementing' }]),
-  implementationTaskSyncState: {
+  runTaskSyncState: {
     findUnique: vi.fn(async (args: { where: Record<string, unknown> }) => {
       const key = args.where.harnessSessionId_harnessKey_externalListId as {
         harnessSessionId: string
@@ -109,10 +109,9 @@ const tx = {
       }
     ),
   },
-  implementationTaskSyncLink: {
+  runTaskSyncLink: {
     createMany: vi.fn(async (args: { data: Omit<SyncLink, 'task'>[] }) => {
-      for (const data of args.data)
-        await tx.implementationTaskSyncLink.create({ data })
+      for (const data of args.data) await tx.runTaskSyncLink.create({ data })
       return { count: args.data.length }
     }),
     findMany: vi.fn(
@@ -150,12 +149,12 @@ const tx = {
       }
     ),
   },
-  implementationTask: {
+  runTask: {
     findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) =>
       args.where.id.in.flatMap((id) => memory.tasks.get(id) ?? [])
     ),
     createMany: vi.fn(async (args: { data: NewSyncTask[] }) => {
-      for (const data of args.data) await tx.implementationTask.create({ data })
+      for (const data of args.data) await tx.runTask.create({ data })
       return { count: args.data.length }
     }),
     create: vi.fn(async (args: { data: NewSyncTask }) => {
@@ -198,8 +197,7 @@ vi.mock('../../db/index.js', () => ({
   },
 }))
 
-const { applyNativeTaskSnapshot } =
-  await import('./implementation-task.repository.js')
+const { applyNativeTaskSnapshot } = await import('./run-task.repository.js')
 
 function snapshot(params: {
   listId?: string
@@ -257,7 +255,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   tx.$queryRaw.mockResolvedValue([{ status: 'implementing' }])
   tx.harnessSession.updateMany.mockClear()
-  tx.agentExecution.updateMany.mockClear()
+  tx.execution.updateMany.mockClear()
 })
 
 describe('native implementation task snapshots', () => {

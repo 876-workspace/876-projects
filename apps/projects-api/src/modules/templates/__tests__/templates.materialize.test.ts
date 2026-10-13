@@ -11,7 +11,7 @@ import type { TemplateDefinition } from '../templates.schemas.js'
 
 const catalogs: MaterializeCatalogs = {
   workItemTypes: new Map([
-    ['epic', { id: 'wit_epic', hierarchyLevel: 2 }],
+    ['goal', { id: 'wit_goal', hierarchyLevel: 2 }],
     ['task', { id: 'wit_task', hierarchyLevel: 1 }],
     ['subtask', { id: 'wit_sub', hierarchyLevel: 0 }],
   ]),
@@ -32,9 +32,9 @@ function baseDefinition(): TemplateDefinition {
   return {
     schemaVersion: 1,
     project: { description: null, status: 'active', health: 'on-track' },
-    phases: [
+    milestones: [
       {
-        ref: 'phase-foundations',
+        ref: 'milestone-foundations',
         key: 'foundations',
         name: 'Foundations',
         startOffsetDays: 0,
@@ -46,7 +46,7 @@ function baseDefinition(): TemplateDefinition {
       {
         ref: 'task-list-1',
         name: 'Build',
-        phaseRef: 'phase-foundations',
+        milestoneRef: 'milestone-foundations',
         position: 0,
       },
     ],
@@ -59,7 +59,7 @@ function baseDefinition(): TemplateDefinition {
         priority: 'high',
         estimate: 3,
         labels: ['frontend'],
-        phaseRef: 'phase-foundations',
+        milestoneRef: 'milestone-foundations',
         taskListRef: 'task-list-1',
         startOffsetDays: 1,
         dueOffsetDays: 5,
@@ -81,9 +81,10 @@ function planOf(definition: TemplateDefinition): MaterializePlan {
       includeDependencies: true,
       includeBudgets: true,
     },
-    catalogs,
+    catalogs
   )
-  if (result.status !== 'ok') throw new Error(`expected ok, got ${result.status}`)
+  if (result.status !== 'ok')
+    throw new Error(`expected ok, got ${result.status}`)
   expect(result.missing).toEqual({
     workItemTypes: [],
     workflowStates: [],
@@ -93,18 +94,18 @@ function planOf(definition: TemplateDefinition): MaterializePlan {
 }
 
 describe('planMaterialization date maths', () => {
-  it('converts phase offsets to absolute seconds', () => {
+  it('converts milestone offsets to absolute seconds', () => {
     const plan = planOf(baseDefinition())
-    expect(plan.phases[0]?.start).toBe(START)
-    expect(plan.phases[0]?.end).toBe(START + 14 * DAY_SECONDS)
+    expect(plan.milestones[0]?.start).toBe(START)
+    expect(plan.milestones[0]?.end).toBe(START + 14 * DAY_SECONDS)
   })
 
   it('crosses a month boundary with whole-day arithmetic', () => {
     const anchor = Date.UTC(2026, 0, 31) / 1000
     const definition = baseDefinition()
-    definition.phases = [
+    definition.milestones = [
       {
-        ref: 'phase-x',
+        ref: 'milestone-x',
         key: 'x',
         name: 'X',
         startOffsetDays: 0,
@@ -121,11 +122,11 @@ describe('planMaterialization date maths', () => {
         includeDependencies: false,
         includeBudgets: false,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
-    expect(result.plan.phases[0]?.start).toBe(Date.UTC(2026, 0, 31) / 1000)
-    expect(result.plan.phases[0]?.end).toBe(Date.UTC(2026, 1, 2) / 1000)
+    expect(result.plan.milestones[0]?.start).toBe(Date.UTC(2026, 0, 31) / 1000)
+    expect(result.plan.milestones[0]?.end).toBe(Date.UTC(2026, 1, 2) / 1000)
   })
 
   it('crosses the leap day boundary', () => {
@@ -149,14 +150,14 @@ describe('planMaterialization date maths', () => {
         includeDependencies: false,
         includeBudgets: false,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.workItems[0]?.plannedStart).toBe(
-      Date.UTC(2024, 1, 28) / 1000,
+      Date.UTC(2024, 1, 28) / 1000
     )
     expect(result.plan.workItems[0]?.plannedFinish).toBe(
-      Date.UTC(2024, 2, 1) / 1000,
+      Date.UTC(2024, 2, 1) / 1000
     )
   })
 
@@ -190,14 +191,14 @@ describe('planMaterialization date maths', () => {
 
   it('leaves dates null when the definition carries no offsets', () => {
     const definition = baseDefinition()
-    definition.phases = [{ ref: 'p', key: 'p', name: 'P' }]
+    definition.milestones = [{ ref: 'p', key: 'p', name: 'P' }]
     definition.taskLists = []
     definition.workItems = [
       { ref: 'a', title: 'A', typeKey: 'task', stateKey: 'todo' },
     ]
     const plan = planOf(definition)
-    expect(plan.phases[0]?.start).toBeNull()
-    expect(plan.phases[0]?.end).toBeNull()
+    expect(plan.milestones[0]?.start).toBeNull()
+    expect(plan.milestones[0]?.end).toBeNull()
     expect(plan.workItems[0]?.plannedStart).toBeNull()
     expect(plan.workItems[0]?.dueDate).toBeNull()
   })
@@ -217,10 +218,7 @@ describe('planMaterialization ref resolution order', () => {
       { ref: 'parent', title: 'Parent', typeKey: 'task', stateKey: 'todo' },
     ]
     const plan = planOf(definition)
-    expect(plan.workItems.map((item) => item.ref)).toEqual([
-      'parent',
-      'child',
-    ])
+    expect(plan.workItems.map((item) => item.ref)).toEqual(['parent', 'child'])
     expect(plan.workItems[1]?.parentPlanIndex).toBe(0)
   })
 
@@ -241,7 +239,7 @@ describe('planMaterialization ref resolution order', () => {
         stateKey: 'todo',
         parentRef: 'root',
       },
-      { ref: 'root', title: 'Root', typeKey: 'epic', stateKey: 'todo' },
+      { ref: 'root', title: 'Root', typeKey: 'goal', stateKey: 'todo' },
     ]
     const plan = planOf(definition)
     expect(plan.workItems.map((item) => item.ref)).toEqual([
@@ -251,10 +249,10 @@ describe('planMaterialization ref resolution order', () => {
     ])
   })
 
-  it('resolves phase and task list refs to creation indexes', () => {
+  it('resolves milestone and task list refs to creation indexes', () => {
     const plan = planOf(baseDefinition())
-    expect(plan.taskLists[0]?.phaseIndex).toBe(0)
-    expect(plan.workItems[0]?.phaseIndex).toBe(0)
+    expect(plan.taskLists[0]?.milestoneIndex).toBe(0)
+    expect(plan.workItems[0]?.milestoneIndex).toBe(0)
     expect(plan.workItems[0]?.taskListIndex).toBe(0)
   })
 
@@ -291,8 +289,8 @@ describe('orderParentsBeforeChildren', () => {
         new Map([
           [0, 1],
           [1, 0],
-        ]),
-      ),
+        ])
+      )
     ).toBeNull()
   })
 })
@@ -311,7 +309,7 @@ describe('planMaterialization missing references', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.missing.workItemTypes).toEqual(['ghost'])
@@ -337,7 +335,7 @@ describe('planMaterialization missing references', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.missing.workflowStates).toEqual(['ghost-state'])
@@ -364,7 +362,7 @@ describe('planMaterialization missing references', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.missing.workItemTypes).toEqual(['ghost'])
@@ -385,7 +383,7 @@ describe('planMaterialization missing references', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.missing.workItemTypes).toEqual(['ghost'])
@@ -412,7 +410,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('dependency-cycle')
     if (result.status !== 'dependency-cycle') throw new Error('expected cycle')
@@ -434,7 +432,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -453,16 +451,16 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
     if (result.status !== 'invalid-refs') throw new Error('expected invalid')
     expect(result.message).toContain('Duplicate work item ref')
   })
 
-  it('rejects duplicate phase keys that would collide on write', () => {
+  it('rejects duplicate milestone keys that would collide on write', () => {
     const definition = baseDefinition()
-    definition.phases = [
+    definition.milestones = [
       { ref: 'p-one', key: 'same', name: 'One' },
       { ref: 'p-two', key: 'same', name: 'Two' },
     ]
@@ -474,7 +472,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: false,
         includeBudgets: false,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -498,7 +496,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -516,7 +514,7 @@ describe('planMaterialization invalid graphs', () => {
       {
         ref: 'b',
         title: 'B',
-        typeKey: 'epic',
+        typeKey: 'goal',
         stateKey: 'todo',
         parentRef: 'a',
       },
@@ -529,7 +527,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -554,7 +552,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -573,7 +571,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -596,15 +594,15 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
 
-  it('rejects unknown task list phase refs', () => {
+  it('rejects unknown task list milestone refs', () => {
     const definition = baseDefinition()
     definition.taskLists = [
-      { ref: 'task-list-9', name: 'Lost', phaseRef: 'missing' },
+      { ref: 'task-list-9', name: 'Lost', milestoneRef: 'missing' },
     ]
     const result = planMaterialization(
       definition,
@@ -614,7 +612,7 @@ describe('planMaterialization invalid graphs', () => {
         includeDependencies: false,
         includeBudgets: false,
       },
-      catalogs,
+      catalogs
     )
     expect(result.status).toBe('invalid-refs')
   })
@@ -632,12 +630,12 @@ describe('planMaterialization include flags', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.workItems).toHaveLength(0)
     expect(result.plan.dependencies).toHaveLength(0)
-    expect(result.plan.phases).toHaveLength(1)
+    expect(result.plan.milestones).toHaveLength(1)
   })
 
   it('keeps work items while dropping dependencies when excluded', () => {
@@ -655,7 +653,7 @@ describe('planMaterialization include flags', () => {
         includeDependencies: false,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.workItems).toHaveLength(2)
@@ -675,7 +673,7 @@ describe('planMaterialization include flags', () => {
       },
       {
         scope: 'milestone',
-        phaseRef: 'phase-foundations',
+        milestoneRef: 'milestone-foundations',
         hours: 120,
       },
     ]
@@ -687,20 +685,20 @@ describe('planMaterialization include flags', () => {
         includeDependencies: true,
         includeBudgets: true,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.budgets).toHaveLength(2)
     expect(result.plan.budgets[0]).toMatchObject({
       scope: 'project',
-      phaseIndex: null,
+      milestoneIndex: null,
       amountMinor: 50000,
       periodStart: START,
       periodEnd: START + 30 * DAY_SECONDS,
     })
     expect(result.plan.budgets[1]).toMatchObject({
       scope: 'milestone',
-      phaseIndex: 0,
+      milestoneIndex: 0,
       hours: 120,
     })
   })
@@ -717,7 +715,7 @@ describe('planMaterialization include flags', () => {
         includeDependencies: true,
         includeBudgets: false,
       },
-      catalogs,
+      catalogs
     )
     if (result.status !== 'ok') throw new Error('expected ok')
     expect(result.plan.budgets).toHaveLength(0)
