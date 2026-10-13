@@ -34,7 +34,7 @@ const STRUCTURED_BLOCK_TYPES: ReadonlySet<string> = new Set([
   'decision',
   'risk',
   'acceptance-criteria',
-  'verification-check',
+  'verification',
   'timeline',
   'architecture',
   'comparison',
@@ -566,7 +566,7 @@ export function richDocToTiptap(doc: RichDoc): JSONContent {
   }
 }
 
-const REFERENCE_TARGETS = ['phase', 'issue', 'software-entity', 'run']
+const REFERENCE_TARGETS = ['milestone', 'issue', 'software-entity', 'run']
 const DEPENDENCY_RELATIONS = ['blocks', 'blocked-by', 'relates-to']
 const CALLOUT_TONES = ['info', 'success', 'warning', 'danger', 'neutral']
 const ASSUMPTION_KINDS = ['assumption', 'unknown']

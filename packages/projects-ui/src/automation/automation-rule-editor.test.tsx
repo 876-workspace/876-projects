@@ -85,10 +85,10 @@ describe('AutomationRuleEditor', () => {
     const { rule } = renderEditor()
 
     fireEvent.change(screen.getByLabelText('Trigger'), {
-      target: { value: 'phase.completed' },
+      target: { value: 'milestone.completed' },
     })
 
-    expect(rule().trigger).toBe('phase.completed')
+    expect(rule().trigger).toBe('milestone.completed')
   })
 
   it('adds a condition row', () => {
@@ -149,9 +149,7 @@ describe('AutomationRuleEditor', () => {
       fieldKey: 'state',
       op: 'is-empty',
     })
-    expect(
-      screen.queryByLabelText('Condition value 1')
-    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Condition value 1')).not.toBeInTheDocument()
   })
 
   it('adds an action row', () => {
@@ -195,7 +193,10 @@ describe('AutomationRuleEditor', () => {
     const { rule } = renderEditor(
       makeRule({
         actions: [
-          { type: 'create-reminder', params: { title: 'Nudge', daysFromNow: 1 } },
+          {
+            type: 'create-reminder',
+            params: { title: 'Nudge', daysFromNow: 1 },
+          },
         ],
       })
     )
@@ -234,7 +235,9 @@ describe('AutomationRuleEditor', () => {
     })
 
     expect(screen.getByLabelText('Webhook secret')).toBeInTheDocument()
-    expect(screen.getByText(/Blank keeps the existing secret/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Blank keeps the existing secret/)
+    ).toBeInTheDocument()
   })
 
   it('submits the rule through a surrounding form', () => {

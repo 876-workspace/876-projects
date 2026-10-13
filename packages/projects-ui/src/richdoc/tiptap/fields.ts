@@ -115,7 +115,7 @@ export const RICHDOC_BLOCK_CARDS: Record<string, RichdocBlockCard> = {
     ],
     preview: ['items[].content'],
   },
-  'verification-check': {
+  verification: {
     title: 'Verification check',
     fields: [],
     rows: [
@@ -524,7 +524,7 @@ export function collectPreviews(
       push('Mitigation', data.mitigation)
       return out
     case 'acceptance-criteria':
-    case 'verification-check':
+    case 'verification':
       for (const [index, item] of (asRows(data.items) ?? []).entries()) {
         push(`Item ${index + 1}`, item.content)
       }

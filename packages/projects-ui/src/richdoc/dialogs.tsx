@@ -178,7 +178,7 @@ export function ImageDialog({
 
 const TARGET_TYPES = [
   { value: 'issue', label: 'Issue' },
-  { value: 'phase', label: 'Phase' },
+  { value: 'milestone', label: 'Milestone' },
   { value: 'run', label: 'Run' },
   { value: 'software-entity', label: 'Software entity' },
 ] as const

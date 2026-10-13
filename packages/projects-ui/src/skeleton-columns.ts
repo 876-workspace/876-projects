@@ -16,8 +16,8 @@ export const PROJECTS_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Target Date', width: '130px' },
 ]
 
-export const PHASES_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Phase' },
+export const MILESTONES_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Milestone' },
   { label: 'Project' },
   { label: 'Status', cell: 'badge', width: '110px' },
   { label: 'Owner', width: '150px' },

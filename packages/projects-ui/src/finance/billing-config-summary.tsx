@@ -16,7 +16,7 @@ export const BILLING_METHOD_LABELS: Record<BillingMethod, string> = {
   'fixed-fee': 'Fixed fee',
   'time-and-materials': 'Time and materials',
   hourly: 'Hourly',
-  'phase-based': 'Phase-based',
+  'milestone-based': 'Milestone-based',
 }
 
 export function isBillableMethod(method: BillingMethod): boolean {

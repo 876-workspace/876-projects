@@ -4,12 +4,7 @@ import { formatIssuePriority } from './priority-badges'
 import { formatIssueStatus } from './status-badges'
 
 export type IssueGrouping =
-  | 'status'
-  | 'project'
-  | 'priority'
-  | 'assignee'
-  | 'type'
-  | 'milestone'
+  'status' | 'project' | 'priority' | 'assignee' | 'type' | 'milestone'
 
 export type IssueGroup = {
   key: string
@@ -56,12 +51,12 @@ function groupLabel(
       return formatIssuePriority(issue.priority)
     case 'assignee':
       return issue.assigneeUserId
-        ? userLabels[issue.assigneeUserId] ?? issue.assigneeUserId
+        ? (userLabels[issue.assigneeUserId] ?? issue.assigneeUserId)
         : 'Unassigned'
     case 'type':
       return issue.type?.name ?? issue.typeKey
     case 'milestone':
-      return issue.milestone?.name ?? 'No phase'
+      return issue.milestone?.name ?? 'No milestone'
     case 'status':
     default:
       return issue.state?.name ?? formatIssueStatus(issue.status)

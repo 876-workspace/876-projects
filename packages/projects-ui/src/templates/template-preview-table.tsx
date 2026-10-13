@@ -64,13 +64,13 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
       </p>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Phases</h3>
+        <h3 className="text-sm font-semibold">Milestones</h3>
         <div className="876-card w-full overflow-hidden">
           <Table>
             <TableHeader className="876-header-row">
               <TableRow>
                 <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Phase
+                  Milestone
                 </TableHead>
                 <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
                   Start
@@ -81,23 +81,23 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {preview.phases.length === 0 ? (
+              {preview.milestones.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={3}
                     className="text-muted-foreground px-5 py-8 text-center"
                   >
-                    No phases
+                    No milestones
                   </TableCell>
                 </TableRow>
               ) : (
-                preview.phases.map((phase) => (
-                  <TableRow key={phase.ref} className="transition-colors">
+                preview.milestones.map((milestone) => (
+                  <TableRow key={milestone.ref} className="transition-colors">
                     <TableCell className="px-5 py-4 font-medium">
-                      {phase.name}
+                      {milestone.name}
                     </TableCell>
-                    <DateCell value={phase.start} />
-                    <DateCell value={phase.end} />
+                    <DateCell value={milestone.start} />
+                    <DateCell value={milestone.end} />
                   </TableRow>
                 ))
               )}

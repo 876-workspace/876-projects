@@ -560,7 +560,7 @@ function previewPath(
           ? ['content']
           : ['mitigation']
     case 'acceptance-criteria':
-    case 'verification-check': {
+    case 'verification': {
       const rows = asRowArray(data.items)
       return rows && index < rows.length
         ? ['items', String(index), 'content']
@@ -766,7 +766,7 @@ export function MermaidBlockView({
 }
 
 const TARGET_LABELS: Record<string, string> = {
-  phase: 'Phase',
+  milestone: 'Milestone',
   issue: 'Issue',
   'software-entity': 'Software entity',
   run: 'Run',

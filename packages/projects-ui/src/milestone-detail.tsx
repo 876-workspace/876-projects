@@ -18,8 +18,8 @@ import Link from 'next/link'
 
 import { formatDate } from './format-date'
 
-export type PhaseDetailProps = {
-  phase: MilestoneDetail
+export type MilestoneDetailProps = {
+  milestone: MilestoneDetail
   project: Project | null
   summary: MilestoneSummary | null
   events?: readonly MilestoneEvent[]
@@ -44,8 +44,8 @@ function valueText(value: MilestoneCustomFieldValue['value']) {
   return String(value)
 }
 
-export function PhaseDetail({
-  phase,
+export function MilestoneDetail({
+  milestone,
   project,
   summary,
   events = [],
@@ -54,10 +54,10 @@ export function PhaseDetail({
   ownerLabels = {},
   editHref,
   cloneHref,
-}: PhaseDetailProps) {
+}: MilestoneDetailProps) {
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
-  const owner = phase.ownerUserId
-    ? (ownerLabels[phase.ownerUserId] ?? phase.ownerUserId)
+  const owner = milestone.ownerUserId
+    ? (ownerLabels[milestone.ownerUserId] ?? milestone.ownerUserId)
     : 'Unassigned'
 
   return (
@@ -70,20 +70,20 @@ export function PhaseDetail({
             </span>
             <div className="min-w-0 space-y-1.5">
               <div className="text-muted-foreground font-mono text-xs">
-                {project?.key ?? 'PROJECT'} · {phase.key}
+                {project?.key ?? 'PROJECT'} · {milestone.key}
               </div>
               <h1 className="text-foreground min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words sm:text-2xl">
-                {phase.name}
+                {milestone.name}
               </h1>
-              {phase.description ? (
+              {milestone.description ? (
                 <p className="text-muted-foreground max-w-full text-sm leading-6 [overflow-wrap:anywhere] break-words sm:max-w-3xl">
-                  {phase.description}
+                  {milestone.description}
                 </p>
               ) : null}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {statusBadge(phase.status)}
+            {statusBadge(milestone.status)}
             {cloneHref ? (
               <Link
                 href={cloneHref}
@@ -189,7 +189,7 @@ export function PhaseDetail({
             <DetailCardFacts className="grid-cols-1">
               <DetailCardFact
                 label="Project"
-                value={project?.name ?? phase.projectId}
+                value={project?.name ?? milestone.projectId}
               />
               <DetailCardFact
                 label={
@@ -205,16 +205,19 @@ export function PhaseDetail({
                     <Calendar aria-hidden="true" className="size-3.5" /> Start
                   </span>
                 }
-                value={formatDate(phase.startDate)}
+                value={formatDate(milestone.startDate)}
               />
               <DetailCardFact
                 label="Target"
-                value={formatDate(phase.targetDate)}
+                value={formatDate(milestone.targetDate)}
               />
-              <DetailCardFact label="Order" value={String(phase.position)} />
+              <DetailCardFact
+                label="Order"
+                value={String(milestone.position)}
+              />
               <DetailCardFact
                 label="Updated"
-                value={formatDate(phase.updatedAt)}
+                value={formatDate(milestone.updatedAt)}
               />
             </DetailCardFacts>
           </DetailCardSection>

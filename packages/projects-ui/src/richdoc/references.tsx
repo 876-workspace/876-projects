@@ -22,10 +22,10 @@ export type ReferenceResolver = (
 
 /** Types with a live read API. Software entities have no catalog resolver
  * yet (PROJ-492), so they always render the stored fallback. */
-const RESOLVABLE_TYPES = ['phase', 'issue', 'run']
+const RESOLVABLE_TYPES = ['milestone', 'issue', 'run']
 
 const TYPE_LABELS: Record<string, string> = {
-  phase: 'Phase',
+  milestone: 'Milestone',
   issue: 'Issue',
   run: 'Run',
   'software-entity': 'Software entity',

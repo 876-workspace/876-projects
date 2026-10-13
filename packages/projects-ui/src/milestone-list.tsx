@@ -10,11 +10,11 @@ import {
   MobileListEmpty,
 } from './mobile-list'
 
-export type PhaseListProps = {
-  phases: readonly MilestoneDetail[]
+export type MilestoneListProps = {
+  milestones: readonly MilestoneDetail[]
   projects: readonly Project[]
   ownerLabels?: Readonly<Record<string, string>>
-  phasesHref?: string
+  milestonesHref?: string
 }
 
 function statusBadge(status: string) {
@@ -23,50 +23,50 @@ function statusBadge(status: string) {
   return <Badge variant="info">Open</Badge>
 }
 
-function PhaseCell({
-  phase,
+function MilestoneCell({
+  milestone,
   projectName,
-  phasesHref,
+  milestonesHref,
 }: {
-  phase: MilestoneDetail
+  milestone: MilestoneDetail
   projectName: string
-  phasesHref: string
+  milestonesHref: string
 }) {
   return (
     <MobileListCell
-      href={`${phasesHref}/${encodeURIComponent(phase.id)}`}
-      label={`View phase ${phase.name}`}
-      avatar={phase.key.slice(0, 2).toUpperCase()}
-      avatarClassName={avatarTone(phase.key)}
-      title={phase.name}
+      href={`${milestonesHref}/${encodeURIComponent(milestone.id)}`}
+      label={`View milestone ${milestone.name}`}
+      avatar={milestone.key.slice(0, 2).toUpperCase()}
+      avatarClassName={avatarTone(milestone.key)}
+      title={milestone.name}
       subtitle={
         <>
-          {projectName} · {statusBadge(phase.status)}
+          {projectName} · {statusBadge(milestone.status)}
         </>
       }
-      meta={phase.targetDate ? formatDate(phase.targetDate) : undefined}
+      meta={milestone.targetDate ? formatDate(milestone.targetDate) : undefined}
     />
   )
 }
 
-export function PhaseList({
-  phases,
+export function MilestoneList({
+  milestones,
   projects,
   ownerLabels = {},
-  phasesHref = '/phases',
-}: PhaseListProps) {
+  milestonesHref = '/milestones',
+}: MilestoneListProps) {
   const projectNames = new Map(
     projects.map((project) => [project.id, project.name])
   )
 
-  if (phases.length === 0)
+  if (milestones.length === 0)
     return (
       <>
         <MobileList>
-          <MobileListEmpty>No phases yet.</MobileListEmpty>
+          <MobileListEmpty>No milestones yet.</MobileListEmpty>
         </MobileList>
         <div className="876-card text-muted-foreground hidden px-5 py-10 text-center text-sm sm:block">
-          No phases yet.
+          No milestones yet.
         </div>
       </>
     )
@@ -74,12 +74,14 @@ export function PhaseList({
   return (
     <>
       <MobileList>
-        {phases.map((phase) => (
-          <PhaseCell
-            key={phase.id}
-            phase={phase}
-            projectName={projectNames.get(phase.projectId) ?? phase.projectId}
-            phasesHref={phasesHref}
+        {milestones.map((milestone) => (
+          <MilestoneCell
+            key={milestone.id}
+            milestone={milestone}
+            projectName={
+              projectNames.get(milestone.projectId) ?? milestone.projectId
+            }
+            milestonesHref={milestonesHref}
           />
         ))}
       </MobileList>
@@ -88,7 +90,7 @@ export function PhaseList({
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-muted-foreground text-left text-xs">
               <tr>
-                <th className="px-4 py-3 font-medium">Phase</th>
+                <th className="px-4 py-3 font-medium">Milestone</th>
                 <th className="px-4 py-3 font-medium">Project</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Owner</th>
@@ -96,29 +98,33 @@ export function PhaseList({
               </tr>
             </thead>
             <tbody className="divide-border divide-y">
-              {phases.map((phase) => (
-                <tr key={phase.id}>
+              {milestones.map((milestone) => (
+                <tr key={milestone.id}>
                   <td className="px-4 py-3">
                     <Link
-                      href={`${phasesHref}/${encodeURIComponent(phase.id)}`}
+                      href={`${milestonesHref}/${encodeURIComponent(milestone.id)}`}
                       className="font-medium hover:underline"
                     >
-                      {phase.name}
+                      {milestone.name}
                     </Link>
                     <div className="text-muted-foreground mt-0.5 font-mono text-xs">
-                      {phase.key}
+                      {milestone.key}
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    {projectNames.get(phase.projectId) ?? phase.projectId}
+                    {projectNames.get(milestone.projectId) ??
+                      milestone.projectId}
                   </td>
-                  <td className="px-4 py-3">{statusBadge(phase.status)}</td>
+                  <td className="px-4 py-3">{statusBadge(milestone.status)}</td>
                   <td className="px-4 py-3">
-                    {phase.ownerUserId
-                      ? (ownerLabels[phase.ownerUserId] ?? phase.ownerUserId)
+                    {milestone.ownerUserId
+                      ? (ownerLabels[milestone.ownerUserId] ??
+                        milestone.ownerUserId)
                       : 'Unassigned'}
                   </td>
-                  <td className="px-4 py-3">{formatDate(phase.targetDate)}</td>
+                  <td className="px-4 py-3">
+                    {formatDate(milestone.targetDate)}
+                  </td>
                 </tr>
               ))}
             </tbody>

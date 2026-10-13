@@ -23,7 +23,7 @@ function makeItem(overrides?: Partial<ActivityItem>): ActivityItem {
 
 const HREF_BASES = {
   project: '/projects',
-  phase: '/phases',
+  milestone: '/milestones',
   'work-item': '/work',
   timesheet: '/timesheets',
   'automation-run': '/runs',
@@ -81,9 +81,10 @@ describe('ActivityFeed', () => {
       />
     )
 
-    expect(
-      screen.getByRole('link', { name: 'Fix login' })
-    ).toHaveAttribute('href', '/work/wi%2F1%202')
+    expect(screen.getByRole('link', { name: 'Fix login' })).toHaveAttribute(
+      'href',
+      '/work/wi%2F1%202'
+    )
   })
 
   it('omits the actor line when actorLabel is null', () => {
@@ -128,14 +129,19 @@ describe('ActivityFeed', () => {
       />
     )
 
-    expect(
-      screen.getByRole('link', { name: 'Load more' })
-    ).toHaveAttribute('href', '/activity/next')
+    expect(screen.getByRole('link', { name: 'Load more' })).toHaveAttribute(
+      'href',
+      '/activity/next'
+    )
   })
 
   it('omits the Load more link when nextHref is null', () => {
     render(
-      <ActivityFeed items={[makeItem()]} hrefBases={HREF_BASES} nextHref={null} />
+      <ActivityFeed
+        items={[makeItem()]}
+        hrefBases={HREF_BASES}
+        nextHref={null}
+      />
     )
 
     expect(screen.queryByText('Load more')).not.toBeInTheDocument()

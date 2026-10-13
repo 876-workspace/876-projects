@@ -298,7 +298,7 @@ describe('richdoc tiptap conversion', () => {
       'decision',
       'risk',
       'acceptance-criteria',
-      'verification-check',
+      'verification',
       'timeline',
       'architecture',
       'comparison',
@@ -434,7 +434,7 @@ describe('richdoc tiptap conversion', () => {
             type: 'richdocReference',
             attrs: {
               richdocId: 'blk_ref',
-              targetType: 'phase',
+              targetType: 'milestone',
               targetId: 'ms_1',
               title: 'T',
               summary: 'S',

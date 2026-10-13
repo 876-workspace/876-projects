@@ -92,7 +92,7 @@ export type RichDocEditorProfile = 'plan' | 'comment'
 
 export const COMMENT_REFERENCE_TARGETS: readonly string[] = [
   'issue',
-  'phase',
+  'milestone',
   'software-entity',
 ]
 
@@ -106,7 +106,7 @@ export interface RichDocEditorProps {
   label?: string
   onError?: (error: unknown) => void
   /**
-   * App-owned target picker (issue search, phase list, …). Resolves the
+   * App-owned target picker (issue search, milestone list, …). Resolves the
    * picked target or null when cancelled. Without it, a manual ID dialog
    * is used so the editor works standalone.
    */

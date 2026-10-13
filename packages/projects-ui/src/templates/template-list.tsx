@@ -37,12 +37,12 @@ function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-/** The four definition counts as one comparable line, e.g. "4 phases · 2 task lists". */
+/** The four definition counts as one comparable line, e.g. "4 milestones · 2 task lists". */
 export function formatTemplateCounts(
   counts: ProjectTemplate['counts']
 ): string {
   return [
-    countLabel(counts.phases, 'phase', 'phases'),
+    countLabel(counts.milestones, 'milestone', 'milestones'),
     countLabel(counts.taskLists, 'task list', 'task lists'),
     countLabel(counts.workItems, 'work item', 'work items'),
     countLabel(counts.dependencies, 'dependency', 'dependencies'),

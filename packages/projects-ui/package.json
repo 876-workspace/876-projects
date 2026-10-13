@@ -23,13 +23,13 @@
       "types": "./src/project-detail.tsx",
       "default": "./src/project-detail.tsx"
     },
-    "./phase-list": {
-      "types": "./src/phase-list.tsx",
-      "default": "./src/phase-list.tsx"
+    "./milestone-list": {
+      "types": "./src/milestone-list.tsx",
+      "default": "./src/milestone-list.tsx"
     },
-    "./phase-detail": {
-      "types": "./src/phase-detail.tsx",
-      "default": "./src/phase-detail.tsx"
+    "./milestone-detail": {
+      "types": "./src/milestone-detail.tsx",
+      "default": "./src/milestone-detail.tsx"
     },
     "./issue-list": {
       "types": "./src/issue-list.tsx",

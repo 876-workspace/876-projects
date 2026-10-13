@@ -4,10 +4,10 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { MilestoneDetail, Project } from '@876/projects/contracts'
 
-import { PhaseList } from './phase-list'
+import { MilestoneList } from './milestone-list'
 
 const PROJECT_ID = 'proj_alpha'
-const PHASES_HREF = '/phases'
+const MILESTONES_HREF = '/milestones'
 const TARGET_DATE = Date.UTC(2026, 2, 4) / 1000
 
 function makeProject(overrides: Partial<Project> = {}): Project {
@@ -37,7 +37,9 @@ function makeProject(overrides: Partial<Project> = {}): Project {
   }
 }
 
-function makePhase(overrides: Partial<MilestoneDetail> = {}): MilestoneDetail {
+function makeMilestone(
+  overrides: Partial<MilestoneDetail> = {}
+): MilestoneDetail {
   return {
     object: 'projects.milestone',
     id: 'ms_1',
@@ -59,20 +61,20 @@ function makePhase(overrides: Partial<MilestoneDetail> = {}): MilestoneDetail {
 }
 
 function renderList({
-  phases = [makePhase()],
+  milestones = [makeMilestone()],
   projects = [makeProject()],
   ownerLabels = {},
 }: {
-  phases?: MilestoneDetail[]
+  milestones?: MilestoneDetail[]
   projects?: Project[]
   ownerLabels?: Record<string, string>
 } = {}) {
   return render(
-    <PhaseList
-      phases={phases}
+    <MilestoneList
+      milestones={milestones}
       projects={projects}
       ownerLabels={ownerLabels}
-      phasesHref={PHASES_HREF}
+      milestonesHref={MILESTONES_HREF}
     />
   )
 }
@@ -91,14 +93,14 @@ function mobileMeta(row: HTMLElement): HTMLElement | null {
   return row.querySelector('[data-cell-content] > div > span')
 }
 
-describe('PhaseList', () => {
+describe('MilestoneList', () => {
   afterEach(cleanup)
 
-  it('renders a phone row per phase with the phase name as the title', () => {
+  it('renders a phone row per milestone with the milestone name as the title', () => {
     const { container } = renderList({
-      phases: [
-        makePhase({ id: 'ms_1', name: 'Discovery' }),
-        makePhase({ id: 'ms_2', key: 'PH-2', name: 'Build' }),
+      milestones: [
+        makeMilestone({ id: 'ms_1', name: 'Discovery' }),
+        makeMilestone({ id: 'ms_2', key: 'PH-2', name: 'Build' }),
       ],
     })
 
@@ -110,7 +112,7 @@ describe('PhaseList', () => {
 
   it('shows the project name and status as the phone subtitle', () => {
     const { container } = renderList({
-      phases: [makePhase({ status: 'completed' })],
+      milestones: [makeMilestone({ status: 'completed' })],
     })
 
     const subtitle = mobileRows(container)[0].querySelector(
@@ -121,7 +123,7 @@ describe('PhaseList', () => {
 
   it('shows the target date as the phone meta', () => {
     const { container } = renderList({
-      phases: [makePhase({ targetDate: TARGET_DATE })],
+      milestones: [makeMilestone({ targetDate: TARGET_DATE })],
     })
 
     expect(mobileMeta(mobileRows(container)[0])).toHaveTextContent(
@@ -129,41 +131,41 @@ describe('PhaseList', () => {
     )
   })
 
-  it('leaves the phone meta empty when a phase has no target date', () => {
+  it('leaves the phone meta empty when a milestone has no target date', () => {
     const { container } = renderList({
-      phases: [makePhase({ targetDate: null })],
+      milestones: [makeMilestone({ targetDate: null })],
     })
 
     expect(mobileMeta(mobileRows(container)[0])).toBeNull()
   })
 
-  it('links the phone row to the phase detail page', () => {
+  it('links the phone row to the milestone detail page', () => {
     const { container } = renderList({
-      phases: [makePhase({ id: 'ms_1', name: 'Discovery' })],
+      milestones: [makeMilestone({ id: 'ms_1', name: 'Discovery' })],
     })
 
     expect(
       within(mobileList(container)).getByRole('link', {
-        name: 'View phase Discovery',
+        name: 'View milestone Discovery',
       })
-    ).toHaveAttribute('href', `${PHASES_HREF}/ms_1`)
+    ).toHaveAttribute('href', `${MILESTONES_HREF}/ms_1`)
   })
 
   it('renders the empty state when the list is empty', () => {
-    const { container } = renderList({ phases: [] })
+    const { container } = renderList({ milestones: [] })
 
     expect(mobileList(container).children).toHaveLength(1)
     expect(
-      within(mobileList(container)).getByText('No phases yet.')
+      within(mobileList(container)).getByText('No milestones yet.')
     ).toBeInTheDocument()
-    expect(screen.getAllByText('No phases yet.')).toHaveLength(2)
+    expect(screen.getAllByText('No milestones yet.')).toHaveLength(2)
   })
 
-  it('still renders the desktop table with every phase row', () => {
+  it('still renders the desktop table with every milestone row', () => {
     renderList({
-      phases: [
-        makePhase({ id: 'ms_1', name: 'Discovery' }),
-        makePhase({
+      milestones: [
+        makeMilestone({ id: 'ms_1', name: 'Discovery' }),
+        makeMilestone({
           id: 'ms_2',
           key: 'PH-2',
           name: 'Build',
@@ -186,13 +188,15 @@ describe('PhaseList', () => {
     expect(table.getByText('Mar 4, 2026')).toBeInTheDocument()
   })
 
-  it('keeps the phase link on the desktop table row', () => {
-    renderList({ phases: [makePhase({ id: 'ms_1', name: 'Discovery' })] })
+  it('keeps the milestone link on the desktop table row', () => {
+    renderList({
+      milestones: [makeMilestone({ id: 'ms_1', name: 'Discovery' })],
+    })
 
     expect(
       within(screen.getByRole('table')).getByRole('link', {
         name: 'Discovery',
       })
-    ).toHaveAttribute('href', `${PHASES_HREF}/ms_1`)
+    ).toHaveAttribute('href', `${MILESTONES_HREF}/ms_1`)
   })
 })
