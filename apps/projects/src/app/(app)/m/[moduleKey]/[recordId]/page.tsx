@@ -15,6 +15,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -99,34 +100,38 @@ export default async function RecordDetailPage({ params }: Props) {
             label: field.label,
           }))}
         />
-        <section aria-label="Links" className="flex flex-col gap-3">
-          <h2 className="text-fg text-[13px] font-medium">Links</h2>
-          {links.error ? (
-            <ProjectsNotice
-              title="Links could not be loaded"
-              description={links.error.message}
-            />
-          ) : (links.data?.data ?? []).length === 0 ? (
-            <p className="text-fg-muted text-[12.5px]">
-              No links yet. Link this record to work items, projects, or other
-              records.
-            </p>
-          ) : (
-            <ul className="border-line divide-line divide-y border-y">
-              {(links.data?.data ?? []).map((link) => (
-                <li
-                  key={link.id}
-                  className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
-                >
-                  <span className="text-fg font-medium">{link.relation}</span>
-                  <span className="text-fg-muted text-[11.5px]">
-                    {link.targetType} · {link.targetId}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {links.error ? (
+          <ProjectsNotice
+            title="Links could not be loaded"
+            description={links.error.message}
+          />
+        ) : (
+          <ProjectsTableCard
+            title="Links"
+            footer={`${(links.data?.data ?? []).length} links in this view`}
+          >
+            {(links.data?.data ?? []).length === 0 ? (
+              <p className="text-fg-muted py-12 text-center text-[12.5px]">
+                No links yet. Link this record to work items, projects, or other
+                records.
+              </p>
+            ) : (
+              <ul className="divide-line divide-y">
+                {(links.data?.data ?? []).map((link) => (
+                  <li
+                    key={link.id}
+                    className="flex items-baseline justify-between gap-3 py-2 text-[12.5px]"
+                  >
+                    <span className="text-fg font-medium">{link.relation}</span>
+                    <span className="text-fg-muted text-[11.5px]">
+                      {link.targetType} · {link.targetId}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ProjectsTableCard>
+        )}
         <CsvExportLink
           href={moduleReportCsvHref(bundle.module.id, 'by-status')}
           download={`${bundle.module.key}-by-status.csv`}

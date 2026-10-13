@@ -10,6 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsRecordList } from '@/features/projects/components/record-list'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -23,8 +24,14 @@ type Props = {
   searchParams: Promise<{ status?: string; q?: string }>
 }
 
-export default async function ProjectModuleRecordsPage({ params, searchParams }: Props) {
-  const access = await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+export default async function ProjectModuleRecordsPage({
+  params,
+  searchParams,
+}: Props) {
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, moduleKey } = await params
   const filters = await searchParams
@@ -80,7 +87,11 @@ export default async function ProjectModuleRecordsPage({ params, searchParams }:
           </>
         }
       />
-      <form method="get" className="flex max-w-xl flex-wrap gap-2" role="search">
+      <form
+        method="get"
+        className="flex max-w-xl flex-wrap gap-2"
+        role="search"
+      >
         <ProjectsInput
           type="search"
           name="q"
@@ -111,12 +122,20 @@ export default async function ProjectModuleRecordsPage({ params, searchParams }:
           description={records.error.message}
         />
       ) : null}
-      <ProjectsRecordList
-        records={(records.data?.data ?? []).map(toUiRecord)}
-        statuses={bundle.statuses}
-        columns={bundle.fields.map((field) => ({ fieldKey: field.key, label: field.label }))}
-        hrefBase={base}
-      />
+      <ProjectsTableCard
+        title={bundle.module.pluralName}
+        footer={`${(records.data?.data ?? []).length} records in this view`}
+      >
+        <ProjectsRecordList
+          records={(records.data?.data ?? []).map(toUiRecord)}
+          statuses={bundle.statuses}
+          columns={bundle.fields.map((field) => ({
+            fieldKey: field.key,
+            label: field.label,
+          }))}
+          hrefBase={base}
+        />
+      </ProjectsTableCard>
     </div>
   )
 }

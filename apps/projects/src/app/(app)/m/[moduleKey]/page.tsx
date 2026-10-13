@@ -10,6 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsRecordList } from '@/features/projects/components/record-list'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -120,15 +121,20 @@ export default async function ModuleRecordsPage({
           description={records.error.message}
         />
       ) : null}
-      <ProjectsRecordList
-        records={(records.data?.data ?? []).map(toUiRecord)}
-        statuses={bundle.statuses}
-        columns={bundle.fields.map((field) => ({
-          fieldKey: field.key,
-          label: field.label,
-        }))}
-        hrefBase={base}
-      />
+      <ProjectsTableCard
+        title={bundle.module.pluralName}
+        footer={`${(records.data?.data ?? []).length} records in this view`}
+      >
+        <ProjectsRecordList
+          records={(records.data?.data ?? []).map(toUiRecord)}
+          statuses={bundle.statuses}
+          columns={bundle.fields.map((field) => ({
+            fieldKey: field.key,
+            label: field.label,
+          }))}
+          hrefBase={base}
+        />
+      </ProjectsTableCard>
     </div>
   )
 }
