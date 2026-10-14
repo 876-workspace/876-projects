@@ -1,10 +1,26 @@
-import type { MilestoneSearchParams, MilestoneStatus } from '@/types/planning'
+import type { MilestoneSearchParams } from '@/types/planning'
+import {
+  resolveMilestoneStatusFilter,
+  milestoneQueryStatus,
+  type MilestoneFilterStatus,
+} from '@876/projects-ui/status-options'
+export {
+  resolveMilestoneStatusFilter,
+  milestoneQueryStatus,
+  type MilestoneFilterStatus,
+} from '@876/projects-ui/status-options'
 
-const MILESTONE_STATUSES = new Set<MilestoneStatus>([
-  'open',
-  'completed',
-  'canceled',
-])
+export type MilestoneFilterOption = {
+  value: MilestoneFilterStatus
+  label: string
+}
+
+export const MILESTONE_FILTER_OPTIONS: MilestoneFilterOption[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'all', label: 'All statuses' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'canceled', label: 'Canceled' },
+]
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value
@@ -12,18 +28,17 @@ function first(value: string | string[] | undefined) {
 
 export function parseMilestoneFilters(params: MilestoneSearchParams) {
   const project = first(params.project)?.trim() || undefined
-  const statusValue = first(params.status)?.trim()
-  const status =
-    statusValue && MILESTONE_STATUSES.has(statusValue as MilestoneStatus)
-      ? (statusValue as MilestoneStatus)
-      : 'open'
+  const filterStatus = resolveMilestoneStatusFilter(
+    first(params.status)?.trim()
+  )
 
   return {
     project,
-    status,
+    status: milestoneQueryStatus(filterStatus),
+    filterStatus,
     values: {
       project: project ?? '',
-      status: status ?? 'all',
+      status: filterStatus,
     },
   }
 }
