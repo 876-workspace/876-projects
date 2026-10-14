@@ -17,6 +17,7 @@ import {
 } from './process-registration'
 
 const PRESENCE_INTERVAL_MS = 25_000
+const PRESENCE_RETRY_MS = 5_000
 const REQUEST_TIMEOUT_MS = 5_000
 const PRIVATE_PROJECTS_ENV_KEYS = [
   'API_876_SECRET_KEY',
@@ -184,7 +185,7 @@ export function startProcessPresence(
   let stopped = false
   let refreshing = false
   let warnedRefresh = false
-  let interval: ReturnType<typeof setInterval> | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
   let recordedFailure = false
   const reportWarning = (message: string) => {
     warn(message)
@@ -212,14 +213,16 @@ export function startProcessPresence(
 
   const stop = () => {
     stopped = true
-    if (interval) clearInterval(interval)
-    interval = undefined
+    if (timer) clearTimeout(timer)
+    timer = undefined
   }
 
-  const warnRefreshOnce = () => {
+  const warnRefreshOnce = (reason = 'transport') => {
     if (warnedRefresh) return
     warnedRefresh = true
-    safeWarning(reportWarning, 'refresh')
+    reportWarning(
+      `[876 Projects presence] refresh; reason=${reason}; command continues.`
+    )
   }
 
   const initialize = async () => {
@@ -255,6 +258,7 @@ export function startProcessPresence(
     const refresh = async () => {
       if (stopped || lifetime.aborted || refreshing || !isActive()) return
       refreshing = true
+      let delay = PRESENCE_INTERVAL_MS
       try {
         const result = await client.delivery.sessions.renewPresence(
           config.organizationId,
@@ -263,22 +267,41 @@ export function startProcessPresence(
           { signal: requestSignal(lifetime) }
         )
         if (result.error) {
-          warnRefreshOnce()
-          stop()
-          onLeaseLost?.('renewal')
+          const rejected = [
+            'projects/execution-session-invalid',
+            'projects/harness-session-not-found',
+            'projects/execution-not-found',
+            'projects/unauthorized',
+            'projects/forbidden',
+          ].includes(result.error.code)
+          const reason = rejected
+            ? 'lease-rejected'
+            : result.error.code === 'network/offline'
+              ? 'network-offline'
+              : 'service-unavailable'
+          warnRefreshOnce(reason)
+          if (rejected) {
+            stop()
+            onLeaseLost?.('renewal')
+          } else {
+            // A transport failure does not revoke the capability. Reclaiming
+            // would be refused until this still-owned lease expires.
+            delay = PRESENCE_RETRY_MS
+          }
         }
       } catch {
         if (!lifetime.aborted) warnRefreshOnce()
+        delay = PRESENCE_RETRY_MS
       } finally {
         refreshing = false
+        if (!stopped && !lifetime.aborted && isActive()) {
+          timer = setTimeout(() => void refresh(), delay)
+          timer.unref()
+        }
       }
     }
 
     await refresh()
-    if (!stopped && !lifetime.aborted) {
-      interval = setInterval(() => void refresh(), PRESENCE_INTERVAL_MS)
-      interval.unref()
-    }
   }
 
   void initialize().catch(() => {

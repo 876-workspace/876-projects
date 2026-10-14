@@ -186,6 +186,18 @@ metadata (`presenceFailure`) and are readable with `harness_sessions_get`.
 A live lease cannot be replaced by a second adapter. Track each worker with
 its own session and execution.
 
+Renewal keeps the current capability across transient network/service failures
+and retries after five seconds; successful renewals return to the normal
+25-second interval. Confirmed authorization, execution, or capability rejection
+stops that lease and returns control to native recovery. Requests remain
+serialized, and native idle, host exit, abort, and finalization stop retries.
+Safe stderr diagnostics identify network failure versus lease rejection without
+printing the capability or response details. An outage longer than the lease TTL
+can still create an honest Live gap; retries never fabricate an observation.
+Core service-token refresh also has a referenced ten-second abort deadline:
+credential acquisition happens before the product request's own signal, and a
+stalled shared refresh must not block subsequent renewals indefinitely.
+
 Internal Projects should be configured explicitly with
 `transcriptCapture: "redacted"` and `traceCapture: "tool-metadata"`. The
 global policy default remains `off`.

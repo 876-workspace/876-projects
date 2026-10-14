@@ -25,9 +25,14 @@ async function main() {
     }
     const config = validateConfig(process.env)
     const lifetime = new AbortController()
-    const shutdown = () => lifetime.abort()
-    process.once('SIGINT', shutdown)
-    process.once('SIGTERM', shutdown)
+    const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {
+      warn(`[876 Projects presence] native adapter stopping; signal=${signal}.`)
+      lifetime.abort()
+    }
+    const interrupt = () => shutdown('SIGINT')
+    const terminate = () => shutdown('SIGTERM')
+    process.once('SIGINT', interrupt)
+    process.once('SIGTERM', terminate)
     try {
       await runNativePresence(
         createProjectsOperatorClient(config),
@@ -41,8 +46,8 @@ async function main() {
       )
     } finally {
       lifetime.abort()
-      process.off('SIGINT', shutdown)
-      process.off('SIGTERM', shutdown)
+      process.off('SIGINT', interrupt)
+      process.off('SIGTERM', terminate)
     }
     return
   }
