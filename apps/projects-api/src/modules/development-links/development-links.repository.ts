@@ -79,6 +79,42 @@ export async function list(
   return (rows as PrismaDevelopmentLinkRow[]).map(toRow)
 }
 
+export async function applyMergedPullRequest(
+  tenantId: string,
+  repositoryId: string,
+  url: string,
+  headRevision: string,
+  mergeRevision: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const links = await tx.workItemDevelopmentLink.findMany({
+      where: { tenantId, repositoryId, kind: 'pull-request', url },
+    })
+    for (const link of links) {
+      const metadata =
+        link.metadata &&
+        typeof link.metadata === 'object' &&
+        !Array.isArray(link.metadata)
+          ? link.metadata
+          : {}
+      await tx.workItemDevelopmentLink.update({
+        where: { id: link.id },
+        data: {
+          state: 'merged',
+          metadata: {
+            ...metadata,
+            headRevision,
+            mergeRevision,
+            source: 'github-signed-merge',
+          },
+          updatedAt: BigInt(Math.floor(Date.now() / 1000)),
+        },
+      })
+    }
+    return { updated: links.length }
+  })
+}
+
 export async function retrieve(
   tenantId: string,
   id: string

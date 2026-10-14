@@ -6,6 +6,10 @@ import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { sendProjectsError } from '../../http/result.js'
 import * as repository from './external-work-items.repository.js'
 import {
+  mergedPullRequestSchema,
+  reconcileSignedMerge,
+} from '../development-links/index.js'
+import {
   createGitHubIssueProvider,
   GitHubProviderError,
 } from '../../providers/github-issues.js'
@@ -47,7 +51,9 @@ export function createGitHubWebhookRouter() {
       )
     )
       return sendProjectsError(res, 'projects/unauthorized')
-    if (req.header('x-github-event') !== 'issues') return res.sendStatus(204)
+    const eventKind = req.header('x-github-event')
+    if (eventKind !== 'issues' && eventKind !== 'pull_request')
+      return res.sendStatus(204)
     const deliveryId = req.header('x-github-delivery')
     if (!deliveryId || !/^[a-zA-Z0-9-]{1,100}$/.test(deliveryId))
       return sendProjectsError(res, 'projects/invalid-request')
@@ -56,6 +62,18 @@ export function createGitHubWebhookRouter() {
       payload = JSON.parse(req.body.toString('utf8'))
     } catch {
       return sendProjectsError(res, 'projects/invalid-request')
+    }
+    if (eventKind === 'pull_request') {
+      const parsed = mergedPullRequestSchema.safeParse(payload)
+      if (!parsed.success) return res.sendStatus(204)
+      await repository.enqueueWebhook(
+        deliveryId,
+        String(parsed.data.installation.id),
+        String(parsed.data.repository.id),
+        String(parsed.data.pull_request.number),
+        parsed.data
+      )
+      return res.sendStatus(202)
     }
     const parsed = eventSchema.safeParse(payload)
     if (!parsed.success)
@@ -78,6 +96,22 @@ export function createGitHubWebhookRouter() {
         if (!(await repository.claimWebhook(event.deliveryId))) continue
         // Fetch current remote state; payload arrival order never owns truth.
         try {
+          if (event.eventKind === 'pull-request-merged') {
+            // A signed merge is terminal evidence. It changes link state, never acceptance or Run completion.
+            for (const connection of await repository.webhookConnections(
+              event.installationId,
+              event.githubRepositoryId
+            ))
+              await reconcileSignedMerge(
+                connection.tenantId,
+                connection.repositoryId,
+                connection.fullName,
+                event.payload
+              )
+            await repository.completeWebhook(event.deliveryId)
+            processed++
+            continue
+          }
           const links = await repository.findWebhookLinks(
             event.installationId,
             event.githubRepositoryId,
@@ -113,8 +147,8 @@ export function createGitHubWebhookRouter() {
           await repository.completeWebhook(event.deliveryId)
           processed++
         } catch (error) {
-          if (!(error instanceof GitHubProviderError)) throw error
           await repository.retryWebhook(event.deliveryId, event.attempts + 1)
+          if (!(error instanceof GitHubProviderError)) throw error
         }
       }
       return res.json({ data: { processed }, error: null })

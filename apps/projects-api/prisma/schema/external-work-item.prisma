@@ -91,6 +91,8 @@ model GitHubProjectConfig {
 }
 
 model GitHubWebhookReceipt {
+  eventKind String @default("issues") @map("event_kind")
+  payload Json?
   deliveryId String @id @map("delivery_id")
   installationId String @map("installation_id")
   githubRepositoryId String @map("github_repository_id")
