@@ -5,8 +5,8 @@ export type CycleFilterStatus = CycleStatus | 'all'
 
 export const CYCLE_STATUS_OPTIONS: StatusFilterOption[] = [
   { value: 'all', label: 'All cycles', headingLabel: 'All Cycles' },
-  { value: 'active', label: 'Active', headingLabel: 'Active Cycles' },
   { value: 'upcoming', label: 'Upcoming', headingLabel: 'Upcoming Cycles' },
+  { value: 'active', label: 'Active', headingLabel: 'Active Cycles' },
   { value: 'completed', label: 'Completed', headingLabel: 'Completed Cycles' },
 ]
 

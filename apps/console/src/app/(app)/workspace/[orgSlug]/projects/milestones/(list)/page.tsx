@@ -10,9 +10,8 @@ import { projectsBase } from '@/features/orgs/app-workspaces'
 import { resolveOrg } from '@/features/orgs/org-data'
 import { MilestonesData } from '@/features/projects/components/milestones-data'
 import {
+  isMilestoneStatus,
   MILESTONE_STATUS_OPTIONS,
-  milestoneQueryStatus,
-  resolveMilestoneStatusFilter,
 } from '@/features/projects/milestone-status'
 
 type Props = {
@@ -36,7 +35,6 @@ export default async function OrganizationMilestonesPage({
   const { status } = await searchParams
   const org = await resolveOrg(orgSlug)
   if (!org) notFound()
-  const resolvedStatus = resolveMilestoneStatusFilter(status)
 
   return (
     <div>
@@ -45,9 +43,8 @@ export default async function OrganizationMilestonesPage({
         titleFilter={
           <StatusFilterHeading
             label="Milestones"
-            value={resolvedStatus}
+            value={isMilestoneStatus(status) ? status : 'all'}
             options={MILESTONE_STATUS_OPTIONS}
-            defaultValue="active"
           />
         }
         refresh
@@ -60,7 +57,7 @@ export default async function OrganizationMilestonesPage({
         <MilestonesData
           organizationId={org.id}
           base={projectsBase(orgSlug)}
-          status={milestoneQueryStatus(resolvedStatus)}
+          status={isMilestoneStatus(status) ? status : undefined}
         />
       </Suspense>
     </div>

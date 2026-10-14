@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { IssuesToolbar } from './issues-toolbar'
 
 export function IssuesSection({ children }: { children: ReactNode }) {
-  const status = useSearchParams().get('status') ?? 'active'
+  const status = useSearchParams().get('status') ?? 'all'
 
   return (
     <div className="space-y-5">

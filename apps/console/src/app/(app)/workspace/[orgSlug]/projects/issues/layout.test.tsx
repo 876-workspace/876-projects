@@ -81,7 +81,7 @@ describe('the organization Issues list route', () => {
       )
 
       expect(
-        screen.getByRole('heading', { name: 'Active Issues' })
+        screen.getByRole('heading', { name: 'All Issues' })
       ).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Add' })).toHaveAttribute(
         'href',
@@ -89,7 +89,7 @@ describe('the organization Issues list route', () => {
       )
     })
 
-    it('defaults to the active filter when the query string carries none', async () => {
+    it('passes no status filter when the query string carries none', async () => {
       render(
         await OrganizationIssuesPage({
           params: Promise.resolve({ orgSlug: 'efesto' }),
@@ -101,7 +101,7 @@ describe('the organization Issues list route', () => {
       expect(mocks.issuesData).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: 'org_123',
-          status: 'active',
+          status: undefined,
         })
       )
     })
@@ -119,7 +119,7 @@ describe('the organization Issues list route', () => {
       )
     })
 
-    it('falls back to active for an unrecognised status', async () => {
+    it('drops an unrecognised status rather than forwarding it', async () => {
       render(
         await OrganizationIssuesPage({
           params: Promise.resolve({ orgSlug: 'efesto' }),
@@ -128,7 +128,7 @@ describe('the organization Issues list route', () => {
       )
 
       expect(mocks.issuesData).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'active' })
+        expect.objectContaining({ status: undefined })
       )
     })
 

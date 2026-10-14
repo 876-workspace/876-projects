@@ -4,8 +4,9 @@ import { ResourceToolbar } from '@876/ui/resource-toolbar'
 import { StatusFilterHeading } from '@876/ui/status-filter-heading'
 
 import {
+  isIssueStatus,
   ISSUE_STATUS_OPTIONS,
-  resolveIssueStatusFilter,
+  type IssueFilterStatus,
 } from '@/features/projects/issue-status'
 import { projectsBase } from '@/features/orgs/app-workspaces'
 
@@ -16,7 +17,9 @@ export function IssuesToolbar({
   orgSlug: string
   status: string
 }) {
-  const selectedStatus = resolveIssueStatusFilter(status)
+  const selectedStatus: IssueFilterStatus = isIssueStatus(status)
+    ? status
+    : 'active'
 
   return (
     <ResourceToolbar
