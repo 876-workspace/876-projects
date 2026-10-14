@@ -318,7 +318,13 @@ describe('process-owned Projects session presence', () => {
   it('notifies the native owner and stops renewal when a lease is rejected', async () => {
     vi.useFakeTimers()
     const { client, sessions } = createClient({
-      refresh: async () => failure<HarnessSession>(),
+      refresh: async () => ({
+        data: null,
+        error: {
+          code: 'projects/execution-session-invalid',
+          message: 'Rejected',
+        },
+      }),
     })
     const onLeaseLost = vi.fn()
     const stop = startProcessPresence(
@@ -333,6 +339,78 @@ describe('process-owned Projects session presence', () => {
     await vi.waitFor(() => expect(onLeaseLost).toHaveBeenCalledWith('renewal'))
     expect(sessions.renewPresence).toHaveBeenCalledOnce()
     stop()
+  })
+
+  it.each([
+    'network/offline',
+    'projects/invalid-response',
+    'projects/internal-error',
+  ])(
+    'keeps the owned capability and retries after a transient %s response',
+    async (code) => {
+      vi.useFakeTimers()
+      const refresh = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error: { code, message: 'private detail' },
+        })
+        .mockResolvedValue(success(session))
+      const { client, sessions } = createClient({ refresh })
+      const onLeaseLost = vi.fn()
+      const warn = vi.fn()
+      const stop = startProcessPresence(
+        client,
+        config,
+        env,
+        new AbortController().signal,
+        warn,
+        onLeaseLost
+      )
+      await vi.waitFor(() =>
+        expect(sessions.renewPresence).toHaveBeenCalledOnce()
+      )
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(2)
+      expect(sessions.beginPresence).toHaveBeenCalledOnce()
+      for (const call of [1, 2])
+        expect(sessions.renewPresence).toHaveBeenNthCalledWith(
+          call,
+          config.organizationId,
+          session.id,
+          'session-bound-token',
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        )
+      expect(onLeaseLost).not.toHaveBeenCalled()
+      expect(warn.mock.calls.flat().join(' ')).not.toContain('private detail')
+      await vi.advanceTimersByTimeAsync(25_000)
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(3)
+      stop()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(sessions.renewPresence).toHaveBeenCalledTimes(3)
+    }
+  )
+
+  it('cancels a scheduled transient retry when the native owner stops', async () => {
+    vi.useFakeTimers()
+    const { client, sessions } = createClient({
+      refresh: async () => failure(),
+    })
+    const lifetime = new AbortController()
+    const stop = startProcessPresence(
+      client,
+      config,
+      env,
+      lifetime.signal,
+      vi.fn()
+    )
+    await vi.waitFor(() =>
+      expect(sessions.renewPresence).toHaveBeenCalledOnce()
+    )
+    lifetime.abort()
+    stop()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(sessions.renewPresence).toHaveBeenCalledOnce()
   })
 
   it('refuses mismatched session and execution ownership', async () => {

@@ -141,6 +141,8 @@ export async function runNativePresence(
   let lastLifecycleCheckAt = 0
   let retryPresenceAt = 0
   let stop: (() => void) | undefined
+  let checkingLifecycle = false
+  let finalized = false
   try {
     while (!signal.aborted) {
       // The PID must be supplied by the harness that owns this exact native
@@ -170,7 +172,12 @@ export async function runNativePresence(
           if (offset < size && chunk.byteSize > 0) continue
         }
       }
-      if (state.ended) return
+      if (state.ended || finalized) {
+        warn(
+          `[876 Projects presence] native adapter stopped; reason=${finalized ? 'finalized' : 'session-ended'}.`
+        )
+        return
+      }
       if (started && state.activeTasks.size === 0) {
         // An open Run is durable work, not proof that its native session is
         // currently executing. Let the lease expire while awaiting input.
@@ -194,30 +201,36 @@ export async function runNativePresence(
       }
       // Native idle and canonical completion are separate: do not complete a
       // Run on silence, but stop the companion after finalization even idle.
-      if (Date.now() - lastLifecycleCheckAt >= 5_000) {
+      if (!checkingLifecycle && Date.now() - lastLifecycleCheckAt >= 5_000) {
         lastLifecycleCheckAt = Date.now()
-        try {
-          const [execution, run] = await Promise.all([
-            client.delivery.executions.retrieve(
-              config.organizationId,
-              env.PROJECTS_EXECUTION_ID ?? '',
-              { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
-            ),
-            client.delivery.runs.retrieve(
-              config.organizationId,
-              env.PROJECTS_RUN_ID ?? '',
-              { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
-            ),
-          ])
-          const executionTerminal =
-            !execution.error && execution.data.status !== 'running'
-          const runTerminal =
-            !run.error &&
-            ['completed', 'failed', 'canceled'].includes(run.data.status)
-          if (executionTerminal && runTerminal) return
-        } catch {
-          // A temporary status-read failure cannot make an active Run vanish.
-        }
+        checkingLifecycle = true
+        // Keep observing the native log and host while remote reads wait for
+        // credential refresh or transport. One checkpoint may be in flight.
+        void Promise.all([
+          client.delivery.executions.retrieve(
+            config.organizationId,
+            env.PROJECTS_EXECUTION_ID ?? '',
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
+          ),
+          client.delivery.runs.retrieve(
+            config.organizationId,
+            env.PROJECTS_RUN_ID ?? '',
+            { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }
+          ),
+        ])
+          .then(([execution, run]) => {
+            finalized =
+              !execution.error &&
+              execution.data.status !== 'running' &&
+              !run.error &&
+              ['completed', 'failed', 'canceled'].includes(run.data.status)
+          })
+          .catch(() => {
+            // Remote failure cannot stop observation of actual native work.
+          })
+          .finally(() => {
+            checkingLifecycle = false
+          })
       }
       await new Promise<void>((resolve) => {
         const done = () => {

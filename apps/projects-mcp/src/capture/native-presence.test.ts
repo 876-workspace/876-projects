@@ -60,12 +60,25 @@ describe('native root presence lifecycle', () => {
         },
         error: null,
       })
-      vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-        get data() {
-          return { status: executionStatus }
-        },
-        error: null,
-      } as never)
+      const executionLookup = vi
+        .spyOn(client.delivery.executions, 'retrieve')
+        .mockResolvedValue({
+          get data() {
+            return { status: executionStatus }
+          },
+          error: null,
+        } as never)
+      let releaseCheckpoint: (() => void) | undefined
+      executionLookup.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            releaseCheckpoint = () =>
+              resolve({
+                data: { status: executionStatus },
+                error: null,
+              } as never)
+          })
+      )
       vi.spyOn(client.delivery.runs, 'retrieve').mockImplementation(
         async () => ({ data: { status: runStatus }, error: null }) as never
       )
@@ -75,6 +88,7 @@ describe('native root presence lifecycle', () => {
       presence.start.mockReturnValue(presence.stop)
       presence.stop.mockClear()
       presence.start.mockClear()
+      let done: Promise<void> | undefined
       try {
         await writeFile(
           path,
@@ -82,7 +96,7 @@ describe('native root presence lifecycle', () => {
             ? `${JSON.stringify(muse('started', 'root', nativeSessionId))}\n`
             : `${JSON.stringify({ type: 'session_meta', payload: { id: nativeSessionId } })}\n${JSON.stringify(codex('task_started'))}\n`
         )
-        const done = runNativePresence(
+        done = runNativePresence(
           client,
           {
             organizationId: 'org',
@@ -101,7 +115,9 @@ describe('native root presence lifecycle', () => {
           lifetime.signal,
           vi.fn()
         )
-        await vi.waitFor(() => expect(presence.start).toHaveBeenCalledOnce())
+        await vi.waitFor(() => expect(presence.start).toHaveBeenCalledOnce(), {
+          timeout: 7000,
+        })
         await appendFile(
           path,
           harness === 'muse'
@@ -119,6 +135,7 @@ describe('native root presence lifecycle', () => {
         await vi.waitFor(() => expect(presence.stop).toHaveBeenCalledOnce(), {
           timeout: 3000,
         })
+        releaseCheckpoint?.()
         await appendFile(
           path,
           harness === 'muse'
@@ -149,7 +166,9 @@ describe('native root presence lifecycle', () => {
         })
         await done
       } finally {
+        releaseCheckpoint?.()
         lifetime.abort()
+        await done
         nowSpy.mockRestore()
         await rm(directory, { recursive: true, force: true })
       }
