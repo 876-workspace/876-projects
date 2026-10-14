@@ -338,11 +338,16 @@ export async function runChildCommand(
   const warn =
     dependencies.warn ?? ((message) => process.stderr.write(`${message}\n`))
   const spawnChild = dependencies.spawnChild ?? spawn
+  // A wrapper may finish only the execution it registered and owns. When the
+  // host supplies pre-existing lineage IDs (for example an interactive root's
+  // session and execution), the wrapper must never terminate that execution
+  // merely because the wrapped child exited.
+  const claimsProcessOwnership =
+    !env.PROJECTS_EXECUTION_ID && !env.PROJECTS_HARNESS_SESSION_ID
   if (
     dependencies.client &&
     dependencies.config &&
-    !env.PROJECTS_EXECUTION_ID &&
-    !env.PROJECTS_HARNESS_SESSION_ID &&
+    claimsProcessOwnership &&
     env.PROJECTS_RUN_ID &&
     env.PROJECTS_HARNESS_KEY
   ) {
@@ -356,6 +361,10 @@ export async function runChildCommand(
       safeWarning(warn, 'identity')
     }
   }
+  const ownsProcessExecution =
+    claimsProcessOwnership &&
+    Boolean(env.PROJECTS_EXECUTION_ID) &&
+    Boolean(env.PROJECTS_HARNESS_SESSION_ID)
   let child: ChildLike
   try {
     child = spawnChild(command, args, {
@@ -365,7 +374,7 @@ export async function runChildCommand(
     })
   } catch {
     safeWarning(warn, 'command')
-    if (dependencies.client && dependencies.config) {
+    if (dependencies.client && dependencies.config && ownsProcessExecution) {
       try {
         await finishProcessExecution(
           dependencies.client,
@@ -432,7 +441,7 @@ export async function runChildCommand(
   for (const [signal, forward] of forwarders) signalSource.off(signal, forward)
   lifetime.abort()
   stopPresence()
-  if (dependencies.client && dependencies.config) {
+  if (dependencies.client && dependencies.config && ownsProcessExecution) {
     try {
       await finishProcessExecution(
         dependencies.client,
