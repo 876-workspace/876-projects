@@ -16,8 +16,8 @@ export type IssueFilterStatus = IssueStatus | 'all'
 
 export const PROJECT_STATUS_OPTIONS: StatusFilterOption[] = [
   { value: 'all', label: 'All projects', headingLabel: 'All Projects' },
-  { value: 'planned', label: 'Planned', headingLabel: 'Planned Projects' },
   { value: 'active', label: 'Active', headingLabel: 'Active Projects' },
+  { value: 'planned', label: 'Planned', headingLabel: 'Planned Projects' },
   { value: 'paused', label: 'Paused', headingLabel: 'Paused Projects' },
   {
     value: 'completed',
@@ -29,6 +29,7 @@ export const PROJECT_STATUS_OPTIONS: StatusFilterOption[] = [
 
 export const ISSUE_STATUS_OPTIONS: StatusFilterOption[] = [
   { value: 'all', label: 'All issues', headingLabel: 'All Issues' },
+  { value: 'active', label: 'Active', headingLabel: 'Active Issues' },
   { value: 'backlog', label: 'Backlog', headingLabel: 'Backlog Issues' },
   { value: 'todo', label: 'Todo', headingLabel: 'Todo Issues' },
   {
