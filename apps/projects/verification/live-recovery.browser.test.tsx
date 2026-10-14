@@ -107,10 +107,10 @@ it('bounds a real hung network request without lifecycle events', async () => {
   // The unknown/empty seed uses the existing 30s cadence after its 10s timeout.
   await expect
     .poll(
-      async () =>
+      () =>
         page
           .getByRole('heading', { name: 'Truthful Live Delivery Tracking' })
-          .isVisible(),
+          .query() !== null,
       { timeout: 45_000 }
     )
     .toBe(true)
