@@ -5,7 +5,7 @@ import { Page } from '@876/ui/page'
 import { PlatformOrganizationUnavailable } from '@/components/patterns/platform-organization-unavailable'
 import { IssuesData } from '@/features/projects/components/issues-data'
 import { ISSUES_SKELETON_COLUMNS } from '@/features/projects/components/issues-skeleton-columns'
-import { isIssueStatus } from '@/features/projects/issue-status'
+import { resolveIssueStatusFilter } from '@/features/projects/issue-status'
 import { projectsBase } from '@/features/orgs/app-workspaces'
 import { getPlatformOrganization } from '@/lib/platform-org'
 
@@ -21,6 +21,7 @@ export default async function PlatformIssuesPage({
   const org = await getPlatformOrganization()
   const { status } = await searchParams
   if (!org) return <PlatformOrganizationUnavailable />
+  const selectedStatus = resolveIssueStatusFilter(status)
 
   return (
     <Page>
@@ -33,7 +34,7 @@ export default async function PlatformIssuesPage({
           <IssuesData
             organizationId={org.id}
             base={projectsBase(null)}
-            status={isIssueStatus(status) ? status : undefined}
+            status={selectedStatus === 'all' ? undefined : selectedStatus}
           />
         </Suspense>
       </IssuesSection>
