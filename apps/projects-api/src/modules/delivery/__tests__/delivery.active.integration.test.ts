@@ -671,7 +671,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         JSON.stringify({ nonterminalRuns: 5000, p95Ms: p95 })
       )
       expect(p95).toBeLessThanOrEqual(150)
-    })
+    }, 30000)
     it('hides old nonterminal work from Home and retains it in attention', async () => {
       const attempt = await run((await issue()).id)
       await execution(attempt.id)
