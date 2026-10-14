@@ -2,6 +2,7 @@ import {
   resolveGuidance,
   systemGuidanceSeed,
   guidanceResolveInputSchema,
+  observedExecutionLease,
   type GuidanceArtifactInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
@@ -15,7 +16,6 @@ import {
   resolveEnabledTenant,
   getCompactRunContext,
 } from '../delivery/index.js'
-import { LIVE_EXECUTION_TTL_SECONDS } from '@876/projects/contracts'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
 import * as repository from './guidance.repository.js'
@@ -103,14 +103,12 @@ export async function resolve(
       ? await retrieveSession(organizationId, execution.data.harnessSessionId)
       : null
     if (session?.error) return session.error
-    const metadata = session?.data.metadata
-    const observed = metadata?.leaseObservedAt
     result.compliance.live =
-      execution.data.status === 'running' &&
-      session?.data.status === 'active' &&
-      metadata?.leaseExecutionId === execution.data.id &&
-      typeof observed === 'number' &&
-      Math.floor(Date.now() / 1000) - observed <= LIVE_EXECUTION_TTL_SECONDS
+      observedExecutionLease(
+        execution.data,
+        session?.data ?? null,
+        Math.floor(Date.now() / 1000)
+      ).state === 'live'
         ? 'observed'
         : 'missing'
     if (result.compliance.live === 'missing')

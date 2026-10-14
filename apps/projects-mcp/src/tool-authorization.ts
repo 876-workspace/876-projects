@@ -7,7 +7,10 @@ import { toolError, withToolErrorBoundary, type ToolResult } from './format'
 import { DelegationError, resolveDelegationPrincipal } from './principal'
 import { MCP_TOOL_POLICY } from './tool-policy'
 import { documentWritingWarnings } from '@876/projects/document-quality'
-import { lifecycleGuidanceHints } from './guidance-tools'
+import {
+  invalidateRuntimeGuidance,
+  readRuntimeGuidance,
+} from './runtime-guidance'
 import { trackingReminders } from './tracking-reminders'
 import { callerExecutionId } from './authorization'
 
@@ -67,6 +70,7 @@ export function withToolAuthorization(
               if (denied) return denied
             }
             let result = await handler(...args)
+            if (policy?.access === 'write') invalidateRuntimeGuidance(client)
             result = {
               ...result,
               content: [
@@ -92,12 +96,30 @@ export function withToolAuthorization(
             // apparent failure (and invite duplicate retries).
             let guidance: string[]
             try {
-              guidance = await lifecycleGuidanceHints(
-                client,
-                config,
-                name,
-                root
-              )
+              const executionId =
+                config.principal?.grant.executionId ?? callerExecutionId()
+              const boundary =
+                name === 'runs_complete'
+                  ? 'handoff'
+                  : name === 'runs_update' && root.status === 'verifying'
+                    ? 'verification'
+                    : 'tool'
+              const snapshot =
+                executionId && name !== 'execution_runtime_guidance'
+                  ? await readRuntimeGuidance(
+                      client,
+                      config,
+                      executionId,
+                      boundary
+                    )
+                  : null
+              guidance = snapshot?.error
+                ? [
+                    'GUIDANCE_NOT_RESOLVED: Runtime state unavailable. Preserve this successful result and repair tracking.',
+                  ]
+                : (snapshot?.data.obligations ?? [])
+                    .slice(0, 3)
+                    .map((item) => `${item.code}: ${item.message}`)
             } catch {
               guidance = [
                 'GUIDANCE_NOT_RESOLVED: Tracking compliance could not be checked. Preserve the successful tool result; verify the assignment and native lease through recovery.',

@@ -13,10 +13,10 @@ import {
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import type { Config } from './config'
-import { callerExecutionId } from './authorization'
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format'
+import { registerRuntimeGuidanceTool } from './runtime-guidance'
 
 const resolutions = new Map<
   string,
@@ -29,55 +29,6 @@ const bodies = new Map<
     revision: z.infer<typeof guidanceRevisionSchema>
   }
 >()
-const hints = new Set<string>()
-
-export async function lifecycleGuidanceHints(
-  client: ProjectsOperatorClient,
-  config: Config,
-  name: string,
-  input: Record<string, unknown>
-): Promise<string[]> {
-  const executionId = config.principal?.grant.executionId ?? callerExecutionId()
-  if (!executionId) return []
-  const boundary =
-    name === 'execution_delegate'
-      ? 'topology'
-      : name === 'development_reconcile'
-        ? 'reconciliation'
-        : name === 'runs_complete'
-          ? 'completion'
-          : name === 'runs_update' && input.status === 'verifying'
-            ? 'verification'
-            : name === 'execution_update' && input.status === 'running'
-              ? 'resume'
-              : null
-  // Every attributed call rechecks server facts, including Issue reads. Ordinary
-  // activity never mints or renews native leases; only native adapters do that.
-  const resolution = await resolveAssignmentGuidance(client, config, {
-    executionId,
-    boundary: boundary ?? 'startup',
-    workIntent:
-      boundary === 'verification'
-        ? 'verification'
-        : boundary === 'reconciliation'
-          ? 'reconciliation'
-          : 'implementation',
-    recovery: boundary === 'resume',
-    executionPattern: boundary === 'topology' ? 'orchestrated' : 'direct',
-  })
-  const delta = boundary
-    ? resolution.required.flatMap((item) => {
-        const key = `${executionId}:${item.revisionId}:${boundary}`
-        if (hints.has(key)) return []
-        hints.add(key)
-        return [`${item.slug} (${item.revisionId}): ${item.card.summary}`]
-      })
-    : []
-  return [
-    ...delta,
-    ...resolution.warnings.map((w) => `${w.code}: ${w.message}`),
-  ]
-}
 
 export async function resolveAssignmentGuidance(
   client: ProjectsOperatorClient,
@@ -162,6 +113,7 @@ export function registerGuidanceTools(
   client: ProjectsOperatorClient,
   config: Config
 ) {
+  registerRuntimeGuidanceTool(server, client, config)
   server.registerTool(
     'guidance_resolve',
     {

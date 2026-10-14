@@ -10,10 +10,20 @@ describe('recurring tracking reminders', () => {
   it('keeps GitHub evidence and agreed completion separate from PR updates', () => {
     const text = trackingReminders('issue_development_link', true).join('\n')
     expect(text).toContain('Server activity is not a Live lease')
-    expect(text).toContain(
-      'PR creation or update does not automatically complete'
-    )
-    expect(text).toContain('precise wait')
+    expect(text).toContain('A PR alone does not complete')
+    expect(text).toContain('verified real GitHub Issue')
+  })
+  it('includes Tasks on every attributed tool, within the continuation budget', () => {
+    for (const name of [
+      'projects_list',
+      'guidance_get',
+      'execution_context',
+      'verification_update',
+    ]) {
+      const text = trackingReminders(name, true).join('\n')
+      expect(text).toContain('Run Tasks current')
+      expect(text.split(/\s+/).length).toBeLessThanOrEqual(80)
+    }
   })
   it('retains a reminder on ordinary reads without creating artificial work', () => {
     expect(trackingReminders('projects_list', false)).toHaveLength(1)

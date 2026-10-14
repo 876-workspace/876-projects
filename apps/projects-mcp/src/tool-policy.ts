@@ -101,6 +101,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   run_steps_list: read('run.read', MINIMAL_PROFILES),
   decisions_list: read('run.read', MINIMAL_PROFILES),
   execution_context: read('execution.self.read', MINIMAL_PROFILES),
+  execution_runtime_guidance: read('execution.self.read', MINIMAL_PROFILES),
   execution_reports_list: read('run.read'),
   ai_catalog_models_list: read('projects.read'),
   ai_catalog_model_get: read('projects.read'),

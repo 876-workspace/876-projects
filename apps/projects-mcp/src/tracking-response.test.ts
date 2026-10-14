@@ -8,7 +8,7 @@ describe('tracking response recovery', () => {
   it('preserves a successful read and repeats the missing-compliance instruction when guidance is unavailable', async () => {
     const { client } = createClient()
     const resolve = vi
-      .spyOn(client.guidance, 'resolve')
+      .spyOn(client.delivery.executions, 'retrieve')
       .mockRejectedValue(new Error('offline'))
     let invoke!: (input: unknown) => Promise<ToolResult>
     const server = {
