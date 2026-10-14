@@ -5,7 +5,14 @@ const RUN_TRANSITIONS: Partial<Record<RunStatus, ReadonlySet<RunStatus>>> = {
   planning: new Set(['ready', 'blocked', 'canceled', 'failed']),
   ready: new Set(['implementing', 'blocked', 'canceled', 'failed']),
   implementing: new Set(['verifying', 'blocked', 'canceled', 'failed']),
-  verifying: new Set(['completed', 'blocked', 'canceled', 'failed']),
+  // Verification can discover corrections without inventing an external blocker.
+  verifying: new Set([
+    'implementing',
+    'completed',
+    'blocked',
+    'canceled',
+    'failed',
+  ]),
   blocked: new Set([
     'planning',
     'ready',

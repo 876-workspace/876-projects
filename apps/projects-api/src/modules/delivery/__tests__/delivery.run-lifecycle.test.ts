@@ -24,6 +24,7 @@ describe('run lifecycle', () => {
     ['planning', 'ready'],
     ['ready', 'implementing'],
     ['implementing', 'verifying'],
+    ['verifying', 'implementing'],
     ['verifying', 'completed'],
   ])('permits %s → %s', (from, to) =>
     expect(canTransitionRun(from, to)).toBe(true)
