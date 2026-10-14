@@ -4,7 +4,7 @@
   "crons": [
     {
       "path": "/internal/reconciliation/drain",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 9 * * *"
     },
     {
       "path": "/internal/automation/drain",
