@@ -4,6 +4,7 @@ import type { Project } from '@876/projects/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { MilestoneFilterBar } from './milestone-filter-bar'
+import type { MilestoneFilterStatus } from '../milestone-filters'
 
 function makeProject(overrides: Partial<Project> = {}): Project {
   return {
@@ -34,10 +35,10 @@ function makeProject(overrides: Partial<Project> = {}): Project {
 
 function renderBar({
   project = '',
-  status = 'all',
+  status = 'active',
 }: {
   project?: string
-  status?: string
+  status?: MilestoneFilterStatus
 } = {}) {
   return render(
     <MilestoneFilterBar
@@ -55,10 +56,10 @@ afterEach(() => {
 
 describe('MilestoneFilterBar', () => {
   it('shows the current filters and no Apply button', () => {
-    renderBar({ project: 'prj_1', status: 'open' })
+    renderBar({ project: 'prj_1', status: 'active' })
 
     expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
-    expect(screen.getByLabelText('Status')).toHaveValue('open')
+    expect(screen.getByLabelText('Status')).toHaveValue('active')
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
