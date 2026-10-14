@@ -9,8 +9,9 @@ import { PlatformOrganizationUnavailable } from '@/components/patterns/platform-
 import { projectsBase } from '@/features/orgs/app-workspaces'
 import { MilestonesData } from '@/features/projects/components/milestones-data'
 import {
-  isMilestoneStatus,
   MILESTONE_STATUS_OPTIONS,
+  milestoneQueryStatus,
+  resolveMilestoneStatusFilter,
 } from '@/features/projects/milestone-status'
 import { getPlatformOrganization } from '@/lib/platform-org'
 
@@ -24,6 +25,7 @@ export default async function PlatformMilestonesPage({
   const org = await getPlatformOrganization()
   const { status } = await searchParams
   if (!org) return <PlatformOrganizationUnavailable />
+  const resolvedStatus = resolveMilestoneStatusFilter(status)
 
   return (
     <Page>
@@ -32,8 +34,9 @@ export default async function PlatformMilestonesPage({
         titleFilter={
           <StatusFilterHeading
             label="Milestones"
-            value={isMilestoneStatus(status) ? status : 'all'}
+            value={resolvedStatus}
             options={MILESTONE_STATUS_OPTIONS}
+            defaultValue="active"
           />
         }
         refresh
@@ -46,7 +49,7 @@ export default async function PlatformMilestonesPage({
         <MilestonesData
           organizationId={org.id}
           base={projectsBase(null)}
-          status={isMilestoneStatus(status) ? status : undefined}
+          status={milestoneQueryStatus(resolvedStatus)}
         />
       </Suspense>
     </Page>
