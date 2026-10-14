@@ -1,5 +1,32 @@
 # `@876/projects-mcp`
 
+### Runtime Guidance
+
+`execution_runtime_guidance` reads typed assignment, identity, exact native lease,
+Task counts, Run/Step, verification, development evidence and obligations.
+It never updates work or renews leases. Attributed tool results carry a compact
+invariant plus state-aware attention, including ordinary reads.
+
+Install `876-projects-guidance` and add the guidance commands from `templates/hooks`
+alongside capture. Set the actual `PROJECTS_EXECUTION_ID` and
+`PROJECTS_EXTERNAL_SESSION_ID` on the owning harness host, plus normal scoped
+Projects configuration. Bind children independently. `PROJECTS_GUIDANCE_MODE=shadow`
+computes without hook injection; `canary` injects for selected internal hosts.
+The private hook cache uses `~/.876/runtime/guidance` with 8s healthy/2s attention
+TTLs; recovery and stop refresh. Projects tool boundaries invalidate cached state.
+Failed guidance preserves successful tool results.
+
+Compact hooks prepare state; SessionStart(compact) or the next tool hook delivers
+recovery context. Codex stop audits use system messages; Claude stop audits use
+additional context with loop protection. Neither completes a Run. Muse retains
+MCP reminders and native presence without claimed lifecycle parity.
+
+OpenCode can install `dist/opencode-guidance-plugin.js` separately from the
+presence/task plugins with `PROJECTS_RUNTIME_GUIDANCE_OPENCODE=1`. It uses only
+public tool.execute.after and session.compacted events. Startup/compact recovery
+arrives at the next tool output; unsupported stop/start context hooks are not
+invented. See [the architecture guide](../../docs/architecture/projects-guidance.md).
+
 Model Context Protocol (MCP) server providing stdio tool interfaces for the 876 Projects workspace.
 
 For AI agent protocols, reading/writing guidelines, and system prompt snippets, see [MCP Agent Guide](../../docs/projects/mcp-agent-guide.md).

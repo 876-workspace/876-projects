@@ -1,5 +1,57 @@
 # Projects guidance and deterministic tracking
 
+## Runtime Guidance
+
+Repository Guidance teaches stable rules. Runtime Guidance projects the current
+assignment and obligations from recorded execution, native lease, compact Run
+context, Tasks, verification and development links. `execution_runtime_guidance`
+is read-only: it never renews presence, synchronizes Tasks or advances work.
+The registry compliance resolver shares the exact execution lease predicate.
+Unknown facts remain unknown; compact context does not expose a passed-check
+count, so that field is null. Task reconciliation attention derives from empty
+checklists, a verification stage mismatch or pending work with no active Task;
+it does not observe unreported engineering activity.
+
+Every attributed Projects result includes a small operational invariant.
+Attention items derive from the same Run context. Successful writes remain
+successful when guidance is unavailable. Runtime state is cached per client,
+organization and execution for 8 seconds when healthy and 2 seconds when it
+needs attention; writes invalidate the client cache. Startup, resume, compact,
+verification and handoff force refresh. No cached lease survives its expiry.
+
+`876-projects-guidance hook codex-cli|claude-code` is independent of capture.
+Hosts bind the actual Execution and native session through the validated
+Projects environment. Hook caches contain only typed operational state, use
+private file permissions and atomic replacement, and never persist native
+prompts, tool arguments, transcripts or reasoning. Shadow computes operational
+codes without injection; canary injects context. Healthy continuation targets
+80 words; attention targets 140 words; recovery context is bounded at 400 words.
+Missing or invalid bindings require recovery rather than guessing an assignment.
+
+Hook contracts were checked against [Codex hooks](https://learn.chatgpt.com/docs/hooks)
+and [Claude Code hooks](https://code.claude.com/docs/en/hooks) on 2026-10-14.
+Compact events refresh state but do not support direct model-context injection.
+Rehydration uses SessionStart with source compact or the next supported tool
+hook. Codex Stop/SubagentStop expose the audit as a system message because their
+advisory output is not model context; they never block or auto-complete.
+Claude Stop accepts additionalContext; stop_hook_active suppresses repeat loops.
+SubagentStart teaches independent child identity without presenting the root’s
+assignment as the child’s own. Parent integration remains the root’s responsibility.
+
+The opt-in OpenCode guidance plugin uses documented tool.execute.after output
+and session.compacted metadata, verified against the installed plugin contract.
+It appends guidance without inspecting arguments or messages and leaves native
+presence and todo.updated synchronization separate. OpenCode startup/compact
+context reaches the next tool result; full startup/stop parity is not claimed.
+Muse retains native presence and MCP reminders; additional lifecycle hooks remain
+a capability gap. Session wrappers may explicitly read Runtime Guidance at
+startup/resume without claiming hook parity.
+
+GitHub metadata uses descriptive capability names. Internal Projects keys stay
+in Projects/runtime context and development links. Closing syntax references
+only a verified real repository GitHub Issue; no GitHub Issue means no related
+issue section. PR existence never implies Run completion or production rollout.
+
 Projects keeps enforcement separate from explanatory guidance. Tool schemas,
 authorization, lifecycle transitions and observed runtime leases own facts.
 Guidance explains the workflow; it cannot prove activity, understanding or
