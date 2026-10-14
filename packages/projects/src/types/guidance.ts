@@ -1,0 +1,207 @@
+import { z } from 'zod'
+
+export const guidanceEnforcementSchema = z.enum([
+  'mandatory',
+  'recommended',
+  'optional',
+])
+export const guidanceApplicabilitySchema = z
+  .object({
+    workIntents: z.array(z.string()).default([]),
+    roles: z.array(z.string()).default([]),
+    executionPatterns: z.array(z.string()).default([]),
+    harnesses: z.array(z.string()).default([]),
+    recoveryOnly: z.boolean().default(false),
+  })
+  .strict()
+export const guidanceCardSchema = z
+  .object({
+    summary: z
+      .string()
+      .min(1)
+      .refine(
+        (value) => value.trim().split(/\s+/).length <= 120,
+        'Cards must contain at most 120 words'
+      ),
+    rules: z.array(z.string()).default([]),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      [value.summary, ...value.rules].join(' ').trim().split(/\s+/).length <=
+      120,
+    'Cards must contain at most 120 words'
+  )
+export const guidanceRevisionInputSchema = z
+  .object({
+    bodyMarkdown: z
+      .string()
+      .min(1)
+      .refine(
+        (value) => new TextEncoder().encode(value).length <= 32768,
+        'Guidance body exceeds 32 KiB'
+      ),
+    card: guidanceCardSchema,
+    applicability: guidanceApplicabilitySchema,
+    enforcement: guidanceEnforcementSchema,
+    changeSummary: z.string().max(1000),
+  })
+  .strict()
+export const guidanceArtifactInputSchema = z
+  .object({
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
+      .max(160),
+    name: z.string().min(1).max(200),
+    description: z.string().max(1000),
+    kind: z.enum([
+      'core',
+      'rule',
+      'guide',
+      'harness-guide',
+      'reference',
+      'template',
+    ]),
+    ownerType: z.literal('system').default('system'),
+    ownerId: z.null().default(null),
+    scopeType: z.literal('system').default('system'),
+    scopeId: z.null().default(null),
+    protected: z.boolean().default(false),
+  })
+  .strict()
+export const guidanceRevisionSchema = guidanceRevisionInputSchema.extend({
+  id: z.string(),
+  guidanceId: z.string(),
+  revision: z.number().int().positive(),
+  checksum: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  source: z.enum(['seed', 'console', 'api']),
+  createdByUserId: z.string().nullable(),
+  createdAt: z.number(),
+})
+export const guidanceArtifactSchema = guidanceArtifactInputSchema.extend({
+  id: z.string(),
+  status: z.enum(['draft', 'published', 'retired']),
+  managedBy: z.enum(['seed', 'console']),
+  stableRevisionId: z.string().nullable(),
+  canaryRevisionId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export const guidanceResolveInputSchema = z
+  .object({
+    mode: z
+      .enum(['resolve', 'catalog'])
+      .default('resolve')
+      .describe('Resolve applicable cards or discover the published catalog.'),
+    workIntent: z
+      .enum([
+        'planning',
+        'implementation',
+        'review',
+        'verification',
+        'investigation',
+        'documentation',
+        'reconciliation',
+      ])
+      .default('implementation')
+      .describe('Authorized workflow being performed.'),
+    projectId: z.string().optional().describe('Owning Project ID.'),
+    issueId: z.string().optional().describe('Assigned Issue ID.'),
+    runId: z.string().optional().describe('Current implementation Run ID.'),
+    executionId: z
+      .string()
+      .optional()
+      .describe(
+        'Actual Execution ID; authoritative source of harness identity.'
+      ),
+    executionPattern: z
+      .enum(['direct', 'orchestrated', 'parallel', 'continued', 'mixed'])
+      .default('direct')
+      .describe('Actual execution topology.'),
+    role: z
+      .string()
+      .default('implementer')
+      .describe('Assigned execution role; workers use worker.'),
+    harnessKey: z
+      .string()
+      .optional()
+      .describe(
+        'Harness identity before an Execution exists; ignored when Execution is known.'
+      ),
+    recovery: z
+      .boolean()
+      .default(false)
+      .describe('True at resume, takeover or degraded tracking recovery.'),
+    channel: z
+      .enum(['stable', 'canary'])
+      .default('stable')
+      .describe('Guidance release channel; canary is for internal evaluation.'),
+    repoContract: z
+      .enum(['current', 'stale', 'missing', 'edited-by-hand', 'unknown'])
+      .default('unknown')
+      .describe('Observed repository contract state from 876 projects doctor.'),
+    bundledCoreVersion: z
+      .number()
+      .int()
+      .optional()
+      .describe('Core version bundled in the MCP runtime.'),
+    boundary: z
+      .enum([
+        'startup',
+        'role',
+        'topology',
+        'resume',
+        'verification',
+        'reconciliation',
+        'completion',
+      ])
+      .default('startup')
+      .describe(
+        'Logical boundary triggering re-resolution and exposure deduplication.'
+      ),
+  })
+  .strict()
+export const resolvedGuidanceSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  kind: guidanceArtifactInputSchema.shape.kind,
+  guidanceId: z.string(),
+  revisionId: z.string(),
+  revision: z.number(),
+  digest: z.string(),
+  enforcement: guidanceEnforcementSchema,
+  card: guidanceCardSchema,
+  scopeType: z.literal('system'),
+  trustTier: z.literal('system'),
+  fetchWith: z.literal('guidance_get'),
+})
+export const guidanceResolveResultSchema = z.object({
+  compliance: z
+    .object({
+      live: z.enum(['observed', 'missing', 'unknown']),
+      tasks: z.enum(['present', 'missing', 'unknown']),
+      evidence: z.enum(['ready', 'pending', 'unknown']),
+    })
+    .default({ live: 'unknown', tasks: 'unknown', evidence: 'unknown' }),
+  required: z.array(resolvedGuidanceSchema),
+  recommended: z.array(resolvedGuidanceSchema),
+  optional: z.array(resolvedGuidanceSchema),
+  coreVersion: z.number(),
+  repoContract: guidanceResolveInputSchema.shape.repoContract,
+  harnessUnknown: z.boolean(),
+  stale: z.boolean(),
+  guidanceDegraded: z.boolean(),
+  resolutionVersion: z.string(),
+  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+})
+export type GuidanceArtifact = z.infer<typeof guidanceArtifactSchema>
+export type GuidanceRevision = z.infer<typeof guidanceRevisionSchema>
+export type GuidanceRevisionInput = z.infer<typeof guidanceRevisionInputSchema>
+export type GuidanceArtifactInput = z.infer<typeof guidanceArtifactInputSchema>
+export type GuidanceResolveInput = z.infer<typeof guidanceResolveInputSchema>
+export type GuidanceResolveResult = z.infer<typeof guidanceResolveResultSchema>
+export type GuidanceEntry = {
+  artifact: GuidanceArtifact
+  revision: GuidanceRevision
+}

@@ -7,12 +7,22 @@ directly; they invoke this trusted layer instead.
 ## CLI
 
 ```bash
+876 projects init --dry-run  # preview managed repository files and MCP registration
+876 projects init --harness codex
+876 projects doctor --check # contract health; registration is not activation/Live
 876 mcp discover   # installed harnesses + Projects MCP registration table
 876 mcp status     # compact per-harness registration state
 876 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
 876 mcp sync       # reconcile installed harnesses with the canonical server
 876 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini)
 ```
+
+Repository setup owns only marker-delimited blocks and the generated
+`.agents/rules/876-projects.md`. It preserves customer content, respects Claude
+imports of AGENTS, and refuses corrupt markers, hand-edited managed content and
+write-through symlinks. `--repo <path>` selects a checkout; `--all-installed`
+reconciles installed adapters. No full guide library or legacy alias is installed
+into a customer repository. See [guidance architecture](../../docs/architecture/projects-guidance.md).
 
 All commands accept `--json` for agent consumption. `discover`/`status`/
 `doctor` are read-only. `sync`/`ensure` merge the canonical registration

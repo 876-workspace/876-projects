@@ -1,0 +1,125 @@
+import { z } from 'zod'
+import { request } from '../request'
+import type { Runtime } from '../runtime'
+import type { RequestOptions } from '../types'
+import {
+  guidanceArtifactSchema,
+  guidanceRevisionSchema,
+  guidanceResolveResultSchema,
+  type GuidanceResolveInput,
+  type GuidanceArtifactInput,
+  type GuidanceRevisionInput,
+} from '../types/guidance'
+
+export function createGuidanceResource(runtime: Runtime) {
+  const root = (org: string) => `/v1/organizations/${encodeURIComponent(org)}`
+  return {
+    resolve(
+      org: string,
+      input: Partial<GuidanceResolveInput>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/guidance/resolve`,
+          body: input,
+          signal: options.signal,
+        },
+        guidanceResolveResultSchema
+      )
+    },
+    retrieve(
+      org: string,
+      slug: string,
+      revision?: number,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org)}/guidance/${encodeURIComponent(slug)}`,
+          query: { revision },
+          signal: options.signal,
+        },
+        z.object({
+          artifact: guidanceArtifactSchema,
+          revision: guidanceRevisionSchema,
+        })
+      )
+    },
+  }
+}
+export function createGuidanceAdminResource(runtime: Runtime) {
+  const root = (org: string) =>
+    `/v1/organizations/${encodeURIComponent(org)}/guidance-admin`
+  return {
+    list(org: string) {
+      return request(
+        runtime,
+        { method: 'GET', path: root(org) },
+        z.array(guidanceArtifactSchema)
+      )
+    },
+    retrieve(org: string, slug: string) {
+      return request(
+        runtime,
+        { method: 'GET', path: `${root(org)}/${encodeURIComponent(slug)}` },
+        z.object({
+          artifact: guidanceArtifactSchema,
+          revisions: z.array(guidanceRevisionSchema),
+          audit: z.array(
+            z.object({
+              action: z.string(),
+              revisionId: z.string().nullable(),
+              actorId: z.string(),
+              createdAt: z.number(),
+            })
+          ),
+        })
+      )
+    },
+    create(org: string, input: GuidanceArtifactInput) {
+      return request(
+        runtime,
+        { method: 'POST', path: root(org), body: input },
+        guidanceArtifactSchema
+      )
+    },
+    draft(org: string, slug: string, input: GuidanceRevisionInput) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/${encodeURIComponent(slug)}/revisions`,
+          body: input,
+        },
+        z.object({
+          drift: z.boolean(),
+          revision: guidanceRevisionSchema.nullable(),
+        })
+      )
+    },
+    release(
+      org: string,
+      slug: string,
+      input: {
+        action: 'publish-canary' | 'promote-stable' | 'rollback' | 'retire'
+        revisionId: string | null
+        expectedRevisionId: string | null
+      }
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/${encodeURIComponent(slug)}/releases`,
+          body: input,
+        },
+        guidanceArtifactSchema
+      )
+    },
+  }
+}

@@ -1,4 +1,6 @@
 import 'server-only'
+import { createGuidanceAdminResource } from './resources/guidance'
+import { buildRuntime } from './runtime'
 
 import { create876ProjectsClient } from './client'
 import { buildIntegrationRuntime } from './integration'
@@ -24,6 +26,7 @@ export function create876ProjectsOperatorClient(options: ClientOptions) {
 
   return {
     ...create876ProjectsClient(options),
+    guidanceAdmin: createGuidanceAdminResource(buildRuntime(options)),
     integrationClients: createIntegrationClientsResource(adminRuntime),
     webhookEndpoints: createWebhookEndpointsResource(adminRuntime),
     importJobs: createImportJobsResource(adminRuntime),
