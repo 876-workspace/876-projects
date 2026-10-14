@@ -445,10 +445,11 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(23)
   })
 
-  it('never finishes a pre-existing execution the wrapper did not register', async () => {
+  it('never renews or finishes a pre-existing interactive execution for an arbitrary child', async () => {
     const { client, executions } = createClient()
     const child = new FakeChild()
     const signals = new EventEmitter()
+    const presenceStarter = vi.fn(() => vi.fn())
     const done = runChildCommand('vitest', ['run'], {
       client,
       config,
@@ -460,7 +461,7 @@ describe('process-owned Projects session presence', () => {
       },
       spawnChild: () => child,
       signals,
-      presenceStarter: () => vi.fn(),
+      presenceStarter,
       warn: vi.fn(),
     })
 
@@ -468,6 +469,7 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(7)
     expect(executions.create).not.toHaveBeenCalled()
     expect(executions.update).not.toHaveBeenCalled()
+    expect(presenceStarter).not.toHaveBeenCalled()
   })
 
   it('leaves a pre-existing execution untouched when spawn fails', async () => {

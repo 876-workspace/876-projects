@@ -178,7 +178,8 @@ export function startProcessPresence(
   lifetime: AbortSignal,
   warn: (message: string) => void = (message) =>
     process.stderr.write(`${message}\n`),
-  onLeaseLost?: (reason: LeaseLossReason) => void
+  onLeaseLost?: (reason: LeaseLossReason) => void,
+  isActive: () => boolean = () => true
 ): () => void {
   let stopped = false
   let refreshing = false
@@ -234,6 +235,10 @@ export function startProcessPresence(
       return
     }
     if (stopped || lifetime.aborted) return
+    if (!isActive()) {
+      onLeaseLost?.('claim')
+      return
+    }
 
     const lease = await client.delivery.sessions.beginPresence(
       config.organizationId,
@@ -248,7 +253,7 @@ export function startProcessPresence(
     }
 
     const refresh = async () => {
-      if (stopped || lifetime.aborted || refreshing) return
+      if (stopped || lifetime.aborted || refreshing || !isActive()) return
       refreshing = true
       try {
         const result = await client.delivery.sessions.renewPresence(
@@ -270,8 +275,10 @@ export function startProcessPresence(
     }
 
     await refresh()
-    if (!stopped && !lifetime.aborted)
+    if (!stopped && !lifetime.aborted) {
       interval = setInterval(() => void refresh(), PRESENCE_INTERVAL_MS)
+      interval.unref()
+    }
   }
 
   void initialize().catch(() => {
@@ -391,7 +398,7 @@ export async function runChildCommand(
 
   const lifetime = new AbortController()
   let stopPresence: () => void = () => {}
-  if (dependencies.client && dependencies.config) {
+  if (dependencies.client && dependencies.config && ownsProcessExecution) {
     const starter = dependencies.presenceStarter ?? startProcessPresence
     stopPresence = starter(
       dependencies.client,

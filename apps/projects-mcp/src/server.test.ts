@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 143 tools', async () => {
+  it('builds server with instructions and registers all 145 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(143)
+    expect(toolsRes.tools.length).toBe(145)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -76,6 +76,8 @@ describe('server', () => {
         'development_reconciliation_candidates',
         'development_session_start',
         'github_issue_get',
+        'guidance_resolve',
+        'guidance_get',
         'github_issue_link',
         'github_issue_preview',
         'github_issue_publish',
@@ -195,7 +197,7 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(36)
+    expect(names.length).toBeLessThanOrEqual(38)
     expect(names).toContain('brief_context')
     expect(names).toContain('development_reconcile')
     expect(names).not.toContain('issue_update')
@@ -384,8 +386,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(143)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(143)
+    expect(toolsRes.tools.length).toBe(145)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(145)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -457,7 +459,7 @@ describe('server', () => {
       'MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED'
     )
     expect(buildServerInstructions()).toContain(
-      'Create missing records automatically within authorized scope'
+      'Reuse records; create missing ones automatically within scope'
     )
     expect(buildServerInstructions()).toContain(
       'Never fabricate leases or bypass authorization'
@@ -602,7 +604,12 @@ describe('server', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(result.structuredContent).toBeUndefined()
+    expect(result.structuredContent).toEqual({
+      error: {
+        code: 'projects/issue-not-found',
+        message: 'Issue not found: NOTFOUND-99',
+      },
+    })
     expect(result.content[0]).toEqual({
       type: 'text',
       text: 'Error [projects/issue-not-found]: Issue not found: NOTFOUND-99',
@@ -634,7 +641,13 @@ describe('server', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(result.structuredContent).toBeUndefined()
+    expect(result.structuredContent).toEqual({
+      error: {
+        code: 'internal/tool-error',
+        message:
+          'The Projects MCP tool failed unexpectedly. Check the server logs for details.',
+      },
+    })
     expect(result.content[0]).toEqual({
       type: 'text',
       text: 'Error [internal/tool-error]: The Projects MCP tool failed unexpectedly. Check the server logs for details.',

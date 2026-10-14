@@ -1,4 +1,5 @@
 import { registerGitHubTools } from './github-tools'
+import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerMilestoneWriteTools } from './milestone-tools'
 import { registerDevelopmentWorkTools } from './development-work-tools'
@@ -350,6 +351,7 @@ export function registerProjectTools(
   registerPlanningTools(server, client, config)
   registerMilestoneWriteTools(server, client, config)
   registerDevelopmentWorkTools(server, client, config)
+  registerGuidanceTools(server, client, config)
   registerLiveDeliveryTools(server, client, config)
   registerSoftwareTools(server, client, config)
 

@@ -369,6 +369,27 @@ env_vars = [
 default_tools_approval_mode = "writes"
 ```
 
+## Progressive guidance rollout
+
+`guidance_resolve` returns applicable required cards, release/core versions and
+objective compliance warnings; use `mode: "catalog"` for discovery.
+`guidance_get` reads a published body with optional immutable revision/digest.
+Resources use `projects-guidance://system/{slug}/{revision}` with byte-identical
+bodies and digests. Neither transport fetches guidance during initialize.
+
+The default `PROJECTS_GUIDANCE_MODE=shadow` retains the existing initialize
+contract. Explicit `canary` mode uses the small bundled candidate; it does not
+publish server revisions or authorize broad cutover. Run `guidance:check` for
+generated drift and `guidance:baseline` for labeled estimates. Seed import is
+`pnpm --filter @876/projects-api guidance:seed`; it creates drafts only.
+
+Delegated workers can supply `PROJECTS_DELEGATION_TOKEN` without a platform key;
+the server enforces own-resource routes and capabilities on every request.
+The experimental `dist/opencode-presence-plugin.js` is an opt-in native OpenCode
+plugin (`PROJECTS_PRESENCE_OPENCODE=1`) requiring actual native/session/execution
+lineage. It is not labeled fully Live-capable until real active/idle/resume
+acceptance passes. See [guidance architecture](../../docs/architecture/projects-guidance.md).
+
 ## Work structure discovery
 
 Use `work_item_types_list` and `workflow_states_list` before creating or updating an issue so its type and state keys are valid. For a project's milestones, call `milestones_list` with its ID, for example `{ "projectId": "prj_console", "status": "open" }`.

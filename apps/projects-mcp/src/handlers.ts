@@ -758,7 +758,13 @@ export async function handleIssueDevelopmentLink(
   const result = await client.developmentLinks.create(
     config.organizationId,
     ref,
-    input
+    config.principal
+      ? {
+          ...input,
+          executionId: config.principal.grant.executionId,
+          runId: config.principal.grant.runId,
+        }
+      : input
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
@@ -2045,6 +2051,13 @@ export async function handleHarnessSessionsCreateOrResume(
     {
       ...parsed.data,
       userId: config.defaultUserId ?? null,
+      ...(config.principal
+        ? {
+            sourceRef: `delegated:${config.principal.grant.executionId}`,
+            userId: null,
+            parentSessionId: null,
+          }
+        : {}),
     }
   )
   if (result.error !== null) return toolError(result.error)
@@ -2114,6 +2127,13 @@ export async function handleDevelopmentSessionStart(
         ? { metadata }
         : {}),
       userId: config.defaultUserId ?? null,
+      ...(config.principal
+        ? {
+            sourceRef: `delegated:${config.principal.grant.executionId}`,
+            userId: null,
+            parentSessionId: null,
+          }
+        : {}),
     }
   )
   if (result.error !== null) return toolError(result.error)

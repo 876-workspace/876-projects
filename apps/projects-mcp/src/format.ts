@@ -595,7 +595,7 @@ export function toolSuccess<T>(
 }
 
 export function toolError(
-  error: { code: string; message: string } | string,
+  error: { code: string; message: string; details?: unknown } | string,
   message?: string
 ): CallToolResult {
   const code = typeof error === 'string' ? error : error.code
@@ -611,6 +611,17 @@ export function toolError(
 
   return {
     isError: true,
+    structuredContent: {
+      error: {
+        code,
+        message: publicMessage,
+        ...(typeof error !== 'string' &&
+        error.details !== undefined &&
+        !isUnexpected
+          ? { details: error.details }
+          : {}),
+      },
+    },
     content: [{ type: 'text', text: `Error [${code}]: ${publicMessage}` }],
   }
 }

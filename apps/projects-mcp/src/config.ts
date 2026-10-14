@@ -10,6 +10,8 @@ export const DEFAULT_PROJECTS_API_URL = 'https://876-projects-api.vercel.app'
 export const PROJECTS_WRITE_SCOPE = 'projects:write'
 
 export interface Config {
+  guidanceMode?: 'shadow' | 'canary'
+  guidanceCacheDir?: string
   apiUrl: string
   secretKey: string
   organizationId: string
@@ -56,8 +58,9 @@ export function validateConfig(
   const apiUrl = env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
 
   const secretKey =
-    env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim()
-  if (!secretKey) {
+    env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim() || ''
+  const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
+  if (!secretKey && !delegationToken) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
       'Missing required environment variable: API_876_SECRET_KEY'
@@ -66,7 +69,7 @@ export function validateConfig(
   // Service-token exchange requires an 876_sk_ platform key. Reject anything
   // else here so a misconfigured host fails at startup instead of failing
   // every tool call with service-auth/not-configured.
-  if (!isSecretKey(secretKey)) {
+  if (secretKey && !isSecretKey(secretKey)) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
       'Invalid API_876_SECRET_KEY: expected a platform secret key (876_sk_...). ' +
@@ -83,6 +86,12 @@ export function validateConfig(
   }
 
   const defaultUserId = env.PROJECTS_DEFAULT_USER_ID?.trim() || undefined
+  const guidanceMode = env.PROJECTS_GUIDANCE_MODE ?? 'shadow'
+  if (guidanceMode !== 'shadow' && guidanceMode !== 'canary')
+    throw new ConfigError(
+      'PROJECTS_GUIDANCE_MODE',
+      'Use shadow or canary for controlled guidance evaluation.'
+    )
   const scopes = parseScopes(env.PROJECTS_SCOPES?.trim() || undefined)
   const rawProfile = env.PROJECTS_MCP_PROFILE?.trim()
   if (
@@ -98,12 +107,14 @@ export function validateConfig(
 
   return {
     apiUrl,
+    guidanceMode,
+    ...(env.PROJECTS_GUIDANCE_CACHE_DIR
+      ? { guidanceCacheDir: env.PROJECTS_GUIDANCE_CACHE_DIR }
+      : {}),
     secretKey,
     organizationId,
     defaultUserId,
-    ...(env.PROJECTS_DELEGATION_TOKEN?.trim()
-      ? { delegationToken: env.PROJECTS_DELEGATION_TOKEN.trim() }
-      : {}),
+    ...(delegationToken ? { delegationToken } : {}),
     ...(scopes !== undefined ? { scopes } : {}),
     ...(rawProfile ? { profile: rawProfile as Config['profile'] } : {}),
   }
