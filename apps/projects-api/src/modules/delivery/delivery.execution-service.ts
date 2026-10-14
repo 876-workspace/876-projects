@@ -68,6 +68,27 @@ function now() {
 
 const log = getLogger('delivery-executions')
 
+/** Called only after authenticated, successful writes; this never touches a lease. */
+export async function recordAuthenticatedExecutionActivity(
+  organizationId: string,
+  executionId: string
+): Promise<void> {
+  try {
+    const tenant = await resolveEnabledTenant(organizationId)
+    if (tenant.error) return
+    await repository.recordExecutionServerActivity(
+      tenant.data.id,
+      executionId,
+      now()
+    )
+  } catch (error) {
+    log.warn(
+      { executionId, error },
+      'authenticated execution activity could not be recorded'
+    )
+  }
+}
+
 async function applyUsage(
   tenantId: string,
   executionId: string,

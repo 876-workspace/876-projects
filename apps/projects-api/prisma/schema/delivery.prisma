@@ -387,6 +387,7 @@ model Execution {
   acceptedByUserId      String? @map("accepted_by_user_id")
   acceptedByExecutionId String? @map("accepted_by_execution_id")
   harnessSessionId      String? @map("harness_session_id")
+  lastServerActivityAt  BigInt? @map("last_server_activity_at")
   createdAt             BigInt  @map("created_at")
   updatedAt             BigInt  @map("updated_at")
 

@@ -20,6 +20,10 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/delivery/__tests__/delivery.historical.integration.test.ts',
+      'src/modules/software/software.obligation.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.worker-auth.integration.test.ts',
+      'src/modules/guidance/guidance.integration.test.ts',
       'src/modules/harness-sessions/__tests__/harness-session.presence.integration.test.ts',
       'src/modules/ai-catalog/__tests__/ai-catalog.integrity.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.foundation.integration.test.ts',

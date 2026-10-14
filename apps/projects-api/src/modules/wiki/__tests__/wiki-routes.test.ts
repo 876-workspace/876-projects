@@ -39,6 +39,9 @@ vi.mock('../../collaboration/index.js', () => ({
   validateExecutionAuthor: vi.fn(async () => null),
 }))
 vi.mock('../wiki.repository.js', () => repository)
+vi.mock('../wiki.lineage.repository.js', () => ({
+  documentStanding: vi.fn(async () => new Map()),
+}))
 
 const { createWikiRouter } = await import('../wiki.routes.js')
 

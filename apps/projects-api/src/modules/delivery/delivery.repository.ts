@@ -1229,6 +1229,22 @@ export async function updateExecutionIfStatus(
   })
 }
 
+/** Independent server activity: never updates lease, Tasks or meaningful-work timestamps. */
+export async function recordExecutionServerActivity(
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+): Promise<void> {
+  await prisma.$executeRaw(Prisma.sql`
+    UPDATE projects_executions AS e
+    SET last_server_activity_at = GREATEST(COALESCE(e.last_server_activity_at, 0), ${timestamp})
+    FROM projects_runs AS r
+    WHERE e.tenant_id = ${tenantId} AND e.id = ${executionId}
+      AND e.status = 'running' AND r.id = e.run_id AND r.tenant_id = e.tenant_id
+      AND r.status NOT IN ('completed', 'failed', 'canceled')
+  `)
+}
+
 export async function touchExecutionPresence(
   tenantId: string,
   executionId: string,

@@ -2,6 +2,30 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/historical-reconciliation-ineligible': {
+    message:
+      'Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh or tracking-v2 Runs must use normal completion.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/reconciliation-pending': {
+    message:
+      'Reconciliation remains pending in the durable server queue; retry is scheduled.',
+    httpStatus: 503 as HttpStatusCode,
+  },
+  'projects/guidance-not-found': {
+    message: 'Published guidance or revision was not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/guidance-release-invalid': {
+    message:
+      'Guidance release rejected. Re-read channel pointers and publish to canary before promotion; protected artifacts cannot be retired.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/guidance-core-protected': {
+    message:
+      'The protected Core must remain mandatory with universal applicability.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/capture-not-found': {
     message: 'The capture could not be found.',
     httpStatus: 404 as HttpStatusCode,

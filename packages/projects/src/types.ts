@@ -3622,6 +3622,13 @@ export type TrackingPolicySnapshot = z.infer<
 >
 
 export const runSchema = z.object({
+  lifecycleCapabilities: z
+    .object({
+      allowedTransitions: z.array(z.string()),
+      allowedCompletionResults: z.array(z.string()),
+      completionBlockers: z.array(z.string()),
+    })
+    .optional(),
   object: z.literal('projects.run'),
   id: z.string(),
   tenantId: z.string(),

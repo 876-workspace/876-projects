@@ -124,7 +124,8 @@ export function requireInternalKeyOrSession(
       API_KEY_HEADER,
     ].some((name) => req.header(name)?.trim())
 
-    if (presentsServiceCredential) return requireInternalKey(req, res, next)
+    if (presentsServiceCredential || readBearerToken(req)?.startsWith('pjdt_'))
+      return requireInternalKey(req, res, next)
     return session(req, res, next)
   }
 }

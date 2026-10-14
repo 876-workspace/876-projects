@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { createGuidanceRouter } from '../modules/guidance/index.js'
 import {
   createExternalWorkItemsRouter,
   createGitHubWebhookRouter,
@@ -12,7 +13,10 @@ import { createIssuesRouter } from '../modules/issues/issues.routes.js'
 import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
 import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
-import { createDeliveryRouter } from '../modules/delivery/delivery.routes.js'
+import {
+  createDeliveryRouter,
+  createHistoricalReconciliationRouter,
+} from '../modules/delivery/index.js'
 import { createHarnessSessionRouter } from '../modules/harness-sessions/index.js'
 import {
   createAgentCaptureInternalRouter,
@@ -45,7 +49,10 @@ import { createActivityRouter } from '../modules/collaboration/activity.routes.j
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
 import { createWikiRouter } from '../modules/wiki/wiki.routes.js'
-import { createSoftwareRouter } from '../modules/software/index.js'
+import {
+  createSoftwareRouter,
+  createReconciliationRouter,
+} from '../modules/software/index.js'
 import { createPlansRouter } from '../modules/wiki/wiki.plans.routes.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import {
@@ -57,6 +64,8 @@ import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 
 export function buildRoutes() {
   const router = Router()
+  router.use(createReconciliationRouter())
+  router.use('/v1/organizations/:organizationId', createGuidanceRouter())
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plans',
     createPlansRouter()
@@ -82,6 +91,10 @@ export function buildRoutes() {
     createExternalWorkItemsRouter()
   )
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    createHistoricalReconciliationRouter()
+  )
   router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())

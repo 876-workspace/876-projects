@@ -27,6 +27,22 @@ export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
   )
 }
 
+export function runLifecycleCapabilities(status: RunStatus) {
+  return {
+    allowedTransitions: [...(RUN_TRANSITIONS[status] ?? [])],
+    allowedCompletionResults:
+      status === 'verifying'
+        ? ['completed', 'partial', 'blocked', 'failed', 'canceled']
+        : [],
+    completionBlockers:
+      status === 'verifying'
+        ? []
+        : [
+            `Run must enter verifying before completion; current status is ${status}.`,
+          ],
+  }
+}
+
 const EXECUTION_TRANSITIONS: Partial<
   Record<ExecutionStatus, ReadonlySet<ExecutionStatus>>
 > = {

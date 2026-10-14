@@ -152,7 +152,13 @@ export function decorateScope(
     now,
     liveAgents: live.length,
     nonterminal,
-    lastActivityAt,
+    // Server writes keep Recent work discoverable without resetting the
+    // meaningful-work clock used above. They cannot raise liveAgents.
+    lastActivityAt:
+      Math.max(
+        lastActivityAt ?? 0,
+        ...executions.map((e) => e.lastServerActivityAt ?? 0)
+      ) || null,
     verifying: work.some((item) => item.run?.status === 'verifying'),
     verificationAt:
       Math.max(0, ...work.map((item) => item.verification.activityAt ?? 0)) ||

@@ -1,0 +1,21 @@
+model ReconciliationObligation {
+  id             String @id
+  tenantId       String @map("tenant_id")
+  organizationId String @map("organization_id")
+  projectId      String @map("project_id")
+  runId          String @map("run_id")
+  sourceRef      String @map("source_ref")
+  fingerprint    String
+  payload        Json
+  result         Json?
+  status         String @default("pending")
+  attempts       Int @default(0)
+  nextAttemptAt  BigInt @map("next_attempt_at")
+  claimedUntil   BigInt? @map("claimed_until")
+  lastErrorCode  String? @map("last_error_code")
+  createdAt      BigInt @map("created_at")
+  updatedAt      BigInt @map("updated_at")
+  @@unique([tenantId, runId, sourceRef])
+  @@index([status, nextAttemptAt, claimedUntil])
+  @@map("reconciliation_obligations")
+}

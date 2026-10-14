@@ -1,4 +1,5 @@
 import {
+  runStatusSchema,
   executionReportSchema,
   executionReportSummarySchema,
   runPlanAdoptionSchema,
@@ -8,6 +9,7 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
   ExecutionReportRow,
   ExecutionReportSummaryRow,
@@ -308,6 +310,7 @@ export type SerializedProjectRepository = {
 }
 
 export type SerializedRun = {
+  lifecycleCapabilities: ReturnType<typeof runLifecycleCapabilities>
   declaredWait?: { reason: string; expectedUntil: number } | null
   object: 'projects.run'
   id: string
@@ -525,6 +528,9 @@ export function serializeProjectRepository(
 
 export function serializeRun(row: RunRow): SerializedRun {
   return {
+    lifecycleCapabilities: runLifecycleCapabilities(
+      runStatusSchema.parse(row.status)
+    ),
     object: 'projects.run',
     declaredWait:
       row.waitReason && row.waitExpectedUntil != null

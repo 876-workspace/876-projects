@@ -440,3 +440,4 @@ export type SoftwareWorkLinkInput = z.infer<typeof softwareWorkLinkInputSchema>
 export type SoftwareReconcileInput = z.infer<
   typeof softwareReconcileInputSchema
 >
+export type SoftwareReconcileResult = z.infer<typeof softwareReconcileResultSchema>
