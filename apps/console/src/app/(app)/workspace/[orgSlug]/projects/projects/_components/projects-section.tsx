@@ -13,7 +13,8 @@ export function ProjectsSection({
   orgSlug: string
   children: ReactNode
 }) {
-  const status = resolveProjectStatusFilter(useSearchParams().get('status'))
+  const searchStatus = useSearchParams().get('status')
+  const status = resolveProjectStatusFilter(searchStatus)
 
   return (
     <div className="space-y-5">

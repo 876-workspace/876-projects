@@ -19,7 +19,7 @@ export function IssuesToolbar({
 }) {
   const selectedStatus: IssueFilterStatus = isIssueStatus(status)
     ? status
-    : 'all'
+    : 'active'
 
   return (
     <ResourceToolbar
@@ -29,6 +29,7 @@ export function IssuesToolbar({
           label="Issues"
           value={selectedStatus}
           options={ISSUE_STATUS_OPTIONS}
+          defaultValue="active"
         />
       }
       primaryLabel="Add"
