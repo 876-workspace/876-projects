@@ -7,6 +7,8 @@ import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config'
 import { buildServerInstructions } from './vocabulary-instructions'
+import { GUIDANCE_SERVER_INSTRUCTIONS } from './guidance-instructions'
+import { registerGuidanceResources } from './guidance-tools'
 import { serviceCredential } from './service-credential'
 import { registerProjectTools } from './tool-definitions'
 import { forToolProfile } from './tool-profile'
@@ -21,7 +23,14 @@ export function createProjectsOperatorClient(
 ): ProjectsOperatorClient {
   return create876ProjectsOperatorClient({
     baseUrl: config.apiUrl,
-    credential: serviceCredential(config.secretKey),
+    credential: config.delegationToken
+      ? {
+          headersFor: async () => ({
+            data: { authorization: `Bearer ${config.delegationToken}` },
+            error: null,
+          }),
+        }
+      : serviceCredential(config.secretKey),
   })
 }
 
@@ -50,7 +59,10 @@ export function buildProjectsMcpServer(
       version: '0.2.0',
     },
     {
-      instructions: buildServerInstructions(),
+      instructions:
+        config.guidanceMode === 'canary'
+          ? GUIDANCE_SERVER_INSTRUCTIONS
+          : buildServerInstructions(),
     }
   )
 
@@ -63,6 +75,7 @@ export function buildProjectsMcpServer(
     client,
     config
   )
+  registerGuidanceResources(server, client, config)
 
   return server
 }

@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { ConfigError, DEFAULT_PROJECTS_API_URL, validateConfig } from './config'
 
 describe('config', () => {
+  it('starts a delegated worker with only its scoped token and no platform secret', () => {
+    const config = validateConfig({
+      PROJECTS_ORGANIZATION_ID: 'org_test',
+      PROJECTS_DELEGATION_TOKEN: 'pjdt_test-token',
+    })
+    expect(config.secretKey).toBe('')
+    expect(config.delegationToken).toBe('pjdt_test-token')
+  })
   it('defaults PROJECTS_API_URL to the production 876 Projects API', () => {
     const config = validateConfig({
       API_876_SECRET_KEY: '876_sk_test_secret',

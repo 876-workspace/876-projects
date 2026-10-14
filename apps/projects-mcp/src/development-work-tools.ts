@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { guidanceResolveResultSchema } from '@876/projects/guidance'
+import { resolveAssignmentGuidance } from './guidance-tools'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -95,7 +97,7 @@ export const developmentWorkPrepareSchema = z
       .max(25)
       .default([])
       .describe(
-        'Existing or explicitly requested Issue records for this work.'
+        'Existing or explicitly requested Issues; at most one may set implementNow to true.'
       ),
   })
   .superRefine((input, context) => {
@@ -134,6 +136,8 @@ const preparedMilestoneSchema = z.strictObject({
   created: z.boolean(),
 })
 export const developmentWorkPrepareOutputSchema = z.strictObject({
+  guidance: guidanceResolveResultSchema.optional(),
+  guidanceMode: z.enum(['shadow', 'canary']).optional(),
   intent: workIntentSchema,
   project: projectSchema.pick({ id: true, key: true, name: true }),
   milestone: preparedMilestoneSchema.nullable(),
@@ -287,7 +291,7 @@ export function registerDevelopmentWorkTools(
     'development_work_prepare',
     {
       description:
-        'Prepare the authorized work tracking shape before Issue or Run setup. Reuse explicit same-Milestone, Goal and Issue IDs; create only requested missing records; assign Milestone/Cycle and parent relationships. Returns a non-blocking tracking report and never creates a Run or starts execution.',
+        'Call before substantive authorized work. Reuse matching IDs; create missing requested records. Preserve full specifications in versioned Plans. Group multi-Issue observable outcomes in a Milestone, never headings or stages. Select at most one implementNow Issue. Returns tracking and guidance; never creates a Run or starts execution.',
       inputSchema: developmentWorkPrepareSchema,
       outputSchema: developmentWorkPrepareOutputSchema,
       annotations: {
@@ -812,7 +816,7 @@ export function registerDevelopmentWorkTools(
         trackingWarnings.push(
           warning(
             'projects/multi-issue-work-without-milestone',
-            'This multi-issue work has no Milestone. Add one if its work represents a bounded result.'
+            'This multi-issue work has no Milestone. Group its shared observable result in one Milestone and preserve the complete specification in a versioned Plan. Headings, tracks and agent assignments are not separate Milestones.'
           )
         )
       const selected = preparedIssues.find((item) => item.implementNow)
@@ -888,7 +892,17 @@ export function registerDevelopmentWorkTools(
           ...trackingWarnings.map((item) => `Warning: ${item.message}`),
           'No Run or execution was started.',
         ].join('\n'),
-        output
+        {
+          ...output,
+          guidanceMode: config.guidanceMode ?? 'shadow',
+          guidance: await resolveAssignmentGuidance(client, config, {
+            workIntent:
+              input.intent.shape === 'exploration'
+                ? 'investigation'
+                : 'implementation',
+            projectId: project.id,
+          }),
+        }
       )
     })
   )

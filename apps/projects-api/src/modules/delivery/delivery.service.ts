@@ -12,7 +12,11 @@ import * as wiki from '../wiki/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
-import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  canTransitionRun,
+  isTerminalRunStatus,
+  runLifecycleCapabilities,
+} from './delivery.lifecycle.js'
 import { runStatusSchema } from './delivery.schemas.js'
 import type { CompleteRunBody } from './delivery.schemas.js'
 import { resolveHardCompletionBlockers } from './delivery.completion.js'
@@ -555,7 +559,19 @@ export async function updateRun(
         }),
       }
     if (!canTransitionRun(runStatusSchema.parse(run.data.status), body.status))
-      return { data: null, error: getError('projects/invalid-run-transition') }
+      return {
+        data: null,
+        error: getError('projects/invalid-run-transition', {
+          details: {
+            allowed: runLifecycleCapabilities(
+              runStatusSchema.parse(run.data.status)
+            ).allowedTransitions.join(', '),
+            received: body.status,
+            remediation:
+              'Use an allowed transition; completion requires runs_complete.',
+          },
+        }),
+      }
   }
   const attribution = await validateExecution(
     resolved.data.id,

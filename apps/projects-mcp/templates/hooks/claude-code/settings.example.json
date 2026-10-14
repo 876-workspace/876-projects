@@ -8,6 +8,11 @@
             "type": "command",
             "command": "876-projects-capture hook claude-code",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -19,6 +24,11 @@
             "type": "command",
             "command": "876-projects-capture hook claude-code",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -30,6 +40,11 @@
             "type": "command",
             "command": "876-projects-capture hook claude-code",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -42,6 +57,11 @@
             "command": "876-projects-capture hook claude-code",
             "timeout": 15,
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -54,6 +74,11 @@
             "command": "876-projects-capture hook claude-code",
             "timeout": 15,
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -66,6 +91,11 @@
             "command": "876-projects-capture hook claude-code",
             "timeout": 15,
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -77,6 +107,11 @@
             "type": "command",
             "command": "876-projects-capture hook claude-code",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }
@@ -88,6 +123,11 @@
             "type": "command",
             "command": "876-projects-capture hook claude-code",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "876-projects-guidance hook claude-code",
+            "timeout": 8
           }
         ]
       }

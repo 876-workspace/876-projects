@@ -6,12 +6,16 @@
   "type": "module",
   "bin": {
     "876-projects-mcp": "./dist/index.js",
+    "876-projects-guidance": "./dist/guidance-cli.js",
     "876-projects-capture": "./dist/capture-cli.js",
     "876-projects-presence": "./dist/presence-cli.js",
     "876-projects-doctor": "./dist/doctor-cli.js",
     "876-projects-tracking-defer": "./dist/defer-cli.js"
   },
   "scripts": {
+    "guidance:baseline": "node scripts/guidance-baseline.mjs",
+    "guidance:check": "node scripts/sync-guidance-contract.mjs --check",
+    "guidance:write": "node scripts/sync-guidance-contract.mjs --write",
     "identity:backfill": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/identity-backfill-cli.js",
     "instructions:check": "node scripts/sync-instructions.mjs --check",
     "instructions:write": "node scripts/sync-instructions.mjs --write",

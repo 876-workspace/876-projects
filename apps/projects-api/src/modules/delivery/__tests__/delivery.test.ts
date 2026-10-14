@@ -1512,7 +1512,7 @@ describe('executions', () => {
     )
     repository.retrieveRun.mockResolvedValue(runRow())
     const result = await executionService.updateExecution('org_1', 'agex_1', {
-      harnessKey: 'opencode',
+      runtime: { harnessKey: 'opencode' },
     })
     expect(result.error?.code).toBe('projects/identity-immutable')
     expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()

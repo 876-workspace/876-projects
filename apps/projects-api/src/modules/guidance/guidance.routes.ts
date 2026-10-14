@@ -1,0 +1,23 @@
+import { Router } from 'express'
+import { requireInternalKey } from '../../http/internal-auth.js'
+import * as controller from './guidance.controller.js'
+
+export function createGuidanceRouter() {
+  const router = Router({ mergeParams: true })
+  router.post('/guidance/resolve', requireInternalKey, controller.resolve)
+  router.get('/guidance/:slug', requireInternalKey, controller.retrieve)
+  router.get('/guidance-admin', requireInternalKey, controller.list)
+  router.post('/guidance-admin', requireInternalKey, controller.mutate)
+  router.get('/guidance-admin/:slug', requireInternalKey, controller.detail)
+  router.post(
+    '/guidance-admin/:slug/revisions',
+    requireInternalKey,
+    controller.mutate
+  )
+  router.post(
+    '/guidance-admin/:slug/releases',
+    requireInternalKey,
+    controller.mutate
+  )
+  return router
+}

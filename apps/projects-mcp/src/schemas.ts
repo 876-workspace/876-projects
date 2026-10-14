@@ -1,4 +1,5 @@
 import {
+  developmentLinkSchema,
   manualProjectIdentitySchema,
   projectIdentityObservationSchema,
   repositoryRootPathSchema,
@@ -1513,20 +1514,7 @@ export const issueDevelopmentLinksSchema = z
   })
   .strict()
 export const issueDevelopmentLinkOutputSchema = z.object({
-  developmentLink: z.object({
-    object: z.literal('development-link'),
-    id: z.string(),
-    tenantId: z.string(),
-    workItemId: z.string(),
-    kind: z.string(),
-    url: z.string(),
-    label: z.string().nullable(),
-    externalId: z.string().nullable(),
-    state: z.string().nullable(),
-    executionId: z.string().nullable().optional(),
-    createdAt: z.number(),
-    updatedAt: z.number(),
-  }),
+  developmentLink: developmentLinkSchema,
 })
 export const issueDevelopmentLinksOutputSchema = z.object({
   developmentLinks: z.array(
@@ -2132,7 +2120,14 @@ export const runTasksSyncSchema = z
     source: z
       .object({
         harnessKey: z.string().trim().min(1).max(100),
-        sessionId: z.string().trim().min(1).max(200),
+        sessionId: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .describe(
+            'Registered Projects HarnessSession ID (hses_...), not the native external session ID.'
+          ),
         listId: z.string().trim().max(300).nullable().optional(),
       })
       .strict()
@@ -2587,8 +2582,22 @@ export const issuePlansUpsertSchema = z
       .describe('Run to pin to this plan revision.'),
   })
   .strict()
-  .refine((value) => !!value.bodyMarkdown !== (value.content !== undefined), {
-    message: 'Provide bodyMarkdown or rich content, not both.',
+  .superRefine((value, context) => {
+    const markdown = value.bodyMarkdown !== undefined
+    const content = value.content !== undefined
+    if (!markdown && !content)
+      context.addIssue({
+        code: 'custom',
+        message: 'Plan body is required: provide bodyMarkdown or content.',
+        path: ['bodyMarkdown'],
+      })
+    if (markdown && content)
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Provide only one Plan body: bodyMarkdown and content cannot both be supplied.',
+        path: ['content'],
+      })
   })
 export const issuePlansHistorySchema = z
   .object({

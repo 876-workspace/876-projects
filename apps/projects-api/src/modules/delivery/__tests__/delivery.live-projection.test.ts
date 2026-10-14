@@ -103,6 +103,25 @@ function fixture() {
   return { work, scope }
 }
 
+it('retains recent server activity below Live without resetting meaningful-work clocks', () => {
+  const { work, scope } = fixture()
+  const now = 100_000
+  const execution = work.activeExecutions[0]!
+  execution.lastServerActivityAt = now
+  execution.leaseObservedAt = 990
+  execution.presence = {
+    state: 'recent',
+    basis: 'activity',
+    lastActivityAt: now,
+    ageSeconds: 0,
+    expiresAt: null,
+  }
+  const { classification } = decorateScope(scope, [work], now)
+  expect(classification).toMatchObject({ state: 'waiting', homeVisible: true })
+  expect(scope.presence.liveAgentCount).toBe(0)
+  expect(scope.clocks?.lastMeaningfulActivityAt).toBe(900)
+})
+
 it('shows a finished Run inside an open Milestone as recently completed', () => {
   const { work, scope } = fixture()
   scope.scope = {

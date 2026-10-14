@@ -63,6 +63,15 @@ function createHarness() {
       list: vi.fn(async () => ({ data: { data: [project] }, error: null })),
       retrieve: vi.fn(async () => ({ data: project, error: null })),
     },
+    guidance: {
+      resolve: vi.fn(async () => ({
+        data: null,
+        error: {
+          code: 'test/offline',
+          message: 'Guidance unavailable in fixture',
+        },
+      })),
+    },
     delivery: {
       active: {
         list: vi.fn(async () => ({ data: { data: [] }, error: null })),

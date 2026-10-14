@@ -68,6 +68,20 @@ describe('execution presence', () => {
       )
     ).toMatchObject({ state: 'recent', basis: 'activity', expiresAt: null })
   })
+  it('shows new server activity separately when a prior native lease has expired', () => {
+    expect(
+      resolveExecutionPresence(
+        {
+          status: 'running',
+          lastActivityAt: 10_000,
+          sessionLastSeenAt: 10_000,
+          lastServerActivityAt: 11_000,
+          leaseObservedAt: 10_000,
+        },
+        11_001
+      )
+    ).toMatchObject({ state: 'recent', basis: 'activity', expiresAt: null })
+  })
   it('keeps a four-hour worker live with a fresh lease and expires a crashed worker', () => {
     const execution = {
       status: 'running' as const,

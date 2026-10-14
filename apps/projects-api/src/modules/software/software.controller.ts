@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { reconcileDurably } from './software.obligation-service.js'
 
 import { sendProjectsResult } from '../../http/result.js'
 import {
@@ -15,7 +16,6 @@ import {
   workLinkBodySchema,
 } from './software.schemas.js'
 import * as service from './software.service.js'
-import * as reconciliation from './software.reconcile.js'
 import * as changeTour from './software.change-tour.js'
 import * as overviewService from './software.overview.js'
 
@@ -107,7 +107,7 @@ export async function linkWork(req: Request, res: Response) {
 export async function reconcile(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const body = reconcileBodySchema.parse(req.body)
-  const result = await reconciliation.reconcile(
+  const result = await reconcileDurably(
     params.organizationId,
     params.projectId,
     body

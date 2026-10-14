@@ -260,6 +260,7 @@ export const activeExecutionSummarySchema = z.object({
   controllerHarnessKey: z.string().nullable().default(null),
   runtimeConfiguration: executionConfigurationSchema.nullable().default(null),
   leaseObservedAt: z.number().nullable().default(null),
+  lastServerActivityAt: z.number().nullable().default(null),
   modelName: z.string().nullable().default(null),
   harnessName: z.string().nullable().default(null),
   modelIconKey: z.string().nullable().default(null),

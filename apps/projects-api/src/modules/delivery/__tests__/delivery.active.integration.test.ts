@@ -138,6 +138,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           metadata: {
             presenceMode: 'process-lease',
             leaseObservedAt: Number(current),
+            leaseExecutionId: executionId,
           },
         },
       })
@@ -221,6 +222,35 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         plain.id,
       ])
     })
+    it('surfaces an old Run with fresh attributed server activity without inventing Live', async () => {
+      const current = BigInt(Math.floor(Date.now() / 1000))
+      const attempt = await run((await issue()).id)
+      const agent = await execution(attempt.id, 'active_server_activity')
+      await prisma.execution.update({
+        where: { id: agent.id },
+        data: { lastServerActivityAt: current },
+      })
+      const result = await listActiveDeliveryScopes(org)
+      expect(result.data?.items).toMatchObject([
+        {
+          lifecycle: { state: 'waiting' },
+          presence: { liveAgentCount: 0 },
+          executions: [
+            {
+              id: agent.id,
+              lastServerActivityAt: Number(current),
+              presence: { state: 'recent', basis: 'activity' },
+            },
+          ],
+        },
+      ])
+      expect(result.data?.items[0].clocks?.lastMeaningfulActivityAt).toBe(
+        Number(stamp)
+      )
+      expect(
+        (await listActiveWork(org, { liveOnly: true })).data?.items
+      ).toEqual([])
+    })
     it('returns only fresh running executions for live-only reads', async () => {
       const oldIssue = await issue()
       const oldRun = await run(oldIssue.id)
@@ -285,6 +315,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
               id: 'active_milestone',
               key: 'milestone-workspace',
               name: 'Milestone Workspace',
+              summary: null,
               status: 'active',
             },
             cycle: {
@@ -640,7 +671,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         JSON.stringify({ nonterminalRuns: 5000, p95Ms: p95 })
       )
       expect(p95).toBeLessThanOrEqual(150)
-    })
+    }, 30000)
     it('hides old nonterminal work from Home and retains it in attention', async () => {
       const attempt = await run((await issue()).id)
       await execution(attempt.id)

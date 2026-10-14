@@ -15,20 +15,21 @@ export function resolveExecutionPresence(
     ActiveExecutionSummary,
     'status' | 'lastActivityAt' | 'sessionLastSeenAt'
   > &
-    Partial<Pick<ActiveExecutionSummary, 'leaseObservedAt'>>,
+    Partial<
+      Pick<ActiveExecutionSummary, 'leaseObservedAt' | 'lastServerActivityAt'>
+    >,
   nowSeconds: number
 ): ExecutionPresence {
   const lastActivityAt = Math.max(
     execution.lastActivityAt,
-    execution.sessionLastSeenAt ?? 0
+    execution.sessionLastSeenAt ?? 0,
+    execution.lastServerActivityAt ?? 0
   )
   const ageSeconds = Math.max(0, nowSeconds - lastActivityAt)
-  const basis =
-    execution.leaseObservedAt != null
-      ? 'lease'
-      : lastActivityAt > 0
-        ? 'activity'
-        : 'none'
+  const leaseFresh =
+    execution.leaseObservedAt != null &&
+    nowSeconds - execution.leaseObservedAt <= LIVE_EXECUTION_TTL_SECONDS
+  const basis = leaseFresh ? 'lease' : lastActivityAt > 0 ? 'activity' : 'none'
 
   if (execution.status !== 'running') {
     return {
@@ -39,10 +40,7 @@ export function resolveExecutionPresence(
       expiresAt: null,
     }
   }
-  if (
-    basis === 'lease' &&
-    nowSeconds - execution.leaseObservedAt! <= LIVE_EXECUTION_TTL_SECONDS
-  ) {
+  if (leaseFresh) {
     return {
       state: 'live',
       basis,

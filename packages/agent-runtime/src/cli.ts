@@ -1,4 +1,9 @@
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import {
+  initProjectsContract,
+  inspectProjectsContract,
+  projectsRepositoryRoot,
+} from './projects-contract.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
@@ -242,6 +247,9 @@ function usage(out: CliOutput): number {
     'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
   )
   out.log(
+    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--dry-run] [--check]'
+  )
+  out.log(
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
   return 2
@@ -399,6 +407,41 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  if (group === 'projects') {
+    if (command !== 'init' && command !== 'doctor') return usage(out)
+    const root = await projectsRepositoryRoot(
+      flagValue(rest, '--repo') ?? process.cwd()
+    )
+    if (command === 'init') {
+      const result = await initProjectsContract(
+        root,
+        rest.includes('--dry-run')
+      )
+      out.log(JSON.stringify(result, null, 2))
+      const selected = flagValue(rest, '--harness')
+      const syncFlags = rest.includes('--dry-run')
+        ? ['--dry-run', '--json']
+        : ['--json']
+      const registrationCode = selected
+        ? await commandEnsure(env, out, [selected, ...syncFlags])
+        : await commandSync(env, out, syncFlags)
+      if (registrationCode !== 0) return registrationCode
+    }
+    const health = await inspectProjectsContract(root)
+    out.log(
+      JSON.stringify(
+        {
+          ...health,
+          harnesses: await discoverHarnesses(env),
+          activation: 'unverified',
+          note: 'Registration is not activation or observed Live. Verify the actual native session after setup.',
+        },
+        null,
+        2
+      )
+    )
+    return rest.includes('--check') && health.state !== 'current' ? 1 : 0
+  }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)
   if (group !== 'mcp') return usage(out)

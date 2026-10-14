@@ -275,13 +275,20 @@ export async function updateRun(
     updatedAt: bigint
   }
 ): Promise<RunRow | null> {
+  const {
+    expectedCurrentRevisionId,
+    planAdoptionReason,
+    stepId,
+    executionId,
+    ...fields
+  } = params
   return withRunTransaction(tenantId, id, async (tx, run) => {
     if (run.status !== expectedStatus || isTerminalRunStatus(run.status))
       return null
     const adopting =
       params.planRevisionId !== undefined &&
       params.planRevisionId !== run.planRevisionId
-    if (adopting && params.expectedCurrentRevisionId !== run.planRevisionId)
+    if (adopting && expectedCurrentRevisionId !== run.planRevisionId)
       return null
     const adoptedPageId = params.planPageId ?? run.planPageId
     if (adopting && params.planRevisionId && adoptedPageId) {
@@ -298,17 +305,17 @@ export async function updateRun(
           planPageId: adoptedPageId,
           planRevisionId: params.planRevisionId,
           relation: run.planRevisionId ? 'adopted' : 'initial',
-          reason: params.planAdoptionReason ?? null,
-          stepId: params.stepId ?? null,
-          executionId: params.executionId ?? null,
-          adoptedByExecutionId: params.executionId ?? null,
+          reason: planAdoptionReason ?? null,
+          stepId: stepId ?? null,
+          executionId: executionId ?? null,
+          adoptedByExecutionId: executionId ?? null,
           adoptedAt: params.updatedAt,
         },
       })
     }
     return tx.run.update({
       where: { tenantId, id },
-      data: params,
+      data: fields,
     })
   })
 }
@@ -1227,6 +1234,22 @@ export async function updateExecutionIfStatus(
     }
     return row
   })
+}
+
+/** Independent server activity: never updates lease, Tasks or meaningful-work timestamps. */
+export async function recordExecutionServerActivity(
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+): Promise<void> {
+  await prisma.$executeRaw(Prisma.sql`
+    UPDATE projects_executions AS e
+    SET last_server_activity_at = GREATEST(COALESCE(e.last_server_activity_at, 0), ${timestamp})
+    FROM projects_runs AS r
+    WHERE e.tenant_id = ${tenantId} AND e.id = ${executionId}
+      AND e.status = 'running' AND r.id = e.run_id AND r.tenant_id = e.tenant_id
+      AND r.status NOT IN ('completed', 'failed', 'canceled')
+  `)
 }
 
 export async function touchExecutionPresence(

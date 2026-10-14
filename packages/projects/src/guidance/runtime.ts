@@ -1,0 +1,190 @@
+import type { CompactRunContext, Execution, HarnessSession } from '../contracts'
+import { LIVE_EXECUTION_TTL_SECONDS } from '../delivery-enums'
+import type {
+  RuntimeGuidanceBoundary,
+  RuntimeGuidanceItem,
+  RuntimeGuidanceSnapshot,
+} from '../types/runtime-guidance'
+
+export function observedExecutionLease(
+  execution: Execution,
+  session: HarnessSession | null,
+  now: number
+) {
+  const metadata = session?.metadata
+  const observed = metadata?.leaseObservedAt
+  const matches =
+    session?.status === 'active' &&
+    execution.status === 'running' &&
+    execution.harnessSessionId === session.id &&
+    metadata?.leaseExecutionId === execution.id &&
+    typeof observed === 'number' &&
+    observed <= now
+  const leaseObservedAt = matches ? observed : null
+  const expiresAt =
+    leaseObservedAt === null
+      ? null
+      : leaseObservedAt + LIVE_EXECUTION_TTL_SECONDS
+  return {
+    state:
+      expiresAt !== null && expiresAt >= now
+        ? ('live' as const)
+        : leaseObservedAt !== null
+          ? ('recent' as const)
+          : ('offline' as const),
+    leaseObservedAt,
+    expiresAt,
+  }
+}
+
+export function projectRuntimeGuidance(
+  execution: Execution,
+  context: CompactRunContext,
+  session: HarnessSession | null,
+  boundary: RuntimeGuidanceBoundary,
+  now: number
+): RuntimeGuidanceSnapshot {
+  const presence = observedExecutionLease(execution, session, now)
+  const obligations: RuntimeGuidanceItem[] = []
+  const add = (
+    code: RuntimeGuidanceItem['code'],
+    message: string,
+    actionTool?: string
+  ) =>
+    obligations.push({
+      code,
+      severity: 'required',
+      message,
+      ...(actionTool ? { actionTool } : {}),
+    })
+  const active = execution.status === 'running'
+  const audit = boundary === 'handoff' || boundary === 'stop'
+  if (active && presence.state !== 'live')
+    add(
+      'PRESENCE_MISSING',
+      'This exact Execution lacks a fresh native lease. Repair and verify its adapter.',
+      'delivery_live_scopes_list'
+    )
+  if (active && ['startup', 'resume', 'compact'].includes(boundary))
+    add(
+      'PRESENCE_VERIFY_DUE',
+      'Verify a new lease observation and subsequent renewal for this native runtime.',
+      'delivery_live_scopes_list'
+    )
+  if (context.taskCounts.total === 0)
+    add(
+      'TASKS_MISSING',
+      'Sync actionable Run Tasks and verify readback.',
+      'run_tasks_sync'
+    )
+  const stageMismatch =
+    boundary === 'verification' && context.run.status !== 'verifying'
+  const stale =
+    stageMismatch ||
+    (active &&
+      context.taskCounts.inProgress === 0 &&
+      context.taskCounts.pending > 0)
+  if (stale || audit)
+    add(
+      'TASKS_RECONCILE_DUE',
+      'Reconcile current Tasks and read back the authoritative snapshot.',
+      'run_tasks_list'
+    )
+  if (stageMismatch)
+    add(
+      'RUN_PHASE_RECONCILE',
+      'Validation is underway; set Run and Step to verification.',
+      'runs_update'
+    )
+  if (
+    context.verification.pendingChecks.length ||
+    context.verification.failedChecks.length
+  )
+    add(
+      'VERIFICATION_PENDING',
+      'Record pending or failed verification independently of task completion.',
+      'verification_update'
+    )
+  const links = context.developmentLinks
+  const branchLinked = links.some((l) => l.kind === 'branch')
+  const commitLinked = links.some((l) => l.kind === 'commit')
+  const pr = links.find((l) => l.kind === 'pull-request')
+  if (context.run.workingBranch && !branchLinked)
+    add(
+      'DEVELOPMENT_LINK_MISSING',
+      'The known branch is not linked in Projects.',
+      'issue_development_link'
+    )
+  if (audit && !execution.reportResult)
+    add(
+      'REPORT_PENDING',
+      'Submit this Execution’s truthful Report.',
+      'execution_report_submit'
+    )
+  if (
+    audit &&
+    context.executions.some(
+      (e) =>
+        e.parentExecutionId === execution.id &&
+        ['running', 'queued'].includes(e.status)
+    )
+  )
+    add(
+      'CHILD_EXECUTIONS_ACTIVE',
+      'Inspect child Reports and reconcile their outcomes before root finalization.',
+      'execution_context'
+    )
+  if (
+    audit &&
+    context.trackingHealth.requirements.some(
+      (r) => !['satisfied', 'not-required'].includes(r.state)
+    )
+  )
+    add(
+      'COMPLETION_NOT_READY',
+      'Tracking obligations remain; do not complete the Run from PR existence alone.',
+      'development_context'
+    )
+  return {
+    generatedAt: now,
+    assignment: {
+      projectId: context.workIntent?.projectId ?? session?.projectId ?? null,
+      issueId: context.issue.id,
+      runId: context.run.id,
+      executionId: execution.id,
+      harnessSessionId: execution.harnessSessionId,
+    },
+    identity: {
+      externalSessionId: session?.externalSessionId ?? null,
+      harness: execution.harnessKey,
+      model: execution.rawModelIdentifier,
+      reasoning: execution.rawReasoningEffort,
+    },
+    presence,
+    tasks: {
+      total: context.taskCounts.total,
+      completed: context.taskCounts.completed,
+      inProgress: context.taskCounts.inProgress,
+      blocked: context.taskCounts.blocked,
+      stale,
+    },
+    run: {
+      status: context.run.status,
+      currentStep:
+        context.steps.find((s) => s.status === 'running')?.title ?? null,
+    },
+    verification: {
+      passed: null,
+      failed: context.verification.failedChecks.length,
+      pending: context.verification.pendingChecks.length,
+    },
+    development: {
+      branchLinked,
+      commitLinked,
+      prLinked: Boolean(pr),
+      branch: context.run.workingBranch,
+      pr: pr?.url ?? null,
+    },
+    obligations,
+  }
+}

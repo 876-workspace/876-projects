@@ -25,6 +25,44 @@ export async function requireInternalKey(
   next: NextFunction
 ) {
   try {
+    const authorization = req.header('authorization') ?? ''
+    if (authorization.startsWith('Bearer pjdt_')) {
+      const { authorizeWorkerRequest, recordAuthenticatedExecutionActivity } =
+        await import('../modules/delivery/index.js')
+      const organizationId = req.params.organizationId
+      const route = (req.baseUrl + String(req.route.path)).replace(
+        /^\/v1\/organizations\/[^/]+/,
+        ''
+      )
+      const permitted =
+        typeof organizationId === 'string' &&
+        (await authorizeWorkerRequest({
+          organizationId,
+          token: authorization.slice(7),
+          method: req.method,
+          route,
+          params: req.params,
+          body: req.body && typeof req.body === 'object' ? req.body : {},
+          onAuthorized(executionId) {
+            // Reads, presence traffic and failed writes advance no work clock.
+            if (
+              !['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ||
+              route.startsWith('/guidance/') ||
+              route.startsWith('/delivery/')
+            )
+              return
+            res.once('finish', () => {
+              if (res.statusCode < 400)
+                void recordAuthenticatedExecutionActivity(
+                  organizationId as string,
+                  executionId
+                )
+            })
+          },
+        }))
+      if (!permitted) return sendProjectsError(res, 'projects/forbidden')
+      return next()
+    }
     const decision = await authorizeProjectsScope(
       req,
       'projects.platform.manage'
