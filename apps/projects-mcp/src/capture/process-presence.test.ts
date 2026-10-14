@@ -445,6 +445,85 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(23)
   })
 
+  it('never finishes a pre-existing execution the wrapper did not register', async () => {
+    const { client, executions } = createClient()
+    const child = new FakeChild()
+    const signals = new EventEmitter()
+    const done = runChildCommand('vitest', ['run'], {
+      client,
+      config,
+      env: {
+        PROJECTS_HARNESS_SESSION_ID: session.id,
+        PROJECTS_EXECUTION_ID: execution.id,
+        PROJECTS_RUN_ID: run.id,
+        PROJECTS_PROJECT_ID: run.projectId,
+      },
+      spawnChild: () => child,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn: vi.fn(),
+    })
+
+    child.emit('close', 7, null)
+    await expect(done).resolves.toBe(7)
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(executions.update).not.toHaveBeenCalled()
+  })
+
+  it('leaves a pre-existing execution untouched when spawn fails', async () => {
+    const { client, executions } = createClient()
+    const signals = new EventEmitter()
+    const done = runChildCommand('vitest', ['run'], {
+      client,
+      config,
+      env: {
+        PROJECTS_HARNESS_SESSION_ID: session.id,
+        PROJECTS_EXECUTION_ID: execution.id,
+        PROJECTS_RUN_ID: run.id,
+        PROJECTS_PROJECT_ID: run.projectId,
+      },
+      spawnChild: () => {
+        throw new Error('spawn unavailable')
+      },
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn: vi.fn(),
+    })
+
+    await expect(done).resolves.toBe(127)
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(executions.update).not.toHaveBeenCalled()
+  })
+
+  it('finishes the process execution the wrapper registered itself', async () => {
+    const { client, executions } = createClient()
+    const child = new FakeChild()
+    const signals = new EventEmitter()
+    const done = runChildCommand('vitest', ['run'], {
+      client,
+      config,
+      env: {
+        PROJECTS_RUN_ID: run.id,
+        PROJECTS_HARNESS_KEY: 'cline',
+      },
+      spawnChild: () => child,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn: vi.fn(),
+    })
+
+    await flushPromises()
+    child.emit('close', 7, null)
+    await expect(done).resolves.toBe(7)
+    expect(executions.create).toHaveBeenCalled()
+    expect(executions.update).toHaveBeenCalledWith(
+      config.organizationId,
+      execution.id,
+      expect.objectContaining({ status: 'failed', exitCode: 7 }),
+      expect.anything()
+    )
+  })
+
   it('forwards signals and preserves a signaled child exit code', async () => {
     const child = new FakeChild()
     const signals = new EventEmitter()
