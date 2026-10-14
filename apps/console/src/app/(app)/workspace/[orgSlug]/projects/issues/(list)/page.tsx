@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
 import { projectsBase } from '@/features/orgs/app-workspaces'
 import { IssuesData } from '@/features/projects/components/issues-data'
 import { ISSUES_SKELETON_COLUMNS } from '@/features/projects/components/issues-skeleton-columns'
-import { isIssueStatus } from '@/features/projects/issue-status'
+import { resolveIssueStatusFilter } from '@/features/projects/issue-status'
 import { resolveOrg } from '@/features/orgs/org-data'
 
 import { IssuesSection } from '../_components/issues-section'
@@ -31,6 +31,7 @@ export default async function OrganizationIssuesPage({
   const { status } = await searchParams
   const org = await resolveOrg(orgSlug)
   if (!org) notFound()
+  const selectedStatus = resolveIssueStatusFilter(status)
 
   return (
     <IssuesSection orgSlug={orgSlug}>
@@ -42,7 +43,7 @@ export default async function OrganizationIssuesPage({
         <IssuesData
           organizationId={org.id}
           base={projectsBase(orgSlug)}
-          status={isIssueStatus(status) ? status : undefined}
+          status={selectedStatus === 'all' ? undefined : selectedStatus}
         />
       </Suspense>
     </IssuesSection>
