@@ -64,7 +64,6 @@ describe('buildIssueStatusOptions', () => {
   it('lists All states first, then one option per workflow state', () => {
     expect(buildIssueStatusOptions(STATES)).toEqual([
       { value: 'all', label: 'All states' },
-      { value: 'active', label: 'Active' },
       { value: 'todo', label: 'To do' },
       { value: 'doing', label: 'Doing' },
     ])
@@ -72,22 +71,6 @@ describe('buildIssueStatusOptions', () => {
 })
 
 describe('resolveIssueStatus', () => {
-  it('excludes terminal and archived workflow states from Active', () => {
-    expect(
-      resolveIssueStatus('active', [
-        ...STATES,
-        { ...makeState('done', 'Done'), category: 'completed' },
-        { ...makeState('canceled', 'Canceled'), category: 'canceled' },
-        { ...makeState('archived', 'Archived'), archivedAt: 1 },
-      ])
-    ).toEqual({ headingValue: 'active', queryStatus: ['todo', 'doing'] })
-  })
-  it('preserves the explicit unfiltered option', () => {
-    expect(resolveIssueStatus('all', STATES)).toEqual({
-      headingValue: 'all',
-      queryStatus: undefined,
-    })
-  })
   it('keeps a known state key as both the heading value and the query filter', () => {
     expect(resolveIssueStatus('doing', STATES)).toEqual({
       headingValue: 'doing',
@@ -95,17 +78,17 @@ describe('resolveIssueStatus', () => {
     })
   })
 
-  it('falls back to active for an unknown status value', () => {
+  it('falls back to all with no query filter for an unknown status value', () => {
     expect(resolveIssueStatus('archived', STATES)).toEqual({
-      headingValue: 'active',
-      queryStatus: ['todo', 'doing'],
+      headingValue: 'all',
+      queryStatus: undefined,
     })
   })
 
-  it('defaults to active when no status is given', () => {
+  it('falls back to all with no query filter when no status is given', () => {
     expect(resolveIssueStatus(undefined, STATES)).toEqual({
-      headingValue: 'active',
-      queryStatus: ['todo', 'doing'],
+      headingValue: 'all',
+      queryStatus: undefined,
     })
   })
 })

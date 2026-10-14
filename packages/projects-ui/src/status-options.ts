@@ -12,24 +12,7 @@ import type { StatusFilterOption } from '@876/ui/status-filter-heading'
  * app cannot drift into offering different filters over the same data.
  */
 export type ProjectFilterStatus = ProjectStatus | 'all'
-export type IssueFilterStatus = IssueStatus | 'active' | 'all'
-export type MilestoneStatus = 'open' | 'completed' | 'canceled'
-export type MilestoneFilterStatus = MilestoneStatus | 'active' | 'all'
-
-export function resolveMilestoneStatusFilter(
-  value: string | null | undefined
-): MilestoneFilterStatus {
-  if (value === 'all' || value === 'completed' || value === 'canceled')
-    return value
-  return 'active'
-}
-
-export function milestoneQueryStatus(
-  status: MilestoneFilterStatus
-): MilestoneStatus | undefined {
-  if (status === 'all') return undefined
-  return status === 'active' ? 'open' : status
-}
+export type IssueFilterStatus = IssueStatus | 'all'
 
 export const PROJECT_STATUS_OPTIONS: StatusFilterOption[] = [
   { value: 'all', label: 'All projects', headingLabel: 'All Projects' },

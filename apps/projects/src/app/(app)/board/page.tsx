@@ -48,7 +48,7 @@ export default async function BoardPage({ searchParams }: Props) {
   )
   const statusOptions = buildIssueStatusOptions(stateOptions.states)
   const query = { ...filters.query, status: resolved.queryStatus }
-  const values = { ...filters.values, status: resolved.headingValue }
+  const values = { ...filters.values, status: resolved.queryStatus }
   const chromeError =
     stateOptions.error ??
     projectList.error ??
@@ -76,14 +76,14 @@ export default async function BoardPage({ searchParams }: Props) {
                     ? 'State: All'
                     : `State: ${option.label}`,
                 href:
-                  option.value === 'active'
+                  option.value === 'all'
                     ? '/board'
                     : `/board?status=${option.value}`,
               }))}
               value={resolved.headingValue}
               ariaLabel="Filter by workflow state"
               paramKey="status"
-              defaultValue="active"
+              defaultValue="all"
             />
             <ProjectsButton href="/issues/new">
               <Plus aria-hidden="true" />

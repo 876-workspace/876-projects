@@ -55,9 +55,7 @@ describe('MilestoneListData', () => {
   })
 
   it('renders rows without repeating the route title inside the card', async () => {
-    const markup = renderToStaticMarkup(
-      await MilestoneListData({ filterStatus: 'active' })
-    )
+    const markup = renderToStaticMarkup(await MilestoneListData({}))
 
     expect(markup).toContain('Launch readiness')
     expect(markup).toContain('aria-label="Milestones"')
@@ -65,9 +63,7 @@ describe('MilestoneListData', () => {
   })
 
   it('keeps the count footer', async () => {
-    const markup = renderToStaticMarkup(
-      await MilestoneListData({ filterStatus: 'active' })
-    )
+    const markup = renderToStaticMarkup(await MilestoneListData({}))
 
     expect(markup).toContain('1 milestones in this view')
   })

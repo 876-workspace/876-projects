@@ -10,6 +10,6 @@ export async function listOrganizationMilestones(
       deletedAt: null,
       ...(status ? { status } : {}),
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ projectId: 'asc' }, { position: 'asc' }, { key: 'asc' }],
   })
 }

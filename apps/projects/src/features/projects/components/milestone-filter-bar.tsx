@@ -5,10 +5,6 @@ import type { Project } from '@876/projects/contracts'
 
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import {
-  MILESTONE_FILTER_OPTIONS,
-  type MilestoneFilterStatus,
-} from '@/features/projects/milestone-filters'
 
 function submitOnChange(event: ChangeEvent<HTMLSelectElement>) {
   event.currentTarget.form?.requestSubmit()
@@ -20,12 +16,10 @@ export function MilestoneFilterBar({
   status,
 }: {
   projects: readonly Project[]
-  project?: string
-  status: MilestoneFilterStatus
+  project: string
+  status: string
 }) {
-  const filtered = Boolean(
-    project || (status && status !== 'all' && status !== 'active')
-  )
+  const filtered = Boolean(project || (status && status !== 'all'))
 
   return (
     <form action="/milestones" className="flex flex-wrap items-center gap-2">
@@ -55,17 +49,16 @@ export function MilestoneFilterBar({
         name="status"
         defaultValue={status}
         onChange={submitOnChange}
-        className="w-40"
+        className="w-36"
         aria-label="Status"
       >
-        {MILESTONE_FILTER_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.value === 'all' ? 'All statuses' : option.label}
-          </option>
-        ))}
+        <option value="all">All statuses</option>
+        <option value="open">Open</option>
+        <option value="completed">Completed</option>
+        <option value="canceled">Canceled</option>
       </ProjectsNativeSelect>
       {filtered ? (
-        <ProjectsButton href="/milestones" variant="ghost" size="sm">
+        <ProjectsButton variant="ghost" size="sm" href="/milestones">
           Clear
         </ProjectsButton>
       ) : null}

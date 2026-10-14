@@ -48,7 +48,7 @@ export default async function IssuesPage({ searchParams }: Props) {
   const resolved = resolveIssueStatus(filters.values.status, states)
   const statusOptions = buildIssueStatusOptions(states)
   const query = { ...filters.query, status: resolved.queryStatus }
-  const values = { ...filters.values, status: resolved.headingValue }
+  const values = { ...filters.values, status: resolved.queryStatus }
   const chromeError =
     stateOptions.error ??
     projectList.error ??
@@ -83,14 +83,14 @@ export default async function IssuesPage({ searchParams }: Props) {
                     ? 'State: All'
                     : `State: ${option.label}`,
                 href:
-                  option.value === 'active'
+                  option.value === 'all'
                     ? '/issues'
                     : `/issues?status=${option.value}`,
               }))}
               value={resolved.headingValue}
               ariaLabel="Filter by workflow state"
               paramKey="status"
-              defaultValue="active"
+              defaultValue="all"
             />
             <ProjectsButton href="/issues/new">
               <Plus aria-hidden="true" />
