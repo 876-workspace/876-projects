@@ -603,7 +603,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe('pending')
     })
 
-    it('refines active runtime, freezes terminal evidence and applies idempotent partial usage', async () => {
+    it('refines runtime options, preserves bound identity and freezes terminal evidence', async () => {
       const projectId = generateId('project'),
         issueId = generateId('issue')
       await prisma.project.create({
@@ -710,12 +710,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
       expect(conflict.error?.code).toBe('projects/execution-source-conflict')
+      const identityChange = await executions.updateExecution(
+        orgA,
+        created.data.id,
+        {
+          runtime: {
+            modelKey: modelB,
+            harnessVersion: 'v2',
+            routeKey: 'openrouter',
+          },
+        }
+      )
+      expect(identityChange.error?.code).toBe('projects/identity-immutable')
       const updated = await executions.updateExecution(orgA, created.data.id, {
         status: 'running',
         runtime: {
-          harnessVersion: 'v2',
-          routeKey: 'openrouter',
-          modelKey: modelB,
+          harnessVersion: 'v1',
+          routeKey: 'native',
+          modelKey: modelA,
           options: [
             { key: 'reasoning.enabled', value: true },
             { key: 'reasoning.token-budget', value: 0 },
@@ -725,13 +737,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(updated.error).toBeNull()
       expect(updated.data).toMatchObject({
-        modelKey: modelB,
-        harnessVersion: 'v2',
-        routeKey: 'openrouter',
+        modelKey: modelA,
+        harnessVersion: 'v1',
+        routeKey: 'native',
         rawReasoningEffort: 'superthink',
         runtimeConfiguration: {
-          harness: { version: 'v2' },
-          route: { routeKey: 'openrouter' },
+          harness: { version: 'v1' },
+          route: { routeKey: 'native' },
           options: [
             { effectiveValue: true },
             { effectiveValue: 0 },

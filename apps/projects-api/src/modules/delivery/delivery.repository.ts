@@ -275,13 +275,20 @@ export async function updateRun(
     updatedAt: bigint
   }
 ): Promise<RunRow | null> {
+  const {
+    expectedCurrentRevisionId,
+    planAdoptionReason,
+    stepId,
+    executionId,
+    ...fields
+  } = params
   return withRunTransaction(tenantId, id, async (tx, run) => {
     if (run.status !== expectedStatus || isTerminalRunStatus(run.status))
       return null
     const adopting =
       params.planRevisionId !== undefined &&
       params.planRevisionId !== run.planRevisionId
-    if (adopting && params.expectedCurrentRevisionId !== run.planRevisionId)
+    if (adopting && expectedCurrentRevisionId !== run.planRevisionId)
       return null
     const adoptedPageId = params.planPageId ?? run.planPageId
     if (adopting && params.planRevisionId && adoptedPageId) {
@@ -298,17 +305,17 @@ export async function updateRun(
           planPageId: adoptedPageId,
           planRevisionId: params.planRevisionId,
           relation: run.planRevisionId ? 'adopted' : 'initial',
-          reason: params.planAdoptionReason ?? null,
-          stepId: params.stepId ?? null,
-          executionId: params.executionId ?? null,
-          adoptedByExecutionId: params.executionId ?? null,
+          reason: planAdoptionReason ?? null,
+          stepId: stepId ?? null,
+          executionId: executionId ?? null,
+          adoptedByExecutionId: executionId ?? null,
           adoptedAt: params.updatedAt,
         },
       })
     }
     return tx.run.update({
       where: { tenantId, id },
-      data: params,
+      data: fields,
     })
   })
 }

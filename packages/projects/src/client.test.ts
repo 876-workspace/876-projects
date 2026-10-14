@@ -141,6 +141,7 @@ describe('client / runtime', () => {
       'externalWorkItems',
       'followers',
       'gantt',
+      'guidance',
       'homeDashboard',
       'issueDependencies',
       'issueRelations',
@@ -276,6 +277,7 @@ describe('client / runtime', () => {
     })
 
     const adminResources = [
+      'guidanceAdmin',
       'importJobs',
       'integrationClients',
       'metrics',
