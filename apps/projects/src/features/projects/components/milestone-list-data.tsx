@@ -6,6 +6,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { MilestoneFilterBar } from '@/features/projects/components/milestone-filter-bar'
+import type { MilestoneFilterStatus } from '@/features/projects/milestone-filters'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import {
   ProjectsTable,
@@ -28,9 +29,11 @@ function milestoneLabel(status: string): string {
 export async function MilestoneListData({
   project,
   status,
+  filterStatus,
 }: {
   project?: string
   status?: MilestoneStatus
+  filterStatus: MilestoneFilterStatus
 }) {
   const { orgId } = await requireProjectsContext()
   const [projectList, members] = await Promise.all([
@@ -53,7 +56,7 @@ export async function MilestoneListData({
       <MilestoneFilterBar
         projects={projectList.data?.data ?? []}
         project={project ?? ''}
-        status={status ?? 'all'}
+        status={filterStatus}
       />
       {loadError ? (
         <ProjectsNotice

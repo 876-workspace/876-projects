@@ -35,6 +35,7 @@ export function buildIssueStatusOptions(
 ): IssueStatusOption[] {
   return [
     { value: 'all', label: 'All states' },
+    { value: 'active', label: 'Active' },
     ...states.map((state) => ({ value: state.key, label: state.name })),
   ]
 }
@@ -43,24 +44,40 @@ export type ResolvedIssueStatus = {
   /** Value for `StatusFilterHeading` — always a known option. */
   headingValue: string
   /** Status to send to the issues query — `undefined` means unfiltered. */
-  queryStatus: string | undefined
+  queryStatus: string | string[] | undefined
+}
+
+function isActiveState(
+  state: Pick<WorkflowState, 'category' | 'archivedAt'>
+): boolean {
+  if (state.archivedAt) return false
+  const category = state.category
+  return category !== 'completed' && category !== 'canceled'
 }
 
 /**
  * Resolves the raw `status` URL value against the org's workflow states.
- * Unknown values (including a state key that no longer exists) fall back to
- * `all`, which produces no status filter in the client query.
  */
 export function resolveIssueStatus(
   rawStatus: string | undefined,
-  states: readonly Pick<WorkflowState, 'key'>[]
+  states: readonly Pick<WorkflowState, 'key' | 'category' | 'archivedAt'>[]
 ): ResolvedIssueStatus {
-  const known = rawStatus
-    ? states.some((state) => state.key === rawStatus)
-    : false
-  const headingValue = known && rawStatus ? rawStatus : 'all'
+  const headingValue =
+    rawStatus &&
+    (rawStatus === 'all' || states.some((state) => state.key === rawStatus))
+      ? rawStatus
+      : 'active'
+  if (headingValue === 'all') {
+    return {
+      headingValue: 'all',
+      queryStatus: undefined,
+    }
+  }
   return {
     headingValue,
-    queryStatus: headingValue === 'all' ? undefined : headingValue,
+    queryStatus:
+      headingValue === 'active'
+        ? states.filter(isActiveState).map((state) => state.key)
+        : headingValue,
   }
 }
