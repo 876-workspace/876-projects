@@ -41,52 +41,11 @@ export function isLiveHomeWork(
   )
 }
 
-// A row whose live lease just lapsed stays visible with its known details
-// while the gap is plausibly a missed renewal rather than real silence.
-// Counts stay lease-truthful; only the row (degraded) is retained.
-export const HOME_RECENT_GRACE_SECONDS = 5 * 60
-
-export function isGraceVisible(
-  item: ActiveDeliveryWork,
-  nowSeconds: number
-): boolean {
-  const presence = item.presence
-  return (
-    item.run !== null &&
-    presence?.state === 'live' &&
-    presence.expiresAt !== null &&
-    presence.expiresAt < nowSeconds &&
-    nowSeconds - presence.expiresAt <= HOME_RECENT_GRACE_SECONDS
-  )
-}
-
 export function liveHomeWork(
   items: ActiveDeliveryWork[],
   nowSeconds: number
 ): ActiveDeliveryWork[] {
-  return items.filter(
-    (item) =>
-      isLiveHomeWork(item, nowSeconds) || isGraceVisible(item, nowSeconds)
-  )
-}
-
-function liveWorkKey(item: ActiveDeliveryWork): string {
-  return item.run?.id ?? item.issue.id
-}
-
-// Merge a fresh poll over the previous list, retaining rows the server
-// dropped whose lease lapsed within the grace window. Prevents rows from
-// vanishing and reappearing across a single missed lease renewal.
-export function mergeLiveWork(
-  previous: ActiveDeliveryWork[],
-  next: ActiveDeliveryWork[],
-  nowSeconds: number
-): ActiveDeliveryWork[] {
-  const seen = new Set(next.map(liveWorkKey))
-  const retained = previous.filter(
-    (item) => !seen.has(liveWorkKey(item)) && isGraceVisible(item, nowSeconds)
-  )
-  return [...next, ...retained]
+  return items.filter((item) => isLiveHomeWork(item, nowSeconds))
 }
 
 const PRESENCE_ORDER: Record<HomePresence, number> = {

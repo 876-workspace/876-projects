@@ -10,15 +10,27 @@ function tick() {
   for (const listener of listeners) listener(now)
 }
 
-export function useNow(initialNow: number, enabled = true) {
-  const [now, setNow] = useState(initialNow)
-  const offset = useRef(0)
+export function useNow(initialNow: number | null, enabled = true) {
+  const [now, setNow] = useState(() =>
+    initialNow && initialNow > 0 ? initialNow : Math.floor(Date.now() / 1000)
+  )
+  const [initialClock] = useState(() => ({
+    serverNow: now,
+    observedClientMs: Date.now(),
+  }))
+  const clock = useRef(initialClock)
   useEffect(() => {
-    offset.current = initialNow - Math.floor(Date.now() / 1000)
+    if (initialNow !== null && initialNow > 0) {
+      clock.current = { serverNow: initialNow, observedClientMs: Date.now() }
+    }
   }, [initialNow])
   useEffect(() => {
     if (!enabled) return
-    const listener = (clientNow: number) => setNow(clientNow + offset.current)
+    const listener = () =>
+      setNow(
+        clock.current.serverNow +
+          Math.floor((Date.now() - clock.current.observedClientMs) / 1000)
+      )
     listeners.add(listener)
     if (!timer) {
       timer = setInterval(tick, 1000)
@@ -34,7 +46,7 @@ export function useNow(initialNow: number, enabled = true) {
     }
   }, [enabled])
   const setServerNow = useCallback((serverNow: number) => {
-    offset.current = serverNow - Math.floor(Date.now() / 1000)
+    clock.current = { serverNow, observedClientMs: Date.now() }
     setNow(serverNow)
   }, [])
   return [now, setServerNow] as const

@@ -59,7 +59,8 @@ export async function HomeData({
       <HomeDashboard
         canViewDelivery={canViewDelivery}
         initialActive={activeResult(snapshot)}
-        initialNow={snapshot?.generatedAt ?? 0}
+        initialNow={snapshot?.generatedAt ?? null}
+        initialStatus={result.error || !snapshot ? 'error' : 'ok'}
         initialScopes={
           liveDeliveryEnabled ? (snapshot?.liveScopes ?? []) : undefined
         }

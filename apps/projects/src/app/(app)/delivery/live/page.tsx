@@ -37,7 +37,10 @@ export default async function Page() {
       ) : null}
       <LiveDeliveryPage
         initialScopes={result.data?.data ?? []}
-        generatedAt={serverTime()}
+        generatedAt={
+          result.data ? (result.data.generatedAt ?? serverTime()) : null
+        }
+        initialStatus={result.error || !result.data ? 'error' : 'ok'}
       />
     </div>
   )

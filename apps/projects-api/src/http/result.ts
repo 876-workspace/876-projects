@@ -11,6 +11,7 @@ export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
 export type ListPayload<T> = {
+  generatedAt?: number
   items: T[]
   hasMore: boolean
   totalCount?: number | null
@@ -112,6 +113,9 @@ export function sendProjectsList<T>(
       data: {
         object: 'list',
         data: inner.items,
+        ...(inner.generatedAt !== undefined
+          ? { generatedAt: inner.generatedAt }
+          : {}),
         has_more: inner.hasMore,
         total_count: inner.totalCount ?? null,
         url,
@@ -145,6 +149,9 @@ export function sendProjectsList<T>(
     data: {
       object: 'list',
       data: payload.items,
+      ...(payload.generatedAt !== undefined
+        ? { generatedAt: payload.generatedAt }
+        : {}),
       has_more: payload.hasMore,
       total_count: payload.totalCount ?? null,
       url,

@@ -15,6 +15,7 @@ import * as repository from './delivery.active-repository.js'
 import { addExecutionPresence } from './delivery.presence.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import { decorateScope } from './delivery.live-projection.js'
+import { getLogger } from '../../platform/logger.js'
 import {
   listModels,
   listHarnesses,
@@ -305,9 +306,34 @@ export async function listActiveDeliveryScopes(
         a.scope.title.localeCompare(b.scope.title)
     )
 
+  const projected = scopes.slice(0, limit)
+  const log = getLogger('live-delivery')
+  if (log.isLevelEnabled('debug'))
+    log.debug(
+      {
+        serverTime: now,
+        scopes: projected.map((scope) => ({
+          scopeId: scope.scope.id,
+          lifecycleState: scope.lifecycle?.state,
+          reason: scope.lifecycle?.reason,
+          liveAgentCount: scope.presence.liveAgentCount,
+          runIds: scope.currentWork.flatMap((work) =>
+            work.run ? [work.run.id] : []
+          ),
+          executions: scope.executions?.map((execution) => ({
+            id: execution.id,
+            leaseObservedAt: execution.leaseObservedAt,
+            expiresAt: execution.presence?.expiresAt,
+          })),
+        })),
+      },
+      'live_snapshot_projected'
+    )
+
   return {
     data: {
-      items: scopes.slice(0, limit),
+      generatedAt: now,
+      items: projected,
       hasMore:
         milestoneRows.length > milestoneReadLimit ||
         scopes.length > limit ||

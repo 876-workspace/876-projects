@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import type { LiveFreshness } from '@/types/live-delivery-client'
 import { useId, useState } from 'react'
 import type {
   ActiveDeliveryScope,
@@ -28,11 +29,13 @@ export function LiveScopeCard({
   now,
   work: assignedWork,
   variant = 'standalone',
+  freshness = 'fresh',
 }: {
   scope: ActiveDeliveryScope
   now: number
   work?: ActiveDeliveryWork
   variant?: 'standalone' | 'embedded'
+  freshness?: LiveFreshness
 }) {
   const work = assignedWork ?? scope.currentWork[0]
   const runKey = work?.run?.id ?? scope.scope.id
@@ -55,11 +58,13 @@ export function LiveScopeCard({
       : 'Failed'
     : live.length
       ? 'Live'
-      : state === 'paused'
-        ? 'Paused'
-        : state === 'blocked'
-          ? 'Blocked'
-          : 'Idle'
+      : freshness !== 'fresh'
+        ? 'Reconnecting…'
+        : state === 'paused'
+          ? 'Paused'
+          : state === 'blocked'
+            ? 'Blocked'
+            : 'Idle'
   const phase = runPhase(
     !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
   )

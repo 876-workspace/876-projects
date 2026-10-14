@@ -29,6 +29,24 @@ beforeEach(() => {
 })
 
 describe('active delivery scope service', () => {
+  it('returns the projection clock even for a confirmed empty snapshot', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    try {
+      mocks.listActiveMilestoneRollups.mockResolvedValue([])
+      const result = await service.listActiveDeliveryScopes('org_1')
+      expect(result).toEqual({
+        data: {
+          generatedAt: 1000,
+          items: [],
+          hasMore: false,
+          totalCount: null,
+        },
+        error: null,
+      })
+    } finally {
+      clock.mockRestore()
+    }
+  })
   it('accepts explicit live projection and attention opt-ins without truthy false coercion', () => {
     expect(
       httpQuerySchema.parse({ liveDelivery: 'true', includeAttention: 'false' })

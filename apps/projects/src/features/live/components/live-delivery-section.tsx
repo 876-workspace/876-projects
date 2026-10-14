@@ -1,6 +1,15 @@
 'use client'
 
 import Link from 'next/link'
+import type {
+  LiveFreshness,
+  LiveRefreshDiagnostics,
+} from '@/types/live-delivery-client'
+import {
+  LiveDebug,
+  LiveRefreshStatus,
+  MAX_STALE_RETAIN_SECONDS,
+} from './live-refresh-status'
 import { cn } from '@876/core/utils'
 import type {
   ActiveDeliveryScope,
@@ -22,6 +31,16 @@ export function LiveDeliverySection({
   includeAttention = false,
   announcement = '',
   variant = 'cards',
+  freshness = failed ? 'error' : 'fresh',
+  lastSuccessAt = null,
+  authRequired = false,
+  retry,
+  requestId = 0,
+  reason = null,
+  lastAttemptAt = null,
+  inFlightSince = null,
+  failure = null,
+  status: responseStatus = null,
 }: {
   scopes: ActiveDeliveryScope[]
   now: number
@@ -29,13 +48,28 @@ export function LiveDeliverySection({
   includeAttention?: boolean
   announcement?: string
   variant?: 'cards' | 'embedded'
+  freshness?: LiveFreshness
+  lastSuccessAt?: number | null
+  authRequired?: boolean
+  retry?: () => void
+  requestId?: number
+  reason?: LiveRefreshDiagnostics['reason']
+  lastAttemptAt?: number | null
+  inFlightSince?: number | null
+  failure?: LiveRefreshDiagnostics['failure']
+  status?: number | null
 }) {
-  const primary = scopes.filter(
+  const collapsed =
+    freshness !== 'fresh' &&
+    lastSuccessAt !== null &&
+    now - lastSuccessAt > MAX_STALE_RETAIN_SECONDS
+  const retained = collapsed ? [] : scopes
+  const primary = retained.filter(
     (scope) => scope.lifecycle?.state !== 'needs-attention'
   )
-  const visible = includeAttention ? primary : homeLiveScopes(scopes)
+  const visible = includeAttention ? primary : homeLiveScopes(retained)
   const attention = includeAttention
-    ? scopes.filter((scope) => scope.lifecycle?.state === 'needs-attention')
+    ? retained.filter((scope) => scope.lifecycle?.state === 'needs-attention')
     : []
   const liveExecutions = new Set(
     scopes
@@ -66,10 +100,22 @@ export function LiveDeliverySection({
   ) =>
     embedded ? (
       <li key={key}>
-        <LiveScopeCard scope={scope} work={work} now={now} variant="embedded" />
+        <LiveScopeCard
+          scope={scope}
+          work={work}
+          now={now}
+          variant="embedded"
+          freshness={freshness}
+        />
       </li>
     ) : (
-      <LiveScopeCard key={key} scope={scope} work={work} now={now} />
+      <LiveScopeCard
+        key={key}
+        scope={scope}
+        work={work}
+        now={now}
+        freshness={freshness}
+      />
     )
   const render = (items: ActiveDeliveryScope[]) => {
     const cards = items.flatMap((scope) =>
@@ -111,25 +157,50 @@ export function LiveDeliverySection({
       ) : null}
     </div>
   )
-  const empty = (
-    <div
-      className={cn(
-        !embedded && 'border-line bg-surface rounded-xl border p-4'
-      )}
-    >
-      <p className="text-fg text-sm">Nothing is running right now.</p>
-      <p className="text-fg-muted mt-2 text-xs leading-5">
-        Delivery work appears here when an agent starts, and stays for a few
-        hours after it finishes.
-      </p>
-      <Link
-        className="text-fg flex min-h-11 items-center text-sm"
-        href="/delivery/live"
-      >
-        See recent delivery →
-      </Link>
-    </div>
+  const status = (
+    <LiveRefreshStatus
+      freshness={freshness}
+      lastSuccessAt={lastSuccessAt}
+      now={now}
+      authRequired={authRequired}
+      retry={retry}
+      collapsed={collapsed}
+    />
   )
+  const debug = (
+    <LiveDebug
+      diagnostics={{
+        freshness,
+        lastSuccessAt,
+        authRequired,
+        requestId,
+        reason,
+        lastAttemptAt,
+        inFlightSince,
+        failure,
+        status: responseStatus,
+      }}
+      now={now}
+    />
+  )
+  const empty =
+    freshness === 'fresh' ? (
+      <div
+        className={cn(
+          !embedded && 'border-line bg-surface rounded-xl border p-4'
+        )}
+      >
+        <p className="text-fg text-sm">No active Runs or agents right now.</p>
+        <Link
+          className="text-fg flex min-h-11 items-center text-sm"
+          href="/delivery/live"
+        >
+          See recent delivery →
+        </Link>
+      </div>
+    ) : !collapsed && freshness === 'refreshing' ? (
+      <p className="text-fg-muted text-sm">Checking Live status…</p>
+    ) : null
   if (embedded) {
     return (
       <ProjectsSection className="lg:col-span-7" aria-label="Live delivery">
@@ -145,11 +216,8 @@ export function LiveDeliverySection({
           padding={false}
           className={cn('px-5 pb-5', visible.length ? 'pt-2' : 'pt-5')}
         >
-          {failed ? (
-            <p role="status" className="text-warn mb-3 text-xs">
-              Couldn’t refresh. Retrying.
-            </p>
-          ) : null}
+          {status}
+          {debug}
           {visible.length ? render(visible) : empty}
         </ProjectsCard>
       </ProjectsSection>
@@ -161,11 +229,8 @@ export function LiveDeliverySection({
         {announcement}
       </p>
       {header}
-      {failed ? (
-        <p role="status" className="text-warn mb-3 text-xs">
-          Couldn’t refresh. Retrying.
-        </p>
-      ) : null}
+      {status}
+      {debug}
       {visible.length ? (
         includeAttention ? (
           <div className="space-y-6">
@@ -196,7 +261,7 @@ export function LiveDeliverySection({
       ) : (
         empty
       )}
-      {includeAttention ? (
+      {includeAttention && !collapsed ? (
         <details className="mt-6 space-y-4" aria-label="Needs attention">
           <summary className="text-fg-muted min-h-11 cursor-pointer py-3 text-sm">
             Older work needing attention ({attention.length})
@@ -229,7 +294,7 @@ export function LiveDeliverySection({
               )
             ) : null
           })}
-          {!attention.length ? (
+          {!attention.length && freshness === 'fresh' ? (
             <p className="text-fg-muted text-sm">No stalled delivery work.</p>
           ) : null}
         </details>

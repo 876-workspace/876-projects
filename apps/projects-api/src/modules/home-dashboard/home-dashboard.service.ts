@@ -153,7 +153,10 @@ export async function retrieveHomeDashboard(
   return {
     data: homeDashboardSchema.parse({
       object: 'projects.home-dashboard',
-      generatedAt: now,
+      generatedAt:
+        'generatedAt' in activeResult.data
+          ? (activeResult.data.generatedAt ?? now)
+          : now,
       summary: {
         mine: mineResult.data.totalCount ?? mineResult.data.items.length,
         open: issuesResult.data.totalCount ?? openIssues.length,

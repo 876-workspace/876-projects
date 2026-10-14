@@ -27,6 +27,7 @@ export async function GET(request: Request) {
       { status: 422 }
     )
 
+  const requestedAt = Math.floor(Date.now() / 1000)
   const result = await projects.delivery.active.scopes(
     auth.orgId,
     { ...parsed.data, liveDelivery: true },
@@ -38,15 +39,19 @@ export async function GET(request: Request) {
     return serviceFailure(result.error, 'Active delivery could not be loaded.')
 
   const stablePayload = JSON.stringify(result.data, (key, value: unknown) =>
-    key === 'ageSeconds' ? undefined : value
+    key === 'ageSeconds' || key === 'generatedAt' ? undefined : value
   )
   const etag = `"${createHash('sha256').update(stablePayload).digest('hex')}"`
   const headers = {
     'cache-control': 'private, no-cache',
     etag,
-    'x-server-time': String(Math.floor(Date.now() / 1000)),
+    'x-server-time': String(result.data.generatedAt ?? requestedAt),
   }
   if (request.headers.get('if-none-match') === etag)
     return new Response(null, { status: 304, headers })
-  return apiJson({ data: result.data }, { headers })
+  const { generatedAt, ...data } = result.data
+  return Response.json(
+    { data, error: null, meta: { generatedAt: generatedAt ?? requestedAt } },
+    { headers }
+  )
 }

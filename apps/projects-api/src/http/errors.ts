@@ -205,6 +205,11 @@ export const PROJECTS_ERRORS = {
       'The execution changed since it was read. Refresh and retry the update.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/identity-immutable': {
+    message:
+      'Runtime identity is immutable once bound. Create a new execution to continue with a different model, harness or reasoning.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/development-link-run-mismatch': {
     message: 'The Run does not belong to the development link issue.',
     httpStatus: 422 as HttpStatusCode,

@@ -129,7 +129,7 @@ for (const width of [320, 1024])
       <LiveDeliverySection scopes={[]} now={1000} variant="embedded" />
     )
     await expect
-      .element(page.getByText('Nothing is running right now.'))
+      .element(page.getByText('No active Runs or agents right now.'))
       .toBeVisible()
     const card = host.querySelector<HTMLElement>('.rounded-card')!
     const style = getComputedStyle(card)

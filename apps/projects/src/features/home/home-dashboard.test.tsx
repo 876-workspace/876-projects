@@ -5,7 +5,7 @@ import {
   activeDeliveryWorkSchema,
   type ActiveDeliveryWork,
 } from '@876/projects/contracts'
-import { deliveryClient } from '@/lib/client/delivery'
+import { fetchLegacyLiveWork } from '@/lib/client/live-snapshot'
 import { HomeDashboard } from './home-dashboard'
 
 vi.mock('next/link', () => ({
@@ -50,11 +50,17 @@ vi.mock('@/features/live/components/live-delivery-section', () => ({
 }))
 
 vi.mock('@/features/live/hooks/use-live-delivery', () => ({
-  useLiveDelivery: () => ({ scopes: [], now: 1000, failed: false }),
+  useLiveDelivery: () => ({
+    scopes: [],
+    now: 1000,
+    failed: false,
+    freshness: 'fresh',
+    lastSuccessAt: 1000,
+  }),
 }))
 
-vi.mock('@/lib/client/delivery', () => ({
-  deliveryClient: { active: vi.fn() },
+vi.mock('@/lib/client/live-snapshot', () => ({
+  fetchLegacyLiveWork: vi.fn(),
 }))
 
 function work(
@@ -142,12 +148,16 @@ function list(items: ActiveDeliveryWork[]) {
   })
 }
 
-function renderHome(items: ActiveDeliveryWork[] = []) {
+function renderHome(
+  items: ActiveDeliveryWork[] = [],
+  initialStatus: 'ok' | 'error' = 'ok'
+) {
   return render(
     <HomeDashboard
       canViewDelivery
       initialActive={{ data: list(items), error: null }}
-      initialNow={1000}
+      initialNow={initialStatus === 'ok' ? 1000 : null}
+      initialStatus={initialStatus}
       summary={{
         mine: 0,
         open: 0,
@@ -162,7 +172,7 @@ function renderHome(items: ActiveDeliveryWork[] = []) {
   )
 }
 
-it('keeps the server stats strip unchanged when the canonical Live path is selected', () => {
+it('derives the Live summary from the last confirmed canonical snapshot', () => {
   render(
     <HomeDashboard
       canViewDelivery
@@ -181,14 +191,15 @@ it('keeps the server stats strip unchanged when the canonical Live path is selec
       reports={[]}
     />
   )
-  const active = screen.getByRole('link', { name: 'Live17' })
-  expect(active.textContent).toContain('17')
+  const active = screen.getByRole('link', { name: 'Live0' })
+  expect(active.textContent).toContain('0')
 })
 
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(1_000_000)
-  vi.mocked(deliveryClient.active).mockReset()
+  vi.mocked(fetchLegacyLiveWork).mockReset()
+  vi.spyOn(Math, 'random').mockReturnValue(0)
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
 })
 
@@ -199,6 +210,14 @@ afterEach(() => {
 })
 
 describe('Home live delivery', () => {
+  it('shows an unknown Live summary and no confirmed empty after a failed server seed', () => {
+    renderHome([], 'error')
+    expect(screen.getByRole('link', { name: 'Live—' })).toBeTruthy()
+    expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain(
+      'Live status couldn’t be refreshed'
+    )
+  })
   it('does not render an offline Started Issue with no Run', () => {
     renderHome([work()])
 
@@ -253,33 +272,35 @@ describe('Home live delivery', () => {
   )
 
   it('requests strict-live work on refresh and keeps a broad offline response hidden', async () => {
-    vi.mocked(deliveryClient.active).mockResolvedValue({
+    vi.mocked(fetchLegacyLiveWork).mockResolvedValue({
+      kind: 'ok',
+      etag: null,
+      serverNow: 1000,
       data: list([work()]),
-      error: null,
     })
     renderHome()
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(25_000)
+      await vi.advanceTimersByTimeAsync(75)
     })
 
-    expect(deliveryClient.active).toHaveBeenCalledWith(
-      100,
-      expect.any(AbortSignal),
-      true
-    )
+    expect(fetchLegacyLiveWork).toHaveBeenCalledWith({
+      hard: true,
+      etag: null,
+      signal: expect.any(AbortSignal),
+    })
     expect(
       screen.queryByText('Started issue without live execution')
     ).toBeNull()
     expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(25_001)
     })
-    expect(deliveryClient.active).toHaveBeenCalledTimes(1)
+    expect(fetchLegacyLiveWork).toHaveBeenCalledTimes(2)
   })
 
-  it('retains the last observed row through a failed refresh until the grace window passes', async () => {
+  it('retains the last observed row through errors then collapses without claiming empty', async () => {
     const livePresence = {
       state: 'live' as const,
       lastActivityAt: 990,
@@ -300,9 +321,9 @@ describe('Home live delivery', () => {
       completionSummary: null,
       completedAt: null,
     }
-    vi.mocked(deliveryClient.active).mockResolvedValue({
-      data: null,
-      error: { code: 'projects/unavailable', message: 'Try again later.' },
+    vi.mocked(fetchLegacyLiveWork).mockResolvedValue({
+      kind: 'error',
+      status: 503,
     })
     renderHome([work(livePresence, attempt)])
 
@@ -310,7 +331,7 @@ describe('Home live delivery', () => {
       await vi.advanceTimersByTimeAsync(5_000)
     })
 
-    expect(deliveryClient.active).toHaveBeenCalledTimes(1)
+    expect(fetchLegacyLiveWork).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
@@ -320,17 +341,19 @@ describe('Home live delivery', () => {
       screen.getByText('Started issue without live execution')
     ).toBeTruthy()
     expect(screen.getByRole('status').textContent).toContain(
-      'Could not refresh live work.'
+      'Live status couldn’t be refreshed'
     )
+    expect(screen.getByRole('link', { name: 'Live1' })).toBeTruthy()
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(301_000)
+      await vi.advanceTimersByTimeAsync(601_000)
     })
 
     expect(
       screen.queryByText('Started issue without live execution')
     ).toBeNull()
-    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+    expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('last confirmed')
   })
 
   it('hides queued-only work without live presence', () => {
