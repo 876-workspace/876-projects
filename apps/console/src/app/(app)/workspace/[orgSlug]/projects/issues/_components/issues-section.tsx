@@ -12,7 +12,7 @@ export function IssuesSection({
   orgSlug: string
   children: ReactNode
 }) {
-  const status = useSearchParams().get('status') ?? 'active'
+  const status = useSearchParams().get('status') ?? 'all'
 
   return (
     <div className="space-y-5">

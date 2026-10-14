@@ -18,14 +18,7 @@ export async function IssuesData({
   /** Already narrowed by the route's isIssueStatus guard. */
   status?: IssueStatus
 }) {
-  const queryStatus =
-    status === 'active'
-      ? (['backlog', 'todo', 'in-progress', 'in-review'] as const)
-      : status
-  const result = await projects.issues.list(organizationId, {
-    status: queryStatus as any,
-    order: 'created',
-  })
+  const result = await projects.issues.list(organizationId, { status })
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
