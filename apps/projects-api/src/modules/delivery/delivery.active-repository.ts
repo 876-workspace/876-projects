@@ -61,6 +61,10 @@ export function buildActiveWorkQuery(
       SELECT run_id FROM projects_executions
         WHERE tenant_id = ${tenantId} AND updated_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
       UNION
+      SELECT run_id FROM projects_executions
+        WHERE tenant_id = ${tenantId} AND status = 'running'
+          AND last_server_activity_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+      UNION
       SELECT execution.run_id FROM projects_harness_sessions session
         JOIN projects_executions execution ON execution.harness_session_id = session.id AND execution.tenant_id = ${tenantId}
         WHERE session.tenant_id = ${tenantId} AND session.status = 'active'
@@ -97,7 +101,7 @@ export function buildActiveWorkQuery(
       JOIN selected_runs r ON r.issue_id = i.id AND r.tenant_id = ${tenantId}
       LEFT JOIN LATERAL (
         SELECT bool_or(e.status = 'running') AS running,
-          bool_or(e.status = 'queued') AS queued, MAX(e.updated_at) AS activity_at,
+          bool_or(e.status = 'queued') AS queued, MAX(GREATEST(e.updated_at, COALESCE(e.last_server_activity_at, 0))) AS activity_at,
           MAX(s.last_seen_at) FILTER (WHERE e.status = 'running' AND s.status = 'active') AS observed_at
         FROM projects_executions e
         LEFT JOIN projects_harness_sessions s ON s.id = e.harness_session_id AND s.tenant_id = e.tenant_id
