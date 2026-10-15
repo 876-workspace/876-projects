@@ -479,6 +479,17 @@ export async function ingestRuntimeEvents(
     }
 
   const results = await repository.withRuntimeTransaction(async () => {
+    if (
+      !(await repository.lockIngestAuthority(
+        tenantId,
+        observer.externalSessionId,
+        observer.id,
+        credential.data.credentialId,
+        binding.id,
+        toDbUnixSeconds(nowUnixSeconds())
+      ))
+    )
+      return null
     const items: IngestedEventResult[] = []
     for (const event of body.events)
       items.push(
@@ -492,6 +503,8 @@ export async function ingestRuntimeEvents(
       )
     return items
   })
+  if (results === null)
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
   // Proof of life: an observer delivering accepted events is observably
   // alive, so OTLP-first observers reach healthy without a separate
   // heartbeat caller. Per-event stats are already stored above; the empty
