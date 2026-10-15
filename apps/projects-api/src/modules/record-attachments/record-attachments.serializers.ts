@@ -1,3 +1,8 @@
+import {
+  classifyInspectability,
+  type AttachmentInspectability,
+} from '@876/projects/contracts'
+
 import type { StoredAttachmentFile } from './record-attachments.storage.js'
 import type { RecordAttachmentResourceTypeInput } from './record-attachments.schemas.js'
 
@@ -11,6 +16,7 @@ export type SerializedRecordAttachment = {
   contentType: string
   sizeBytes: number
   status: StoredAttachmentFile['status']
+  inspectability: AttachmentInspectability
   addedByUserId: string | null
   createdAt: number
 }
@@ -38,6 +44,11 @@ export function serializeRecordAttachment(input: {
     contentType: input.file.contentType,
     sizeBytes: input.file.sizeBytes,
     status: input.file.status,
+    inspectability: classifyInspectability(
+      input.file.contentType,
+      input.file.sizeBytes,
+      input.file.status
+    ),
     addedByUserId: input.addedByUserId,
     createdAt: input.linkCreatedAt,
   }

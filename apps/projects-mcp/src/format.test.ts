@@ -18,7 +18,6 @@ import {
   formatProject,
   formatRecordAttachment,
   formatRecordAttachmentList,
-  formatTruncationWarning,
   toolError,
   type ToolResult,
 } from './format'
@@ -347,34 +346,10 @@ describe('intake evidence formatters', () => {
     contentType: 'image/png',
     sizeBytes: 2048,
     status: 'ready',
+    inspectability: 'inspectable',
     addedByUserId: 'usr_1',
     createdAt: 1788400000,
   }
-
-  it('returns no truncation warning for a complete collection', () => {
-    expect(
-      formatTruncationWarning({ shown: 3, total: 3, noun: 'comments' })
-    ).toBeNull()
-  })
-
-  it('names the shown count, total, and resume path when truncated', () => {
-    expect(
-      formatTruncationWarning({
-        shown: 1000,
-        total: 5230,
-        noun: 'comments',
-        resumeHint: 'page the remainder with `issue_comments`',
-      })
-    ).toBe(
-      'Showing 1000 of 5230 comments; page the remainder with `issue_comments`.'
-    )
-  })
-
-  it('marks an unknown total instead of inventing one', () => {
-    expect(
-      formatTruncationWarning({ shown: 5, total: null, noun: 'comments' })
-    ).toBe('Showing 5 comments (total unknown).')
-  })
 
   it('renders a discussion with flags, author, and body', () => {
     const output = formatDiscussion(sampleDiscussion)
@@ -413,8 +388,22 @@ describe('intake evidence formatters', () => {
 
   it('flags a non-ready attachment instead of hiding it', () => {
     expect(
-      formatRecordAttachment({ ...sampleAttachment, status: 'pending' })
-    ).toContain('[pending]')
+      formatRecordAttachment({
+        ...sampleAttachment,
+        status: 'pending',
+        inspectability: 'not-ready',
+      })
+    ).toContain('[not-ready]')
+  })
+
+  it('flags an unsupported type on the row itself', () => {
+    expect(
+      formatRecordAttachment({
+        ...sampleAttachment,
+        contentType: 'application/pdf',
+        inspectability: 'unsupported-type',
+      })
+    ).toContain('[unsupported-type]')
   })
 
   it('renders attachment lists with groups, gaps, and the fetch hint', () => {
@@ -423,13 +412,11 @@ describe('intake evidence formatters', () => {
       commentAttachments: [
         { commentId: 'cmt_3', attachments: [sampleAttachment] },
       ],
-      truncated: true,
       unavailableCount: 1,
     })
     expect(output).toContain('- shot.png — image/png, 2 KB — file `file_1`')
     expect(output).toContain('[cmt_3]')
     expect(output).toContain('1 attachment unavailable.')
-    expect(output).toContain('List truncated at 100 entries.')
     expect(output).toContain('record_attachment_get')
   })
 
@@ -437,7 +424,6 @@ describe('intake evidence formatters', () => {
     const output = formatRecordAttachmentList({
       attachments: [],
       commentAttachments: [],
-      truncated: false,
       unavailableCount: 0,
     })
     expect(output).toContain('0 attachments recorded.')

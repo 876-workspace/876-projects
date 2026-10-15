@@ -261,20 +261,6 @@ export function formatComments(comments: readonly Comment[]): string {
   return ['Comments:', ...comments.map(formatComment)].join('\n\n')
 }
 
-export function formatTruncationWarning(input: {
-  shown: number
-  total: number | null
-  noun: string
-  resumeHint?: string
-}): string | null {
-  if (input.total !== null && input.shown >= input.total) return null
-  const scope =
-    input.total === null
-      ? `Showing ${input.shown} ${input.noun} (total unknown)`
-      : `Showing ${input.shown} of ${input.total} ${input.noun}`
-  return input.resumeHint ? `${scope}; ${input.resumeHint}.` : `${scope}.`
-}
-
 export function formatDiscussion(discussion: Discussion): string {
   const flags = [
     discussion.pinned ? 'pinned' : null,
@@ -321,8 +307,11 @@ export function formatDiscussionPosts(
 }
 
 export function formatRecordAttachment(attachment: RecordAttachment): string {
-  const status = attachment.status === 'ready' ? '' : ` [${attachment.status}]`
-  return `- ${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${status} — file \`${attachment.fileId}\``
+  const marker =
+    attachment.inspectability === 'inspectable'
+      ? ''
+      : ` [${attachment.inspectability}]`
+  return `- ${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${marker} — file \`${attachment.fileId}\``
 }
 
 export function formatRecordAttachmentList(input: {
@@ -331,7 +320,6 @@ export function formatRecordAttachmentList(input: {
     commentId: string
     attachments: readonly RecordAttachment[]
   }>
-  truncated: boolean
   unavailableCount: number
 }): string {
   const lines: string[] = []
@@ -349,7 +337,6 @@ export function formatRecordAttachmentList(input: {
     lines.push(
       `${input.unavailableCount} attachment${input.unavailableCount === 1 ? '' : 's'} unavailable.`
     )
-  if (input.truncated) lines.push('List truncated at 100 entries.')
   lines.push(
     'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
   )

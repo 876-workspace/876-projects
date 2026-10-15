@@ -27,6 +27,11 @@ import {
   type AgentBriefLink,
 } from '@876/projects/agent-brief'
 import { MAX_INTAKE_COMMENTS, collectIssueComments } from './comment-pages'
+import {
+  formatAttachmentContinuation,
+  formatContinuation,
+  truncationReasonLabel,
+} from './continuation'
 import { collectMilestoneMembers } from './milestone-members'
 import {
   MAX_DELEGATION_DEPTH,
@@ -83,7 +88,6 @@ import {
   formatMilestoneList,
   formatMilestone,
   formatRecordAttachmentList,
-  formatTruncationWarning,
   formatProject,
   formatProjectList,
   formatRepository,
@@ -563,27 +567,31 @@ export async function handleIssueGet(
   if (!includeComments || !commentsData)
     return toolSuccess(formatIssue(result.data), { issue: result.data })
 
-  const warning = collected.data.truncated
-    ? formatTruncationWarning({
-        shown: commentsData.length,
-        total: collected.data.totalCount,
-        noun: 'comments',
-        resumeHint:
-          'page the remainder with `issue_comments` and starting_after',
-      })
-    : null
+  const continuationText = formatContinuation({
+    noun: 'comments',
+    nounSingular: 'comment',
+    shown: commentsData.length,
+    startedAfter: collected.data.startedAfter,
+    totalCount: collected.data.totalCount,
+    stoppedBy: collected.data.stoppedBy,
+    continuation: collected.data,
+    tool: 'issue_comments',
+    args: [{ name: 'issue', value: parsed.data.issue }],
+    cursorParam: 'startingAfter',
+  })
   const text = [
     formatIssue(result.data),
     '',
     formatComments(commentsData),
-    ...(warning !== null ? ['', warning] : []),
+    ...(continuationText !== null ? ['', continuationText] : []),
   ].join('\n')
 
   return toolSuccess(text, {
     issue: result.data,
     comments: commentsData,
     commentTotalCount: collected.data.totalCount,
-    commentsTruncated: collected.data.truncated,
+    hasMore: collected.data.hasMore,
+    nextStartingAfter: collected.data.next,
   })
 }
 
@@ -702,8 +710,6 @@ export async function handleIssueBrief(
 
   const notes: string[] = []
   if (commentsResult.error !== null) notes.push('Comments could not be loaded.')
-  if (attachmentsResult.error !== null)
-    notes.push('Attachments could not be loaded.')
   if (subIssuesResult.error !== null)
     notes.push('Sub-issues could not be loaded.')
   if (parentResult?.error !== null)
@@ -760,6 +766,7 @@ export async function handleIssueBrief(
       contentType: attachment.contentType,
       sizeBytes: attachment.sizeBytes,
       fileId: attachment.fileId,
+      inspectability: attachment.inspectability,
     })) ?? []),
     ...(attachmentsEnvelope?.commentAttachments.flatMap((group) =>
       group.attachments.map((attachment) => ({
@@ -768,37 +775,68 @@ export async function handleIssueBrief(
         sizeBytes: attachment.sizeBytes,
         fileId: attachment.fileId,
         commentId: group.commentId,
+        inspectability: attachment.inspectability,
       }))
     ) ?? []),
   ]
   const attachmentNoticeParts: string[] = []
-  if (attachmentsEnvelope?.truncated === true)
-    attachmentNoticeParts.push('Attachment list truncated at 100 entries.')
+  if (
+    attachmentsEnvelope?.truncated === true &&
+    attachmentsEnvelope.truncationReason !== null
+  )
+    attachmentNoticeParts.push(
+      `Attachment list truncated (${truncationReasonLabel(attachmentsEnvelope.truncationReason)}).`
+    )
   if (attachmentsEnvelope !== null && attachmentsEnvelope.unavailableCount > 0)
     attachmentNoticeParts.push(
       `${attachmentsEnvelope.unavailableCount} attachment${attachmentsEnvelope.unavailableCount === 1 ? '' : 's'} unavailable.`
     )
+  const attachmentContinuation =
+    attachmentsEnvelope === null
+      ? null
+      : formatAttachmentContinuation(attachmentsEnvelope, [
+          { name: 'resourceType', value: 'issue' },
+          { name: 'resourceId', value: issue.id },
+          { name: 'includeComments', value: true },
+        ])
+  const attachmentNotice =
+    attachmentNoticeParts.length > 0 || attachmentContinuation !== null
+      ? [
+          ...(attachmentNoticeParts.length > 0
+            ? [attachmentNoticeParts.join(' ')]
+            : []),
+          ...(attachmentContinuation !== null ? [attachmentContinuation] : []),
+        ].join('\n\n')
+      : null
   const brief = formatAgentBrief({
     issue,
     externalWorkItems: issue.externalWorkItems,
     comments: collectedComments?.comments,
     commentNotice:
-      collectedComments !== null && collectedComments.truncated
-        ? formatTruncationWarning({
-            shown: collectedComments.comments.length,
-            total: collectedComments.totalCount,
+      collectedComments === null
+        ? null
+        : formatContinuation({
             noun: 'comments',
-            resumeHint:
-              'page the remainder with `issue_comments` and starting_after',
-          })
-        : null,
+            nounSingular: 'comment',
+            shown: collectedComments.comments.length,
+            startedAfter: collectedComments.startedAfter,
+            totalCount: collectedComments.totalCount,
+            stoppedBy: collectedComments.stoppedBy,
+            continuation: collectedComments,
+            tool: 'issue_comments',
+            args: [{ name: 'issue', value: issue.identifier }],
+            cursorParam: 'startingAfter',
+          }),
     parentIssue: parentResult?.data,
     subIssues: subIssuesResult.data?.data,
     links,
     developmentLinks: developmentLinksResult.data?.data,
     attachments: briefAttachments,
-    attachmentNotice:
-      attachmentNoticeParts.length > 0 ? attachmentNoticeParts.join(' ') : null,
+    attachmentNotice,
+    attachmentFailure:
+      attachmentsResult.error === null
+        ? null
+        : `${attachmentsResult.error.code}: ${attachmentsResult.error.message}`,
     doneStatusKeys: statesResult.data?.data
       .filter((state) => state.category === 'completed')
       .map((state) => state.key),
@@ -1100,26 +1138,33 @@ export async function handleIssueComments(
   )
   if (collected.error !== null) return toolError(collected.error)
 
-  const lastId = collected.data.comments[collected.data.comments.length - 1]?.id
-  const warning = collected.data.truncated
-    ? formatTruncationWarning({
-        shown: collected.data.comments.length,
-        total: collected.data.totalCount,
-        noun: 'comments',
-        ...(lastId !== undefined
-          ? { resumeHint: `pass starting_after ${lastId} to read on` }
-          : {}),
-      })
-    : null
+  const continuationText = formatContinuation({
+    noun: 'comments',
+    nounSingular: 'comment',
+    shown: collected.data.comments.length,
+    startedAfter: collected.data.startedAfter,
+    totalCount: collected.data.totalCount,
+    stoppedBy: collected.data.stoppedBy,
+    continuation: collected.data,
+    tool: 'issue_comments',
+    args: [
+      { name: 'issue', value: parsed.data.issue },
+      ...(parsed.data.limit !== undefined
+        ? [{ name: 'limit', value: parsed.data.limit }]
+        : []),
+    ],
+    cursorParam: 'startingAfter',
+  })
   const text = [
     formatComments(collected.data.comments),
-    ...(warning !== null ? ['', warning] : []),
+    ...(continuationText !== null ? ['', continuationText] : []),
   ].join('\n')
 
   return toolSuccess(text, {
     comments: collected.data.comments,
     commentTotalCount: collected.data.totalCount,
-    truncated: collected.data.truncated,
+    hasMore: collected.data.hasMore,
+    nextStartingAfter: collected.data.next,
   })
 }
 
@@ -1409,7 +1454,12 @@ export async function handleMilestoneGet(
     collectMilestoneMembers(
       client,
       config.organizationId,
-      parsed.data.milestone
+      parsed.data.milestone,
+      {
+        ...(parsed.data.membersStartingAfter !== undefined
+          ? { startingAfter: parsed.data.membersStartingAfter }
+          : {}),
+      }
     ),
     client.recordAttachments.list(config.organizationId, {
       resourceType: 'milestone',
@@ -1419,22 +1469,43 @@ export async function handleMilestoneGet(
   if (members.error !== null) return toolError(members.error)
 
   const notes: string[] = []
-  if (attachments.error !== null) notes.push('Attachments could not be loaded.')
+  if (attachments.error !== null)
+    notes.push(
+      `Attachments could not be listed. Attachment evidence is unreviewed. Reason: ${attachments.error.code}: ${attachments.error.message}`
+    )
 
-  const memberWarning = members.data.truncated
-    ? formatTruncationWarning({
-        shown: members.data.issues.length,
-        total: members.data.totalCount,
-        noun: 'member issues',
-      })
-    : null
+  const memberContinuation = formatContinuation({
+    noun: 'member issues',
+    nounSingular: 'member issue',
+    shown: members.data.issues.length,
+    startedAfter: members.data.startedAfter,
+    totalCount: members.data.totalCount,
+    stoppedBy: members.data.stoppedBy,
+    continuation: members.data,
+    tool: 'milestone_get',
+    args: [{ name: 'milestone', value: parsed.data.milestone }],
+    cursorParam: 'membersStartingAfter',
+  })
   const attachmentNoticeParts: string[] = []
-  if (attachments.error === null && attachments.data.truncated)
-    attachmentNoticeParts.push('Attachment list truncated at 100 entries.')
+  if (
+    attachments.error === null &&
+    attachments.data.truncated &&
+    attachments.data.truncationReason !== null
+  )
+    attachmentNoticeParts.push(
+      `Attachment list truncated (${truncationReasonLabel(attachments.data.truncationReason)}).`
+    )
   if (attachments.error === null && attachments.data.unavailableCount > 0)
     attachmentNoticeParts.push(
       `${attachments.data.unavailableCount} attachment${attachments.data.unavailableCount === 1 ? '' : 's'} unavailable.`
     )
+  const attachmentContinuation =
+    attachments.error === null
+      ? formatAttachmentContinuation(attachments.data, [
+          { name: 'resourceType', value: 'milestone' },
+          { name: 'resourceId', value: result.data.id },
+        ])
+      : null
   const text = [
     formatMilestone(result.data),
     '',
@@ -1444,16 +1515,18 @@ export async function handleMilestoneGet(
           ...members.data.issues.map(formatIssueLine),
         ].join('\n')
       : '0 member issues.',
-    ...(memberWarning !== null ? ['', memberWarning] : []),
+    ...(memberContinuation !== null ? ['', memberContinuation] : []),
     ...(attachments.error === null
       ? [
           '',
           formatRecordAttachmentList({
             attachments: attachments.data.attachments,
             commentAttachments: attachments.data.commentAttachments,
-            truncated: attachments.data.truncated,
             unavailableCount: attachments.data.unavailableCount,
           }),
+          ...(attachmentContinuation !== null
+            ? ['', attachmentContinuation]
+            : []),
         ]
       : []),
     ...(notes.length > 0 ? ['', `> Note: ${notes.join(' ')}`] : []),
@@ -1463,7 +1536,8 @@ export async function handleMilestoneGet(
     milestone: result.data,
     memberIssues: members.data.issues,
     memberIssueTotalCount: members.data.totalCount,
-    memberIssuesTruncated: members.data.truncated,
+    hasMore: members.data.hasMore,
+    nextStartingAfter: members.data.next,
     ...(attachments.error === null
       ? {
           attachments: attachments.data.attachments,

@@ -33,6 +33,8 @@ export function createRecordAttachmentsRouter() {
             resourceType: query.resourceType,
             resourceId: query.resourceId,
             includeComments: query.includeComments,
+            ...(query.limit !== undefined ? { limit: query.limit } : {}),
+            ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
           },
           actorUserId(req)
         )
@@ -52,6 +54,7 @@ export function createRecordAttachmentsRouter() {
         {
           resourceType: query.resourceType,
           resourceId: query.resourceId,
+          ...(query.offset !== undefined ? { offset: query.offset } : {}),
         },
         actorUserId(req)
       )
@@ -59,12 +62,20 @@ export function createRecordAttachmentsRouter() {
         return res
           .status(result.error.httpStatus)
           .json({ data: null, error: toClientError(result.error) })
+      const start = result.data.startOffset
+      const end = start + result.data.bytes.byteLength
+      const total = result.data.sizeBytes
+      const partial = start > 0 || end < total
       res.setHeader('Content-Type', result.data.contentType)
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.setHeader('Referrer-Policy', 'no-referrer')
       res.setHeader('Cache-Control', 'private, no-store')
       res.setHeader('Content-Length', String(result.data.bytes.byteLength))
-      return res.status(200).send(result.data.bytes)
+      res.setHeader(
+        'Content-Range',
+        end > start ? `bytes ${start}-${end - 1}/${total}` : `bytes */${total}`
+      )
+      return res.status(partial ? 206 : 200).send(result.data.bytes)
     }
   )
 

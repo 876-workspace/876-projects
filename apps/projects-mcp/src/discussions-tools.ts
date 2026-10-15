@@ -4,12 +4,17 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { DiscussionPost } from '@876/projects'
 
 import type { Config } from './config'
-import { collectCursorPages } from './cursor-pages'
+import { formatContinuation, pageContinuation } from './continuation'
+import {
+  collectCursorPages,
+  MAX_INTAKE_CONTENT_BYTES,
+  type CollectStop,
+  type Continuation,
+} from './cursor-pages'
 import {
   formatDiscussion,
   formatDiscussionList,
   formatDiscussionPosts,
-  formatTruncationWarning,
   toolError,
   toolSuccess,
   withToolErrorBoundary,
@@ -51,9 +56,10 @@ async function collectPosts(
   | {
       data: {
         posts: DiscussionPost[]
+        startedAfter: string | null
         totalCount: number | null
-        truncated: boolean
-      }
+        stoppedBy: CollectStop
+      } & Continuation
       error: null
     }
   | { data: null; error: { code: string; message: string } }
@@ -68,13 +74,21 @@ async function collectPosts(
       }),
     pageSize: POST_PAGE_SIZE,
     maxTotal: Math.min(maxTotal, MAX_INTAKE_POSTS),
+    sizeBudget: {
+      maxBytes: MAX_INTAKE_CONTENT_BYTES,
+      sizeOf: (post) => post.body.length,
+    },
   })
   if (collected.error !== null) return collected
   return {
     data: {
       posts: collected.data.items,
+      startedAfter: collected.data.startedAfter,
       totalCount: collected.data.totalCount,
-      truncated: collected.data.truncated,
+      stoppedBy: collected.data.stoppedBy,
+      ...(collected.data.hasMore
+        ? { hasMore: true as const, next: collected.data.next }
+        : { hasMore: false as const, next: null }),
     },
     error: null,
   }
@@ -100,10 +114,41 @@ export async function handleDiscussionsList(
   )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatDiscussionList(result.data.data), {
+  const continued = pageContinuation({
+    items: result.data.data,
+    hasMore: result.data.has_more,
+    ...(parsed.data.startingAfter !== undefined
+      ? { startingAfter: parsed.data.startingAfter }
+      : {}),
+    totalCount: result.data.total_count,
+  })
+  if (continued.error !== null) return toolError(continued.error)
+  const continuationText = formatContinuation({
+    noun: 'discussions',
+    nounSingular: 'discussion',
+    shown: result.data.data.length,
+    startedAfter: continued.data.startedAfter,
+    totalCount: continued.data.totalCount,
+    continuation: continued.data,
+    tool: 'discussions_list',
+    args: [
+      { name: 'project', value: parsed.data.project },
+      ...(parsed.data.limit !== undefined
+        ? [{ name: 'limit', value: parsed.data.limit }]
+        : []),
+    ],
+    cursorParam: 'startingAfter',
+  })
+  const text = [
+    formatDiscussionList(result.data.data),
+    ...(continuationText !== null ? ['', continuationText] : []),
+  ].join('\n')
+
+  return toolSuccess(text, {
     discussions: result.data.data,
     totalCount: result.data.total_count,
-    hasMore: result.data.has_more,
+    hasMore: continued.data.hasMore,
+    nextStartingAfter: continued.data.next,
   })
 }
 
@@ -136,26 +181,34 @@ export async function handleDiscussionGet(
   )
   if (collected.error !== null) return toolError(collected.error)
 
-  const warning = collected.data.truncated
-    ? formatTruncationWarning({
-        shown: collected.data.posts.length,
-        total: collected.data.totalCount,
-        noun: 'posts',
-        resumeHint: 'page the remainder with `discussion_posts_list`',
-      })
-    : null
+  const continuationText = formatContinuation({
+    noun: 'posts',
+    nounSingular: 'post',
+    shown: collected.data.posts.length,
+    startedAfter: collected.data.startedAfter,
+    totalCount: collected.data.totalCount,
+    stoppedBy: collected.data.stoppedBy,
+    continuation: collected.data,
+    tool: 'discussion_posts_list',
+    args: [
+      { name: 'project', value: parsed.data.project },
+      { name: 'discussion', value: parsed.data.discussion },
+    ],
+    cursorParam: 'startingAfter',
+  })
   const text = [
     formatDiscussion(result.data),
     '',
     formatDiscussionPosts(collected.data.posts),
-    ...(warning !== null ? ['', warning] : []),
+    ...(continuationText !== null ? ['', continuationText] : []),
   ].join('\n')
 
   return toolSuccess(text, {
     discussion: result.data,
     posts: collected.data.posts,
     postTotalCount: collected.data.totalCount,
-    postsTruncated: collected.data.truncated,
+    hasMore: collected.data.hasMore,
+    nextStartingAfter: collected.data.next,
   })
 }
 
@@ -180,10 +233,42 @@ export async function handleDiscussionPostsList(
   )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatDiscussionPosts(result.data.data), {
+  const continued = pageContinuation({
+    items: result.data.data,
+    hasMore: result.data.has_more,
+    ...(parsed.data.startingAfter !== undefined
+      ? { startingAfter: parsed.data.startingAfter }
+      : {}),
+    totalCount: result.data.total_count,
+  })
+  if (continued.error !== null) return toolError(continued.error)
+  const continuationText = formatContinuation({
+    noun: 'posts',
+    nounSingular: 'post',
+    shown: result.data.data.length,
+    startedAfter: continued.data.startedAfter,
+    totalCount: continued.data.totalCount,
+    continuation: continued.data,
+    tool: 'discussion_posts_list',
+    args: [
+      { name: 'project', value: parsed.data.project },
+      { name: 'discussion', value: parsed.data.discussion },
+      ...(parsed.data.limit !== undefined
+        ? [{ name: 'limit', value: parsed.data.limit }]
+        : []),
+    ],
+    cursorParam: 'startingAfter',
+  })
+  const text = [
+    formatDiscussionPosts(result.data.data),
+    ...(continuationText !== null ? ['', continuationText] : []),
+  ].join('\n')
+
+  return toolSuccess(text, {
     posts: result.data.data,
     totalCount: result.data.total_count,
-    hasMore: result.data.has_more,
+    hasMore: continued.data.hasMore,
+    nextStartingAfter: continued.data.next,
   })
 }
 
@@ -213,7 +298,7 @@ export function registerDiscussionTools(
     'discussion_get',
     {
       description:
-        'Retrieve one discussion with its replies oldest first up to the intake cap. A truncation warning names the remainder; page it with discussion_posts_list.',
+        'Retrieve one discussion with its replies oldest first up to the intake cap. When replies remain, the response names the exact discussion_posts_list call and cursor to continue.',
       inputSchema: discussionGetSchema,
       outputSchema: discussionGetOutputSchema,
       annotations: readOnly,

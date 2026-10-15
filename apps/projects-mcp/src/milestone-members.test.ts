@@ -39,10 +39,42 @@ describe('collectMilestoneMembers', () => {
       'CONSOLE-1',
       'CONSOLE-2',
     ])
-    expect(result.data?.truncated).toBe(false)
+    expect(result.data?.stoppedBy).toBe('exhausted')
+    expect(result.data?.hasMore).toBe(false)
+    expect(result.data?.next).toBeNull()
     expect(list).toHaveBeenCalledWith(
       'org_test_123',
       expect.objectContaining({ milestoneId: 'ms_v1', order: 'created' })
+    )
+  })
+
+  it('resumes the member walk after an explicit cursor', async () => {
+    const list = vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list' as const,
+        data: [{ ...mockIssue, id: 'iss_2', identifier: 'CONSOLE-2' }],
+        has_more: false,
+        total_count: 2,
+        url: '/issues',
+      },
+      error: null,
+    })
+
+    const result = await collectMilestoneMembers(
+      client,
+      'org_test_123',
+      'ms_v1',
+      { startingAfter: 'iss_1' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.issues.map((issue) => issue.id)).toEqual(['iss_2'])
+    expect(result.data?.startedAfter).toBe('iss_1')
+    expect(result.data?.hasMore).toBe(false)
+    expect(result.data?.next).toBeNull()
+    expect(list).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({ startingAfter: 'iss_1' })
     )
   })
 

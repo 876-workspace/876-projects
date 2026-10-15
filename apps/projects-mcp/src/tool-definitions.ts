@@ -695,7 +695,7 @@ export function registerProjectTools(
     'milestone_get',
     {
       description:
-        'Retrieve one Milestone by ID with member issues and record attachments. A Milestone groups Issues by delivery result.',
+        'Retrieve one Milestone by ID with member issues and record attachments. A Milestone groups Issues by delivery result. When member issues remain, the response names the exact milestone_get call and members_starting_after cursor to continue.',
       inputSchema: milestoneGetSchema,
       outputSchema: milestoneGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

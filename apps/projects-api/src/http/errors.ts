@@ -975,9 +975,23 @@ export const PROJECTS_ERRORS = {
     message: 'The attachment exceeds the retrievable size limit.',
     httpStatus: 413 as HttpStatusCode,
   },
+  'projects/record-attachment-unsupported-type': {
+    message: 'This attachment type cannot be inspected inline.',
+    httpStatus: 415 as HttpStatusCode,
+  },
+  'projects/record-attachment-not-ready': {
+    message: 'The attachment is still processing. Retry once it is ready.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/record-attachment-unavailable': {
     message: 'The attachment bytes are temporarily unavailable.',
     httpStatus: 502 as HttpStatusCode,
+  },
+  // Literal contract code (not the projects/ namespace): the agent
+  // pagination contract names invalid_cursor explicitly.
+  invalid_cursor: {
+    message: 'The attachment cursor is invalid or belongs to another request.',
+    httpStatus: 400 as HttpStatusCode,
   },
   'projects/client-grant-not-found': {
     message: 'This project is not shared with that user.',

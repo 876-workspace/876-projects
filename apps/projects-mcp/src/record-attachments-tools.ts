@@ -1,8 +1,16 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
+import {
+  isInspectableImageContentType,
+  isInspectableTextContentType,
+} from '@876/projects/contracts'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import type { Config } from './config'
+import {
+  formatAttachmentContinuation,
+  type ContinuationCallArg,
+} from './continuation'
 import {
   formatRecordAttachmentList,
   toolError,
@@ -40,18 +48,49 @@ export async function handleRecordAttachmentsList(
     ...(parsed.data.includeComments !== undefined
       ? { includeComments: parsed.data.includeComments }
       : {}),
+    ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
+    ...(parsed.data.cursor !== undefined ? { cursor: parsed.data.cursor } : {}),
   })
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(
+  // The continuation repeats the resource binding: the cursor is
+  // rejected for any other request.
+  const binding: ContinuationCallArg[] = [
+    { name: 'resourceType', value: parsed.data.resourceType },
+    { name: 'resourceId', value: parsed.data.resourceId },
+    ...(parsed.data.includeComments !== undefined
+      ? [{ name: 'includeComments', value: parsed.data.includeComments }]
+      : []),
+    ...(parsed.data.limit !== undefined
+      ? [{ name: 'limit', value: parsed.data.limit }]
+      : []),
+  ]
+  const continuationText = formatAttachmentContinuation(result.data, binding)
+  const text = [
     formatRecordAttachmentList({
       attachments: result.data.attachments,
       commentAttachments: result.data.commentAttachments,
-      truncated: result.data.truncated,
       unavailableCount: result.data.unavailableCount,
     }),
-    result.data
-  )
+    ...(continuationText !== null ? ['', continuationText] : []),
+  ].join('\n')
+
+  return toolSuccess(text, result.data)
+}
+
+/**
+ * API rejection codes that are expected inspection verdicts (the file
+ * was classified, not fetched) rather than tool failures. Anything
+ * else — a wrong file id, a transport fault — stays a tool error.
+ */
+const INSPECTION_REJECTIONS: Record<
+  string,
+  'unsupported-type' | 'too-large' | 'not-ready' | 'unavailable'
+> = {
+  'projects/record-attachment-unsupported-type': 'unsupported-type',
+  'projects/record-attachment-too-large': 'too-large',
+  'projects/record-attachment-not-ready': 'not-ready',
+  'projects/record-attachment-unavailable': 'unavailable',
 }
 
 export async function handleRecordAttachmentGet(
@@ -68,19 +107,28 @@ export async function handleRecordAttachmentGet(
     {
       resourceType: parsed.data.resourceType,
       resourceId: parsed.data.resourceId,
+      ...(parsed.data.offset !== undefined
+        ? { offset: parsed.data.offset }
+        : {}),
     }
   )
-  if (result.error !== null) return toolError(result.error)
+  if (result.error !== null) {
+    const status = INSPECTION_REJECTIONS[result.error.code]
+    if (status === undefined) return toolError(result.error)
+    return toolSuccess(
+      `${parsed.data.fileId} was not inspected (${status}): ${result.error.message}`,
+      {
+        fileId: parsed.data.fileId,
+        status,
+        reason: result.error.message,
+      }
+    )
+  }
 
   const { bytes, contentType } = result.data
   const byteSize = bytes.byteLength
-  const structured = {
-    fileId: parsed.data.fileId,
-    contentType,
-    byteSize,
-  }
 
-  if (contentType.startsWith('image/'))
+  if (isInspectableImageContentType(contentType))
     return {
       content: [
         {
@@ -93,18 +141,87 @@ export async function handleRecordAttachmentGet(
           mimeType: contentType,
         },
       ],
-      structuredContent: { ...structured, inline: 'image' as const },
+      structuredContent: {
+        fileId: parsed.data.fileId,
+        status: 'inspected' as const,
+        kind: 'image' as const,
+        contentType,
+        byteSize,
+        totalBytes: result.data.totalBytes,
+      },
     }
 
-  if (contentType.startsWith('text/'))
+  if (isInspectableTextContentType(contentType)) {
+    const { startOffset, totalBytes, nextOffset } = result.data
+    const windowText = new TextDecoder().decode(bytes)
+    const endOffset = startOffset + byteSize
+    if (nextOffset === null && startOffset === 0 && byteSize === totalBytes)
+      return toolSuccess(
+        `${parsed.data.fileId} — ${contentType}, ${byteSize} bytes:\n\n${windowText}`,
+        {
+          fileId: parsed.data.fileId,
+          status: 'inspected' as const,
+          kind: 'text' as const,
+          contentType,
+          byteSize,
+          totalBytes,
+        }
+      )
+    if (nextOffset === null && byteSize === 0)
+      return toolSuccess(
+        `${parsed.data.fileId} — ${contentType}, ${totalBytes} bytes: window at offset ${startOffset} is empty (end of file).`,
+        {
+          fileId: parsed.data.fileId,
+          status: 'inspected' as const,
+          kind: 'text' as const,
+          contentType,
+          byteSize,
+          totalBytes,
+        }
+      )
+    const head = `${parsed.data.fileId} — ${contentType}, bytes ${startOffset}-${endOffset - 1} of ${totalBytes}:`
+    if (nextOffset === null)
+      return toolSuccess(`${head}\n\n${windowText}`, {
+        fileId: parsed.data.fileId,
+        status: 'inspected' as const,
+        kind: 'text' as const,
+        contentType,
+        byteSize,
+        totalBytes,
+      })
+    const lines = [
+      `  resourceType: ${JSON.stringify(parsed.data.resourceType)},`,
+      `  resourceId: ${JSON.stringify(parsed.data.resourceId)},`,
+      `  fileId: ${JSON.stringify(parsed.data.fileId)},`,
+      `  offset: ${nextOffset}`,
+    ]
     return toolSuccess(
-      `${parsed.data.fileId} — ${contentType}, ${byteSize} bytes:\n\n${new TextDecoder().decode(bytes)}`,
-      { ...structured, inline: 'text' as const }
+      `${head}\n\n${windowText}\n\nMore text remains.\n\nContinue:\nrecord_attachment_get {\n${lines.join('\n')}\n}`,
+      {
+        fileId: parsed.data.fileId,
+        status: 'inspected-partial' as const,
+        kind: 'text' as const,
+        contentType,
+        byteSize,
+        totalBytes,
+        nextOffset,
+      }
     )
+  }
 
+  // Defense: the API returned bytes for a type this build cannot
+  // render. Report the gap instead of dumping opaque bytes as text.
+  const reason = `Inline rendering does not support ${contentType}.`
   return toolSuccess(
-    `${parsed.data.fileId} — ${contentType}, ${byteSize} bytes. Only images and text render inline; fetch this file from the Projects app to inspect it.`,
-    { ...structured, inline: 'metadata-only' as const }
+    `${parsed.data.fileId} — ${contentType}, ${byteSize} bytes. ${reason} Fetch this file from the Projects app to inspect it.`,
+    {
+      fileId: parsed.data.fileId,
+      status: 'unsupported-type' as const,
+      contentType,
+      byteSize,
+      totalBytes: result.data.totalBytes,
+      reason,
+    }
   )
 }
 
@@ -123,7 +240,7 @@ export function registerRecordAttachmentTools(
     'record_attachments_list',
     {
       description:
-        'List file attachments hanging off a record (issue, comment, milestone, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. Metadata is never inspected content; fetch bytes with record_attachment_get.',
+        'List file attachments hanging off a record (issue, comment, milestone, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. When attachments remain, the response names the exact call and cursor to continue. Metadata is never inspected content; fetch bytes with record_attachment_get.',
       inputSchema: recordAttachmentsListSchema,
       outputSchema: recordAttachmentsListOutputSchema,
       annotations: readOnly,
@@ -136,7 +253,7 @@ export function registerRecordAttachmentTools(
     'record_attachment_get',
     {
       description:
-        'Fetch one attachment’s bytes on demand. Images return inline image content and text returns inline; other types return metadata with a truthful capability note.',
+        'Fetch one attachment’s bytes on demand with a typed inspection outcome. Images return inline image content and text returns in bounded resumable windows; anything else reports why it was not inspected. Only inspected means the complete file was reviewed.',
       inputSchema: recordAttachmentGetSchema,
       outputSchema: recordAttachmentGetOutputSchema,
       annotations: readOnly,

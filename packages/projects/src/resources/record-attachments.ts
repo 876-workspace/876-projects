@@ -19,6 +19,8 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
     })
     if (query.includeComments !== undefined)
       search.set('includeComments', query.includeComments ? 'true' : 'false')
+    if (query.limit !== undefined) search.set('limit', String(query.limit))
+    if (query.cursor !== undefined) search.set('cursor', query.cursor)
     return `?${search.toString()}`
   }
   function toContentQuery(query: ReadRecordAttachmentContentQuery) {
@@ -26,7 +28,28 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
       resourceType: query.resourceType,
       resourceId: query.resourceId,
     })
+    if (query.offset !== undefined) search.set('offset', String(query.offset))
     return `?${search.toString()}`
+  }
+  function parseContentRange(header: string | null): {
+    start: number
+    end: number
+    total: number
+  } | null {
+    if (header === null) return null
+    const windowed = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(header.trim())
+    if (windowed)
+      return {
+        start: Number(windowed[1]),
+        end: Number(windowed[2]),
+        total: Number(windowed[3]),
+      }
+    const empty = /^bytes \*\/(\d+)$/.exec(header.trim())
+    if (empty) {
+      const total = Number(empty[1])
+      return { start: total, end: total - 1, total }
+    }
+    return null
   }
   function actorHeaders(actorUserId?: string) {
     return actorUserId ? { 'x-876-actor-user-id': actorUserId } : undefined
@@ -62,6 +85,12 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
       Result<{
         bytes: Uint8Array
         contentType: string
+        /** Window start the server actually served (snapped to UTF-8). */
+        startOffset: number
+        /** Total file bytes. */
+        totalBytes: number
+        /** Resume offset, or null when this window completes the file. */
+        nextOffset: number | null
       }>
     > {
       const credential = await credentialHeaders(runtime)
@@ -98,10 +127,18 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
           },
         }
       }
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const range = parseContentRange(response.headers.get('content-range'))
+      const totalBytes = range?.total ?? bytes.byteLength
+      const startOffset = range?.start ?? 0
+      const end = range?.end ?? bytes.byteLength - 1
       return {
         data: {
-          bytes: new Uint8Array(await response.arrayBuffer()),
+          bytes,
           contentType,
+          startOffset,
+          totalBytes,
+          nextOffset: end + 1 < totalBytes ? end + 1 : null,
         },
         error: null,
       }

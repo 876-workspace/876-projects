@@ -38,7 +38,9 @@ describe('collectIssueComments', () => {
     expect(result.error).toBeNull()
     expect(result.data?.comments.map((entry) => entry.id)).toEqual(['cmt_1'])
     expect(result.data?.totalCount).toBe(1)
-    expect(result.data?.truncated).toBe(false)
+    expect(result.data?.stoppedBy).toBe('exhausted')
+    expect(result.data?.hasMore).toBe(false)
+    expect(result.data?.next).toBeNull()
     expect(client.comments.list).toHaveBeenCalledWith(
       'org_test_123',
       'CONSOLE-12',
@@ -81,7 +83,9 @@ describe('collectIssueComments', () => {
       'cmt_1',
       'cmt_2',
     ])
-    expect(result.data?.truncated).toBe(false)
+    expect(result.data?.stoppedBy).toBe('exhausted')
+    expect(result.data?.hasMore).toBe(false)
+    expect(result.data?.next).toBeNull()
     expect(list).toHaveBeenCalledTimes(2)
     expect(list).toHaveBeenLastCalledWith('org_test_123', 'CONSOLE-12', {
       limit: 100,
@@ -118,7 +122,9 @@ describe('collectIssueComments', () => {
     expect(result.error).toBeNull()
     expect(result.data?.comments).toHaveLength(1)
     expect(result.data?.totalCount).toBe(5000)
-    expect(result.data?.truncated).toBe(true)
+    expect(result.data?.stoppedBy).toBe('item-cap')
+    expect(result.data?.hasMore).toBe(true)
+    expect(result.data?.next).toBe('cmt_1')
   })
 
   it('resumes the walk after an explicit cursor', async () => {
@@ -144,11 +150,67 @@ describe('collectIssueComments', () => {
 
     expect(result.error).toBeNull()
     expect(result.data?.comments.map((entry) => entry.id)).toEqual(['cmt_9'])
-    expect(result.data?.truncated).toBe(true)
+    expect(result.data?.startedAfter).toBe('cmt_8')
+    expect(result.data?.stoppedBy).toBe('exhausted')
+    expect(result.data?.hasMore).toBe(false)
+    expect(result.data?.next).toBeNull()
     expect(list).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
       limit: 100,
       startingAfter: 'cmt_8',
     })
+  })
+
+  it('stops the walk at the context-size budget with a resumable cursor', async () => {
+    const bodies = ['cmt_1', 'cmt_2', 'cmt_3'].map((id) =>
+      comment(id, 1788400000)
+    )
+    bodies[0]!.body = 'a'.repeat(60 * 1024)
+    bodies[1]!.body = 'b'.repeat(60 * 1024)
+    bodies[2]!.body = 'c'.repeat(60 * 1024)
+    vi.spyOn(client.comments, 'list').mockImplementation(
+      async (_org, _ref, query) => {
+        const start =
+          query?.startingAfter === undefined
+            ? 0
+            : bodies.findIndex((entry) => entry.id === query.startingAfter) + 1
+        const data = bodies.slice(start)
+        return {
+          data: {
+            object: 'list' as const,
+            data,
+            has_more: false,
+            total_count: 3,
+            url: '/comments',
+          },
+          error: null,
+        }
+      }
+    )
+
+    const result = await collectIssueComments(
+      client,
+      'org_test_123',
+      'CONSOLE-12'
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.comments.map((entry) => entry.id)).toEqual([
+      'cmt_1',
+      'cmt_2',
+    ])
+    expect(result.data?.stoppedBy).toBe('size-budget')
+    expect(result.data?.hasMore).toBe(true)
+    expect(result.data?.next).toBe('cmt_2')
+
+    const resumed = await collectIssueComments(
+      client,
+      'org_test_123',
+      'CONSOLE-12',
+      { startingAfter: 'cmt_2' }
+    )
+    expect(resumed.error).toBeNull()
+    expect(resumed.data?.comments.map((entry) => entry.id)).toEqual(['cmt_3'])
+    expect(resumed.data?.hasMore).toBe(false)
   })
 
   it('passes page errors through without partial data', async () => {

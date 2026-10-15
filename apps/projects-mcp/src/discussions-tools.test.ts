@@ -68,10 +68,15 @@ describe('discussion tools', () => {
     })
 
     expect(textOf(result)).toContain('dsc_1 — Launch readiness (1 posts)')
+    expect(textOf(result)).toContain(
+      'Showing 1 of 12 discussion. More discussions remain.'
+    )
+    expect(textOf(result)).toContain('startingAfter: "dsc_1"')
     expect(result.structuredContent).toEqual({
       discussions: [discussion()],
       totalCount: 12,
       hasMore: true,
+      nextStartingAfter: 'dsc_1',
     })
     expect(list).toHaveBeenCalledWith('org_test_123', 'CONSOLE', {
       limit: 10,
@@ -116,7 +121,8 @@ describe('discussion tools', () => {
     expect(result.structuredContent).toMatchObject({
       discussion: discussion(),
       postTotalCount: 1,
-      postsTruncated: false,
+      hasMore: false,
+      nextStartingAfter: null,
     })
   })
 
@@ -143,10 +149,12 @@ describe('discussion tools', () => {
     })
 
     expect(textOf(result)).toContain(
-      'Showing 1 of 5000 posts; page the remainder with `discussion_posts_list`.'
+      'Showing 1 of 5000 post. Intake stopped at the item limit. More posts remain.'
     )
+    expect(textOf(result)).toContain('startingAfter: "dpt_1"')
     expect(result.structuredContent).toMatchObject({
-      postsTruncated: true,
+      hasMore: true,
+      nextStartingAfter: 'dpt_1',
     })
   })
 
@@ -167,6 +175,26 @@ describe('discussion tools', () => {
     expect(result.structuredContent).toEqual({
       discussion: discussion(),
     })
+  })
+
+  it('fails explicitly when a page claims more without a cursor', async () => {
+    vi.spyOn(client.discussions, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: true,
+        total_count: 5,
+        url: '/discussions',
+      },
+      error: null,
+    })
+
+    const result = await handleDiscussionsList(client, config, {
+      project: 'CONSOLE',
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('pagination-stalled')
   })
 
   it('lists replies with explicit paging', async () => {
@@ -194,6 +222,7 @@ describe('discussion tools', () => {
       posts: [post('dpt_2', 1788400100)],
       totalCount: 2,
       hasMore: false,
+      nextStartingAfter: null,
     })
     expect(listPosts).toHaveBeenCalledWith('org_test_123', 'CONSOLE', 'dsc_1', {
       startingAfter: 'dpt_1',

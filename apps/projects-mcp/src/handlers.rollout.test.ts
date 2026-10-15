@@ -360,6 +360,8 @@ describe('rollout read handlers', () => {
         attachments: [],
         commentAttachments: [],
         truncated: false,
+        truncationReason: null,
+        nextCursor: null,
         unavailableCount: 0,
       },
       error: null,
