@@ -1,5 +1,23 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
+
+const transactionContext = new AsyncLocalStorage<Prisma.TransactionClient>()
+
+function runtimeDatabase() {
+  return transactionContext.getStore() ?? prisma
+}
+
+// Event, turn/item, counters and projection folds commit as one batch.
+// The context stays private to this repository across nested service calls.
+export async function withRuntimeTransaction<T>(
+  work: () => Promise<T>
+): Promise<T> {
+  if (transactionContext.getStore()) return work()
+  return prisma.$transaction((tx) => transactionContext.run(tx, work), {
+    timeout: 30000,
+  })
+}
 
 export type RuntimeObserverRow = {
   id: string
@@ -167,7 +185,7 @@ export async function findObserverBySession(
   harnessKey: string,
   adapterInstanceId?: string
 ): Promise<RuntimeObserverRow | null> {
-  const row = await prisma.runtimeObserverInstance.findFirst({
+  const row = await runtimeDatabase().runtimeObserverInstance.findFirst({
     where: {
       tenantId,
       harnessKey,
@@ -185,7 +203,7 @@ export async function retrieveObserver(
   tenantId: string,
   observerId: string
 ): Promise<RuntimeObserverRow | null> {
-  const row = await prisma.runtimeObserverInstance.findFirst({
+  const row = await runtimeDatabase().runtimeObserverInstance.findFirst({
     where: { tenantId, id: observerId },
   })
   return row as RuntimeObserverRow | null
@@ -274,7 +292,7 @@ export async function updateObserver(
     observerReportedStats,
     ...rest
   } = data
-  const row = await prisma.runtimeObserverInstance.update({
+  const row = await runtimeDatabase().runtimeObserverInstance.update({
     where: { id: observerId },
     data: {
       ...rest,
@@ -299,7 +317,7 @@ export async function recordRecognizedEvent(
   occurredAt: bigint,
   receivedAt: bigint
 ): Promise<void> {
-  await prisma.$executeRaw`
+  await runtimeDatabase().$executeRaw`
     UPDATE projects_runtime_observer_instances
     SET recognized_event_count = recognized_event_count + 1,
       recognized_class_counts = COALESCE(recognized_class_counts, '{}'::jsonb)
@@ -307,6 +325,17 @@ export async function recordRecognizedEvent(
           COALESCE((recognized_class_counts ->> ${kind}::text)::integer, 0) + 1),
       last_recognized_event_at = GREATEST(last_recognized_event_at, ${occurredAt}::bigint),
       updated_at = ${receivedAt}::bigint
+    WHERE tenant_id = ${tenantId} AND id = ${observerId}
+  `
+}
+
+export async function recordMalformedEvent(
+  tenantId: string,
+  observerId: string
+): Promise<void> {
+  await runtimeDatabase().$executeRaw`
+    UPDATE projects_runtime_observer_instances
+    SET malformed_event_count = malformed_event_count + 1
     WHERE tenant_id = ${tenantId} AND id = ${observerId}
   `
 }
@@ -337,7 +366,7 @@ export async function findCredentialByHash(
   tenantId: string,
   tokenHash: string
 ): Promise<RuntimeObserverCredentialRow | null> {
-  const row = await prisma.runtimeObserverCredential.findUnique({
+  const row = await runtimeDatabase().runtimeObserverCredential.findUnique({
     where: { tenantId_tokenHash: { tenantId, tokenHash } },
   })
   return row as RuntimeObserverCredentialRow | null
@@ -348,7 +377,7 @@ export async function revokeObserverCredential(
   credentialId: string,
   revokedAt: bigint
 ): Promise<boolean> {
-  const result = await prisma.runtimeObserverCredential.updateMany({
+  const result = await runtimeDatabase().runtimeObserverCredential.updateMany({
     where: { tenantId, id: credentialId, revokedAt: null },
     data: { revokedAt },
   })
@@ -360,7 +389,7 @@ export async function findLatestBinding(
   externalSessionId: string,
   harnessKey: string
 ): Promise<RuntimeSessionBindingRow | null> {
-  const row = await prisma.runtimeSessionBinding.findFirst({
+  const row = await runtimeDatabase().runtimeSessionBinding.findFirst({
     where: { tenantId, externalSessionId, observer: { harnessKey } },
     orderBy: { bindingGeneration: 'desc' },
   })
@@ -371,7 +400,7 @@ export async function findBindingByExecution(
   tenantId: string,
   executionId: string
 ): Promise<RuntimeSessionBindingRow | null> {
-  const row = await prisma.runtimeSessionBinding.findFirst({
+  const row = await runtimeDatabase().runtimeSessionBinding.findFirst({
     where: { tenantId, executionId },
     orderBy: { bindingGeneration: 'desc' },
   })
@@ -434,7 +463,7 @@ export async function endBinding(
   bindingId: string,
   endedAt: bigint
 ): Promise<void> {
-  await prisma.runtimeSessionBinding.updateMany({
+  await runtimeDatabase().runtimeSessionBinding.updateMany({
     where: { tenantId, id: bindingId, endedAt: null },
     data: { endedAt },
   })
@@ -445,7 +474,7 @@ export async function findEventBySourceId(
   observerInstanceId: string,
   sourceEventId: string
 ): Promise<RuntimeEventRow | null> {
-  const row = await prisma.runtimeEvent.findUnique({
+  const row = await runtimeDatabase().runtimeEvent.findUnique({
     where: {
       tenantId_observerInstanceId_sourceEventId: {
         tenantId,
@@ -463,7 +492,7 @@ export async function createEvent(
     omittedAttributes?: unknown
   }
 ): Promise<RuntimeEventRow> {
-  const row = await prisma.runtimeEvent.create({
+  const row = await runtimeDatabase().runtimeEvent.create({
     data: {
       ...data,
       safeAttributesJson: toInputJson(data.safeAttributesJson),
@@ -479,7 +508,7 @@ export async function listUnboundEvents(
   bindingGeneration: number,
   limit = 500
 ): Promise<RuntimeEventRow[]> {
-  const rows = await prisma.runtimeEvent.findMany({
+  const rows = await runtimeDatabase().runtimeEvent.findMany({
     where: {
       tenantId,
       externalSessionId,
@@ -499,7 +528,7 @@ export async function attachEventsToExecution(
   executionId: string,
   eventIds: string[]
 ): Promise<number> {
-  const result = await prisma.runtimeEvent.updateMany({
+  const result = await runtimeDatabase().runtimeEvent.updateMany({
     where: {
       tenantId,
       externalSessionId,
@@ -518,7 +547,7 @@ export async function findOpenTurn(
   bindingGeneration: number,
   nativeTurnId: string | null
 ): Promise<ExecutionTurnRow | null> {
-  const row = await prisma.executionTurn.findFirst({
+  const row = await runtimeDatabase().executionTurn.findFirst({
     where: {
       tenantId,
       externalSessionId,
@@ -537,7 +566,7 @@ export async function createTurn(
     stopReason?: string | null
   }
 ): Promise<ExecutionTurnRow> {
-  const row = await prisma.executionTurn.create({ data })
+  const row = await runtimeDatabase().executionTurn.create({ data })
   return row as ExecutionTurnRow
 }
 
@@ -547,7 +576,7 @@ export async function closeTurn(
   endedAt: bigint,
   stopReason: string | null
 ): Promise<void> {
-  await prisma.executionTurn.updateMany({
+  await runtimeDatabase().executionTurn.updateMany({
     where: { tenantId, id: turnId, endedAt: null },
     data: { endedAt, stopReason },
   })
@@ -559,7 +588,7 @@ export async function attachTurnsToExecution(
   bindingGeneration: number,
   executionId: string
 ): Promise<number> {
-  const result = await prisma.executionTurn.updateMany({
+  const result = await runtimeDatabase().executionTurn.updateMany({
     where: {
       tenantId,
       externalSessionId,
@@ -577,7 +606,7 @@ export async function findOpenItem(
   nativeItemId: string,
   bindingGeneration: number
 ): Promise<ExecutionItemRow | null> {
-  const row = await prisma.executionItem.findFirst({
+  const row = await runtimeDatabase().executionItem.findFirst({
     where: {
       tenantId,
       externalSessionId,
@@ -596,7 +625,7 @@ export async function closeItem(
   endedAt: bigint,
   status: string
 ): Promise<void> {
-  await prisma.executionItem.updateMany({
+  await runtimeDatabase().executionItem.updateMany({
     where: { tenantId, id: itemId, endedAt: null },
     data: { endedAt, status },
   })
@@ -607,7 +636,7 @@ export async function createItem(
     safeAttributesJson?: unknown
   }
 ): Promise<ExecutionItemRow> {
-  const row = await prisma.executionItem.create({
+  const row = await runtimeDatabase().executionItem.create({
     data: { ...data, safeAttributesJson: toInputJson(data.safeAttributesJson) },
   })
   return row as ExecutionItemRow
@@ -619,7 +648,7 @@ export async function attachItemsToExecution(
   bindingGeneration: number,
   executionId: string
 ): Promise<number> {
-  const result = await prisma.executionItem.updateMany({
+  const result = await runtimeDatabase().executionItem.updateMany({
     where: {
       tenantId,
       externalSessionId,
@@ -636,7 +665,7 @@ export async function createModelCall(
     costUsd?: Prisma.Decimal | number | string | null
   }
 ): Promise<ModelCallRow> {
-  const row = await prisma.modelCall.create({ data })
+  const row = await runtimeDatabase().modelCall.create({ data })
   return row as ModelCallRow
 }
 
@@ -644,7 +673,7 @@ export async function retrieveProjection(
   tenantId: string,
   executionId: string
 ): Promise<ExecutionRuntimeProjectionRow | null> {
-  const row = await prisma.executionRuntimeProjection.findFirst({
+  const row = await runtimeDatabase().executionRuntimeProjection.findFirst({
     where: { tenantId, executionId },
   })
   return row as ExecutionRuntimeProjectionRow | null
@@ -655,7 +684,7 @@ export async function listProjectionsByExecutionIds(
   executionIds: string[]
 ): Promise<ExecutionRuntimeProjectionRow[]> {
   if (executionIds.length === 0) return []
-  const rows = await prisma.executionRuntimeProjection.findMany({
+  const rows = await runtimeDatabase().executionRuntimeProjection.findMany({
     where: { tenantId, executionId: { in: executionIds } },
   })
   return rows as ExecutionRuntimeProjectionRow[]
@@ -671,7 +700,7 @@ export async function upsertProjection(
   }
 ): Promise<ExecutionRuntimeProjectionRow> {
   const { coverageJson, quotaStateJson, ...rest } = data
-  const row = await prisma.executionRuntimeProjection.upsert({
+  const row = await runtimeDatabase().executionRuntimeProjection.upsert({
     where: { executionId: data.executionId },
     create: {
       ...rest,
@@ -719,7 +748,7 @@ export async function listTurnsByExecution(
   tenantId: string,
   executionId: string
 ): Promise<ExecutionTurnRow[]> {
-  const rows = await prisma.executionTurn.findMany({
+  const rows = await runtimeDatabase().executionTurn.findMany({
     where: { tenantId, executionId },
     orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
   })
@@ -762,7 +791,7 @@ export async function listItemsByExecution(
   const limit = Math.min(Math.max(options.limit ?? 200, 1), 1000)
   const cursor =
     options.cursor !== undefined ? parseItemCursor(options.cursor) : null
-  const rows = await prisma.executionItem.findMany({
+  const rows = await runtimeDatabase().executionItem.findMany({
     where: {
       tenantId,
       executionId,
@@ -794,7 +823,7 @@ export async function maxItemStartedAt(
   executionIds: string[]
 ): Promise<bigint | null> {
   if (executionIds.length === 0) return null
-  const row = await prisma.executionItem.findFirst({
+  const row = await runtimeDatabase().executionItem.findFirst({
     where: { tenantId, executionId: { in: executionIds } },
     orderBy: { startedAt: 'desc' },
     select: { startedAt: true },
@@ -808,7 +837,7 @@ export async function upsertTaskRollup(
   }
 ): Promise<TaskRuntimeRollupRow> {
   const { id, tenantId, runId, taskId, ...rest } = data
-  const row = await prisma.taskRuntimeRollup.upsert({
+  const row = await runtimeDatabase().taskRuntimeRollup.upsert({
     where: {
       tenantId_runId_taskId: { tenantId, runId, taskId },
     },
@@ -822,7 +851,7 @@ export async function listTaskRollupsByRun(
   tenantId: string,
   runId: string
 ): Promise<TaskRuntimeRollupRow[]> {
-  const rows = await prisma.taskRuntimeRollup.findMany({
+  const rows = await runtimeDatabase().taskRuntimeRollup.findMany({
     where: { tenantId, runId },
     orderBy: [{ windowStart: 'asc' }, { taskId: 'asc' }],
   })

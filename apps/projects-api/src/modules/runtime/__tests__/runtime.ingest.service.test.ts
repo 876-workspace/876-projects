@@ -34,6 +34,7 @@ vi.mock('../runtime.projection.service.js', () => ({
   foldEventIntoProjection: mocks.foldEventIntoProjection,
 }))
 vi.mock('../runtime.repository.js', () => ({
+  withRuntimeTransaction: async (work: () => Promise<unknown>) => work(),
   retrieveObserver: mocks.retrieveObserver,
   findEventBySourceId: mocks.findEventBySourceId,
   createEvent: mocks.createEvent,
