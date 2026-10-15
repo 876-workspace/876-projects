@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { effectiveTaskProjection } from './work-lints'
 
 /**
  * 876 Projects Work Structure v3 — canonical step kinds, task classes,
@@ -76,6 +77,7 @@ export const AUTHORIZED_ACTIONS = [
   'verify',
   'review',
   'integrate',
+  'document',
 ] as const
 export const authorizedActionSchema = z.enum(AUTHORIZED_ACTIONS)
 export type AuthorizedAction = z.infer<typeof authorizedActionSchema>
@@ -89,10 +91,30 @@ export const authorizationEventSchema = z.strictObject({
   id: z.string().min(1),
   sessionId: z.string().min(1),
   at: z.number().int().nonnegative(),
-  authorizedActions: z.array(authorizedActionSchema),
-  prohibitions: z.array(prohibitionSchema),
-  evidenceQuote: z.string().min(1).max(2000),
-  source: z.enum(['user', 'hook', 'operator']),
+  authorizedActions: z
+    .array(authorizedActionSchema)
+    .describe('Actions explicitly granted by the user; grants accumulate.'),
+  prohibitions: z
+    .array(prohibitionSchema)
+    .describe(
+      'Explicit prohibitions to add; omission never lifts an existing prohibition.'
+    ),
+  revokes: z
+    .array(authorizedActionSchema)
+    .default([])
+    .describe('Previously granted actions to revoke.'),
+  liftProhibitions: z
+    .array(prohibitionSchema)
+    .default([])
+    .describe('Prohibitions explicitly lifted by new user authorization.'),
+  evidenceQuote: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe('Exact user evidence supporting the authorization change.'),
+  source: z
+    .enum(['user', 'hook', 'operator'])
+    .describe('Provenance of the recorded authorization evidence.'),
 })
 export type AuthorizationEvent = z.infer<typeof authorizationEventSchema>
 
@@ -101,22 +123,53 @@ export type CurrentPermission = {
   prohibitions: string[]
 }
 
+export const authorizationRecordSchema = authorizationEventSchema
+  .omit({ id: true, sessionId: true, at: true })
+  .extend({
+    issueId: z
+      .string()
+      .min(1)
+      .describe('Issue ID or identifier receiving the authorization.'),
+    sourceRef: z
+      .string()
+      .min(1)
+      .max(300)
+      .describe('Stable idempotency key for this authorization event.'),
+  })
+export type AuthorizationRecord = z.input<typeof authorizationRecordSchema>
+
+export const sessionAuthorizationSchema = z.object({
+  object: z.literal('session-authorization'),
+  sessionId: z.string(),
+  issueId: z.string(),
+  events: z.array(authorizationEventSchema),
+  permission: z.object({
+    authorizedActions: z.array(authorizedActionSchema),
+    prohibitions: z.array(prohibitionSchema),
+  }),
+})
+
 /**
  * Derive current permission from the dated authorization event log.
- * Later events replace earlier grants; prohibitions accumulate unless a
- * later event explicitly lifts them by omission with a new dated entry.
- * For simplicity v3 uses last-writer-wins over the full permission set:
- * the most recent event is authoritative.
+ * Grants and prohibitions accumulate. Removing either requires an explicit
+ * revoke or lift, so unrelated follow-up work cannot erase a merge prohibition.
  */
 export function deriveCurrentPermission(
   events: AuthorizationEvent[]
 ): CurrentPermission {
-  if (events.length === 0) return { authorizedActions: [], prohibitions: [] }
   const sorted = [...events].sort((a, b) => a.at - b.at)
-  const latest = sorted[sorted.length - 1]
+  const grants = new Set<AuthorizedAction>()
+  const prohibitions = new Set<string>()
+  for (const event of sorted) {
+    for (const action of event.authorizedActions) grants.add(action)
+    for (const action of event.revokes ?? []) grants.delete(action)
+    for (const prohibition of event.liftProhibitions ?? [])
+      prohibitions.delete(prohibition)
+    for (const prohibition of event.prohibitions) prohibitions.add(prohibition)
+  }
   return {
-    authorizedActions: [...latest.authorizedActions],
-    prohibitions: [...latest.prohibitions],
+    authorizedActions: [...grants],
+    prohibitions: [...prohibitions],
   }
 }
 
@@ -137,6 +190,7 @@ export function isProhibited(
 
 /** `verify` is implied by `implement` or `fix`. */
 export function canVerify(permission: CurrentPermission): boolean {
+  if (isProhibited(permission, 'verify')) return false
   return (
     isActionAuthorized(permission, 'verify') ||
     isActionAuthorized(permission, 'implement') ||
@@ -178,7 +232,9 @@ export type LiveEligibility =
 export function checkLiveEligibility(
   permission: CurrentPermission
 ): LiveEligibility {
-  const actions = permission.authorizedActions
+  const actions = permission.authorizedActions.filter((action) =>
+    isActionAuthorized(permission, action)
+  )
   if (actions.length === 0)
     return { eligible: false, reason: 'no-authorization' }
   const substantive = actions.filter((action) => action !== 'record')
@@ -274,6 +330,7 @@ export type ActivityProjectionInput = {
   activeStepKind?: string | null
   activeStepTitle?: string | null
   activeTaskActiveForm?: string | null
+  activeTaskClass?: TaskClass | null
   startupFallback?: boolean
   runStatus?: string | null
 }
@@ -284,11 +341,11 @@ export type ActivityProjection = {
   github: boolean
 }
 
-const RUN_STATUS_FALLBACK_PILL: Record<string, ActivityPill> = {
+const RUN_STATUS_FALLBACK_PILL: Record<string, string> = {
   planning: 'Planning',
   implementing: 'Implementing',
   verifying: 'Verifying',
-  blocked: 'Awaiting review',
+  blocked: 'Blocked',
 }
 
 /**
@@ -310,9 +367,14 @@ export function deriveActivity(
       github: false,
     }
 
-  if (input.activeTaskActiveForm)
+  if (input.activeTaskActiveForm && input.activeTaskClass !== 'system')
     return {
-      pill: 'Implementing',
+      pill:
+        input.activeTaskClass === 'verification'
+          ? 'Verifying'
+          : input.activeTaskClass === 'integration'
+            ? 'Integrating'
+            : 'Implementing',
       detail: input.activeTaskActiveForm,
       github: false,
     }
@@ -354,6 +416,7 @@ export function deriveGettingReady(input: GettingReadyInput): boolean {
 // ---------------------------------------------------------------------------
 
 export type HeadlineTaskInput = {
+  headlineEligible?: boolean
   title: string
   activeForm?: string | null
   status: string
@@ -377,6 +440,8 @@ export function selectLiveHeadline(input: HeadlineSelectionInput): string {
     (task) =>
       task.status === 'in-progress' &&
       isSemanticTaskClass(task.taskClass) &&
+      (task.headlineEligible ??
+        effectiveTaskProjection(task).headlineEligible) &&
       !task.lintFlagged
   )
   if (active) return active.activeForm?.trim() || active.title

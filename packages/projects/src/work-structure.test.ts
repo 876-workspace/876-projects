@@ -23,6 +23,8 @@ function authorizationEvent(
     at: 1000,
     authorizedActions: ['record'],
     prohibitions: [],
+    revokes: [],
+    liftProhibitions: [],
     evidenceQuote: 'Set this up for tracking. Do not implement.',
     source: 'user',
     ...overrides,
@@ -30,7 +32,42 @@ function authorizationEvent(
 }
 
 describe('authorization event log', () => {
-  it('derives current permission from the latest dated event', () => {
+  it('retains a merge prohibition across unrelated fix grants', () => {
+    const permission = deriveCurrentPermission([
+      authorizationEvent({
+        authorizedActions: ['implement', 'integrate'],
+        prohibitions: ['merge'],
+      }),
+      authorizationEvent({ at: 2000, authorizedActions: ['fix'] }),
+    ])
+    expect(permission).toEqual({
+      authorizedActions: ['implement', 'integrate', 'fix'],
+      prohibitions: ['merge'],
+    })
+    expect(canMerge(permission)).toBe(false)
+  })
+
+  it('revokes grants and respects verify prohibitions', () => {
+    expect(
+      deriveCurrentPermission([
+        authorizationEvent({ authorizedActions: ['implement'] }),
+        authorizationEvent({ revokes: ['implement'] }),
+      ]).authorizedActions
+    ).toEqual(['record'])
+    expect(
+      canVerify({ authorizedActions: ['implement'], prohibitions: ['verify'] })
+    ).toBe(false)
+  })
+
+  it('does not admit prohibited implementation to Live', () => {
+    expect(
+      checkLiveEligibility({
+        authorizedActions: ['implement'],
+        prohibitions: ['implement'],
+      }).eligible
+    ).toBe(false)
+  })
+  it('lifts prohibitions only through an explicit event', () => {
     const permission = deriveCurrentPermission([
       authorizationEvent({
         id: 'auth_1',
@@ -45,6 +82,7 @@ describe('authorization event log', () => {
         authorizedActions: ['implement', 'verify', 'integrate'],
         prohibitions: [],
         evidenceQuote: 'Looks good. Merge when green.',
+        liftProhibitions: ['merge'],
       }),
     ])
 
@@ -156,6 +194,22 @@ describe('step kinds and task classes', () => {
 })
 
 describe('derived activity', () => {
+  it.each([
+    ['work', 'Implementing'],
+    ['verification', 'Verifying'],
+    ['integration', 'Integrating'],
+  ] as const)('derives %s Task activity', (activeTaskClass, pill) => {
+    expect(
+      deriveActivity({
+        activeTaskClass,
+        activeTaskActiveForm: 'Checking the runtime',
+      }).pill
+    ).toBe(pill)
+  })
+
+  it('keeps dependency blocking separate from GitHub review evidence', () => {
+    expect(deriveActivity({ runStatus: 'blocked' }).pill).toBe('Blocked')
+  })
   it('prefers GitHub-derived state when authoritative', () => {
     expect(deriveActivity({ github: { checksPending: true } })).toEqual({
       pill: 'Checking CI',
