@@ -331,6 +331,31 @@ const cases: Case[] = [
     'quiet',
     'quiet-stale',
   ],
+  [
+    'starting observer derives a starting presentation',
+    evidence({ observerHealth: 'starting', lastActivityAt: null }),
+    policy(),
+    'starting',
+    'session-starting',
+  ],
+  [
+    'starting native session derives a starting presentation',
+    evidence({ nativeSessionState: 'starting', lastActivityAt: null }),
+    policy(),
+    'starting',
+    'session-starting',
+  ],
+  [
+    'fresh runtime proof beats the starting presentation',
+    evidence({
+      observerHealth: 'starting',
+      lastRuntimeEventAt: NOW - 10,
+      lastActivityAt: NOW - 10,
+    }),
+    policy(),
+    'working',
+    'runtime-active',
+  ],
 ]
 
 describe('computeExecutionDisplayState', () => {
