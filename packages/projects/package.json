@@ -35,6 +35,70 @@
       "types": "./src/contracts.ts",
       "default": "./src/contracts.ts"
     },
+    "./runtime/display-state": {
+      "types": "./src/runtime/display-state.ts",
+      "default": "./src/runtime/display-state.ts"
+    },
+    "./runtime/envelope": {
+      "types": "./src/runtime/envelope.ts",
+      "default": "./src/runtime/envelope.ts"
+    },
+    "./runtime/capabilities": {
+      "types": "./src/runtime/capabilities.ts",
+      "default": "./src/runtime/capabilities.ts"
+    },
+    "./runtime/binding": {
+      "types": "./src/runtime/binding.ts",
+      "default": "./src/runtime/binding.ts"
+    },
+    "./runtime/trust": {
+      "types": "./src/runtime/trust.ts",
+      "default": "./src/runtime/trust.ts"
+    },
+    "./runtime/content-policy": {
+      "types": "./src/runtime/content-policy.ts",
+      "default": "./src/runtime/content-policy.ts"
+    },
+    "./runtime/projection": {
+      "types": "./src/runtime/projection.ts",
+      "default": "./src/runtime/projection.ts"
+    },
+    "./runtime/otlp-records": {
+      "types": "./src/runtime/otlp-records.ts",
+      "default": "./src/runtime/otlp-records.ts"
+    },
+    "./runtime/otlp-shared": {
+      "types": "./src/runtime/otlp-shared.ts",
+      "default": "./src/runtime/otlp-shared.ts"
+    },
+    "./runtime/claude-otlp": {
+      "types": "./src/runtime/claude-otlp.ts",
+      "default": "./src/runtime/claude-otlp.ts"
+    },
+    "./runtime/codex-otlp": {
+      "types": "./src/runtime/codex-otlp.ts",
+      "default": "./src/runtime/codex-otlp.ts"
+    },
+    "./runtime/muse-native": {
+      "types": "./src/runtime/muse-native.ts",
+      "default": "./src/runtime/muse-native.ts"
+    },
+    "./runtime/opencode-native": {
+      "types": "./src/runtime/opencode-native.ts",
+      "default": "./src/runtime/opencode-native.ts"
+    },
+    "./runtime/cline-native": {
+      "types": "./src/runtime/cline-native.ts",
+      "default": "./src/runtime/cline-native.ts"
+    },
+    "./runtime/generic-process": {
+      "types": "./src/runtime/generic-process.ts",
+      "default": "./src/runtime/generic-process.ts"
+    },
+    "./runtime/tool-kinds": {
+      "types": "./src/runtime/tool-kinds.ts",
+      "default": "./src/runtime/tool-kinds.ts"
+    },
     "./issue-state": {
       "types": "./src/issue-state.ts",
       "default": "./src/issue-state.ts"
