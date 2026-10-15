@@ -16,6 +16,7 @@ import {
   issueOrderSchema,
   issuePrioritySchema,
   stepKindSchema,
+  taskClassSchema,
   issueSchema,
   labelSchema,
   captureSchema,
@@ -2138,6 +2139,32 @@ export const runTasksSyncSchema = z
           .object({
             externalTaskId: z.string().trim().min(1).max(300),
             title: z.string().trim().min(1).max(300),
+            content: z
+              .string()
+              .trim()
+              .min(1)
+              .max(300)
+              .nullable()
+              .optional()
+              .describe(
+                'Imperative native content, e.g. "Map Muse tool events".'
+              ),
+            activeForm: z
+              .string()
+              .trim()
+              .min(1)
+              .max(300)
+              .nullable()
+              .optional()
+              .describe(
+                'Present-continuous headline shown on Live cards, e.g. "Mapping Muse tool events".'
+              ),
+            taskClass: taskClassSchema
+              .nullable()
+              .optional()
+              .describe(
+                'Semantic class: work, verification, integration, or system. Defaults to work.'
+              ),
             status: z.enum([
               'pending',
               'in-progress',
@@ -2214,6 +2241,26 @@ export const runTasksCreateSchema = z
       .describe('Stable issue-local task key.'),
     title: z.string().trim().min(1).max(300).describe('Task title.'),
     description: z.string().max(10000).optional().describe('Task details.'),
+    content: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Imperative native content.'),
+    activeForm: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .nullable()
+      .optional()
+      .describe('Present-continuous headline shown on Live cards.'),
+    taskClass: taskClassSchema
+      .nullable()
+      .optional()
+      .describe('Semantic class: work, verification, integration, or system.'),
     planPageId: z
       .string()
       .trim()
@@ -2637,7 +2684,7 @@ export const runStepsCreateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Step kind: `group` contains run-local stages and `gate` marks a run-local checkpoint. Omit for a regular Step.'
+        'Semantic Step kind: plan, research, implement, fix, verify, review, integrate, or handoff. Legacy group/gate values are still accepted. Omit for a regular Step.'
       ),
     objectiveMarkdown: z
       .string()

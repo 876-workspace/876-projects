@@ -433,11 +433,14 @@ describe('schemas', () => {
   })
 
   describe('step kind and objective wording (PROJ-638)', () => {
-    it('describes group/gate as Step kind without grouping tautology', () => {
+    it('describes semantic Step kinds without grouping tautology', () => {
       const createKind = runStepsCreateSchema.shape.kind.description
       expect(createKind).toContain('Step kind:')
-      expect(createKind).toContain('`group` contains run-local stages')
-      expect(createKind).toContain('`gate` marks a run-local checkpoint')
+      expect(createKind).toContain('implement')
+      expect(createKind).toContain('handoff')
+      expect(createKind).toContain(
+        'Legacy group/gate values are still accepted'
+      )
       expect(createKind).not.toContain('grouping kind')
       expect(createKind).not.toContain('`group` groups')
 
