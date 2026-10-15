@@ -8,6 +8,8 @@ export type AgentBriefAttachment = {
   name: string
   contentType: string
   sizeBytes: number
+  fileId?: string
+  commentId?: string
 }
 
 export type AgentBriefLink = {
@@ -25,6 +27,8 @@ export type AgentBriefInput = {
   externalWorkItems?: readonly ExternalTrackingReference[]
   developmentLinks?: readonly DevelopmentLink[]
   attachments?: readonly AgentBriefAttachment[]
+  attachmentNotice?: string | null
+  commentNotice?: string | null
   projectName?: string | null
   assigneeLabel?: string | null
   milestoneLabel?: string | null
@@ -54,9 +58,11 @@ function formatPriority(priority: Issue['priority']): string {
     : priority[0]?.toUpperCase() + priority.slice(1)
 }
 
-function formatSize(sizeBytes: number): string {
+export function formatAttachmentSize(sizeBytes: number): string {
   if (sizeBytes < 1024) return `${sizeBytes} B`
-  return `${Math.round(sizeBytes / 1024)} KB`
+  if (sizeBytes < 1024 * 1024) return `${Math.round(sizeBytes / 1024)} KB`
+  const megabytes = sizeBytes / (1024 * 1024)
+  return `${megabytes >= 10 ? Math.round(megabytes) : Math.round(megabytes * 10) / 10} MB`
 }
 
 export function formatAgentPrompt(
@@ -152,17 +158,26 @@ export function formatAgentBrief(input: AgentBriefInput): string {
       '',
       '## Attachments',
       '',
-      ...input.attachments.map(
-        (attachment) =>
-          `- ${attachment.name} — ${attachment.contentType}, ${formatSize(attachment.sizeBytes)}`
-      )
+      ...input.attachments.map((attachment) => {
+        const source = attachment.commentId ? `[${attachment.commentId}] ` : ''
+        const file = attachment.fileId ? ` — file \`${attachment.fileId}\`` : ''
+        return `- ${source}${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${file}`
+      }),
+      '',
+      'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
     )
+  }
+  if (input.attachmentNotice) {
+    sections.push('', `> ${input.attachmentNotice}`)
   }
 
   const comments = [...(input.comments ?? [])].sort(
     (left, right) => left.createdAt - right.createdAt
   )
   sections.push('', `## Comments (${comments.length})`, '')
+  if (input.commentNotice) {
+    sections.push(`> ${input.commentNotice}`, '')
+  }
   if (comments.length === 0) {
     sections.push('_None._')
   } else {

@@ -163,6 +163,36 @@ describe('formatAgentBrief', () => {
     expect(brief({ links: [], attachments: [] })).not.toMatch(
       /## (Links|Attachments)/
     ))
+  it('renders attachments with file ids and comment sources', () =>
+    expect(
+      brief({
+        attachments: [
+          {
+            name: 'shot.png',
+            contentType: 'image/png',
+            sizeBytes: 12288,
+            fileId: 'file_1',
+          },
+          {
+            name: 'note.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 90112,
+            fileId: 'file_9',
+            commentId: 'cmt_3',
+          },
+        ],
+      })
+    ).toContain(
+      '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`\n\nFetch bytes on demand with `record_attachment_get`'
+    ))
+  it('renders attachment and comment notices', () => {
+    const output = brief({
+      attachmentNotice: 'List truncated at 100 entries.',
+      commentNotice: 'Showing oldest 1000 of 1001 comments.',
+    })
+    expect(output).toContain('> List truncated at 100 entries.')
+    expect(output).toContain('> Showing oldest 1000 of 1001 comments.')
+  })
   it('renders a zero-comment heading and none marker', () =>
     expect(brief()).toContain('## Comments (0)\n\n_None._'))
   it('sorts comments oldest first', () => {
