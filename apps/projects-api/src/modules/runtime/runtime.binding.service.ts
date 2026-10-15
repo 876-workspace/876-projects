@@ -1,0 +1,245 @@
+import {
+  decideBindingClaim,
+  isUnboundEventEligible,
+  type RuntimeSessionBinding,
+} from '@876/projects/runtime/binding'
+import { getError } from '../../http/errors.js'
+import type { ServiceResult } from '../../http/result.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  nowUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import {
+  resolveEnabledTenant,
+  retrieveExecution,
+  retrieveRun,
+} from '../delivery/index.js'
+import * as repository from './runtime.repository.js'
+import {
+  observerCoverageInputs,
+  seedClaimCoverage,
+} from './runtime.projection.service.js'
+import {
+  serializeRuntimeBinding,
+  type SerializedRuntimeBinding,
+} from './runtime.serializers.js'
+import type { ClaimBindingBody } from './runtime.schemas.js'
+
+function toBindingContract(
+  organizationId: string,
+  row: repository.RuntimeSessionBindingRow
+): RuntimeSessionBinding {
+  return {
+    id: row.id,
+    organizationId,
+    projectId: row.projectId,
+    externalSessionId: row.externalSessionId,
+    harnessSessionId: row.harnessSessionId,
+    executionId: row.executionId,
+    bindingGeneration: row.bindingGeneration,
+    observerInstanceId: row.observerInstanceId,
+    boundAt: Number(row.boundAt),
+    endedAt: row.endedAt === null ? null : Number(row.endedAt),
+  }
+}
+
+/**
+ * Resolve the live binding for ingest, creating generation zero when
+ * the observer has never bound this native session. Ingest binds
+ * against the native session; the Execution claim comes later.
+ */
+export async function resolveIngestBinding(
+  tenantId: string,
+  observerInstanceId: string,
+  projectId: string | null,
+  externalSessionId: string
+): Promise<repository.RuntimeSessionBindingRow> {
+  const nowSeconds = nowUnixSeconds()
+  const current = await repository.findLatestBinding(
+    tenantId,
+    externalSessionId
+  )
+  if (
+    current &&
+    current.endedAt === null &&
+    current.observerInstanceId === observerInstanceId
+  )
+    return current
+
+  if (current && current.endedAt === null)
+    await repository.endBinding(tenantId, current.id, toDbUnixSeconds(nowSeconds))
+
+  return repository.createBinding({
+    id: generateId('runtimeSessionBinding'),
+    tenantId,
+    projectId,
+    externalSessionId,
+    harnessSessionId: null,
+    executionId: null,
+    bindingGeneration: current ? current.bindingGeneration + 1 : 0,
+    observerInstanceId,
+    boundAt: toDbUnixSeconds(nowSeconds),
+    endedAt: null,
+  })
+}
+
+export type ClaimBindingResult = {
+  binding: SerializedRuntimeBinding
+  reused: boolean
+  associatedEvents: number
+  associatedTurns: number
+  associatedItems: number
+}
+
+/**
+ * Claim a native session for a Projects Execution. The execution must
+ * exist in-tenant and belong to the binding's project; the claim mints
+ * a new immutable generation and associates eligible unbound events
+ * without rewriting their source identity.
+ */
+export async function claimBindingForExecution(
+  organizationId: string,
+  externalSessionId: string,
+  body: ClaimBindingBody
+): Promise<ServiceResult<ClaimBindingResult>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+
+  const execution = await retrieveExecution(organizationId, body.executionId)
+  if (execution.error !== null) return { data: null, error: execution.error }
+  const run = await retrieveRun(organizationId, execution.data.runId)
+  if (run.error !== null) return { data: null, error: run.error }
+
+  const current = await repository.findLatestBinding(
+    tenantId,
+    externalSessionId
+  )
+  const nowSeconds = nowUnixSeconds()
+  const decision = decideBindingClaim({
+    now: nowSeconds,
+    externalSessionId,
+    harnessSessionId: body.harnessSessionId ?? null,
+    executionId: body.executionId,
+    current: current ? toBindingContract(organizationId, current) : null,
+  })
+  if (decision.action === 'reject')
+    return {
+      data: null,
+      error: getError('projects/runtime-binding-invalid'),
+    }
+  if (decision.action === 'reuse')
+    return {
+      data: {
+        binding: serializeRuntimeBinding(current!),
+        reused: true,
+        associatedEvents: 0,
+        associatedTurns: 0,
+        associatedItems: 0,
+      },
+      error: null,
+    }
+
+  const observerInstanceId = current?.observerInstanceId
+  if (!observerInstanceId)
+    return {
+      data: null,
+      error: getError('projects/runtime-observer-not-found'),
+    }
+  if (
+    current?.projectId != null &&
+    current.projectId !== run.data.projectId
+  )
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
+
+  const timestamp = toDbUnixSeconds(nowSeconds)
+  if (current) await repository.endBinding(tenantId, current.id, timestamp)
+  const created = await repository.createBinding({
+    id: generateId('runtimeSessionBinding'),
+    tenantId,
+    projectId: current?.projectId ?? null,
+    externalSessionId,
+    harnessSessionId: body.harnessSessionId ?? current?.harnessSessionId ?? null,
+    executionId: body.executionId,
+    bindingGeneration: decision.bindingGeneration,
+    observerInstanceId,
+    boundAt: timestamp,
+    endedAt: null,
+  })
+
+  const createdContract = toBindingContract(organizationId, created)
+  const unbound = current
+    ? await repository.listUnboundEvents(
+        tenantId,
+        externalSessionId,
+        current.bindingGeneration
+      )
+    : []
+  const eligible = unbound.filter((event) =>
+    isUnboundEventEligible(
+      {
+        externalSessionId: event.externalSessionId,
+        bindingGeneration: event.bindingGeneration,
+        occurredAt: Number(event.occurredAt),
+      },
+      { ...createdContract, bindingGeneration: current!.bindingGeneration },
+      nowSeconds
+    )
+  )
+  const associatedEvents =
+    eligible.length > 0
+      ? await repository.attachEventsToExecution(
+          tenantId,
+          externalSessionId,
+          current!.bindingGeneration,
+          body.executionId,
+          eligible.map((event) => event.id)
+        )
+      : 0
+  const associatedTurns = current
+    ? await repository.attachTurnsToExecution(
+        tenantId,
+        externalSessionId,
+        current.bindingGeneration,
+        body.executionId
+      )
+    : 0
+  const associatedItems = current
+    ? await repository.attachItemsToExecution(
+        tenantId,
+        externalSessionId,
+        current.bindingGeneration,
+        body.executionId
+      )
+    : 0
+
+  const observer = await repository.retrieveObserver(
+    tenantId,
+    observerInstanceId
+  )
+  if (observer) {
+    const coverage = observerCoverageInputs(observer)
+    await seedClaimCoverage(
+      tenantId,
+      body.executionId,
+      coverage.expectedClasses,
+      coverage.observedClasses
+    )
+  }
+
+  return {
+    data: {
+      binding: serializeRuntimeBinding(created),
+      reused: false,
+      associatedEvents,
+      associatedTurns,
+      associatedItems,
+    },
+    error: null,
+  }
+}
