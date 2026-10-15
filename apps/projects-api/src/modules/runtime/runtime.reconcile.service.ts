@@ -26,6 +26,7 @@ import {
 import { retrieveSession } from '../harness-sessions/index.js'
 import { claimBindingForExecution } from './runtime.binding.service.js'
 import * as repository from './runtime.repository.js'
+import { nativeHarnessKey } from './runtime.identity.js'
 import { serializeRuntimeProjection } from './runtime.serializers.js'
 
 export type ReconciliationFindingCode =
@@ -71,7 +72,9 @@ const V2_WORKING_STATES: ReadonlySet<ExecutionDisplayState> = new Set([
 ])
 const FINDING_DEDUP_SECONDS = 24 * 3600
 
-function maxSignal(...candidates: Array<number | null | undefined>): number | null {
+function maxSignal(
+  ...candidates: Array<number | null | undefined>
+): number | null {
   let best: number | null = null
   for (const candidate of candidates) {
     if (candidate == null) continue
@@ -119,10 +122,11 @@ export async function reconcileExecution(
   )
   const observer = binding
     ? await repository.retrieveObserver(tenantId, binding.observerInstanceId)
-    : session?.externalSessionId
+    : session?.externalSessionId && session.harnessKey
       ? await repository.findObserverBySession(
           tenantId,
-          session.externalSessionId
+          session.externalSessionId,
+          nativeHarnessKey(session.harnessKey)
         )
       : null
 
@@ -257,10 +261,14 @@ export async function reconcileExecution(
       v1.leaseObservedAt
     )
     if (lastSignal == null || now - lastSignal > policy.tAbandon) {
-      finding('unconfirmed-abandoned', 'Projects still says this work is open, but 876 has not observed runtime evidence within the abandonment horizon.', {
-        lastSignalAt: lastSignal,
-        horizonSeconds: policy.tAbandon,
-      })
+      finding(
+        'unconfirmed-abandoned',
+        'Projects still says this work is open, but 876 has not observed runtime evidence within the abandonment horizon.',
+        {
+          lastSignalAt: lastSignal,
+          horizonSeconds: policy.tAbandon,
+        }
+      )
     }
   }
 
@@ -277,10 +285,14 @@ export async function reconcileExecution(
       heartbeatAt !== null &&
       now - heartbeatAt <= policy.tLost
     ) {
-      finding('terminal-with-live-observer', 'Execution is terminal but its observer still reports live; it should drain, not accept new bindings.', {
-        observerHealth: observer.health,
-        lastHeartbeatAt: heartbeatAt,
-      })
+      finding(
+        'terminal-with-live-observer',
+        'Execution is terminal but its observer still reports live; it should drain, not accept new bindings.',
+        {
+          observerHealth: observer.health,
+          lastHeartbeatAt: heartbeatAt,
+        }
+      )
     }
   }
 
@@ -297,10 +309,14 @@ export async function reconcileExecution(
     now - Number(observer.startedAt) > policy.tLost &&
     (projection.coverage?.missingClasses.length ?? 0) > 0
   ) {
-    finding('telemetry-blind-suspect', 'MCP activity corroborates an active execution whose observer recognized zero runtime events.', {
-      lastMcpActivityAt: projection.lastMcpActivityAt,
-      missingClasses: projection.coverage?.missingClasses ?? [],
-    })
+    finding(
+      'telemetry-blind-suspect',
+      'MCP activity corroborates an active execution whose observer recognized zero runtime events.',
+      {
+        lastMcpActivityAt: projection.lastMcpActivityAt,
+        missingClasses: projection.coverage?.missingClasses ?? [],
+      }
+    )
   }
 
   // R5 — shadow compare: v1 lease liveness against the v2 display
@@ -308,23 +324,31 @@ export async function reconcileExecution(
   // with v2-lost means a stale lease, while v1-offline with v2-working
   // is v2 proving work the lease plane misses.
   if (v1.state === 'live' && V2_LOST_STATES.has(v2.state)) {
-    finding('shadow-mismatch', 'v1 lease claims live while the v2 runtime plane sees lost telemetry.', {
-      direction: 'v1-live-v2-lost',
-      v1: v1.state,
-      v2: v2.state,
-      reasonCode: v2.reasonCode,
-    })
+    finding(
+      'shadow-mismatch',
+      'v1 lease claims live while the v2 runtime plane sees lost telemetry.',
+      {
+        direction: 'v1-live-v2-lost',
+        v1: v1.state,
+        v2: v2.state,
+        reasonCode: v2.reasonCode,
+      }
+    )
   } else if (
     v1.state === 'offline' &&
     execution.data.status === 'running' &&
     V2_WORKING_STATES.has(v2.state)
   ) {
-    finding('shadow-mismatch', 'v2 runtime telemetry proves working that the v1 lease plane cannot see.', {
-      direction: 'v1-offline-v2-working',
-      v1: v1.state,
-      v2: v2.state,
-      reasonCode: v2.reasonCode,
-    })
+    finding(
+      'shadow-mismatch',
+      'v2 runtime telemetry proves working that the v1 lease plane cannot see.',
+      {
+        direction: 'v1-offline-v2-working',
+        v1: v1.state,
+        v2: v2.state,
+        reasonCode: v2.reasonCode,
+      }
+    )
   }
 
   // R6 — Run verifying with runtime activity but outstanding
@@ -342,10 +366,14 @@ export async function reconcileExecution(
         (projection?.lastRuntimeEventAt != null &&
           now - projection.lastRuntimeEventAt <= policy.tActive)
       if (outstanding > 0 && runtimeActive) {
-        finding('verification-obligation-pending', 'Runtime activity continues while verification records stay outstanding; semantic verification cannot be satisfied by telemetry.', {
-          pendingChecks: context.data.verification.pendingChecks.length,
-          failedChecks: context.data.verification.failedChecks.length,
-        })
+        finding(
+          'verification-obligation-pending',
+          'Runtime activity continues while verification records stay outstanding; semantic verification cannot be satisfied by telemetry.',
+          {
+            pendingChecks: context.data.verification.pendingChecks.length,
+            failedChecks: context.data.verification.failedChecks.length,
+          }
+        )
       }
     }
   }
@@ -366,7 +394,10 @@ export async function reconcileExecution(
         )
           continue
         const code = (item.metadata as Record<string, unknown> | null)?.finding
-        if (typeof code === 'string' && now - item.occurredAt <= FINDING_DEDUP_SECONDS)
+        if (
+          typeof code === 'string' &&
+          now - item.occurredAt <= FINDING_DEDUP_SECONDS
+        )
           seen.add(code)
       }
     }
@@ -419,9 +450,7 @@ export async function reconcileScope(
     const listed = await listExecutions(organizationId, scope.runId)
     if (listed.error !== null) return { data: null, error: listed.error }
     const byRun = listed.data.map((execution) => execution.id)
-    executionIds = [
-      ...new Set([...executionIds, ...byRun]),
-    ]
+    executionIds = [...new Set([...executionIds, ...byRun])]
   }
   const executions: ReconcileExecutionResult[] = []
   for (const executionId of executionIds.slice(0, 50)) {
