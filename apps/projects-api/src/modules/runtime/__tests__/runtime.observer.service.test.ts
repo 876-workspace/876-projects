@@ -42,6 +42,7 @@ function observerRow(overrides = {}) {
     externalSessionId: 'native_1',
     harnessKey: 'claude-code',
     harnessVersion: null,
+    adapterInstanceId: 'adapter_1',
     capabilitiesJson: [{ kind: 'tool.*', expected: true, source: 'otlp' }],
     health: 'starting',
     lastHeartbeatAt: null,
@@ -66,6 +67,21 @@ beforeEach(() => {
 })
 
 describe('registerObserver', () => {
+  it('starts a distinct observer incarnation for a replacement runtime', async () => {
+    mocks.findObserverBySession.mockResolvedValue(observerRow())
+    mocks.createObserver.mockImplementation(async (data) => data)
+    const result = await service.registerObserver('org_1', {
+      projectId: 'prj_1',
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: 'adapter_2',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.createObserver).toHaveBeenCalledWith(
+      expect.objectContaining({ adapterInstanceId: 'adapter_2' })
+    )
+    expect(mocks.updateObserver).not.toHaveBeenCalled()
+  })
   it('creates generation state for a new native session', async () => {
     mocks.findObserverBySession.mockResolvedValue(null)
     mocks.createObserver.mockImplementation(async (data: unknown) => data)
@@ -96,6 +112,7 @@ describe('registerObserver', () => {
       externalSessionId: 'native_1',
       harnessKey: 'claude-code',
       harnessVersion: '2.0',
+      adapterInstanceId: 'adapter_1',
     })
 
     expect(result.error).toBeNull()
@@ -103,7 +120,7 @@ describe('registerObserver', () => {
     expect(mocks.updateObserver).toHaveBeenCalledWith(
       tenantId,
       'rtobs_1',
-      expect.objectContaining({ harnessVersion: '2.0', stoppedAt: null })
+      expect.objectContaining({ harnessVersion: '2.0' })
     )
   })
 
@@ -114,6 +131,7 @@ describe('registerObserver', () => {
       projectId: 'prj_1',
       externalSessionId: 'native_1',
       harnessKey: 'codex-cli',
+      adapterInstanceId: 'adapter_1',
     })
 
     expect(result.data).toBeNull()
@@ -122,7 +140,7 @@ describe('registerObserver', () => {
 })
 
 describe('recordObserverHeartbeat', () => {
-  it('recomputes blind health from stats and corroboration', async () => {
+  it('does not classify blind before a threshold is configured', async () => {
     const existing = observerRow({ startedAt: 1000n })
     mocks.retrieveObserver.mockResolvedValue(existing)
     mocks.updateObserver.mockImplementation(
@@ -140,7 +158,35 @@ describe('recordObserverHeartbeat', () => {
     )
 
     expect(result.error).toBeNull()
-    expect(result.data?.health).toBe('blind')
+    expect(result.data?.health).toBe('healthy')
+  })
+
+  it('cannot overwrite server-ingested recognition evidence from a heartbeat', async () => {
+    const existing = observerRow({
+      recognizedEventCount: 9,
+      lastRecognizedEventAt: 1200n,
+    })
+    mocks.retrieveObserver.mockResolvedValue(existing)
+    mocks.updateObserver.mockImplementation(async (_tenant, _id, data) => ({
+      ...existing,
+      ...data,
+    }))
+    await service.recordObserverHeartbeat(
+      'org_1',
+      'rtobs_1',
+      {
+        recognizedEventsTotal: 0,
+        lastRecognizedEventAt: null,
+        recognizedByClass: {},
+      },
+      { hasMcpActivity: true, hasProcessActivity: false }
+    )
+    expect(mocks.updateObserver.mock.calls[0]?.[2]).not.toHaveProperty(
+      'recognizedEventCount'
+    )
+    expect(mocks.updateObserver.mock.calls[0]?.[2]).not.toHaveProperty(
+      'lastRecognizedEventAt'
+    )
   })
 
   it('returns not-found for an unknown observer', async () => {
@@ -162,7 +208,10 @@ describe('observer credentials', () => {
   it('mints a prefixed token and stores only its hash', async () => {
     mocks.retrieveObserver.mockResolvedValue(observerRow())
     mocks.createObserverCredential.mockImplementation(
-      async (data: Record<string, unknown>) => ({ ...data, scopes: ['runtime:ingest'] })
+      async (data: Record<string, unknown>) => ({
+        ...data,
+        scopes: ['runtime:ingest'],
+      })
     )
 
     const result = await service.mintObserverCredential('org_1', 'rtobs_1', {})

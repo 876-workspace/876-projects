@@ -8,6 +8,7 @@ export const registerObserverBodySchema = z
     externalSessionId: z.string().min(1).max(300),
     harnessKey: z.string().min(1).max(100),
     harnessVersion: z.string().max(100).nullable().optional(),
+    adapterInstanceId: z.string().min(1).max(300).optional(),
     capabilities: observerCapabilitiesSchema.optional(),
   })
   .strict()
@@ -16,9 +17,7 @@ export type RegisterObserverBody = z.infer<typeof registerObserverBodySchema>
 export const observerHeartbeatBodySchema = z
   .object({
     recognizedEventsTotal: z.number().int().min(0).optional(),
-    recognizedByClass: z
-      .record(z.string(), z.number().int().min(0))
-      .optional(),
+    recognizedByClass: z.record(z.string(), z.number().int().min(0)).optional(),
     malformedEventsTotal: z.number().int().min(0).optional(),
     lastRecognizedEventAt: z.number().int().nullable().optional(),
   })
@@ -27,7 +26,12 @@ export type ObserverHeartbeatBody = z.infer<typeof observerHeartbeatBodySchema>
 
 export const mintObserverCredentialBodySchema = z
   .object({
-    ttlSeconds: z.number().int().min(60).max(24 * 3600).optional(),
+    ttlSeconds: z
+      .number()
+      .int()
+      .min(60)
+      .max(24 * 3600)
+      .optional(),
   })
   .strict()
 export type MintObserverCredentialBody = z.infer<

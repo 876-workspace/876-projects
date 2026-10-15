@@ -74,7 +74,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.retrieveExecution.mockResolvedValue({
-    data: { id: 'agex_1', runId: 'imprun_1' },
+    data: { id: 'agex_1', runId: 'imprun_1', harnessKey: 'claude-code' },
     error: null,
   })
   mocks.retrieveRun.mockResolvedValue({
@@ -83,12 +83,25 @@ beforeEach(() => {
   })
   mocks.retrieveObserver.mockResolvedValue({
     id: 'rtobs_1',
+    stoppedAt: null,
     capabilitiesJson: [{ kind: 'tool.*', expected: true }],
     recognizedClassCounts: { 'codex.tool.call': 3 },
   })
 })
 
 describe('claimBindingForExecution', () => {
+  it('persists the canonical Run project for early project-null telemetry', async () => {
+    mocks.findLatestBinding.mockResolvedValue(bindingRow({ projectId: null }))
+    mocks.createBinding.mockImplementation(async (data: unknown) => data)
+    mocks.listUnboundEvents.mockResolvedValue([])
+    const result = await service.claimBindingForExecution('org_1', 'native_1', {
+      executionId: 'agex_1',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.createBinding).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 'prj_1' })
+    )
+  })
   it('mints a new generation and associates eligible unbound events', async () => {
     const now = Math.floor(Date.now() / 1000)
     mocks.findLatestBinding.mockResolvedValue(bindingRow())
@@ -122,11 +135,7 @@ describe('claimBindingForExecution', () => {
     expect(result.data?.binding.bindingGeneration).toBe(1)
     expect(result.data?.binding.executionId).toBe('agex_1')
     expect(result.data?.reused).toBe(false)
-    expect(mocks.endBinding).toHaveBeenCalledWith(
-      tenantId,
-      'rtbind_1',
-      expect.any(BigInt)
-    )
+    expect(mocks.endBinding).not.toHaveBeenCalled()
     expect(mocks.attachEventsToExecution).toHaveBeenCalledWith(
       tenantId,
       'native_1',

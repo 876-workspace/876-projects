@@ -1,21 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto'
 import {
   computeObserverHealth,
-  mergeCapabilities,
   observerCapabilitiesSchema,
   type ObserverCapabilities,
 } from '@876/projects/runtime/capabilities'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { resolveObserverCapabilities } from './runtime.capabilities.js'
+import { nativeHarnessKey } from './runtime.identity.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
-import {
-  resolveEnabledTenant,
-  retrieveExecution,
-} from '../delivery/index.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { resolveEnabledTenant, retrieveExecution } from '../delivery/index.js'
 import * as repository from './runtime.repository.js'
 import {
   serializeObserverStatus,
@@ -67,6 +62,7 @@ export async function registerObserver(
   organizationId: string,
   body: RegisterObserverBody
 ): Promise<ServiceResult<SerializedRuntimeObserver>> {
+  body = { ...body, harnessKey: nativeHarnessKey(body.harnessKey) }
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -74,23 +70,30 @@ export async function registerObserver(
 
   const existing = await repository.findObserverBySession(
     tenantId,
-    body.externalSessionId
+    body.externalSessionId,
+    body.harnessKey,
+    body.adapterInstanceId
   )
-  if (existing) {
+  if (existing && existing.adapterInstanceId === body.adapterInstanceId) {
+    if (existing.stoppedAt !== null)
+      return {
+        data: null,
+        error: getError('projects/runtime-observer-conflict'),
+      }
     if (!sameObserverIntent(existing, body))
       return {
         data: null,
         error: getError('projects/runtime-observer-conflict'),
       }
     const timestamp = now()
-    const merged =
-      body.capabilities !== undefined
-        ? mergeCapabilities(capabilitiesFromRow(existing), body.capabilities)
-        : undefined
+    const merged = resolveObserverCapabilities(
+      body.harnessKey,
+      body.harnessVersion ?? existing.harnessVersion,
+      body.capabilities
+    )
     const resumed = await repository.updateObserver(tenantId, existing.id, {
       harnessVersion: body.harnessVersion ?? existing.harnessVersion,
       capabilitiesJson: merged ?? existing.capabilitiesJson,
-      stoppedAt: null,
       updatedAt: timestamp,
     })
     if (!resumed)
@@ -109,7 +112,13 @@ export async function registerObserver(
     externalSessionId: body.externalSessionId,
     harnessKey: body.harnessKey,
     harnessVersion: body.harnessVersion ?? null,
-    capabilitiesJson: body.capabilities ?? null,
+    adapterInstanceId:
+      body.adapterInstanceId ?? generateId('runtimeObserverInstance'),
+    capabilitiesJson: resolveObserverCapabilities(
+      body.harnessKey,
+      body.harnessVersion ?? null,
+      body.capabilities
+    ),
     health: 'starting',
     lastHeartbeatAt: null,
     lastRecognizedEventAt: null,
@@ -153,17 +162,16 @@ export async function recordObserverHeartbeat(
   const health = computeObserverHealth({
     now: nowSeconds,
     stats: {
-      recognizedEventsTotal:
-        body.recognizedEventsTotal ?? existing.recognizedEventCount,
-      recognizedByClass: body.recognizedByClass ?? {},
+      recognizedEventsTotal: existing.recognizedEventCount,
+      recognizedByClass:
+        (existing.recognizedClassCounts as Record<string, number> | null) ?? {},
       malformedEventsTotal:
         body.malformedEventsTotal ?? existing.malformedEventCount,
       lastHeartbeatAt: nowSeconds,
       lastRecognizedEventAt:
-        body.lastRecognizedEventAt ??
-        (existing.lastRecognizedEventAt === null
+        existing.lastRecognizedEventAt === null
           ? null
-          : Number(existing.lastRecognizedEventAt)),
+          : Number(existing.lastRecognizedEventAt),
     },
     capabilities: capabilitiesFromRow(existing),
     corroboration: { ...corroboration, hasOpenTurn: false },
@@ -172,17 +180,10 @@ export async function recordObserverHeartbeat(
   })
 
   const updated = await repository.updateObserver(tenantId, observerId, {
+    observerReportedStats: body,
     lastHeartbeatAt: timestamp,
-    recognizedEventCount:
-      body.recognizedEventsTotal ?? existing.recognizedEventCount,
     malformedEventCount:
       body.malformedEventsTotal ?? existing.malformedEventCount,
-    lastRecognizedEventAt:
-      body.lastRecognizedEventAt !== undefined
-        ? body.lastRecognizedEventAt === null
-          ? null
-          : toDbUnixSeconds(body.lastRecognizedEventAt)
-        : existing.lastRecognizedEventAt,
     health,
     updatedAt: timestamp,
   })
@@ -223,10 +224,16 @@ export async function mintObserverCredential(
       error: getError('projects/runtime-observer-not-found'),
     }
 
+  if (observer.stoppedAt !== null)
+    return {
+      data: null,
+      error: getError('projects/runtime-credential-invalid'),
+    }
   const rawToken =
     OBSERVER_CREDENTIAL_PREFIX + randomBytes(32).toString('base64url')
   const nowSeconds = nowUnixSeconds()
-  const expiresAt = nowSeconds + (body.ttlSeconds ?? DEFAULT_OBSERVER_CREDENTIAL_TTL_SECONDS)
+  const expiresAt =
+    nowSeconds + (body.ttlSeconds ?? DEFAULT_OBSERVER_CREDENTIAL_TTL_SECONDS)
   const row = await repository.createObserverCredential({
     id: generateId('runtimeObserverCredential'),
     tenantId,
@@ -363,10 +370,7 @@ export async function getExecutionObserverStatus(
   )
   if (executionResolution.error !== null)
     return { data: null, error: executionResolution.error }
-  const binding = await repository.findBindingByExecution(
-    tenantId,
-    executionId
-  )
+  const binding = await repository.findBindingByExecution(tenantId, executionId)
   const projection = await repository.retrieveProjection(tenantId, executionId)
   if (!binding)
     return {

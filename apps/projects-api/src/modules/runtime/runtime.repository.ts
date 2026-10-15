@@ -8,6 +8,7 @@ export type RuntimeObserverRow = {
   externalSessionId: string
   harnessKey: string
   harnessVersion: string | null
+  adapterInstanceId: string
   capabilitiesJson: Prisma.InputJsonValue | null
   health: string
   lastHeartbeatAt: bigint | null
@@ -66,7 +67,7 @@ export type RuntimeEventRow = {
   omittedAttributes: Prisma.InputJsonValue | null
   credentialId: string
   sessionBindingId: string
-  signatureVersion: number
+  transportAuthVersion: number
 }
 
 export type ExecutionTurnRow = {
@@ -154,10 +155,7 @@ function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
 
 function toInputJson(
   value: unknown
-):
-  | Prisma.NullableJsonNullValueInput
-  | Prisma.InputJsonValue
-  | undefined {
+): Prisma.NullableJsonNullValueInput | Prisma.InputJsonValue | undefined {
   if (value === undefined) return undefined
   if (value === null) return Prisma.DbNull
   return toJsonValue(value) ?? Prisma.DbNull
@@ -165,10 +163,20 @@ function toInputJson(
 
 export async function findObserverBySession(
   tenantId: string,
-  externalSessionId: string
+  externalSessionId: string,
+  harnessKey: string,
+  adapterInstanceId?: string
 ): Promise<RuntimeObserverRow | null> {
-  const row = await prisma.runtimeObserverInstance.findUnique({
-    where: { tenantId_externalSessionId: { tenantId, externalSessionId } },
+  const row = await prisma.runtimeObserverInstance.findFirst({
+    where: {
+      tenantId,
+      harnessKey,
+      externalSessionId,
+      ...(adapterInstanceId === undefined
+        ? { stoppedAt: null }
+        : { adapterInstanceId }),
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
   return row as RuntimeObserverRow | null
 }
@@ -193,17 +201,54 @@ export async function createObserver(
     updatedAt: bigint
   }
 ): Promise<RuntimeObserverRow> {
-  const row = await prisma.runtimeObserverInstance.create({
-    data: {
-      ...data,
-      capabilitiesJson: toInputJson(data.capabilitiesJson),
-      recognizedClassCounts: toInputJson(data.recognizedClassCounts),
-    },
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}), hashtext(${data.externalSessionId}))`
+    const existing = await tx.runtimeObserverInstance.findFirst({
+      where: {
+        tenantId: data.tenantId,
+        harnessKey: data.harnessKey,
+        externalSessionId: data.externalSessionId,
+        stoppedAt: null,
+      },
+    })
+    if (existing?.adapterInstanceId === data.adapterInstanceId) return existing
+    await tx.runtimeObserverCredential.updateMany({
+      where: {
+        tenantId: data.tenantId,
+        observer: {
+          harnessKey: data.harnessKey,
+          externalSessionId: data.externalSessionId,
+        },
+        revokedAt: null,
+      },
+      data: { revokedAt: data.createdAt },
+    })
+    await tx.runtimeObserverInstance.updateMany({
+      where: {
+        tenantId: data.tenantId,
+        harnessKey: data.harnessKey,
+        externalSessionId: data.externalSessionId,
+        stoppedAt: null,
+      },
+      data: {
+        stoppedAt: data.createdAt,
+        health: 'stopped',
+        updatedAt: data.createdAt,
+      },
+    })
+    return tx.runtimeObserverInstance.create({
+      data: {
+        ...data,
+        capabilitiesJson: toInputJson(data.capabilitiesJson),
+        recognizedClassCounts: toInputJson(data.recognizedClassCounts),
+      },
+    })
   })
   return row as RuntimeObserverRow
 }
 
 export type RuntimeObserverUpdate = {
+  observerReportedStats?: unknown
   harnessVersion?: string | null
   capabilitiesJson?: unknown
   health?: string
@@ -223,11 +268,19 @@ export async function updateObserver(
 ): Promise<RuntimeObserverRow | null> {
   const existing = await retrieveObserver(tenantId, observerId)
   if (!existing) return null
-  const { capabilitiesJson, recognizedClassCounts, ...rest } = data
+  const {
+    capabilitiesJson,
+    recognizedClassCounts,
+    observerReportedStats,
+    ...rest
+  } = data
   const row = await prisma.runtimeObserverInstance.update({
     where: { id: observerId },
     data: {
       ...rest,
+      ...(observerReportedStats !== undefined
+        ? { observerReportedStats: toInputJson(observerReportedStats) }
+        : {}),
       ...(capabilitiesJson !== undefined
         ? { capabilitiesJson: toInputJson(capabilitiesJson) }
         : {}),
@@ -239,13 +292,43 @@ export async function updateObserver(
   return row as RuntimeObserverRow
 }
 
+export async function recordRecognizedEvent(
+  tenantId: string,
+  observerId: string,
+  kind: string,
+  occurredAt: bigint,
+  receivedAt: bigint
+): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE projects_runtime_observer_instances
+    SET recognized_event_count = recognized_event_count + 1,
+      recognized_class_counts = COALESCE(recognized_class_counts, '{}'::jsonb)
+        || jsonb_build_object(${kind}::text,
+          COALESCE((recognized_class_counts ->> ${kind}::text)::integer, 0) + 1),
+      last_recognized_event_at = GREATEST(last_recognized_event_at, ${occurredAt}::bigint),
+      updated_at = ${receivedAt}::bigint
+    WHERE tenant_id = ${tenantId} AND id = ${observerId}
+  `
+}
+
 export async function createObserverCredential(
   data: Omit<RuntimeObserverCredentialRow, 'scopes'> & {
     scopes?: unknown
   }
 ): Promise<RuntimeObserverCredentialRow> {
-  const row = await prisma.runtimeObserverCredential.create({
-    data: { ...data, scopes: toInputJson(data.scopes) },
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}), hashtext(${data.observerInstanceId}))`
+    await tx.runtimeObserverCredential.updateMany({
+      where: {
+        tenantId: data.tenantId,
+        observerInstanceId: data.observerInstanceId,
+        revokedAt: null,
+      },
+      data: { revokedAt: data.createdAt },
+    })
+    return tx.runtimeObserverCredential.create({
+      data: { ...data, scopes: toInputJson(data.scopes) },
+    })
   })
   return row as RuntimeObserverCredentialRow
 }
@@ -274,10 +357,11 @@ export async function revokeObserverCredential(
 
 export async function findLatestBinding(
   tenantId: string,
-  externalSessionId: string
+  externalSessionId: string,
+  harnessKey: string
 ): Promise<RuntimeSessionBindingRow | null> {
   const row = await prisma.runtimeSessionBinding.findFirst({
-    where: { tenantId, externalSessionId },
+    where: { tenantId, externalSessionId, observer: { harnessKey } },
     orderBy: { bindingGeneration: 'desc' },
   })
   return row as RuntimeSessionBindingRow | null
@@ -298,9 +382,51 @@ export async function createBinding(
   data: Omit<RuntimeSessionBindingRow, 'endedAt'> & {
     endedAt?: bigint | null
   }
-): Promise<RuntimeSessionBindingRow> {
-  const row = await prisma.runtimeSessionBinding.create({ data })
-  return row as RuntimeSessionBindingRow
+): Promise<RuntimeSessionBindingRow | null> {
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}), hashtext(${data.externalSessionId}))`
+    const observer = await tx.runtimeObserverInstance.findFirst({
+      where: {
+        id: data.observerInstanceId,
+        tenantId: data.tenantId,
+        stoppedAt: null,
+      },
+    })
+    if (!observer) return null
+    const active = await tx.runtimeSessionBinding.findFirst({
+      where: {
+        tenantId: data.tenantId,
+        externalSessionId: data.externalSessionId,
+        observer: { harnessKey: observer.harnessKey },
+        endedAt: null,
+      },
+      orderBy: { bindingGeneration: 'desc' },
+    })
+    if (active?.observerInstanceId === data.observerInstanceId) {
+      if (data.executionId === null || active.executionId === data.executionId)
+        return active
+      if (active.executionId !== null) return null
+    }
+    const latest = await tx.runtimeSessionBinding.findFirst({
+      where: {
+        tenantId: data.tenantId,
+        externalSessionId: data.externalSessionId,
+      },
+      orderBy: { bindingGeneration: 'desc' },
+    })
+    if (active)
+      await tx.runtimeSessionBinding.update({
+        where: { id: active.id },
+        data: { endedAt: data.boundAt },
+      })
+    return tx.runtimeSessionBinding.create({
+      data: {
+        ...data,
+        bindingGeneration: latest ? latest.bindingGeneration + 1 : 0,
+      },
+    })
+  })
+  return row as RuntimeSessionBindingRow | null
 }
 
 export async function endBinding(
@@ -448,13 +574,15 @@ export async function attachTurnsToExecution(
 export async function findOpenItem(
   tenantId: string,
   externalSessionId: string,
-  nativeItemId: string
+  nativeItemId: string,
+  bindingGeneration: number
 ): Promise<ExecutionItemRow | null> {
   const row = await prisma.executionItem.findFirst({
     where: {
       tenantId,
       externalSessionId,
       nativeItemId,
+      bindingGeneration,
       endedAt: null,
     },
     orderBy: { startedAt: 'desc' },
@@ -534,7 +662,10 @@ export async function listProjectionsByExecutionIds(
 }
 
 export async function upsertProjection(
-  data: Omit<ExecutionRuntimeProjectionRow, 'coverageJson' | 'quotaStateJson'> & {
+  data: Omit<
+    ExecutionRuntimeProjectionRow,
+    'coverageJson' | 'quotaStateJson'
+  > & {
     coverageJson?: unknown
     quotaStateJson?: unknown
   }
@@ -697,4 +828,3 @@ export async function listTaskRollupsByRun(
   })
   return rows as TaskRuntimeRollupRow[]
 }
-

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   closeItem: vi.fn(),
   createModelCall: vi.fn(),
   updateObserver: vi.fn(),
+  recordRecognizedEvent: vi.fn(),
 }))
 
 vi.mock('../../delivery/index.js', () => ({
@@ -44,6 +45,7 @@ vi.mock('../runtime.repository.js', () => ({
   closeItem: mocks.closeItem,
   createModelCall: mocks.createModelCall,
   updateObserver: mocks.updateObserver,
+  recordRecognizedEvent: mocks.recordRecognizedEvent,
 }))
 
 const service = await import('../runtime.ingest.service.js')
@@ -105,7 +107,7 @@ function storedEventRow(overrides = {}) {
     omittedAttributes: [],
     credentialId: 'rtcred_1',
     sessionBindingId: 'rtbind_2',
-    signatureVersion: 1,
+    transportAuthVersion: 1,
     ...overrides,
   }
 }
@@ -145,6 +147,19 @@ beforeEach(() => {
 })
 
 describe('ingestRuntimeEvents', () => {
+  it.each([
+    { externalSessionId: 'native_other' },
+    { harnessKey: 'codex' },
+    { organizationId: 'org_other' },
+    { projectId: 'prj_other' },
+  ])('rejects events outside the credential session: %j', async (overrides) => {
+    const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [event(overrides)],
+    })
+    expect(result.error?.code).toBe('projects/runtime-cross-session-denied')
+    expect(mocks.resolveIngestBinding).not.toHaveBeenCalled()
+    expect(mocks.createEvent).not.toHaveBeenCalled()
+  })
   it('ingests a tool start with item maintenance and projection fold', async () => {
     const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [event({ nativeItemId: 'tool_1' })],
@@ -161,10 +176,12 @@ describe('ingestRuntimeEvents', () => {
       'agex_1',
       expect.objectContaining({ kind: 'tool.started' })
     )
-    expect(mocks.updateObserver).toHaveBeenCalledWith(
+    expect(mocks.recordRecognizedEvent).toHaveBeenCalledWith(
       tenantId,
       'rtobs_1',
-      expect.objectContaining({ recognizedEventCount: 1 })
+      'tool.started',
+      1000n,
+      expect.any(BigInt)
     )
     expect(mocks.recordObserverHeartbeat).toHaveBeenCalledWith(
       'org_1',
@@ -269,8 +286,7 @@ describe('ingestRuntimeEvents', () => {
       'completed'
     )
     const lastFold = mocks.foldEventIntoProjection.mock.calls.at(-1)?.[2] as
-      | Record<string, unknown>
-      | undefined
+      Record<string, unknown> | undefined
     expect(lastFold?.openTurnId).toBeNull()
   })
 

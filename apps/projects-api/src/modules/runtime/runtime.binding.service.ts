@@ -6,10 +6,7 @@ import {
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   resolveEnabledTenant,
   retrieveExecution,
@@ -25,6 +22,7 @@ import {
   type SerializedRuntimeBinding,
 } from './runtime.serializers.js'
 import type { ClaimBindingBody } from './runtime.schemas.js'
+import { nativeHarnessKey } from './runtime.identity.js'
 
 function toBindingContract(
   organizationId: string,
@@ -54,11 +52,17 @@ export async function resolveIngestBinding(
   observerInstanceId: string,
   projectId: string | null,
   externalSessionId: string
-): Promise<repository.RuntimeSessionBindingRow> {
+): Promise<repository.RuntimeSessionBindingRow | null> {
   const nowSeconds = nowUnixSeconds()
+  const observer = await repository.retrieveObserver(
+    tenantId,
+    observerInstanceId
+  )
+  if (!observer || observer.stoppedAt !== null) return null
   const current = await repository.findLatestBinding(
     tenantId,
-    externalSessionId
+    externalSessionId,
+    observer.harnessKey
   )
   if (
     current &&
@@ -66,9 +70,6 @@ export async function resolveIngestBinding(
     current.observerInstanceId === observerInstanceId
   )
     return current
-
-  if (current && current.endedAt === null)
-    await repository.endBinding(tenantId, current.id, toDbUnixSeconds(nowSeconds))
 
   return repository.createBinding({
     id: generateId('runtimeSessionBinding'),
@@ -112,11 +113,19 @@ export async function claimBindingForExecution(
   if (execution.error !== null) return { data: null, error: execution.error }
   const run = await retrieveRun(organizationId, execution.data.runId)
   if (run.error !== null) return { data: null, error: run.error }
+  if (execution.data.harnessKey == null)
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
 
   const current = await repository.findLatestBinding(
     tenantId,
-    externalSessionId
+    externalSessionId,
+    nativeHarnessKey(execution.data.harnessKey)
   )
+  if (current?.projectId != null && current.projectId !== run.data.projectId)
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
   const nowSeconds = nowUnixSeconds()
   const decision = decideBindingClaim({
     now: nowSeconds,
@@ -148,29 +157,22 @@ export async function claimBindingForExecution(
       data: null,
       error: getError('projects/runtime-observer-not-found'),
     }
-  if (
-    current?.projectId != null &&
-    current.projectId !== run.data.projectId
-  )
-    return {
-      data: null,
-      error: getError('projects/runtime-cross-session-denied'),
-    }
-
   const timestamp = toDbUnixSeconds(nowSeconds)
-  if (current) await repository.endBinding(tenantId, current.id, timestamp)
   const created = await repository.createBinding({
     id: generateId('runtimeSessionBinding'),
     tenantId,
-    projectId: current?.projectId ?? null,
+    projectId: run.data.projectId,
     externalSessionId,
-    harnessSessionId: body.harnessSessionId ?? current?.harnessSessionId ?? null,
+    harnessSessionId:
+      body.harnessSessionId ?? current?.harnessSessionId ?? null,
     executionId: body.executionId,
     bindingGeneration: decision.bindingGeneration,
     observerInstanceId,
     boundAt: timestamp,
     endedAt: null,
   })
+  if (!created)
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
 
   const createdContract = toBindingContract(organizationId, created)
   const unbound = current

@@ -8,10 +8,7 @@ import { scrubToTier0 } from '@876/projects/runtime/content-policy'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { resolveIngestBinding } from './runtime.binding.service.js'
 import {
@@ -26,7 +23,7 @@ import {
 } from './runtime.serializers.js'
 import type { IngestEventsBody } from './runtime.schemas.js'
 
-const INGEST_SIGNATURE_VERSION = 1
+const TRANSPORT_AUTH_VERSION = 1
 
 export type IngestedEventResult = {
   event: SerializedRuntimeEvent
@@ -173,7 +170,8 @@ async function closeOrInstantItem(
     const open = await repository.findOpenItem(
       tenantId,
       binding.externalSessionId,
-      event.nativeItemId
+      event.nativeItemId,
+      binding.bindingGeneration
     )
     if (open) {
       await repository.closeItem(tenantId, open.id, occurredAt, item.status)
@@ -350,7 +348,10 @@ async function ingestOne(
       data: null,
       error: getError('projects/runtime-observer-not-found'),
     }
-  if (observer.harnessKey !== event.harnessKey)
+  if (
+    observer.harnessKey !== event.harnessKey ||
+    observer.externalSessionId !== event.externalSessionId
+  )
     return {
       data: null,
       error: getError('projects/runtime-cross-session-denied'),
@@ -371,6 +372,8 @@ async function ingestOne(
     observer.projectId,
     event.externalSessionId
   )
+  if (!binding)
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
 
   const duplicate = await repository.findEventBySourceId(
     tenantId,
@@ -412,7 +415,7 @@ async function ingestOne(
     omittedAttributes: scrubbed.omitted,
     credentialId,
     sessionBindingId: binding.id,
-    signatureVersion: INGEST_SIGNATURE_VERSION,
+    transportAuthVersion: TRANSPORT_AUTH_VERSION,
   })
 
   const turnRow = await maintainTurn(tenantId, binding, event, event.kind)
@@ -426,17 +429,13 @@ async function ingestOne(
     scrubbed.attributes
   )
 
-  const recognizedClasses =
-    (observer.recognizedClassCounts as Record<string, number> | null) ?? {}
-  await repository.updateObserver(tenantId, observerInstanceId, {
-    recognizedEventCount: observer.recognizedEventCount + 1,
-    lastRecognizedEventAt: toDbUnixSeconds(event.occurredAt),
-    recognizedClassCounts: {
-      ...recognizedClasses,
-      [event.kind]: (recognizedClasses[event.kind] ?? 0) + 1,
-    },
-    updatedAt: toDbUnixSeconds(receivedAt),
-  })
+  await repository.recordRecognizedEvent(
+    tenantId,
+    observerInstanceId,
+    event.kind,
+    toDbUnixSeconds(event.occurredAt),
+    toDbUnixSeconds(receivedAt)
+  )
 
   // A turn boundary that closes the turn leaves no open turn behind.
   const turnClosed = turnStopReason(event.kind) !== null
@@ -479,12 +478,8 @@ export async function ingestRuntimeEvents(
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
 
-  const credential = await validateObserverCredential(
-    organizationId,
-    rawToken
-  )
-  if (credential.error !== null)
-    return { data: null, error: credential.error }
+  const credential = await validateObserverCredential(organizationId, rawToken)
+  if (credential.error !== null) return { data: null, error: credential.error }
 
   const results: IngestedEventResult[] = []
   for (const event of body.events) {
@@ -495,8 +490,7 @@ export async function ingestRuntimeEvents(
       credential.data.credentialId,
       event
     )
-    if (ingested.error !== null)
-      return { data: null, error: ingested.error }
+    if (ingested.error !== null) return { data: null, error: ingested.error }
     results.push(ingested.data)
   }
   // Proof of life: an observer delivering accepted events is observably
