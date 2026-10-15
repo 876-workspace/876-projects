@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   createModelCall: vi.fn(),
   updateObserver: vi.fn(),
   recordRecognizedEvent: vi.fn(),
+  lockIngestAuthority: vi.fn(),
 }))
 
 vi.mock('../../delivery/index.js', () => ({
@@ -35,6 +36,7 @@ vi.mock('../runtime.projection.service.js', () => ({
 }))
 vi.mock('../runtime.repository.js', () => ({
   withRuntimeTransaction: async (work: () => Promise<unknown>) => work(),
+  lockIngestAuthority: mocks.lockIngestAuthority,
   retrieveObserver: mocks.retrieveObserver,
   findEventBySourceId: mocks.findEventBySourceId,
   createEvent: mocks.createEvent,
@@ -116,6 +118,7 @@ function storedEventRow(overrides = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mocks.lockIngestAuthority.mockResolvedValue(true)
   mocks.resolveEnabledTenant.mockResolvedValue({
     data: { id: tenantId },
     error: null,
@@ -162,6 +165,16 @@ describe('ingestRuntimeEvents', () => {
     expect(mocks.resolveIngestBinding).not.toHaveBeenCalled()
     expect(mocks.createEvent).not.toHaveBeenCalled()
   })
+  it('rejects authority retired between authentication and transaction entry', async () => {
+    mocks.lockIngestAuthority.mockResolvedValue(false)
+    const result = await service.ingestRuntimeEvents('org_1', 'token', {
+      events: [event()],
+    })
+    expect(result.error?.code).toBe('projects/runtime-binding-invalid')
+    expect(mocks.createEvent).not.toHaveBeenCalled()
+    expect(mocks.recordRecognizedEvent).not.toHaveBeenCalled()
+  })
+
   it('ingests a tool start with item maintenance and projection fold', async () => {
     const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [event({ nativeItemId: 'tool_1' })],
@@ -339,6 +352,7 @@ describe('ingestRuntimeEvents', () => {
     )
 
     vi.resetAllMocks()
+    mocks.lockIngestAuthority.mockResolvedValue(true)
     mocks.resolveEnabledTenant.mockResolvedValue({
       data: { id: tenantId },
       error: null,
