@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  compactRunContextSchema,
+  executionSchema,
+  harnessSessionSchema,
+} from '../contracts'
+import { projectRuntimeGuidance } from './runtime'
+
+const now = 2_000_000_000
+
+const execution = executionSchema.parse({
+  object: 'projects.execution',
+  id: 'exec_own',
+  tenantId: 'tnt',
+  runId: 'run',
+  stepId: null,
+  briefId: null,
+  parentExecutionId: null,
+  role: 'implementer',
+  harnessKey: 'codex',
+  harnessVersion: null,
+  routeKey: null,
+  rawProfile: null,
+  modelKey: null,
+  rawModelIdentifier: 'reported-model',
+  reasoningEffort: null,
+  rawReasoningEffort: 'low',
+  harnessSessionId: 'hses',
+  status: 'running',
+  startedAt: now - 20,
+  finishedAt: null,
+  exitCode: null,
+  terminationReason: null,
+  reportMarkdown: null,
+  reportSummary: null,
+  reportResult: null,
+  accepted: false,
+  createdAt: now - 20,
+  updatedAt: now - 20,
+})
+
+// Active session with no lease: legacy guidance must demand one.
+const session = harnessSessionSchema.parse({
+  object: 'projects.harness-session',
+  id: 'hses',
+  tenantId: 'tnt',
+  projectId: 'prj',
+  repositoryId: null,
+  userId: null,
+  harnessKey: 'codex',
+  harnessVersion: null,
+  clientName: null,
+  clientVersion: null,
+  externalSessionId: 'native',
+  sourceRef: null,
+  parentSessionId: null,
+  status: 'active',
+  startedAt: now - 20,
+  endedAt: null,
+  lastSeenAt: now,
+  metadata: {},
+  createdAt: now - 20,
+  updatedAt: now,
+})
+
+const context = compactRunContextSchema.parse({
+  object: 'projects.compact-run-context',
+  issue: {
+    id: 'iss',
+    identifier: 'PROJ-680',
+    title: 'Runtime',
+    status: 'in-progress',
+    assigneeUserId: null,
+  },
+  run: {
+    id: 'run',
+    number: 1,
+    title: 'Runtime',
+    status: 'implementing',
+    strategy: 'direct',
+    harnessSessionId: 'hses',
+    executionPattern: 'direct',
+    baseRevision: null,
+    workingBranch: null,
+    planPageId: null,
+    planRevisionId: null,
+  },
+  plan: null,
+  steps: [],
+  taskCounts: {
+    total: 2,
+    pending: 0,
+    inProgress: 1,
+    blocked: 0,
+    completed: 1,
+    canceled: 0,
+    skipped: 0,
+  },
+  executions: [],
+  developmentLinks: [],
+  verification: {},
+  lifecycle: { canTerminate: false, hardBlockers: [] },
+  trackingHealth: {
+    status: 'complete',
+    requirements: [],
+    summary: {
+      satisfied: 0,
+      notRequired: 0,
+      pending: 0,
+      missing: 0,
+      failed: 0,
+      unavailable: 0,
+    },
+  },
+})
+
+function codes(
+  snapshot: ReturnType<typeof projectRuntimeGuidance>
+): string[] {
+  return snapshot.obligations.map((item) => item.code)
+}
+
+describe('projectRuntimeGuidance presence obligations', () => {
+  it('demands a lease without runtime input', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      context,
+      session,
+      'startup',
+      now
+    )
+    expect(codes(snapshot)).toContain('PRESENCE_MISSING')
+    expect(codes(snapshot)).toContain('PRESENCE_VERIFY_DUE')
+  })
+
+  it('stays silent for a healthy observer-owned execution', () => {
+    for (const boundary of [
+      'tool',
+      'startup',
+      'resume',
+      'compact',
+      'handoff',
+      'stop',
+    ] as const) {
+      const snapshot = projectRuntimeGuidance(
+        execution,
+        context,
+        session,
+        boundary,
+        now,
+        { observerOwned: true, observerHealth: 'healthy' }
+      )
+      expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
+      expect(codes(snapshot)).not.toContain('PRESENCE_VERIFY_DUE')
+      expect(codes(snapshot)).not.toContain('TELEMETRY_DEGRADED')
+    }
+  })
+
+  it('advises once about degraded telemetry at disclosure boundaries', () => {
+    for (const boundary of [
+      'startup',
+      'resume',
+      'compact',
+      'handoff',
+      'stop',
+    ] as const) {
+      const snapshot = projectRuntimeGuidance(
+        execution,
+        context,
+        session,
+        boundary,
+        now,
+        { observerOwned: true, observerHealth: 'blind' }
+      )
+      const degraded = snapshot.obligations.filter(
+        (item) => item.code === 'TELEMETRY_DEGRADED'
+      )
+      expect(degraded).toHaveLength(1)
+      expect(degraded[0]?.severity).toBe('important')
+      expect(degraded[0]?.message).toContain('Continue authorized work')
+      expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
+    }
+  })
+
+  it('does not nag about degraded telemetry on the tool boundary', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      context,
+      session,
+      'tool',
+      now,
+      { observerOwned: true, observerHealth: 'lost' }
+    )
+    expect(codes(snapshot)).not.toContain('TELEMETRY_DEGRADED')
+    expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
+  })
+
+  it('keeps semantic obligations for observer-owned executions', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      { ...context, taskCounts: { ...context.taskCounts, total: 0 } },
+      session,
+      'tool',
+      now,
+      { observerOwned: true, observerHealth: 'healthy' }
+    )
+    expect(codes(snapshot)).toContain('TASKS_MISSING')
+  })
+})
