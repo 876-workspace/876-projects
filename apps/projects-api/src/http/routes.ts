@@ -57,6 +57,7 @@ import {
 } from '../modules/software/index.js'
 import { createPlansRouter } from '../modules/wiki/wiki.plans.routes.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
+import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'
 import {
   createAttachmentLinksRouter,
   createClientGrantsRouter,
@@ -153,6 +154,10 @@ export function buildRoutes() {
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/attachment-links',
     createAttachmentLinksRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/record-attachments',
+    createRecordAttachmentsRouter()
   )
   router.use(
     '/portal/organizations/:organizationId/projects/:projectId',

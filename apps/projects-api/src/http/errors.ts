@@ -967,6 +967,18 @@ export const PROJECTS_ERRORS = {
     message: 'The attachment link could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/record-attachment-not-found': {
+    message: 'The record attachment could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/record-attachment-too-large': {
+    message: 'The attachment exceeds the retrievable size limit.',
+    httpStatus: 413 as HttpStatusCode,
+  },
+  'projects/record-attachment-unavailable': {
+    message: 'The attachment bytes are temporarily unavailable.',
+    httpStatus: 502 as HttpStatusCode,
+  },
   'projects/client-grant-not-found': {
     message: 'This project is not shared with that user.',
     httpStatus: 404 as HttpStatusCode,
