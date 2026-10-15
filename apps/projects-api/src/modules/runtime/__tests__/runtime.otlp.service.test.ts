@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   ingestRuntimeEvents: vi.fn(),
   retrieveObserver: vi.fn(),
   refreshProjectionCoverage: vi.fn(),
+  recordMalformedEvent: vi.fn(),
+  recordObserverHeartbeat: vi.fn(),
 }))
 
 vi.mock('../../delivery/index.js', () => ({
@@ -14,17 +16,19 @@ vi.mock('../../delivery/index.js', () => ({
 }))
 vi.mock('../runtime.observer.service.js', () => ({
   validateObserverCredential: mocks.validateObserverCredential,
+  recordObserverHeartbeat: mocks.recordObserverHeartbeat,
 }))
 vi.mock('../runtime.ingest.service.js', () => ({
   ingestRuntimeEvents: mocks.ingestRuntimeEvents,
 }))
 vi.mock('../runtime.repository.js', () => ({
   retrieveObserver: mocks.retrieveObserver,
+  recordMalformedEvent: mocks.recordMalformedEvent,
 }))
 vi.mock('../runtime.projection.service.js', () => ({
   refreshProjectionCoverage: mocks.refreshProjectionCoverage,
   observerCoverageInputs: () => ({
-    expectedClasses: ['codex.tool.call'],
+    expectedClasses: ['tool.started', 'tool.completed'],
     observedClasses: [],
   }),
 }))
@@ -129,8 +133,8 @@ describe('receiveOtlp', () => {
     expect(mocks.refreshProjectionCoverage).toHaveBeenCalledWith(
       tenantId,
       'agex_1',
-      ['codex.tool.call'],
-      expect.arrayContaining(['codex.tool.call'])
+      ['tool.started', 'tool.completed'],
+      ['tool.started', 'tool.completed']
     )
   })
 

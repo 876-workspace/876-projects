@@ -24,8 +24,14 @@ import {
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
-import { ingestRuntimeEvents } from './runtime.ingest.service.js'
-import { validateObserverCredential } from './runtime.observer.service.js'
+import {
+  ingestRuntimeEvents,
+  type IngestedEventResult,
+} from './runtime.ingest.service.js'
+import {
+  validateObserverCredential,
+  recordObserverHeartbeat,
+} from './runtime.observer.service.js'
 import {
   decodeOtlpLogs,
   decodeOtlpTraces,
@@ -156,13 +162,27 @@ export async function receiveOtlp(
       }
     }
   } catch (error) {
-    if (error instanceof OtlpDecodeError)
+    if (error instanceof OtlpDecodeError) {
+      await repository.recordMalformedEvent(
+        tenantId,
+        credential.data.observerInstanceId
+      )
+      await recordObserverHeartbeat(
+        organizationId,
+        credential.data.observerInstanceId,
+        {},
+        {
+          hasMcpActivity: false,
+          hasProcessActivity: false,
+        }
+      )
       return {
         data: null,
         error: error.message.includes('exceeds')
           ? getError('projects/runtime-payload-too-large')
           : getError('projects/runtime-otlp-empty'),
       }
+    }
     throw error
   }
 
@@ -248,13 +268,16 @@ export async function receiveOtlp(
     )
   )
 
-  const ingested = await ingestRuntimeEvents(organizationId, rawToken, {
-    events: mapped.events,
-  })
-  if (ingested.error !== null) return { data: null, error: ingested.error }
-
-  const accepted = ingested.data.filter((result) => !result.duplicate).length
-  const duplicates = ingested.data.length - accepted
+  const ingested: IngestedEventResult[] = []
+  for (let offset = 0; offset < mapped.events.length; offset += 200) {
+    const batch = await ingestRuntimeEvents(organizationId, rawToken, {
+      events: mapped.events.slice(offset, offset + 200),
+    })
+    if (batch.error !== null) return { data: null, error: batch.error }
+    ingested.push(...batch.data)
+  }
+  const accepted = ingested.filter((result) => !result.duplicate).length
+  const duplicates = ingested.length - accepted
 
   // Coverage telemetry: observed classes refresh every bound
   // execution touched by this batch.
@@ -262,13 +285,12 @@ export async function receiveOtlp(
   const observedClasses = [
     ...new Set([
       ...coverage.observedClasses,
-      ...mapped.recognizedClasses,
-      ...mapped.unrecognizedClasses,
+      ...ingested.map((result) => result.event.kind),
     ]),
   ]
   const boundExecutions = [
     ...new Set(
-      ingested.data
+      ingested
         .map((result) => result.event.executionId)
         .filter((id): id is string => id !== null)
     ),
