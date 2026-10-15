@@ -48,7 +48,8 @@ describe('tracking response recovery', () => {
       expect(result.structuredContent).toEqual(body)
       expect(result.content[0]).toEqual({ type: 'text', text: 'Issue found' })
       expect(JSON.stringify(result)).toContain('GUIDANCE_NOT_RESOLVED')
-      expect(JSON.stringify(result)).toContain('native presence adapter')
+      expect(JSON.stringify(result)).toContain('adapter observation')
+      expect(JSON.stringify(result)).toContain('observed out-of-band')
     }
     expect(resolve).toHaveBeenCalledTimes(2)
   })

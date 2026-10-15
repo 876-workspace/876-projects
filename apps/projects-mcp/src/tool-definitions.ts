@@ -4,6 +4,8 @@ import { registerPlanningTools } from './planning-tools'
 import { registerMilestoneWriteTools } from './milestone-tools'
 import { registerDevelopmentWorkTools } from './development-work-tools'
 import { registerLiveDeliveryTools } from './live-delivery-tools'
+import { registerRuntimeStateTools } from './runtime-state-tools'
+import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
 import { registerSoftwareTools } from './software-tools'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
@@ -353,6 +355,8 @@ export function registerProjectTools(
   registerDevelopmentWorkTools(server, client, config)
   registerGuidanceTools(server, client, config)
   registerLiveDeliveryTools(server, client, config)
+  registerRuntimeStateTools(server, client, config)
+  registerRuntimeTimelineTools(server, client, config)
   registerSoftwareTools(server, client, config)
 
   // 1. workspace_get

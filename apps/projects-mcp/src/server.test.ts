@@ -19,7 +19,7 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
-  it('builds server with instructions and registers all 146 tools', async () => {
+  it('builds server with instructions and registers all 152 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -31,7 +31,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(146)
+    expect(toolsRes.tools.length).toBe(152)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'acceptance_criteria_create',
@@ -42,6 +42,11 @@ describe('server', () => {
         'activity_list',
         'execution_context',
         'execution_runtime_guidance',
+        'execution_runtime_state_get',
+        'execution_items_list',
+        'execution_rollup_get',
+        'execution_timeline_get',
+        'execution_turns_list',
         'execution_create',
         'execution_delegate',
         'delegation_token_create',
@@ -130,10 +135,11 @@ describe('server', () => {
         'issues_list',
         'label_create',
         'labels_list',
-        'milestones_list',
-        'milestone_get',
         'milestone_create',
+        'milestone_get',
         'milestone_update',
+        'milestones_list',
+        'observer_status_get',
         'plan_artifact_create',
         'plan_artifact_get',
         'plan_artifact_publish',
@@ -198,9 +204,10 @@ describe('server', () => {
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
     const names = (await client.listTools()).tools.map((tool) => tool.name)
-    expect(names.length).toBeLessThanOrEqual(38)
+    expect(names.length).toBeLessThanOrEqual(44)
     expect(names).toContain('brief_context')
     expect(names).toContain('development_reconcile')
+    expect(names).toContain('execution_runtime_state_get')
     expect(names).not.toContain('issue_update')
     expect(names).not.toContain('project_create')
     await client.close()
@@ -387,8 +394,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(146)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(146)
+    expect(toolsRes.tools.length).toBe(152)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(152)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -457,13 +464,11 @@ describe('server', () => {
     expect(workPrepare?.description).toContain('never creates a Run')
 
     expect(buildServerInstructions()).toContain(
-      'MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED'
+      'Mandatory 876 Projects tracking and runtime observation'
     )
+    expect(buildServerInstructions()).toContain('Reuse assignments')
     expect(buildServerInstructions()).toContain(
-      'Reuse records; create missing ones automatically within scope'
-    )
-    expect(buildServerInstructions()).toContain(
-      'Never fabricate leases or bypass authorization'
+      'Never fabricate presence or borrow an unrelated process or execution'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')

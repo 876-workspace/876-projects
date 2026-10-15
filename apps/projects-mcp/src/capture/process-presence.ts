@@ -9,6 +9,10 @@ import type {
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { presenceFailureCodeSchema } from '@876/projects/contracts'
 import type { Config } from '../config'
+import {
+  appendPresenceBaseline,
+  type PresenceBaselineEvent,
+} from './presence-baseline'
 import { recordSessionPresenceFailure } from './session-presence'
 import {
   registerProcessExecution,
@@ -243,11 +247,38 @@ export function startProcessPresence(
       return
     }
 
+    const executionId = readId(env, 'PROJECTS_EXECUTION_ID')!
+    const harnessKey = session.harnessKey ?? null
+    const baseline = (
+      event: PresenceBaselineEvent,
+      durationMs: number,
+      success: boolean,
+      detail?: string
+    ) =>
+      appendPresenceBaseline(env, {
+        version: 1,
+        at: Math.floor(Date.now() / 1000),
+        harnessSessionId: session.id,
+        executionId,
+        harnessKey,
+        event,
+        durationMs,
+        success,
+        ...(detail ? { detail } : {}),
+      })
+
+    const claimStarted = Date.now()
     const lease = await client.delivery.sessions.beginPresence(
       config.organizationId,
       session.id,
-      readId(env, 'PROJECTS_EXECUTION_ID')!,
+      executionId,
       { signal: requestSignal(lifetime) }
+    )
+    void baseline(
+      'presence.claim',
+      Date.now() - claimStarted,
+      lease.error === null,
+      lease.error?.code
     )
     if (lease.error) {
       warnRefreshOnce()
@@ -259,6 +290,7 @@ export function startProcessPresence(
       if (stopped || lifetime.aborted || refreshing || !isActive()) return
       refreshing = true
       let delay = PRESENCE_INTERVAL_MS
+      const renewStarted = Date.now()
       try {
         const result = await client.delivery.sessions.renewPresence(
           config.organizationId,
@@ -279,6 +311,12 @@ export function startProcessPresence(
             : result.error.code === 'network/offline'
               ? 'network-offline'
               : 'service-unavailable'
+          void baseline(
+            'presence.renew',
+            Date.now() - renewStarted,
+            false,
+            reason
+          )
           warnRefreshOnce(reason)
           if (rejected) {
             stop()
@@ -288,9 +326,17 @@ export function startProcessPresence(
             // would be refused until this still-owned lease expires.
             delay = PRESENCE_RETRY_MS
           }
+        } else {
+          void baseline('presence.renew', Date.now() - renewStarted, true)
         }
       } catch {
         if (!lifetime.aborted) warnRefreshOnce()
+        void baseline(
+          'presence.renew',
+          Date.now() - renewStarted,
+          false,
+          'transport'
+        )
         delay = PRESENCE_RETRY_MS
       } finally {
         refreshing = false
@@ -368,10 +414,13 @@ export async function runChildCommand(
   const warn =
     dependencies.warn ?? ((message) => process.stderr.write(`${message}\n`))
   const spawnChild = dependencies.spawnChild ?? spawn
-  // A wrapper may finish only the execution it registered and owns. When the
-  // host supplies pre-existing lineage IDs (for example an interactive root's
-  // session and execution), the wrapper must never terminate that execution
-  // merely because the wrapped child exited.
+  // Execution-finalization ownership and observation authority are separate
+  // concepts. A wrapper may finish only the execution it registered and owns.
+  // When the host supplies pre-existing lineage IDs (for example an
+  // interactive root's session and execution), the wrapper must never
+  // terminate that execution merely because the wrapped child exited — but it
+  // may still observe the supplied lineage. Lineage validity is enforced
+  // inside startProcessPresence; invalid lineage is refused there.
   const claimsProcessOwnership =
     !env.PROJECTS_EXECUTION_ID && !env.PROJECTS_HARNESS_SESSION_ID
   if (
@@ -391,8 +440,11 @@ export async function runChildCommand(
       safeWarning(warn, 'identity')
     }
   }
-  const ownsProcessExecution =
+  const ownsExecutionLifecycle =
     claimsProcessOwnership &&
+    Boolean(env.PROJECTS_EXECUTION_ID) &&
+    Boolean(env.PROJECTS_HARNESS_SESSION_ID)
+  const mayObserveExecution =
     Boolean(env.PROJECTS_EXECUTION_ID) &&
     Boolean(env.PROJECTS_HARNESS_SESSION_ID)
   let child: ChildLike
@@ -404,7 +456,7 @@ export async function runChildCommand(
     })
   } catch {
     safeWarning(warn, 'command')
-    if (dependencies.client && dependencies.config && ownsProcessExecution) {
+    if (dependencies.client && dependencies.config && ownsExecutionLifecycle) {
       try {
         await finishProcessExecution(
           dependencies.client,
@@ -421,7 +473,7 @@ export async function runChildCommand(
 
   const lifetime = new AbortController()
   let stopPresence: () => void = () => {}
-  if (dependencies.client && dependencies.config && ownsProcessExecution) {
+  if (dependencies.client && dependencies.config && mayObserveExecution) {
     const starter = dependencies.presenceStarter ?? startProcessPresence
     stopPresence = starter(
       dependencies.client,
@@ -471,7 +523,7 @@ export async function runChildCommand(
   for (const [signal, forward] of forwarders) signalSource.off(signal, forward)
   lifetime.abort()
   stopPresence()
-  if (dependencies.client && dependencies.config && ownsProcessExecution) {
+  if (dependencies.client && dependencies.config && ownsExecutionLifecycle) {
     try {
       await finishProcessExecution(
         dependencies.client,

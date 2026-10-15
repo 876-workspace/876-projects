@@ -56,7 +56,7 @@ async function main() {
             runtimeHookOutput(
               harness,
               event,
-              '876 Projects: restore the existing assignment and bind this native session/Execution; reconcile Tasks and verify a new native lease plus renewal before substantive work.',
+              '876 Projects: restore the existing assignment, bind this native session/Execution and maintain semantic Tasks. Runtime presence is observed out of band; do not create heartbeat or lease traffic.',
               false
             )
           )
