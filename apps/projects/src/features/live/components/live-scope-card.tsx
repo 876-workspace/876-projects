@@ -57,22 +57,29 @@ export function LiveScopeCard({
     work?.run?.status === 'failed' ||
     state === 'completed-recently' ||
     state === 'failed-recently'
-  const status = terminal
-    ? work?.run?.status === 'completed' || state === 'completed-recently'
-      ? 'Completed'
-      : 'Failed'
-    : live.length
-      ? 'Live'
-      : freshness !== 'fresh'
-        ? 'Reconnecting…'
-        : state === 'paused'
-          ? 'Paused'
-          : state === 'blocked'
-            ? 'Blocked'
-            : 'Idle'
-  const phase = runPhase(
+  const status = work?.runtimeState
+    ? displayStateLabel(work.runtimeState)
+    : lead?.displayState
+      ? displayStateLabel(lead.displayState.state)
+      : terminal
+        ? work?.run?.status === 'completed' || state === 'completed-recently'
+          ? 'Completed'
+          : 'Failed'
+        : live.length
+          ? 'Live'
+          : freshness !== 'fresh'
+            ? 'Reconnecting…'
+            : state === 'paused'
+              ? 'Paused'
+              : state === 'blocked'
+                ? 'Blocked'
+                : 'Idle'
+  const fallbackPhase = runPhase(
     !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
   )
+  const phase = work?.activity
+    ? { label: work.activity.pill, tone: fallbackPhase.tone }
+    : fallbackPhase
   const projectName = scope.project.name.trim() || scope.project.key
   const title = assignedWork ? assignedWork.issue.title : scope.scope.title
   const headlineTasks = (
@@ -86,13 +93,25 @@ export function LiveScopeCard({
       activeForm: task.activeForm ?? null,
       status: task.status,
       taskClass: task.taskClass ?? null,
+      lintFlagged: task.headlineEligible === false,
+      headlineEligible: task.headlineEligible,
     }))
-  const description =
+  const fallbackCopy = assignedWork ? 'Working' : currentWorkLabel(scope)
+  const selectedHeadline =
     selectLiveHeadline({
       tasks: headlineTasks,
-      activeStepTitle: work?.currentStep?.title ?? null,
+      activeStepTitle:
+        work?.currentStep?.status === 'running' ? work.currentStep.title : null,
       issueTitle: work?.issue.title ?? '',
-    }) || (assignedWork ? 'Working' : currentWorkLabel(scope))
+    }) || fallbackCopy
+  // The title link already names the issue; repeating it as the description
+  // renders the title twice. Prefer the lifecycle-aware fallback instead.
+  const description =
+    selectedHeadline === title
+      ? fallbackCopy === title
+        ? 'Working'
+        : fallbackCopy
+      : selectedHeadline
   const lastActivity =
     work?.meaningfulActivityAt ??
     (assignedWork
@@ -264,10 +283,8 @@ export function LiveScopeCard({
       scope.signal?.state !== 'live' &&
       scope.signal?.lastSeenAt != null ? (
         <p className="text-fg-muted mt-2 text-xs">
-          {lead?.displayState
-            ? displayStateLabel(lead.displayState.state)
-            : 'No signal'}{' '}
-          · last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
+          {lead?.displayState || work?.runtimeState ? 'Signal' : 'No signal'} ·
+          last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
         </p>
       ) : null}
       {expanded ? (

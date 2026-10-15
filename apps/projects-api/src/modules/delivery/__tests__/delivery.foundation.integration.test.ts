@@ -25,6 +25,12 @@ import {
 } from '../delivery.context-service.js'
 import { reconcile } from '../../software/software.reconcile.js'
 import { taskLifecycleTimestamps } from '../../run-tasks/run-task.lifecycle.js'
+import {
+  ingestNativeChecklist,
+  listNativeChecklists,
+} from '../../run-tasks/native-checklist.service.js'
+import { listActiveWork } from '../delivery.active-service.js'
+import { canMerge } from '@876/projects/contracts'
 
 function data<T>(result: { data: T | null; error: unknown }): NonNullable<T> {
   expect(result.error).toBeNull()
@@ -90,10 +96,159 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         data(await runs.updateRun(organizationId, runId, { status }))
     })
     afterEach(async () => {
+      await prisma.nativeChecklistSnapshot.deleteMany({ where: { tenantId } })
+      await prisma.workAuthorizationEvent.deleteMany({ where: { tenantId } })
       await prisma.harnessSession.deleteMany({ where: { tenantId } })
       await prisma.tenant.delete({ where: { id: tenantId } })
     })
     afterAll(disconnectDb)
+
+    it('persists isolated authorization and projects raw Muse todos without semantic pollution', async () => {
+      data(
+        await updateDevelopmentPolicy(organizationId, projectId, {
+          nativeTaskSync: true,
+        })
+      )
+      const a = data(
+        await sessions.createOrResumeSession(organizationId, {
+          projectId,
+          harnessKey: 'muse-code',
+          externalSessionId: 'native-a',
+        })
+      ).session
+      const b = data(
+        await sessions.createOrResumeSession(organizationId, {
+          projectId,
+          harnessKey: 'muse-code',
+          externalSessionId: 'native-b',
+        })
+      ).session
+      const evidence = {
+        issueId,
+        sourceRef: 'initial',
+        authorizedActions: ['implement', 'integrate'] as const,
+        prohibitions: ['merge'],
+        evidenceQuote: 'Implement and open the PR; do not merge.',
+        source: 'user' as const,
+      }
+      data(
+        await sessions.recordAuthorization(organizationId, a.id, {
+          ...evidence,
+          authorizedActions: [...evidence.authorizedActions],
+        })
+      )
+      data(
+        await sessions.recordAuthorization(organizationId, b.id, {
+          ...evidence,
+          authorizedActions: ['record'],
+          prohibitions: [],
+        })
+      )
+      data(
+        await sessions.recordAuthorization(organizationId, a.id, {
+          ...evidence,
+          sourceRef: 'fix',
+          authorizedActions: ['fix'],
+          prohibitions: [],
+        })
+      )
+      const permission = data(
+        await sessions.currentAuthorization(organizationId, a.id, issueId)
+      ).permission
+      expect(canMerge(permission)).toBe(false)
+      expect(
+        data(await sessions.currentAuthorization(organizationId, b.id, issueId))
+          .permission.authorizedActions
+      ).toEqual(['record'])
+      expect(
+        data(await sessions.currentAuthorization(organizationId, a.id, issueId))
+          .permission
+      ).toEqual(permission)
+      const invalid = await tasks.createTask(organizationId, issueId, {
+        title: 'Implement phase 1: authorization',
+        runId,
+      })
+      expect(invalid.error?.code).toBe('projects/task-structural-wrapper')
+      expect(await prisma.runTask.count({ where: { issueId } })).toBe(0)
+      data(
+        await ingestNativeChecklist(organizationId, runId, {
+          source: {
+            harnessKey: 'muse-code',
+            sessionId: a.id,
+            listId: `native-todos:${runId}`,
+          },
+          revision: 1,
+          tasks: [
+            {
+              externalTaskId: 'bad',
+              title: 'Implement phase 1: authorization',
+              taskClass: 'work',
+            },
+            {
+              externalTaskId: 'system',
+              title: 'Verify Live presence',
+              taskClass: 'work',
+            },
+            {
+              externalTaskId: 'work',
+              title: 'Map Muse events',
+              activeForm: 'Mapping Muse events',
+              content: 'Map Muse events',
+              status: 'in-progress',
+              taskClass: 'work',
+            },
+          ],
+        })
+      )
+      const semantic = data(await tasks.listRunTasks(organizationId, runId))
+      expect(semantic).toHaveLength(1)
+      expect(semantic[0]).toMatchObject({
+        title: 'Map Muse events',
+        activeForm: 'Mapping Muse events',
+        content: 'Map Muse events',
+        taskClass: 'work',
+      })
+      const raw = data(await listNativeChecklists(organizationId, runId))
+      expect(raw[0]?.syncStatus).toBe('synced')
+      expect(raw[0]?.items).toEqual([
+        expect.objectContaining({
+          title: 'Implement phase 1: authorization',
+          headlineEligible: false,
+        }),
+        expect.objectContaining({
+          title: 'Verify Live presence',
+          effectiveTaskClass: 'system',
+          headlineEligible: false,
+        }),
+        expect.objectContaining({
+          title: 'Map Muse events',
+          headlineEligible: true,
+        }),
+      ])
+      const active = data(
+        await listActiveWork(organizationId, { limit: 25 })
+      ).items.find((work) => work.issue.id === issueId)
+      expect(active?.taskCounts).toMatchObject({ total: 1, inProgress: 1 })
+      expect(active?.taskPreview?.current[0]?.activeForm).toBe(
+        'Mapping Muse events'
+      )
+      data(
+        await sessions.recordAuthorization(organizationId, a.id, {
+          ...evidence,
+          sourceRef: 'merge',
+          authorizedActions: ['integrate'],
+          prohibitions: [],
+          liftProhibitions: ['merge'],
+        })
+      )
+      expect(
+        canMerge(
+          data(
+            await sessions.currentAuthorization(organizationId, a.id, issueId)
+          ).permission
+        )
+      ).toBe(true)
+    })
 
     it('explicitly adopts v2 without changing legacy preferences or old Run snapshots', async () => {
       await prisma.projectDevelopmentPolicy.update({

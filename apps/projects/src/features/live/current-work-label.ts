@@ -22,8 +22,12 @@ export function currentWorkLabel(scope: ActiveDeliveryScope) {
         activeForm: task.activeForm ?? null,
         status: task.status,
         taskClass: task.taskClass ?? null,
+        headlineEligible: task.headlineEligible,
       })),
-      activeStepTitle: scope.currentWork[0]?.currentStep?.title ?? null,
+      activeStepTitle:
+        scope.currentWork[0]?.currentStep?.status === 'running'
+          ? scope.currentWork[0].currentStep.title
+          : null,
       issueTitle,
     })
     if (headline) return headline

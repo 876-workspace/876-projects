@@ -3892,6 +3892,7 @@ export const runTaskSyncLinkSchema = z
 export type RunTaskSyncLink = z.infer<typeof runTaskSyncLinkSchema>
 
 export const runTaskSchema = z.object({
+  nativeRemoved: z.boolean().optional(),
   object: z.literal('projects.run-task'),
   id: z.string(),
   tenantId: z.string(),

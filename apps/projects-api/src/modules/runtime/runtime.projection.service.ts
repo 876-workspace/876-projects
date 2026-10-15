@@ -204,15 +204,17 @@ export async function seedClaimCoverage(
   tenantId: string,
   executionId: string,
   expectedClasses: string[],
-  observedClasses: string[]
+  observedClasses: string[],
+  starting = false
 ): Promise<void> {
   const existing = await repository.retrieveProjection(tenantId, executionId)
   const nowSeconds = nowUnixSeconds()
   await repository.upsertProjection({
     executionId,
     tenantId,
-    observerHealth: existing?.observerHealth ?? null,
-    nativeSessionState: existing?.nativeSessionState ?? null,
+    observerHealth: existing?.observerHealth ?? (starting ? 'starting' : null),
+    nativeSessionState:
+      existing?.nativeSessionState ?? (starting ? 'starting' : null),
     runtimeActivity: existing?.runtimeActivity ?? 'unknown',
     currentActivity: existing?.currentActivity ?? null,
     currentActivityAt: existing?.currentActivityAt ?? null,

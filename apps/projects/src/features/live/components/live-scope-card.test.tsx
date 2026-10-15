@@ -78,6 +78,14 @@ describe('task-centric Live card', () => {
     expect(screen.queryByText('Verify Live presence')).toBeNull()
     expect(screen.getByText('Mapping native Muse event classes')).toBeTruthy()
   })
+  it('falls back to Working instead of repeating the title as the description', () => {
+    const scope = liveScope()
+    scope.scope.title = 'Dashboard work'
+    scope.progress.current = []
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.getAllByText('Dashboard work')).toHaveLength(1)
+    expect(screen.getByText('Working')).toBeTruthy()
+  })
   it('humanizes a raw machine event instead of leaking it as primary copy', () => {
     const scope = liveScope()
     scope.lifecycle!.state = 'live'

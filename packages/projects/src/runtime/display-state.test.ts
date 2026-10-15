@@ -333,14 +333,22 @@ const cases: Case[] = [
   ],
   [
     'starting observer derives a starting presentation',
-    evidence({ observerHealth: 'starting', lastActivityAt: null }),
+    evidence({
+      observerHealth: 'starting',
+      lastActivityAt: null,
+      runStartedAt: NOW - 5,
+    }),
     policy(),
     'starting',
     'session-starting',
   ],
   [
     'starting native session derives a starting presentation',
-    evidence({ nativeSessionState: 'starting', lastActivityAt: null }),
+    evidence({
+      nativeSessionState: 'starting',
+      lastActivityAt: null,
+      runStartedAt: NOW - 5,
+    }),
     policy(),
     'starting',
     'session-starting',

@@ -33,7 +33,8 @@ export function decorateScope(
       scope.lastCompletedIssue?.completedAt ?? 0,
       ...work.map((item) => item.meaningfulActivityAt ?? 0),
       ...work.map((item) => item.untrackedActivityAt ?? 0),
-      ...executions.map((execution) => execution.lastActivityAt ?? 0)
+      ...executions.map((execution) => execution.lastActivityAt ?? 0),
+      ...work.map((item) => item.harnessSession?.admittedAt ?? 0)
     ) || null
   const nonterminal =
     (!work.length &&
@@ -41,8 +42,11 @@ export function decorateScope(
       !['completed', 'canceled'].includes(scope.scope.status)) ||
     work.some(
       (item) =>
-        item.run &&
-        !['completed', 'failed', 'canceled'].includes(item.run.status)
+        (item.run &&
+          !['completed', 'failed', 'canceled'].includes(item.run.status)) ||
+        (!item.run &&
+          item.harnessSession?.status === 'active' &&
+          item.harnessSession.admittedAt != null)
     )
   const completedAt =
     scope.scope.kind === 'milestone' && scope.scope.status === 'completed'
