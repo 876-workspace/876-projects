@@ -18,6 +18,7 @@ import {
   type HarnessSyncResult,
   type SyncAction,
 } from './sync.js'
+import { agentRuntimeProvenance } from './version.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -131,10 +132,12 @@ async function commandDoctor(
       detection.projectsMcp === 'missing' ||
       detection.projectsMcp === 'unreadable'
   )
+  const provenance = agentRuntimeProvenance()
   if (json) {
     out.log(
       JSON.stringify(
         {
+          runtime: provenance,
           canonical: CANONICAL_PROJECTS_MCP,
           detections,
           problems: problems.map((detection) => detection.id),
@@ -147,6 +150,9 @@ async function commandDoctor(
     return problems.length > 0 ? 1 : 0
   }
   out.log('876 Projects MCP Doctor')
+  out.log(
+    `Procedures verified: ${provenance.name}@${provenance.version} (commit ${provenance.commit})`
+  )
   out.log('')
   out.log(
     `Canonical server: ${CANONICAL_PROJECTS_MCP.name} (${CANONICAL_PROJECTS_MCP.transport}: ${CANONICAL_PROJECTS_MCP.command} ${CANONICAL_PROJECTS_MCP.args.join(' ')})`

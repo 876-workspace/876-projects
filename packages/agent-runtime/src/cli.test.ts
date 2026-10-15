@@ -70,5 +70,21 @@ describe('876 mcp', () => {
     const doctorOut = collector()
     expect(await runCli(['mcp', 'doctor'], env, doctorOut)).toBe(0)
     expect(doctorOut.lines.join('\n')).toContain('876 Projects MCP Doctor')
+    expect(doctorOut.lines.join('\n')).toContain('Procedures verified:')
+  })
+
+  it('stamps doctor output with runtime provenance', async () => {
+    const env = await emptyEnv()
+    const textOut = collector()
+    expect(await runCli(['mcp', 'doctor'], env, textOut)).toBe(0)
+    expect(textOut.lines.join('\n')).toMatch(
+      /Procedures verified: @876\/agent-runtime@\S+ \(commit \S+\)/
+    )
+    const jsonOut = collector()
+    expect(await runCli(['mcp', 'doctor', '--json'], env, jsonOut)).toBe(0)
+    const parsed = JSON.parse(jsonOut.lines.join('\n'))
+    expect(parsed.runtime.name).toBe('@876/agent-runtime')
+    expect(typeof parsed.runtime.version).toBe('string')
+    expect(typeof parsed.runtime.commit).toBe('string')
   })
 })

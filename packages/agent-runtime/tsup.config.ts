@@ -1,4 +1,21 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'tsup'
+
+const pkg = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+) as { version?: unknown }
+
+function buildCommit(): string {
+  try {
+    const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim()
+    return commit || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
 
 export default defineConfig({
   entry: ['src/cli.ts'],
@@ -9,6 +26,14 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   noExternal: ['@876/core', '@876/projects'],
+  define: {
+    __AGENT_RUNTIME_VERSION__: JSON.stringify(
+      typeof pkg.version === 'string' && pkg.version.length > 0
+        ? pkg.version
+        : 'dev'
+    ),
+    __AGENT_RUNTIME_COMMIT__: JSON.stringify(buildCommit()),
+  },
   banner: {
     js: '#!/usr/bin/env node',
   },
