@@ -4,6 +4,29 @@ Typed client and wire contracts for the 876 Projects data service.
 
 ## Entrypoints
 
+Work structure contracts include semantic Task validation, effective Task
+classification, native todo identity reconciliation and derived activity. Task
+titles, content and activeForm reject plan-position wrappers while preserving
+domain language such as deployment phase transitions.
+
+`delivery.sessions.recordAuthorization` and `currentAuthorization` persist/read
+session-scoped permission evidence. Grants accumulate; `revokes` and
+`liftProhibitions` explicitly remove authority and restrictions. Integrating
+without a merge prohibition is required for merge decisions. Verification
+implied by implementation still respects an explicit verification prohibition.
+
+`delivery.tasks.ingestNativeChecklist` preserves raw native history and projects
+eligible Tasks; `listNativeChecklists` exposes that history and degraded sync
+state. `tasks.sync` remains the strict semantic snapshot API and rejects an
+invalid snapshot before writing. Native adapters use the dedicated ingestion
+path. Removed native history stays inspectable and does not count as progress.
+
+`runtime.registerObserver` accepts an optional Execution or planning/review Issue
+binding. Authorization and native identity are resolved before admission; the
+binding exists before native work events. Record-only remains ineligible. Live
+responses carry server `runtimeState` and `activity`; clients render those with
+legacy fallback only when the projection is unavailable.
+
 Authority is selected by the import path, never by a `.admin` segment on a
 resource. The backing service is the authorization boundary; the entrypoint
 makes the intended caller visible and limits the typed surface.

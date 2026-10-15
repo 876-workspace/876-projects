@@ -247,16 +247,17 @@ must be enabled. Identical snapshots do not update work/presence timestamps.
 A higher source revision only advances the ordering fence, so delayed snapshots
 cannot overwrite newer state. Lists are capped at 100 tasks and two active tasks.
 
-The PROJ-619 feasibility audit deliberately excludes prompts, reasoning,
-transcripts, terminal output and tool payloads:
+Native checklist ingestion excludes prompts, reasoning, transcripts, terminal
+output and unrelated tool payloads. Muse reads only the verified committed todo
+arguments listed below:
 
-| Harness     | Structured checklist source                                                                          | Safe fields / identity                                               | Decision                                                         |
-| ----------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Codex       | Existing observer exposes native turn lifecycle only                                                 | Turn IDs are not checklist IDs                                       | MCP sync only; do not inspect plan tool payloads                 |
-| Muse Code   | Existing observer exposes session/task lifecycle only                                                | Runtime task IDs describe execution, not todos                       | MCP sync only                                                    |
-| OpenCode    | Native `todo.updated` plugin event                                                                   | `sessionID`, todo `id`, `content`, `status`; ignore all other fields | Feasible; opt-in adapter implemented                             |
-| Claude Code | Shared task lists are documented, but no supported independent filesystem schema is established here | Do not assume internal task files or read tool output                | MCP sync only until an independent metadata contract is verified |
-| Cline       | Checklist text does not establish stable row IDs for rename/reorder                                  | No title/position-derived identity                                   | MCP sync only                                                    |
+| Harness     | Structured checklist source                                                                          | Safe fields / identity                                                         | Decision                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Codex       | Existing observer exposes native turn lifecycle only                                                 | Turn IDs are not checklist IDs                                                 | MCP sync only; do not inspect plan tool payloads                 |
+| Muse Code   | Committed `write_todos` in the bound native session log                                              | `text`, `status`; conservative title reconciliation when native IDs are absent | Native companion mirrors raw and semantic snapshots              |
+| OpenCode    | Native `todo.updated` plugin event                                                                   | `sessionID`, todo `id`, `content`, `status`; ignore all other fields           | Feasible; opt-in adapter implemented                             |
+| Claude Code | Shared task lists are documented, but no supported independent filesystem schema is established here | Do not assume internal task files or read tool output                          | MCP sync only until an independent metadata contract is verified |
+| Cline       | Checklist text does not establish stable row IDs for rename/reorder                                  | No title/position-derived identity                                             | MCP sync only                                                    |
 
 Sources: [OpenCode native Todo type and event](https://github.com/anomalyco/opencode/blob/dev/packages/sdk/js/src/gen/types.gen.ts),
 [OpenCode plugin events](https://docs.opencode.ai/docs/plugins/), and
@@ -271,7 +272,33 @@ adapter with `PROJECTS_TASK_SYNC_OPENCODE=1` in the host environment. Supply act
 `PROJECTS_EXECUTION_ID`, `PROJECTS_RUN_ID` and the standard operator configuration.
 The plugin verifies the active native session/execution/Run linkage before every
 send; the API separately enforces tenant, Project policy and mutable Run scope.
-No adapter is enabled by default. Never place credentials in a plugin file.
+The OpenCode plugin is opt-in. Never place credentials in a plugin file.
+
+Muse's native companion automatically mirrors committed `write_todos` calls for
+its verified session and owning host. The verified Muse 1.4 session-log contract
+is `runtime.session` → `assistant_tool_calls_committed` → `tool_calls[]` with
+`name=write_todos` and JSON `args.todos[]` containing `text` and `status`.
+Retained records are unwrapped; other tool arguments and session IDs are ignored.
+Each assignment uses its own native checklist identity.
+
+Native adapters call `delivery.tasks.ingestNativeChecklist`, which preserves
+classified raw snapshots for Delivery and projects eligible semantic Tasks.
+Task title/content/activeForm wrappers such as `Implement Phase 1:` reject before
+semantic writes. Bookkeeping is excluded even with a `work` hint. An Issue with
+the explicit `tracking-system` label permits legitimate tracking-system work.
+The raw checklist and degraded sync state are inspectable in Delivery → Tasks.
+
+Use the native todo tool while a supported mirror is healthy; do not duplicate
+it through `run_tasks_sync`. Codex and Claude currently use the disclosed Projects
+fallback. Trivial one-step work needs one Task or none; questions need none.
+
+`authorization_record` stores explicit authorization evidence for the bound
+native session and Issue. Grants accumulate; revocations and prohibition lifts
+are explicit. `development_work_prepare` durably records its implementation
+selection when native identity is available. The production MCP wrapper resolves
+current permission before low-level work mutations; unknown identity/permission
+and failed assignment resolution deny writes. The event log survives process
+restart and is separate from MCP connection lifetime.
 
 The hook returns immediately, coalesces bursts for 250ms, sends only changed
 whitelisted snapshots, serializes requests and bounds transport to five seconds.
