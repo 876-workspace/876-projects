@@ -11,6 +11,7 @@ import {
   contentLooksLikeProcedure,
   lintIssue,
   lintTaskList,
+  validateSemanticTasks,
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { termLabel } from '@876/projects/vocabulary'
@@ -2427,6 +2428,12 @@ export async function handleRunTasksSync(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = runTasksSyncSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const violations = validateSemanticTasks(parsed.data.tasks)
+  if (violations.length > 0)
+    return toolError({
+      code: 'projects/task-structural-wrapper',
+      message: violations.map((item) => item.message).join('\n'),
+    })
   const { run, ...input } = parsed.data
   const result = await client.delivery.tasks.sync(
     config.organizationId,
@@ -2584,6 +2591,12 @@ export async function handleRunTasksCreate(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = runTasksCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const violations = validateSemanticTasks([parsed.data])
+  if (violations.length > 0)
+    return toolError({
+      code: 'projects/task-structural-wrapper',
+      message: violations.map((item) => item.message).join('\n'),
+    })
   const { issue, ...input } = parsed.data
   const result = await client.delivery.tasks.createForIssue(
     config.organizationId,

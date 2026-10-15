@@ -110,6 +110,58 @@ export const TASK_LIST_LARGE_THRESHOLD = 12
 export type TaskLintInput = {
   title: string
   activeForm?: string | null
+  content?: string | null
+}
+
+const STRUCTURAL_TASK_WRAPPER =
+  /^\s*(?:(?:implement(?:ing)?|complet(?:e|ing)|execut(?:e|ing)|handl(?:e|ing)|work(?:ing)?\s+on|do(?:ing)?)\s+)?(?:phase|stage|step|wave|pass)\s*(?:#?\d+|[ivxlcdm]+)(?:\s*[:\-–—.)]\s*|\s+|$)/i
+
+export function hasStructuralTaskWrapper(value: string): boolean {
+  return STRUCTURAL_TASK_WRAPPER.test(value)
+}
+
+/** Validate the entire semantic snapshot before performing any writes. */
+export function validateSemanticTasks(tasks: TaskLintInput[]): WorkLint[] {
+  return tasks.flatMap((task, itemIndex) =>
+    (['title', 'activeForm', 'content'] as const).flatMap((field) => {
+      const value = task[field]
+      return value && hasStructuralTaskWrapper(value)
+        ? [
+            {
+              code: 'TASK_STRUCTURAL_WRAPPER',
+              severity: 'warning' as const,
+              itemIndex,
+              message: `Task ${itemIndex + 1} ${field}: "${value}". Task titles describe the action/result, not the plan position. Instead of "Implement phase 2: add task mirroring", use "Mirror native harness todos into stable Projects Tasks". Keep Phase 2 in the Issue Plan or Step metadata.`,
+            },
+          ]
+        : []
+    })
+  )
+}
+
+/** Model class hints cannot promote bookkeeping or invalid titles into progress. */
+export function effectiveTaskProjection(
+  task: TaskLintInput & { taskClass?: string | null },
+  trackingSystemWork = false
+) {
+  const lintCodes = lintTaskList([task], { trackingSystemWork })
+    .filter((lint) =>
+      [
+        'BOOKKEEPING_TASK',
+        'TASK_STRUCTURAL_WRAPPER',
+        'PERMISSION_IN_TITLE',
+        'SIDE_REQUEST',
+      ].includes(lint.code)
+    )
+    .map((lint) => lint.code)
+  const effectiveTaskClass = lintCodes.includes('BOOKKEEPING_TASK')
+    ? 'system'
+    : (task.taskClass ?? 'work')
+  return {
+    effectiveTaskClass,
+    headlineEligible: effectiveTaskClass !== 'system' && lintCodes.length === 0,
+    lintCodes,
+  }
 }
 
 function normalizeTaskTitle(title: string): string {
@@ -138,10 +190,13 @@ export function lintTaskList(
   tasks: TaskLintInput[],
   options?: { trackingSystemWork?: boolean }
 ): WorkLint[] {
-  const lints: WorkLint[] = []
+  const lints: WorkLint[] = validateSemanticTasks(tasks)
   const seen = new Map<string, number>()
 
   tasks.forEach((task, index) => {
+    const visibleText = [task.title, task.content, task.activeForm]
+      .filter(Boolean)
+      .join(' ')
     const normalized = normalizeTaskTitle(task.title)
     const firstSeen = seen.get(normalized)
     if (firstSeen !== undefined)
@@ -153,7 +208,7 @@ export function lintTaskList(
       })
     else seen.set(normalized, index)
 
-    if (!options?.trackingSystemWork && isBookkeepingTitle(task.title))
+    if (!options?.trackingSystemWork && isBookkeepingTitle(visibleText))
       lints.push({
         code: 'BOOKKEEPING_TASK',
         severity: 'warning',
@@ -161,7 +216,7 @@ export function lintTaskList(
         itemIndex: index,
       })
 
-    if (hasPermissionInTitle(task.title))
+    if (hasPermissionInTitle(visibleText))
       lints.push({
         code: 'PERMISSION_IN_TITLE',
         severity: 'warning',
@@ -169,7 +224,7 @@ export function lintTaskList(
         itemIndex: index,
       })
 
-    if (looksLikeSideRequest(task.title))
+    if (looksLikeSideRequest(visibleText))
       lints.push({
         code: 'SIDE_REQUEST',
         severity: 'warning',

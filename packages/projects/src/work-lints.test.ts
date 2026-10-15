@@ -1,5 +1,61 @@
 import { describe, expect, it } from 'vitest'
-import { lintIssue, lintMilestone, lintTaskList } from './work-lints'
+import {
+  lintIssue,
+  lintMilestone,
+  lintTaskList,
+  validateSemanticTasks,
+} from './work-lints'
+
+describe('semantic Task validation', () => {
+  it.each([
+    'Implement phase 1: authorization foundation',
+    'Implement Phase 2: guide cards',
+    'Implement phase 3 — native todo mirror',
+    'Implement Phase II — authorization',
+    'Phase 4: Live activity',
+    'Stage 2 - wire native snapshots',
+    'Step 3: add server gates',
+    'Wave 1: contracts',
+    'Pass 1: inspect current behavior',
+  ])('rejects %s in every visible field', (title) => {
+    for (const field of ['title', 'activeForm', 'content']) {
+      expect(
+        validateSemanticTasks([
+          { title: 'Add authorization gates', [field]: title },
+        ])
+      ).toEqual([
+        expect.objectContaining({
+          code: 'TASK_STRUCTURAL_WRAPPER',
+          itemIndex: 0,
+        }),
+      ])
+    }
+  })
+
+  it.each([
+    'Implement authorization gates for Run creation',
+    'Mirror native todo snapshots into stable Projects Tasks',
+    'Add server-side Task title validation',
+    'Support deployment phase transitions',
+    'Render checkout stage progress',
+    'Fix step-up authentication state',
+    'Add multi-pass parser diagnostics',
+  ])('accepts domain language: %s', (title) => {
+    expect(validateSemanticTasks([{ title }])).toEqual([])
+  })
+
+  it('validates present-continuous wrappers and reports every offending index', () => {
+    expect(
+      validateSemanticTasks([
+        {
+          title: 'Add authorization gates',
+          activeForm: 'Implementing phase 1: gates',
+        },
+        { title: 'Phase 2: mirror' },
+      ]).map(({ itemIndex }) => itemIndex)
+    ).toEqual([0, 1])
+  })
+})
 
 describe('task lints', () => {
   it('flags bookkeeping tasks but keeps them advisory', () => {
