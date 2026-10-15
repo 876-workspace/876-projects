@@ -1,13 +1,33 @@
 import type { ActiveDeliveryScope } from '@876/projects/contracts'
+import {
+  isSemanticTaskClass,
+  selectLiveHeadline,
+} from '@876/projects/contracts'
 import { formatDeliveryEventLabel } from '@/features/delivery/lib/event-display'
 
-// Primary collapsed-card copy: what the agent is working on. Resolves from
-// the richest work signal to the most generic. A recent machine event is
-// only a last-resort signal, and it always passes through the event
-// presentation layer — raw summaries never become primary copy.
+// Primary collapsed-card copy: what the agent is working on. Headline
+// selection follows the work-structure precedence: the in-progress
+// semantic task's activeForm, then the active step title, then the issue
+// title. System tasks never become the headline. Lifecycle and event
+// fallbacks remain for scopes without resolvable work.
 export function currentWorkLabel(scope: ActiveDeliveryScope) {
-  const current = scope.progress.current?.[0]
-  if (current) return current.title
+  const current = (scope.progress.current ?? []).filter((task) =>
+    isSemanticTaskClass(task.taskClass ?? null)
+  )
+  const issueTitle = scope.currentWork[0]?.issue.title ?? ''
+  if (current.length > 0 || issueTitle) {
+    const headline = selectLiveHeadline({
+      tasks: current.map((task) => ({
+        title: task.title,
+        activeForm: task.activeForm ?? null,
+        status: task.status,
+        taskClass: task.taskClass ?? null,
+      })),
+      activeStepTitle: scope.currentWork[0]?.currentStep?.title ?? null,
+      issueTitle,
+    })
+    if (headline) return headline
+  }
   const state = scope.lifecycle?.state
   if (state === 'verifying') return 'Verifying'
   if (state === 'waiting') return 'Waiting'

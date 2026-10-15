@@ -47,10 +47,41 @@ describe('task-centric Live card', () => {
     expect(article.className).toContain('@container')
     expect(screen.getByText('Truthful Live Delivery Tracking')).toBeTruthy()
   })
+  it('shows the active task headline and skips system tasks', () => {
+    const scope = liveScope()
+    scope.progress.current = [
+      {
+        id: 't1',
+        title: 'Verify Live presence',
+        taskClass: 'system',
+        status: 'in-progress',
+        startedAt: 900,
+        completedAt: null,
+      },
+      {
+        id: 't2',
+        title: 'Map native Muse event classes',
+        activeForm: 'Mapping native Muse event classes',
+        taskClass: 'work',
+        status: 'in-progress',
+        startedAt: 900,
+        completedAt: null,
+      },
+    ]
+    scope.currentWork[0]!.currentStep = {
+      id: 's1',
+      key: 'research',
+      title: 'Research runtime events',
+      status: 'running',
+    }
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.queryByText('Verify Live presence')).toBeNull()
+    expect(screen.getByText('Mapping native Muse event classes')).toBeTruthy()
+  })
   it('humanizes a raw machine event instead of leaking it as primary copy', () => {
     const scope = liveScope()
     scope.lifecycle!.state = 'live'
-    scope.currentWork[0]!.currentStep = null
+    scope.currentWork = []
     scope.recentEvents = [
       {
         id: 'e1',

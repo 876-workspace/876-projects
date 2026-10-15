@@ -23,6 +23,10 @@ import {
 import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
 import { currentWorkLabel } from '../current-work-label'
 import { displayStateLabel } from '../display-state'
+import {
+  isSemanticTaskClass,
+  selectLiveHeadline,
+} from '@876/projects/contracts'
 import '../live-delivery.css'
 
 export function LiveScopeCard({
@@ -71,14 +75,24 @@ export function LiveScopeCard({
   )
   const projectName = scope.project.name.trim() || scope.project.key
   const title = assignedWork ? assignedWork.issue.title : scope.scope.title
+  const headlineTasks = (
+    work?.taskPreview?.current ??
+    scope.progress.current ??
+    []
+  )
+    .filter((task) => isSemanticTaskClass(task.taskClass ?? null))
+    .map((task) => ({
+      title: task.title,
+      activeForm: task.activeForm ?? null,
+      status: task.status,
+      taskClass: task.taskClass ?? null,
+    }))
   const description =
-    work?.run?.status === 'verifying' ||
-    (!assignedWork && state === 'verifying')
-      ? (work?.currentStep?.title ?? currentWorkLabel(scope))
-      : (work?.taskPreview?.current?.[0]?.title ??
-        (!assignedWork ? scope.progress.current?.[0]?.title : undefined) ??
-        work?.currentStep?.title ??
-        (assignedWork ? 'Working' : currentWorkLabel(scope)))
+    selectLiveHeadline({
+      tasks: headlineTasks,
+      activeStepTitle: work?.currentStep?.title ?? null,
+      issueTitle: work?.issue.title ?? '',
+    }) || (assignedWork ? 'Working' : currentWorkLabel(scope))
   const lastActivity =
     work?.meaningfulActivityAt ??
     (assignedWork
