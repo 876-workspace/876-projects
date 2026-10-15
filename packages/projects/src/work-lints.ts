@@ -1,0 +1,353 @@
+/**
+ * 876 Projects Work Structure v3 — advisory lints.
+ *
+ * Warnings are returned to the model at mutation time. They never silently
+ * delete or rewrite user work. Pattern lists are owned and version-controlled
+ * by the Projects server; this module is that canonical owner.
+ */
+
+export type LintSeverity = 'warning'
+
+export type WorkLint = {
+  code: string
+  severity: LintSeverity
+  message: string
+  itemIndex?: number
+}
+
+// ---------------------------------------------------------------------------
+// Server-owned bookkeeping patterns
+// ---------------------------------------------------------------------------
+
+/**
+ * Case-insensitive substrings that mark a task as tracking/runtime
+ * mechanics rather than user work. Matched against the normalized title.
+ */
+export const BOOKKEEPING_PATTERNS = [
+  'live lease',
+  'verify live',
+  'live presence',
+  'observer heartbeat',
+  'check observer',
+  'renew observer',
+  'register run',
+  'register execution',
+  'create run',
+  'create issue',
+  'create milestone',
+  'upload plan',
+  'sync todos',
+  'sync tasks',
+  'sync projects',
+  'reconcile projects',
+  'reconcile tracking',
+  'read back projects',
+  'readback',
+  'mcp connection',
+  'check mcp',
+  'ensure mcp',
+  'read guide',
+  'read the guide',
+  'agent guide',
+  'handoff record exists',
+  'confirm handoff',
+  'verify handoff',
+  'update tracking status',
+  'mark todo completed',
+  'poll live',
+  'tracking-status',
+] as const
+
+export function isBookkeepingTitle(title: string): boolean {
+  const normalized = title.toLowerCase()
+  return BOOKKEEPING_PATTERNS.some((pattern) => normalized.includes(pattern))
+}
+
+/** Substrings that indicate blocker/permission prose inside a title. */
+export const PERMISSION_IN_TITLE_PATTERNS = [
+  'waiting for approval',
+  'waiting on approval',
+  'need permission',
+  'needs permission',
+  'request permission',
+  'blocked by',
+  'blocked on',
+  'ask the user',
+  'ask user for',
+  'pending approval',
+] as const
+
+export function hasPermissionInTitle(title: string): boolean {
+  const normalized = title.toLowerCase()
+  return PERMISSION_IN_TITLE_PATTERNS.some((pattern) =>
+    normalized.includes(pattern)
+  )
+}
+
+/** Substrings that indicate a side request rather than Run work. */
+export const SIDE_REQUEST_PATTERNS = [
+  'answer whether',
+  'answer if',
+  'explain how',
+  'explain why',
+  'write a review file',
+  'write a summary file',
+  'ad hoc',
+  'ad-hoc',
+] as const
+
+export function looksLikeSideRequest(title: string): boolean {
+  const normalized = title.toLowerCase()
+  return SIDE_REQUEST_PATTERNS.some((pattern) => normalized.includes(pattern))
+}
+
+// ---------------------------------------------------------------------------
+// Task lints
+// ---------------------------------------------------------------------------
+
+export const TASK_LIST_LARGE_THRESHOLD = 12
+
+export type TaskLintInput = {
+  title: string
+  activeForm?: string | null
+}
+
+function normalizeTaskTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/\s*\(task\s*\d+\)\s*$/i, '')
+    .replace(/[….]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function looksTemplated(titles: string[]): boolean {
+  if (titles.length < 3) return false
+  const verbs = titles.map((title) =>
+    title.trim().split(/\s+/)[0]?.toLowerCase()
+  )
+  const [first] = verbs
+  return verbs.every((verb) => verb === first)
+}
+
+/**
+ * Advisory lints for a task list. Never blocks the mutation; the caller
+ * attaches the returned warnings to the tool response.
+ */
+export function lintTaskList(
+  tasks: TaskLintInput[],
+  options?: { trackingSystemWork?: boolean }
+): WorkLint[] {
+  const lints: WorkLint[] = []
+  const seen = new Map<string, number>()
+
+  tasks.forEach((task, index) => {
+    const normalized = normalizeTaskTitle(task.title)
+    const firstSeen = seen.get(normalized)
+    if (firstSeen !== undefined)
+      lints.push({
+        code: 'DUPLICATE_TASK',
+        severity: 'warning',
+        message: `Task ${index + 1} duplicates task ${firstSeen + 1}: "${task.title}". Rewording keeps identity; remove the duplicate.`,
+        itemIndex: index,
+      })
+    else seen.set(normalized, index)
+
+    if (!options?.trackingSystemWork && isBookkeepingTitle(task.title))
+      lints.push({
+        code: 'BOOKKEEPING_TASK',
+        severity: 'warning',
+        message: `Task ${index + 1} looks like Projects/tracking mechanics, not user work: "${task.title}". Keep runtime detail in Delivery.`,
+        itemIndex: index,
+      })
+
+    if (hasPermissionInTitle(task.title))
+      lints.push({
+        code: 'PERMISSION_IN_TITLE',
+        severity: 'warning',
+        message: `Task ${index + 1} carries blocker/permission prose in its title. Move the reason to blocked status metadata.`,
+        itemIndex: index,
+      })
+
+    if (looksLikeSideRequest(task.title))
+      lints.push({
+        code: 'SIDE_REQUEST',
+        severity: 'warning',
+        message: `Task ${index + 1} looks like a side request, not work of the active Run. Handle it separately instead of polluting Run progress.`,
+        itemIndex: index,
+      })
+  })
+
+  if (tasks.length > TASK_LIST_LARGE_THRESHOLD)
+    lints.push({
+      code: 'TASK_LIST_LARGE',
+      severity: 'warning',
+      message: `Task list has ${tasks.length} items; aim for roughly 3–8 semantic tasks. Split the Issue or fold mechanics into Delivery.`,
+    })
+
+  if (looksTemplated(tasks.map((task) => task.title)))
+    lints.push({
+      code: 'TEMPLATED_TASKS',
+      severity: 'warning',
+      message:
+        'Tasks look templated (same leading verb throughout). Write concrete action–object–result titles instead.',
+    })
+
+  return lints
+}
+
+// ---------------------------------------------------------------------------
+// Issue lints
+// ---------------------------------------------------------------------------
+
+export type IssueLintInput = {
+  title: string
+  description?: string | null
+  userSuppliedTitle?: boolean
+}
+
+const INTERNAL_JARGON_PATTERNS = [
+  'reconciler',
+  'lease retirement',
+  'edge-triggered',
+  'adapter fixes',
+  'otlp ingestion',
+  'lineage observation',
+] as const
+
+function bundlesResults(title: string): boolean {
+  const separators = title.split(/,|;|\band\b/i).filter((part) => part.trim())
+  return separators.length >= 3
+}
+
+function looksLikePhase(title: string): boolean {
+  return /^(phase|wave|stage|step)\s+\d+/i.test(title.trim())
+}
+
+function containsJargon(title: string): string | null {
+  const normalized = title.toLowerCase()
+  return (
+    INTERNAL_JARGON_PATTERNS.find((pattern) => normalized.includes(pattern)) ??
+    null
+  )
+}
+
+function descriptionRestatesTitle(title: string, description: string): boolean {
+  const titleWords = new Set(
+    title
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((word) => word.length > 3)
+  )
+  if (titleWords.size === 0) return false
+  const descriptionWords = description.toLowerCase().split(/\s+/)
+  const overlap = descriptionWords.filter((word) => titleWords.has(word)).length
+  return overlap / Math.max(descriptionWords.length, 1) > 0.6
+}
+
+const PROCEDURE_MARKERS = [
+  'step 1',
+  'phase 0',
+  'first, ',
+  'then run',
+  'implementation plan:',
+] as const
+
+function descriptionContainsProcedure(description: string): boolean {
+  return contentLooksLikeProcedure(description)
+}
+
+/** True when free text carries solution-procedure markers. */
+export function contentLooksLikeProcedure(text: string): boolean {
+  const normalized = text.toLowerCase()
+  return PROCEDURE_MARKERS.some((marker) => normalized.includes(marker))
+}
+
+export function lintIssue(input: IssueLintInput): WorkLint[] {
+  const lints: WorkLint[] = []
+
+  if (!input.userSuppliedTitle) {
+    if (bundlesResults(input.title))
+      lints.push({
+        code: 'TITLE_BUNDLES_RESULTS',
+        severity: 'warning',
+        message:
+          'Title bundles multiple independent results. Split into separately shippable Issues.',
+      })
+    if (looksLikePhase(input.title))
+      lints.push({
+        code: 'TITLE_LOOKS_LIKE_PHASE',
+        severity: 'warning',
+        message:
+          'Title looks like a plan phase, not a result. State what ships or what is broken.',
+      })
+    const jargon = containsJargon(input.title)
+    if (jargon)
+      lints.push({
+        code: 'TITLE_INTERNAL_JARGON',
+        severity: 'warning',
+        message: `Title uses internal jargon ("${jargon}"). Prefer the outside-reader test: can a teammate understand it?`,
+      })
+  }
+
+  const description = input.description?.trim()
+  if (description) {
+    if (descriptionRestatesTitle(input.title, description))
+      lints.push({
+        code: 'DESCRIPTION_RESTATES_TITLE',
+        severity: 'warning',
+        message:
+          'Description restates the title. Add context, why it matters, and acceptance criteria instead.',
+      })
+    if (descriptionContainsProcedure(description))
+      lints.push({
+        code: 'DESCRIPTION_CONTAINS_PROCEDURE',
+        severity: 'warning',
+        message:
+          'Description contains solution procedure. Move the procedure to the Issue Plan.',
+      })
+  }
+
+  return lints
+}
+
+// ---------------------------------------------------------------------------
+// Milestone lints
+// ---------------------------------------------------------------------------
+
+export type MilestoneLintInput = {
+  name: string
+  contributingIssueCount: number
+  duplicatesSingleIssue?: boolean
+}
+
+export function lintMilestone(input: MilestoneLintInput): WorkLint[] {
+  const lints: WorkLint[] = []
+  const name = input.name.trim()
+
+  if (/^(phase|wave)\s+\d+/i.test(name))
+    lints.push({
+      code: 'MILESTONE_LOOKS_LIKE_PHASE',
+      severity: 'warning',
+      message:
+        'Milestone name looks like a plan phase. Name the observable outcome instead.',
+    })
+
+  if (input.contributingIssueCount < 2)
+    lints.push({
+      code: 'MILESTONE_SINGLE_ISSUE',
+      severity: 'warning',
+      message:
+        'Milestone has fewer than two contributing Issues. Milestones group multiple Issues delivering one outcome.',
+    })
+
+  if (input.duplicatesSingleIssue)
+    lints.push({
+      code: 'MILESTONE_DUPLICATES_ISSUE',
+      severity: 'warning',
+      message:
+        'Milestone duplicates a single Issue. Use the Issue alone unless more Issues contribute to the outcome.',
+    })
+
+  return lints
+}
