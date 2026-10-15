@@ -234,6 +234,95 @@ try {
   console.log(
     `100 bound tool events: ${(performance.now() - ingestStarted).toFixed(1)}ms; ${queries} queries; ${writes} writes; ${transactions} transactions`
   )
+  const retries = await Promise.all(
+    Array.from({ length: 5 }, () =>
+      ingestRuntimeEvents('org_test', token, {
+        events: [
+          {
+            sourceEventId: 'concurrent_retry',
+            organizationId: 'org_test',
+            externalSessionId: 'native_test',
+            harnessKey: 'codex-cli',
+            source: 'otlp' as const,
+            kind: 'tool.started' as const,
+            nativeItemId: 'concurrent_item',
+            occurredAt: now,
+            safeAttributes: { toolName: 'shell' },
+          },
+        ],
+      })
+    )
+  )
+  assert.equal(
+    retries.every((result) => result.error === null),
+    true
+  )
+  assert.equal(
+    retries.filter((result) => result.data?.[0]?.duplicate === false).length,
+    1
+  )
+  console.log(
+    'Concurrent duplicate batches serialize to exactly one accepted event'
+  )
+  await repository.revokeObserverCredential(
+    base.tenantId,
+    'credential_benchmark',
+    BigInt(now)
+  )
+  assert.equal(
+    await repository.withRuntimeTransaction(() =>
+      repository.lockIngestAuthority(
+        base.tenantId,
+        'native_test',
+        'observer_b',
+        'credential_benchmark',
+        'binding_benchmark',
+        BigInt(now)
+      )
+    ),
+    false
+  )
+  console.log('Authority revoked after preflight cannot enter an ingest fold')
+  await client.query(`INSERT INTO projects_execution_items
+    (id, tenant_id, execution_id, external_session_id, binding_generation, kind, title, status, started_at, provenance)
+    SELECT 'page_' || lpad(i::text, 4, '0'), 'tenant_test', 'execution_paging', 'native_test', 1,
+      'command', 'shell', 'completed', 1000 + i / 3, 'native-log'
+    FROM generate_series(0, 1199) AS i`)
+  const seen = new Set<string>()
+  let cursor: string | undefined
+  const readStarted = performance.now()
+  for (;;) {
+    const rows = await repository.listItemsByExecution(
+      base.tenantId,
+      'execution_paging',
+      { limit: 200, cursor }
+    )
+    for (const row of rows) {
+      assert.equal(
+        seen.has(row.id),
+        false,
+        'cursor must not duplicate equal-timestamp items'
+      )
+      seen.add(row.id)
+    }
+    if (rows.length < 200) break
+    cursor = repository.itemCursorFor(rows.at(-1)!)
+  }
+  assert.equal(seen.size, 1200)
+  const plan = await client.query(`EXPLAIN (ANALYZE, FORMAT JSON)
+    SELECT id FROM projects_execution_items
+    WHERE tenant_id = 'tenant_test' AND execution_id = 'execution_paging'
+    AND (started_at > 1200 OR (started_at = 1200 AND id > 'page_0600'))
+    ORDER BY started_at, id LIMIT 200`)
+  const size = await client.query(
+    `SELECT pg_total_relation_size('projects_execution_items')::text AS bytes`
+  )
+  console.log(
+    `1200 tied-timestamp items paged without gaps/duplicates: ${(performance.now() - readStarted).toFixed(1)}ms; item relation ${size.rows[0].bytes} bytes`
+  )
+  console.log(
+    `Timeline query plan: ${JSON.stringify(plan.rows[0]['QUERY PLAN'])}`
+  )
 } finally {
   await disconnectDb()
   await client.end()
