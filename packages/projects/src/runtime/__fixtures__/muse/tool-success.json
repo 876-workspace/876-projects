@@ -1,0 +1,142 @@
+[
+  {
+    "schema_version": 1,
+    "id": "01a13c82-0888-7451-9690-2004407a999c",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 82,
+    "recorded_at": 1792016517256484,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "proposed",
+        "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+        "task_kind": "tool.read_file"
+      },
+      "kind": "task",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-089c-72d3-8454-8d446f6a888c",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 86,
+    "recorded_at": 1792016517276726,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "started",
+        "span_id": "cd80804f5da9d875",
+        "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6"
+      },
+      "kind": "task",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-089e-72d0-b197-ebd52b17c28f",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 87,
+    "recorded_at": 1792016517278741,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "tool_batch.effect.started",
+    "payload_schema_version": 1,
+    "payload": {
+      "kind": "tool_batch_effect",
+      "record": {
+        "call_id": "call_01a13c8206cf721c85a27d87b7ffe0ac",
+        "effect_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+        "kind": "started",
+        "model_call_index": 0,
+        "parallel_profile": {
+          "kind": "file_read",
+          "subject": "workspace:.agents/rules/876-projects-mcp.md"
+        },
+        "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+        "task_stream": {
+          "id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+          "kind": "task"
+        },
+        "tool_name": "read_file"
+      },
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-08a3-7722-a3d2-a5236ab8a6ec",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 88,
+    "recorded_at": 1792016517283901,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "tool_batch.effect.terminal",
+    "payload_schema_version": 1,
+    "payload": {
+      "kind": "tool_batch_effect",
+      "record": {
+        "call_id": "call_01a13c8206cf721c85a27d87b7ffe0ac",
+        "effect_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+        "kind": "terminal",
+        "model_call_index": 0,
+        "outcome": "<redacted>",
+        "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+        "task_stream": {
+          "id": "01a13c82-0882-7281-8e74-5dd5b2e784f6",
+          "kind": "task"
+        }
+      },
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-08af-7373-92a1-414e67a0ba9b",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 90,
+    "recorded_at": 1792016517295397,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "completed",
+        "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6"
+      },
+      "kind": "task",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "task_id": "01a13c82-0882-7281-8e74-5dd5b2e784f6"
+    }
+  }
+]

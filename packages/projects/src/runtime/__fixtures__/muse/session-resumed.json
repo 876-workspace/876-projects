@@ -1,0 +1,29 @@
+[
+  {
+    "schema_version": 1,
+    "id": "2c02388b-7281-4fca-98f2-b15ab9950331",
+    "stream": {
+      "kind": "session",
+      "id": "01a13293-ceb6-7981-b5d0-a6fb96766c5c"
+    },
+    "sequence": 334,
+    "recorded_at": 1791849910551366,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "session.opened.observed",
+    "payload_schema_version": 1,
+    "payload": {
+      "kind": "session_opened",
+      "record": {
+        "credential_backend": "file",
+        "data_dir_free_bytes": 14056243200,
+        "keychain_fallback_reason": "none",
+        "resume": true,
+        "schema_version": 1,
+        "security_mode": "normal",
+        "session_id": "01a13293-ceb6-7981-b5d0-a6fb96766c5c"
+      }
+    }
+  }
+]
