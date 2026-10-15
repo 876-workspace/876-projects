@@ -88,6 +88,7 @@ function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  authorization_record: orchestratorWrite('work.prepare'),
   guidance_resolve: read('projects.read', MINIMAL_PROFILES),
   guidance_get: read('projects.read', MINIMAL_PROFILES),
   // ---- Worker surface: reads ----

@@ -4,6 +4,7 @@ import {
   taskStatusSchema,
   runTaskAttemptSchema,
   executionMetadataSchema,
+  taskClassSchema,
 } from '@876/projects/contracts'
 
 export const taskKeySchema = z
@@ -19,6 +20,12 @@ const actorField = {
   createdByUserId: z.string().trim().min(1).max(200).nullable().optional(),
   createdByExecutionId: z.string().trim().min(1).max(200).nullable().optional(),
   assignedExecutionId: z.string().trim().min(1).max(200).nullable().optional(),
+}
+
+const semanticFields = {
+  content: z.string().trim().min(1).max(300).nullable().optional(),
+  activeForm: z.string().trim().min(1).max(300).nullable().optional(),
+  taskClass: taskClassSchema.nullable().optional(),
 }
 
 export const issueTasksParamsSchema = z.strictObject({
@@ -39,6 +46,7 @@ export const taskParamsSchema = z.strictObject({
 export const taskAttemptsParamsSchema = taskParamsSchema
 
 export const createTaskBodySchema = z.strictObject({
+  ...semanticFields,
   key: taskKeySchema.nullable().optional(),
   title: z.string().trim().min(1).max(300),
   description: z.string().max(10000).optional(),
@@ -57,6 +65,7 @@ export const createTaskBodySchema = z.strictObject({
 
 export const updateTaskBodySchema = z
   .strictObject({
+    ...semanticFields,
     retry: z.boolean().optional(),
     attemptStatus: runTaskAttemptSchema.shape.status.optional(),
     attemptSourceRef: z.string().trim().min(1).max(300).nullable().optional(),
@@ -91,6 +100,7 @@ export const updateTaskBodySchema = z
   )
 
 export const syncTaskInputSchema = z.strictObject({
+  ...semanticFields,
   externalTaskId: z.string().trim().min(1).max(300),
   title: z.string().trim().min(1).max(300),
   status: taskStatusSchema.optional(),

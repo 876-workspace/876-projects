@@ -7,18 +7,19 @@ outside module gating.
 
 ## Planes
 
-| Plane                   | Mechanism                                                                                                 | Where                                           |
-| ----------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| App module + permission | `requireAppAccess` (pages), `requireApiAccess` (BFF)                                                      | `apps/projects`                                 |
-| Session (mobile)        | `requireSessionAccess` / `requireInternalKeyOrSession`                                                    | `apps/projects-api/src/http/session-auth.ts`    |
-| Service module          | `[requireInternalKey, requireModules(...)]`                                                               | `apps/projects-api` route modules               |
-| Settings (mixed)        | cross-cutting: `requireApiPermission('settings.*')`; module-owned: `requireAppAccess({ module })`         | app settings pages + nav bindings               |
-| Portal                  | `requirePortalAccess` / `resolvePortalApiAccess` / `requirePortalGrant`                                   | app portal pages + BFF + service portal router  |
-| Integration client      | `requireIntegrationClient` + `requireIntegrationScope(scope)`                                             | `apps/projects-api/src/modules/integration`     |
-| Capture scope           | `requireCaptureWrite` (`projects.capture.write`) + `delivery` module                                      | agent-capture, harness-session capture routes   |
-| Cron                    | `requireInternalKeyOrCron`                                                                                | obligation routes                               |
-| MCP capability          | `MCP_TOOL_POLICY` + `withToolAuthorization`; modules inherited from service boundary (no second taxonomy) | `apps/projects-mcp` (`module-boundary.test.ts`) |
-| Console commercial      | persisted `application_modules` as the plan-selectable plane                                              | Console apps/[slug] plans + modules             |
+| Plane                   | Mechanism                                                                                                 | Where                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| App module + permission | `requireAppAccess` (pages), `requireApiAccess` (BFF)                                                      | `apps/projects`                                   |
+| Session (mobile)        | `requireSessionAccess` / `requireInternalKeyOrSession`                                                    | `apps/projects-api/src/http/session-auth.ts`      |
+| Service module          | `[requireInternalKey, requireModules(...)]`                                                               | `apps/projects-api` route modules                 |
+| Settings (mixed)        | cross-cutting: `requireApiPermission('settings.*')`; module-owned: `requireAppAccess({ module })`         | app settings pages + nav bindings                 |
+| Portal                  | `requirePortalAccess` / `resolvePortalApiAccess` / `requirePortalGrant`                                   | app portal pages + BFF + service portal router    |
+| Integration client      | `requireIntegrationClient` + `requireIntegrationScope(scope)`                                             | `apps/projects-api/src/modules/integration`       |
+| Capture scope           | `requireCaptureWrite` (`projects.capture.write`) + `delivery` module                                      | agent-capture, harness-session capture routes     |
+| Cron                    | `requireInternalKeyOrCron`                                                                                | obligation routes                                 |
+| MCP capability          | `MCP_TOOL_POLICY` + `withToolAuthorization`; modules inherited from service boundary (no second taxonomy) | `apps/projects-mcp` (`module-boundary.test.ts`)   |
+| Work intent             | Durable native-session/Issue authorization events, folded grants/revocations/prohibitions/lifts           | Projects API harness sessions + MCP mutation gate |
+| Console commercial      | persisted `application_modules` as the plan-selectable plane                                              | Console apps/[slug] plans + modules               |
 
 Module, permission, and feature slots stay independent per ADR-026: the
 module slot is never derived from permission prefixes, and flags only

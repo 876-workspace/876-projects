@@ -8,6 +8,7 @@ import {
   observerStatusSchema,
   taskRollupListSchema,
   type TimelineQuery,
+  type RuntimeObserverRegistration,
 } from '../runtime-contracts'
 import { z } from 'zod'
 
@@ -26,6 +27,22 @@ function timelineSuffix(query: TimelineQuery): string {
 
 export function createRuntimeResource(runtime: Runtime) {
   return {
+    registerObserver(
+      organizationId: string,
+      input: RuntimeObserverRegistration,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observers`,
+          body: input,
+          signal: options.signal,
+        },
+        observerStatusSchema.shape.observer.unwrap()
+      )
+    },
     timeline(
       organizationId: string,
       executionId: string,

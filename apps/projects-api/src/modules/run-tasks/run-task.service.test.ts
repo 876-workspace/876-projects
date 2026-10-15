@@ -50,6 +50,30 @@ beforeEach(() => {
 })
 
 describe('listAttemptsByRun', () => {
+  it('rejects invalid semantic snapshots before resolving or mutating data', async () => {
+    const results = await Promise.all([
+      service.createTask('org_1', 'PROJ-728', {
+        title: 'Implement phase 1: authorization',
+      }),
+      service.updateTask('org_1', 'itask_1', {
+        activeForm: 'Implementing phase 2: mirror',
+      }),
+      service.syncTasks('org_1', 'imprun_1', {
+        source: { sessionId: 'hses_1', harnessKey: 'muse-code' },
+        tasks: [
+          { externalTaskId: 'a', title: 'Add authorization gates' },
+          { externalTaskId: 'b', title: 'Stage 2: native mirror' },
+        ],
+      }),
+    ])
+    for (const result of results)
+      expect(result).toMatchObject({
+        data: null,
+        error: { code: 'projects/task-structural-wrapper' },
+      })
+    expect(mocks.resolveEnabledTenant).not.toHaveBeenCalled()
+    expect(mocks.resolveRun).not.toHaveBeenCalled()
+  })
   it('maps every attempt window to unix seconds', async () => {
     mocks.listAttemptsByRun.mockResolvedValue([
       attemptRow(),
@@ -90,10 +114,7 @@ describe('listAttemptsByRun', () => {
         taskAssignedExecutionId: 'agex_1',
       },
     ])
-    expect(mocks.listAttemptsByRun).toHaveBeenCalledWith(
-      tenantId,
-      'imprun_1'
-    )
+    expect(mocks.listAttemptsByRun).toHaveBeenCalledWith(tenantId, 'imprun_1')
   })
 
   it('propagates tenant and run errors without querying', async () => {

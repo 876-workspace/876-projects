@@ -16,6 +16,7 @@ import {
   AI_HARNESS_KEY_MAX,
   AI_ROUTE_KEY_MAX,
   AI_RAW_MODEL_IDENTIFIER_MAX,
+  STEP_KINDS,
 } from '@876/projects/contracts'
 import type { ListActiveDeliveryScopesQuery } from '@876/projects/contracts'
 
@@ -45,7 +46,7 @@ export const STEP_STATUSES = [
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
 
-export const STEP_KINDS = ['group', 'gate'] as const
+export { STEP_KINDS } from '@876/projects/contracts'
 export const stepKindSchema = z.enum(STEP_KINDS)
 
 export const TASK_STATUSES = [

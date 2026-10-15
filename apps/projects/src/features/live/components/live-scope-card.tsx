@@ -23,6 +23,10 @@ import {
 import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
 import { currentWorkLabel } from '../current-work-label'
 import { displayStateLabel } from '../display-state'
+import {
+  isSemanticTaskClass,
+  selectLiveHeadline,
+} from '@876/projects/contracts'
 import '../live-delivery.css'
 
 export function LiveScopeCard({
@@ -53,32 +57,61 @@ export function LiveScopeCard({
     work?.run?.status === 'failed' ||
     state === 'completed-recently' ||
     state === 'failed-recently'
-  const status = terminal
-    ? work?.run?.status === 'completed' || state === 'completed-recently'
-      ? 'Completed'
-      : 'Failed'
-    : live.length
-      ? 'Live'
-      : freshness !== 'fresh'
-        ? 'Reconnecting…'
-        : state === 'paused'
-          ? 'Paused'
-          : state === 'blocked'
-            ? 'Blocked'
-            : 'Idle'
-  const phase = runPhase(
+  const status = work?.runtimeState
+    ? displayStateLabel(work.runtimeState)
+    : lead?.displayState
+      ? displayStateLabel(lead.displayState.state)
+      : terminal
+        ? work?.run?.status === 'completed' || state === 'completed-recently'
+          ? 'Completed'
+          : 'Failed'
+        : live.length
+          ? 'Live'
+          : freshness !== 'fresh'
+            ? 'Reconnecting…'
+            : state === 'paused'
+              ? 'Paused'
+              : state === 'blocked'
+                ? 'Blocked'
+                : 'Idle'
+  const fallbackPhase = runPhase(
     !assignedWork && state === 'verifying' ? 'verifying' : work?.run?.status
   )
+  const phase = work?.activity
+    ? { label: work.activity.pill, tone: fallbackPhase.tone }
+    : fallbackPhase
   const projectName = scope.project.name.trim() || scope.project.key
   const title = assignedWork ? assignedWork.issue.title : scope.scope.title
+  const headlineTasks = (
+    work?.taskPreview?.current ??
+    scope.progress.current ??
+    []
+  )
+    .filter((task) => isSemanticTaskClass(task.taskClass ?? null))
+    .map((task) => ({
+      title: task.title,
+      activeForm: task.activeForm ?? null,
+      status: task.status,
+      taskClass: task.taskClass ?? null,
+      lintFlagged: task.headlineEligible === false,
+      headlineEligible: task.headlineEligible,
+    }))
+  const fallbackCopy = assignedWork ? 'Working' : currentWorkLabel(scope)
+  const selectedHeadline =
+    selectLiveHeadline({
+      tasks: headlineTasks,
+      activeStepTitle:
+        work?.currentStep?.status === 'running' ? work.currentStep.title : null,
+      issueTitle: work?.issue.title ?? '',
+    }) || fallbackCopy
+  // The title link already names the issue; repeating it as the description
+  // renders the title twice. Prefer the lifecycle-aware fallback instead.
   const description =
-    work?.run?.status === 'verifying' ||
-    (!assignedWork && state === 'verifying')
-      ? (work?.currentStep?.title ?? currentWorkLabel(scope))
-      : (work?.taskPreview?.current?.[0]?.title ??
-        (!assignedWork ? scope.progress.current?.[0]?.title : undefined) ??
-        work?.currentStep?.title ??
-        (assignedWork ? 'Working' : currentWorkLabel(scope)))
+    selectedHeadline === title
+      ? fallbackCopy === title
+        ? 'Working'
+        : fallbackCopy
+      : selectedHeadline
   const lastActivity =
     work?.meaningfulActivityAt ??
     (assignedWork
@@ -250,10 +283,8 @@ export function LiveScopeCard({
       scope.signal?.state !== 'live' &&
       scope.signal?.lastSeenAt != null ? (
         <p className="text-fg-muted mt-2 text-xs">
-          {lead?.displayState
-            ? displayStateLabel(lead.displayState.state)
-            : 'No signal'}{' '}
-          · last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
+          {lead?.displayState || work?.runtimeState ? 'Signal' : 'No signal'} ·
+          last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
         </p>
       ) : null}
       {expanded ? (

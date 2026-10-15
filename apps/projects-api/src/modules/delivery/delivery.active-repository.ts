@@ -7,6 +7,11 @@ import {
   resolveProjectIdentity,
 } from '@876/projects/project-identity'
 import type { ListActiveDeliveryWorkQuery } from '@876/projects/contracts'
+import {
+  effectiveTaskProjection,
+  liveTaskPreviewSchema,
+  runTaskAttemptSchema,
+} from '@876/projects/contracts'
 import { LIVE_EXECUTION_TTL_SECONDS } from './delivery.presence.js'
 import {
   HOME_VISIBILITY_HORIZON_SECONDS,
@@ -130,6 +135,15 @@ export function buildActiveWorkQuery(
     ), candidates AS (
       SELECT * FROM run_candidates
       UNION ALL
+      SELECT i.id, i.milestone_id, NULL::text, 1, session.last_seen_at, NULL::text
+      FROM live_issues i JOIN projects_harness_sessions session
+        ON session.tenant_id = ${tenantId} AND session.project_id = i.project_id
+        AND session.metadata->'admittedWork'->>'issueId' = i.id
+        AND session.status = 'active'
+      WHERE session.last_seen_at >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${HOME_VISIBILITY_HORIZON_SECONDS}
+        AND session.metadata->'admittedWork'->>'bound' = 'true'
+        AND NOT EXISTS (SELECT 1 FROM run_candidates r WHERE r.issue_id = i.id)
+      UNION ALL
       SELECT i.id, i.milestone_id, NULL::text, 6, i.updated_at, NULL::text FROM live_issues i
       WHERE ${
         query.liveView
@@ -159,7 +173,7 @@ export function buildActiveWorkQuery(
         AND ${query.perMilestoneLimit ? Prisma.sql`milestone_position <= ${query.perMilestoneLimit}` : Prisma.sql`TRUE`}
         AND ${
           query.liveOnly
-            ? Prisma.sql`run_id IS NOT NULL AND EXISTS (
+            ? Prisma.sql`(run_id IS NULL OR EXISTS (
           SELECT 1 FROM projects_executions live_execution
           LEFT JOIN projects_harness_sessions live_session
             ON live_session.tenant_id = live_execution.tenant_id
@@ -176,7 +190,7 @@ export function buildActiveWorkQuery(
                   AND live_event.execution_id = live_execution.id), 0)
             )
               >= FLOOR(EXTRACT(EPOCH FROM NOW())) - ${LIVE_EXECUTION_TTL_SECONDS}
-        )`
+        ))`
             : Prisma.sql`TRUE`
         }
       ORDER BY position LIMIT ${query.limit + 1}
@@ -247,6 +261,10 @@ export function buildActiveWorkQuery(
         COALESCE((SELECT MAX(a.occurred_at) FROM projects_delivery_events a WHERE a.tenant_id = ${tenantId} AND a.run_id = r.id AND a.event_type NOT IN ('heartbeat', 'presence-renewed', 'session-heartbeat')), 0)),
       'taskCounts', COALESCE(task_counts.item, '{"total":0,"pending":0,"inProgress":0,"blocked":0,"completed":0,"canceled":0,"skipped":0,"failed":0}'::jsonb),
       'taskPreview', COALESCE(task_counts.preview, '{"current":[],"upcoming":[],"recent":[]}'::jsonb),
+      'semanticTasks', COALESCE(task_counts.all_tasks, '[]'::jsonb),
+      'trackingSystemWork', EXISTS (SELECT 1 FROM projects_issue_labels issue_label
+        JOIN projects_labels label ON label.id = issue_label.label_id AND label.tenant_id = ${tenantId}
+        WHERE issue_label.issue_id = i.id AND label.name = 'tracking-system'),
       'verification', COALESCE(verification.item, '{"passed":0,"failed":0,"pending":0,"skipped":0}'::jsonb),
       'harnessSession', session.item,
       'developmentLinks', COALESCE(development_links.items, '[]'::jsonb),
@@ -298,7 +316,7 @@ export function buildActiveWorkQuery(
       ) selected
     ) software_entities ON TRUE
     LEFT JOIN LATERAL (
-      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status, 'startedAt', s.started_at) AS item,
+      SELECT jsonb_build_object('id', s.id, 'key', s.key, 'title', s.title, 'status', s.status, 'kind', s.kind, 'startedAt', s.started_at) AS item,
         jsonb_build_object(
           'currentIndex', (SELECT COUNT(*) FROM projects_run_steps prior
             WHERE prior.tenant_id = ${tenantId} AND prior.run_id = r.id AND prior.position <= s.position),
@@ -342,6 +360,7 @@ export function buildActiveWorkQuery(
         'failed', COUNT(*) FILTER (WHERE task_status = 'failed')
       ) AS item,
       MAX(activity_at) AS activity_at,
+      COALESCE(jsonb_agg(preview ORDER BY position, id), '[]'::jsonb) AS all_tasks,
       jsonb_build_object(
         'current', COALESCE(jsonb_agg(preview ORDER BY position, id) FILTER (WHERE task_status = 'in-progress' AND rank <= 2), '[]'::jsonb),
         'upcoming', COALESCE(jsonb_agg(preview ORDER BY position, id) FILTER (WHERE task_status = 'pending' AND rank <= 2), '[]'::jsonb),
@@ -354,6 +373,7 @@ export function buildActiveWorkQuery(
             CASE WHEN attempt.status = 'completed' THEN attempt.completed_at END DESC NULLS LAST,
             task.position, task.id) AS rank,
           jsonb_build_object('id', task.id, 'title', task.title, 'status', attempt.status,
+            'activeForm', task.active_form, 'taskClass', task.task_class,
             'startedAt', attempt.started_at, 'completedAt', attempt.completed_at) AS preview
         FROM projects_run_tasks task
         JOIN LATERAL (
@@ -363,11 +383,16 @@ export function buildActiveWorkQuery(
           ORDER BY attempt.attempt_number DESC LIMIT 1
         ) attempt ON TRUE
         WHERE task.tenant_id = ${tenantId} AND task.issue_id = i.id
+          AND NOT (task.origin = 'harness'
+            AND EXISTS (SELECT 1 FROM projects_run_task_sync_links native_link WHERE native_link.tenant_id = ${tenantId} AND native_link.task_id = task.id)
+            AND NOT EXISTS (SELECT 1 FROM projects_run_task_sync_links native_link WHERE native_link.tenant_id = ${tenantId} AND native_link.task_id = task.id AND COALESCE((native_link.metadata->>'stale')::boolean, FALSE) = FALSE))
       ) task_statuses
     ) task_counts ON r.id IS NOT NULL
     LEFT JOIN LATERAL (
       SELECT jsonb_build_object(
         'passed', COUNT(*) FILTER (WHERE status = 'passed'),
+        'githubChecksPending', COALESCE(bool_or(status = 'pending' AND external_url LIKE 'https://github.com/%/actions/runs/%'), FALSE),
+        'githubChecksFailed', COALESCE(bool_or(status = 'failed' AND external_url LIKE 'https://github.com/%/actions/runs/%'), FALSE),
         'failed', COUNT(*) FILTER (WHERE status = 'failed'),
         'pending', COUNT(*) FILTER (WHERE status = 'pending'),
         'skipped', COUNT(*) FILTER (WHERE status = 'skipped'),
@@ -378,9 +403,13 @@ export function buildActiveWorkQuery(
     ) verification ON r.id IS NOT NULL
     LEFT JOIN LATERAL (
       SELECT jsonb_build_object('id', s.id, 'harnessKey', s.harness_key,
-        'status', s.status, 'lastSeenAt', s.last_seen_at) AS item
+        'status', s.status, 'lastSeenAt', s.last_seen_at,
+        'admittedAt', (s.metadata->'admittedWork'->>'admittedAt')::bigint,
+        'activity', s.metadata->'admittedWork'->>'activity') AS item
       FROM projects_harness_sessions s
-      WHERE s.tenant_id = ${tenantId} AND s.id = r.harness_session_id
+      WHERE s.tenant_id = ${tenantId} AND (s.id = r.harness_session_id OR
+        (r.id IS NULL AND s.project_id = i.project_id AND s.status = 'active' AND s.metadata->'admittedWork'->>'issueId' = i.id))
+      ORDER BY s.last_seen_at DESC
       LIMIT 1
     ) session ON TRUE
     LEFT JOIN LATERAL (
@@ -416,6 +445,14 @@ export async function listActiveWork(
   return rows.map(({ item }) => {
     const parsed = z
       .object({
+        semanticTasks: z
+          .array(
+            liveTaskPreviewSchema.extend({
+              status: runTaskAttemptSchema.shape.status,
+            })
+          )
+          .optional(),
+        trackingSystemWork: z.boolean().optional(),
         project: z
           .object({
             manualIdentity: manualProjectIdentitySchema.nullable(),
@@ -426,9 +463,50 @@ export async function listActiveWork(
       .passthrough()
       .parse(item)
     const { manualIdentity, detectedIdentity, ...project } = parsed.project
+    const { semanticTasks, trackingSystemWork, ...work } = parsed
+    const tasks = semanticTasks
+      ?.map((task) => {
+        const projection = effectiveTaskProjection(task, trackingSystemWork)
+        return {
+          ...task,
+          headlineEligible: projection.headlineEligible,
+          lintCodes: projection.lintCodes,
+        }
+      })
+      .filter((task) => task.headlineEligible)
+    const taskCounts = tasks
+      ? {
+          total: tasks.length,
+          pending: tasks.filter((task) => task.status === 'pending').length,
+          inProgress: tasks.filter((task) => task.status === 'in-progress')
+            .length,
+          blocked: tasks.filter((task) => task.status === 'blocked').length,
+          completed: tasks.filter((task) => task.status === 'completed').length,
+          canceled: tasks.filter((task) => task.status === 'canceled').length,
+          skipped: tasks.filter((task) => task.status === 'skipped').length,
+          failed: tasks.filter((task) => task.status === 'failed').length,
+        }
+      : undefined
     return {
       item: {
-        ...parsed,
+        ...work,
+        ...(tasks
+          ? {
+              taskCounts,
+              taskPreview: {
+                current: tasks
+                  .filter((task) => task.status === 'in-progress')
+                  .slice(0, 2),
+                upcoming: tasks
+                  .filter((task) => task.status === 'pending')
+                  .slice(0, 2),
+                recent: tasks
+                  .filter((task) => task.status === 'completed')
+                  .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+                  .slice(0, 1),
+              },
+            }
+          : {}),
         project: {
           ...project,
           identity: resolveProjectIdentity(manualIdentity, detectedIdentity),

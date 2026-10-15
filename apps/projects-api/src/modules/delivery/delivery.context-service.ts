@@ -47,6 +47,7 @@ import {
   planWebUrl,
   trackingWarningSchema,
   workIntentSchema,
+  effectiveTaskProjection,
 } from '@876/projects/contracts'
 import * as runTaskService from '../run-tasks/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
@@ -166,7 +167,15 @@ export async function getCompactRunContext(
     planResult.error.code !== 'projects/plan-not-found'
   )
     return { data: null, error: planResult.error }
-  const runTasks = tasks.data.filter((task) => task.runAttempt !== null)
+  const trackingSystemWork = issue.labels.some(
+    (label) => label.name === 'tracking-system'
+  )
+  const runTasks = tasks.data.filter(
+    (task) =>
+      task.runAttempt !== null &&
+      !task.nativeRemoved &&
+      effectiveTaskProjection(task, trackingSystemWork).headlineEligible
+  )
 
   const taskCounts = {
     total: runTasks.length,

@@ -103,7 +103,8 @@ export async function runNativePresence(
   harness: 'codex' | 'muse',
   hostPid: number,
   signal: AbortSignal,
-  warn: (message: string) => void
+  warn: (message: string) => void,
+  observeChecklist?: (value: unknown) => void
 ) {
   const nativeSessionId = env.PROJECTS_EXTERNAL_SESSION_ID
   if (!nativeSessionId || !Number.isSafeInteger(hostPid) || hostPid <= 1)
@@ -160,13 +161,11 @@ export async function runNativePresence(
             chunk.bytes.length > 0 && chunk.bytes.at(-1) !== 0x0a
           if (skippingOversizedRecord) lines.pop()
           for (const line of lines) {
-            if (line.trim())
-              observeNativePresence(
-                state,
-                JSON.parse(line),
-                harness,
-                nativeSessionId
-              )
+            if (line.trim()) {
+              const value: unknown = JSON.parse(line)
+              observeChecklist?.(value)
+              observeNativePresence(state, value, harness, nativeSessionId)
+            }
           }
           offset = chunk.nextOffset
           if (offset < size && chunk.byteSize > 0) continue

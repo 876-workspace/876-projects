@@ -24,6 +24,8 @@ export function displayStateLabel(state: ExecutionDisplayState): string {
       return 'Verifying'
     case 'working':
       return 'Live'
+    case 'starting':
+      return 'Starting'
     case 'idle':
       return 'Idle'
     case 'quiet':

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as service from './run-task.service.js'
+import * as nativeChecklist from './native-checklist.service.js'
 import {
   createTaskBodySchema,
   issueTasksParamsSchema,
@@ -10,6 +11,29 @@ import {
   taskParamsSchema,
   updateTaskBodySchema,
 } from './run-task.schemas.js'
+
+export async function ingestNativeChecklist(req: Request, res: Response) {
+  const params = runTasksParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await nativeChecklist.ingestNativeChecklist(
+      params.organizationId,
+      params.runId,
+      syncTasksBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function listNativeChecklists(req: Request, res: Response) {
+  const params = runTasksParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await nativeChecklist.listNativeChecklists(
+      params.organizationId,
+      params.runId
+    )
+  )
+}
 
 export async function listTasks(req: Request, res: Response) {
   const params = runTasksParamsSchema.parse(req.params)

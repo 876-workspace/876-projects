@@ -3,6 +3,7 @@ import { projectIdentitySchema } from './project-identity'
 import { trackingWarningSchema, workIntentSchema } from './work-intake'
 
 import {
+  taskClassSchema,
   taskStatusSchema,
   executionRoleSchema,
   executionStatusSchema,
@@ -16,7 +17,10 @@ import {
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
 import { executionConfigurationSchema } from './ai-runtime'
-import { executionDisplayStateDetailSchema } from './runtime/display-state'
+import {
+  executionDisplayStateDetailSchema,
+  executionDisplayStateSchema,
+} from './runtime/display-state'
 
 export const EXECUTION_REPORT_KINDS = [
   'orchestration',
@@ -300,14 +304,27 @@ export type ActiveExecutionSummary = z.infer<
   typeof activeExecutionSummarySchema
 >
 export const liveTaskPreviewSchema = z.strictObject({
+  headlineEligible: z.boolean().optional(),
+  lintCodes: z.array(z.string()).optional(),
   id: z.string(),
   title: z.string().max(300),
+  activeForm: z.string().max(300).nullable().optional(),
+  taskClass: taskClassSchema.nullable().optional(),
   status: taskStatusSchema,
   startedAt: z.number().int().nullable(),
   completedAt: z.number().int().nullable(),
 })
 
 export const activeDeliveryWorkSchema = z.object({
+  runtimeState: executionDisplayStateSchema.optional(),
+  activity: z
+    .object({
+      pill: z.string(),
+      detail: z.string().nullable(),
+      github: z.boolean(),
+      source: z.enum(['github', 'step', 'task', 'startup', 'run']),
+    })
+    .optional(),
   object: z.literal('projects.active-delivery-work'),
   softwareEntities: z
     .array(z.object({ id: z.string(), key: z.string(), name: z.string() }))
@@ -372,6 +389,7 @@ export const activeDeliveryWorkSchema = z.object({
       key: z.string(),
       title: z.string(),
       status: stepStatusSchema,
+      kind: z.string().nullable().optional(),
       startedAt: z.number().nullable().optional(),
     })
     .nullable(),
@@ -442,6 +460,8 @@ export const activeDeliveryWorkSchema = z.object({
     }),
   verification: z
     .object({
+      githubChecksPending: z.boolean().optional(),
+      githubChecksFailed: z.boolean().optional(),
       activityAt: z.number().nullable().optional(),
       passed: z.number().int().nonnegative(),
       failed: z.number().int().nonnegative(),
@@ -451,6 +471,8 @@ export const activeDeliveryWorkSchema = z.object({
     .default({ passed: 0, failed: 0, pending: 0, skipped: 0 }),
   harnessSession: z
     .object({
+      admittedAt: z.number().nullable().optional(),
+      activity: z.string().nullable().optional(),
       id: z.string(),
       harnessKey: z.string().nullable(),
       status: z.string(),

@@ -60,6 +60,10 @@ export {
   stepStatusSchema,
   STEP_KINDS,
   stepKindSchema,
+  TASK_CLASSES,
+  taskClassSchema,
+  AUTHORIZED_ACTIONS,
+  authorizedActionSchema,
   TASK_STATUSES,
   taskStatusSchema,
   BRIEF_STATUSES,
@@ -691,5 +695,8 @@ export type {
 export * from './plans'
 export * from './plan-artifacts'
 export * from './work-intake'
+export * from './work-structure'
+export * from './work-lints'
+export * from './task-mirror'
 export * from './types/plan-lineage'
 export * from './types/modules'

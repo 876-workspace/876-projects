@@ -21,6 +21,7 @@ export const executionDisplayStateSchema = z.enum([
   'quota-exhausted',
   'verifying',
   'working',
+  'starting',
   'idle',
   'quiet',
   'telemetry-blind',
@@ -319,6 +320,18 @@ export function computeExecutionDisplayState(
       ...(lastRuntimeEventAt != null
         ? [{ kind: 'runtime-event', at: lastRuntimeEventAt }]
         : []),
+    ])
+
+  // 6b. Starting: the observer/session is admitted but no active
+  // runtime turn exists yet. This is a derived presentation of the
+  // startup grace, never a persisted Run status.
+  if (
+    (observerHealth === 'starting' || nativeSessionState === 'starting') &&
+    now - (runStartedAt ?? lastActivityAt ?? 0) <= 60
+  )
+    return result('starting', 'session-starting', [
+      ...activityEvidence,
+      ...sessionEvidence,
     ])
 
   // 7. Explicit native idle/awaiting-input.

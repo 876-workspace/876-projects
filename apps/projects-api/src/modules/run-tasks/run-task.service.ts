@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { validateSemanticTasks } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
@@ -161,6 +162,14 @@ export async function createTask(
   issueRef: string,
   body: CreateTaskBody
 ): Promise<ServiceResult<SerializedRunTask>> {
+  const violations = validateSemanticTasks([body])
+  if (violations.length > 0)
+    return {
+      data: null,
+      error: getError('projects/task-structural-wrapper', {
+        description: violations.map((item) => item.message).join('\n'),
+      }),
+    }
   const context = await resolveIssueContext(organizationId, issueRef)
   if ('error' in context) return { data: null, error: context.error }
   const runResolution = await resolveRunForIssue(
@@ -268,6 +277,9 @@ export async function createTask(
       parentTaskId: body.parentTaskId ?? null,
       key: body.key ?? null,
       title: body.title,
+      content: body.content ?? null,
+      activeForm: body.activeForm ?? null,
+      taskClass: body.taskClass ?? null,
       description: body.description ?? '',
       status: body.status ?? 'pending',
       position: body.position ?? existing.length,
@@ -335,6 +347,16 @@ export async function updateTask(
   taskId: string,
   body: UpdateTaskBody
 ): Promise<ServiceResult<SerializedRunTask>> {
+  const violations = validateSemanticTasks([
+    { ...body, title: body.title ?? '' },
+  ])
+  if (violations.length > 0)
+    return {
+      data: null,
+      error: getError('projects/task-structural-wrapper', {
+        description: violations.map((item) => item.message).join('\n'),
+      }),
+    }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const tenantId = tenant.data.id
@@ -412,6 +434,9 @@ export async function updateTask(
         ? { parentTaskId: body.parentTaskId }
         : {}),
       ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.content !== undefined ? { content: body.content } : {}),
+      ...(body.activeForm !== undefined ? { activeForm: body.activeForm } : {}),
+      ...(body.taskClass !== undefined ? { taskClass: body.taskClass } : {}),
       ...(body.description !== undefined
         ? { description: body.description }
         : {}),
@@ -564,6 +589,14 @@ export async function syncTasks(
   runId: string,
   body: SyncTasksBody
 ): Promise<ServiceResult<RunTaskSyncResult>> {
+  const violations = validateSemanticTasks(body.tasks)
+  if (violations.length > 0)
+    return {
+      data: null,
+      error: getError('projects/task-structural-wrapper', {
+        description: violations.map((item) => item.message).join('\n'),
+      }),
+    }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
   const run = await resolveRun(tenant.data.id, runId)
@@ -641,6 +674,9 @@ export async function syncTasks(
     }
   }
   const snapshotRows = body.tasks.map((item, index) => ({
+    content: item.content ?? null,
+    activeForm: item.activeForm ?? null,
+    taskClass: item.taskClass ?? null,
     externalTaskId: item.externalTaskId,
     title: item.title,
     status: item.status ?? 'pending',

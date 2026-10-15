@@ -198,7 +198,8 @@ async function authorizeGrantedWorkerRequest(
     )
   if (
     route === 'GET /delivery/harness-sessions/:sessionId' ||
-    route === 'POST /delivery/runs/:runId/tasks/sync'
+    route === 'POST /delivery/runs/:runId/tasks/sync' ||
+    route === 'POST /delivery/runs/:runId/native-checklists'
   ) {
     const execution = await retrieveExecution(
       input.organizationId,

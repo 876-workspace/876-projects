@@ -24,7 +24,7 @@ describe('runtime schemas', () => {
       registerObserverBodySchema.parse({
         externalSessionId: 'native_1',
         harnessKey: 'claude-code',
-        executionId: 'agex_forged',
+        organizationId: 'org_forged',
       })
     ).toThrow()
   })
@@ -55,7 +55,9 @@ describe('runtime schemas', () => {
       source: 'otlp',
       kind: 'turn.started',
     }
-    expect(ingestEventsBodySchema.parse({ events: [event] }).events).toHaveLength(1)
+    expect(
+      ingestEventsBodySchema.parse({ events: [event] }).events
+    ).toHaveLength(1)
     expect(() => ingestEventsBodySchema.parse({ events: [] })).toThrow()
   })
 })

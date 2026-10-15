@@ -9,9 +9,11 @@ calls. Never fabricate presence or borrow an unrelated process or execution.
 Read this complete guide before repository work and resume/takeover. Preserve
 the user's planning, model, reasoning, execution and delegation preferences.
 Implementation: development_work_prepare → development_session_start → Run →
-execution queued/running → run_tasks_sync → run_tasks_list. Reuse assignments.
-Maintain native todos when exposed; otherwise disclose and use Projects tasks.
-Sync before edits and meaningful transitions; Plans/Steps do not replace todos.
+execution queued/running. Reuse assignments. Maintain semantic native todos for
+substantive work with multiple meaningful steps. Supported mirrors own Projects
+sync; otherwise disclose and use Projects Tasks, syncing and reading back stable
+IDs at meaningful transitions. Trivial one-step work needs one Task or none;
+questions need none. Tracking-only setup creates no Live work session.
 
 Do not create heartbeat/lease traffic, poll Live, or add tracking mechanics to
 semantic todos. Read execution_runtime_state_get only for an explicit presence

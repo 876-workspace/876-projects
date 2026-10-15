@@ -1,17 +1,8 @@
 import { z } from 'zod'
-import { observerCapabilitiesSchema } from '@876/projects/runtime/capabilities'
+import { runtimeObserverRegistrationSchema } from '@876/projects/contracts'
 import { runtimeEventIngestSchema } from '@876/projects/runtime/envelope'
 
-export const registerObserverBodySchema = z
-  .object({
-    projectId: z.string().min(1).max(200).nullable().optional(),
-    externalSessionId: z.string().min(1).max(300),
-    harnessKey: z.string().min(1).max(100),
-    harnessVersion: z.string().max(100).nullable().optional(),
-    adapterInstanceId: z.string().min(1).max(300).optional(),
-    capabilities: observerCapabilitiesSchema.optional(),
-  })
-  .strict()
+export const registerObserverBodySchema = runtimeObserverRegistrationSchema
 export type RegisterObserverBody = z.infer<typeof registerObserverBodySchema>
 
 export const observerHeartbeatBodySchema = z

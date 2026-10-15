@@ -6,6 +6,7 @@ import type {
 import {
   LIVE_EXECUTION_TTL_SECONDS,
   presenceFailureCodeSchema,
+  deriveActivity,
 } from '@876/projects/contracts'
 import {
   computeExecutionDisplayState,
@@ -126,7 +127,7 @@ function decorateExecution(
       failureCode.success && execution.presenceFailure != null
         ? { code: failureCode.data, at: execution.presenceFailure.at }
         : null,
-    runStartedAt: item.run?.startedAt ?? null,
+    runStartedAt: execution.startedAt ?? item.run?.startedAt ?? null,
     verificationAt: item.verification?.activityAt ?? null,
     approvalRequestedAt: projection?.approvalRequestedAt ?? null,
     approvalDecidedAt: projection?.approvalDecidedAt ?? null,
@@ -178,9 +179,58 @@ export function addExecutionPresence(
   const presence = [...running]
     .map((execution) => execution.presence!)
     .sort((a, b) => PRESENCE_ORDER[a.state] - PRESENCE_ORDER[b.state])[0]
+  const task = item.taskPreview?.current.find(
+    (task) => task.headlineEligible !== false
+  )
+  const activeStep =
+    item.currentStep?.status === 'running' ? item.currentStep : null
+  const activity = deriveActivity({
+    github: {
+      checksPending: item.verification.githubChecksPending,
+      checksFailed: item.verification.githubChecksFailed,
+    },
+    activeStepKind: activeStep?.kind,
+    activeStepTitle: activeStep?.title,
+    activeTaskActiveForm: task?.activeForm ?? task?.title,
+    activeTaskClass: task?.taskClass,
+    startupFallback:
+      running.length > 0 && !activeStep && !task && !item.blocked,
+    runStatus: item.run?.status,
+  })
+  const sessionActivity =
+    !item.run && item.harnessSession?.admittedAt != null
+      ? item.harnessSession.activity
+      : null
 
   return {
     ...item,
+    runtimeState:
+      executions.find((execution) => execution.displayState)?.displayState
+        ?.state ??
+      (!item.run && item.harnessSession?.admittedAt != null
+        ? nowSeconds - item.harnessSession.admittedAt < 60
+          ? 'starting'
+          : 'telemetry-degraded'
+        : 'idle'),
+    activity: sessionActivity
+      ? {
+          pill: sessionActivity,
+          detail: null,
+          github: false,
+          source: 'startup',
+        }
+      : {
+          ...activity,
+          source: activity.github
+            ? 'github'
+            : activeStep?.kind
+              ? 'step'
+              : task
+                ? 'task'
+                : activity.pill === 'Getting ready'
+                  ? 'startup'
+                  : 'run',
+        },
     orchestrator,
     activeExecutions,
     presence: presence ?? {

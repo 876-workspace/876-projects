@@ -24,7 +24,12 @@ export async function listActiveWork(
     .map((row) =>
       addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
     )
-    .filter((item) => !query.liveOnly || item.presence?.state === 'live')
+    .filter(
+      (item) =>
+        !query.liveOnly ||
+        item.presence?.state === 'live' ||
+        item.runtimeState === 'starting'
+    )
   return {
     data: {
       items: items.slice(0, query.limit),

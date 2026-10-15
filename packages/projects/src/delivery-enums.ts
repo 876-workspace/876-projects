@@ -1,6 +1,15 @@
 import { z } from 'zod'
+import { STEP_KINDS_LEGACY, STEP_KINDS_V3 } from './work-structure'
 
 export const LIVE_EXECUTION_TTL_SECONDS = 90
+
+export {
+  AUTHORIZED_ACTIONS,
+  TASK_CLASSES,
+  authorizedActionSchema,
+  taskClassSchema,
+} from './work-structure'
+export type { AuthorizedAction, StepKindV3, TaskClass } from './work-structure'
 
 export const presenceFailureCodeSchema = z.enum([
   'config',
@@ -55,7 +64,7 @@ export const STEP_STATUSES = [
   'canceled',
 ] as const
 export const stepStatusSchema = z.enum(STEP_STATUSES)
-export const STEP_KINDS = ['group', 'gate'] as const
+export const STEP_KINDS = [...STEP_KINDS_V3, ...STEP_KINDS_LEGACY] as const
 export const stepKindSchema = z.enum(STEP_KINDS)
 export const TASK_STATUSES = [
   'pending',

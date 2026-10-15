@@ -71,8 +71,8 @@ describe('managed repository contract', () => {
     await writeFile(
       join(root, 'AGENTS.md'),
       projectsManagedBlock.replace(
-        'mandatory for authorized',
-        'optional for authorized'
+        'Perform Projects intake',
+        'Skip Projects intake'
       )
     )
     expect((await inspectProjectsContract(root)).state).toBe('edited-by-hand')

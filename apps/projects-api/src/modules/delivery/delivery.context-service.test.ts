@@ -68,6 +68,7 @@ const run = {
   planRevisionId: 'wrev_1',
 }
 const issue = {
+  labels: [],
   id: 'iss_1',
   identifier: 'PROJ-1',
   title: 'Compact context',
@@ -134,6 +135,7 @@ beforeEach(() => {
     data: [
       {
         status: 'completed',
+        title: 'Project native work into semantic Tasks',
         description: 'SECRET_TASK_DESCRIPTION',
         runAttempt: { status: 'in-progress' },
       },
@@ -202,7 +204,13 @@ describe('compact run context', () => {
 
   it('counts failed run attempts independently of canonical task status', async () => {
     mocks.runTasks.listRunTasks.mockResolvedValue({
-      data: [{ status: 'completed', runAttempt: { status: 'failed' } }],
+      data: [
+        {
+          title: 'Verify native checklist projection',
+          status: 'completed',
+          runAttempt: { status: 'failed' },
+        },
+      ],
       error: null,
     })
     const result = await getCompactRunContext('org_1', 'imprun_1')

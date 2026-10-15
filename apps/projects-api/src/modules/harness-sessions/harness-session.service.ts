@@ -34,6 +34,12 @@ function protectedMetadata(
   delete metadata.leaseObservedAt
   delete metadata.leaseTokenHash
   delete metadata.leaseExecutionId
+  delete metadata.authorizationIssueId
+  delete metadata.admittedWork
+  if (existing?.admittedWork !== undefined)
+    metadata.admittedWork = existing.admittedWork
+  if (existing?.authorizationIssueId !== undefined)
+    metadata.authorizationIssueId = existing.authorizationIssueId
   if (existing?.leaseObservedAt !== undefined)
     metadata.leaseObservedAt = existing.leaseObservedAt
   if (existing?.leaseTokenHash !== undefined)
@@ -239,4 +245,22 @@ export async function resolveTenantSession(
       description: 'The harness session is linked to a different project.',
     })
   return null
+}
+
+export async function recordWorkAdmission(
+  organizationId: string,
+  sessionId: string,
+  issueId: string,
+  activity: string
+) {
+  const session = await retrieveSession(organizationId, sessionId)
+  if (session.error) return session
+  await repository.recordWorkAdmission(
+    session.data.tenantId,
+    sessionId,
+    issueId,
+    activity,
+    nowUnixSeconds()
+  )
+  return session
 }

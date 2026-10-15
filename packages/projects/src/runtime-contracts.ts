@@ -1,4 +1,20 @@
 import { z } from 'zod'
+import { observerCapabilitiesSchema } from './runtime/capabilities'
+
+export const runtimeObserverRegistrationSchema = z.strictObject({
+  projectId: z.string().min(1).max(200).nullable().optional(),
+  externalSessionId: z.string().min(1).max(300),
+  harnessKey: z.string().min(1).max(100),
+  harnessVersion: z.string().max(100).nullable().optional(),
+  adapterInstanceId: z.string().min(1).max(300).optional(),
+  capabilities: observerCapabilitiesSchema.optional(),
+  executionId: z.string().min(1).optional(),
+  harnessSessionId: z.string().min(1).optional(),
+  issueId: z.string().min(1).optional(),
+})
+export type RuntimeObserverRegistration = z.infer<
+  typeof runtimeObserverRegistrationSchema
+>
 
 /**
  * Flight-recorder read contracts (§16–17). These mirror the API

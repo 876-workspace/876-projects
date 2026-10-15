@@ -7,8 +7,16 @@ import type {
   UpdateIssueInput,
   UpdateProjectInput,
 } from '@876/projects/contracts'
-import { normalizePlanTitle } from '@876/projects/contracts'
+import {
+  contentLooksLikeProcedure,
+  lintIssue,
+  lintTaskList,
+  validateSemanticTasks,
+  normalizePlanTitle,
+} from '@876/projects/contracts'
 import { termLabel } from '@876/projects/vocabulary'
+import { withLintWarnings } from './work-structure-gates'
+import { withFirstUseCards } from './work-structure-cards'
 import { discoverProjectIdentity } from './project-identity-discovery'
 import { z } from 'zod'
 
@@ -871,9 +879,21 @@ export async function handleIssueCreate(
   const result = await client.issues.create(config.organizationId, input)
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatIssue(result.data), {
-    issue: result.data,
+  const lints = lintIssue({
+    title: result.data.title,
+    description: result.data.description ?? null,
+    userSuppliedTitle: parsed.data.titleSource === 'user',
   })
+  return toolSuccess(
+    withFirstUseCards(
+      withLintWarnings(formatIssue(result.data), lints),
+      'issue_create'
+    ),
+    {
+      issue: result.data,
+      lints,
+    }
+  )
 }
 
 export async function handleIssueUpdate(
@@ -930,8 +950,16 @@ export async function handleIssueUpdate(
   )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatIssue(result.data), {
+  const lints =
+    parsed.data.title !== undefined || parsed.data.description !== undefined
+      ? lintIssue({
+          title: result.data.title,
+          description: result.data.description ?? null,
+        })
+      : []
+  return toolSuccess(withLintWarnings(formatIssue(result.data), lints), {
     issue: result.data,
+    lints,
   })
 }
 
@@ -1816,7 +1844,13 @@ export async function handleWikiPageCreate(
     input
   )
   if (result.error) return toolError(result.error)
-  return toolSuccess(formatWikiPage(result.data), { page: result.data })
+  const planAdvisory =
+    parsed.data.body && contentLooksLikeProcedure(parsed.data.body)
+      ? '\nWarning [ISSUE_PLAN_PREFERRED]: This looks like an Issue solution plan. Use issue_plan_upsert instead of a generic Wiki page; tracking setup creates no generic Wiki content.'
+      : ''
+  return toolSuccess(formatWikiPage(result.data) + planAdvisory, {
+    page: result.data,
+  })
 }
 export async function handleWikiPagesList(
   client: ProjectsOperatorClient,
@@ -2386,6 +2420,12 @@ export async function handleRunTasksSync(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = runTasksSyncSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const violations = validateSemanticTasks(parsed.data.tasks)
+  if (violations.length > 0)
+    return toolError({
+      code: 'projects/task-structural-wrapper',
+      message: violations.map((item) => item.message).join('\n'),
+    })
   const { run, ...input } = parsed.data
   const result = await client.delivery.tasks.sync(
     config.organizationId,
@@ -2394,9 +2434,21 @@ export async function handleRunTasksSync(
   )
   if (result.error !== null) return toolError(result.error)
   const snapshot = result.data
+  const lints = lintTaskList(
+    parsed.data.tasks.map((task) => ({
+      title: task.title,
+      activeForm: task.activeForm ?? null,
+    }))
+  )
   return toolSuccess(
-    `Task snapshot revision ${snapshot.revision}: ${snapshot.created.length} created, ${snapshot.updated.length} updated, ${snapshot.unchanged.length} unchanged, ${snapshot.removed.length} removed.`,
-    { result: snapshot }
+    withFirstUseCards(
+      withLintWarnings(
+        `Task snapshot revision ${snapshot.revision}: ${snapshot.created.length} created, ${snapshot.updated.length} updated, ${snapshot.unchanged.length} unchanged, ${snapshot.removed.length} removed.`,
+        lints
+      ),
+      'run_tasks_sync'
+    ),
+    { result: snapshot, lints }
   )
 }
 
@@ -2531,6 +2583,12 @@ export async function handleRunTasksCreate(
   if (!hasWriteScope(config)) return writeScopeError()
   const parsed = runTasksCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  const violations = validateSemanticTasks([parsed.data])
+  if (violations.length > 0)
+    return toolError({
+      code: 'projects/task-structural-wrapper',
+      message: violations.map((item) => item.message).join('\n'),
+    })
   const { issue, ...input } = parsed.data
   const result = await client.delivery.tasks.createForIssue(
     config.organizationId,
@@ -2538,10 +2596,20 @@ export async function handleRunTasksCreate(
     input
   )
   if (result.error !== null) return toolError(result.error)
+  const lints = lintTaskList([
+    { title: result.data.title, activeForm: result.data.activeForm ?? null },
+  ])
   return toolSuccess(
-    `[${result.data.status}] ${result.data.title} (${result.data.id})`,
+    withFirstUseCards(
+      withLintWarnings(
+        `[${result.data.status}] ${result.data.title} (${result.data.id})`,
+        lints
+      ),
+      'run_tasks_create'
+    ),
     {
       task: result.data,
+      lints,
     }
   )
 }

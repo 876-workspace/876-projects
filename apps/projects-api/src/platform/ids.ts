@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 export const ENTITY_PREFIXES = {
   tenant: 'prjten_',
+  workAuthorizationEvent: 'wauth_',
+  nativeChecklistSnapshot: 'ncheck_',
   project: 'prj_',
   projectMember: 'prjmem_',
   issue: 'iss_',
