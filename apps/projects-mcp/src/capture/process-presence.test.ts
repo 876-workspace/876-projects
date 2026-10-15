@@ -1,5 +1,9 @@
 import { EventEmitter } from 'node:events'
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PresenceBaselineRecord } from './presence-baseline'
 import type {
   Execution,
   HarnessSession,
@@ -166,6 +170,11 @@ const env = {
   PROJECTS_EXECUTION_ID: execution.id,
   PROJECTS_RUN_ID: run.id,
   PROJECTS_PROJECT_ID: run.projectId,
+  // Keep timing spool out of the real home directory during tests.
+  PROJECTS_PRESENCE_BASELINE_PATH: join(
+    tmpdir(),
+    'presence-baseline-shared-test.jsonl'
+  ),
 }
 
 function success<T>(data: T): Result<T> {
@@ -523,11 +532,12 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(23)
   })
 
-  it('never renews or finishes a pre-existing interactive execution for an arbitrary child', async () => {
+  it('observes but never finishes a supplied pre-existing execution', async () => {
     const { client, executions } = createClient()
     const child = new FakeChild()
     const signals = new EventEmitter()
     const presenceStarter = vi.fn(() => vi.fn())
+    const warn = vi.fn()
     const done = runChildCommand('vitest', ['run'], {
       client,
       config,
@@ -540,14 +550,24 @@ describe('process-owned Projects session presence', () => {
       spawnChild: () => child,
       signals,
       presenceStarter,
-      warn: vi.fn(),
+      warn,
     })
 
     child.emit('close', 7, null)
     await expect(done).resolves.toBe(7)
     expect(executions.create).not.toHaveBeenCalled()
     expect(executions.update).not.toHaveBeenCalled()
-    expect(presenceStarter).not.toHaveBeenCalled()
+    expect(presenceStarter).toHaveBeenCalledOnce()
+    expect(presenceStarter).toHaveBeenCalledWith(
+      client,
+      config,
+      expect.objectContaining({
+        PROJECTS_HARNESS_SESSION_ID: session.id,
+        PROJECTS_EXECUTION_ID: execution.id,
+      }),
+      expect.any(AbortSignal),
+      warn
+    )
   })
 
   it('leaves a pre-existing execution untouched when spawn fails', async () => {
@@ -579,6 +599,7 @@ describe('process-owned Projects session presence', () => {
     const { client, executions } = createClient()
     const child = new FakeChild()
     const signals = new EventEmitter()
+    const presenceStarter = vi.fn(() => vi.fn())
     const done = runChildCommand('vitest', ['run'], {
       client,
       config,
@@ -588,7 +609,7 @@ describe('process-owned Projects session presence', () => {
       },
       spawnChild: () => child,
       signals,
-      presenceStarter: () => vi.fn(),
+      presenceStarter,
       warn: vi.fn(),
     })
 
@@ -596,6 +617,17 @@ describe('process-owned Projects session presence', () => {
     child.emit('close', 7, null)
     await expect(done).resolves.toBe(7)
     expect(executions.create).toHaveBeenCalled()
+    expect(presenceStarter).toHaveBeenCalledOnce()
+    expect(presenceStarter).toHaveBeenCalledWith(
+      client,
+      config,
+      expect.objectContaining({
+        PROJECTS_HARNESS_SESSION_ID: session.id,
+        PROJECTS_EXECUTION_ID: execution.id,
+      }),
+      expect.any(AbortSignal),
+      expect.any(Function)
+    )
     expect(executions.update).toHaveBeenCalledWith(
       config.organizationId,
       execution.id,
@@ -603,6 +635,122 @@ describe('process-owned Projects session presence', () => {
       expect.anything()
     )
   })
+
+  it('never claims a lease for invalid supplied lineage', async () => {
+    vi.useFakeTimers()
+    const wrongExecution = { ...execution, harnessSessionId: 'hses_other' }
+    const { client, sessions } = createClient({
+      executionResult: success(wrongExecution),
+    })
+    const stop = startProcessPresence(
+      client,
+      config,
+      env,
+      new AbortController().signal,
+      vi.fn()
+    )
+
+    await flushPromises()
+    expect(sessions.beginPresence).not.toHaveBeenCalled()
+    expect(sessions.renewPresence).not.toHaveBeenCalled()
+    stop()
+  })
+
+  async function spoolRecords(spool: string) {
+    const content = await readFile(spool, 'utf8').catch(() => '')
+    if (!content.trim())
+      return { content, records: [] as PresenceBaselineRecord[] }
+    return {
+      content,
+      records: content
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line)),
+    }
+  }
+
+  it('spools claim and renew timing without ever writing the lease token', async () => {
+    vi.useFakeTimers()
+    const dir = await mkdtemp(join(tmpdir(), 'presence-baseline-'))
+    const spool = join(dir, 'spool.jsonl')
+    const { client } = createClient()
+    const stop = startProcessPresence(
+      client,
+      config,
+      { ...env, PROJECTS_PRESENCE_BASELINE_PATH: spool },
+      new AbortController().signal,
+      vi.fn()
+    )
+
+    await vi.waitFor(() =>
+      expect(client.delivery.sessions.renewPresence).toHaveBeenCalledTimes(1)
+    )
+    await vi.advanceTimersByTimeAsync(25_000)
+    stop()
+    await vi.waitFor(
+      async () => {
+        const { records } = await spoolRecords(spool)
+        expect(records.map((record) => record.event)).toEqual([
+          'presence.claim',
+          'presence.renew',
+          'presence.renew',
+        ])
+      },
+      { timeout: 10000 }
+    )
+
+    const { content, records } = await spoolRecords(spool)
+    expect(content).not.toContain('session-bound-token')
+    for (const record of records) {
+      expect(record).toMatchObject({
+        version: 1,
+        harnessSessionId: session.id,
+        executionId: execution.id,
+        harnessKey: 'cline',
+        success: true,
+      })
+      expect(typeof record.at).toBe('number')
+      expect(typeof record.durationMs).toBe('number')
+    }
+  }, 15000)
+
+  it('spools failed renewals with a reason code', async () => {
+    vi.useFakeTimers()
+    const dir = await mkdtemp(join(tmpdir(), 'presence-baseline-'))
+    const spool = join(dir, 'spool.jsonl')
+    const { client } = createClient({
+      refresh: async () => ({
+        data: null,
+        error: {
+          code: 'projects/execution-session-invalid',
+          message: 'Rejected',
+        },
+      }),
+    })
+    const stop = startProcessPresence(
+      client,
+      config,
+      { ...env, PROJECTS_PRESENCE_BASELINE_PATH: spool },
+      new AbortController().signal,
+      vi.fn()
+    )
+
+    await vi.waitFor(() =>
+      expect(client.delivery.sessions.renewPresence).toHaveBeenCalledTimes(1)
+    )
+    stop()
+    await vi.waitFor(
+      async () => {
+        const { records } = await spoolRecords(spool)
+        expect(records.at(-1)).toMatchObject({
+          event: 'presence.renew',
+          success: false,
+          detail: 'lease-rejected',
+        })
+      },
+      { timeout: 10000 }
+    )
+  }, 15000)
 
   it('forwards signals and preserves a signaled child exit code', async () => {
     const child = new FakeChild()
