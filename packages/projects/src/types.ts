@@ -16,6 +16,7 @@ import {
   runResultSchema,
   stepStatusSchema,
   stepKindSchema,
+  taskClassSchema,
   taskStatusSchema,
   briefStatusSchema,
   dependencyNodeTypeSchema,
@@ -3902,6 +3903,9 @@ export const runTaskSchema = z.object({
   key: z.string().nullable(),
   title: z.string(),
   description: z.string(),
+  content: z.string().nullable().default(null),
+  activeForm: z.string().nullable().default(null),
+  taskClass: taskClassSchema.nullable().default(null),
   status: taskStatusSchema,
   position: z.number(),
   priority: z.string(),
@@ -3926,6 +3930,9 @@ export type CreateRunTaskInput = {
   key?: string | null
   title: string
   description?: string
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: z.infer<typeof taskClassSchema> | null
   planPageId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
@@ -3946,6 +3953,9 @@ export type UpdateRunTaskInput = {
   attemptSourceRef?: string | null
   title?: string
   description?: string
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: z.infer<typeof taskClassSchema> | null
   planPageId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
@@ -3963,6 +3973,9 @@ export type UpdateRunTaskInput = {
 export type SyncRunTaskInput = {
   externalTaskId: string
   title: string
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: z.infer<typeof taskClassSchema> | null
   status?: z.infer<typeof taskStatusSchema>
   parentExternalTaskId?: string | null
   position?: number

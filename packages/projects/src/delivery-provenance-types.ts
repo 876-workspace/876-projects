@@ -3,6 +3,7 @@ import { projectIdentitySchema } from './project-identity'
 import { trackingWarningSchema, workIntentSchema } from './work-intake'
 
 import {
+  taskClassSchema,
   taskStatusSchema,
   executionRoleSchema,
   executionStatusSchema,
@@ -302,6 +303,8 @@ export type ActiveExecutionSummary = z.infer<
 export const liveTaskPreviewSchema = z.strictObject({
   id: z.string(),
   title: z.string().max(300),
+  activeForm: z.string().max(300).nullable().optional(),
+  taskClass: taskClassSchema.nullable().optional(),
   status: taskStatusSchema,
   startedAt: z.number().int().nullable(),
   completedAt: z.number().int().nullable(),
@@ -372,6 +375,7 @@ export const activeDeliveryWorkSchema = z.object({
       key: z.string(),
       title: z.string(),
       status: stepStatusSchema,
+      kind: z.string().nullable().optional(),
       startedAt: z.number().nullable().optional(),
     })
     .nullable(),
