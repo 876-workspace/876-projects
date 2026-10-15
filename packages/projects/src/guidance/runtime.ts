@@ -91,7 +91,7 @@ export function projectRuntimeGuidance(
         undefined,
         'important'
       )
-  } else {
+  } else if (runtime?.observerOwned === false) {
     if (active && presence.state !== 'live')
       add(
         'PRESENCE_MISSING',

@@ -115,14 +115,27 @@ const context = compactRunContextSchema.parse({
   },
 })
 
-function codes(
-  snapshot: ReturnType<typeof projectRuntimeGuidance>
-): string[] {
+function codes(snapshot: ReturnType<typeof projectRuntimeGuidance>): string[] {
   return snapshot.obligations.map((item) => item.code)
 }
 
 describe('projectRuntimeGuidance presence obligations', () => {
-  it('demands a lease without runtime input', () => {
+  it('retains bounded fallback obligations only for explicit legacy mode', () => {
+    const snapshot = projectRuntimeGuidance(
+      execution,
+      context,
+      session,
+      'startup',
+      now,
+      {
+        observerOwned: false,
+        observerHealth: null,
+      }
+    )
+    expect(codes(snapshot)).toContain('PRESENCE_MISSING')
+    expect(codes(snapshot)).toContain('PRESENCE_VERIFY_DUE')
+  })
+  it('does not demand a lease when runtime ownership is unknown', () => {
     const snapshot = projectRuntimeGuidance(
       execution,
       context,
@@ -130,8 +143,8 @@ describe('projectRuntimeGuidance presence obligations', () => {
       'startup',
       now
     )
-    expect(codes(snapshot)).toContain('PRESENCE_MISSING')
-    expect(codes(snapshot)).toContain('PRESENCE_VERIFY_DUE')
+    expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
+    expect(codes(snapshot)).not.toContain('PRESENCE_VERIFY_DUE')
   })
 
   it('stays silent for a healthy observer-owned execution', () => {

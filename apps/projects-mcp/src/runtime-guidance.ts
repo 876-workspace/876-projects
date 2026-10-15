@@ -93,12 +93,10 @@ export async function readRuntimeGuidance(
     // Best effort: observer ownership silences lease obligations, but a
     // failed runtime read must fall back to legacy guidance, never fail
     // the snapshot (P8).
-    client.runtime
-      .observer(config.organizationId, executionId, options)
-      .then(
-        (result) => result,
-        () => null
-      ),
+    client.runtime.observer(config.organizationId, executionId, options).then(
+      (result) => result,
+      () => null
+    ),
   ])
   if (context.error) return context
   if (session?.error) return session
@@ -113,7 +111,9 @@ export async function readRuntimeGuidance(
           observerOwned: true as const,
           observerHealth: observerHealth.success ? observerHealth.data : null,
         }
-      : undefined
+      : session?.data?.metadata?.runtimeObservationMode === 'legacy'
+        ? { observerOwned: false, observerHealth: null }
+        : undefined
   const data = projectRuntimeGuidance(
     execution.data,
     context.data,

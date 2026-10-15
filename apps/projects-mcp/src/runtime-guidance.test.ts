@@ -269,7 +269,7 @@ describe('Runtime Guidance facts and boundaries', () => {
         now
       )
       expect(s.presence.state).toBe('offline')
-      expect(s.obligations.map((i) => i.code)).toContain('PRESENCE_MISSING')
+      expect(s.obligations.map((i) => i.code)).not.toContain('PRESENCE_MISSING')
     }
   })
   it('derives missing Tasks, verification, phase and branch obligations from recorded facts', () => {
@@ -309,7 +309,7 @@ describe('Runtime Guidance facts and boundaries', () => {
       expect(text).toContain('context restored')
       expect(text).toContain('reported-model/low')
       expect(text).toContain('exec_own')
-      expect(text).toContain('subsequent renewal')
+      expect(text).not.toContain('subsequent renewal')
     }
     const text = runtimeGuidanceText(
       projectRuntimeGuidance(execution, context, session, 'stop', now),
