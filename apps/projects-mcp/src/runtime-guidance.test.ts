@@ -16,7 +16,7 @@ import {
   runtimeGuidanceText,
 } from './runtime-guidance'
 import { runtimeGuidanceHook } from './runtime-guidance-hook'
-import { runtimeHookOutput } from './runtime-guidance-hook'
+import { obligationHash, runtimeHookOutput } from './runtime-guidance-hook'
 import { ProjectsRuntimeGuidance } from './opencode-guidance-plugin'
 import * as configuration from './config'
 import * as server from './server'
@@ -476,6 +476,143 @@ describe('Runtime Guidance facts and boundaries', () => {
           directory
         )
       ).toEqual({})
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+  it('hashes obligations by code, severity, and message', () => {
+    expect(obligationHash([])).toBe(obligationHash([]))
+    expect(
+      obligationHash([{ code: 'A', severity: 'required', message: 'm' }])
+    ).not.toBe(obligationHash([]))
+    expect(
+      obligationHash([{ code: 'A', severity: 'required', message: 'm' }])
+    ).not.toBe(
+      obligationHash([{ code: 'A', severity: 'required', message: 'other' }])
+    )
+  })
+  it('injects tool guidance once and stays silent while obligations are unchanged', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now * 1000)
+    const client = fixture()
+    const directory = await mkdtemp(join(tmpdir(), 'runtime-guidance-'))
+    const binding = { executionId: 'exec_own', externalSessionId: 'native' }
+    const cfg = { ...config, guidanceMode: 'canary' as const }
+    const toolUse = {
+      session_id: 'native',
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Read',
+    }
+    try {
+      const first = await runtimeGuidanceHook(
+        client,
+        cfg,
+        'codex-cli',
+        toolUse,
+        binding,
+        directory
+      )
+      expect(JSON.stringify(first)).toContain('additionalContext')
+      expect(
+        await runtimeGuidanceHook(
+          client,
+          cfg,
+          'codex-cli',
+          toolUse,
+          binding,
+          directory
+        )
+      ).toEqual({})
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+  it('injects again when tool obligations change', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now * 1000)
+    const client = fixture()
+    const directory = await mkdtemp(join(tmpdir(), 'runtime-guidance-'))
+    const binding = { executionId: 'exec_own', externalSessionId: 'native' }
+    const cfg = { ...config, guidanceMode: 'canary' as const }
+    try {
+      await runtimeGuidanceHook(
+        client,
+        cfg,
+        'codex-cli',
+        {
+          session_id: 'native',
+          hook_event_name: 'PostToolUse',
+          tool_name: 'Read',
+        },
+        binding,
+        directory
+      )
+      vi.spyOn(client.delivery.runs, 'compactContext').mockResolvedValue({
+        data: {
+          ...context,
+          taskCounts: {
+            total: 0,
+            pending: 0,
+            inProgress: 0,
+            blocked: 0,
+            completed: 0,
+            canceled: 0,
+            skipped: 0,
+            failed: 0,
+          },
+        },
+        error: null,
+      })
+      const changed = await runtimeGuidanceHook(
+        client,
+        cfg,
+        'codex-cli',
+        {
+          session_id: 'native',
+          hook_event_name: 'PostToolUse',
+          tool_name: 'mcp__876_projects_issue_get',
+        },
+        binding,
+        directory
+      )
+      expect(JSON.stringify(changed)).toContain('TASKS_MISSING')
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+  it('injects tool failures even when obligations are unchanged', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now * 1000)
+    const client = fixture()
+    const directory = await mkdtemp(join(tmpdir(), 'runtime-guidance-'))
+    const binding = { executionId: 'exec_own', externalSessionId: 'native' }
+    const cfg = { ...config, guidanceMode: 'canary' as const }
+    try {
+      await runtimeGuidanceHook(
+        client,
+        cfg,
+        'codex-cli',
+        {
+          session_id: 'native',
+          hook_event_name: 'PostToolUse',
+          tool_name: 'Read',
+        },
+        binding,
+        directory
+      )
+      const failure = await runtimeGuidanceHook(
+        client,
+        cfg,
+        'codex-cli',
+        {
+          session_id: 'native',
+          hook_event_name: 'PostToolUseFailure',
+          tool_name: 'Read',
+        },
+        binding,
+        directory
+      )
+      expect(JSON.stringify(failure)).toContain('does not complete work')
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
