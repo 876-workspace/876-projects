@@ -14,6 +14,7 @@ import {
 } from '@876/projects/external-work-items'
 import { hasWriteScope, type Config } from './config'
 import { toolError, toolSuccess, type ToolResult } from './format'
+import { withFirstUseCards } from './work-structure-cards'
 
 const issue = z
   .string()
@@ -90,7 +91,10 @@ export async function handleGitHubIssuePublish(
   )
   if (result.error) return toolError(result.error)
   return toolSuccess(
-    `${result.data.link.repository}#${result.data.link.externalNumber}\n${result.data.warnings.join('\n')}`,
+    withFirstUseCards(
+      `${result.data.link.repository}#${result.data.link.externalNumber}\n${result.data.warnings.join('\n')}`,
+      'github_issue_publish'
+    ),
     result.data
   )
 }
@@ -197,7 +201,10 @@ export async function handleGitHubIssueUpdate(
   )
   if (result.error) return toolError(result.error)
   return toolSuccess(
-    `Updated ${result.data.link.repository}#${result.data.link.externalNumber}\n${result.data.warnings.join('\n')}`,
+    withFirstUseCards(
+      `Updated ${result.data.link.repository}#${result.data.link.externalNumber}\n${result.data.warnings.join('\n')}`,
+      'github_issue_update'
+    ),
     result.data
   )
 }

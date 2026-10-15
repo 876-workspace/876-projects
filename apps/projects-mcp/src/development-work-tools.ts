@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { guidanceResolveResultSchema } from '@876/projects/guidance'
+import { lintIssue, lintMilestone } from '@876/projects/contracts'
 import { resolveAssignmentGuidance } from './guidance-tools'
+import { withFirstUseCards } from './work-structure-cards'
+import { recordPrepareSelection } from './work-structure-gates'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -859,6 +862,30 @@ export function registerDevelopmentWorkTools(
           )
         )
 
+      for (const prepared of preparedIssues) {
+        recordPrepareSelection(prepared.issue.id, prepared.implementNow)
+        recordPrepareSelection(prepared.issue.identifier, prepared.implementNow)
+        if (prepared.created)
+          for (const lint of lintIssue({ title: prepared.issue.title }))
+            trackingWarnings.push(
+              warning(
+                `projects/${lint.code.toLowerCase().replace(/_/g, '-')}`,
+                `${prepared.issue.identifier}: ${lint.message}`
+              )
+            )
+      }
+      if (milestone && milestoneCreated)
+        for (const lint of lintMilestone({
+          name: milestone.name,
+          contributingIssueCount: preparedIssues.length,
+        }))
+          trackingWarnings.push(
+            warning(
+              `projects/${lint.code.toLowerCase().replace(/_/g, '-')}`,
+              `Milestone ${milestone.key}: ${lint.message}`
+            )
+          )
+
       const workIntent = workIntentSchema.parse({
         shape: input.intent.shape,
         summary: input.intent.summary,
@@ -878,20 +905,23 @@ export function registerDevelopmentWorkTools(
         trackingWarnings,
       })
       return toolSuccess(
-        [
-          `${project.key} — ${input.intent.shape}: ${input.intent.summary}`,
-          ...(milestone
-            ? [`Milestone: ${milestone.key} — ${milestone.name}`]
-            : []),
-          ...(cycleId ? [`Cycle: ${cycleId}`] : []),
-          ...(parent ? [`Parent: ${parent.identifier} — ${parent.title}`] : []),
-          ...preparedIssues.map(
-            ({ issue, implementNow }) =>
-              `${issue.identifier} [${issue.type?.name ?? issue.typeKey}]${implementNow ? ' — selected for implementation' : ''} ${issue.title}`
-          ),
-          ...trackingWarnings.map((item) => `Warning: ${item.message}`),
-          'No Run or execution was started.',
-        ].join('\n'),
+        withFirstUseCards(
+          [
+            `${project.key} — ${input.intent.shape}: ${input.intent.summary}`,
+            ...(milestone
+              ? [`Milestone: ${milestone.key} — ${milestone.name}`]
+              : []),
+            ...(cycleId ? [`Cycle: ${cycleId}`] : []),
+            ...(parent ? [`Parent: ${parent.identifier} — ${parent.title}`] : []),
+            ...preparedIssues.map(
+              ({ issue, implementNow }) =>
+                `${issue.identifier} [${issue.type?.name ?? issue.typeKey}]${implementNow ? ' — selected for implementation' : ''} ${issue.title}`
+            ),
+            ...trackingWarnings.map((item) => `Warning: ${item.message}`),
+            'No Run or execution was started.',
+          ].join('\n'),
+          'development_work_prepare'
+        ),
         {
           ...output,
           guidanceMode: config.guidanceMode ?? 'shadow',
