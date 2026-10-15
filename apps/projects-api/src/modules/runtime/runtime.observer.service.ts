@@ -94,6 +94,9 @@ export async function registerObserver(
     const resumed = await repository.updateObserver(tenantId, existing.id, {
       harnessVersion: body.harnessVersion ?? existing.harnessVersion,
       capabilitiesJson: merged ?? existing.capabilitiesJson,
+      health: merged.some((capability) => capability.expected)
+        ? existing.health
+        : 'unsupported',
       updatedAt: timestamp,
     })
     if (!resumed)
@@ -105,6 +108,11 @@ export async function registerObserver(
   }
 
   const timestamp = now()
+  const capabilities = resolveObserverCapabilities(
+    body.harnessKey,
+    body.harnessVersion ?? null,
+    body.capabilities
+  )
   const row = await repository.createObserver({
     id: generateId('runtimeObserverInstance'),
     tenantId,
@@ -114,12 +122,10 @@ export async function registerObserver(
     harnessVersion: body.harnessVersion ?? null,
     adapterInstanceId:
       body.adapterInstanceId ?? generateId('runtimeObserverInstance'),
-    capabilitiesJson: resolveObserverCapabilities(
-      body.harnessKey,
-      body.harnessVersion ?? null,
-      body.capabilities
-    ),
-    health: 'starting',
+    capabilitiesJson: capabilities,
+    health: capabilities.some((capability) => capability.expected)
+      ? 'starting'
+      : 'unsupported',
     lastHeartbeatAt: null,
     lastRecognizedEventAt: null,
     recognizedEventCount: 0,
@@ -134,8 +140,8 @@ export async function registerObserver(
 }
 
 /**
- * Observer heartbeat with self-reported recognition stats. Health is
- * recomputed server-side against declared capabilities; corroborating
+ * Refresh transport liveness; reported counters remain diagnostic only.
+ * Health uses server-ingested evidence and canonical capabilities; corroborating
  * MCP activity is supplied by the caller so blind detection can tell
  * a silent observer from a quiet session.
  */
@@ -165,8 +171,7 @@ export async function recordObserverHeartbeat(
       recognizedEventsTotal: existing.recognizedEventCount,
       recognizedByClass:
         (existing.recognizedClassCounts as Record<string, number> | null) ?? {},
-      malformedEventsTotal:
-        body.malformedEventsTotal ?? existing.malformedEventCount,
+      malformedEventsTotal: existing.malformedEventCount,
       lastHeartbeatAt: nowSeconds,
       lastRecognizedEventAt:
         existing.lastRecognizedEventAt === null
@@ -182,8 +187,6 @@ export async function recordObserverHeartbeat(
   const updated = await repository.updateObserver(tenantId, observerId, {
     observerReportedStats: body,
     lastHeartbeatAt: timestamp,
-    malformedEventCount:
-      body.malformedEventsTotal ?? existing.malformedEventCount,
     health,
     updatedAt: timestamp,
   })

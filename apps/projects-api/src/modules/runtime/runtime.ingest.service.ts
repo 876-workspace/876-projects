@@ -466,19 +466,32 @@ export async function ingestRuntimeEvents(
   )
   if (!binding)
     return { data: null, error: getError('projects/runtime-binding-invalid') }
-
-  const results: IngestedEventResult[] = []
-  for (const event of body.events) {
-    results.push(
-      await ingestOne(
-        tenantId,
-        observer,
-        binding,
-        credential.data.credentialId,
-        event
-      )
+  if (
+    binding.projectId !== null &&
+    body.events.some(
+      (event) =>
+        event.projectId != null && event.projectId !== binding.projectId
     )
-  }
+  )
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
+
+  const results = await repository.withRuntimeTransaction(async () => {
+    const items: IngestedEventResult[] = []
+    for (const event of body.events)
+      items.push(
+        await ingestOne(
+          tenantId,
+          observer,
+          binding,
+          credential.data.credentialId,
+          event
+        )
+      )
+    return items
+  })
   // Proof of life: an observer delivering accepted events is observably
   // alive, so OTLP-first observers reach healthy without a separate
   // heartbeat caller. Per-event stats are already stored above; the empty

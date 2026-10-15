@@ -152,6 +152,24 @@ try {
   assert.equal(observer?.recognizedEventCount, 100)
   assert.equal(observer?.lastRecognizedEventAt, 99n)
   assert.deepEqual(observer?.recognizedClassCounts, { 'tool.started': 100 })
+  await assert.rejects(
+    repository.withRuntimeTransaction(async () => {
+      await repository.recordRecognizedEvent(
+        base.tenantId,
+        'observer_b',
+        'tool.started',
+        100n,
+        100n
+      )
+      throw new Error('test rollback')
+    }),
+    { message: 'test rollback' }
+  )
+  assert.equal(
+    (await repository.retrieveObserver(base.tenantId, 'observer_b'))
+      ?.recognizedEventCount,
+    100
+  )
   console.log(
     `100 concurrent counter folds: ${(performance.now() - started).toFixed(1)}ms; no lost increments`
   )
