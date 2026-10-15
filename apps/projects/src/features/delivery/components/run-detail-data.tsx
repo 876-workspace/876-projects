@@ -11,6 +11,8 @@ import type {
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail'
 import { LinkedDocumentsData } from './linked-documents-data'
+import { NativeChecklistData } from './native-checklist-data'
+import { AuthorizationEvidenceData } from './authorization-evidence-data'
 import {
   DELIVERY_RUN_SECTIONS,
   RunTabs,
@@ -119,8 +121,35 @@ async function RunPanelData({
       return <RunStepsPanel detail={{ steps }} />
     }
     case 'tasks': {
-      const [tasks] = await Promise.all([sources.tasks])
-      return <RunTasksPanel detail={{ tasks }} />
+      const [tasks, executions] = await Promise.all([
+        sources.tasks,
+        sources.executions,
+      ])
+      const sessionIds = [
+        ...new Set([
+          ...(run.harnessSessionId ? [run.harnessSessionId] : []),
+          ...(executions.data?.data.flatMap((execution) =>
+            execution.harnessSessionId ? [execution.harnessSessionId] : []
+          ) ?? []),
+        ]),
+      ]
+      return (
+        <>
+          <RunTasksPanel detail={{ tasks }} />
+          <Suspense fallback={<p role="status">Loading agent checklist…</p>}>
+            <NativeChecklistData orgId={orgId} runId={run.id} />
+          </Suspense>
+          <Suspense
+            fallback={<p role="status">Loading authorization evidence…</p>}
+          >
+            <AuthorizationEvidenceData
+              orgId={orgId}
+              issueId={run.issueId}
+              sessionIds={sessionIds}
+            />
+          </Suspense>
+        </>
+      )
     }
     case 'orchestration': {
       const [executions, reports, checks] = await Promise.all([
