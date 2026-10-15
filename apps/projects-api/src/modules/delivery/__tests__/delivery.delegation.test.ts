@@ -6,6 +6,7 @@ const { repository, service, eventWrite } = vi.hoisted(() => ({
     createDelegationToken: vi.fn(),
     retrieveDelegationTokenByHash: vi.fn(),
     retrieveDelegationTokenBySourceRef: vi.fn(),
+    listLiveDelegationTokensByExecution: vi.fn(),
     releaseDelegationTokenSourceRef: vi.fn(),
     revokeDelegationToken: vi.fn(),
     purgeExpiredDelegationTokens: vi.fn(),
@@ -75,6 +76,7 @@ describe('delegation tokens', () => {
       error: null,
     })
     service.resolveRun.mockResolvedValue({ data: runRow(), error: null })
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([])
   })
 
   afterEach(() => vi.useRealTimers())
@@ -127,6 +129,127 @@ describe('delegation tokens', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/delegation-capability-invalid')
     expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
+  it('narrows nested tokens to the creator grant union', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id: 'agex_parent', parentExecutionId: null })
+        : executionRow()
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({
+        id: 'delt_parent_a',
+        executionId: 'agex_parent',
+        capabilities: ['projects.read', 'session.start'],
+      }),
+      tokenRow({
+        id: 'delt_parent_b',
+        executionId: 'agex_parent',
+        capabilities: ['session.start', 'issue.progress.write'],
+      }),
+    ])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {
+        createdByExecutionId: 'agex_parent',
+        capabilities: ['session.start', 'issue.progress.write'],
+      }
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        capabilities: ['session.start', 'issue.progress.write'],
+      })
+    )
+  })
+
+  it('rejects nested tokens wider than the creator grant', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id: 'agex_parent', parentExecutionId: null })
+        : executionRow()
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({
+        id: 'delt_parent',
+        executionId: 'agex_parent',
+        capabilities: ['projects.read'],
+      }),
+    ])
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {
+        createdByExecutionId: 'agex_parent',
+        capabilities: ['projects.read', 'session.start'],
+      }
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-capability-invalid')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
+  it('clamps a null nested request to the creator grant', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id: 'agex_parent', parentExecutionId: null })
+        : executionRow()
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([
+      tokenRow({
+        id: 'delt_parent',
+        executionId: 'agex_parent',
+        capabilities: ['projects.read', 'session.start'],
+      }),
+    ])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        capabilities: ['projects.read', 'session.start'],
+      })
+    )
+    expect(eventWrite.recordDeliveryEvent).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        metadata: expect.objectContaining({ nestedNarrowed: true }),
+      })
+    )
+  })
+
+  it('keeps the full worker default when the creator has no live token', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id: 'agex_parent', parentExecutionId: null })
+        : executionRow()
+    )
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({ capabilities: null })
+    )
   })
 
   it('refuses issuance for terminal executions', async () => {

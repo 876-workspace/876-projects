@@ -87,6 +87,42 @@ export async function issueDelegationToken(
       }
   }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  // Nested narrowing (§20.2): a token minted through a creator execution
+  // must never exceed what the creator itself may do. When the creator
+  // holds live tokens with explicit capabilities the child request must be
+  // a subset of their union; a null (full worker set) request clamps to
+  // that union instead of widening. A creator without a live token runs on
+  // operator lineage and keeps the full worker set default.
+  let capabilities = input.capabilities
+  let nestedNarrowed = false
+  if (input.createdByExecutionId) {
+    const creatorGrants =
+      await repository.listLiveDelegationTokensByExecution(
+        tenantId,
+        input.createdByExecutionId,
+        timestamp
+      )
+    const explicitGrants = creatorGrants.filter((grant) =>
+      Array.isArray(grant.capabilities)
+    )
+    const creatorHasFullGrant = creatorGrants.length > explicitGrants.length
+    if (!creatorHasFullGrant && explicitGrants.length > 0) {
+      const union = new Set(
+        explicitGrants.flatMap(
+          (grant) => grant.capabilities as unknown as string[]
+        )
+      )
+      if (capabilities === null) {
+        capabilities = [...union]
+        nestedNarrowed = true
+      } else if (capabilities.some((capability) => !union.has(capability))) {
+        return {
+          data: null,
+          error: getError('projects/delegation-capability-invalid'),
+        }
+      }
+    }
+  }
   // Retry safety: only the token hash is stored, so a lost issuance response
   // can never be replayed with the same raw token. Instead a repeated
   // sourceRef rotates — the previous token is revoked and a fresh one is
@@ -122,7 +158,7 @@ export async function issueDelegationToken(
       runId: execution.runId,
       projectId: run.data.projectId,
       issueIds: [run.data.issueId],
-      capabilities: input.capabilities,
+      capabilities,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
       sourceRef: input.sourceRef,
@@ -156,7 +192,7 @@ export async function issueDelegationToken(
       runId: execution.runId,
       projectId: run.data.projectId,
       issueIds: [run.data.issueId],
-      capabilities: input.capabilities,
+      capabilities,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
       sourceRef: input.sourceRef,
@@ -178,9 +214,8 @@ export async function issueDelegationToken(
     actorExecutionId: input.createdByExecutionId,
     metadata: {
       ...(rotatedTokenId ? { rotatedTokenId } : {}),
-      ...(input.capabilities
-        ? { capabilityCount: input.capabilities.length }
-        : {}),
+      ...(capabilities ? { capabilityCount: capabilities.length } : {}),
+      ...(nestedNarrowed ? { nestedNarrowed } : {}),
     },
   })
   return {
