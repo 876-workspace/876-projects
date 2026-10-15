@@ -328,53 +328,12 @@ async function maintainItem(
 
 async function ingestOne(
   tenantId: string,
-  organizationId: string,
-  observerInstanceId: string,
+  observer: repository.RuntimeObserverRow,
+  binding: repository.RuntimeSessionBindingRow,
   credentialId: string,
   event: RuntimeEventIngest
-): Promise<ServiceResult<IngestedEventResult>> {
-  if (event.organizationId !== organizationId)
-    return {
-      data: null,
-      error: getError('projects/runtime-cross-session-denied'),
-    }
-
-  const observer = await repository.retrieveObserver(
-    tenantId,
-    observerInstanceId
-  )
-  if (!observer)
-    return {
-      data: null,
-      error: getError('projects/runtime-observer-not-found'),
-    }
-  if (
-    observer.harnessKey !== event.harnessKey ||
-    observer.externalSessionId !== event.externalSessionId
-  )
-    return {
-      data: null,
-      error: getError('projects/runtime-cross-session-denied'),
-    }
-  if (
-    observer.projectId != null &&
-    event.projectId != null &&
-    observer.projectId !== event.projectId
-  )
-    return {
-      data: null,
-      error: getError('projects/runtime-cross-session-denied'),
-    }
-
-  const binding = await resolveIngestBinding(
-    tenantId,
-    observerInstanceId,
-    observer.projectId,
-    event.externalSessionId
-  )
-  if (!binding)
-    return { data: null, error: getError('projects/runtime-binding-invalid') }
-
+): Promise<IngestedEventResult> {
+  const observerInstanceId = observer.id
   const duplicate = await repository.findEventBySourceId(
     tenantId,
     observerInstanceId,
@@ -382,13 +341,10 @@ async function ingestOne(
   )
   if (duplicate) {
     return {
-      data: {
-        event: serializeRuntimeEvent(duplicate),
-        duplicate: true,
-        turnId: null,
-        itemId: null,
-      },
-      error: null,
+      event: serializeRuntimeEvent(duplicate),
+      duplicate: true,
+      turnId: null,
+      itemId: null,
     }
   }
 
@@ -451,13 +407,10 @@ async function ingestOne(
     })
 
   return {
-    data: {
-      event: serializeRuntimeEvent(row),
-      duplicate: false,
-      turnId: turnRowId,
-      itemId,
-    },
-    error: null,
+    event: serializeRuntimeEvent(row),
+    duplicate: false,
+    turnId: turnRowId,
+    itemId,
   }
 }
 
@@ -481,17 +434,50 @@ export async function ingestRuntimeEvents(
   const credential = await validateObserverCredential(organizationId, rawToken)
   if (credential.error !== null) return { data: null, error: credential.error }
 
+  const observer = await repository.retrieveObserver(
+    tenantId,
+    credential.data.observerInstanceId
+  )
+  if (!observer || observer.stoppedAt !== null)
+    return {
+      data: null,
+      error: getError('projects/runtime-observer-not-found'),
+    }
+  if (
+    body.events.some(
+      (event) =>
+        event.organizationId !== organizationId ||
+        event.harnessKey !== observer.harnessKey ||
+        event.externalSessionId !== observer.externalSessionId ||
+        (observer.projectId != null &&
+          event.projectId != null &&
+          event.projectId !== observer.projectId)
+    )
+  )
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
+  const binding = await resolveIngestBinding(
+    tenantId,
+    observer.id,
+    observer.projectId,
+    observer.externalSessionId
+  )
+  if (!binding)
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
+
   const results: IngestedEventResult[] = []
   for (const event of body.events) {
-    const ingested = await ingestOne(
-      tenantId,
-      organizationId,
-      credential.data.observerInstanceId,
-      credential.data.credentialId,
-      event
+    results.push(
+      await ingestOne(
+        tenantId,
+        observer,
+        binding,
+        credential.data.credentialId,
+        event
+      )
     )
-    if (ingested.error !== null) return { data: null, error: ingested.error }
-    results.push(ingested.data)
   }
   // Proof of life: an observer delivering accepted events is observably
   // alive, so OTLP-first observers reach healthy without a separate

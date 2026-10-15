@@ -58,6 +58,7 @@ const observer = {
   externalSessionId: 'native_1',
   harnessKey: 'claude-code',
   health: 'healthy',
+  stoppedAt: null,
   recognizedEventCount: 0,
   recognizedClassCounts: null,
 }
