@@ -181,10 +181,16 @@ session presence every 25 seconds. It starts the command even if Projects is
 unavailable, forwards signals, and stops refreshing when the child exits.
 When supplied a Run and harness identity without session/execution IDs it
 registers the actual process before launch. Clean exit finishes that execution;
-it never completes the Run or Phase. Lease refusals are recorded in session
+it never completes the Run or Phase. A supplied pre-existing lineage is
+observed only; the wrapper never finishes an execution it did not register.
+Lease refusals are recorded in session
 metadata (`presenceFailure`) and are readable with `harness_sessions_get`.
 A live lease cannot be replaced by a second adapter. Track each worker with
-its own session and execution.
+its own session and execution. Every claim and renewal also appends a
+non-content timing record (lineage, latency, outcome — never the lease token)
+to `~/.876/runtime/presence-baseline.jsonl`, overridable via
+`PROJECTS_PRESENCE_BASELINE_PATH`, so Live thresholds are tuned from measured
+adapter timing.
 
 Renewal keeps the current capability across transient network/service failures
 and retries after five seconds; successful renewals return to the normal
