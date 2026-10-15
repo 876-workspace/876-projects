@@ -484,6 +484,7 @@ export async function launchAgent(
       )
     } else {
       const registered = await projects.registerObserver({
+        executionId,
         adapterInstanceId: executionId,
         projectId: tracked.projectId ?? null,
         externalSessionId,

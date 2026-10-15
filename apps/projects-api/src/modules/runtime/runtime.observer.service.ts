@@ -8,6 +8,10 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { resolveObserverCapabilities } from './runtime.capabilities.js'
 import { nativeHarnessKey } from './runtime.identity.js'
+import {
+  admitObserverWork,
+  bindAdmittedObserver,
+} from './runtime.admission.service.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant, retrieveExecution } from '../delivery/index.js'
@@ -68,6 +72,9 @@ export async function registerObserver(
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
 
+  const admission = await admitObserverWork(organizationId, body)
+  if (admission.error) return { data: null, error: admission.error }
+
   const existing = await repository.findObserverBySession(
     tenantId,
     body.externalSessionId,
@@ -104,6 +111,14 @@ export async function registerObserver(
         data: null,
         error: getError('projects/runtime-observer-not-found'),
       }
+    const bindingError = await bindAdmittedObserver(
+      organizationId,
+      tenantId,
+      resumed.id,
+      body,
+      admission.data
+    )
+    if (bindingError) return { data: null, error: bindingError }
     return { data: serializeRuntimeObserver(resumed), error: null }
   }
 
@@ -136,6 +151,14 @@ export async function registerObserver(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
+  const bindingError = await bindAdmittedObserver(
+    organizationId,
+    tenantId,
+    row.id,
+    body,
+    admission.data
+  )
+  if (bindingError) return { data: null, error: bindingError }
   return { data: serializeRuntimeObserver(row), error: null }
 }
 

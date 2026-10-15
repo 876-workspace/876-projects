@@ -230,7 +230,8 @@ export async function claimBindingForExecution(
       tenantId,
       body.executionId,
       coverage.expectedClasses,
-      coverage.observedClasses
+      coverage.observedClasses,
+      observer.health === 'starting'
     )
   }
 

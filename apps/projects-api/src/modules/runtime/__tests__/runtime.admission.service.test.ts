@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+const mocks = vi.hoisted(() => ({
+  authorization: vi.fn(),
+  session: vi.fn(),
+  admit: vi.fn(),
+  execution: vi.fn(),
+  run: vi.fn(),
+  binding: vi.fn(),
+  claim: vi.fn(),
+}))
+vi.mock('../../harness-sessions/index.js', () => ({
+  currentAuthorization: mocks.authorization,
+  retrieveSession: mocks.session,
+  recordWorkAdmission: mocks.admit,
+  createOrResumeSession: vi.fn(),
+  recordAuthorization: vi.fn(),
+}))
+vi.mock('../../delivery/index.js', () => ({
+  retrieveExecution: mocks.execution,
+  retrieveRun: mocks.run,
+  updateExecution: vi.fn(),
+}))
+vi.mock('../runtime.binding.service.js', () => ({
+  resolveIngestBinding: mocks.binding,
+  claimBindingForExecution: mocks.claim,
+}))
+const service = await import('../runtime.admission.service.js')
+const input = {
+  projectId: 'project-a',
+  harnessSessionId: 'session-a',
+  issueId: 'issue-a',
+  externalSessionId: 'native-a',
+  harnessKey: 'codex-cli',
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  mocks.session.mockResolvedValue({
+    data: {
+      id: 'session-a',
+      status: 'active',
+      projectId: 'project-a',
+      externalSessionId: 'native-a',
+      harnessKey: 'codex',
+    },
+    error: null,
+  })
+  mocks.authorization.mockResolvedValue({
+    data: {
+      events: [],
+      permission: { authorizedActions: ['plan'], prohibitions: [] },
+    },
+    error: null,
+  })
+  mocks.admit.mockResolvedValue({ data: {}, error: null })
+  mocks.binding.mockResolvedValue({ id: 'binding-a' })
+})
+
+describe('immediate native session admission', () => {
+  it('admits planning without creating or resolving an implementation Run', async () => {
+    const admission = await service.admitObserverWork('org-a', input)
+    expect(admission).toEqual({
+      data: {
+        sessionId: 'session-a',
+        issueId: 'issue-a',
+        activity: 'Planning',
+      },
+      error: null,
+    })
+    expect(mocks.admit).not.toHaveBeenCalled()
+    expect(mocks.execution).not.toHaveBeenCalled()
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(
+      await service.bindAdmittedObserver(
+        'org-a',
+        'tenant-a',
+        'observer-a',
+        input,
+        admission.data
+      )
+    ).toBeNull()
+    expect(mocks.admit).toHaveBeenCalledWith(
+      'org-a',
+      'session-a',
+      'issue-a',
+      'Planning'
+    )
+    expect(mocks.binding).toHaveBeenCalledWith(
+      'tenant-a',
+      'observer-a',
+      'project-a',
+      'native-a'
+    )
+    expect(mocks.claim).not.toHaveBeenCalled()
+  })
+  it.each([
+    { authorizedActions: ['record'], prohibitions: [] },
+    { authorizedActions: ['plan'], prohibitions: ['plan'] },
+    { authorizedActions: ['implement'], prohibitions: [] },
+  ])(
+    'does not admit record-only, prohibited work or implementation without its Run',
+    async (permission) => {
+      mocks.authorization.mockResolvedValue({
+        data: { events: [], permission },
+        error: null,
+      })
+      expect(await service.admitObserverWork('org-a', input)).toMatchObject({
+        data: null,
+        error: { code: 'projects/authorization-denied' },
+      })
+      expect(mocks.admit).not.toHaveBeenCalled()
+    }
+  )
+  it('denies native identity mismatches before recording admission', async () => {
+    expect(
+      await service.admitObserverWork('org-a', {
+        ...input,
+        externalSessionId: 'other',
+      })
+    ).toMatchObject({
+      data: null,
+      error: { code: 'projects/authorization-context-unavailable' },
+    })
+    expect(mocks.authorization).not.toHaveBeenCalled()
+    expect(mocks.admit).not.toHaveBeenCalled()
+  })
+})

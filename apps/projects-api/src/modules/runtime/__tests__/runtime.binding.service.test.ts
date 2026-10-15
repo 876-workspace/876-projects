@@ -149,7 +149,8 @@ describe('claimBindingForExecution', () => {
       tenantId,
       'agex_1',
       ['tool.*'],
-      ['codex.tool.call']
+      ['codex.tool.call'],
+      false
     )
   })
 
