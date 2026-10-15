@@ -20,7 +20,7 @@ import { ProjectsSectionHeading } from '@/design-system/primitives/projects-sect
 export const metadata: Metadata = { title: 'My Work' }
 
 export default async function MyWorkPage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ anyPermission: ['projects.view', 'issues.view', 'delivery.view'] })
   const { orgId, userId } = await requireProjectsContext()
   const myWork = loadMyWork(orgId, userId)
 

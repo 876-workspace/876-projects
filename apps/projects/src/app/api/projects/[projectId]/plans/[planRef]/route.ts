@@ -11,7 +11,7 @@ type Context = { params: Promise<{ projectId: string; planRef: string }> }
 
 export async function GET(request: Request, context: Context) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -33,7 +33,7 @@ export async function PATCH(
   { params }: { params: Promise<{ projectId: string; planRef: string }> }
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

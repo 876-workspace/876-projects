@@ -12,7 +12,7 @@ type Props = { params: Promise<{ projectId: string }> }
  * finance overview now. Send editors there, where Invoice/Books links live.
  */
 export default async function EditBillingPage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'project-finance', permission: 'projects.edit' })
   const { projectId } = await params
   redirect(`/projects/${encodeURIComponent(projectId)}/finance`)
 }

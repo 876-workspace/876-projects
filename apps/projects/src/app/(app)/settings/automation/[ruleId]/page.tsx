@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
@@ -20,7 +20,10 @@ export const metadata = { title: 'Edit automation rule' }
 type Props = { params: Promise<{ ruleId: string }> }
 
 export default async function EditAutomationRulePage({ params }: Props) {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'automation',
+    permission: 'settings.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const { ruleId } = await params
   const decodedId = decodeURIComponent(ruleId)

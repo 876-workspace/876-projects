@@ -10,7 +10,7 @@ export async function PUT(
   context: { params: Promise<{ repositoryId: string }> }
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'integrations',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

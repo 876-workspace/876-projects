@@ -5,7 +5,11 @@ import {
   sendProjectsList,
   sendProjectsResult,
 } from '../../http/result.js'
-import { getSessionUserId } from '../../http/session-auth.js'
+import { requestModules } from '../../http/module-access.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import * as service from './calendar.service.js'
 import {
   addAttendeeBodySchema,
@@ -170,7 +174,11 @@ export async function listDueReminders(req: Request, res: Response) {
   const query = parseDueRemindersQuery(raw)
   return sendProjectsList(
     res,
-    await service.listDueReminders(params.organizationId, query.at, query.createdBy),
+    await service.listDueReminders(
+      params.organizationId,
+      query.at,
+      query.createdBy
+    ),
     `/v1/organizations/${params.organizationId}/reminders/due`
   )
 }
@@ -183,9 +191,11 @@ export async function getCalendar(req: Request, res: Response) {
     projectId: req.query.projectId,
     kinds: req.query.kinds,
   })
+  const modules = await requestModules(req)
+  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   return sendProjectsResult(
     res,
-    await service.getCalendar(params.organizationId, query)
+    await service.getCalendar(params.organizationId, query, modules)
   )
 }
 
@@ -195,8 +205,13 @@ export async function getMyWork(req: Request, res: Response) {
   const sessionUserId = getSessionUserId(res)
   if (sessionUserId && query.userId !== sessionUserId)
     return sendProjectsError(res, 'projects/forbidden')
+  // The session tier already resolved effective modules; internal callers
+  // resolve them once per request through the memoized module reader.
+  const modules =
+    getSessionPrincipal(res)?.modules ?? (await requestModules(req))
+  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   return sendProjectsResult(
     res,
-    await service.getMyWork(params.organizationId, query.userId)
+    await service.getMyWork(params.organizationId, query.userId, modules)
   )
 }

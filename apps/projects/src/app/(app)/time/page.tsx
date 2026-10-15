@@ -25,7 +25,7 @@ type Props = {
 
 export default async function TimePage({ searchParams }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'time-tracking',
     permission: 'projects.view',
   })
   const { orgId, userId } = await requireProjectsContext()

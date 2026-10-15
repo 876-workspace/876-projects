@@ -53,7 +53,7 @@ describe('POST /api/timesheets/[timesheetId]/approve', () => {
     await POST(request({}), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

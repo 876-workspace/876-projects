@@ -1,4 +1,5 @@
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { PROJECTS_MODULE_REGISTRY } from '@876/core/modules'
 
 import {
   createFakeServiceAuthenticator,
@@ -6,6 +7,17 @@ import {
 } from '@876/core/service-auth/fake'
 
 import { setServiceAuthenticatorForTests } from '../http/scoped-auth.js'
+
+// Domain route tests start with the product's enabled default capability set.
+// Module-access HTTP tests replace these external-read fixtures to prove denial.
+vi.mock('../platform/module-entitlements.js', () => ({
+  resolveCommercialModules: vi.fn(async () => PROJECTS_MODULE_REGISTRY.modules.map((module) => module.key)),
+}))
+vi.mock('../modules/module-state/module-state.repository.js', async () => {
+  const actual = await vi.importActual<typeof import('../modules/module-state/module-state.repository.js')>('../modules/module-state/module-state.repository.js')
+  if (process.env.PROJECTS_DELIVERY_DB_TESTS === '1') return actual
+  return { ...actual, list: vi.fn(async () => []) }
+})
 
 // Every Projects route shares the single operator tier
 // (`projects.platform.manage`), so module tests install one scoped platform

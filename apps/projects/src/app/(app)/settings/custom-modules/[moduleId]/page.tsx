@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 
 import { customModuleLayoutEntity } from '@/lib/custom-modules/module-access'
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -18,7 +18,10 @@ export const metadata = { title: 'Custom module' }
 type Props = { params: Promise<{ moduleId: string }> }
 
 export default async function CustomModuleDetailPage({ params }: Props) {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'custom-data',
+    permission: 'settings.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const { moduleId } = await params
   const decodedId = decodeURIComponent(moduleId)

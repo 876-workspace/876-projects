@@ -7,17 +7,19 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { LiveDeliveryPage } from '@/features/live/components/live-delivery-page'
-import { isLiveDeliveryEnabled } from '@/lib/features'
-import { notFound } from 'next/navigation'
+import { LIVE_DELIVERY_FLAG } from '@/lib/features'
 
 export const metadata: Metadata = { title: 'Live delivery' }
 function serverTime() {
   return Math.floor(Date.now() / 1000)
 }
 export default async function Page() {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
-  const { orgId, userId } = await requireProjectsContext()
-  if (!(await isLiveDeliveryEnabled(userId, orgId))) notFound()
+  await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+    feature: LIVE_DELIVERY_FLAG,
+  })
+  const { orgId } = await requireProjectsContext()
   const result = await projects.delivery.active.scopes(orgId, {
     limit: 100,
     includeAttention: true,

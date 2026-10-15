@@ -44,6 +44,10 @@ const baseProps = {
   currentOrg: { id: 'org_1', name: 'Acme', slug: 'acme' },
   navigation,
   orgs: [],
+  createActions: [
+    { label: 'Issue', href: '/issues/new' },
+    { label: 'Project', href: '/projects/new' },
+  ],
 }
 
 const allFeatures = {

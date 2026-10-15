@@ -17,7 +17,7 @@ function errorStatus(code: string): 400 | 404 {
 
 export async function DELETE(_request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'cycles',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

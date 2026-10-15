@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CycleDetailPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'cycles',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

@@ -34,7 +34,7 @@ describe('POST /api/projects/[projectId]/invoice-drafts', () => {
     await POST(post({ from: 1, to: 2 }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'project-finance',
       permission: 'projects.edit',
     })
   })

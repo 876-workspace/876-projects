@@ -1,6 +1,6 @@
 import { MilestoneCustomFieldSettings } from '@/features/projects/components/milestone-custom-field-settings'
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -10,7 +10,10 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 export const metadata = { title: 'Milestone fields' }
 
 export default async function MilestoneFieldsPage() {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'milestones',
+    permission: 'settings.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const fields = await projects.milestones.customFields.list(orgId)
 

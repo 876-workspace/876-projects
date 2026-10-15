@@ -8,7 +8,7 @@ import { IntegrationCreateForm } from './_components/integration-create-form'
 export const metadata = { title: 'New integration client' }
 
 export default async function NewIntegrationClientPage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'integrations', permission: 'projects.edit' })
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

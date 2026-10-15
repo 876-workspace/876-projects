@@ -23,7 +23,7 @@ const budgetVarianceQuerySchema = z.strictObject({
 
 export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'reports',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

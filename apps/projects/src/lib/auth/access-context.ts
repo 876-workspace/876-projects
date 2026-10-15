@@ -10,6 +10,9 @@ import { cache } from 'react'
 
 import { getAccount } from '@/lib/clients/account'
 import { resolvePlatformAppId } from '@/lib/clients/platform-app'
+import { projects } from '@/lib/clients/projects'
+import { resolveEnabledFeatures } from '@/lib/features'
+import { resolveProjectsModules } from '@876/projects/settings-catalog'
 
 import type { ProjectsAccessContextResult } from '@/types/access'
 
@@ -45,15 +48,26 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
     membership.data.entitled &&
     membership.data.revoked_at === null
 
+  // A rollout outage disables flagged surfaces without changing entitlement
+  // or permissions. Organization-state outages remain unavailable, not denial.
+  const [states, features] = active
+    ? await Promise.all([
+        projects.modules.list(organizationId),
+        resolveEnabledFeatures(userId, organizationId),
+      ])
+    : [null, []]
+  if (states?.error)
+    return { status: 'unavailable', code: states.error.code }
+
   return {
     status: 'ok',
     context: {
       subject: { userId },
-      modules: active ? (membership.data.entitled_modules ?? []) : [],
+      modules: active
+        ? resolveProjectsModules(membership.data.entitled_modules ?? [], states?.data?.data ?? [])
+        : [],
       permissions: active ? membership.data.effective_permissions : [],
-      // Projects v1 has no platform rollout flags. UI shell preferences are
-      // resolved separately and must not masquerade as CRM feature flags.
-      features: [],
+      features,
       // TODO(posthog-experiments): populate variant assignments per §3.7 of
       // the Console access-control standard. Experiments remain presentation-only.
       experiments: {},

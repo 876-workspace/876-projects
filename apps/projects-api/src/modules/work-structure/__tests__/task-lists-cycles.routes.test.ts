@@ -303,14 +303,14 @@ describe('task-list routes', () => {
     expect(body.error).toBeNull()
   })
 
-  it('returns tenant-not-found when the organization has no workspace', async () => {
+  it('returns identity-unavailable when the organization has no workspace', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
     const { status, body } = await requestJson(
       'GET',
       `${ORG}/projects/prj_1/task-lists`
     )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/tenant-not-found')
+    expect(status).toBe(503)
+    expect(body.error.code).toBe('projects/identity-unavailable')
   })
 
   it('returns project-not-found for an unknown project', async () => {
@@ -384,15 +384,15 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/milestone-not-found')
   })
 
-  it('returns tenant-not-found when creating under an unknown org', async () => {
+  it('returns identity-unavailable when creating under an unknown org', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
     const { status, body } = await requestJson(
       'POST',
       `${ORG}/projects/prj_1/task-lists`,
       { name: 'Backend' }
     )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/tenant-not-found')
+    expect(status).toBe(503)
+    expect(body.error.code).toBe('projects/identity-unavailable')
   })
 
   it('retrieves a task list with derived progress', async () => {
@@ -419,7 +419,7 @@ describe('task-list routes', () => {
   })
 
   it('isolates task-list retrieve by tenant', async () => {
-    tenants.resolveTenant.mockResolvedValueOnce({
+    tenants.resolveTenant.mockResolvedValue({
       id: 'prjten_other',
       organizationId: 'org_other',
     })
@@ -692,11 +692,11 @@ describe('cycle routes', () => {
     ])
   })
 
-  it('returns tenant-not-found for cycle listing without a workspace', async () => {
+  it('returns identity-unavailable for cycle listing without a workspace', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
     const { status, body } = await requestJson('GET', `${ORG}/cycles`)
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/tenant-not-found')
+    expect(status).toBe(503)
+    expect(body.error.code).toBe('projects/identity-unavailable')
   })
 
   it('returns project-not-found when filtering cycles by an unknown project', async () => {

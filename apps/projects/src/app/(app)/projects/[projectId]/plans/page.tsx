@@ -32,7 +32,7 @@ export default async function PlansPage({
   }>
 }) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

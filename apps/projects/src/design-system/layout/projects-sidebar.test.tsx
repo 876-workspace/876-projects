@@ -65,6 +65,10 @@ const baseProps = {
   notificationCount: 0,
   timerProjects: [],
   searchNavigation: [{ title: 'Projects', href: '/projects' }],
+  createActions: [
+    { label: 'Issue', href: '/issues/new' },
+    { label: 'Project', href: '/projects/new' },
+  ],
 }
 
 function renderSidebar(props = {}) {

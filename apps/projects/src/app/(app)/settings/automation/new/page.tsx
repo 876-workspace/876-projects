@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { blankUiRule } from '@/lib/automation-mappers'
@@ -12,7 +12,10 @@ import { AutomationRuleForm } from '../_components/automation-rule-form'
 export const metadata = { title: 'New automation rule' }
 
 export default async function NewAutomationRulePage() {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'automation',
+    permission: 'settings.edit',
+  })
   await requireProjectsContext()
 
   return (

@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: 'Cycles' }
 type Props = { searchParams: Promise<CycleSearchParams> }
 
 export default async function CyclesPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'cycles', permission: 'projects.view' })
   const filters = parseCycleFilters(await searchParams)
 
   return (

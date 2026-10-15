@@ -1074,9 +1074,18 @@ function issueEntriesForRow(
   return entries
 }
 
+const CALENDAR_KIND_MODULES: Record<CalendarEntryKind, string> = {
+  project: 'projects',
+  milestone: 'milestones',
+  'work-item': 'issues',
+  event: 'calendar',
+  meeting: 'calendar',
+}
+
 export async function getCalendar(
   organizationId: string,
-  query: CalendarQuery
+  query: CalendarQuery,
+  modules: readonly string[]
 ): Promise<ServiceResult<SerializedCalendar>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1088,7 +1097,8 @@ export async function getCalendar(
       return { data: null, error: getError('projects/project-not-found') }
   }
   const wanted = (kind: CalendarEntryKind): boolean =>
-    query.kinds === null || query.kinds.includes(kind)
+    (query.kinds === null || query.kinds.includes(kind)) &&
+    modules.includes(CALENDAR_KIND_MODULES[kind])
   const entries: SerializedCalendarEntry[] = []
   const { from, to } = query
 
@@ -1184,6 +1194,7 @@ function toMyWorkIssue(row: CalendarIssueRow): SerializedMyWorkIssue {
 export async function getMyWork(
   organizationId: string,
   userId: string,
+  modules: readonly string[],
   now?: number
 ): Promise<ServiceResult<SerializedMyWork>> {
   const resolved = await resolveTenant(organizationId)
@@ -1191,27 +1202,48 @@ export async function getMyWork(
     return { data: null, error: resolved.error }
   const tenantId = resolved.tenant.id
   const moment = now ?? nowUnixSeconds()
+  const issuesEnabled = modules.includes('issues')
+  const calendarEnabled = modules.includes('calendar')
 
-  const assigned = await repository.listAssignedIssues(tenantId, userId)
+  const assigned = issuesEnabled
+    ? await repository.listAssignedIssues(tenantId, userId)
+    : []
   const assignedIssues = assigned
     .filter((row) => row.status !== 'done' && row.status !== 'canceled')
     .map(toMyWorkIssue)
 
-  const events = await listEvents(organizationId, {})
-  if (events.error) return { data: null, error: events.error }
-  const upcomingEvents = events.data.filter(
-    (event) =>
-      event.attendees.some((attendee) => attendee.userId === userId) &&
-      (event.endsAt ?? event.startsAt) >= moment
-  )
-  upcomingEvents.sort((a, b) => a.startsAt - b.startsAt)
+  const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
+  if (calendarEnabled) {
+    const events = await listEvents(organizationId, {})
+    if (events.error) return { data: null, error: events.error }
+    upcomingEvents.push(
+      ...events.data.filter(
+        (event) =>
+          event.attendees.some((attendee) => attendee.userId === userId) &&
+          (event.endsAt ?? event.startsAt) >= moment
+      )
+    )
+    upcomingEvents.sort((a, b) => a.startsAt - b.startsAt)
+  }
 
+  const dueReminders: SerializedDueReminder[] = []
+  if (!calendarEnabled) {
+    return {
+      data: {
+        object: 'my-work',
+        userId,
+        assignedIssues,
+        upcomingEvents,
+        dueReminders,
+      },
+      error: null,
+    }
+  }
   const active = await listProjectReminders(organizationId, {
     status: 'SCHEDULED',
     userId,
   })
   if (active.error) return { data: null, error: active.error }
-  const dueReminders: SerializedDueReminder[] = []
   for (const reminder of active.reminders) {
     if (reminder.createdBy !== userId) continue
     const baseResult = await effectiveWorkReminderBase(

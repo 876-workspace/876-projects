@@ -14,6 +14,12 @@ const service = vi.hoisted(() => ({
   readContent: vi.fn(),
 }))
 vi.mock('../plan-artifacts.service.js', () => service)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 const { createPlanArtifactsRouter } =
   await import('../plan-artifacts.routes.js')
 const base = '/v1/organizations/org_1/projects/prj_1/plan-artifacts'

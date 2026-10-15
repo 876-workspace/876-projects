@@ -32,7 +32,7 @@ export async function createArtifactRoute(
   context: ProjectParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -58,7 +58,7 @@ export async function listArtifactsRoute(
   context: ProjectParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -89,7 +89,7 @@ export async function retrieveArtifactRoute(
   context: ArtifactParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -109,7 +109,7 @@ export async function openArtifactUploadRoute(
   context: ArtifactParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -135,7 +135,7 @@ export async function publishArtifactVersionRoute(
   context: ArtifactParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -163,7 +163,7 @@ export async function resolveArtifactVersionRoute(
   context: VersionParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -185,7 +185,7 @@ export async function artifactContentRoute(
   context: VersionParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -220,7 +220,7 @@ export async function revokeArtifactRoute(
   context: ArtifactParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -240,7 +240,7 @@ export async function destroyArtifactRoute(
   context: ArtifactParams
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

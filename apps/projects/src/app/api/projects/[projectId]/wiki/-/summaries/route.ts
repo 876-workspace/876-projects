@@ -20,7 +20,7 @@ export async function GET(
   }
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

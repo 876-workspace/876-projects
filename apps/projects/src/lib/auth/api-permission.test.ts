@@ -1,0 +1,83 @@
+import type { AccessContext } from '@876/core/access'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({ resolve: vi.fn() }))
+vi.mock('./api-context', () => ({
+  getProjectsApiContext: async () => ({ orgId: 'org_1', userId: 'usr_1' }),
+}))
+vi.mock('./access-context', async () => ({
+  ...(await vi.importActual<typeof import('./access-context')>(
+    './access-context'
+  )),
+  resolveAccessContext: mocks.resolve,
+}))
+import { requireApiAccess, requireApiPermission } from './api-permission'
+
+const requirement = {
+  module: 'delivery',
+  permission: 'delivery.view',
+  feature: 'projects-live-delivery',
+}
+let context: AccessContext
+beforeEach(() => {
+  context = {
+    subject: { userId: 'usr_1' },
+    modules: ['delivery'],
+    permissions: ['delivery.view', 'settings.edit'],
+    features: ['projects-live-delivery'],
+    experiments: {},
+  }
+  mocks.resolve.mockImplementation(async () => ({ status: 'ok', context }))
+})
+
+describe('independent API access planes', () => {
+  it('authorizes only when all required planes permit access', async () => {
+    expect(await requireApiAccess(requirement)).toEqual({
+      response: null,
+      orgId: 'org_1',
+      userId: 'usr_1',
+    })
+  })
+  it.each(['modules', 'permissions', 'features'] as const)(
+    'denies absent %s despite an experiment assignment',
+    async (plane) => {
+      context[plane] = []
+      context.experiments = { 'projects-live-delivery': 'treatment' }
+      expect((await requireApiAccess(requirement)).response?.status).toBe(403)
+    }
+  )
+  it('permits settings control when the target functional module is disabled', async () => {
+    context.modules = []
+    expect(await requireApiPermission('settings.edit')).toEqual({
+      response: null,
+      orgId: 'org_1',
+      userId: 'usr_1',
+    })
+  })
+  it('requires every listed module for a composed report surface', async () => {
+    context.modules = ['reports', 'time-tracking']
+    context.permissions = ['projects.view']
+    expect(
+      await requireApiAccess({
+        module: ['reports', 'time-tracking'],
+        permission: 'projects.view',
+      })
+    ).toEqual({ response: null, orgId: 'org_1', userId: 'usr_1' })
+    context.modules = ['reports']
+    expect(
+      (
+        await requireApiAccess({
+          module: ['reports', 'time-tracking'],
+          permission: 'projects.view',
+        })
+      ).response?.status
+    ).toBe(403)
+  })
+  it('reports an unavailable access resolver as 503', async () => {
+    mocks.resolve.mockResolvedValueOnce({
+      status: 'unavailable',
+      code: 'projects/identity-unavailable',
+    })
+    expect((await requireApiAccess(requirement)).response?.status).toBe(503)
+  })
+})

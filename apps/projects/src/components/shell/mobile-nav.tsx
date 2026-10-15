@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import { request } from '@/lib/client/request'
+import type { CreateAction } from '@/lib/auth/create-actions'
 import { GlobalAdd } from './global-add'
 
 import { isActiveProjectsPath } from '@/design-system/layout/nav-path'
@@ -38,6 +39,7 @@ export function MobileNav({
   orgs,
   uiFeatures,
   account,
+  createActions,
 }: {
   account?: ReactNode
   apps: AppSwitcherApp[]
@@ -45,6 +47,7 @@ export function MobileNav({
   navigation: NavGroupDefinition[]
   orgs: OrgSwitcherOrg[]
   uiFeatures: ProjectsUiFeatures
+  createActions: CreateAction[]
 }) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
@@ -178,7 +181,9 @@ export function MobileNav({
                 </DropdownMenu>
               ) : null}
               <div className="ml-auto flex items-center gap-1.5">
-                {uiFeatures.globalAdd ? <GlobalAdd /> : null}
+                {uiFeatures.globalAdd ? (
+                  <GlobalAdd actions={createActions} />
+                ) : null}
                 {uiFeatures.appSwitcher ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger

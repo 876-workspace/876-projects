@@ -25,7 +25,7 @@ const sectionTitle = 'text-fg mb-2 text-[13.5px] font-medium'
 
 export default async function ChangeTourPage({ params, searchParams }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

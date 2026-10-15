@@ -44,7 +44,7 @@ describe('POST /api/cycles/[cycleId]/issues', () => {
     await POST(request({ issueIds: ['iss_1'] }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'cycles',
       permission: 'projects.edit',
     })
   })

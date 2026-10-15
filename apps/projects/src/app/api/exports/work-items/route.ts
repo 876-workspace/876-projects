@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
 
 export async function GET(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'issues',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

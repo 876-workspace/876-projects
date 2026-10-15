@@ -35,7 +35,7 @@ describe('TimeApprovalsPage', () => {
     render(await TimeApprovalsPage())
 
     expect(mocks.requireAppAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

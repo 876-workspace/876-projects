@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
-  getFeatures: vi.fn(),
+  resolveEnabledFeatures: vi.fn(),
   resolvePlatformAppId: vi.fn(),
+  modulesList: vi.fn(),
 }))
 
 vi.mock('react', async () => {
@@ -15,9 +16,12 @@ vi.mock('@/lib/clients/account', () => ({
     appMemberships: { me: { retrieve: mocks.retrieve } },
   }),
 }))
-vi.mock('@/lib/features', () => ({ getFeatures: mocks.getFeatures }))
+vi.mock('@/lib/features', () => ({ resolveEnabledFeatures: mocks.resolveEnabledFeatures }))
 vi.mock('@/lib/clients/platform-app', () => ({
   resolvePlatformAppId: mocks.resolvePlatformAppId,
+}))
+vi.mock('@/lib/clients/projects', () => ({
+  projects: { get modules() { return { list: mocks.modulesList } } },
 }))
 
 const { canAccess, hasAccessFeature, resolveAccessContext } =
@@ -38,15 +42,8 @@ function membership(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.resolvePlatformAppId.mockResolvedValue('rap_crm')
-  mocks.getFeatures.mockResolvedValue({
-    uiFeatures: {
-      searchBar: false,
-      themeSwitcher: false,
-      globalAdd: false,
-      appSwitcher: false,
-      orgSwitcher: false,
-    },
-  })
+  mocks.resolveEnabledFeatures.mockResolvedValue([])
+  mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
 })
 
 describe('Projects access context', () => {
@@ -124,9 +121,10 @@ describe('Projects access context', () => {
       resolveAccessContext('user_6', 'org_6')
     ).resolves.toMatchObject({ status: 'ok', context: { permissions: [] } })
   })
-  it('keeps permissions when legacy feature resolution fails', async () => {
+  it('keeps permissions when rollout evaluation reports no available features', async () => {
     mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.getFeatures.mockRejectedValue(new Error('feature provider down'))
+    mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
+    mocks.resolveEnabledFeatures.mockResolvedValue([])
     await expect(
       resolveAccessContext('user_7', 'org_7')
     ).resolves.toMatchObject({
@@ -139,15 +137,7 @@ describe('Projects access context', () => {
   })
   it('maps entitled modules into the context and keeps features empty', async () => {
     mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.getFeatures.mockResolvedValue({
-      uiFeatures: {
-        searchBar: true,
-        themeSwitcher: false,
-        globalAdd: false,
-        appSwitcher: false,
-        orgSwitcher: false,
-      },
-    })
+    mocks.resolveEnabledFeatures.mockResolvedValue([])
     await expect(
       resolveAccessContext('user_8', 'org_8')
     ).resolves.toMatchObject({
@@ -160,6 +150,17 @@ describe('Projects access context', () => {
     await expect(
       resolveAccessContext('user_9', 'org_9')
     ).resolves.toMatchObject({ status: 'ok', context: { experiments: {} } })
+  })
+  it('subtracts organization disables while preserving independent permissions and rollout', async () => {
+    mocks.retrieve.mockResolvedValue({ data: membership({ entitled_modules: ['cycles', 'delivery'], effective_permissions: ['projects.view', 'delivery.view'] }), error: null })
+    mocks.modulesList.mockResolvedValue({ data: { data: [{ module: 'cycles', isEnabled: false }] }, error: null })
+    mocks.resolveEnabledFeatures.mockResolvedValue(['projects-live-delivery'])
+    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({ status: 'ok', context: { subject: { userId: 'usr_1' }, modules: ['delivery'], permissions: ['projects.view', 'delivery.view'], features: ['projects-live-delivery'], experiments: {} } })
+  })
+  it('reports organization-state outage rather than inventing default availability', async () => {
+    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
+    mocks.modulesList.mockResolvedValue({ data: null, error: { code: 'projects/identity-unavailable' } })
+    expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({ status: 'unavailable', code: 'projects/identity-unavailable' })
   })
   it('answers permission and feature helpers without fetching', async () => {
     mocks.retrieve.mockResolvedValue({ data: membership(), error: null })

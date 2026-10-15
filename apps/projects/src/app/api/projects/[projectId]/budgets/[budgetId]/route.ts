@@ -30,7 +30,7 @@ function errorStatus(code: string): 400 | 404 {
 
 export async function GET(_request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'project-finance',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -52,7 +52,7 @@ export async function GET(_request: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'project-finance',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -80,7 +80,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
 export async function DELETE(_request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'project-finance',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'New budget' }
 type Props = { params: Promise<{ projectId: string }> }
 
 export default async function NewBudgetPage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'project-finance', permission: 'projects.edit' })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
 

@@ -9,7 +9,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 export const metadata: Metadata = { title: 'New cycle' }
 
 export default async function NewCyclePage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'cycles', permission: 'projects.edit' })
 
   return (
     <div className="projects-page">

@@ -41,7 +41,7 @@ describe('GET /api/automation-rules/[ruleId]/runs', () => {
     await GET(request(), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.view',
     })
   })

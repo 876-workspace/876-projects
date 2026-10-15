@@ -82,7 +82,7 @@ describe('PATCH /api/time-entries/[timeEntryId]', () => {
     await PATCH(patchRequest({ note: 'x' }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

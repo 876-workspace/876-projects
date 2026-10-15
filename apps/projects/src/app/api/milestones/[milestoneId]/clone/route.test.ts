@@ -43,7 +43,7 @@ describe('POST /api/milestones/:milestoneId/clone', () => {
     )
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'milestones',
       permission: 'projects.create',
     })
     expect(mocks.clone).toHaveBeenCalledWith('org_1', 'ms_1', {

@@ -15,7 +15,7 @@ const discardTimerSchema = z.strictObject({})
 
 export async function POST(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'time-tracking',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

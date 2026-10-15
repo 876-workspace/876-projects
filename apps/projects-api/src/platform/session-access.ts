@@ -69,7 +69,7 @@ export async function resolveSessionAccess(options: {
     .replace(/\/+$/, '')
   const serviceKey = (
     options.deps?.serviceKey ??
-    process.env.PROJECTS_API_876_KEY ??
+    process.env.API_876_SECRET_KEY ??
     ''
   ).trim()
   if (!coreBaseUrl || !serviceKey) {

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Event' }
 type Props = { params: Promise<{ eventId: string }> }
 
 export default async function EventDetailPage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'calendar', permission: 'projects.view' })
   const { orgId, userId } = await requireProjectsContext()
 
   return (

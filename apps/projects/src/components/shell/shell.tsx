@@ -11,6 +11,7 @@ import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/core/access'
 import { ProjectsFrame } from '@/design-system/layout/projects-frame'
 import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
+import type { CreateAction } from '@/lib/auth/create-actions'
 
 import type { SidebarTimerProject } from './sidebar-timer'
 import { FloatingGlobalAdd } from './global-add'
@@ -29,6 +30,7 @@ export async function Shell({
   navigation,
   notificationCount = 0,
   timerProjects = [],
+  createActions,
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -39,6 +41,7 @@ export async function Shell({
   navigation: NavGroupDefinition[]
   notificationCount?: number
   timerProjects?: readonly SidebarTimerProject[]
+  createActions: CreateAction[]
 }) {
   const sidebarCookie = (await cookies()).get('sidebar_state')
   const defaultCollapsed = sidebarCookie
@@ -62,6 +65,7 @@ export async function Shell({
           notificationCount={notificationCount}
           timerProjects={timerProjects}
           searchNavigation={searchNavigation}
+          createActions={createActions}
           defaultCollapsed={defaultCollapsed}
         />
       }
@@ -83,10 +87,14 @@ export async function Shell({
                   navigation={navigation}
                   orgs={orgs}
                   uiFeatures={uiFeatures}
+                  createActions={createActions}
                   account={
                     <>
                       {uiFeatures.searchBar ? (
-                        <TopbarSearch navigation={searchNavigation} />
+                        <TopbarSearch
+                          navigation={searchNavigation}
+                          quickActions={createActions}
+                        />
                       ) : null}
                       <UserMenu
                         user={user}
@@ -98,7 +106,9 @@ export async function Shell({
               }
             />
           </div>
-          {uiFeatures.globalAdd ? <FloatingGlobalAdd /> : null}
+          {uiFeatures.globalAdd ? (
+            <FloatingGlobalAdd actions={createActions} />
+          ) : null}
         </>
       }
     >

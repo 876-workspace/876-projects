@@ -23,7 +23,7 @@ type Props = {
 }
 
 export default async function ReportsPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'reports', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
   const period = resolvePeriod(await searchParams)
 

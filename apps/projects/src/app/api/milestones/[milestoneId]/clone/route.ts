@@ -18,7 +18,7 @@ const cloneMilestoneSchema = z.strictObject({
 
 export async function POST(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'milestones',
     permission: 'projects.create',
   })
   if (auth.response) return auth.response

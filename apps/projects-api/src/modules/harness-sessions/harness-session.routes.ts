@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
@@ -8,44 +9,44 @@ export function createHarnessSessionRouter(): Router {
   const router = Router({ mergeParams: true })
   router.post(
     '/delivery/harness-sessions/:sessionId/presence/failure',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.recordPresenceFailure
   )
   router.post(
     '/delivery/harness-sessions/:sessionId/presence/start',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.beginPresence
   )
   router.post(
     '/delivery/harness-sessions/:sessionId/presence',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.renewPresence
   )
 
   router.post(
     '/delivery/harness-sessions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createOrResumeSession
   )
   router.get(
     '/delivery/harness-sessions/:sessionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveSession
   )
   router.post(
     '/delivery/harness-sessions/:sessionId/complete',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.completeSession
   )
 
   router.post(
     '/delivery/agent-artifacts/sessions',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.createCaptureSession
   )
   router.post(
     '/delivery/agent-artifacts/sessions/:sessionId/complete',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.completeCaptureSession
   )
 

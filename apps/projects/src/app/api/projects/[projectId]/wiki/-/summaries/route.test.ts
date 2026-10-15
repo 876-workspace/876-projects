@@ -20,7 +20,7 @@ describe('document summary BFF', () => {
     ).toBe(403)
     expect(mocks.summaries).not.toHaveBeenCalled()
     expect(mocks.auth).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'documentation',
       permission: 'projects.view',
     })
   })

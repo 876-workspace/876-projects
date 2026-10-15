@@ -27,6 +27,12 @@ vi.mock('../../../platform/session-access.js', () => ({
   resolveSessionAccess: mocks.access,
 }))
 vi.mock('../external-work-items.service.js', () => mocks.service)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 import { createExternalWorkItemsRouter } from '../external-work-items.routes.js'
 const root = '/v1/organizations/org1/issues/PROJ-1'
 async function call(

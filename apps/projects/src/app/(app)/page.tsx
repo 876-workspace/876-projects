@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { canAccess, canAccessModule } from '@/lib/auth/access-context'
+import {
+  canAccess,
+  canAccessModule,
+  hasAccessFeature,
+} from '@/lib/auth/access-context'
 import { requireAppPermission } from '@/lib/auth/require-projects-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
+import { LIVE_DELIVERY_FLAG } from '@/lib/features'
 
 import { DashboardWidgetsData } from './_components/dashboard-widgets-data'
 import { HomeData, HomeSkeleton } from './_components/home-data'
@@ -32,12 +37,17 @@ export default async function HomePage() {
     : 'User'
   const canViewDelivery =
     canAccessModule(access, 'delivery') && canAccess(access, 'delivery.view')
+  const liveDeliveryEnabled =
+    canViewDelivery && hasAccessFeature(access, LIVE_DELIVERY_FLAG)
 
   return (
     <div className="projects-page min-w-0">
       <HomeHeader userName={displayName} today={today} orgName={orgName} />
       <Suspense fallback={<HomeSkeleton />}>
-        <HomeData canViewDelivery={canViewDelivery} />
+        <HomeData
+          canViewDelivery={canViewDelivery}
+          liveDeliveryEnabled={liveDeliveryEnabled}
+        />
       </Suspense>
       <Suspense fallback={null}>
         <DashboardWidgetsData />

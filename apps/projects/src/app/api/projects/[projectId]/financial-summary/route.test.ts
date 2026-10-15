@@ -38,7 +38,7 @@ describe('GET /api/projects/[projectId]/financial-summary', () => {
     await GET(get('?from=1&to=2'), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'project-finance',
       permission: 'projects.view',
     })
   })

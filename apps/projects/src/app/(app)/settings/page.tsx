@@ -1,16 +1,24 @@
 import Link from 'next/link'
 
-import { requireAppPermission } from '@/lib/auth/require-projects-context'
+import { resolveAccessContext } from '@/lib/auth/access-context'
+import {
+  requireAppPermission,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { SETTINGS_GROUPS } from './_lib/settings-nav'
+import { resolveSettingsNav } from './_lib/resolve-settings-nav'
 
 export const metadata = { title: 'Settings' }
 
 export default async function SettingsPage() {
-  await requireAppPermission('settings.view')
+  const access = await requireAppPermission('settings.view')
+  const { orgId } = await requireProjectsContext()
+  const result = await resolveAccessContext(access.subject.userId, orgId)
+  const groups =
+    result.status === 'ok' ? resolveSettingsNav(result.context) : []
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -18,7 +26,7 @@ export default async function SettingsPage() {
         title="Settings"
         description="Workspace configuration for Projects."
       />
-      {SETTINGS_GROUPS.map((group) => (
+      {groups.map((group) => (
         <ProjectsCard key={group.label}>
           <ProjectsSectionHeading
             title={group.label}

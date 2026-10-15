@@ -38,7 +38,7 @@ async function ids(context: Context) {
 
 export async function GET(request: Request, context: Context) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -54,7 +54,7 @@ export async function GET(request: Request, context: Context) {
 
 export async function PATCH(request: Request, context: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -89,7 +89,7 @@ export async function PATCH(request: Request, context: Context) {
 
 export async function DELETE(_request: Request, context: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

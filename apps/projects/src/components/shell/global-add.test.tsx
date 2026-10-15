@@ -5,9 +5,14 @@ import { describe, expect, it } from 'vitest'
 
 import { FloatingGlobalAdd, GlobalAdd } from './global-add'
 
+const actions = [
+  { label: 'Issue', href: '/issues/new' },
+  { label: 'Project', href: '/projects/new' },
+]
+
 describe('FloatingGlobalAdd', () => {
   it('exposes the create action by name', () => {
-    render(<FloatingGlobalAdd />)
+    render(<FloatingGlobalAdd actions={actions} />)
 
     expect(
       screen.getByRole('button', { name: 'Create new' })
@@ -15,7 +20,7 @@ describe('FloatingGlobalAdd', () => {
   })
 
   it('derives its position from the shared floating geometry', () => {
-    render(<FloatingGlobalAdd />)
+    render(<FloatingGlobalAdd actions={actions} />)
 
     const trigger = screen.getByRole('button', { name: 'Create new' })
 
@@ -28,7 +33,7 @@ describe('FloatingGlobalAdd', () => {
 
   it('opens the Issue and Project actions above the button', async () => {
     const user = userEvent.setup()
-    render(<FloatingGlobalAdd />)
+    render(<FloatingGlobalAdd actions={actions} />)
 
     await user.click(screen.getByRole('button', { name: 'Create new' }))
 
@@ -39,14 +44,26 @@ describe('FloatingGlobalAdd', () => {
       await screen.findByRole('menuitem', { name: 'Project' })
     ).toHaveAttribute('href', '/projects/new')
   })
+
+  it('renders nothing when no create destination is usable', () => {
+    const { container } = render(<FloatingGlobalAdd actions={[]} />)
+
+    expect(container).toBeEmptyDOMElement()
+  })
 })
 
 describe('GlobalAdd', () => {
   it('exposes the compact create action by name', () => {
-    render(<GlobalAdd />)
+    render(<GlobalAdd actions={actions} />)
 
     expect(
       screen.getByRole('button', { name: 'Create new' })
     ).toBeInTheDocument()
+  })
+
+  it('renders nothing when no create destination is usable', () => {
+    const { container } = render(<GlobalAdd actions={[]} />)
+
+    expect(container).toBeEmptyDOMElement()
   })
 })

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { requireAppPermission } from '@/lib/auth/require-projects-context'
+import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 
 import { CustomModuleCreateForm } from './_components/custom-module-create-form'
@@ -8,7 +8,10 @@ import { CustomModuleCreateForm } from './_components/custom-module-create-form'
 export const metadata = { title: 'New custom module' }
 
 export default async function NewCustomModulePage() {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'custom-data',
+    permission: 'settings.edit',
+  })
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

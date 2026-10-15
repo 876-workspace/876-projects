@@ -11,15 +11,17 @@ import {
   ProjectsMenuContent,
   ProjectsMenuItem,
 } from '@/design-system/primitives/projects-menu'
+import type { CreateAction } from '@/lib/auth/create-actions'
 
-const CREATE_ACTIONS = [
-  { label: 'Issue', href: '/issues/new', icon: ExclamationCircleIcon },
-  { label: 'Project', href: '/projects/new', icon: Folder },
-]
+const CREATE_ACTION_ICONS: Record<string, typeof ExclamationCircleIcon> = {
+  '/issues/new': ExclamationCircleIcon,
+  '/projects/new': Folder,
+}
 
 function CreateMenuTrigger({
   className,
   children,
+  actions,
   /**
    * The phone menu is the floating button's own menu: it sits directly above
    * the button it grew out of, with rows sized for a thumb rather than a
@@ -29,6 +31,7 @@ function CreateMenuTrigger({
 }: {
   className?: string
   children: React.ReactNode
+  actions: CreateAction[]
   touch?: boolean
 }) {
   return (
@@ -42,8 +45,8 @@ function CreateMenuTrigger({
         sideOffset={touch ? 12 : 6}
         className={touch ? 'min-w-56 p-2' : 'min-w-44'}
       >
-        {CREATE_ACTIONS.map((action) => {
-          const Icon = action.icon
+        {actions.map((action) => {
+          const Icon = CREATE_ACTION_ICONS[action.href] ?? PlusIcon
           return (
             <ProjectsMenuItem
               key={action.href}
@@ -67,9 +70,11 @@ function CreateMenuTrigger({
   )
 }
 
-export function GlobalAdd() {
+export function GlobalAdd({ actions }: { actions: CreateAction[] }) {
+  if (actions.length === 0) return null
   return (
     <CreateMenuTrigger
+      actions={actions}
       className={cn(
         'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         // A filled button reads heavier than the ghost icons beside it, so it
@@ -82,7 +87,7 @@ export function GlobalAdd() {
   )
 }
 
-export function FloatingGlobalAdd() {
+export function FloatingGlobalAdd({ actions }: { actions: CreateAction[] }) {
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
     let previous = window.scrollY
@@ -95,8 +100,10 @@ export function FloatingGlobalAdd() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+  if (actions.length === 0) return null
   return (
     <CreateMenuTrigger
+      actions={actions}
       touch
       className={cn(
         'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',

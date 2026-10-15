@@ -10,7 +10,7 @@ type Context = { params: Promise<{ milestoneId: string }> }
 
 export async function POST(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'milestones',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

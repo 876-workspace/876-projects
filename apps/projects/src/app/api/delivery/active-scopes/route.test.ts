@@ -7,6 +7,7 @@ vi.mock('@/lib/clients/projects', () => ({
 }))
 
 const { GET } = await import('./route')
+const { LIVE_DELIVERY_FLAG } = await import('@/lib/features')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -56,6 +57,7 @@ describe('GET /api/delivery/active-scopes', () => {
     expect(mocks.auth).toHaveBeenCalledWith({
       module: 'delivery',
       permission: 'delivery.view',
+      feature: LIVE_DELIVERY_FLAG,
     })
     expect(mocks.scopes).toHaveBeenCalledWith(
       'org_session',

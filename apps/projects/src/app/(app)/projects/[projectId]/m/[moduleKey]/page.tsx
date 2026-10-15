@@ -29,7 +29,7 @@ export default async function ProjectModuleRecordsPage({
   searchParams,
 }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

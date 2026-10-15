@@ -1,6 +1,6 @@
 import { ProjectCustomFieldSettings } from '@/features/projects/components/project-custom-field-settings'
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -10,7 +10,10 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 export const metadata = { title: 'Project fields' }
 
 export default async function ProjectFieldsPage() {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'projects',
+    permission: 'settings.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const fields = await projects.projectCustomFields.list(orgId)
 

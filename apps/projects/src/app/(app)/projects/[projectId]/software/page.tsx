@@ -26,7 +26,7 @@ const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export default async function SoftwarePage({ params, searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'documentation', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
   return (

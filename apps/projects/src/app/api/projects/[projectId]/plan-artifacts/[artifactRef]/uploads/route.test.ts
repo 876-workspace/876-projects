@@ -37,7 +37,7 @@ describe('Plan artifact upload boundary', () => {
     )
     expect(response.status).toBe(201)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.edit',
     })
     expect(mocks.openUpload).toHaveBeenCalledWith(

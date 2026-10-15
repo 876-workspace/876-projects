@@ -18,7 +18,7 @@ type Props = { params: Promise<{ moduleKey: string }> }
 
 export default async function NewRecordPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   const { orgId } = await requireProjectsContext()

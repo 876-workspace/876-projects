@@ -25,6 +25,12 @@ const activity = vi.hoisted(() => ({
 }))
 vi.mock('../delivery.report-service.js', () => reports)
 vi.mock('../delivery.event-service.js', () => activity)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 vi.mock('../delivery.execution-service.js', () => ({
   acceptExecution: acceptance,
 }))

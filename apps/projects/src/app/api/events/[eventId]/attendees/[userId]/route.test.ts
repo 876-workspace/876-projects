@@ -59,7 +59,7 @@ describe('PATCH /api/events/[eventId]/attendees/[userId]', () => {
     await PATCH(request({ response: 'accepted' }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'calendar',
       permission: 'projects.edit',
     })
   })

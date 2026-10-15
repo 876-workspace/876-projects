@@ -3,22 +3,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
-const { tenantsMod, projectsMod, issuesMod, workStructureMod, automationMod, activityRepo, followersRepo } =
-  vi.hoisted(() => ({
-    tenantsMod: { resolveTenant: vi.fn() },
-    projectsMod: { resolveProject: vi.fn() },
-    issuesMod: { resolveIssue: vi.fn() },
-    workStructureMod: { resolveMilestoneById: vi.fn() },
-    automationMod: { createNotificationRecord: vi.fn() },
-    activityRepo: { listActivity: vi.fn() },
-    followersRepo: {
-      upsertFollows: vi.fn(),
-      upsertTenantFollows: vi.fn(),
-      followOne: vi.fn(),
-      removeFollow: vi.fn(),
-      listForSubject: vi.fn(),
-    },
-  }))
+const {
+  tenantsMod,
+  projectsMod,
+  issuesMod,
+  workStructureMod,
+  automationMod,
+  activityRepo,
+  followersRepo,
+} = vi.hoisted(() => ({
+  tenantsMod: { resolveTenant: vi.fn() },
+  projectsMod: { resolveProject: vi.fn() },
+  issuesMod: { resolveIssue: vi.fn() },
+  workStructureMod: { resolveMilestoneById: vi.fn() },
+  automationMod: { createNotificationRecord: vi.fn() },
+  activityRepo: { listActivity: vi.fn() },
+  followersRepo: {
+    upsertFollows: vi.fn(),
+    upsertTenantFollows: vi.fn(),
+    followOne: vi.fn(),
+    removeFollow: vi.fn(),
+    listForSubject: vi.fn(),
+  },
+}))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
@@ -43,7 +50,10 @@ async function requestJson(
 ) {
   const app = express()
   app.use(express.json())
-  app.use('/v1/organizations/:organizationId/followers', createFollowersRouter())
+  app.use(
+    '/v1/organizations/:organizationId/followers',
+    createFollowersRouter()
+  )
   app.use('/v1/organizations/:organizationId/projects', createActivityRouter())
   app.use(errorHandler)
   const server = app.listen(0)
@@ -115,7 +125,7 @@ describe('activity routes', () => {
     expect(activityRepo.listActivity).not.toHaveBeenCalled()
   })
 
-  it('reads activity for an unknown tenant as 404', async () => {
+  it('reads activity for an unknown tenant as 503', async () => {
     tenantsMod.resolveTenant.mockResolvedValue(null)
 
     const { status, body } = await requestJson(
@@ -123,8 +133,8 @@ describe('activity routes', () => {
       `${ORG}/projects/prj_alpha/activity`
     )
 
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/tenant-not-found')
+    expect(status).toBe(503)
+    expect(body.error.code).toBe('projects/identity-unavailable')
     expect(activityRepo.listActivity).not.toHaveBeenCalled()
   })
 

@@ -17,7 +17,7 @@ type Props = { params: Promise<{ projectId: string }> }
 
 export default async function ProjectClientsPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'client-portal',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

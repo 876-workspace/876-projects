@@ -20,6 +20,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/module-state/module-state.migration.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.historical.integration.test.ts',
       'src/modules/software/software.obligation.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.worker-auth.integration.test.ts',

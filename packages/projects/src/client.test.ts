@@ -149,6 +149,7 @@ describe('client / runtime', () => {
       'labels',
       'layouts',
       'milestones',
+      'modules',
       'myWork',
       'notifications',
       'planArtifacts',

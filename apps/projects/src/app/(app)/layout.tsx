@@ -13,6 +13,7 @@ import {
   visibleModules,
 } from '@/lib/custom-modules/module-access'
 import { resolveAccessContext } from '@/lib/auth/access-context'
+import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { navConfig } from '@/components/shell/nav-config'
 import { getFeatures } from '@/lib/features'
@@ -118,6 +119,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       }
       notificationCount={notificationCount}
       timerProjects={timerProjects}
+      createActions={
+        access.status === 'ok' ? resolveCreateActions(access.context) : []
+      }
     >
       {access.status === 'unavailable' ? (
         <ProjectsNotice

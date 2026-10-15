@@ -26,7 +26,7 @@ function errorStatus(code: string): 400 | 404 {
 
 export async function PATCH(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'calendar',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -57,7 +57,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
 export async function DELETE(_request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'calendar',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

@@ -2,6 +2,14 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/unknown-module': {
+    message: 'This application module is not supported.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/module-required': {
+    message: 'This foundational module cannot be disabled.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/historical-reconciliation-ineligible': {
     message:
       'Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh or tracking-v2 Runs must use normal completion.',

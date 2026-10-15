@@ -13,7 +13,7 @@ type Props = { params: Promise<{ projectId: string }> }
  * which links to the linked Billing project.
  */
 export default async function NewRatePage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'project-finance', permission: 'projects.edit' })
   const { projectId } = await params
   redirect(`/projects/${encodeURIComponent(projectId)}/finance`)
 }

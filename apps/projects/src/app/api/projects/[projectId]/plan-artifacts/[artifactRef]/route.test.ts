@@ -32,7 +32,7 @@ describe('Plan artifact item boundary', () => {
     const response = await GET(new Request('http://localhost/api'), context)
     expect(response.status).toBe(200)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.view',
     })
     expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'prj_1', 'art_1')
@@ -51,7 +51,7 @@ describe('Plan artifact item boundary', () => {
     const response = await DELETE(new Request('http://localhost/api'), context)
     expect(response.status).toBe(200)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.edit',
     })
     expect(mocks.destroy).toHaveBeenCalledWith('org_1', 'prj_1', 'art_1')

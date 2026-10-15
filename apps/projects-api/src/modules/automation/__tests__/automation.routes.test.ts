@@ -22,6 +22,12 @@ const { workflowsService, automationService, worker } = vi.hoisted(() => ({
 vi.mock('../../workflows/workflows.service.js', () => workflowsService)
 vi.mock('../automation.service.js', () => automationService)
 vi.mock('../../../workers/automation.js', () => worker)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 
 const { createWorkflowsRouter } =
   await import('../../workflows/workflows.routes.js')

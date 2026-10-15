@@ -37,7 +37,7 @@ describe('POST /api/webhook-deliveries/[deliveryId]/replay', () => {
   it('requires the projects edit permission', async () => {
     await POST(new NextRequest('http://localhost/x', { method: 'POST' }), context('whd_1'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.edit',
     })
   })

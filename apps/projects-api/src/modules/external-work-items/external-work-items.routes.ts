@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
@@ -19,7 +20,7 @@ export function createExternalWorkItemsRouter() {
   )
   router.put(
     '/github/installation',
-    requireInternalKey,
+    [requireInternalKey, requireModules('integrations')],
     controller.registerInstallation
   )
   router.get('/issues/:issueRef/external-work-items', read, controller.list)
@@ -33,12 +34,12 @@ export function createExternalWorkItemsRouter() {
   router.get('/projects/:projectId/github', read, controller.getConfig)
   router.put(
     '/projects/:projectId/github',
-    requireInternalKey,
+    [requireInternalKey, requireModules('integrations')],
     controller.saveConfig
   )
   router.put(
     '/repositories/:repositoryId/github',
-    requireInternalKey,
+    [requireInternalKey, requireModules('integrations')],
     controller.connect
   )
   return router

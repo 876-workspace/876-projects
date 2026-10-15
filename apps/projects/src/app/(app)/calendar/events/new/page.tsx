@@ -12,7 +12,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 export const metadata: Metadata = { title: 'New event' }
 
 export default async function NewEventPage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'calendar', permission: 'projects.edit' })
   const { orgId } = await requireProjectsContext()
 
   return (

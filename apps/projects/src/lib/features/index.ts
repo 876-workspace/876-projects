@@ -23,21 +23,30 @@ const UI_FEATURES: ProjectsUiFeatures = {
 }
 
 export const LIVE_DELIVERY_FLAG = 'projects-live-delivery'
-export const isLiveDeliveryEnabled = cache(
+export const resolveEnabledFeatures = cache(
   async (userId: string, organizationId: string) => {
-    const result = await (
-      await getPlatformClient()
-    ).features.evaluate({ appSlug: PROJECTS_APP_SLUG, userId, organizationId })
-    if (result.error) {
-      Sentry.captureMessage(
-        'Projects Live delivery flag evaluation unavailable',
-        { level: 'error', extra: { errorCode: result.error.code } }
-      )
-      return false
+    try {
+      const result = await (
+        await getPlatformClient()
+      ).features.evaluate({
+        appSlug: PROJECTS_APP_SLUG,
+        userId,
+        organizationId,
+      })
+      if (result.error) {
+        Sentry.captureMessage(
+          'Projects Live delivery flag evaluation unavailable',
+          { level: 'error', extra: { errorCode: result.error.code } }
+        )
+        return [] as string[]
+      }
+      return result.data.data.map((feature) => feature.slug)
+    } catch {
+      Sentry.captureMessage('Projects feature evaluation unavailable', {
+        level: 'error',
+      })
+      return [] as string[]
     }
-    return result.data.data.some(
-      (feature) => feature.slug === LIVE_DELIVERY_FLAG
-    )
   }
 )
 

@@ -14,7 +14,7 @@ type Context = { params: Promise<{ endpointId: string }> }
 
 export async function GET(request: NextRequest, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'integrations',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

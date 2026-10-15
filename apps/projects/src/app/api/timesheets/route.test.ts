@@ -70,7 +70,7 @@ describe('POST /api/timesheets', () => {
     await POST(request(PERIOD))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

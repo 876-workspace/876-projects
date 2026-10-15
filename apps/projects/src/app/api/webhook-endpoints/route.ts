@@ -19,7 +19,7 @@ function errorStatus(code: string): 400 | 404 {
 
 export async function GET() {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'integrations',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -39,7 +39,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'integrations',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

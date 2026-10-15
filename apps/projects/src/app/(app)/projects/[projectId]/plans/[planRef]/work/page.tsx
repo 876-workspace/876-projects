@@ -76,7 +76,7 @@ export default async function PlanWorkPage({
 }: {
   params: Promise<{ projectId: string; planRef: string }>
 }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'delivery', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId, planRef } = await params
   const memberLabels = loadMemberLabels(orgId)

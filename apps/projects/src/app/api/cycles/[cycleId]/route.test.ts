@@ -49,7 +49,7 @@ describe('PATCH /api/cycles/[cycleId]', () => {
     await PATCH(patchRequest({ name: 'Sprint 13' }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'cycles',
       permission: 'projects.edit',
     })
   })
@@ -94,7 +94,7 @@ describe('DELETE /api/cycles/[cycleId]', () => {
     await DELETE(new Request('http://localhost/api/cycles/cyc_1'), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'cycles',
       permission: 'projects.edit',
     })
   })

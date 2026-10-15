@@ -18,7 +18,7 @@ function errorStatus(code: string): 400 | 404 {
 
 export async function GET(_request: NextRequest, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'automation',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -39,7 +39,7 @@ export async function GET(_request: NextRequest, { params }: Context) {
 
 export async function PATCH(request: NextRequest, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'automation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -69,7 +69,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 
 export async function DELETE(_request: NextRequest, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'automation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

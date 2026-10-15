@@ -30,7 +30,7 @@ const timeQuerySchema = z.strictObject({
 
 export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'time-tracking',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response

@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
@@ -7,387 +8,391 @@ import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
 
-  router.get('/delivery/active', requireInternalKey, controller.listActiveWork)
+  router.get(
+    '/delivery/active',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listActiveWork
+  )
   router.get(
     '/delivery/active-scopes',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listActiveDeliveryScopes
   )
 
   router.get(
     '/delivery/projects/:projectId/development-policy',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getDevelopmentPolicy
   )
   router.patch(
     '/delivery/projects/:projectId/development-policy',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateDevelopmentPolicy
   )
   router.post(
     '/delivery/projects/:projectId/development-policy/adopt-version',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.adoptTrackingPolicyVersion
   )
 
   router.get(
     '/delivery/module-state',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.getModuleState
   )
   router.get(
     '/delivery/reports',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listExecutionReports
   )
   router.get(
     '/delivery/reports/:reportId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveExecutionReport
   )
   router.post(
     '/delivery/reports/:reportId/finalize',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.finalizeExecutionReport
   )
   router.get(
     '/delivery/runs/:runId/reports',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listReportsByRun
   )
   router.get(
     '/delivery/executions/:executionId/reports',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listReportsByExecution
   )
   router.post(
     '/delivery/executions/:executionId/reports',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createExecutionReport
   )
   router.patch(
     '/delivery/module-state',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.setModuleState
   )
 
   router.get(
     '/delivery/repositories',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listRepositories
   )
   router.post(
     '/delivery/repositories',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createRepository
   )
   router.get(
     '/delivery/repositories/:repositoryId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveRepository
   )
   router.patch(
     '/delivery/repositories/:repositoryId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateRepository
   )
   router.delete(
     '/delivery/repositories/:repositoryId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteRepository
   )
   router.post(
     '/delivery/repositories/:repositoryId/projects',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.linkProjectRepository
   )
   router.delete(
     '/delivery/repositories/:repositoryId/projects/:projectId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.unlinkProjectRepository
   )
   router.get(
     '/delivery/projects/:projectId/repositories',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listProjectRepositories
   )
 
   router.get(
     '/delivery/issues/:issueRef/runs',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listRuns
   )
   router.post(
     '/delivery/issues/:issueRef/runs',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createRun
   )
   router.get(
     '/delivery/runs/:runId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveRun
   )
   router.get(
     '/delivery/runs/:runId/plan-adoptions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listRunPlanAdoptions
   )
   router.patch(
     '/delivery/runs/:runId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateRun
   )
   router.post(
     '/delivery/runs/:runId/complete',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.completeRun
   )
   router.get(
     '/delivery/runs/:runId/context/compact',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getCompactRunContext
   )
   router.get(
     '/delivery/runs/:runId/context',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getRunContext
   )
   router.get(
     '/delivery/runs/:runId/handoff',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getRunHandoff
   )
   router.get(
     '/delivery/runs/:runId/activity',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getRunActivity
   )
 
   router.get(
     '/delivery/runs/:runId/steps',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listSteps
   )
   router.post(
     '/delivery/runs/:runId/steps',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createStep
   )
   router.get(
     '/delivery/steps/:stepId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveStep
   )
   router.patch(
     '/delivery/steps/:stepId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateStep
   )
   router.delete(
     '/delivery/steps/:stepId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteStep
   )
 
   router.get(
     '/delivery/issues/:issueRef/plan',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getIssuePlan
   )
   router.post(
     '/delivery/issues/:issueRef/plan',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.upsertIssuePlan
   )
   router.get(
     '/delivery/issues/:issueRef/plan/history',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listIssuePlanHistory
   )
 
   router.get(
     '/delivery/runs/:runId/plan',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getPlan
   )
   router.post(
     '/delivery/runs/:runId/plan',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.upsertPlan
   )
   router.get(
     '/delivery/runs/:runId/plan/history',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listPlanHistory
   )
 
   router.get(
     '/delivery/runs/:runId/briefs',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listBriefs
   )
   router.post(
     '/delivery/runs/:runId/briefs',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createBrief
   )
   router.get(
     '/delivery/briefs/:briefId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveBrief
   )
   router.patch(
     '/delivery/briefs/:briefId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateBrief
   )
   router.delete(
     '/delivery/briefs/:briefId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteBrief
   )
   router.get(
     '/delivery/briefs/:briefId/context',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.getBriefContext
   )
 
   router.get(
     '/delivery/runs/:runId/dependencies',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listDependencies
   )
   router.post(
     '/delivery/runs/:runId/dependencies',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createDependency
   )
   router.delete(
     '/delivery/dependencies/:dependencyId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteDependency
   )
 
   router.get(
     '/delivery/runs/:runId/decisions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listDecisions
   )
   router.post(
     '/delivery/runs/:runId/decisions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createDecision
   )
   router.get(
     '/delivery/decisions/:decisionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveDecision
   )
   router.patch(
     '/delivery/decisions/:decisionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateDecision
   )
 
   router.get(
     '/delivery/runs/:runId/executions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listExecutions
   )
   router.post(
     '/delivery/runs/:runId/executions',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createExecution
   )
   router.get(
     '/delivery/executions/:executionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveExecution
   )
   router.patch(
     '/delivery/executions/:executionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateExecution
   )
   router.post(
     '/delivery/executions/:executionId/report',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.submitExecutionReport
   )
   router.post(
     '/delivery/executions/:executionId/accept',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.acceptExecution
   )
   router.post(
     '/delivery/executions/:executionId/delegation-tokens',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('issue'),
     controller.issueDelegationToken
   )
   router.post(
     '/delivery/delegation-tokens/verify',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('verify'),
     controller.verifyDelegationToken
   )
   router.post(
     '/delivery/delegation-tokens/:tokenId/revoke',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('revoke'),
     controller.revokeDelegationToken
   )
   router.post(
     '/delivery/delegation-tokens/purge-expired',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     delegationRateLimit('purge'),
     controller.purgeExpiredDelegationTokens
   )
 
   router.get(
     '/delivery/runs/:runId/verifications',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listChecks
   )
   router.post(
     '/delivery/runs/:runId/verifications',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createCheck
   )
   router.get(
     '/delivery/verifications/:checkId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveCheck
   )
   router.patch(
     '/delivery/verifications/:checkId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateCheck
   )
 
   router.get(
     '/delivery/issues/:issueRef/acceptance-criteria',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listCriteria
   )
   router.post(
     '/delivery/issues/:issueRef/acceptance-criteria',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createCriterion
   )
   router.get(
     '/delivery/acceptance-criteria/:criterionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveCriterion
   )
   router.patch(
     '/delivery/acceptance-criteria/:criterionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateCriterion
   )
   router.delete(
     '/delivery/acceptance-criteria/:criterionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteCriterion
   )
 

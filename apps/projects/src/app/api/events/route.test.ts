@@ -55,7 +55,7 @@ describe('POST /api/events', () => {
     await POST(request(validBody()))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'calendar',
       permission: 'projects.edit',
     })
   })

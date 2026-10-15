@@ -51,7 +51,7 @@ describe('POST /api/cycles', () => {
     await POST(request(validBody()))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'cycles',
       permission: 'projects.edit',
     })
   })

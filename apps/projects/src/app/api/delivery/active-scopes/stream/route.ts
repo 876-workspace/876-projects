@@ -2,6 +2,7 @@ import { serviceFailure } from '@/app/api/_lib/reporting-api'
 import { createActiveDeliveryScopeStream } from '@/features/live-execution/lib/active-delivery-stream'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { LIVE_DELIVERY_FLAG } from '@/lib/features'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
   const auth = await requireApiAccess({
     module: 'delivery',
     permission: 'delivery.view',
+    feature: LIVE_DELIVERY_FLAG,
   })
   if (auth.response) return auth.response
 

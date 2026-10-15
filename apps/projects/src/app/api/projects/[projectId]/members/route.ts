@@ -12,12 +12,12 @@ export const runtime = 'nodejs'
  * Searches organization members for the client-invite picker.
  *
  * Invites go to existing org members only, so this lists member labels
- * and filters server-side. Gated on `projects.edit` like the invite
- * itself: member emails must not leak to viewers.
+ * and filters server-side. Gated on the `client-portal` module like the
+ * invite itself: member emails must not leak to viewers.
  */
 export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'client-portal',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

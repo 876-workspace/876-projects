@@ -14,11 +14,13 @@ export function projectIdentityKinds(tenantId: string, projectIds: string[]) {
 }
 
 export async function moduleEnabled(tenantId: string) {
-  const record = await prisma.organizationModule.findUnique({
-    where: { tenantId_module: { tenantId, module: 'software' } },
+  const records = await prisma.organizationModule.findMany({
+    where: { tenantId, module: { in: ['documentation', 'software'] } },
     select: { isEnabled: true },
   })
-  return record?.isEnabled ?? true
+  // Remove the historical read after the explicit key migration is verified
+  // in every environment; either disable must remain subtractive meanwhile.
+  return records.every((record) => record.isEnabled)
 }
 
 export type EntityRow =

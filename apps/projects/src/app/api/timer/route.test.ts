@@ -64,7 +64,7 @@ describe('GET /api/timer', () => {
     await GET()
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.view',
     })
   })

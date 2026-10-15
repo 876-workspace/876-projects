@@ -49,7 +49,7 @@ describe('GET /api/projects/[projectId]/billing', () => {
     await GET(new Request('http://localhost/api'), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'project-finance',
       permission: 'projects.view',
     })
   })
@@ -80,7 +80,7 @@ describe('PUT /api/projects/[projectId]/billing', () => {
     await PUT(request({ billingMethod: 'hourly' }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'project-finance',
       permission: 'projects.edit',
     })
   })

@@ -23,7 +23,7 @@ export default async function ProjectFinancePage({
   params,
   searchParams,
 }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'project-finance', permission: 'projects.view' })
   await requireProjectsContext()
   const { projectId } = await params
   const period = resolvePeriod(await searchParams)

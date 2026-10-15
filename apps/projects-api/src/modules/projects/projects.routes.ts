@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as baselinesController from './baselines.controller.js'
 import * as ganttController from './gantt.controller.js'
@@ -17,7 +18,11 @@ export function createProjectsRouter(): Router {
     }),
     controller.list
   )
-  router.post('/', requireInternalKey, controller.create)
+  router.post(
+    '/',
+    [requireInternalKey, requireModules('projects')],
+    controller.create
+  )
   router.post(
     '/identity-backfill',
     requireInternalKey,
@@ -25,12 +30,12 @@ export function createProjectsRouter(): Router {
   )
   router.get(
     '/baselines/:baselineId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     baselinesController.retrieveBaseline
   )
   router.delete(
     '/baselines/:baselineId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     baselinesController.removeBaseline
   )
   router.get(
@@ -41,29 +46,49 @@ export function createProjectsRouter(): Router {
     }),
     controller.retrieve
   )
-  router.patch('/:projectId', requireInternalKey, controller.update)
-  router.delete('/:projectId', requireInternalKey, controller.remove)
-  router.get('/:projectId/members', requireInternalKey, controller.listMembers)
-  router.post('/:projectId/members', requireInternalKey, controller.addMember)
+  router.patch(
+    '/:projectId',
+    [requireInternalKey, requireModules('projects')],
+    controller.update
+  )
+  router.delete(
+    '/:projectId',
+    [requireInternalKey, requireModules('projects')],
+    controller.remove
+  )
+  router.get(
+    '/:projectId/members',
+    [requireInternalKey, requireModules('projects')],
+    controller.listMembers
+  )
+  router.post(
+    '/:projectId/members',
+    [requireInternalKey, requireModules('projects')],
+    controller.addMember
+  )
   router.delete(
     '/:projectId/members/:userId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.removeMember
   )
-  router.get('/:projectId/gantt', requireInternalKey, ganttController.getGantt)
+  router.get(
+    '/:projectId/gantt',
+    [requireInternalKey, requireModules('projects')],
+    ganttController.getGantt
+  )
   router.get(
     '/:projectId/baselines',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     baselinesController.listBaselines
   )
   router.post(
     '/:projectId/baselines',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     baselinesController.createBaseline
   )
   router.get(
     '/:projectId/baselines/:baselineId/comparison',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     baselinesController.compareBaseline
   )
 

@@ -60,7 +60,7 @@ describe('GET /api/webhook-endpoints/[endpointId]', () => {
   it('requires the projects view permission', async () => {
     await GET(request('GET'), context('whep_1'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.view',
     })
   })
@@ -84,7 +84,7 @@ describe('PATCH /api/webhook-endpoints/[endpointId]', () => {
   it('requires the projects edit permission', async () => {
     await PATCH(request('PATCH', { enabled: false }), context('whep_1'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.edit',
     })
   })
@@ -119,7 +119,7 @@ describe('DELETE /api/webhook-endpoints/[endpointId]', () => {
   it('requires the projects edit permission', async () => {
     await DELETE(request('DELETE'), context('whep_1'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.edit',
     })
   })

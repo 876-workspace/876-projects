@@ -79,7 +79,7 @@ describe('custom module navigation binding', () => {
     expect(
       resolveNavigation(navConfig, {
         subject: { userId: 'user_1' },
-        modules: ['projects', 'issues'],
+        modules: ['projects', 'issues', 'reports'],
         permissions: [
           'dashboard.view',
           'projects.view',

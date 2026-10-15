@@ -1,5 +1,5 @@
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -12,7 +12,10 @@ import { AutomationRulesManager } from './_components/automation-rules-manager'
 export const metadata = { title: 'Automation rules' }
 
 export default async function AutomationPage() {
-  await requireAppPermission('settings.edit')
+  await requireAppAccess({
+    module: 'automation',
+    permission: 'settings.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const result = await projects.automationRules.list(orgId)
 

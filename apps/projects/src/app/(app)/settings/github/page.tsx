@@ -23,7 +23,7 @@ export default async function GitHubSettingsPage({
   searchParams: Promise<{ project?: string }>
 }) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'integrations',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

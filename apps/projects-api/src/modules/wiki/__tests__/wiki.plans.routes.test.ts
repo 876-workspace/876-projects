@@ -14,6 +14,12 @@ const service = vi.hoisted(() => ({
 vi.mock('../wiki.plans.service.js', () => service)
 const lineage = vi.hoisted(() => ({ supersede: vi.fn(), lineage: vi.fn() }))
 vi.mock('../wiki.lineage.service.js', () => lineage)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 const { createPlansRouter } = await import('../wiki.plans.routes.js')
 const base = '/v1/organizations/org_1/projects/prj_1/plans'
 async function request(

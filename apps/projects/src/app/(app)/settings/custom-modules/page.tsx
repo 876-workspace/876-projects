@@ -1,6 +1,6 @@
 import { toUiModule } from '@/lib/custom-modules/record-form-helpers'
 import {
-  requireAppPermission,
+  requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -13,7 +13,10 @@ import { ProjectsCustomModuleList } from './_components/custom-module-list'
 export const metadata = { title: 'Custom modules' }
 
 export default async function CustomModulesPage() {
-  await requireAppPermission('settings.view')
+  await requireAppAccess({
+    module: 'custom-data',
+    permission: 'settings.view',
+  })
   const { orgId } = await requireProjectsContext()
   const result = await projects.customModules.listModules(orgId)
 

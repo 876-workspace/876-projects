@@ -24,7 +24,7 @@ function statusHref(status: string): string {
 }
 
 export default async function MilestonesPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'milestones', permission: 'projects.view' })
   const filters = parseMilestoneFilters(await searchParams)
 
   const statusLabel =

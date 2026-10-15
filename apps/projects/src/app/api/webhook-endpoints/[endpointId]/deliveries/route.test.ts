@@ -53,7 +53,7 @@ describe('GET /api/webhook-endpoints/[endpointId]/deliveries', () => {
   it('requires the projects view permission', async () => {
     await GET(new NextRequest('http://localhost/x'), context('whep_1'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.view',
     })
   })

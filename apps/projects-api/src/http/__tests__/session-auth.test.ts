@@ -24,6 +24,12 @@ vi.mock('../../platform/session-access.js', () => ({
   resolveSessionAccess: access.resolveSessionAccess,
 }))
 
+const { moduleState } = vi.hoisted(() => ({
+  moduleState: { effectiveModules: vi.fn() },
+}))
+
+vi.mock('../../modules/module-state/index.js', () => moduleState)
+
 const { issuesService, commentsService, calendarService, automationService } =
   vi.hoisted(() => ({
     issuesService: {
@@ -135,6 +141,13 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // Organization module state defaults to identity: effective == entitled.
+  moduleState.effectiveModules.mockImplementation(
+    async (_org: string, entitled: readonly string[]) => ({
+      data: [...entitled],
+      error: null,
+    })
+  )
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       [INTERNAL_KEY]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -275,6 +288,39 @@ describe('session tier', () => {
     expect(response.json.error?.code).toBe('projects/identity-unavailable')
   })
 
+  it('denies a session caller whose organization disabled the route module', async () => {
+    allowSession()
+    moduleState.effectiveModules.mockResolvedValueOnce({
+      data: [],
+      error: null,
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(response.status).toBe(403)
+    expect(issuesService.list).not.toHaveBeenCalled()
+  })
+
+  it('reports an organization module-state outage as unavailable', async () => {
+    allowSession()
+    const { getError } = await import('../errors.js')
+    moduleState.effectiveModules.mockResolvedValueOnce({
+      data: null,
+      error: getError('projects/identity-unavailable'),
+    })
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/issues`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(response.status).toBe(503)
+    expect(issuesService.list).not.toHaveBeenCalled()
+  })
+
   it('serves a fully authorized session caller', async () => {
     allowSession()
     const response = await requestJson(
@@ -356,7 +402,35 @@ describe('session tier', () => {
       sessionHeaders()
     )
     expect(allowed.status).toBe(200)
-    expect(calendarService.getMyWork).toHaveBeenCalledWith(ORG, USER)
+    expect(calendarService.getMyWork).toHaveBeenCalledWith(ORG, USER, [
+      'issues',
+    ])
+  })
+
+  it('serves composed surfaces to any one of the listed permissions', async () => {
+    allowSession(['delivery.view'], ['delivery'])
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/my-work?userId=${USER}`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(response.status).toBe(200)
+    expect(calendarService.getMyWork).toHaveBeenCalledWith(ORG, USER, [
+      'delivery',
+    ])
+  })
+
+  it('denies composed surfaces when none of the listed permissions is held', async () => {
+    allowSession(['labels.view'], ['projects'])
+    const response = await requestJson(
+      'GET',
+      `/v1/organizations/${ORG}/my-work?userId=${USER}`,
+      undefined,
+      sessionHeaders()
+    )
+    expect(response.status).toBe(403)
+    expect(calendarService.getMyWork).not.toHaveBeenCalled()
   })
 
   it('keeps notifications scoped to the session caller', async () => {

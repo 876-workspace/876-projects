@@ -12,10 +12,13 @@ import {
 
 import { requireInternalKey } from './internal-auth.js'
 import { sendProjectsError } from './result.js'
+import { effectiveModules } from '../modules/module-state/index.js'
+import { requireModules } from './module-access.js'
 
 export type SessionRequirement = {
-  permission: string
+  permission?: string
   module?: string
+  anyPermission?: readonly string[]
 }
 
 export type SessionPrincipal = {
@@ -49,8 +52,10 @@ function readBearerToken(req: Request): string | null {
 /**
  * Session-tier guard for the native mobile client. Verifies the Core-issued
  * bearer, binds the token organization to the path organization, resolves the
- * caller's app access from Core, and enforces one exact module/permission
- * pair mirrored from the web BFF's `requireApiAccess` requirement.
+ * caller's app access from Core, and enforces the module/permission
+ * requirement mirrored from the web BFF's `requireApiAccess`/`requireAppAccess`
+ * requirement. Composed surfaces pass `anyPermission` instead of a single
+ * permission and leave the module unset.
  *
  * On the session path any client-supplied `x-actor-permissions` value is
  * untrusted, so the guard replaces it with the Core-resolved permission set
@@ -84,16 +89,30 @@ export function requireSessionAccess(
         return sendProjectsError(res, 'projects/forbidden')
 
       const { access } = result
-      if (requirement.module && !access.modules.includes(requirement.module))
+      const effective = await effectiveModules(organizationId, access.modules)
+      if (effective.error)
+        return sendProjectsError(res, 'projects/identity-unavailable')
+      const modules = effective.data
+      if (requirement.module && !modules.includes(requirement.module))
         return sendProjectsError(res, 'projects/forbidden')
-      if (!access.permissions.includes(requirement.permission))
+      if (
+        requirement.permission &&
+        !access.permissions.includes(requirement.permission)
+      )
+        return sendProjectsError(res, 'projects/forbidden')
+      if (
+        requirement.anyPermission !== undefined &&
+        !requirement.anyPermission.some((permission) =>
+          access.permissions.includes(permission)
+        )
+      )
         return sendProjectsError(res, 'projects/forbidden')
 
       res.locals[SESSION_KEY] = {
         userId: access.userId,
         organizationId: access.organizationId,
         permissions: access.permissions,
-        modules: access.modules,
+        modules,
       } satisfies SessionPrincipal
       req.headers['x-actor-permissions'] = access.permissions.join(',')
 
@@ -125,7 +144,11 @@ export function requireInternalKeyOrSession(
     ].some((name) => req.header(name)?.trim())
 
     if (presentsServiceCredential || readBearerToken(req)?.startsWith('pjdt_'))
-      return requireInternalKey(req, res, next)
+      return requireInternalKey(req, res, (error?: unknown) => {
+        if (error) return next(error)
+        if (!requirement.module) return next()
+        void requireModules(requirement.module)(req, res, next).catch(next)
+      })
     return session(req, res, next)
   }
 }

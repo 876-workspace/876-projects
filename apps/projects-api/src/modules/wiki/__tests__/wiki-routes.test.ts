@@ -149,13 +149,13 @@ describe('wiki collection routes', () => {
     expect(repository.createPage).not.toHaveBeenCalled()
   })
 
-  it('reads pages for an unknown tenant as 404', async () => {
+  it('reads pages for an unknown tenant as 503', async () => {
     tenantsMod.resolveTenant.mockResolvedValue(null)
 
     const { status, body } = await requestJson('GET', BASE)
 
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/tenant-not-found')
+    expect(status).toBe(503)
+    expect(body.error.code).toBe('projects/identity-unavailable')
   })
 
   it('reads pages for an unknown project as 404', async () => {

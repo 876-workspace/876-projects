@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), scopes: vi.fn() }))
 vi.mock('@/lib/auth/api-permission', () => ({ requireApiAccess: mocks.auth }))
+
+const { LIVE_DELIVERY_FLAG } = await import('@/lib/features')
 vi.mock('@/lib/clients/projects', () => ({
   projects: { delivery: { active: { scopes: mocks.scopes } } },
 }))
@@ -38,6 +40,16 @@ describe('GET /api/delivery/active-scopes/stream', () => {
     expect(mocks.scopes).not.toHaveBeenCalled()
   })
 
+  it('requires the Live rollout flag alongside delivery view access', async () => {
+    await GET(new Request('http://localhost/api/delivery/active-scopes/stream'))
+
+    expect(mocks.auth).toHaveBeenCalledWith({
+      module: 'delivery',
+      permission: 'delivery.view',
+      feature: LIVE_DELIVERY_FLAG,
+    })
+  })
+
   it('returns a private, non-cacheable event stream and starts with a snapshot', async () => {
     const response = await GET(
       new Request(
@@ -52,6 +64,7 @@ describe('GET /api/delivery/active-scopes/stream', () => {
     expect(mocks.auth).toHaveBeenCalledWith({
       module: 'delivery',
       permission: 'delivery.view',
+      feature: LIVE_DELIVERY_FLAG,
     })
     expect(mocks.scopes).toHaveBeenCalledWith(
       'org_session',

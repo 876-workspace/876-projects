@@ -14,7 +14,7 @@ type Props = { params: Promise<{ milestoneId: string }> }
 export const metadata: Metadata = { title: 'Edit milestone' }
 
 export default async function EditMilestonePage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'milestones', permission: 'projects.edit' })
   const { orgId } = await requireProjectsContext()
   const { milestoneId } = await params
 

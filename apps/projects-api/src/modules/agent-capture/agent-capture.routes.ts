@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
 import { requireCaptureWrite } from './agent-capture.auth.js'
 import * as controller from './agent-capture.controller.js'
 
@@ -9,38 +10,38 @@ export function createAgentCaptureRouter(): Router {
 
   router.post(
     '/delivery/agent-artifacts/captures',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.initializeCapture
   )
   router.get(
     '/delivery/agent-artifacts/projects/:projectId/policy',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.getCapturePolicy
   )
   router.post(
     '/delivery/agent-artifacts/captures/:captureId/finalize',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.finalizeCapture
   )
   router.post(
     '/delivery/agent-artifacts/captures/:captureId/fail',
-    requireCaptureWrite,
+    [requireCaptureWrite, requireModules('delivery')],
     controller.failCapture
   )
 
   router.get(
     '/delivery/runs/:runId/agent-artifacts/:kind/:artifactId/read-url',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createHumanArtifactReadUrl
   )
   router.get(
     '/delivery/runs/:runId/transcripts/:transcriptId/search',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.searchTranscript
   )
   router.get(
     '/delivery/runs/:runId/traces/:traceId/events',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listTraceEvents
   )
 
@@ -48,12 +49,12 @@ export function createAgentCaptureRouter(): Router {
   // content bytes or Storage IDs cross this API surface.
   router.get(
     '/delivery/runs/:runId/transcripts',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listRunTranscripts
   )
   router.get(
     '/delivery/runs/:runId/traces',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listRunTraces
   )
 

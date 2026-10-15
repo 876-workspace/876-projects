@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { serviceFailure, searchParamsOf } from '@/app/api/_lib/reporting-api'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
+import { LIVE_DELIVERY_FLAG } from '@/lib/features'
 
 const querySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -17,6 +18,7 @@ export async function GET(request: Request) {
   const auth = await requireApiAccess({
     module: 'delivery',
     permission: 'delivery.view',
+    feature: LIVE_DELIVERY_FLAG,
   })
   if (auth.response) return auth.response
 

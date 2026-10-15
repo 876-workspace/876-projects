@@ -43,7 +43,7 @@ describe('Plan work boundary', () => {
     )
     expect(response.status).toBe(201)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.edit',
     })
     expect(mocks.access).toHaveBeenCalledWith({
@@ -73,7 +73,7 @@ describe('Plan work boundary', () => {
     )
     expect(response.status).toBe(201)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.create',
     })
     expect(mocks.createWork).toHaveBeenCalledWith(

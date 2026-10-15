@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
@@ -5,21 +6,65 @@ import * as controller from './software.controller.js'
 
 export function createSoftwareRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.get('/', requireInternalKey, controller.list)
-  router.post('/', requireInternalKey, controller.upsert)
-  router.post('/reconcile', requireInternalKey, controller.reconcile)
-  router.get('/change-tour', requireInternalKey, controller.tour)
-  router.get('/overview', requireInternalKey, controller.overview)
-  router.get('/:entityRef', requireInternalKey, controller.retrieve)
-  router.get('/:entityRef/detail', requireInternalKey, controller.detail)
-  router.post('/:entityRef/review', requireInternalKey, controller.review)
-  router.post('/:entityRef/relations', requireInternalKey, controller.relate)
-  router.post('/:entityRef/bindings', requireInternalKey, controller.bind)
+  router.get(
+    '/',
+    [requireInternalKey, requireModules('documentation')],
+    controller.list
+  )
+  router.post(
+    '/',
+    [requireInternalKey, requireModules('documentation')],
+    controller.upsert
+  )
+  router.post(
+    '/reconcile',
+    [requireInternalKey, requireModules('documentation')],
+    controller.reconcile
+  )
+  router.get(
+    '/change-tour',
+    [requireInternalKey, requireModules('documentation')],
+    controller.tour
+  )
+  router.get(
+    '/overview',
+    [requireInternalKey, requireModules('documentation')],
+    controller.overview
+  )
+  router.get(
+    '/:entityRef',
+    [requireInternalKey, requireModules('documentation')],
+    controller.retrieve
+  )
+  router.get(
+    '/:entityRef/detail',
+    [requireInternalKey, requireModules('documentation')],
+    controller.detail
+  )
+  router.post(
+    '/:entityRef/review',
+    [requireInternalKey, requireModules('documentation')],
+    controller.review
+  )
+  router.post(
+    '/:entityRef/relations',
+    [requireInternalKey, requireModules('documentation')],
+    controller.relate
+  )
+  router.post(
+    '/:entityRef/bindings',
+    [requireInternalKey, requireModules('documentation')],
+    controller.bind
+  )
   router.post(
     '/:entityRef/bindings/:linkId/review',
-    requireInternalKey,
+    [requireInternalKey, requireModules('documentation')],
     controller.reviewBinding
   )
-  router.post('/:entityRef/links', requireInternalKey, controller.linkWork)
+  router.post(
+    '/:entityRef/links',
+    [requireInternalKey, requireModules('documentation')],
+    controller.linkWork
+  )
   return router
 }

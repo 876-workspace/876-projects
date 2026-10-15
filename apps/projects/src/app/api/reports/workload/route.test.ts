@@ -51,7 +51,7 @@ describe('GET /api/reports/workload', () => {
     await GET(request(PERIOD_QUERY))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'reports',
       permission: 'projects.view',
     })
   })

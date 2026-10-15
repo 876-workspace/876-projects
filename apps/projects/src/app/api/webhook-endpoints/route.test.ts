@@ -60,7 +60,7 @@ describe('GET /api/webhook-endpoints', () => {
   it('requires the projects view permission', async () => {
     await GET()
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.view',
     })
   })
@@ -86,7 +86,7 @@ describe('POST /api/webhook-endpoints', () => {
   it('requires the projects edit permission', async () => {
     await POST(request('POST', input))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'integrations',
       permission: 'projects.edit',
     })
   })

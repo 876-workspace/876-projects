@@ -17,7 +17,7 @@ type Props = { params: Promise<{ projectId: string }> }
 
 export default async function ProjectWikiPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

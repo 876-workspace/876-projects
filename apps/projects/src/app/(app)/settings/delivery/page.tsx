@@ -16,7 +16,7 @@ export const metadata = { title: 'Delivery' }
 
 export default async function DeliverySettingsPage() {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'delivery.view',
   })
   const { orgId } = await requireProjectsContext()

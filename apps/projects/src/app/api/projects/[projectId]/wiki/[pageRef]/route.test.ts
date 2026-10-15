@@ -28,7 +28,7 @@ describe('lazy artifact read', () => {
     ).toBe(403)
     expect(mocks.retrieve).not.toHaveBeenCalled()
     expect(mocks.auth).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'documentation',
       permission: 'projects.view',
     })
   })

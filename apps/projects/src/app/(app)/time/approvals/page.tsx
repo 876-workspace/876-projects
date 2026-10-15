@@ -14,7 +14,7 @@ import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 export const metadata: Metadata = { title: 'Time approvals' }
 
 export default async function TimeApprovalsPage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'time-tracking', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
 
   return (

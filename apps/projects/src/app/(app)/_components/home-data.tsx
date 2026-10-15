@@ -9,7 +9,6 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { HomeDashboard } from '@/features/home/home-dashboard'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { isLiveDeliveryEnabled } from '@/lib/features'
 
 const EMPTY_SUMMARY = {
   mine: 0,
@@ -36,12 +35,12 @@ function activeResult(
 
 export async function HomeData({
   canViewDelivery,
+  liveDeliveryEnabled,
 }: {
   canViewDelivery: boolean
+  liveDeliveryEnabled: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const liveDeliveryEnabled =
-    canViewDelivery && (await isLiveDeliveryEnabled(userId, orgId))
   const result = await projects.homeDashboard.retrieve(orgId, {
     assigneeUserId: userId,
     includeDelivery: canViewDelivery,

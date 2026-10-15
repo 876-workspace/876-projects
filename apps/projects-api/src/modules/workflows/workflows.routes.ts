@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
 import * as controller from './workflows.controller.js'
 
 export function createWorkflowsRouter(): Router {
@@ -8,12 +9,12 @@ export function createWorkflowsRouter(): Router {
 
   router.get(
     '/workflows/:workItemTypeId/blueprint',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.getBlueprint
   )
   router.put(
     '/workflows/:workItemTypeId/blueprint',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.putBlueprint
   )
 

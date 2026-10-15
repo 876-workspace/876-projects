@@ -17,7 +17,7 @@ type Props = {
 
 export async function DELETE(_request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

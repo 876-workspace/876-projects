@@ -16,7 +16,7 @@ type Props = { params: Promise<{ moduleId: string; recordId: string }> }
 
 export async function GET(_request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -41,7 +41,7 @@ export async function GET(_request: NextRequest, { params }: Props) {
 
 export async function PATCH(request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -70,7 +70,7 @@ export async function PATCH(request: NextRequest, { params }: Props) {
 
 export async function DELETE(_request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

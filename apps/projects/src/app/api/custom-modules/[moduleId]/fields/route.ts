@@ -16,7 +16,7 @@ type Props = { params: Promise<{ moduleId: string }> }
 
 export async function GET(_request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -38,7 +38,7 @@ export async function GET(_request: NextRequest, { params }: Props) {
 
 export async function POST(request: NextRequest, { params }: Props) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

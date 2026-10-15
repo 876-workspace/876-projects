@@ -13,7 +13,7 @@ export default async function NewPlanPage({
 }: {
   params: Promise<{ projectId: string }>
 }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'delivery', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
   return (

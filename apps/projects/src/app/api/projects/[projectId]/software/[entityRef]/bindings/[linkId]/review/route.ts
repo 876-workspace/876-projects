@@ -14,7 +14,7 @@ export async function POST(
   }
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

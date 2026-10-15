@@ -27,7 +27,7 @@ export const navConfig = defineNavigation([
         href: '/milestones',
         icon: 'milestones',
         colorClassName: 'text-cyan-500 dark:text-cyan-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { module: 'milestones', permission: 'projects.view' },
       },
       {
         key: 'cycles',
@@ -35,7 +35,7 @@ export const navConfig = defineNavigation([
         href: '/cycles',
         icon: 'cycles',
         colorClassName: 'text-orange-500 dark:text-orange-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { module: 'cycles', permission: 'projects.view' },
       },
       {
         key: 'calendar',
@@ -43,7 +43,7 @@ export const navConfig = defineNavigation([
         href: '/calendar',
         icon: 'calendar',
         colorClassName: 'text-fuchsia-500 dark:text-fuchsia-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { module: 'calendar', permission: 'projects.view' },
       },
       {
         key: 'my-work',
@@ -51,7 +51,7 @@ export const navConfig = defineNavigation([
         href: '/my-work',
         icon: 'my-work',
         colorClassName: 'text-emerald-500 dark:text-emerald-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { anyPermission: ['projects.view', 'issues.view', 'delivery.view'] },
       },
       {
         key: 'time',
@@ -59,7 +59,7 @@ export const navConfig = defineNavigation([
         href: '/time',
         icon: 'time',
         colorClassName: 'text-lime-500 dark:text-lime-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { module: 'time-tracking', permission: 'projects.view' },
       },
       {
         key: 'delivery',
@@ -75,7 +75,7 @@ export const navConfig = defineNavigation([
         href: '/reports',
         icon: 'reports',
         colorClassName: 'text-violet-500 dark:text-violet-400',
-        requires: { module: 'projects', permission: 'projects.view' },
+        requires: { module: 'reports', permission: 'projects.view' },
       },
       {
         key: 'issues',

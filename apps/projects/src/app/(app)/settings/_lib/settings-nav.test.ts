@@ -78,6 +78,7 @@ describe('settings navigation registry', () => {
       '/settings/dashboard',
       '/settings/templates',
       '/settings/automation',
+      '/settings/modules',
       '/settings/users',
       '/settings/capacity',
       '/settings/integrations',

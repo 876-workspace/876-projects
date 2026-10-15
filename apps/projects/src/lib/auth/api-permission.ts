@@ -6,6 +6,7 @@ import type { AccessContext } from '@876/core/access'
 import {
   canAccess,
   canAccessModule,
+  hasAccessFeature,
   resolveAccessContext,
 } from './access-context'
 import { getProjectsApiContext } from './api-context'
@@ -73,15 +74,20 @@ export async function requireApiPermission(
   return { response: null, orgId: access.orgId, userId: access.userId }
 }
 
-/** Requires both a commercial module entitlement and a user permission. */
+/**
+ * Requires commercial module entitlement(s) and a user permission. A composed
+ * report may list several modules; every listed module is required.
+ */
 export async function requireApiAccess(requirement: {
-  module: string
+  module: string | readonly string[]
   permission: string
+  feature?: string
 }): Promise<ApiContext> {
   const access = await resolveApiAccess()
   if (access.response) return access
 
-  if (!canAccessModule(access.context, requirement.module))
+  const modules = [requirement.module].flat()
+  if (!modules.every((module) => canAccessModule(access.context, module)))
     return {
       response: apiJson({ error: 'Forbidden.' }, { status: 403 }),
     }
@@ -90,6 +96,12 @@ export async function requireApiAccess(requirement: {
     return {
       response: apiJson({ error: 'Forbidden.' }, { status: 403 }),
     }
+
+  if (
+    requirement.feature &&
+    !hasAccessFeature(access.context, requirement.feature)
+  )
+    return { response: apiJson({ error: 'Forbidden.' }, { status: 403 }) }
 
   return { response: null, orgId: access.orgId, userId: access.userId }
 }

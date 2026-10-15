@@ -25,7 +25,7 @@ const createCycleSchema = z
 
 export async function POST(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'cycles',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

@@ -17,15 +17,22 @@ const { GET } = await import('./route')
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
-  mocks.exportCsv.mockResolvedValue({ data: 'identifier,title\nISS-1,Ship\n', error: null })
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'user_1',
+  })
+  mocks.exportCsv.mockResolvedValue({
+    data: 'identifier,title\nISS-1,Ship\n',
+    error: null,
+  })
 })
 
 describe('GET /api/exports/work-items', () => {
-  it('requires the projects view permission', async () => {
+  it('requires the issues module for the work items export', async () => {
     await GET(new NextRequest('http://localhost/x'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'issues',
       permission: 'projects.view',
     })
   })
@@ -36,7 +43,9 @@ describe('GET /api/exports/work-items', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('content-type')).toContain('text/csv')
     expect(response.headers.get('content-disposition')).toContain('attachment')
-    expect(response.headers.get('content-disposition')).toContain('work-items.csv')
+    expect(response.headers.get('content-disposition')).toContain(
+      'work-items.csv'
+    )
     expect(await response.text()).toContain('identifier,title')
   })
 

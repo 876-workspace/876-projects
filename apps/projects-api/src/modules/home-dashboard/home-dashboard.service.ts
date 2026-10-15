@@ -21,18 +21,37 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60
 
 export async function retrieveHomeDashboard(
   organizationId: string,
-  query: HomeDashboardQuery
+  query: HomeDashboardQuery,
+  modules: readonly string[]
 ): Promise<ServiceResult<HomeDashboard>> {
-  const workflowResult = await listWorkflowStates(organizationId)
-  if (workflowResult.error) return workflowResult
+  const issuesEnabled = modules.includes('issues')
+  const projectsEnabled = modules.includes('projects')
 
-  const openStatusKeys = workflowResult.data
-    .filter((state) => !['completed', 'canceled'].includes(state.category))
-    .map((state) => state.key)
-  const status = openStatusKeys.join(',')
-  if (!status) {
-    return { data: null, error: getError('projects/workflow-state-not-found') }
+  let status = ''
+  if (issuesEnabled) {
+    const workflowResult = await listWorkflowStates(organizationId)
+    if (workflowResult.error) return workflowResult
+
+    const openStatusKeys = workflowResult.data
+      .filter((state) => !['completed', 'canceled'].includes(state.category))
+      .map((state) => state.key)
+    status = openStatusKeys.join(',')
+    if (!status) {
+      return {
+        data: null,
+        error: getError('projects/workflow-state-not-found'),
+      }
+    }
   }
+
+  const emptyIssues = {
+    data: { items: [], hasMore: false, totalCount: 0 },
+    error: null,
+  } as const
+  const emptyProjects = {
+    data: { items: [], hasMore: false, totalCount: 0 },
+    error: null,
+  } as const
 
   const [
     issuesResult,
@@ -41,18 +60,24 @@ export async function retrieveHomeDashboard(
     activeResult,
     reportsResult,
   ] = await Promise.all([
-    listIssues(organizationId, {
-      status,
-      limit: ISSUE_LIMIT,
-      order: 'updated',
-    }),
-    listIssues(organizationId, {
-      status,
-      assignee: query.assigneeUserId,
-      limit: ISSUE_LIMIT,
-      order: 'priority',
-    }),
-    listProjects(organizationId, { limit: PROJECT_LIMIT }),
+    issuesEnabled
+      ? listIssues(organizationId, {
+          status,
+          limit: ISSUE_LIMIT,
+          order: 'updated',
+        })
+      : Promise.resolve(emptyIssues),
+    issuesEnabled
+      ? listIssues(organizationId, {
+          status,
+          assignee: query.assigneeUserId,
+          limit: ISSUE_LIMIT,
+          order: 'priority',
+        })
+      : Promise.resolve(emptyIssues),
+    projectsEnabled
+      ? listProjects(organizationId, { limit: PROJECT_LIMIT })
+      : Promise.resolve(emptyProjects),
     query.includeDelivery
       ? listActiveDeliveryScopes(organizationId, { limit: ACTIVE_LIMIT })
       : Promise.resolve({

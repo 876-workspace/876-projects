@@ -75,7 +75,7 @@ describe('POST /api/timer/start', () => {
     await POST(request({ projectId: 'prj_1' }))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

@@ -32,6 +32,7 @@
     "@876/projects": "workspace:*",
     "@876/storage": "workspace:*",
     "@876/work": "workspace:*",
+    "@876/workspace": "workspace:*",
     "@prisma/adapter-pg": "7.9.1",
     "@prisma/client": "7.9.1",
     "compression": "1.8.1",

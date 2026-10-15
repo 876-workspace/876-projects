@@ -42,7 +42,7 @@ const createReminderSchema = z
 
 export async function POST(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'calendar',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

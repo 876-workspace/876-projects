@@ -26,7 +26,7 @@ const bodySchema = z.strictObject({
 
 export async function PUT(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'milestones',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

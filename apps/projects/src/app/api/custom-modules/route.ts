@@ -14,7 +14,7 @@ export const runtime = 'nodejs'
 
 export async function GET() {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -34,7 +34,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'custom-data',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response

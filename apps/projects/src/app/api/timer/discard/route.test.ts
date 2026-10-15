@@ -52,7 +52,7 @@ describe('POST /api/timer/discard', () => {
     await POST(request({}))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.edit',
     })
   })

@@ -39,7 +39,7 @@ describe('DELETE /api/cycles/[cycleId]/issues/[issueId]', () => {
     )
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'cycles',
       permission: 'projects.edit',
     })
   })

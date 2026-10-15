@@ -24,7 +24,10 @@ type Props = {
 export default async function BudgetVarianceReportPage({
   searchParams,
 }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({
+    module: ['reports', 'project-finance', 'time-tracking'],
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const period = resolvePeriod(await searchParams)
 

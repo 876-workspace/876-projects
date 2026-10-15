@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Edit event' }
 type Props = { params: Promise<{ eventId: string }> }
 
 export default async function EditEventPage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
+  await requireAppAccess({ module: 'calendar', permission: 'projects.edit' })
   const { orgId } = await requireProjectsContext()
 
   return (

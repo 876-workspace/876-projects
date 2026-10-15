@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
@@ -61,156 +62,160 @@ export function createWorkStructureRouter(): Router {
     controller.removeWorkflowState
   )
 
-  router.get('/milestones', requireInternalKey, controller.listMilestones)
+  router.get(
+    '/milestones',
+    [requireInternalKey, requireModules('milestones')],
+    controller.listMilestones
+  )
   router.get(
     '/milestones/all',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     listOrganizationMilestonesController
   )
   router.post(
     '/milestones',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.createMilestone
   )
   router.get(
     '/milestones/:id',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     controller.retrieveMilestone
   )
   router.patch(
     '/milestones/:id',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.updateMilestone
   )
   router.delete(
     '/milestones/:id',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     controller.removeMilestone
   )
   router.patch(
     '/milestones/:id/client-visibility',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     controller.setMilestoneVisibility
   )
   router.get(
     '/milestones/:id/summary',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.retrieveSummary
   )
   router.get(
     '/milestones/:id/workspace',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.retrieveWorkspace
   )
   router.get(
     '/milestones/:id/planning',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.retrievePlanning
   )
   router.post(
     '/milestones/:id/sections',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.createSection
   )
   router.patch(
     '/milestones/:id/sections/:sectionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.updateSection
   )
   router.delete(
     '/milestones/:id/sections/:sectionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.deleteSection
   )
   router.post(
     '/milestones/:id/exit-criteria',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.createCriterion
   )
   router.patch(
     '/milestones/:id/exit-criteria/:criterionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.updateCriterion
   )
   router.delete(
     '/milestones/:id/exit-criteria/:criterionId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.deleteCriterion
   )
   router.post(
     '/milestones/:id/dependencies',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.createDependency
   )
   router.delete(
     '/milestones/:id/dependencies/:dependencyId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestonePlanning.deleteDependency
   )
   router.get(
     '/milestones/:id/comments',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.listComments
   )
   router.post(
     '/milestones/:id/comments',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.createComment
   )
   router.patch(
     '/milestones/:id/comments/:commentId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.updateComment
   )
   router.delete(
     '/milestones/:id/comments/:commentId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.removeComment
   )
   router.patch(
     '/milestones/:id/comments/:commentId/client-visibility',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.setCommentVisibility
   )
   router.get(
     '/milestones/:id/events',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.listEvents
   )
   router.get(
     '/milestones/:id/custom-field-values',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.listCustomFieldValues
   )
   router.put(
     '/milestones/:id/custom-field-values',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.setCustomFieldValues
   )
   router.post(
     '/milestones/:id/clone',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.cloneMilestone
   )
 
   router.get(
     '/milestone-custom-fields',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.listCustomFields
   )
   router.post(
     '/milestone-custom-fields',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.createCustomField
   )
   router.patch(
     '/milestone-custom-fields/:fieldId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.updateCustomField
   )
   router.delete(
     '/milestone-custom-fields/:fieldId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('milestones')],
     milestoneDetails.removeCustomField
   )
 
@@ -240,52 +245,88 @@ export function createWorkStructureRouter(): Router {
 
   router.get(
     '/projects/:projectId/task-lists',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.listTaskLists
   )
   router.post(
     '/projects/:projectId/task-lists',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.createTaskList
   )
   router.put(
     '/projects/:projectId/task-lists/order',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.reorderTaskLists
   )
   router.get(
     '/projects/:projectId/work-breakdown',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.workBreakdown
   )
-  router.get('/task-lists/:id', requireInternalKey, taskLists.retrieveTaskList)
-  router.patch('/task-lists/:id', requireInternalKey, taskLists.updateTaskList)
-  router.delete('/task-lists/:id', requireInternalKey, taskLists.removeTaskList)
+  router.get(
+    '/task-lists/:id',
+    [requireInternalKey, requireModules('projects')],
+    taskLists.retrieveTaskList
+  )
+  router.patch(
+    '/task-lists/:id',
+    [requireInternalKey, requireModules('projects')],
+    taskLists.updateTaskList
+  )
+  router.delete(
+    '/task-lists/:id',
+    [requireInternalKey, requireModules('projects')],
+    taskLists.removeTaskList
+  )
   router.post(
     '/task-lists/:id/archive',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.archiveTaskList
   )
   router.post(
     '/task-lists/:id/restore',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.restoreTaskList
   )
   router.post(
     '/task-lists/:id/issues',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     taskLists.moveIssues
   )
 
-  router.get('/cycles', requireInternalKey, cycles.listCycles)
-  router.post('/cycles', requireInternalKey, cycles.createCycle)
-  router.get('/cycles/:id', requireInternalKey, cycles.retrieveCycle)
-  router.patch('/cycles/:id', requireInternalKey, cycles.updateCycle)
-  router.delete('/cycles/:id', requireInternalKey, cycles.removeCycle)
-  router.post('/cycles/:id/issues', requireInternalKey, cycles.assignIssues)
+  router.get(
+    '/cycles',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.listCycles
+  )
+  router.post(
+    '/cycles',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.createCycle
+  )
+  router.get(
+    '/cycles/:id',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.retrieveCycle
+  )
+  router.patch(
+    '/cycles/:id',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.updateCycle
+  )
+  router.delete(
+    '/cycles/:id',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.removeCycle
+  )
+  router.post(
+    '/cycles/:id/issues',
+    [requireInternalKey, requireModules('cycles')],
+    cycles.assignIssues
+  )
   router.delete(
     '/cycles/:id/issues/:issueId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('cycles')],
     cycles.unassignIssue
   )
   return router
@@ -293,8 +334,20 @@ export function createWorkStructureRouter(): Router {
 
 export function createCustomFieldValuesRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.get('/', requireInternalKey, controller.listCustomFieldValues)
-  router.put('/', requireInternalKey, controller.setCustomFieldValue)
-  router.delete('/:id', requireInternalKey, controller.clearCustomFieldValue)
+  router.get(
+    '/',
+    [requireInternalKey, requireModules('issues')],
+    controller.listCustomFieldValues
+  )
+  router.put(
+    '/',
+    [requireInternalKey, requireModules('issues')],
+    controller.setCustomFieldValue
+  )
+  router.delete(
+    '/:id',
+    [requireInternalKey, requireModules('issues')],
+    controller.clearCustomFieldValue
+  )
   return router
 }

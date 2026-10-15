@@ -2,6 +2,23 @@ import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
+import * as moduleStates from '../../module-state/module-state.repository.js'
+
+const moduleOverrides = vi.mocked(moduleStates.list)
+
+function disableModules(...modules: string[]) {
+  moduleOverrides.mockResolvedValueOnce(
+    modules.map((module, index) => ({
+      id: `omod_test_${index}`,
+      tenantId: 'prjten_cal_1',
+      module,
+      isEnabled: false,
+      updatedBy: null,
+      createdAt: 1n,
+      updatedAt: 1n,
+    }))
+  )
+}
 
 const {
   layoutsRepo,

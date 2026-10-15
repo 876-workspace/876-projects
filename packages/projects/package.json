@@ -7,6 +7,7 @@
   "private": false,
   "sideEffects": false,
   "exports": {
+    "./settings-catalog": "./src/settings-catalog.ts",
     "./guidance/digest": "./src/guidance/digest.ts",
     "./guidance/core-source": "./src/guidance/core-source.json",
     "./guidance/bootstrap": "./src/guidance/generated-bootstrap.json",
@@ -127,6 +128,7 @@
   },
   "dependencies": {
     "@876/core": "workspace:*",
+    "@876/settings": "workspace:*",
     "server-only": "0.0.1",
     "zod": "4.4.3"
   },

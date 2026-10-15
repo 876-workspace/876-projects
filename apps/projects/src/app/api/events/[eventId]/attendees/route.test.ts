@@ -44,7 +44,7 @@ describe('POST /api/events/[eventId]/attendees', () => {
     await POST(request({ userId: 'usr_2' }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'calendar',
       permission: 'projects.edit',
     })
   })

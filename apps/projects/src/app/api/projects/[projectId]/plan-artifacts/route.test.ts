@@ -37,7 +37,7 @@ describe('Plan artifact collection boundary', () => {
     )
     expect(response.status).toBe(201)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.edit',
     })
     expect(mocks.create).toHaveBeenCalledWith(
@@ -64,7 +64,7 @@ describe('Plan artifact collection boundary', () => {
     )
     expect(response.status).toBe(200)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.view',
     })
     expect(mocks.list).toHaveBeenCalledWith('org_1', 'prj_1', {

@@ -42,7 +42,7 @@ describe('POST /api/projects/[projectId]/wiki', () => {
     await POST(request({ title: 'Home', body: 'Welcome' }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'documentation',
       permission: 'projects.edit',
     })
   })

@@ -24,7 +24,7 @@ export default async function MilestoneDetailPage({
   searchParams,
 }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'milestones',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

@@ -9,7 +9,7 @@ export async function POST(
   { params }: { params: Promise<{ projectId: string; planRef: string }> }
 ) {
   const auth = await requireApiAccess({
-    module: 'projects',
+    module: 'delivery',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
@@ -26,7 +26,7 @@ export async function POST(
         })
       : parsed.data.action === 'create-milestone'
         ? await requireApiAccess({
-            module: 'projects',
+            module: 'delivery',
             permission: 'projects.create',
           })
         : await requireApiAccess({

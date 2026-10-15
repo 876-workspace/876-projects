@@ -36,11 +36,7 @@ import {
 } from '@/components/shell/sidebar-timer'
 
 import { isActiveProjectsPath } from './nav-path'
-
-const CREATE_ACTIONS = [
-  { label: 'Issue', href: '/issues/new' },
-  { label: 'Project', href: '/projects/new' },
-]
+import type { CreateAction } from '@/lib/auth/create-actions'
 
 const SIDEBAR_STATE_COOKIE = 'sidebar_state'
 
@@ -81,6 +77,7 @@ export function ProjectsSidebar({
   notificationCount = 0,
   timerProjects = [],
   searchNavigation,
+  createActions,
   defaultCollapsed = false,
 }: {
   navigation: NavGroupDefinition[]
@@ -92,6 +89,7 @@ export function ProjectsSidebar({
   notificationCount?: number
   timerProjects?: readonly SidebarTimerProject[]
   searchNavigation: Array<{ title: string; href: string }>
+  createActions: CreateAction[]
   defaultCollapsed?: boolean
 }) {
   const pathname = usePathname()
@@ -134,7 +132,7 @@ export function ProjectsSidebar({
       href: item.href,
       keywords: [item.title.toLowerCase()],
     })),
-    ...CREATE_ACTIONS.map((action) => ({
+    ...createActions.map((action) => ({
       group: 'Actions',
       title: `New ${action.label.toLowerCase()}`,
       href: action.href,
@@ -346,7 +344,7 @@ export function ProjectsSidebar({
                 )}
               </button>
             ) : null}
-            {uiFeatures.globalAdd ? (
+            {uiFeatures.globalAdd && createActions.length > 0 ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label="Create new"
@@ -355,7 +353,7 @@ export function ProjectsSidebar({
                   <Plus aria-hidden="true" className="size-4" />
                 </DropdownMenuTrigger>
                 <ProjectsMenuContent align="start" side="top">
-                  {CREATE_ACTIONS.map((action) => (
+                  {createActions.map((action) => (
                     <ProjectsMenuItem
                       key={action.href}
                       render={<Link href={action.href} />}

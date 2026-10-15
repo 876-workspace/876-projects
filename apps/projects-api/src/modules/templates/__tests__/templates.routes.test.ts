@@ -19,6 +19,12 @@ const { service } = vi.hoisted(() => ({
 }))
 
 vi.mock('../templates.service.js', () => service)
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 
 const { createTemplatesRouter } = await import('../templates.routes.js')
 

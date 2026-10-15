@@ -263,7 +263,9 @@ vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../finance.repository.js', () => financeRepo)
-vi.mock('@876/billing/service', () => ({ create876BillingServiceClient: vi.fn() }))
+vi.mock('@876/billing/service', () => ({
+  create876BillingServiceClient: vi.fn(),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -272,9 +274,8 @@ vi.mock(
 )
 const { create876BillingServiceClient } = await import('@876/billing/service')
 const { createFinanceRouter } = await import('../finance.routes.js')
-const { buildInvoiceIdempotencyKey } = await import(
-  '../finance.calculations.js'
-)
+const { buildInvoiceIdempotencyKey } =
+  await import('../finance.calculations.js')
 
 const tenant = {
   id: 'prjten_fin_1',
@@ -420,7 +421,9 @@ beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFieldValues.mockResolvedValue([])
-  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue([])
+  projectCustomFieldsRepo.listProjectCustomFieldValuesForProjects.mockResolvedValue(
+    []
+  )
   vi.clearAllMocks()
   process.env.BILLING_API_URL = 'http://billing.test'
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
@@ -623,8 +626,8 @@ describe('budgets', () => {
       '/v1/organizations/org_other/projects/prj_fin_1/budgets',
       'GET'
     )
-    expect(result.status).toBe(404)
-    expect(result.body.error.code).toBe('projects/tenant-not-found')
+    expect(result.status).toBe(503)
+    expect(result.body.error.code).toBe('projects/identity-unavailable')
   })
 })
 
@@ -714,9 +717,24 @@ describe('rates', () => {
 describe('financial summary', () => {
   function summaryFixtures() {
     financeRepo.listSummaryEntries.mockResolvedValue([
-      entryRow({ id: 'tme_1', durationMinutes: 60, billable: true, userId: 'usr_1' }),
-      entryRow({ id: 'tme_2', durationMinutes: 30, billable: false, userId: 'usr_1' }),
-      entryRow({ id: 'tme_3', durationMinutes: 45, billable: true, userId: 'usr_2' }),
+      entryRow({
+        id: 'tme_1',
+        durationMinutes: 60,
+        billable: true,
+        userId: 'usr_1',
+      }),
+      entryRow({
+        id: 'tme_2',
+        durationMinutes: 30,
+        billable: false,
+        userId: 'usr_1',
+      }),
+      entryRow({
+        id: 'tme_3',
+        durationMinutes: 45,
+        billable: true,
+        userId: 'usr_2',
+      }),
     ])
     financeRepo.listRates.mockResolvedValue([
       rateRow({
@@ -727,14 +745,42 @@ describe('financial summary', () => {
       }),
     ])
     financeRepo.listPlannedIssues.mockResolvedValue([
-      { id: 'iss_1', plannedDurationMinutes: 120, assigneeUserId: 'usr_1', milestoneId: null },
-      { id: 'iss_2', plannedDurationMinutes: null, assigneeUserId: null, milestoneId: null },
+      {
+        id: 'iss_1',
+        plannedDurationMinutes: 120,
+        assigneeUserId: 'usr_1',
+        milestoneId: null,
+      },
+      {
+        id: 'iss_2',
+        plannedDurationMinutes: null,
+        assigneeUserId: null,
+        milestoneId: null,
+      },
     ])
     financeRepo.listBudgets.mockResolvedValue([
       budgetRow({ id: 'bdg_amount', amountMinor: 10000, hours: null }),
-      budgetRow({ id: 'bdg_hours', scope: 'project', amountMinor: null, hours: 2 }),
-      budgetRow({ id: 'bdg_user', scope: 'user', userId: 'usr_1', amountMinor: 5000, hours: null }),
-      budgetRow({ id: 'bdg_ms', scope: 'milestone', milestoneId: 'ms_1', userId: null, amountMinor: 5000, hours: null }),
+      budgetRow({
+        id: 'bdg_hours',
+        scope: 'project',
+        amountMinor: null,
+        hours: 2,
+      }),
+      budgetRow({
+        id: 'bdg_user',
+        scope: 'user',
+        userId: 'usr_1',
+        amountMinor: 5000,
+        hours: null,
+      }),
+      budgetRow({
+        id: 'bdg_ms',
+        scope: 'milestone',
+        milestoneId: 'ms_1',
+        userId: null,
+        amountMinor: 5000,
+        hours: null,
+      }),
     ])
   }
 
@@ -754,7 +800,9 @@ describe('financial summary', () => {
     })
     const budgets = result.body.data.budgets as Array<Record<string, unknown>>
     expect(budgets).toHaveLength(4)
-    expect(budgets.find((budget) => budget.budgetId === 'bdg_amount')).toMatchObject({
+    expect(
+      budgets.find((budget) => budget.budgetId === 'bdg_amount')
+    ).toMatchObject({
       kind: 'amount',
       spent: 4500,
       budget: 10000,
@@ -762,7 +810,9 @@ describe('financial summary', () => {
       overThreshold: false,
       overBudget: false,
     })
-    expect(budgets.find((budget) => budget.budgetId === 'bdg_hours')).toMatchObject({
+    expect(
+      budgets.find((budget) => budget.budgetId === 'bdg_hours')
+    ).toMatchObject({
       kind: 'hours',
       spent: 135,
       budget: 120,
@@ -770,10 +820,14 @@ describe('financial summary', () => {
       overThreshold: true,
       overBudget: true,
     })
-    expect(budgets.find((budget) => budget.budgetId === 'bdg_user')).toMatchObject({
+    expect(
+      budgets.find((budget) => budget.budgetId === 'bdg_user')
+    ).toMatchObject({
       spent: 4500,
     })
-    expect(budgets.find((budget) => budget.budgetId === 'bdg_ms')).toMatchObject({
+    expect(
+      budgets.find((budget) => budget.budgetId === 'bdg_ms')
+    ).toMatchObject({
       spent: 0,
       percent: 0,
     })
@@ -785,7 +839,12 @@ describe('financial summary', () => {
     ])
     financeRepo.listRates.mockResolvedValue([rateRow()])
     financeRepo.listPlannedIssues.mockResolvedValue([
-      { id: 'iss_1', plannedDurationMinutes: 120, assigneeUserId: null, milestoneId: null },
+      {
+        id: 'iss_1',
+        plannedDurationMinutes: 120,
+        assigneeUserId: null,
+        milestoneId: null,
+      },
     ])
     financeRepo.listBudgets.mockResolvedValue([])
     const result = await requestJson(
@@ -832,18 +891,53 @@ describe('invoice drafts', () => {
     financeRepo.retrieveBilling.mockResolvedValue(billingRow())
     financeRepo.listRates.mockResolvedValue([rateRow()])
     financeRepo.listPeriodBillableEntries.mockResolvedValue([
-      entryRow({ id: 'tme_a', durationMinutes: 60, approvalStatus: 'approved', billedInvoiceId: null }),
-      entryRow({ id: 'tme_b', durationMinutes: 30, approvalStatus: 'approved', billedInvoiceId: null }),
-      entryRow({ id: 'tme_draft', durationMinutes: 60, approvalStatus: 'draft', billedInvoiceId: null }),
-      entryRow({ id: 'tme_sub', durationMinutes: 60, approvalStatus: 'submitted', billedInvoiceId: null }),
-      entryRow({ id: 'tme_nb', durationMinutes: 60, approvalStatus: 'approved', billable: false, billedInvoiceId: null }),
-      entryRow({ id: 'tme_old', durationMinutes: 60, approvalStatus: 'approved', billedInvoiceId: 'inv_0' }),
+      entryRow({
+        id: 'tme_a',
+        durationMinutes: 60,
+        approvalStatus: 'approved',
+        billedInvoiceId: null,
+      }),
+      entryRow({
+        id: 'tme_b',
+        durationMinutes: 30,
+        approvalStatus: 'approved',
+        billedInvoiceId: null,
+      }),
+      entryRow({
+        id: 'tme_draft',
+        durationMinutes: 60,
+        approvalStatus: 'draft',
+        billedInvoiceId: null,
+      }),
+      entryRow({
+        id: 'tme_sub',
+        durationMinutes: 60,
+        approvalStatus: 'submitted',
+        billedInvoiceId: null,
+      }),
+      entryRow({
+        id: 'tme_nb',
+        durationMinutes: 60,
+        approvalStatus: 'approved',
+        billable: false,
+        billedInvoiceId: null,
+      }),
+      entryRow({
+        id: 'tme_old',
+        durationMinutes: 60,
+        approvalStatus: 'approved',
+        billedInvoiceId: 'inv_0',
+      }),
     ])
   }
 
   it('bills only approved entries and marks them with the invoice id', async () => {
     draftFixtures()
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(201)
     expect(result.body.data).toMatchObject({
       object: 'projects.invoice-draft',
@@ -853,20 +947,27 @@ describe('invoice drafts', () => {
       billedAmountMinor: 9000,
     })
     expect(invoicesCreate).toHaveBeenCalledTimes(1)
-    const [organizationId, params, options] = invoicesCreate.mock.calls[0] as unknown as [
+    const [organizationId, params, options] = invoicesCreate.mock
+      .calls[0] as unknown as [
       string,
-      { customerId: string; currency: string; lines: Array<{ unitAmount: number }> },
+      {
+        customerId: string
+        currency: string
+        lines: Array<{ unitAmount: number }>
+      },
       { idempotencyKey: string },
     ]
     expect(organizationId).toBe('org_fin_1')
     expect(params.customerId).toBe('cus_1')
     expect(params.lines).toHaveLength(2)
     expect(options.idempotencyKey).toBe(
-      buildInvoiceIdempotencyKey(tenant.id, project.id, period.from, period.to, [
-        'tme_a',
-        'tme_b',
-        'tme_old',
-      ])
+      buildInvoiceIdempotencyKey(
+        tenant.id,
+        project.id,
+        period.from,
+        period.to,
+        ['tme_a', 'tme_b', 'tme_old']
+      )
     )
     expect(financeRepo.markEntriesBilled).toHaveBeenCalledWith(
       tenant.id,
@@ -878,7 +979,11 @@ describe('invoice drafts', () => {
 
   it('returns the same invoice id when re-run and marks nothing again', async () => {
     draftFixtures()
-    const first = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const first = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(first.body.data.invoiceId).toBe('inv_1')
     financeRepo.listPeriodBillableEntries.mockResolvedValue([
       entryRow({ id: 'tme_a', billedInvoiceId: 'inv_1' }),
@@ -887,7 +992,11 @@ describe('invoice drafts', () => {
     ])
     invoicesCreate.mockClear()
     financeRepo.markEntriesBilled.mockClear()
-    const second = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const second = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(second.status).toBe(201)
     expect(second.body.data).toMatchObject({
       invoiceId: 'inv_1',
@@ -904,7 +1013,11 @@ describe('invoice drafts', () => {
       data: null,
       error: { code: 'billing/upstream', message: 'card declined' },
     })
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(502)
     expect(result.body.error.code).toBe('projects/billing-unavailable')
     expect(financeRepo.markEntriesBilled).not.toHaveBeenCalled()
@@ -914,7 +1027,11 @@ describe('invoice drafts', () => {
     financeRepo.retrieveBilling.mockResolvedValueOnce(billingRow())
     financeRepo.listRates.mockResolvedValueOnce([rateRow()])
     financeRepo.listPeriodBillableEntries.mockResolvedValueOnce([])
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(422)
     expect(result.body.error.code).toBe('projects/nothing-to-invoice')
   })
@@ -923,14 +1040,22 @@ describe('invoice drafts', () => {
     financeRepo.retrieveBilling.mockResolvedValueOnce(
       billingRow({ billingCustomerId: null })
     )
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(422)
     expect(result.body.error.code).toBe('projects/invoice-customer-missing')
     expect(invoicesCreate).not.toHaveBeenCalled()
   })
 
   it('returns 404 when no billing config exists', async () => {
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(404)
     expect(result.body.error.code).toBe('projects/billing-config-not-found')
   })
@@ -941,7 +1066,11 @@ describe('invoice drafts', () => {
     financeRepo.listPeriodBillableEntries.mockResolvedValueOnce([
       entryRow({ id: 'tme_lonely' }),
     ])
-    const result = await requestJson(projectPath('/invoice-drafts'), 'POST', period)
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
     expect(result.status).toBe(422)
     expect(result.body.error.code).toBe('projects/invoice-has-unpriced-entries')
     expect(invoicesCreate).not.toHaveBeenCalled()

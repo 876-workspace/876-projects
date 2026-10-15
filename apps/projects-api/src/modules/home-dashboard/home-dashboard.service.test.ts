@@ -215,10 +215,14 @@ describe('Home dashboard projection', () => {
       listResult([scope(work), scope(staleWork, 'needs-attention')])
     )
 
-    const result = await retrieveHomeDashboard('org_1', {
-      assigneeUserId: 'user_1',
-      includeDelivery: true,
-    })
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      {
+        assigneeUserId: 'user_1',
+        includeDelivery: true,
+      },
+      ['issues', 'projects', 'delivery']
+    )
 
     expect(result.error).toBeNull()
     expect(result.data?.object).toBe('projects.home-dashboard')
@@ -251,15 +255,38 @@ describe('Home dashboard projection', () => {
   })
 
   it('omits Delivery reads when the caller cannot access the module', async () => {
-    const result = await retrieveHomeDashboard('org_1', {
-      assigneeUserId: 'user_1',
-      includeDelivery: false,
-    })
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      {
+        assigneeUserId: 'user_1',
+        includeDelivery: false,
+      },
+      ['issues', 'projects', 'delivery']
+    )
 
     expect(result.error).toBeNull()
     expect(result.data?.liveNow).toEqual([])
     expect(result.data?.recentReports).toEqual([])
     expect(mocks.listActiveWork).not.toHaveBeenCalled()
     expect(mocks.listExecutionReports).not.toHaveBeenCalled()
+  })
+
+  it('omits issue and project reads when their modules are disabled', async () => {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      {
+        assigneeUserId: 'user_1',
+        includeDelivery: false,
+      },
+      ['delivery']
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.myIssues).toEqual([])
+    expect(result.data?.projects).toEqual([])
+    expect(result.data?.summary).toMatchObject({ mine: 0, open: 0, dueSoon: 0 })
+    expect(mocks.listIssues).not.toHaveBeenCalled()
+    expect(mocks.listProjects).not.toHaveBeenCalled()
+    expect(mocks.listWorkflowStates).not.toHaveBeenCalled()
   })
 })

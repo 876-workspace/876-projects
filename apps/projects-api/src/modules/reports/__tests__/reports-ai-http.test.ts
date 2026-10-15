@@ -15,6 +15,12 @@ vi.mock('../reports.service.js', () => ({
   getAiRetries: mocks.retries,
   getAiResults: mocks.milestones,
 }))
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 const { createReportsRouter } = await import('../reports.routes.js')
 async function request(path: string, token = 'scoped-test-token') {
   const app = express()

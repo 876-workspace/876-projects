@@ -24,7 +24,7 @@ const linkClass =
 
 export default async function SoftwareEntityPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

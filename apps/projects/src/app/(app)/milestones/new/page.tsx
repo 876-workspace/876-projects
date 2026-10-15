@@ -9,7 +9,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 export const metadata: Metadata = { title: 'New milestone' }
 
 export default async function NewMilestonePage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.create' })
+  await requireAppAccess({ module: 'milestones', permission: 'projects.create' })
 
   return (
     <div className="projects-page">

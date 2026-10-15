@@ -3,26 +3,14 @@
 import { useRouter } from 'next/navigation'
 
 import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
-
-const QUICK_ACTIONS = [
-  {
-    group: 'Actions',
-    title: 'New issue',
-    href: '/issues/new',
-    keywords: ['create', 'add', 'issue', 'new'],
-  },
-  {
-    group: 'Actions',
-    title: 'New project',
-    href: '/projects/new',
-    keywords: ['create', 'add', 'project', 'new'],
-  },
-]
+import type { CreateAction } from '@/lib/auth/create-actions'
 
 export function TopbarSearch({
   navigation,
+  quickActions,
 }: {
   navigation: Array<{ title: string; href: string }>
+  quickActions: CreateAction[]
 }) {
   const router = useRouter()
   const items = [
@@ -32,7 +20,12 @@ export function TopbarSearch({
       href: item.href,
       keywords: [item.title.toLowerCase()],
     })),
-    ...QUICK_ACTIONS,
+    ...quickActions.map((action) => ({
+      group: 'Actions',
+      title: `New ${action.label.toLowerCase()}`,
+      href: action.href,
+      keywords: ['create', 'add', 'new', action.label.toLowerCase()],
+    })),
   ]
 
   return (

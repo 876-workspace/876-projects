@@ -14,7 +14,7 @@ type Props = { params: Promise<{ milestoneId: string }> }
 export const metadata: Metadata = { title: 'Clone milestone' }
 
 export default async function CloneMilestonePage({ params }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.create' })
+  await requireAppAccess({ module: 'milestones', permission: 'projects.create' })
   const { orgId } = await requireProjectsContext()
   const { milestoneId } = await params
 

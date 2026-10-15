@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
 import * as controller from './run-task.controller.js'
 
 export function createRunTaskRouter(): Router {
@@ -8,48 +9,48 @@ export function createRunTaskRouter(): Router {
 
   router.get(
     '/delivery/issues/:issueRef/tasks',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listIssueTasks
   )
   router.post(
     '/delivery/issues/:issueRef/tasks',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createIssueTask
   )
 
   router.get(
     '/delivery/runs/:runId/tasks',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listTasks
   )
   router.post(
     '/delivery/runs/:runId/tasks',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.createTask
   )
   router.post(
     '/delivery/runs/:runId/tasks/sync',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.syncTasks
   )
   router.get(
     '/delivery/tasks/:taskId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.retrieveTask
   )
   router.get(
     '/delivery/tasks/:taskId/attempts',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.listAttempts
   )
   router.patch(
     '/delivery/tasks/:taskId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.updateTask
   )
   router.delete(
     '/delivery/tasks/:taskId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('delivery')],
     controller.deleteTask
   )
 

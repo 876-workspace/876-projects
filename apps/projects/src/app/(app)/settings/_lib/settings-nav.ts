@@ -1,5 +1,10 @@
 export type SettingsNavIconKey = string
 
+export type SettingsNavRequirement = {
+  module?: string
+  permission?: string
+}
+
 export type SettingsNavItem = {
   label: string
   /** Icon keys remain serializable across the RSC boundary. */
@@ -8,6 +13,13 @@ export type SettingsNavItem = {
   href?: string
   /** Search aliases. Plain strings so the item stays serializable. */
   keywords?: string[]
+  /**
+   * The destination page guard, mirrored so the navigation shows only what
+   * the viewer may open. Must equal the destination's requireAppAccess /
+   * requireAppPermission requirement (see settings-nav-binding.test.ts).
+   * Items without requirements (planned entries, unguarded stubs) stay visible.
+   */
+  requires?: SettingsNavRequirement
 }
 
 export type SettingsNavGroup = { label: string; items: SettingsNavItem[] }
@@ -21,66 +33,77 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         icon: 'integrations',
         availability: 'available',
         href: '/settings/github',
+        requires: { module: 'integrations', permission: 'projects.view' },
       },
       {
         label: 'Work item types',
         icon: 'categories',
         availability: 'available',
         href: '/settings/work-item-types',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Workflow states',
         icon: 'statuses',
         availability: 'available',
         href: '/settings/workflow-states',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Workflows',
         icon: 'statuses',
         availability: 'available',
         href: '/settings/workflows',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Custom fields',
         icon: 'preferences',
         availability: 'available',
         href: '/settings/custom-fields',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Milestone fields',
         icon: 'priorities',
         availability: 'available',
         href: '/settings/milestone-fields',
+        requires: { module: 'milestones', permission: 'settings.edit' },
       },
       {
         label: 'Project fields',
         icon: 'preferences',
         availability: 'available',
         href: '/settings/project-fields',
+        requires: { module: 'projects', permission: 'settings.edit' },
       },
       {
         label: 'Layouts',
         icon: 'templates',
         availability: 'available',
         href: '/settings/layouts',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Custom modules',
         icon: 'categories',
         availability: 'available',
         href: '/settings/custom-modules',
+        requires: { module: 'custom-data', permission: 'settings.view' },
       },
       {
         label: 'Dashboard',
         icon: 'templates',
         availability: 'available',
         href: '/settings/dashboard',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Templates',
         icon: 'templates',
         availability: 'available',
         href: '/settings/templates',
+        requires: { module: 'projects', permission: 'projects.view' },
       },
       {
         label: 'Teams',
@@ -112,6 +135,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         icon: 'automation',
         availability: 'available',
         href: '/settings/automation',
+        requires: { module: 'automation', permission: 'settings.edit' },
       },
       {
         label: 'Email intake',
@@ -124,6 +148,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     label: 'Organization',
     items: [
       {
+        label: 'Modules',
+        icon: 'categories',
+        availability: 'available',
+        href: '/settings/modules',
+        requires: { permission: 'settings.view' },
+      },
+      {
         label: 'Users',
         icon: 'members',
         availability: 'available',
@@ -134,6 +165,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         icon: 'members',
         availability: 'available',
         href: '/settings/capacity',
+        requires: { module: 'projects', permission: 'projects.edit' },
       },
       {
         label: 'Preferences',
@@ -150,30 +182,35 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         icon: 'integrations',
         availability: 'available',
         href: '/settings/integrations',
+        requires: { module: 'integrations', permission: 'projects.view' },
       },
       {
         label: 'Delivery',
         icon: 'automation',
         availability: 'available',
         href: '/settings/delivery',
+        requires: { module: 'delivery', permission: 'delivery.view' },
       },
       {
         label: 'Webhooks',
         icon: 'automation',
         availability: 'available',
         href: '/settings/webhooks',
+        requires: { module: 'projects', permission: 'projects.view' },
       },
       {
         label: 'Imports',
         icon: 'documents',
         availability: 'available',
         href: '/settings/imports',
+        requires: { module: 'projects', permission: 'projects.view' },
       },
       {
         label: 'Health',
         icon: 'access',
         availability: 'available',
         href: '/settings/health',
+        requires: { module: 'projects', permission: 'projects.edit' },
       },
     ],
   },

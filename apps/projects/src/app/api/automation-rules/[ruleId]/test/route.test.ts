@@ -52,7 +52,7 @@ describe('POST /api/automation-rules/[ruleId]/test', () => {
     await POST(request({ subjectId: 'PROJ-1' }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.view',
     })
   })

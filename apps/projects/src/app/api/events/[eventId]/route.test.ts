@@ -51,7 +51,7 @@ describe('PATCH /api/events/[eventId]', () => {
     await PATCH(request({ title: 'Moved review' }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'calendar',
       permission: 'projects.edit',
     })
   })

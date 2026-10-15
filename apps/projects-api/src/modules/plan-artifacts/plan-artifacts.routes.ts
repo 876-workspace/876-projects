@@ -1,6 +1,7 @@
-import { Router } from 'express'
+import { Router, type Request, type Response } from 'express'
 import { PLAN_ARTIFACT_SOURCE_CONTENT_TYPE } from '@876/projects/contracts'
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
 import {
   sendProjectsList,
   sendProjectsResult,
@@ -23,66 +24,86 @@ function actorUserId(req: { header(name: string): string | undefined }) {
 export function createPlanArtifactsRouter() {
   const router = Router({ mergeParams: true })
 
-  router.post('/', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.omit({ artifactRef: true }).parse(req.params)
-    const body = artifactCreateBodySchema.parse(req.body)
-    return sendProjectsResult(
-      res,
-      await service.create(p.organizationId, p.projectId, body),
-      201
-    )
-  })
+  router.post(
+    '/',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema
+        .omit({ artifactRef: true })
+        .parse(req.params)
+      const body = artifactCreateBodySchema.parse(req.body)
+      return sendProjectsResult(
+        res,
+        await service.create(p.organizationId, p.projectId, body),
+        201
+      )
+    }
+  )
 
-  router.get('/', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.omit({ artifactRef: true }).parse(req.params)
-    const query = artifactQuerySchema.parse(req.query)
-    const result = await service.list(p.organizationId, p.projectId, {
-      limit: query.limit,
-      startingAfter: query.starting_after,
-    })
-    if (result.error !== null) return sendProjectsResult(res, result)
-    return sendProjectsList(
-      res,
-      {
-        data: {
-          items: result.data.rows,
-          hasMore: result.data.hasMore,
-          totalCount: null,
+  router.get(
+    '/',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema
+        .omit({ artifactRef: true })
+        .parse(req.params)
+      const query = artifactQuerySchema.parse(req.query)
+      const result = await service.list(p.organizationId, p.projectId, {
+        limit: query.limit,
+        startingAfter: query.starting_after,
+      })
+      if (result.error !== null) return sendProjectsResult(res, result)
+      return sendProjectsList(
+        res,
+        {
+          data: {
+            items: result.data.rows,
+            hasMore: result.data.hasMore,
+            totalCount: null,
+          },
+          error: null,
         },
-        error: null,
-      },
-      `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plan-artifacts`
-    )
-  })
+        `/v1/organizations/${p.organizationId}/projects/${p.projectId}/plan-artifacts`
+      )
+    }
+  )
 
-  router.get('/:artifactRef', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.parse(req.params)
-    return sendProjectsResult(
-      res,
-      await service.retrieve(p.organizationId, p.projectId, p.artifactRef)
-    )
-  })
+  router.get(
+    '/:artifactRef',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.retrieve(p.organizationId, p.projectId, p.artifactRef)
+      )
+    }
+  )
 
-  router.post('/:artifactRef/uploads', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.parse(req.params)
-    const body = artifactUploadBodySchema.parse(req.body)
-    return sendProjectsResult(
-      res,
-      await service.openUpload(
-        p.organizationId,
-        p.projectId,
-        p.artifactRef,
-        body,
-        actorUserId(req)
-      ),
-      201
-    )
-  })
+  router.post(
+    '/:artifactRef/uploads',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema.parse(req.params)
+      const body = artifactUploadBodySchema.parse(req.body)
+      return sendProjectsResult(
+        res,
+        await service.openUpload(
+          p.organizationId,
+          p.projectId,
+          p.artifactRef,
+          body,
+          actorUserId(req)
+        ),
+        201
+      )
+    }
+  )
 
   router.post(
     '/:artifactRef/versions',
-    requireInternalKey,
-    async (req, res) => {
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       const body = artifactVersionBodySchema.parse(req.body)
       return sendProjectsResult(
@@ -100,8 +121,8 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/:artifactRef/versions/:versionRef',
-    requireInternalKey,
-    async (req, res) => {
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
       const p = artifactVersionParamsSchema.parse(req.params)
       return sendProjectsResult(
         res,
@@ -117,8 +138,8 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/:artifactRef/versions/:versionRef/content',
-    requireInternalKey,
-    async (req, res) => {
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
       const p = artifactVersionParamsSchema.parse(req.params)
       const result = await service.readContent(
         p.organizationId,
@@ -149,21 +170,29 @@ export function createPlanArtifactsRouter() {
     }
   )
 
-  router.post('/:artifactRef/revoke', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.parse(req.params)
-    return sendProjectsResult(
-      res,
-      await service.revoke(p.organizationId, p.projectId, p.artifactRef)
-    )
-  })
+  router.post(
+    '/:artifactRef/revoke',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.revoke(p.organizationId, p.projectId, p.artifactRef)
+      )
+    }
+  )
 
-  router.delete('/:artifactRef', requireInternalKey, async (req, res) => {
-    const p = artifactParamsSchema.parse(req.params)
-    return sendProjectsResult(
-      res,
-      await service.destroy(p.organizationId, p.projectId, p.artifactRef)
-    )
-  })
+  router.delete(
+    '/:artifactRef',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = artifactParamsSchema.parse(req.params)
+      return sendProjectsResult(
+        res,
+        await service.destroy(p.organizationId, p.projectId, p.artifactRef)
+      )
+    }
+  )
 
   return router
 }

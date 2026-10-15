@@ -14,7 +14,7 @@ import { IntegrationClientsManager } from './_components/integration-clients-man
 export const metadata = { title: 'Integrations' }
 
 export default async function IntegrationsPage() {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'integrations', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
   const result = await integration.listClients(orgId)
 

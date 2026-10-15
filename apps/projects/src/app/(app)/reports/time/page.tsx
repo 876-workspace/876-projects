@@ -32,7 +32,10 @@ const GROUP_LINK_CLASS =
   'focus-visible:outline-info rounded-sm text-[12.5px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export default async function TimeReportPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({
+    module: ['reports', 'time-tracking'],
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const query = await searchParams
   const period = resolvePeriod(query)

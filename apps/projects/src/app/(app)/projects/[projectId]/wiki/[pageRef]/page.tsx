@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function WikiPageRoute({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'projects',
+    module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()

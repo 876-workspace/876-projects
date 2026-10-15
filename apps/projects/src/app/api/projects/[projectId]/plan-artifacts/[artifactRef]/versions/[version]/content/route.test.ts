@@ -39,7 +39,7 @@ describe('Plan artifact content boundary', () => {
     )
     expect(response.status).toBe(200)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.view',
     })
     expect(mocks.readContent).toHaveBeenCalledWith(

@@ -39,7 +39,7 @@ const VIEW_LABELS: Record<CalendarView, string> = {
  * the view switch are part of the first paint; only the entries stream in.
  */
 export default async function CalendarPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  await requireAppAccess({ module: 'calendar', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
 
   const params = await searchParams

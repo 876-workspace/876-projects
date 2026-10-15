@@ -18,7 +18,7 @@ import {
   type IconComponent,
 } from '@876/ui/icons'
 
-import { SETTINGS_GROUPS } from '../_lib/settings-nav'
+import type { SettingsNavGroup } from '../_lib/settings-nav'
 
 const ICONS: Record<string, IconComponent> = {
   access: KeyIcon,
@@ -41,14 +41,15 @@ function isActive(pathname: string, href: string): boolean {
 
 /**
  * Projects settings local navigation: grouped monochrome links with a
- * charcoal active row. Planned destinations render as disabled text.
+ * charcoal active row. Planned destinations render as disabled text. Groups
+ * arrive pre-filtered from the server and are rendered as received.
  */
-export function SettingsNav() {
+export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
   const pathname = usePathname()
 
   return (
     <nav aria-label="Settings" className="flex min-w-0 flex-col gap-5">
-      {SETTINGS_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.label}>
           <p className="text-fg-muted text-caption px-2 font-medium tracking-wide">
             {group.label}

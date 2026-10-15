@@ -36,7 +36,7 @@ describe('GET /api/custom-modules', () => {
     mocks.listModules.mockResolvedValue({ data: { object: 'list', data: [] }, error: null })
     const response = await GET()
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'custom-data',
       permission: 'projects.view',
     })
     expect(mocks.resolveKeys).toHaveBeenCalledWith('user_1', 'org_1')
@@ -70,7 +70,7 @@ describe('POST /api/custom-modules', () => {
       })
     )
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'custom-data',
       permission: 'projects.edit',
     })
     expect(mocks.createModule).toHaveBeenCalledWith(

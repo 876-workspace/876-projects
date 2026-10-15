@@ -55,7 +55,7 @@ describe('GET /api/automation-rules', () => {
     await GET()
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.view',
     })
   })
@@ -88,7 +88,7 @@ describe('POST /api/automation-rules', () => {
     await POST(request('POST', input))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.edit',
     })
   })

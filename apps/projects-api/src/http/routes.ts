@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import {
   createExternalWorkItemsRouter,
@@ -64,6 +65,7 @@ import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 
 export function buildRoutes() {
   const router = Router()
+  router.use('/v1/organizations/:organizationId', createModuleStateRouter())
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())
   router.use(

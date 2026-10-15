@@ -49,7 +49,7 @@ describe('PATCH /api/reminders/[reminderId]', () => {
     await PATCH(request({ offsetMinutesBeforeDue: 60 }), context())
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'calendar',
       permission: 'projects.edit',
     })
   })

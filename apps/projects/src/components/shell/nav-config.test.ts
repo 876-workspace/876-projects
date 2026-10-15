@@ -14,10 +14,33 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/issues',
 }))
 
+/**
+ * End-state commercial entitlement: all fourteen canonical modules. Navigation
+ * entries gate on their target module, so resolution tests build contexts
+ * from this set and remove entries to prove gating (unit scope only — the
+ * service-side commercial materialization itself lands separately).
+ */
+const ENTITLED_MODULES = [
+  'projects',
+  'issues',
+  'milestones',
+  'cycles',
+  'calendar',
+  'time-tracking',
+  'reports',
+  'delivery',
+  'automation',
+  'integrations',
+  'documentation',
+  'project-finance',
+  'client-portal',
+  'custom-data',
+]
+
 function context(
   permissions: string[],
   features: string[] = [],
-  modules: string[] = ['projects', 'issues', 'delivery']
+  modules: string[] = ENTITLED_MODULES
 ): AccessContext {
   return {
     subject: { userId: 'user_1' },
@@ -62,6 +85,17 @@ function guardedPermissionOf(href: string): string {
   throw new Error(`No app permission guard found for ${href}`)
 }
 
+/**
+ * Reads the composed permission set a destination route actually guards on,
+ * so the binding assertion compares the registry against source.
+ */
+function guardedAnyPermissionsOf(href: string): readonly string[] {
+  const source = routeSource(href)
+  const composed = source.match(/anyPermission:\s*\[([\s\S]*?)\]/)
+  if (!composed) throw new Error(`No anyPermission guard found for ${href}`)
+  return [...composed[1]!.matchAll(/'([^']+)'/g)].map((match) => match[1]!)
+}
+
 function guardedModuleOf(href: string): string | null {
   const source = routeSource(href)
   const moduleAware = source.match(
@@ -96,13 +130,14 @@ describe('Projects navigation access binding', () => {
     ])
   })
 
-  it('shows Delivery only with both its entitlement and view permission', () => {
+  it('shows Delivery and composed My Work with delivery entitlement and view permission', () => {
     const hrefs = (access: AccessContext) =>
       resolveNavigation(navConfig, access).flatMap((group) =>
         group.entries.map(({ href }) => href)
       )
 
     expect(hrefs(context(['delivery.view'], [], ['delivery']))).toEqual([
+      '/my-work',
       '/delivery',
     ])
     expect(
@@ -129,7 +164,7 @@ describe('Projects navigation access binding', () => {
     ).not.toContain('/projects')
   })
 
-  it('removes Projects, Milestones, and Cycles when projects is not entitled', () => {
+  it('removes single-module entries without entitlement but composes My Work from accessible sources', () => {
     const hrefs = resolveNavigation(
       navConfig,
       context(['projects.view', 'issues.view'], [], ['issues'])
@@ -139,8 +174,14 @@ describe('Projects navigation access binding', () => {
     expect(hrefs).not.toContain('/milestones')
     expect(hrefs).not.toContain('/cycles')
     expect(hrefs).not.toContain('/calendar')
-    expect(hrefs).not.toContain('/my-work')
+    expect(hrefs).toContain('/my-work')
     expect(hrefs).toContain('/issues')
+
+    const withoutSources = resolveNavigation(
+      navConfig,
+      context(['dashboard.view'], [], ['issues'])
+    ).flatMap((group) => group.entries.map(({ href }) => href))
+    expect(withoutSources).not.toContain('/my-work')
   })
 
   it('places Calendar and My Work directly after Cycles', () => {
@@ -152,17 +193,19 @@ describe('Projects navigation access binding', () => {
     expect(hrefs.indexOf('/my-work')).toBe(hrefs.indexOf('/calendar') + 1)
   })
 
-  it('gates Calendar and My Work on the projects module and its view permission', () => {
+  it('gates Calendar on its module and composes My Work from source permissions', () => {
     const entries = navConfig
       .flatMap((group) => group.entries)
       .filter(({ href }) => href === '/calendar' || href === '/my-work')
 
     expect(entries.map(({ title }) => title)).toEqual(['Calendar', 'My Work'])
-    for (const entry of entries)
-      expect(entry.requires).toEqual({
-        module: 'projects',
-        permission: 'projects.view',
-      })
+    expect(entries[0]!.requires).toEqual({
+      module: 'calendar',
+      permission: 'projects.view',
+    })
+    expect(entries[1]!.requires).toEqual({
+      anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
+    })
   })
 
   it('resolves every navigation icon key to an icon the rail can draw', () => {
@@ -170,10 +213,14 @@ describe('Projects navigation access binding', () => {
       expect(Object.keys(NAV_ICONS)).toContain(entry.icon)
   })
 
-  it('removes Issues, Board, and Labels when the issues module is not entitled', () => {
+  it('removes Issues, Board, Inbox, and Labels when the issues module is not entitled', () => {
     const hrefs = resolveNavigation(
       navConfig,
-      context(['projects.view', 'issues.view', 'labels.view'], [], ['projects'])
+      context(
+        ['projects.view', 'issues.view', 'labels.view'],
+        [],
+        ENTITLED_MODULES.filter((module) => module !== 'issues')
+      )
     ).flatMap((group) => group.entries.map(({ href }) => href))
 
     expect(hrefs).toContain('/projects')
@@ -181,6 +228,7 @@ describe('Projects navigation access binding', () => {
     expect(hrefs).toContain('/cycles')
     expect(hrefs).not.toContain('/issues')
     expect(hrefs).not.toContain('/board')
+    expect(hrefs).not.toContain('/inbox')
     expect(hrefs).not.toContain('/labels')
   })
 
@@ -192,8 +240,15 @@ describe('Projects navigation access binding', () => {
   })
 
   it('binds every navigation permission to the destination route guard', () => {
-    for (const entry of navConfig.flatMap((group) => group.entries))
+    for (const entry of navConfig.flatMap((group) => group.entries)) {
+      if (entry.requires?.anyPermission) {
+        expect(guardedAnyPermissionsOf(entry.href)).toEqual(
+          entry.requires.anyPermission
+        )
+        continue
+      }
       expect(entry.requires?.permission).toBe(guardedPermissionOf(entry.href))
+    }
   })
 
   it('binds every module-gated navigation entry to the destination route module guard', () => {
@@ -207,8 +262,13 @@ describe('Projects navigation access binding', () => {
     const superAdminPermissions = projectsPermissionCatalog.permissions.map(
       ({ key }) => key
     )
-    for (const entry of navConfig.flatMap((group) => group.entries))
-      expect(superAdminPermissions).toContain(entry.requires?.permission)
+    for (const entry of navConfig.flatMap((group) => group.entries)) {
+      const permissions = entry.requires?.anyPermission ?? [
+        entry.requires?.permission,
+      ]
+      for (const permission of permissions)
+        expect(superAdminPermissions).toContain(permission)
+    }
   })
 
   it('does not treat a feature as a permission', () => {
@@ -229,6 +289,7 @@ describe('Projects navigation access binding', () => {
         currentOrg: { id: 'org_1', name: 'Acme', slug: 'acme' },
         navigation,
         orgs: [],
+        createActions: [],
         uiFeatures: {
           searchBar: false,
           themeSwitcher: false,

@@ -21,6 +21,12 @@ vi.mock('../harness-session.service.js', () => ({}))
 vi.mock('../../agent-capture/agent-capture.auth.js', () => ({
   requireCaptureWrite: vi.fn(),
 }))
+vi.mock('../../tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => ({
+    id: 'prjten_test_1',
+    organizationId: 'org_1',
+  })),
+}))
 const { createHarnessSessionRouter } =
   await import('../harness-session.routes.js')
 

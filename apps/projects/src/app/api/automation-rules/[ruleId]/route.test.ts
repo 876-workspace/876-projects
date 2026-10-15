@@ -62,7 +62,7 @@ describe('GET /api/automation-rules/[ruleId]', () => {
     await GET(request('GET'), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.view',
     })
   })
@@ -86,7 +86,7 @@ describe('PATCH /api/automation-rules/[ruleId]', () => {
     await PATCH(request('PATCH', { enabled: false }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.edit',
     })
   })
@@ -124,7 +124,7 @@ describe('DELETE /api/automation-rules/[ruleId]', () => {
     await DELETE(request('DELETE'), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'automation',
       permission: 'projects.edit',
     })
   })

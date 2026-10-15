@@ -59,7 +59,7 @@ describe('GET /api/exports/time-entries', () => {
   it('requires the projects view permission', async () => {
     await GET(new NextRequest('http://localhost/x'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.view',
     })
   })

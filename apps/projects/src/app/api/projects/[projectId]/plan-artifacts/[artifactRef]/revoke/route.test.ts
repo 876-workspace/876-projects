@@ -25,7 +25,7 @@ describe('Plan artifact revoke boundary', () => {
     const response = await POST(new Request('http://localhost/api'), context)
     expect(response.status).toBe(200)
     expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'delivery',
       permission: 'projects.edit',
     })
     expect(mocks.revoke).toHaveBeenCalledWith('org_1', 'prj_1', 'art_1')

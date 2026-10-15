@@ -1,3 +1,4 @@
+import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
@@ -7,54 +8,74 @@ export function createReportsRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
     '/reports/ai-delivery/results',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getAiResults
   )
 
   router.get(
     '/reports/ai-delivery/overview',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getAiOverview
   )
   router.get(
     '/reports/ai-delivery/usage/:dimension',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getAiUsage
   )
   router.get(
     '/reports/ai-delivery/orchestration',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getAiOrchestration
   )
   router.get(
     '/reports/ai-delivery/retries',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getAiRetries
   )
 
-  router.get('/reports/work', requireInternalKey, controller.getWorkReport)
-  router.get('/reports/health', requireInternalKey, controller.getHealthReport)
-  router.get('/reports/time', requireInternalKey, controller.getTimeReport)
+  router.get(
+    '/reports/work',
+    [requireInternalKey, requireModules('reports')],
+    controller.getWorkReport
+  )
+  router.get(
+    '/reports/health',
+    [requireInternalKey, requireModules('reports')],
+    controller.getHealthReport
+  )
+  router.get(
+    '/reports/time',
+    [requireInternalKey, requireModules('reports')],
+    controller.getTimeReport
+  )
   router.get(
     '/reports/budget-variance',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getBudgetVarianceReport
   )
   router.get(
     '/reports/workload',
-    requireInternalKey,
+    [requireInternalKey, requireModules('reports')],
     controller.getWorkloadReport
   )
-  router.get('/capacity', requireInternalKey, controller.listCapacities)
-  router.post('/capacity', requireInternalKey, controller.createCapacity)
+  router.get(
+    '/capacity',
+    [requireInternalKey, requireModules('projects')],
+    controller.listCapacities
+  )
+  router.post(
+    '/capacity',
+    [requireInternalKey, requireModules('projects')],
+    controller.createCapacity
+  )
   router.patch(
     '/capacity/:capacityId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.updateCapacity
   )
   router.delete(
     '/capacity/:capacityId',
-    requireInternalKey,
+    [requireInternalKey, requireModules('projects')],
     controller.removeCapacity
   )
 

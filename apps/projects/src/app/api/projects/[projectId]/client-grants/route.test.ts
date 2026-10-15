@@ -60,7 +60,7 @@ describe('POST /api/projects/[projectId]/client-grants', () => {
     await POST(inviteRequest({ userId: 'usr_client' }), context)
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'client-portal',
       permission: 'projects.edit',
     })
   })

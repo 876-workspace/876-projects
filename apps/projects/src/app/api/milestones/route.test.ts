@@ -40,7 +40,7 @@ describe('POST /api/milestones', () => {
     await POST(request({ projectId: 'prj_1', key: 'launch', name: 'Launch' }))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'milestones',
       permission: 'projects.create',
     })
   })

@@ -24,7 +24,7 @@ const createMilestoneSchema = z.strictObject({
 
 export async function POST(request: Request) {
   const auth: ApiContext = await requireApiAccess({
-    module: 'projects',
+    module: 'milestones',
     permission: 'projects.create',
   })
   if (auth.response) return auth.response

@@ -41,7 +41,7 @@ describe('TimePage', () => {
     render(await TimePage({ searchParams: Promise.resolve({}) }))
 
     expect(mocks.requireAppAccess).toHaveBeenCalledWith({
-      module: 'projects',
+      module: 'time-tracking',
       permission: 'projects.view',
     })
   })
