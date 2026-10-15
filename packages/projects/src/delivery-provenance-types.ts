@@ -16,6 +16,7 @@ import {
 } from './delivery-enums'
 import { createListSchema } from './list-schema'
 import { executionConfigurationSchema } from './ai-runtime'
+import { executionDisplayStateDetailSchema } from './runtime/display-state'
 
 export const EXECUTION_REPORT_KINDS = [
   'orchestration',
@@ -193,6 +194,7 @@ export const DELIVERY_EVENT_TYPES = [
   'delegation-token.issued',
   'delegation-token.rotated',
   'delegation-token.revoked',
+  'execution.reconciliation-finding',
 ] as const
 export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
 export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>
@@ -279,7 +281,18 @@ export const activeExecutionSummarySchema = z.object({
   startedAt: z.number().nullable(),
   lastActivityAt: z.number(),
   sessionLastSeenAt: z.number().nullable().optional(),
+  sessionStatus: z.enum(['active', 'completed']).nullable().optional(),
+  presenceFailure: z
+    .object({ code: z.string(), at: z.number() })
+    .nullable()
+    .optional(),
   presence: executionPresenceSchema.optional(),
+  displayState: executionDisplayStateDetailSchema.optional(),
+  currentActivity: z
+    .object({ activity: z.string(), at: z.number() })
+    .nullable()
+    .optional(),
+  runtimeCoverage: z.number().nullable().optional(),
   reportStatus: executionReportStatusSchema.nullable(),
   harnessSessionId: z.string().nullable().default(null),
 })
