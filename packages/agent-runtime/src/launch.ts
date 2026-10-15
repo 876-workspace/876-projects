@@ -1,10 +1,13 @@
 import { spawn as nodeSpawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { syncHarness } from './sync.js'
+import { buildOtlpEnv, describeHarnessTelemetry } from './telemetry.js'
 
 export type PreflightStep = {
   name: string
@@ -16,14 +19,85 @@ export type PreflightResult = {
   ok: boolean
   harnessId: HarnessId
   displayName: string
+  harnessVersion: string | null
   steps: PreflightStep[]
   ensured: boolean
+}
+
+/** Best-effort harness version probe; null means no version CLI (cline). */
+export const HARNESS_VERSION_COMMANDS: Record<HarnessId, string[] | null> = {
+  claude: ['claude', '--version'],
+  codex: ['codex', '--version'],
+  opencode: ['opencode', '--version'],
+  cline: null,
+  gemini: ['gemini', '--version'],
+}
+
+export type ProbeVersionFn = (
+  harnessId: HarnessId,
+  host: HostEnvironment
+) => Promise<string | null>
+
+const VERSION_PATTERN = /(\d+\.\d+\.\d+[^\s]*)/
+
+export async function probeHarnessVersion(
+  harnessId: HarnessId,
+  host: HostEnvironment
+): Promise<string | null> {
+  const command = HARNESS_VERSION_COMMANDS[harnessId]
+  if (!command) return null
+  const path = [
+    ...host.pathDirs,
+    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+  ]
+    .filter(Boolean)
+    .join(host.pathSeparator)
+  let child: ReturnType<typeof nodeSpawn>
+  try {
+    child = nodeSpawn(command[0], command.slice(1), {
+      env: { ...process.env, PATH: path },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch {
+    return null
+  }
+  if (!child || typeof child.on !== 'function') return null
+  try {
+    const output = await new Promise<string | null>((resolve) => {
+      let stdout = ''
+      let settled = false
+      const done = (value: string | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(value)
+      }
+      const timer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          // Already gone; the exit handler settles below.
+        }
+        done(null)
+      }, 5000)
+      timer.unref?.()
+      child.stdout?.on('data', (chunk) => {
+        stdout += String(chunk)
+      })
+      child.on('error', () => done(null))
+      child.on('exit', () => done(stdout))
+    })
+    if (!output) return null
+    return VERSION_PATTERN.exec(output)?.[1] ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function runLaunchPreflight(
   host: HostEnvironment,
   harnessId: HarnessId,
-  options: { ensure?: boolean } = {}
+  options: { ensure?: boolean; probeVersion?: ProbeVersionFn } = {}
 ): Promise<PreflightResult> {
   const steps: PreflightStep[] = []
   const detections = await discoverHarnesses(host)
@@ -35,9 +109,32 @@ export async function runLaunchPreflight(
       ok: false,
       detail: `${displayName} is not installed`,
     })
-    return { ok: false, harnessId, displayName, steps, ensured: false }
+    return {
+      ok: false,
+      harnessId,
+      displayName,
+      harnessVersion: null,
+      steps,
+      ensured: false,
+    }
   }
-  steps.push({ name: 'installed', ok: true, detail: detection.detail })
+  const probe = options.probeVersion ?? probeHarnessVersion
+  const harnessVersion = await probe(harnessId, host)
+  steps.push({
+    name: 'installed',
+    ok: true,
+    detail: harnessVersion
+      ? detection.detail
+        ? `${detection.detail} (version ${harnessVersion})`
+        : `version ${harnessVersion}`
+      : (detection.detail ?? undefined),
+  })
+  const telemetry = describeHarnessTelemetry(harnessId)
+  steps.push({
+    name: 'telemetry',
+    ok: true,
+    detail: `${telemetry.method} — ${telemetry.notes}`,
+  })
 
   let mcp = detection.projectsMcp
   let ensured = false
@@ -72,6 +169,7 @@ export async function runLaunchPreflight(
     ok: steps.every((step) => step.ok),
     harnessId,
     displayName,
+    harnessVersion,
     steps,
     ensured,
   }
@@ -96,9 +194,22 @@ export const CHILD_SCOPED_VARS = [
   'PROJECTS_WORKER_ISSUE_IDS',
   'PROJECTS_HARNESS_SESSION_ID',
   'PROJECTS_EXTERNAL_SESSION_ID',
+  'PROJECTS_OBSERVER_ID',
+  'PROJECTS_OBSERVER_CREDENTIAL',
   'PROJECTS_SCOPES',
   'CODEX_SESSION_ID',
   'CODEX_THREAD_ID',
+] as const
+
+/**
+ * Telemetry vars the launcher manages: never inherited from the
+ * orchestrator environment (no silent endpoint/credential reuse), but
+ * overridable via --env as a diagnostics escape hatch.
+ */
+export const MANAGED_TELEMETRY_VARS = [
+  'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_HEADERS',
 ] as const
 
 const RESERVED_CHILD_VARS = new Set<string>([
@@ -120,7 +231,8 @@ export function buildChildEnv(
     if (value === undefined) continue
     if (
       (STRIPPED_ORCHESTRATOR_VARS as readonly string[]).includes(key) ||
-      (CHILD_SCOPED_VARS as readonly string[]).includes(key)
+      (CHILD_SCOPED_VARS as readonly string[]).includes(key) ||
+      (MANAGED_TELEMETRY_VARS as readonly string[]).includes(key)
     )
       continue
     env[key] = value
@@ -136,6 +248,10 @@ export type TrackedLaunch = {
   role?: string
   capabilities?: string[]
   ttlSeconds?: number
+  /** Optional project scope for the pre-registered child observer. */
+  projectId?: string
+  /** Known native session for adapters/resumed launches; never a launcher ID. */
+  externalSessionId?: string
 }
 
 export type LaunchRequest = {
@@ -226,12 +342,47 @@ function nowSeconds(): number {
 export async function launchAgent(
   host: HostEnvironment,
   request: LaunchRequest,
-  deps: { projects?: LaunchProjectsClient; spawn?: SpawnFn } = {}
+  deps: {
+    projects?: LaunchProjectsClient
+    spawn?: SpawnFn
+    probeVersion?: ProbeVersionFn
+  } = {}
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
   const spawn = deps.spawn ?? defaultSpawn
+  const launchCommand = [...request.command]
+  // Only direct, new Claude sessions support choosing a native ID up front.
+  // Resume/continue and wrappers must supply their known identity explicitly.
+  if (
+    request.tracked &&
+    request.harnessId === 'claude' &&
+    basename(launchCommand[0] ?? '') === 'claude' &&
+    !launchCommand.some(
+      (arg) =>
+        [
+          '--session-id',
+          '--resume',
+          '-r',
+          '--continue',
+          '-c',
+          '--fork-session',
+        ].includes(arg) ||
+        arg.startsWith('--session-id=') ||
+        arg.startsWith('--resume=')
+    )
+  ) {
+    launchCommand.splice(
+      1,
+      0,
+      '--session-id',
+      request.tracked.externalSessionId ?? randomUUID()
+    )
+  }
+  // Tracked launches ensure Projects MCP by default; --no-ensure opts
+  // out for diagnostics. Degraded launches never touch MCP config.
   const preflight = await runLaunchPreflight(host, request.harnessId, {
-    ensure: request.ensure,
+    ensure: request.ensure ?? request.tracked !== null,
+    probeVersion: deps.probeVersion,
   })
   const base = {
     executionId: null as string | null,
@@ -266,6 +417,8 @@ export async function launchAgent(
   let executionId: string | null = null
   let tokenId: string | null = null
   let token: string | null = null
+  let observerCredentialId: string | null = null
+  let observerInjection: Record<string, string> = {}
   const projects = deps.projects
 
   if (request.tracked !== null) {
@@ -315,6 +468,64 @@ export async function launchAgent(
     }
     tokenId = issued.data.id
     token = issued.data.token
+    // Separate ingestion-scoped observer credential (§20.3): the child
+    // runtime reports telemetry under this credential, never under the
+    // MCP delegation token. Telemetry failure degrades observability
+    // but never blocks the launch (P8).
+    const sessionFlag = launchCommand.indexOf('--session-id')
+    const externalSessionId =
+      tracked.externalSessionId ??
+      (request.harnessId === 'claude' && sessionFlag > 0
+        ? (launchCommand[sessionFlag + 1] ?? null)
+        : null)
+    if (!externalSessionId) {
+      base.warnings.push(
+        'telemetry unavailable: native session identity is not known before launch'
+      )
+    } else {
+      const registered = await projects.registerObserver({
+        adapterInstanceId: executionId,
+        projectId: tracked.projectId ?? null,
+        externalSessionId,
+        harnessKey: request.harnessId,
+        harnessVersion: preflight.harnessVersion,
+      })
+      if (registered.error || !registered.data) {
+        base.warnings.push(
+          `telemetry unavailable: observer registration failed: ${registered.error}`
+        )
+      } else {
+        const minted = await projects.mintObserverCredential(
+          registered.data.id,
+          {
+            ttlSeconds: tracked.ttlSeconds ?? 7200,
+          }
+        )
+        if (minted.error || !minted.data) {
+          base.warnings.push(
+            `telemetry unavailable: observer credential mint failed: ${minted.error}`
+          )
+        } else {
+          observerCredentialId = minted.data.id
+          observerInjection = {
+            PROJECTS_OBSERVER_ID: registered.data.id,
+            PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
+            PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
+          }
+          if (
+            describeHarnessTelemetry(request.harnessId).method === 'otlp-env'
+          ) {
+            observerInjection = {
+              ...observerInjection,
+              ...buildOtlpEnv(
+                projects.runtimeOtlpEndpoint(),
+                minted.data.token
+              ),
+            }
+          }
+        }
+      }
+    }
   }
 
   const injection: Record<string, string> =
@@ -329,12 +540,13 @@ export async function launchAgent(
           ...(request.tracked.briefId
             ? { PROJECTS_BRIEF_ID: request.tracked.briefId }
             : {}),
+          ...observerInjection,
         }
       : {}
   let result: SpawnResult
   let spawnError: string | null = null
   try {
-    result = await spawn(request.command, {
+    result = await spawn(launchCommand, {
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
@@ -369,6 +581,14 @@ export async function launchAgent(
       if (revoked.error)
         base.warnings.push(
           `failed to revoke delegation token: ${revoked.error}`
+        )
+    }
+    if (observerCredentialId) {
+      const revokedObserver =
+        await projects.revokeObserverCredential(observerCredentialId)
+      if (revokedObserver.error)
+        base.warnings.push(
+          `failed to revoke observer credential: ${revokedObserver.error}`
         )
     }
   }

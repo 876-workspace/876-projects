@@ -60,6 +60,20 @@ export type LaunchProjectsClient = {
     input: LaunchTokenInput
   ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
   revokeDelegationToken(tokenId: string): Promise<LaunchResult<boolean>>
+  registerObserver(input: {
+    adapterInstanceId?: string
+    projectId?: string | null
+    externalSessionId: string
+    harnessKey: string
+    harnessVersion?: string | null
+  }): Promise<LaunchResult<{ id: string }>>
+  mintObserverCredential(
+    observerId: string,
+    input: { ttlSeconds?: number }
+  ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
+  revokeObserverCredential(credentialId: string): Promise<LaunchResult<boolean>>
+  /** Full URL of the runtime OTLP receiver for this organization. */
+  runtimeOtlpEndpoint(): string
 }
 
 const BASE_URL_KEYS = [
@@ -137,6 +151,7 @@ export function createLaunchProjectsClient(
       apiUrl: config.apiUrl,
     })
   const base = basePath(config.organizationId)
+  const runtimeBase = `/v1/organizations/${encodeURIComponent(config.organizationId)}/runtime`
 
   async function call(
     method: 'POST' | 'PATCH',
@@ -242,6 +257,49 @@ export function createLaunchProjectsClient(
       )
       if (result.data === null) return { data: null, error: result.error }
       return { data: result.data.revoked !== false, error: null }
+    },
+    async registerObserver(input) {
+      const result = await call('POST', `${runtimeBase}/observers`, {
+        ...input,
+      })
+      if (result.data === null) return { data: null, error: result.error }
+      const id = stringField(result.data.id, 'observer id')
+      if (id.data === null) return { data: null, error: id.error }
+      return { data: { id: id.data }, error: null }
+    },
+    async mintObserverCredential(observerId, input) {
+      const result = await call(
+        'POST',
+        `${runtimeBase}/observers/${encodeURIComponent(observerId)}/credentials`,
+        { ...input }
+      )
+      if (result.data === null) return { data: null, error: result.error }
+      const id = stringField(result.data.id, 'credential id')
+      if (id.data === null) return { data: null, error: id.error }
+      const token = stringField(result.data.token, 'credential')
+      if (token.data === null) return { data: null, error: token.error }
+      const expiresAt = result.data.expiresAt
+      if (typeof expiresAt !== 'number')
+        return {
+          data: null,
+          error: 'Projects response is missing credential expiry',
+        }
+      return {
+        data: { id: id.data, token: token.data, expiresAt },
+        error: null,
+      }
+    },
+    async revokeObserverCredential(credentialId) {
+      const result = await call(
+        'POST',
+        `${runtimeBase}/observer-credentials/${encodeURIComponent(credentialId)}/revoke`,
+        {}
+      )
+      if (result.data === null) return { data: null, error: result.error }
+      return { data: result.data.revoked !== false, error: null }
+    },
+    runtimeOtlpEndpoint() {
+      return `${config.baseUrl}${runtimeBase}/otlp`
     },
   }
 }
