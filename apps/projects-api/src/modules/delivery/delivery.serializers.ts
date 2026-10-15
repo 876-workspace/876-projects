@@ -259,6 +259,7 @@ export type VerificationRow = {
   durationMs: number | null
   externalUrl: string | null
   verifiedAt: NullableDbTime
+  evidenceProvenance: string | null
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -471,6 +472,7 @@ export type SerializedVerification = {
   durationMs: number | null
   externalUrl: string | null
   verifiedAt: number | null
+  evidenceProvenance: string | null
   createdAt: number
   updatedAt: number
 }
@@ -700,6 +702,7 @@ export function serializeVerification(
     durationMs: row.durationMs,
     externalUrl: row.externalUrl,
     verifiedAt: nullableFromDbUnixSeconds(row.verifiedAt),
+    evidenceProvenance: row.evidenceProvenance,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
