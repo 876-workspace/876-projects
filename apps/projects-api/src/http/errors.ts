@@ -20,6 +20,11 @@ export const PROJECTS_ERRORS = {
       'Reconciliation remains pending in the durable server queue; retry is scheduled.',
     httpStatus: 503 as HttpStatusCode,
   },
+  'projects/reconcile-scope-required': {
+    message:
+      'Reconciliation needs a scope: runId or a non-empty executionIds list.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/guidance-not-found': {
     message: 'Published guidance or revision was not found.',
     httpStatus: 404 as HttpStatusCode,
@@ -281,6 +286,71 @@ export const PROJECTS_ERRORS = {
   'projects/verification-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/verification-provenance-invalid': {
+    message:
+      'Runtime telemetry cannot satisfy verification. Record verification from observed product evidence.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-observer-not-found': {
+    message: 'The runtime observer could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/runtime-observer-conflict': {
+    message:
+      'A competing observer already owns this native session. One live observer owns one session.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/runtime-credential-invalid': {
+    message: 'The runtime observer credential is invalid or revoked.',
+    httpStatus: 401 as HttpStatusCode,
+  },
+  'projects/runtime-credential-expired': {
+    message: 'The runtime observer credential has expired.',
+    httpStatus: 401 as HttpStatusCode,
+  },
+  'projects/runtime-binding-invalid': {
+    message: 'The runtime session binding is invalid for this event.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-cross-session-denied': {
+    message:
+      'Runtime events cannot be written across sessions, executions, or projects.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/runtime-otlp-unsupported-media': {
+    message:
+      'The OTLP endpoint accepts application/x-protobuf only. Send JSON envelopes to /runtime/events.',
+    httpStatus: 415 as HttpStatusCode,
+  },
+  'projects/runtime-otlp-empty': {
+    message:
+      'The OTLP payload carried no valid log or span records.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-otlp-ambiguous': {
+    message:
+      'The OTLP payload decodes as both logs and traces. Send one signal per request.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-harness-unknown': {
+    message:
+      'The harness identity is missing or unrecognized. Send X-876-Harness or a known service.name.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-harness-version-unsupported': {
+    message:
+      'This harness version has no verified mapper. Unmapped versions never ingest silently.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-session-missing': {
+    message:
+      'Every OTLP batch must carry exactly one native session identity.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-payload-too-large': {
+    message: 'The runtime payload exceeds the per-request limit.',
+    httpStatus: 413 as HttpStatusCode,
   },
   'projects/acceptance-criterion-not-found': {
     message: 'The acceptance criterion could not be found.',

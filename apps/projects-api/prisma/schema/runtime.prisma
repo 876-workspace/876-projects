@@ -9,6 +9,7 @@ model RuntimeObserverInstance {
   externalSessionId      String  @map("external_session_id")
   harnessKey             String  @map("harness_key")
   harnessVersion         String? @map("harness_version")
+  adapterInstanceId      String  @map("adapter_instance_id")
   capabilitiesJson       Json?   @map("capabilities_json")
   health                 String  @default("starting")
   lastHeartbeatAt        BigInt? @map("last_heartbeat_at")
@@ -27,7 +28,7 @@ model RuntimeObserverInstance {
   bindings    RuntimeSessionBinding[]
   events      RuntimeEvent[]
 
-  @@unique([tenantId, harnessKey, externalSessionId])
+  @@unique([tenantId, harnessKey, externalSessionId, adapterInstanceId], map: "runtime_observer_native_adapter_key")
   @@index([tenantId, health])
   @@map("projects_runtime_observer_instances")
 }

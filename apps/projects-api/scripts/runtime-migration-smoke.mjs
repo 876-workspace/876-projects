@@ -57,7 +57,7 @@ try {
     "INSERT INTO projects_tenants (id, organization_id, created_at, updated_at) VALUES ('tenant_smoke','org_smoke',1,1)"
   )
   await client.query(
-    "INSERT INTO projects_runtime_observer_instances (id, tenant_id, external_session_id, harness_key, started_at, created_at, updated_at) VALUES ('obs_smoke','tenant_smoke','native_smoke','codex-cli',1,1,1)"
+    "INSERT INTO projects_runtime_observer_instances (id, tenant_id, external_session_id, harness_key, adapter_instance_id, started_at, created_at, updated_at) VALUES ('obs_smoke','tenant_smoke','native_smoke','codex-cli','adapter_smoke',1,1,1)"
   )
   await client.query(
     "INSERT INTO projects_runtime_events (id,tenant_id,source_event_id,external_session_id,binding_generation,observer_instance_id,kind,occurred_at,received_at,source,credential_id,session_binding_id,transport_auth_version) VALUES ('evt_smoke','tenant_smoke','src_smoke','native_smoke',0,'obs_smoke','tool.started',1,1,'otlp','cred_retained','bind_retained',1)"
