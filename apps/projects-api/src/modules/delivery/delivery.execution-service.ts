@@ -17,6 +17,7 @@ import {
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
+import { assertSemanticGateProvenance } from '@876/projects/runtime/trust'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -927,6 +928,14 @@ export async function createCheck(
         error: getError('projects/execution-not-found'),
       }
   }
+  // P9: runtime telemetry can inform display state but never satisfies
+  // a semantic verification gate.
+  const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
+  if (!provenance.ok)
+    return {
+      data: null,
+      error: getError('projects/verification-provenance-invalid'),
+    }
   const timestamp = now()
   const row = await repository.createCheck({
     id: generateId('verification'),
@@ -946,6 +955,7 @@ export async function createCheck(
     durationMs: body.durationMs ?? null,
     externalUrl: body.externalUrl ?? null,
     verifiedAt: nullableToDbUnixSeconds(body.verifiedAt),
+    evidenceProvenance: body.evidenceProvenance ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -1011,6 +1021,12 @@ export async function updateCheck(
         error: getError('projects/execution-not-found'),
       }
   }
+  const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
+  if (!provenance.ok)
+    return {
+      data: null,
+      error: getError('projects/verification-provenance-invalid'),
+    }
   const marksVerified = body.status === 'passed' || body.status === 'failed'
   const row = await repository.updateCheck(tenantId, existing.id, {
     ...(body.name !== undefined ? { name: body.name } : {}),
@@ -1030,6 +1046,9 @@ export async function updateCheck(
       : marksVerified && existing.verifiedAt === null
         ? { verifiedAt: now() }
         : {}),
+    ...(body.evidenceProvenance !== undefined
+      ? { evidenceProvenance: body.evidenceProvenance }
+      : {}),
     updatedAt: now(),
   })
   if (!row) return { data: null, error: getError('projects/run-immutable') }
