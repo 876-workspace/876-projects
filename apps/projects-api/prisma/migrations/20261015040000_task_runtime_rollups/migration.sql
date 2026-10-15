@@ -1,4 +1,3 @@
-◇ injected env (7) from .env.development.local,.env.development,.env // tip: ⌘ suppress logs { quiet: true }
 -- CreateTable
 CREATE TABLE "projects_task_runtime_rollups" (
     "id" TEXT NOT NULL,

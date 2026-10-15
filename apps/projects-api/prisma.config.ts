@@ -1,7 +1,10 @@
 import { config } from 'dotenv'
 import { defineConfig, env } from 'prisma/config'
 
-config({ path: ['.env.development.local', '.env.development', '.env'] })
+config({
+  path: ['.env.development.local', '.env.development', '.env'],
+  quiet: true,
+})
 
 const DIRECT_DATABASE_COMMANDS = new Set(['db', 'migrate', 'studio'])
 const requiresDirectDatabaseUrl = process.argv.some((argument) =>

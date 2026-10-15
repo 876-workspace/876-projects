@@ -1,4 +1,3 @@
-◇ injected env (7) from .env.development.local,.env.development,.env // tip: ⌘ enable debugging { debug: true }
 -- AlterTable
 ALTER TABLE "projects_verifications" ADD COLUMN     "evidence_provenance" TEXT;
 
@@ -77,7 +76,7 @@ CREATE TABLE "projects_runtime_events" (
     "omitted_attributes" JSONB,
     "credential_id" TEXT NOT NULL,
     "session_binding_id" TEXT NOT NULL,
-    "signature_version" INTEGER NOT NULL,
+    "transport_auth_version" INTEGER NOT NULL,
 
     CONSTRAINT "projects_runtime_events_pkey" PRIMARY KEY ("id")
 );
@@ -211,19 +210,19 @@ ALTER TABLE "projects_runtime_observer_instances" ADD CONSTRAINT "projects_runti
 ALTER TABLE "projects_runtime_observer_credentials" ADD CONSTRAINT "projects_runtime_observer_credentials_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_runtime_observer_credentials" ADD CONSTRAINT "projects_runtime_observer_credentials_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "projects_runtime_observer_credentials" ADD CONSTRAINT "projects_runtime_observer_credentials_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_runtime_session_bindings" ADD CONSTRAINT "projects_runtime_session_bindings_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_runtime_session_bindings" ADD CONSTRAINT "projects_runtime_session_bindings_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "projects_runtime_session_bindings" ADD CONSTRAINT "projects_runtime_session_bindings_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_runtime_events" ADD CONSTRAINT "projects_runtime_events_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_runtime_events" ADD CONSTRAINT "projects_runtime_events_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "projects_runtime_events" ADD CONSTRAINT "projects_runtime_events_observer_instance_id_fkey" FOREIGN KEY ("observer_instance_id") REFERENCES "projects_runtime_observer_instances"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_execution_turns" ADD CONSTRAINT "projects_execution_turns_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;

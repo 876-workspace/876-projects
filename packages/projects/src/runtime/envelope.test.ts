@@ -34,7 +34,7 @@ const envelope = {
   integrity: {
     credentialId: 'rtcred_1',
     sessionBindingId: 'rtbind_1',
-    signatureVersion: 1,
+    transportAuthVersion: 1,
   },
 } as const
 

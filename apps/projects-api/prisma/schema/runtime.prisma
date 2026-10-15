@@ -15,6 +15,7 @@ model RuntimeObserverInstance {
   lastRecognizedEventAt  BigInt? @map("last_recognized_event_at")
   recognizedEventCount   Int     @default(0) @map("recognized_event_count")
   recognizedClassCounts  Json?   @map("recognized_class_counts")
+  observerReportedStats  Json?   @map("observer_reported_stats")
   malformedEventCount    Int     @default(0) @map("malformed_event_count")
   startedAt              BigInt  @map("started_at")
   stoppedAt              BigInt? @map("stopped_at")
@@ -26,7 +27,7 @@ model RuntimeObserverInstance {
   bindings    RuntimeSessionBinding[]
   events      RuntimeEvent[]
 
-  @@unique([tenantId, externalSessionId])
+  @@unique([tenantId, harnessKey, externalSessionId])
   @@index([tenantId, health])
   @@map("projects_runtime_observer_instances")
 }
@@ -42,7 +43,7 @@ model RuntimeObserverCredential {
   createdAt         BigInt  @map("created_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Cascade)
+  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, tokenHash])
   @@index([tenantId, observerInstanceId])
@@ -62,7 +63,7 @@ model RuntimeSessionBinding {
   endedAt            BigInt? @map("ended_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Cascade)
+  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, externalSessionId, bindingGeneration])
   @@index([tenantId, executionId])
@@ -90,10 +91,10 @@ model RuntimeEvent {
   omittedAttributes  Json?   @map("omitted_attributes")
   credentialId       String  @map("credential_id")
   sessionBindingId   String  @map("session_binding_id")
-  signatureVersion   Int     @map("signature_version")
+  transportAuthVersion Int   @map("transport_auth_version")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Cascade)
+  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, observerInstanceId, sourceEventId])
   @@index([tenantId, executionId, occurredAt])

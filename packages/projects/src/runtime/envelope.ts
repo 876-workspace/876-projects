@@ -46,7 +46,7 @@ export type RuntimeEventSource = z.infer<typeof runtimeEventSourceSchema>
 export const runtimeEventIntegritySchema = z.object({
   credentialId: z.string().min(1),
   sessionBindingId: z.string().min(1),
-  signatureVersion: z.number().int().min(1),
+  transportAuthVersion: z.number().int().min(1),
 })
 export type RuntimeEventIntegrity = z.infer<typeof runtimeEventIntegritySchema>
 
