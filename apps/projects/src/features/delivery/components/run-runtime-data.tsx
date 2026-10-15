@@ -33,9 +33,7 @@ function pickExecution(
     const match = executions.find((execution) => execution.id === requested)
     if (match) return match
   }
-  const running = executions.find(
-    (execution) => execution.status === 'running'
-  )
+  const running = executions.find((execution) => execution.status === 'running')
   return running ?? executions[0]!
 }
 
@@ -48,10 +46,7 @@ export async function RunRuntimeData({
   runId: string
   runSectionQuery: { runtimeExecution?: string }
 }) {
-  const executionsResult = await projects.delivery.executions.list(
-    orgId,
-    runId
-  )
+  const executionsResult = await projects.delivery.executions.list(orgId, runId)
   if (executionsResult.error)
     return (
       <ProjectsNotice
@@ -60,10 +55,7 @@ export async function RunRuntimeData({
       />
     )
   const executions = (executionsResult.data?.data ?? []) as ExecutionSummary[]
-  const selected = pickExecution(
-    executions,
-    runSectionQuery.runtimeExecution
-  )
+  const selected = pickExecution(executions, runSectionQuery.runtimeExecution)
   if (!selected)
     return (
       <ProjectsNotice
@@ -109,7 +101,7 @@ export async function RunRuntimeData({
         selectedId={selected.id}
         observers={observers}
       />
-      <RuntimeTimeline timeline={timeline} />
+      <RuntimeTimeline key={selected.id} timeline={timeline} />
       <RuntimeTaskRollups rollups={rollups} />
       <RuntimeAnalytics timeline={timeline} />
     </div>
@@ -161,7 +153,9 @@ function RuntimeExecutionStrip({
           >
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
               <span className="text-fg font-medium">
-                {execution.rawModelIdentifier ?? execution.modelKey ?? 'Unknown model'}
+                {execution.rawModelIdentifier ??
+                  execution.modelKey ??
+                  'Unknown model'}
               </span>
               <span className="text-fg-muted text-xs">
                 {execution.harnessKey ?? 'unknown harness'} · {execution.role} ·{' '}

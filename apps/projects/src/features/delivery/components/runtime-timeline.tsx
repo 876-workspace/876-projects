@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useMemo, useState } from 'react'
+import { deliveryClient } from '@/lib/client/delivery'
 import type {
   ExecutionItemContract,
   ExecutionTimelineContract,
@@ -9,7 +10,11 @@ import type {
 } from '@876/projects/contracts'
 
 const KIND_GROUPS = [
-  { key: 'tools', label: 'Tools', kinds: ['tool_call', 'command', 'edit', 'mcp_call'] },
+  {
+    key: 'tools',
+    label: 'Tools',
+    kinds: ['tool_call', 'command', 'edit', 'mcp_call'],
+  },
   { key: 'models', label: 'Models', kinds: ['model_call'] },
   { key: 'approvals', label: 'Approvals', kinds: ['approval'] },
   { key: 'subagents', label: 'Subagents', kinds: ['subagent'] },
@@ -61,7 +66,7 @@ function ItemRow({ item }: { item: ExecutionItemContract }) {
     item.endedAt !== null ? Math.max(0, item.endedAt - item.startedAt) : null
   return (
     <li className="flex min-w-0 items-baseline gap-2 py-1 text-sm">
-      <span className="text-fg-muted w-16 shrink-0 tabular-nums text-xs">
+      <span className="text-fg-muted w-16 shrink-0 text-xs tabular-nums">
         {formatTime(item.startedAt)}
       </span>
       <span className="text-fg min-w-0 flex-1 truncate" title={item.title}>
@@ -69,7 +74,7 @@ function ItemRow({ item }: { item: ExecutionItemContract }) {
       </span>
       <span className="text-fg-muted shrink-0 text-xs">{item.kind}</span>
       {duration !== null ? (
-        <span className="text-fg-muted w-10 shrink-0 text-right tabular-nums text-xs">
+        <span className="text-fg-muted w-10 shrink-0 text-right text-xs tabular-nums">
           {formatAge(duration)}
         </span>
       ) : null}
@@ -87,7 +92,7 @@ function SemanticRow({
 }) {
   return (
     <li className="flex min-w-0 items-baseline gap-2 py-1 text-sm">
-      <span className="text-fg-muted w-16 shrink-0 tabular-nums text-xs">
+      <span className="text-fg-muted w-16 shrink-0 text-xs tabular-nums">
         {formatTime(entry.occurredAt)}
       </span>
       <span className="text-fg min-w-0 flex-1 truncate" title={entry.title}>
@@ -102,10 +107,13 @@ function SemanticRow({
 }
 
 export function RuntimeTimeline({
-  timeline,
+  timeline: initialTimeline,
 }: {
   timeline: ExecutionTimelineContract
 }) {
+  const [timeline, setTimeline] = useState(initialTimeline)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [disabled, setDisabled] = useState<Set<string>>(new Set())
   const [expandedTurns, setExpandedTurns] = useState<Set<string>>(new Set())
   const [visible, setVisible] = useState(PAGE_SIZE)
@@ -132,6 +140,7 @@ export function RuntimeTimeline({
   )
 
   function toggleGroup(key: string) {
+    setVisible(PAGE_SIZE)
     setDisabled((current) => {
       const next = new Set(current)
       if (next.has(key)) next.delete(key)
@@ -149,11 +158,54 @@ export function RuntimeTimeline({
     })
   }
 
-  const shown = entries.slice(0, visible)
+  const windowStart = Math.max(0, visible - PAGE_SIZE)
+  const shown = entries.slice(windowStart, visible)
+
+  async function loadNextPage() {
+    if (loading || timeline.nextCursor === null) return
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await deliveryClient.runtimeTimeline(
+        timeline.executionId,
+        timeline.nextCursor
+      )
+      if (result.error) {
+        setError(result.error.message)
+        return
+      }
+      const page = result.data
+      setTimeline((current) => ({
+        ...page,
+        turns: [
+          ...new Map(
+            [...current.turns, ...page.turns].map((turn) => [turn.id, turn])
+          ).values(),
+        ],
+        entries: [
+          ...new Map(
+            [...current.entries, ...page.entries].map((entry) => [
+              entryKey(entry),
+              entry,
+            ])
+          ).values(),
+        ].sort((a, b) => entryTime(a) - entryTime(b)),
+      }))
+      setVisible((count) => count + PAGE_SIZE)
+    } catch {
+      setError('More history could not be loaded. Try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <section aria-label="Runtime timeline" className="min-w-0">
-      <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Kind filters">
+      <div
+        className="mb-2 flex flex-wrap gap-2"
+        role="group"
+        aria-label="Kind filters"
+      >
         {KIND_GROUPS.map((group) => {
           const off = disabled.has(group.key)
           return (
@@ -173,6 +225,21 @@ export function RuntimeTimeline({
           )
         })}
       </div>
+      <p aria-live="polite" className="text-fg-muted text-xs">
+        Entries {entries.length === 0 ? 0 : windowStart + 1}–
+        {Math.min(visible, entries.length)} of {entries.length} loaded
+      </p>
+      {windowStart > 0 ? (
+        <button
+          type="button"
+          onClick={() =>
+            setVisible((count) => Math.max(PAGE_SIZE, count - PAGE_SIZE))
+          }
+          className="text-fg min-h-11 text-sm underline"
+        >
+          Previous entries
+        </button>
+      ) : null}
       <ol className="divide-line divide-y">
         {shown.map((entry, index) => {
           const previous = index > 0 ? shown[index - 1]! : null
@@ -184,15 +251,12 @@ export function RuntimeTimeline({
               : undefined
           const previousTurnId =
             previous?.entry === 'item' ? previous.item.turnId : null
-          const turnId =
-            entry.entry === 'item' ? entry.item.turnId : null
+          const turnId = entry.entry === 'item' ? entry.item.turnId : null
           const turnChanged =
-            turn !== undefined &&
-            turnId !== null &&
-            turnId !== previousTurnId
+            turn !== undefined && turnId !== null && turnId !== previousTurnId
           const turnOpen = turn ? expandedTurns.has(turn.id) : true
           return (
-            <Fragment key={entryKey(entry, index)}>
+            <Fragment key={entryKey(entry)}>
               {gap >= GAP_SECONDS ? (
                 <li
                   aria-label={`Quiet gap of ${formatAge(gap)}`}
@@ -228,9 +292,18 @@ export function RuntimeTimeline({
         </button>
       ) : null}
       {timeline.hasMore ? (
-        <p className="text-fg-muted mt-2 text-xs">
-          The server holds more entries — narrow the filters to see older
-          activity.
+        <button
+          type="button"
+          disabled={loading}
+          onClick={loadNextPage}
+          className="text-fg mt-2 min-h-11 text-sm underline underline-offset-4"
+        >
+          {loading ? 'Loading history…' : 'Load more history'}
+        </button>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-bad text-sm">
+          {error}
         </p>
       ) : null}
       {entries.length === 0 ? (
@@ -242,10 +315,10 @@ export function RuntimeTimeline({
   )
 }
 
-function entryKey(entry: TimelineEntryContract, index: number): string {
+function entryKey(entry: TimelineEntryContract): string {
   if (entry.entry === 'item') return `item:${entry.item.id}`
   if (entry.entry === 'turn') return `turn:${entry.turn.id}`
-  return `semantic:${entry.id}:${index}`
+  return `semantic:${entry.id}`
 }
 
 function TurnHeader({

@@ -199,24 +199,20 @@ describe('task-centric Live card', () => {
     expect(screen.getByText(/Quiet/)).toBeTruthy()
     expect(screen.queryByText('No signal')).toBeNull()
   })
-  it('links the lead current activity to the run timeline', () => {
+  it('keeps raw runtime activity out of compact semantic work', () => {
     const scope = liveScope()
     scope.currentWork[0]!.activeExecutions[0]!.currentActivity = {
       activity: 'Running tests',
       at: 988,
     }
     render(<LiveScopeCard scope={scope} now={1000} />)
-    const link = screen.getByRole('link', { name: 'Running tests' })
-    expect(link.getAttribute('href')).toContain('section=runtime')
-    expect(screen.getByText(/Running tests/)).toBeTruthy()
+    expect(screen.queryByText('Running tests')).toBeNull()
   })
   it('hides the activity line without projection activity', () => {
     const scope = liveScope()
     scope.currentWork[0]!.activeExecutions[0]!.currentActivity = null
     const { container } = render(<LiveScopeCard scope={scope} now={1000} />)
-    expect(
-      container.querySelector('a[href*="section=runtime"]')
-    ).toBeNull()
+    expect(container.querySelector('a[href*="section=runtime"]')).toBeNull()
   })
   it('caps Home at three and orders actionable states first', () => {
     const scopes = Array.from({ length: 6 }, () => liveScope())

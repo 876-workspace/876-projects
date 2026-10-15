@@ -1,5 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { deliveryClient } from '@/lib/client/delivery'
 import type { ExecutionTimelineContract } from '@876/projects/contracts'
 import { RuntimeTimeline } from './runtime-timeline'
 
@@ -86,6 +93,57 @@ function timeline(): ExecutionTimelineContract {
 }
 
 describe('RuntimeTimeline', () => {
+  it('continues server cursors, deduplicates semantic entries and bounds a 1000+ item list', async () => {
+    const data = timeline()
+    data.entries = Array.from({ length: 1000 }, (_, index) => ({
+      entry: 'semantic' as const,
+      id: `entry_${index}`,
+      occurredAt: index,
+      title: `History ${index}`,
+      status: 'completed',
+      source: 'report' as const,
+      executionId: 'agex_1',
+    }))
+    data.hasMore = true
+    data.nextCursor = '999:item_999'
+    const next = {
+      ...data,
+      hasMore: false,
+      nextCursor: null,
+      entries: [
+        data.entries[999]!,
+        {
+          entry: 'semantic' as const,
+          id: 'entry_1000',
+          occurredAt: 1000,
+          title: 'History 1000',
+          status: 'completed',
+          source: 'report' as const,
+          executionId: 'agex_1',
+        },
+      ],
+    }
+    const fetchPage = vi
+      .spyOn(deliveryClient, 'runtimeTimeline')
+      .mockResolvedValue({ data: next, error: null })
+    render(<RuntimeTimeline timeline={data} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load more history' }))
+    await waitFor(() =>
+      expect(fetchPage).toHaveBeenCalledWith('agex_1', '999:item_999')
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Loading history…' })
+      ).toBeNull()
+    )
+    for (let index = 0; index < 9; index++)
+      fireEvent.click(screen.getByText(/Show more/))
+    expect(screen.getByText('History 1000')).toBeTruthy()
+    expect(screen.queryByText('History 0')).toBeNull()
+    expect(screen.getAllByRole('listitem').length).toBeLessThanOrEqual(100)
+    expect(screen.getByText(/of 1001 loaded/)).toBeTruthy()
+    fetchPage.mockRestore()
+  })
   it('collapses turns by default and expands on toggle', () => {
     render(<RuntimeTimeline timeline={timeline()} />)
     expect(screen.queryByText('bash')).toBeNull()
