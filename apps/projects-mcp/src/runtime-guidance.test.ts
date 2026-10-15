@@ -3,6 +3,7 @@ import {
   compactRunContextSchema,
   executionSchema,
   harnessSessionSchema,
+  observerStatusSchema,
 } from '@876/projects/contracts'
 import {
   projectRuntimeGuidance,
@@ -127,6 +128,16 @@ const context = compactRunContextSchema.parse({
   },
 })
 
+const unboundObserverStatus = observerStatusSchema.parse({
+  object: 'projects.observer-status',
+  executionId: 'exec_own',
+  observer: null,
+  bindingGeneration: null,
+  capabilities: [],
+  recognizedByClass: {},
+  projection: null,
+})
+
 function fixture() {
   const { client } = createClient()
   vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
@@ -139,6 +150,10 @@ function fixture() {
   })
   vi.spyOn(client.delivery.sessions, 'retrieve').mockResolvedValue({
     data: session,
+    error: null,
+  })
+  vi.spyOn(client.runtime, 'observer').mockResolvedValue({
+    data: unboundObserverStatus,
     error: null,
   })
   return client
@@ -331,6 +346,60 @@ describe('Runtime Guidance facts and boundaries', () => {
     await readRuntimeGuidance(client, config, 'exec_own', 'compact')
     expect(client.delivery.executions.retrieve).toHaveBeenCalledTimes(3)
     expect(Object.keys(client.delivery.executions)).not.toContain('heartbeat')
+  })
+  it('silences lease obligations for bound observer-owned executions', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(now * 1000)
+    const client = fixture()
+    vi.spyOn(client.delivery.sessions, 'retrieve').mockResolvedValue({
+      data: { ...session, metadata: {} },
+      error: null,
+    })
+    const bound = (health: string) =>
+      observerStatusSchema.parse({
+        ...unboundObserverStatus,
+        observer: {
+          object: 'projects.runtime-observer',
+          id: 'rtobs_1',
+          projectId: 'prj',
+          externalSessionId: 'native',
+          harnessKey: 'codex',
+          harnessVersion: null,
+          health,
+          lastHeartbeatAt: now,
+          lastRecognizedEventAt: now,
+          recognizedEventCount: 3,
+          malformedEventCount: 0,
+          startedAt: now - 100,
+          stoppedAt: null,
+        },
+        bindingGeneration: 1,
+      })
+    vi.spyOn(client.runtime, 'observer').mockResolvedValue({
+      data: bound('healthy'),
+      error: null,
+    })
+    const healthy = await readRuntimeGuidance(client, config, 'exec_own')
+    const healthyCodes =
+      healthy.data?.obligations.map((item) => item.code) ?? []
+    expect(healthyCodes).not.toContain('PRESENCE_MISSING')
+    expect(healthyCodes).not.toContain('PRESENCE_VERIFY_DUE')
+
+    invalidateRuntimeGuidance(client)
+    vi.spyOn(client.runtime, 'observer').mockResolvedValue({
+      data: bound('blind'),
+      error: null,
+    })
+    const degraded = await readRuntimeGuidance(
+      client,
+      config,
+      'exec_own',
+      'startup'
+    )
+    const degradedCodes =
+      degraded.data?.obligations.map((item) => item.code) ?? []
+    expect(degradedCodes).toContain('TELEMETRY_DEGRADED')
+    expect(degradedCodes).not.toContain('PRESENCE_MISSING')
   })
   it('refreshes hooks after compact and uses documented context outputs only', async () => {
     vi.useFakeTimers()

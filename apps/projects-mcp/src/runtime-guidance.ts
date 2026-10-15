@@ -8,6 +8,7 @@ import {
   type RuntimeGuidanceBoundary,
   type RuntimeGuidanceSnapshot,
 } from '@876/projects/guidance'
+import { observerHealthSchema } from '@876/projects/runtime/display-state'
 import {
   callerExecutionId,
   callerIdentityError,
@@ -76,7 +77,7 @@ export async function readRuntimeGuidance(
     options
   )
   if (execution.error) return execution
-  const [context, session] = await Promise.all([
+  const [context, session, observerStatus] = await Promise.all([
     client.delivery.runs.compactContext(
       config.organizationId,
       execution.data.runId,
@@ -89,15 +90,37 @@ export async function readRuntimeGuidance(
           options
         )
       : null,
+    // Best effort: observer ownership silences lease obligations, but a
+    // failed runtime read must fall back to legacy guidance, never fail
+    // the snapshot (P8).
+    client.runtime
+      .observer(config.organizationId, executionId, options)
+      .then(
+        (result) => result,
+        () => null
+      ),
   ])
   if (context.error) return context
   if (session?.error) return session
+  const observerHealth = observerHealthSchema.safeParse(
+    observerStatus?.data?.observer?.health ?? null
+  )
+  const runtime =
+    observerStatus?.data?.observer &&
+    observerStatus.data.observer.stoppedAt == null &&
+    observerStatus.data.bindingGeneration != null
+      ? {
+          observerOwned: true as const,
+          observerHealth: observerHealth.success ? observerHealth.data : null,
+        }
+      : undefined
   const data = projectRuntimeGuidance(
     execution.data,
     context.data,
     session?.data ?? null,
     boundary,
-    now
+    now,
+    runtime
   )
   if (cache.size >= 100) cache.delete(cache.keys().next().value!)
   cache.set(
@@ -109,7 +132,8 @@ export async function readRuntimeGuidance(
           context.data,
           session?.data ?? null,
           'tool',
-          now
+          now,
+          runtime
         )
   )
   return { data, error: null }
