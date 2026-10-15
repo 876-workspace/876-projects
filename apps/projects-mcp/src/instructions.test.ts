@@ -10,11 +10,14 @@ const source = readFileSync(
 ).trimEnd()
 
 describe('generated Projects guidance', () => {
-  it('requires renewed presence on crash recovery, continuation and takeover', () => {
+  it('requires restored adapter observation on crash recovery, continuation and takeover', () => {
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
       'After crash, manual resume or takeover'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'confirm the runtime adapter observes the actual native session/host'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).not.toContain(
       'new observed lease plus subsequent renewal'
     )
     expect(source).toContain('a later increased leaseObservedAt from renewal')
@@ -47,13 +50,19 @@ describe('generated Projects guidance', () => {
       'keep it running through integration, verification, reconciliation, and Run completion'
     )
     expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'check execution_runtime_state_get only when asserting Live state'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'observes presence out-of-band while native work continues; idle sessions are not Live'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
+      'Never infer Live from writes, attachment'
+    )
+    expect(PROJECTS_SERVER_INSTRUCTIONS).not.toContain(
       'verify its observed lease in delivery_live_scopes_list'
     )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'renew leases while native work continues across turns; idle sessions are not Live'
-    )
-    expect(PROJECTS_SERVER_INSTRUCTIONS).toContain(
-      'never infer Live from writes'
+    expect(PROJECTS_SERVER_INSTRUCTIONS).not.toContain(
+      'renew leases while native work continues'
     )
   })
   it('preserves planning boundaries and mandatory tracking', () => {
