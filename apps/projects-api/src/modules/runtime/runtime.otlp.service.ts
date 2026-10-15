@@ -122,12 +122,8 @@ export async function receiveOtlp(
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
 
-  const credential = await validateObserverCredential(
-    organizationId,
-    rawToken
-  )
-  if (credential.error !== null)
-    return { data: null, error: credential.error }
+  const credential = await validateObserverCredential(organizationId, rawToken)
+  if (credential.error !== null) return { data: null, error: credential.error }
   if (credential.data.tenantId !== tenantId)
     return {
       data: null,
@@ -137,7 +133,10 @@ export async function receiveOtlp(
   let decoded: { signal: OtlpSignal; scopes: OtlpScopeRecords[] }
   try {
     if (input.signal === 'traces')
-      decoded = { signal: 'traces', scopes: decodeOtlpTraces(input.body).scopes }
+      decoded = {
+        signal: 'traces',
+        scopes: decodeOtlpTraces(input.body).scopes,
+      }
     else if (input.signal === 'logs')
       decoded = { signal: 'logs', scopes: decodeOtlpLogs(input.body).scopes }
     else {
@@ -160,10 +159,9 @@ export async function receiveOtlp(
     if (error instanceof OtlpDecodeError)
       return {
         data: null,
-        error:
-          error.message.includes('exceeds')
-            ? getError('projects/runtime-payload-too-large')
-            : getError('projects/runtime-otlp-empty'),
+        error: error.message.includes('exceeds')
+          ? getError('projects/runtime-payload-too-large')
+          : getError('projects/runtime-otlp-empty'),
       }
     throw error
   }
@@ -181,9 +179,7 @@ export async function receiveOtlp(
   const externalSessionId = [...sessions][0] as string
 
   const serviceNames = new Set(
-    decoded.scopes.map(
-      (scope) => scopeServiceIdentity(scope).serviceName ?? ''
-    )
+    decoded.scopes.map((scope) => scopeServiceIdentity(scope).serviceName ?? '')
   )
   const serviceVersions = new Set(
     decoded.scopes
@@ -227,6 +223,14 @@ export async function receiveOtlp(
       data: null,
       error: getError('projects/runtime-observer-not-found'),
     }
+  if (
+    observer.externalSessionId !== externalSessionId ||
+    observer.harnessKey !== identity.harnessKey
+  )
+    return {
+      data: null,
+      error: getError('projects/runtime-cross-session-denied'),
+    }
 
   const mapperContext: OtlpMapperContext = {
     organizationId,
@@ -247,8 +251,7 @@ export async function receiveOtlp(
   const ingested = await ingestRuntimeEvents(organizationId, rawToken, {
     events: mapped.events,
   })
-  if (ingested.error !== null)
-    return { data: null, error: ingested.error }
+  if (ingested.error !== null) return { data: null, error: ingested.error }
 
   const accepted = ingested.data.filter((result) => !result.duplicate).length
   const duplicates = ingested.data.length - accepted
@@ -286,9 +289,10 @@ export async function receiveOtlp(
       accepted,
       duplicates,
       warnings: mapped.warnings.slice(0, DIAGNOSTIC_CAP),
-      unrecognizedClasses: [
-        ...new Set(mapped.unrecognizedClasses),
-      ].slice(0, DIAGNOSTIC_CAP),
+      unrecognizedClasses: [...new Set(mapped.unrecognizedClasses)].slice(
+        0,
+        DIAGNOSTIC_CAP
+      ),
     },
     error: null,
   }

@@ -33,7 +33,9 @@ const service = await import('../runtime.otlp.service.js')
 
 const tenantId = 'tenant_1'
 
-function codexBatch(spans: Parameters<typeof encodeTracesRequest>[0][number]['spans']) {
+function codexBatch(
+  spans: Parameters<typeof encodeTracesRequest>[0][number]['spans']
+) {
   return encodeTracesRequest([
     {
       scopeName: 'codex',
@@ -64,6 +66,8 @@ beforeEach(() => {
   mocks.retrieveObserver.mockResolvedValue({
     id: 'rtobs_1',
     projectId: 'prj_1',
+    harnessKey: 'codex-cli',
+    externalSessionId: 'thread_1',
     capabilitiesJson: [],
     recognizedClassCounts: {},
   })
@@ -136,9 +140,7 @@ describe('receiveOtlp', () => {
       'pjrt_x',
       input({ contentType: 'application/json' })
     )
-    expect(media.error?.code).toBe(
-      'projects/runtime-otlp-unsupported-media'
-    )
+    expect(media.error?.code).toBe('projects/runtime-otlp-unsupported-media')
 
     const empty = await service.receiveOtlp(
       'org_1',
@@ -160,9 +162,7 @@ describe('receiveOtlp', () => {
               ['service.name', 'mystery-harness'],
               ['session.id', 's1'],
             ],
-            spans: [
-              { name: 'work', startSeconds: 1000, endSeconds: 1001 },
-            ],
+            spans: [{ name: 'work', startSeconds: 1000, endSeconds: 1001 }],
           },
         ]),
       })
