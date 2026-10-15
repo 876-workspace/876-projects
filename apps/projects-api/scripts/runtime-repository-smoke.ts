@@ -234,6 +234,55 @@ try {
   console.log(
     `100 bound tool events: ${(performance.now() - ingestStarted).toFixed(1)}ms; ${queries} queries; ${writes} writes; ${transactions} transactions`
   )
+  const retries = await Promise.all(
+    Array.from({ length: 5 }, () =>
+      ingestRuntimeEvents('org_test', token, {
+        events: [
+          {
+            sourceEventId: 'concurrent_retry',
+            organizationId: 'org_test',
+            externalSessionId: 'native_test',
+            harnessKey: 'codex-cli',
+            source: 'otlp' as const,
+            kind: 'tool.started' as const,
+            nativeItemId: 'concurrent_item',
+            occurredAt: now,
+            safeAttributes: { toolName: 'shell' },
+          },
+        ],
+      })
+    )
+  )
+  assert.equal(
+    retries.every((result) => result.error === null),
+    true
+  )
+  assert.equal(
+    retries.filter((result) => result.data?.[0]?.duplicate === false).length,
+    1
+  )
+  console.log(
+    'Concurrent duplicate batches serialize to exactly one accepted event'
+  )
+  await repository.revokeObserverCredential(
+    base.tenantId,
+    'credential_benchmark',
+    BigInt(now)
+  )
+  assert.equal(
+    await repository.withRuntimeTransaction(() =>
+      repository.lockIngestAuthority(
+        base.tenantId,
+        'native_test',
+        'observer_b',
+        'credential_benchmark',
+        'binding_benchmark',
+        BigInt(now)
+      )
+    ),
+    false
+  )
+  console.log('Authority revoked after preflight cannot enter an ingest fold')
   await client.query(`INSERT INTO projects_execution_items
     (id, tenant_id, execution_id, external_session_id, binding_generation, kind, title, status, started_at, provenance)
     SELECT 'page_' || lpad(i::text, 4, '0'), 'tenant_test', 'execution_paging', 'native_test', 1,
