@@ -256,7 +256,7 @@ function usage(out: CliOutput): number {
     '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--dry-run] [--check]'
   )
   out.log(
-    '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
+    '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
   return 2
 }
@@ -268,8 +268,9 @@ function agentUsage(out: CliOutput): number {
   out.log('  <harness>: claude|codex|opencode|cline|gemini')
   out.log('  --issue <id> --brief <id> --role <role> (default implementer)')
   out.log('  --capability <cap> (repeatable) --ttl <sec> (default 7200)')
+  out.log('  --project <id> (project scope for the child observer)')
   out.log(
-    '  --ensure (reconcile MCP when missing) --degraded (launch untracked)'
+    '  --ensure (default for tracked) --no-ensure (diagnostics only) --degraded (launch untracked)'
   )
   out.log('  --dry-run (preflight only) --json --timeout <ms> --cwd <dir>')
   out.log('  --env K=V (repeatable; reserved PROJECTS_* keys rejected)')
@@ -352,7 +353,11 @@ async function commandAgentRun(
     cwd: flagValue(flags, '--cwd'),
     timeoutMs,
     extraEnv,
-    ensure: flags.includes('--ensure'),
+    ensure: flags.includes('--no-ensure')
+      ? false
+      : flags.includes('--ensure')
+        ? true
+        : undefined,
     dryRun,
     tracked:
       degraded || !runId || !parentExecutionId
@@ -365,6 +370,7 @@ async function commandAgentRun(
             role: flagValue(flags, '--role'),
             capabilities: flagValues(flags, '--capability'),
             ttlSeconds,
+            projectId: flagValue(flags, '--project'),
           },
   }
   if (request.tracked && request.tracked.capabilities?.length === 0)
@@ -383,6 +389,7 @@ async function commandAgentRun(
           signal: outcome.signal,
           timedOut: outcome.timedOut,
           durationMs: outcome.durationMs,
+          harnessVersion: outcome.preflight.harnessVersion,
           preflight: outcome.preflight.steps,
           warnings: outcome.warnings,
           error: outcome.error,

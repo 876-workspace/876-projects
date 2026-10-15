@@ -116,6 +116,48 @@ describe('createLaunchProjectsClient', () => {
     ])
   })
 
+  it('registers observers and mints/revokes ingestion credentials', async () => {
+    const calls: string[] = []
+    const fetchImpl = vi.fn(async (url: string, init?: { method?: string }) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`)
+      if (url.endsWith('/revoke'))
+        return jsonResponse({ data: { revoked: true } })
+      if (url.endsWith('/credentials'))
+        return jsonResponse({
+          data: { id: 'rtcred_1', token: 'pjrt_secret', expiresAt: 999 },
+        })
+      return jsonResponse({ data: { id: 'rtobs_1' } })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+    const registered = await client.registerObserver({
+      externalSessionId: 'launcher:agex_1',
+      harnessKey: 'claude',
+      harnessVersion: '1.2.3',
+    })
+    expect(registered).toEqual({ data: { id: 'rtobs_1' }, error: null })
+    const minted = await client.mintObserverCredential('rtobs_1', {
+      ttlSeconds: 3600,
+    })
+    expect(minted.data).toEqual({
+      id: 'rtcred_1',
+      token: 'pjrt_secret',
+      expiresAt: 999,
+    })
+    const revoked = await client.revokeObserverCredential('rtcred_1')
+    expect(revoked).toEqual({ data: true, error: null })
+    expect(calls).toEqual([
+      'POST https://projects.example/v1/organizations/org_123/runtime/observers',
+      'POST https://projects.example/v1/organizations/org_123/runtime/observers/rtobs_1/credentials',
+      'POST https://projects.example/v1/organizations/org_123/runtime/observer-credentials/rtcred_1/revoke',
+    ])
+    expect(client.runtimeOtlpEndpoint()).toBe(
+      'https://projects.example/v1/organizations/org_123/runtime/otlp'
+    )
+  })
+
   it('maps transport, HTTP, and shape failures to errors', async () => {
     const down = createLaunchProjectsClient(CONFIG, {
       fetch: (async () => {

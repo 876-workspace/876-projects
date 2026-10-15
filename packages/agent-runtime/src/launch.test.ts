@@ -10,6 +10,7 @@ import {
   CHILD_SCOPED_VARS,
   defaultSpawn,
   launchAgent,
+  probeHarnessVersion,
   runLaunchPreflight,
   type SpawnFn,
 } from './launch.js'
@@ -76,6 +77,23 @@ function stubProjects(): LaunchProjectsClient & { calls: string[] } {
       calls.push('revokeDelegationToken')
       return { data: true, error: null }
     }),
+    registerObserver: vi.fn(async () => {
+      calls.push('registerObserver')
+      return { data: { id: 'rtobs_child' }, error: null }
+    }),
+    mintObserverCredential: vi.fn(async () => {
+      calls.push('mintObserverCredential')
+      return {
+        data: { id: 'rtcred_1', token: 'pjrt_child', expiresAt: 999 },
+        error: null,
+      }
+    }),
+    revokeObserverCredential: vi.fn(async () => {
+      calls.push('revokeObserverCredential')
+      return { data: true, error: null }
+    }),
+    runtimeOtlpEndpoint: () =>
+      'http://localhost:4030/v1/organizations/org_1/runtime/otlp',
   }
 }
 
@@ -107,6 +125,42 @@ describe('runLaunchPreflight', () => {
     const ensured = await runLaunchPreflight(env, 'gemini', { ensure: true })
     expect(ensured.ok).toBe(true)
     expect(ensured.ensured).toBe(true)
+  })
+
+  it('reports the probed harness version and telemetry method', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await writeFile(
+      join(homeDir, '.claude.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const preflight = await runLaunchPreflight(env, 'claude', {
+      probeVersion: async () => '1.2.3',
+    })
+    expect(preflight.ok).toBe(true)
+    expect(preflight.harnessVersion).toBe('1.2.3')
+    expect(preflight.steps).toContainEqual(
+      expect.objectContaining({ name: 'installed', ok: true })
+    )
+    expect(preflight.steps).toContainEqual({
+      name: 'telemetry',
+      ok: true,
+      detail: expect.stringContaining('otlp-env'),
+    })
+  })
+
+  it('leaves the version null when the probe finds nothing', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await writeFile(
+      join(homeDir, '.claude.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const preflight = await runLaunchPreflight(env, 'claude', {
+      probeVersion: async () => null,
+    })
+    expect(preflight.ok).toBe(true)
+    expect(preflight.harnessVersion).toBeNull()
   })
 })
 
@@ -158,6 +212,41 @@ describe('buildChildEnv', () => {
       }
     )
     expect(error).toContain('reserved PROJECTS_DELEGATION_TOKEN')
+  })
+
+  it('never inherits orchestrator telemetry endpoints or observer grants', () => {
+    const { env, error } = buildChildEnv(
+      {
+        PATH: '/bin',
+        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://orchestrator/otlp',
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'https://orchestrator/otlp',
+        OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer parent',
+        PROJECTS_OBSERVER_CREDENTIAL: 'stale-credential',
+        PROJECTS_OBSERVER_ID: 'stale-observer',
+      },
+      {
+        PROJECTS_OBSERVER_CREDENTIAL: 'pjrt_fresh',
+        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://projects/otlp',
+      }
+    )
+    expect(error).toBeNull()
+    expect(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBe('https://projects/otlp')
+    expect(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
+    expect(env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+    expect(env.PROJECTS_OBSERVER_CREDENTIAL).toBe('pjrt_fresh')
+    expect(env.PROJECTS_OBSERVER_ID).toBeUndefined()
+  })
+
+  it('allows --env to override managed telemetry vars for diagnostics', () => {
+    const { env, error } = buildChildEnv(
+      { PATH: '/bin' },
+      { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://projects/otlp' },
+      { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'http://localhost:4318/v1/logs' }
+    )
+    expect(error).toBeNull()
+    expect(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBe(
+      'http://localhost:4318/v1/logs'
+    )
   })
 })
 
@@ -240,12 +329,20 @@ describe('launchAgent', () => {
       'createExecution',
       'updateExecution:running',
       'issueDelegationToken',
+      'registerObserver',
+      'mintObserverCredential',
       'updateExecution:completed',
       'revokeDelegationToken',
+      'revokeObserverCredential',
     ])
     expect(seenEnv.PROJECTS_DELEGATION_TOKEN).toBe('pjdt_fresh')
     expect(seenEnv.PROJECTS_RUN_ID).toBe('imprun_1')
     expect(seenEnv.PROJECTS_ISSUE_ID).toBe('iss_1')
+    expect(seenEnv.PROJECTS_OBSERVER_ID).toBe('rtobs_child')
+    expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBe('pjrt_child')
+    expect(seenEnv.PROJECTS_EXTERNAL_SESSION_ID).toBe('launcher:agex_child')
+    // codex needs a config file the launcher never edits: no OTEL env.
+    expect(seenEnv.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
   })
 
   it('marks the execution failed when the command exits nonzero', async () => {
@@ -379,6 +476,139 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.warnings.join('\n')).toContain('reconcile')
+  })
+
+  it('ensures MCP by default for tracked launches', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'gemini')
+    const projects = stubProjects()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'gemini',
+        command: ['gemini', 'do work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      {
+        projects,
+        spawn: async () => ({ exitCode: 0, signal: null, timedOut: false }),
+      }
+    )
+    expect(outcome.ok).toBe(true)
+    expect(outcome.preflight.ensured).toBe(true)
+    expect(projects.calls).toContain('createExecution')
+  })
+
+  it('lets --no-ensure opt tracked launches out of MCP reconcile', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'gemini')
+    const projects = stubProjects()
+    const spawn = vi.fn()
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'gemini',
+        command: ['gemini', 'do work'],
+        ensure: false,
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      { projects, spawn }
+    )
+    expect(outcome.ok).toBe(false)
+    expect(outcome.error).toContain('not registered')
+    expect(projects.calls).toEqual([])
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('injects OTLP env for harnesses that honor it', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await writeFile(
+      join(homeDir, '.claude.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const projects = stubProjects()
+    let seenEnv: Record<string, string> = {}
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'claude',
+        command: ['claude', 'do work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      {
+        projects,
+        spawn: vi.fn(async (_command, options) => {
+          seenEnv = options.env
+          return { exitCode: 0, signal: null, timedOut: false }
+        }),
+      }
+    )
+    expect(outcome.ok).toBe(true)
+    expect(seenEnv.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBe(
+      'http://localhost:4030/v1/organizations/org_1/runtime/otlp'
+    )
+    expect(seenEnv.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBe(
+      'http://localhost:4030/v1/organizations/org_1/runtime/otlp'
+    )
+    expect(seenEnv.OTEL_EXPORTER_OTLP_HEADERS).toBe(
+      'authorization=Bearer pjrt_child'
+    )
+    expect(projects.registerObserver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        externalSessionId: 'launcher:agex_child',
+        harnessKey: 'claude',
+      })
+    )
+  })
+
+  it('warns and continues when observer registration fails', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'claude')
+    await writeFile(
+      join(homeDir, '.claude.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const projects = stubProjects()
+    projects.registerObserver = vi.fn(async () => {
+      projects.calls.push('registerObserver')
+      return { data: null, error: 'projects unreachable' }
+    })
+    let seenEnv: Record<string, string> = {}
+    const outcome = await launchAgent(
+      env,
+      {
+        harnessId: 'claude',
+        command: ['claude', 'do work'],
+        tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+      },
+      {
+        projects,
+        spawn: vi.fn(async (_command, options) => {
+          seenEnv = options.env
+          return { exitCode: 0, signal: null, timedOut: false }
+        }),
+      }
+    )
+    expect(outcome.ok).toBe(true)
+    expect(outcome.warnings.join('\n')).toContain('telemetry unavailable')
+    expect(seenEnv.PROJECTS_DELEGATION_TOKEN).toBe('pjdt_fresh')
+    expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
+    expect(projects.calls).not.toContain('revokeObserverCredential')
+  })
+})
+
+describe('probeHarnessVersion', () => {
+  it('skips harnesses without a version CLI', async () => {
+    const { env } = await fixtureHome()
+    vi.mocked(nodeSpawn).mockClear()
+    await expect(probeHarnessVersion('cline', env)).resolves.toBeNull()
+    expect(vi.mocked(nodeSpawn)).not.toHaveBeenCalled()
+  })
+
+  it('returns null when the probe spawn is unusable', async () => {
+    const { env } = await fixtureHome()
+    await expect(probeHarnessVersion('claude', env)).resolves.toBeNull()
   })
 })
 
