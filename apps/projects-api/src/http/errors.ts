@@ -2,6 +2,20 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/authorization-denied': {
+    message:
+      'Current session permission does not authorize this work mutation.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/authorization-context-unavailable': {
+    message:
+      'The active session and assignment authorization could not be resolved.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/task-structural-wrapper': {
+    message: 'Task titles describe the action/result, not the plan position.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/unknown-module': {
     message: 'This application module is not supported.',
     httpStatus: 422 as HttpStatusCode,
@@ -324,8 +338,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 415 as HttpStatusCode,
   },
   'projects/runtime-otlp-empty': {
-    message:
-      'The OTLP payload carried no valid log or span records.',
+    message: 'The OTLP payload carried no valid log or span records.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/runtime-otlp-ambiguous': {
@@ -344,8 +357,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/runtime-session-missing': {
-    message:
-      'Every OTLP batch must carry exactly one native session identity.',
+    message: 'Every OTLP batch must carry exactly one native session identity.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/runtime-payload-too-large': {

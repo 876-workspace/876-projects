@@ -4,6 +4,9 @@ import { getError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import * as service from './harness-session.service.js'
 import * as presence from './harness-session.presence.js'
+import * as authorization from './work-authorization.service.js'
+import { authorizationRecordSchema } from '@876/projects/contracts'
+import { z } from 'zod'
 import {
   beginPresenceBodySchema,
   renewPresenceBodySchema,
@@ -12,6 +15,31 @@ import {
   sessionParamsSchema,
   presenceFailureBodySchema,
 } from './harness-session.schemas.js'
+
+export async function recordAuthorization(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await authorization.recordAuthorization(
+      params.organizationId,
+      params.sessionId,
+      authorizationRecordSchema.parse(req.body)
+    )
+  )
+}
+
+export async function currentAuthorization(req: Request, res: Response) {
+  const params = sessionParamsSchema.parse(req.params)
+  const query = z.strictObject({ issueId: z.string().min(1) }).parse(req.query)
+  return sendProjectsResult(
+    res,
+    await authorization.currentAuthorization(
+      params.organizationId,
+      params.sessionId,
+      query.issueId
+    )
+  )
+}
 
 export async function recordPresenceFailure(req: Request, res: Response) {
   const params = sessionParamsSchema.parse(req.params)

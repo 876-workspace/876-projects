@@ -6,6 +6,19 @@ import {
   type PresenceFailureCode,
 } from '@876/projects/contracts'
 
+export async function recordWorkAdmission(
+  tenantId: string,
+  sessionId: string,
+  issueId: string,
+  activity: string,
+  admittedAt: number
+) {
+  return prisma.$executeRaw(Prisma.sql`UPDATE projects_harness_sessions
+    SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('admittedWork', jsonb_build_object('issueId', ${issueId}::text, 'activity', ${activity}::text,
+      'admittedAt', CASE WHEN metadata->'admittedWork'->>'issueId' = ${issueId} THEN COALESCE((metadata->'admittedWork'->>'admittedAt')::bigint, ${admittedAt}::bigint) ELSE ${admittedAt}::bigint END, 'bound', true))
+    WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'`)
+}
+
 export async function claimPresence(
   tenantId: string,
   sessionId: string,
