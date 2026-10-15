@@ -1,6 +1,7 @@
 'use client'
 
 import type {
+  ExecutionTimelineContract,
   AgentTraceEventsResponse,
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
@@ -15,6 +16,11 @@ import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
 import { request } from './request'
 
 export const deliveryClient = {
+  runtimeTimeline(executionId: string, cursor: string) {
+    return request<ExecutionTimelineContract>(
+      `/api/delivery/executions/${encodeURIComponent(executionId)}/timeline?cursor=${encodeURIComponent(cursor)}`
+    )
+  },
   runTasks(runId: string, signal?: AbortSignal) {
     return request<RunTaskList>(
       `/api/delivery/runs/${encodeURIComponent(runId)}/tasks`,

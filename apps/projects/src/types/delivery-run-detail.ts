@@ -11,6 +11,7 @@ export type DeliveryRunQuery = {
   section?: string
   issueRef?: string
   readPlan?: string
+  runtimeExecution?: string
 }
 export type DeliveryRunDetail = {
   run: Run

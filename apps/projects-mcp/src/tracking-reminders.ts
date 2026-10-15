@@ -1,17 +1,17 @@
 export const RUNTIME_INVARIANT =
-  '876 Projects: active execution. Keep the supported native presence adapter active during real work; keep Run Tasks current and Run/Step stage truthful. Reconcile verification/evidence before status or handoff. A PR alone does not complete the Run. Server activity is not a Live lease.'
+  '876 Projects: active execution. Presence is observed out-of-band; keep Run Tasks current and Run/Step stage truthful. Reconcile verification/evidence before status or handoff. A PR alone does not complete the Run. Server activity is not a Live lease.'
 
 export const PR_METADATA_REMINDER =
   'Use descriptive PR metadata without internal Projects identifiers. Use Closes/Fixes #N only for a verified real GitHub Issue. Record branch, commits, PR and review evidence through Projects development links.'
 
 export const COMPLETION_AUDIT =
-  'Before handoff: reconcile Tasks and Run/Step state; verify the exact active lease; record verification and development links; inspect child Reports and terminal states; submit the Execution Report; confirm the authorized outcome. Use the active finalizer in runs_complete, then complete the root Execution and stop native presence last. If waiting, record the precise wait.'
+  'Before handoff: reconcile Tasks and Run/Step state; record verification and development links; inspect child Reports and terminal states; submit the Execution Report; confirm the authorized outcome. Use the active finalizer in runs_complete, then complete the root Execution and stop native presence last. If waiting, record the precise wait.'
 
 export function trackingReminders(name: string, attributed: boolean): string[] {
   const reminders = [
     attributed
       ? RUNTIME_INVARIANT
-      : 'If this tool is part of assigned work, restore or register its Projects assignment, native session and Execution; start the supported presence adapter and verify its observed Live lease. Reading an Issue alone does not start tracking.',
+      : 'If this tool is part of assigned work, restore or register its Projects assignment, native session and Execution, and start the supported presence adapter. Reading an Issue alone does not start tracking.',
   ]
   if (
     !attributed &&

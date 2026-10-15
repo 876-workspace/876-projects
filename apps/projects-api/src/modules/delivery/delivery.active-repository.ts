@@ -195,6 +195,8 @@ export function buildActiveWorkQuery(
           'harnessKey', e.harness_key, 'routeKey', e.route_key, 'startedAt', e.started_at,
           'harnessSessionId', e.harness_session_id,
           'sessionLastSeenAt', session.last_seen_at,
+          'sessionStatus', session.status,
+          'presenceFailure', session.metadata->'presenceFailure',
           'lastServerActivityAt', e.last_server_activity_at,
           'lastActivityAt', GREATEST(e.updated_at, COALESCE(a.occurred_at, 0)),
           'reportStatus', report.status) AS item

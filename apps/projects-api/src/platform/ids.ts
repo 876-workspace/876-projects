@@ -117,6 +117,13 @@ export const ENTITY_PREFIXES = {
   runTaskSyncState: 'itasksyncs_',
   developmentTrackingPolicy: 'dtpol_',
   planArtifact: 'art_',
+  runtimeObserverInstance: 'rtobs_',
+  runtimeObserverCredential: 'rtcred_',
+  runtimeSessionBinding: 'rtbind_',
+  runtimeEvent: 'rtev_',
+  executionTurn: 'exturn_',
+  executionItem: 'exitem_',
+  taskRuntimeRollup: 'taskrr_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

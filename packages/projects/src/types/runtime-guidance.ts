@@ -24,6 +24,7 @@ export const runtimeGuidanceItemSchema = z.object({
     'COMPLETION_NOT_READY',
     'TRACKING_DEGRADED',
     'AUTH_RECOVERY_REQUIRED',
+    'TELEMETRY_DEGRADED',
   ]),
   severity: z.enum(['info', 'important', 'required']),
   message: z.string(),

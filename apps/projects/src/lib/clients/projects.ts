@@ -61,6 +61,9 @@ export const projects = {
   get delivery() {
     return getServiceClient().delivery
   },
+  get runtime() {
+    return getServiceClient().runtime
+  },
   get externalWorkItems() {
     return getServiceClient().externalWorkItems
   },

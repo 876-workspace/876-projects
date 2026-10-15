@@ -1,5 +1,6 @@
 import type { CompactRunContext, Execution, HarnessSession } from '../contracts'
 import { LIVE_EXECUTION_TTL_SECONDS } from '../delivery-enums'
+import type { ObserverHealth } from '../runtime/display-state'
 import type {
   RuntimeGuidanceBoundary,
   RuntimeGuidanceItem,
@@ -37,40 +38,73 @@ export function observedExecutionLease(
   }
 }
 
+export type RuntimeGuidanceRuntimeInput = {
+  /** The v2 runtime observer owns liveness for this execution. */
+  observerOwned: boolean
+  observerHealth: ObserverHealth | null
+}
+
+const DEGRADED_OBSERVER_HEALTH: ReadonlySet<ObserverHealth> = new Set([
+  'blind',
+  'degraded',
+  'lost',
+])
+
 export function projectRuntimeGuidance(
   execution: Execution,
   context: CompactRunContext,
   session: HarnessSession | null,
   boundary: RuntimeGuidanceBoundary,
-  now: number
+  now: number,
+  runtime?: RuntimeGuidanceRuntimeInput
 ): RuntimeGuidanceSnapshot {
   const presence = observedExecutionLease(execution, session, now)
   const obligations: RuntimeGuidanceItem[] = []
   const add = (
     code: RuntimeGuidanceItem['code'],
     message: string,
-    actionTool?: string
+    actionTool?: string,
+    severity: RuntimeGuidanceItem['severity'] = 'required'
   ) =>
     obligations.push({
       code,
-      severity: 'required',
+      severity,
       message,
       ...(actionTool ? { actionTool } : {}),
     })
   const active = execution.status === 'running'
   const audit = boundary === 'handoff' || boundary === 'stop'
-  if (active && presence.state !== 'live')
-    add(
-      'PRESENCE_MISSING',
-      'This exact Execution lacks a fresh native lease. Repair and verify its adapter.',
-      'delivery_live_scopes_list'
+  // Observer-owned executions never ask the model to maintain leases:
+  // the runtime plane owns liveness, and only a degraded observer at a
+  // disclosure boundary produces an advisory. Without runtime input the
+  // legacy lease obligations apply unchanged.
+  if (runtime?.observerOwned) {
+    if (
+      active &&
+      runtime.observerHealth != null &&
+      DEGRADED_OBSERVER_HEALTH.has(runtime.observerHealth) &&
+      ['startup', 'resume', 'compact', 'handoff', 'stop'].includes(boundary)
     )
-  if (active && ['startup', 'resume', 'compact'].includes(boundary))
-    add(
-      'PRESENCE_VERIFY_DUE',
-      'Verify a new lease observation and subsequent renewal for this native runtime.',
-      'delivery_live_scopes_list'
-    )
+      add(
+        'TELEMETRY_DEGRADED',
+        `Runtime telemetry is ${runtime.observerHealth}. Continue authorized work; 876 reconciles observability separately.`,
+        undefined,
+        'important'
+      )
+  } else if (runtime?.observerOwned === false) {
+    if (active && presence.state !== 'live')
+      add(
+        'PRESENCE_MISSING',
+        'This exact Execution lacks a fresh native lease. Repair and verify its adapter.',
+        'delivery_live_scopes_list'
+      )
+    if (active && ['startup', 'resume', 'compact'].includes(boundary))
+      add(
+        'PRESENCE_VERIFY_DUE',
+        'Verify a new lease observation and subsequent renewal for this native runtime.',
+        'delivery_live_scopes_list'
+      )
+  }
   if (context.taskCounts.total === 0)
     add(
       'TASKS_MISSING',

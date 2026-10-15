@@ -187,6 +187,33 @@ describe('task-centric Live card', () => {
     expect(screen.getByText(/last seen/i)).toBeTruthy()
     expect(screen.getByText(/No signal/)).toBeTruthy()
   })
+  it('renders the server display state instead of No signal when present', () => {
+    const scope = liveScope()
+    scope.signal = { state: 'stale', lastSeenAt: 900 }
+    scope.currentWork[0]!.activeExecutions[0]!.displayState = {
+      state: 'quiet',
+      reasonCode: 'quiet',
+      evidence: [],
+    }
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.getByText(/Quiet/)).toBeTruthy()
+    expect(screen.queryByText('No signal')).toBeNull()
+  })
+  it('keeps raw runtime activity out of compact semantic work', () => {
+    const scope = liveScope()
+    scope.currentWork[0]!.activeExecutions[0]!.currentActivity = {
+      activity: 'Running tests',
+      at: 988,
+    }
+    render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(screen.queryByText('Running tests')).toBeNull()
+  })
+  it('hides the activity line without projection activity', () => {
+    const scope = liveScope()
+    scope.currentWork[0]!.activeExecutions[0]!.currentActivity = null
+    const { container } = render(<LiveScopeCard scope={scope} now={1000} />)
+    expect(container.querySelector('a[href*="section=runtime"]')).toBeNull()
+  })
   it('caps Home at three and orders actionable states first', () => {
     const scopes = Array.from({ length: 6 }, () => liveScope())
     scopes[0]!.lifecycle!.state = 'needs-attention'

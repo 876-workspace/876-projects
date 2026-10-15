@@ -3,7 +3,9 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import {
+  fromDbUnixSeconds,
   nowUnixSeconds,
+  nullableFromDbUnixSeconds,
   nullableToDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
@@ -500,6 +502,50 @@ export async function listAttempts(organizationId: string, taskId: string) {
     }
   const rows = await repository.listAttempts(tenant.data.id, taskId)
   return { data: rows.map(serializeTaskAttempt), error: null }
+}
+
+/**
+ * Attempt windows for a whole Run, preserving multi-attempt history
+ * per task (unlike the single latest runAttempt on the task view).
+ * Times are unix seconds; null bounds mean open-ended.
+ */
+export type RunTaskAttemptWindow = {
+  taskId: string
+  executionId: string | null
+  startedAt: number | null
+  completedAt: number | null
+  createdAt: number
+  updatedAt: number
+  taskStartedAt: number | null
+  taskCompletedAt: number | null
+  taskCanceledAt: number | null
+  taskAssignedExecutionId: string | null
+}
+
+export async function listAttemptsByRun(
+  organizationId: string,
+  runId: string
+): Promise<ServiceResult<RunTaskAttemptWindow[]>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+  const run = await resolveRun(tenant.data.id, runId)
+  if (run.error !== null) return { data: null, error: run.error }
+  const rows = await repository.listAttemptsByRun(tenant.data.id, run.data.id)
+  return {
+    data: rows.map((row) => ({
+      taskId: row.taskId,
+      executionId: row.executionId,
+      startedAt: nullableFromDbUnixSeconds(row.startedAt),
+      completedAt: nullableFromDbUnixSeconds(row.completedAt),
+      createdAt: fromDbUnixSeconds(row.createdAt),
+      updatedAt: fromDbUnixSeconds(row.updatedAt),
+      taskStartedAt: nullableFromDbUnixSeconds(row.task.startedAt),
+      taskCompletedAt: nullableFromDbUnixSeconds(row.task.completedAt),
+      taskCanceledAt: nullableFromDbUnixSeconds(row.task.canceledAt),
+      taskAssignedExecutionId: row.task.assignedExecutionId,
+    })),
+    error: null,
+  }
 }
 
 function stableJson(value: unknown): string {

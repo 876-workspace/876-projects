@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { resolveExecutionPresence } from '../delivery.presence.js'
+import { activeDeliveryWorkSchema } from '@876/projects/contracts'
+import type { SerializedRuntimeProjection } from '../../runtime/index.js'
+import {
+  addExecutionPresence,
+  resolveExecutionPresence,
+} from '../delivery.presence.js'
 
 describe('execution presence', () => {
   it('requires a running execution and fresh execution or session evidence', () => {
@@ -92,5 +97,254 @@ describe('execution presence', () => {
     expect(resolveExecutionPresence(execution, 14_490).state).toBe('live')
     expect(resolveExecutionPresence(execution, 14_491).state).toBe('recent')
     expect(resolveExecutionPresence(execution, 16_201).state).toBe('stale')
+  })
+})
+
+describe('execution display state', () => {
+  function workFixture(
+    executions: Record<string, unknown>[],
+    overrides: Record<string, unknown> = {}
+  ) {
+    return activeDeliveryWorkSchema.parse({
+      object: 'projects.active-delivery-work',
+      project: { id: 'prj_1', key: 'PROJ', name: '876 Projects' },
+      issue: {
+        id: 'iss_1',
+        identifier: 'PROJ-1',
+        title: 'Work',
+        summary: null,
+        status: 'in-progress',
+        assigneeUserId: null,
+      },
+      run: {
+        id: 'run_1',
+        number: 1,
+        title: 'Work',
+        status: 'implementing',
+        strategy: 'direct',
+        startedAt: 800,
+      },
+      currentStep: null,
+      orchestrator: null,
+      activeExecutions: executions,
+      branch: null,
+      latestActivity: { type: null, at: 900 },
+      blocked: false,
+      ...overrides,
+    })
+  }
+
+  function executionFixture(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'exec_1',
+      role: 'implementer',
+      status: 'running',
+      modelKey: null,
+      rawModelIdentifier: 'model',
+      harnessKey: 'codex',
+      routeKey: null,
+      startedAt: 810,
+      lastActivityAt: 990,
+      reportStatus: null,
+      harnessSessionId: 'hses_1',
+      sessionStatus: 'active',
+      sessionLastSeenAt: 990,
+      ...overrides,
+    }
+  }
+
+  it('attaches a working display state for a live lease', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'working',
+      reasonCode: 'lease-live',
+    })
+  })
+
+  it('attaches quiet for recent activity without a live lease', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: null })]),
+      1000
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'quiet',
+      reasonCode: 'quiet',
+    })
+  })
+
+  it('attaches lost for an ended session with an open run', () => {
+    const item = addExecutionPresence(
+      workFixture([
+        executionFixture({ leaseObservedAt: null, sessionStatus: 'completed' }),
+      ]),
+      1000
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'telemetry-lost',
+      reasonCode: 'session-ended',
+    })
+  })
+
+  it('attaches degraded for a fresh adapter failure', () => {
+    const item = addExecutionPresence(
+      workFixture([
+        executionFixture({
+          leaseObservedAt: null,
+          presenceFailure: { code: 'capability', at: 995 },
+        }),
+      ]),
+      1000
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'telemetry-degraded',
+      reasonCode: 'presence-failure-capability',
+    })
+  })
+
+  function projectionFixture(
+    overrides: Partial<SerializedRuntimeProjection> = {}
+  ): SerializedRuntimeProjection {
+    return {
+      object: 'projects.runtime-projection',
+      executionId: 'exec_1',
+      observerHealth: 'healthy',
+      nativeSessionState: null,
+      runtimeActivity: 'working',
+      currentActivity: 'Running vitest',
+      currentActivityAt: 995,
+      lastRuntimeEventAt: 995,
+      lastMcpActivityAt: null,
+      openTurnId: null,
+      openTurnStartedAt: null,
+      approvalRequestedAt: null,
+      approvalDecidedAt: null,
+      quotaExhaustedAt: null,
+      coverage: { ratio: 0.75, missingClasses: ['muse.quota'] },
+      updatedAt: 1000,
+      ...overrides,
+    }
+  }
+
+  it('lets a fresh quota projection beat a live lease', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      {
+        paused: false,
+        runtimeProjections: new Map([
+          ['exec_1', projectionFixture({ quotaExhaustedAt: 995 })],
+        ]),
+      }
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'quota-exhausted',
+    })
+  })
+
+  it('lets an undecided approval projection beat runtime activity', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      {
+        paused: false,
+        runtimeProjections: new Map([
+          ['exec_1', projectionFixture({ approvalRequestedAt: 900 })],
+        ]),
+      }
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'needs-approval',
+    })
+  })
+
+  it('hands the legacy bridge to an observer-owned projection without fresh proof', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      {
+        paused: false,
+        runtimeProjections: new Map([
+          [
+            'exec_1',
+            projectionFixture({
+              lastRuntimeEventAt: 100,
+              currentActivityAt: 100,
+            }),
+          ],
+        ]),
+      }
+    )
+    // Healthy observer, no fresh runtime event: quiet, not lease working.
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'quiet',
+    })
+  })
+
+  it('ignores an invalid projection health string and keeps the legacy bridge', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      {
+        paused: false,
+        runtimeProjections: new Map([
+          [
+            'exec_1',
+            projectionFixture({
+              observerHealth: 'vibing',
+              lastRuntimeEventAt: null,
+              currentActivityAt: null,
+            }),
+          ],
+        ]),
+      }
+    )
+    expect(item.activeExecutions[0].displayState).toMatchObject({
+      state: 'working',
+      reasonCode: 'lease-live',
+    })
+  })
+
+  it('passes current activity and coverage through from the projection', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      {
+        paused: false,
+        runtimeProjections: new Map([['exec_1', projectionFixture()]]),
+      }
+    )
+    expect(item.activeExecutions[0].currentActivity).toEqual({
+      activity: 'Running vitest',
+      at: 995,
+    })
+    expect(item.activeExecutions[0].runtimeCoverage).toBe(0.75)
+  })
+
+  it('nulls activity and coverage without a projection', () => {
+    const item = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000
+    )
+    expect(item.activeExecutions[0].currentActivity).toBeNull()
+    expect(item.activeExecutions[0].runtimeCoverage).toBeNull()
+  })
+
+  it('prefers blocked and paused scope state over runtime evidence', () => {
+    const blocked = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })], {
+        blocked: true,
+      }),
+      1000
+    )
+    expect(blocked.activeExecutions[0].displayState?.state).toBe('blocked')
+    const paused = addExecutionPresence(
+      workFixture([executionFixture({ leaseObservedAt: 990 })]),
+      1000,
+      { paused: true }
+    )
+    expect(paused.activeExecutions[0].displayState?.state).toBe('paused')
   })
 })

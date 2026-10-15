@@ -1008,6 +1008,18 @@ export async function revokeDelegationToken(
   return row as DelegationTokenRow
 }
 
+export async function listLiveDelegationTokensByExecution(
+  tenantId: string,
+  executionId: string,
+  now: bigint
+): Promise<DelegationTokenRow[]> {
+  const rows = await prisma.delegationToken.findMany({
+    where: { tenantId, executionId, revokedAt: null, expiresAt: { gt: now } },
+    orderBy: { createdAt: 'desc' },
+  })
+  return rows as DelegationTokenRow[]
+}
+
 export async function retrieveExecutionBySourceRef(
   tenantId: string,
   sourceRef: string
@@ -1406,6 +1418,7 @@ export async function createCheck(params: {
   durationMs: number | null
   externalUrl: string | null
   verifiedAt: bigint | null
+  evidenceProvenance: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<VerificationRow | null> {
@@ -1427,6 +1440,7 @@ export async function updateCheck(
     durationMs?: number | null
     externalUrl?: string | null
     verifiedAt?: bigint | null
+    evidenceProvenance?: string | null
     updatedAt: bigint
   }
 ): Promise<VerificationRow | null> {

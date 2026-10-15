@@ -40,7 +40,21 @@ const eventSchema = z.object({
 const cacheSchema = z.object({
   snapshot: runtimeGuidanceSnapshotSchema,
   rehydrate: z.boolean(),
+  lastToolObligationHash: z.string().nullable().optional(),
 })
+
+/** Stable identity for edge-triggered tool guidance: same obligations, no injection. */
+export function obligationHash(
+  obligations: { code: string; severity: string; message: string }[]
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(
+        obligations.map((item) => [item.code, item.severity, item.message])
+      )
+    )
+    .digest('hex')
+}
 
 export function runtimeHookOutput(
   harness: 'codex-cli' | 'claude-code',
@@ -79,7 +93,7 @@ export async function runtimeGuidanceHook(
   // SubagentStart injects into the child. A root binding must never become the child’s assignment.
   if (name === 'SubagentStart')
     return feedback(
-      '876 Projects child startup: fetch your Brief and own Execution context; bind your own native session, verify your own lease, maintain assigned Tasks and submit your own Report. Root remains responsible for shared Run state and integration. Never inherit the root lease or execution identity.'
+      '876 Projects child startup: fetch your Brief and own Execution context; bind your own native session, maintain assigned Tasks and submit your own Report. Root remains responsible for shared Run state and integration. Never inherit the root lease or execution identity.'
     )
   const key = createHash('sha256')
     .update(
@@ -142,6 +156,7 @@ export async function runtimeGuidanceHook(
       'AUTH_RECOVERY_REQUIRED: Assigned Execution/native session linkage does not match. Restore the actual runtime; never borrow its lease.'
     )
   const compact = name === 'PreCompact' || name === 'PostCompact'
+  const currentObligationHash = obligationHash(result.data.obligations)
   try {
     const continuation =
       boundary === 'tool'
@@ -152,7 +167,14 @@ export async function runtimeGuidanceHook(
     const temporary = `${path}.${randomUUID()}.tmp`
     await writeFile(
       temporary,
-      JSON.stringify({ snapshot: continuation.data, rehydrate: compact }),
+      JSON.stringify({
+        snapshot: continuation.data,
+        rehydrate: compact,
+        lastToolObligationHash:
+          boundary === 'tool'
+            ? currentObligationHash
+            : (cached?.lastToolObligationHash ?? null),
+      }),
       { mode: 0o600 }
     )
     await rename(temporary, path)
@@ -183,6 +205,14 @@ export async function runtimeGuidanceHook(
     )
   )
     extras.push(PR_METADATA_REMINDER)
+  // Edge-triggered tool guidance: a healthy unchanged boundary injects
+  // nothing. Changed obligations and meaningful extras still inject.
+  if (
+    boundary === 'tool' &&
+    extras.length === 0 &&
+    cached?.lastToolObligationHash === currentObligationHash
+  )
+    return {}
   const text = [
     runtimeGuidanceText(
       result.data,

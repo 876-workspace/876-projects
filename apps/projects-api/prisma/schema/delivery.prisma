@@ -608,6 +608,7 @@ model Verification {
   durationMs   Int?    @map("duration_ms")
   externalUrl  String? @map("external_url")
   verifiedAt   BigInt? @map("verified_at")
+  evidenceProvenance String? @map("evidence_provenance")
   createdAt    BigInt  @map("created_at")
   updatedAt    BigInt  @map("updated_at")
 
