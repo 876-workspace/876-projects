@@ -129,6 +129,7 @@ function decorateExecution(
     runStartedAt: item.run?.startedAt ?? null,
     verificationAt: item.verification?.activityAt ?? null,
     approvalRequestedAt: projection?.approvalRequestedAt ?? null,
+    approvalDecidedAt: projection?.approvalDecidedAt ?? null,
     quotaExhaustedAt: projection?.quotaExhaustedAt ?? null,
     openTurnStartedAt: projection?.openTurnStartedAt ?? null,
     lastRuntimeEventAt: projection?.lastRuntimeEventAt ?? null,
