@@ -1,4 +1,5 @@
 import { registerGitHubTools } from './github-tools'
+import { registerWorkAuthorizationTools } from './work-authorization-tools'
 import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerMilestoneWriteTools } from './milestone-tools'
@@ -349,6 +350,7 @@ export function registerProjectTools(
   client: ProjectsOperatorClient,
   config: Config
 ): void {
+  registerWorkAuthorizationTools(server, client, config)
   registerGitHubTools(server, client, config)
   registerPlanningTools(server, client, config)
   registerMilestoneWriteTools(server, client, config)

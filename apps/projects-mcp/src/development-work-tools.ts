@@ -3,7 +3,7 @@ import { guidanceResolveResultSchema } from '@876/projects/guidance'
 import { lintIssue, lintMilestone } from '@876/projects/contracts'
 import { resolveAssignmentGuidance } from './guidance-tools'
 import { withFirstUseCards } from './work-structure-cards'
-import { recordPrepareSelection } from './work-structure-gates'
+import { resolveWorkSession, nativeWorkSessionKey } from './work-session'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -863,8 +863,30 @@ export function registerDevelopmentWorkTools(
         )
 
       for (const prepared of preparedIssues) {
-        recordPrepareSelection(prepared.issue.id, prepared.implementNow)
-        recordPrepareSelection(prepared.issue.identifier, prepared.implementNow)
+        if (nativeWorkSessionKey()) {
+          const session = await resolveWorkSession(client, config, project.id)
+          if (session.error) return toolError(session.error)
+          const authorization =
+            await client.delivery.sessions.recordAuthorization(
+              config.organizationId,
+              session.data.id,
+              {
+                issueId: prepared.issue.id,
+                sourceRef: `prepare:${prepared.issue.id}:${crypto.randomUUID()}`,
+                authorizedActions: prepared.implementNow
+                  ? ['record', 'implement', 'fix']
+                  : ['record'],
+                revokes: prepared.implementNow
+                  ? []
+                  : ['implement', 'fix', 'verify', 'integrate'],
+                prohibitions: [],
+                liftProhibitions: [],
+                evidenceQuote: input.intent.summary,
+                source: 'operator',
+              }
+            )
+          if (authorization.error) return toolError(authorization.error)
+        }
         if (prepared.created)
           for (const lint of lintIssue({ title: prepared.issue.title }))
             trackingWarnings.push(
@@ -912,7 +934,9 @@ export function registerDevelopmentWorkTools(
               ? [`Milestone: ${milestone.key} — ${milestone.name}`]
               : []),
             ...(cycleId ? [`Cycle: ${cycleId}`] : []),
-            ...(parent ? [`Parent: ${parent.identifier} — ${parent.title}`] : []),
+            ...(parent
+              ? [`Parent: ${parent.identifier} — ${parent.title}`]
+              : []),
             ...preparedIssues.map(
               ({ issue, implementNow }) =>
                 `${issue.identifier} [${issue.type?.name ?? issue.typeKey}]${implementNow ? ' — selected for implementation' : ''} ${issue.title}`

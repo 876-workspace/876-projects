@@ -15,10 +15,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { termLabel } from '@876/projects/vocabulary'
-import {
-  checkImplementNow,
-  withLintWarnings,
-} from './work-structure-gates'
+import { withLintWarnings } from './work-structure-gates'
 import { withFirstUseCards } from './work-structure-cards'
 import { discoverProjectIdentity } from './project-identity-discovery'
 import { z } from 'zod'
@@ -885,6 +882,7 @@ export async function handleIssueCreate(
   const lints = lintIssue({
     title: result.data.title,
     description: result.data.description ?? null,
+    userSuppliedTitle: parsed.data.titleSource === 'user',
   })
   return toolSuccess(
     withFirstUseCards(
@@ -2269,12 +2267,6 @@ export async function handleRunsCreate(
   const parsed = runsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { ref, ...input } = parsed.data
-  const implementNowGate = checkImplementNow(ref, 'runs_create')
-  if (!implementNowGate.allowed)
-    return toolError({
-      code: implementNowGate.code,
-      message: implementNowGate.message,
-    })
   const result = await client.delivery.runs.create(
     config.organizationId,
     ref,
@@ -2708,23 +2700,6 @@ export async function handleRunStepsCreate(
   const parsed = runStepsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { run, ...input } = parsed.data
-  if (parsed.data.kind === 'implement' || parsed.data.kind === 'fix') {
-    const runRecord = await client.delivery.runs.retrieve(
-      config.organizationId,
-      run
-    )
-    if (runRecord.error === null) {
-      const implementNowGate = checkImplementNow(
-        runRecord.data.issueId,
-        'run_steps_create'
-      )
-      if (!implementNowGate.allowed)
-        return toolError({
-          code: implementNowGate.code,
-          message: implementNowGate.message,
-        })
-    }
-  }
   const result = await client.delivery.steps.create(
     config.organizationId,
     run,
@@ -3000,23 +2975,6 @@ export async function handleExecutionCreate(
   const { run, ...input } = parsed.data
   const createAuthz = requireWriteCapability(config, 'execution.create')
   if (createAuthz) return createAuthz
-  if (parsed.data.role === 'implementer') {
-    const runRecord = await client.delivery.runs.retrieve(
-      config.organizationId,
-      run
-    )
-    if (runRecord.error === null) {
-      const implementNowGate = checkImplementNow(
-        runRecord.data.issueId,
-        'execution_create'
-      )
-      if (!implementNowGate.allowed)
-        return toolError({
-          code: implementNowGate.code,
-          message: implementNowGate.message,
-        })
-    }
-  }
   const result = await client.delivery.executions.create(
     config.organizationId,
     run,

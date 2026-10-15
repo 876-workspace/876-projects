@@ -73,6 +73,13 @@ function createHarness() {
       })),
     },
     delivery: {
+      sessions: {
+        createOrResume: vi.fn(async () => ({
+          data: { id: 'hses_auth' },
+          error: null,
+        })),
+        recordAuthorization: vi.fn(async () => ({ data: {}, error: null })),
+      },
       active: {
         list: vi.fn(async () => ({ data: { data: [] }, error: null })),
       },

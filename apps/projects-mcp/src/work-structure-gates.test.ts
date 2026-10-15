@@ -1,10 +1,7 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   checkAuthorizationGate,
-  checkImplementNow,
-  clearPrepareSelections,
   formatLintWarnings,
-  recordPrepareSelection,
 } from './work-structure-gates'
 
 describe('declared-permission gates', () => {
@@ -49,33 +46,6 @@ describe('declared-permission gates', () => {
     expect(verdict.allowed).toBe(false)
     if (!verdict.allowed)
       expect(verdict.code).toBe('projects/authorization-undeclared')
-  })
-})
-
-describe('in-process implementNow registry', () => {
-  beforeEach(() => clearPrepareSelections())
-
-  it('rejects implementation runs for record-only preparations', () => {
-    recordPrepareSelection('PROJ-723', false)
-    const verdict = checkImplementNow('proj-723', 'runs_create')
-    expect(verdict.allowed).toBe(false)
-    if (!verdict.allowed) {
-      expect(verdict.code).toBe('projects/record-only-session')
-      expect(verdict.message).toMatch(/implementNow/)
-    }
-  })
-
-  it('allows runs for implementNow selections', () => {
-    recordPrepareSelection('iss_123', true)
-    expect(checkImplementNow('iss_123', 'runs_create')).toEqual({
-      allowed: true,
-    })
-  })
-
-  it('passes unknown issues so cross-process resumes keep working', () => {
-    expect(checkImplementNow('PROJ-999', 'runs_create')).toEqual({
-      allowed: true,
-    })
   })
 })
 
