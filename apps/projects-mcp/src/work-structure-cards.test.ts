@@ -7,6 +7,11 @@ import {
 
 describe('first-use guide cards', () => {
   beforeEach(() => clearDeliveredCards())
+  it('isolates different sessions using the same long-lived server', () => {
+    expect(takeUndeliveredCards('run_tasks_sync', 'session-a')).toHaveLength(1)
+    expect(takeUndeliveredCards('run_tasks_sync', 'session-b')).toHaveLength(1)
+    expect(takeUndeliveredCards('run_tasks_sync', 'session-a')).toEqual([])
+  })
 
   it('delivers each card once per session at first relevant use', () => {
     const first = takeUndeliveredCards('development_work_prepare')
