@@ -40,6 +40,32 @@ export type RuntimeObserverRow = {
   updatedAt: bigint
 }
 
+/** Serialize native-session folds with takeover and hold revocation until commit. */
+export async function lockIngestAuthority(
+  tenantId: string,
+  externalSessionId: string,
+  observerId: string,
+  credentialId: string,
+  bindingId: string,
+  now: bigint
+): Promise<boolean> {
+  const tx = transactionContext.getStore()
+  if (!tx) throw new Error('Ingest authority requires a runtime transaction')
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${externalSessionId}))`
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${observerId}))`
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT c.id FROM projects_runtime_observer_credentials c
+    JOIN projects_runtime_observer_instances o ON o.id = c.observer_instance_id AND o.tenant_id = c.tenant_id
+    JOIN projects_runtime_session_bindings b ON b.observer_instance_id = o.id AND b.tenant_id = o.tenant_id
+    WHERE c.tenant_id = ${tenantId} AND c.id = ${credentialId}
+      AND o.id = ${observerId} AND o.external_session_id = ${externalSessionId}
+      AND b.id = ${bindingId} AND b.ended_at IS NULL
+      AND o.stopped_at IS NULL AND c.revoked_at IS NULL AND c.expires_at > ${now}
+    FOR SHARE OF c, o, b
+  `
+  return rows.length === 1
+}
+
 export type RuntimeObserverCredentialRow = {
   id: string
   tenantId: string
