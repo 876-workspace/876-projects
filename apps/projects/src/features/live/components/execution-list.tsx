@@ -2,6 +2,7 @@ import type { ActiveExecutionSummary } from '@876/projects/contracts'
 import Link from 'next/link'
 import { ExecutionIdentity } from './execution-identity'
 import { formatDuration, formatRelativeTime } from '../relative-time'
+import { displayStateLabel } from '../display-state'
 import { isExecutionLive } from '../execution-liveness'
 
 export function executionTree(executions: ActiveExecutionSummary[]) {
@@ -53,7 +54,9 @@ export function ExecutionList({
                   {execution.status === 'running' &&
                   !isExecutionLive(execution, now) ? (
                     <p className="text-warn mt-1 text-xs">
-                      No signal
+                      {execution.displayState
+                        ? displayStateLabel(execution.displayState.state)
+                        : 'No signal'}
                       {execution.leaseObservedAt != null
                         ? ` · last seen ${formatRelativeTime(execution.leaseObservedAt, now)}`
                         : ''}

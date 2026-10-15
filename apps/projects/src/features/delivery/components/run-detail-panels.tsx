@@ -27,6 +27,7 @@ export const DELIVERY_RUN_SECTIONS = [
   'Decisions',
   'Verification',
   'Development',
+  'Runtime',
   'Activity',
   'Transcripts & traces',
 ] as const
@@ -43,7 +44,7 @@ const RUN_SECTION_GROUPS = [
   {
     key: 'more',
     label: 'More',
-    sections: ['development', 'activity', 'transcripts'],
+    sections: ['development', 'runtime', 'activity', 'transcripts'],
   },
 ] as const
 

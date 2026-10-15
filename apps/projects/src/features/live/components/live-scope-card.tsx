@@ -22,6 +22,7 @@ import {
 } from '../execution-liveness'
 import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
 import { currentWorkLabel } from '../current-work-label'
+import { displayStateLabel } from '../display-state'
 import '../live-delivery.css'
 
 export function LiveScopeCard({
@@ -249,8 +250,10 @@ export function LiveScopeCard({
       scope.signal?.state !== 'live' &&
       scope.signal?.lastSeenAt != null ? (
         <p className="text-fg-muted mt-2 text-xs">
-          No signal · last seen{' '}
-          {formatRelativeTime(scope.signal.lastSeenAt, now)}
+          {lead?.displayState
+            ? displayStateLabel(lead.displayState.state)
+            : 'No signal'}{' '}
+          · last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
         </p>
       ) : null}
       {expanded ? (
