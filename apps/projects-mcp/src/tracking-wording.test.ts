@@ -26,7 +26,7 @@ const DELEGATION_FILES = ['.agents/rules/876-projects-mcp.md'] as const
 
 const REQUIRED_DELEGATION = [
   'never hand-edit harness',
-  'sync / ensure',
+  'trusted bootstrap',
 ] as const
 
 describe('implementation-tracking intake wording', () => {
@@ -45,7 +45,9 @@ describe('implementation-tracking intake wording', () => {
 
   for (const file of DELEGATION_FILES) {
     it(`${file} keeps the delegation bootstrap invariant`, () => {
-      const body = readFileSync(resolve(root, file), 'utf8').toLowerCase()
+      const body = readFileSync(resolve(root, file), 'utf8')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
       for (const phrase of REQUIRED_DELEGATION) expect(body).toContain(phrase)
     })
   }

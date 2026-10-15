@@ -464,13 +464,11 @@ describe('server', () => {
     expect(workPrepare?.description).toContain('never creates a Run')
 
     expect(buildServerInstructions()).toContain(
-      'MANDATORY: THE 876 PROJECTS LIVE VIEW IS REQUIRED'
+      'Mandatory 876 Projects tracking and runtime observation'
     )
+    expect(buildServerInstructions()).toContain('Reuse assignments')
     expect(buildServerInstructions()).toContain(
-      'Reuse records; create missing ones automatically within scope'
-    )
-    expect(buildServerInstructions()).toContain(
-      'Never fabricate leases or bypass authorization'
+      'Never fabricate presence or borrow an unrelated process or execution'
     )
 
     const developmentSessionStart = toolMap.get('development_session_start')
