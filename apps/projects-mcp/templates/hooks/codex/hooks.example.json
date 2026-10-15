@@ -6,12 +6,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -22,12 +22,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 60
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -38,12 +38,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 15,
             "async": true
           }
@@ -66,13 +66,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 15,
             "async": true
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -83,13 +83,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 15,
             "async": true
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -100,12 +100,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 60
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -116,12 +116,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 60
           },
           {
             "type": "command",
-            "command": "876-projects-guidance hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/guidance-cli.js hook codex-cli",
             "timeout": 8
           }
         ]
@@ -132,7 +132,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "876-projects-capture hook codex-cli",
+            "command": "pnpm --filter @876/projects-mcp exec node --conditions=react-server dist/capture-cli.js hook codex-cli",
             "timeout": 3
           }
         ]
