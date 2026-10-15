@@ -747,4 +747,5 @@ export type {
 export * from './layout-rules'
 export * from './plans'
 export * from './plan-artifacts'
+export * from './record-attachments'
 export * from './work-intake'

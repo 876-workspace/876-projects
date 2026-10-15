@@ -694,6 +694,7 @@ export type {
 } from './types'
 export * from './plans'
 export * from './plan-artifacts'
+export * from './record-attachments'
 export * from './work-intake'
 export * from './work-structure'
 export * from './work-lints'
