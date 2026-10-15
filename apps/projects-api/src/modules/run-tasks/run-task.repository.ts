@@ -235,6 +235,20 @@ export async function listAttempts(
   return rows as TaskAttemptRow[]
 }
 
+export type TaskAttemptWithTaskRow = TaskAttemptRow & { task: TaskRow }
+
+export async function listAttemptsByRun(
+  tenantId: string,
+  runId: string
+): Promise<TaskAttemptWithTaskRow[]> {
+  const rows = await prisma.runTaskAttempt.findMany({
+    where: { tenantId, runId },
+    include: { task: true },
+    orderBy: [{ task: { position: 'asc' } }, { attemptNumber: 'asc' }],
+  })
+  return rows as TaskAttemptWithTaskRow[]
+}
+
 export type NativeTaskSnapshotRow = {
   id: string
   externalTaskId: string

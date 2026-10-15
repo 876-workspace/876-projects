@@ -1406,6 +1406,7 @@ export async function createCheck(params: {
   durationMs: number | null
   externalUrl: string | null
   verifiedAt: bigint | null
+  evidenceProvenance: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<VerificationRow | null> {
@@ -1427,6 +1428,7 @@ export async function updateCheck(
     durationMs?: number | null
     externalUrl?: string | null
     verifiedAt?: bigint | null
+    evidenceProvenance?: string | null
     updatedAt: bigint
   }
 ): Promise<VerificationRow | null> {

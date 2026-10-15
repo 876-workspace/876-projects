@@ -53,6 +53,28 @@ beforeEach(() => {
 })
 
 describe('foldEventIntoProjection', () => {
+  it.each([
+    ['tool.completed', 2100, 2000n],
+    ['model.completed', 1900, 2000n],
+    ['model.completed', 2100, null],
+    ['quota.exhausted', 2200, 2200n],
+  ] as const)(
+    'resolves quota only after a later successful model call: %s at %s',
+    async (kind, occurredAt, expected) => {
+      mocks.retrieveProjection.mockResolvedValue(
+        projectionRow({ quotaExhaustedAt: 2000n })
+      )
+      const result = await service.foldEventIntoProjection(tenantId, 'agex_1', {
+        kind,
+        occurredAt,
+        safeAttributes: {},
+        openTurnId: null,
+        openTurnStartedAt: null,
+        observerHealth: 'healthy',
+      })
+      expect(result.quotaExhaustedAt).toBe(expected)
+    }
+  )
   it('folds tool activity with a current-activity line', async () => {
     mocks.retrieveProjection.mockResolvedValue(projectionRow())
 
@@ -134,10 +156,9 @@ describe('retrieveProjection and listProjections', () => {
     mocks.listProjectionsByExecutionIds.mockResolvedValue([projectionRow()])
     const result = await service.listProjections('org_1', ['agex_1'])
     expect(result.data).toHaveLength(1)
-    expect(mocks.listProjectionsByExecutionIds).toHaveBeenCalledWith(
-      tenantId,
-      ['agex_1']
-    )
+    expect(mocks.listProjectionsByExecutionIds).toHaveBeenCalledWith(tenantId, [
+      'agex_1',
+    ])
   })
 })
 

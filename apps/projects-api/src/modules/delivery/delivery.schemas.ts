@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
+import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
 import {
   executionMetadataSchema,
   executionReportKindSchema,
@@ -791,6 +792,7 @@ export const createCheckBodySchema = z.strictObject({
   durationMs: z.number().int().min(0).nullable().optional(),
   externalUrl: z.url().max(2000).nullable().optional(),
   verifiedAt: z.number().int().nullable().optional(),
+  evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
 })
 
 export const updateCheckBodySchema = z
@@ -804,6 +806,7 @@ export const updateCheckBodySchema = z
     durationMs: z.number().int().min(0).nullable().optional(),
     externalUrl: z.url().max(2000).nullable().optional(),
     verifiedAt: z.number().int().nullable().optional(),
+    evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {

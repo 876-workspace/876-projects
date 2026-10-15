@@ -9,10 +9,7 @@ import {
   describeCurrentActivity,
 } from '@876/projects/runtime/projection'
 import type { ServiceResult } from '../../http/result.js'
-import {
-  nowUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import * as repository from './runtime.repository.js'
 import {
@@ -22,7 +19,9 @@ import {
 
 const PROJECTION_ACTIVITY_WINDOW_SECONDS = 5 * 60
 
-function sessionStateForKind(kind: RuntimeEventKind): NativeSessionState | null {
+function sessionStateForKind(
+  kind: RuntimeEventKind
+): NativeSessionState | null {
   switch (kind) {
     case 'session.started':
       return 'active'
@@ -40,9 +39,7 @@ function activityDetailForKind(
   safeAttributes: Record<string, unknown>
 ): string | null {
   const toolName =
-    typeof safeAttributes.toolName === 'string'
-      ? safeAttributes.toolName
-      : null
+    typeof safeAttributes.toolName === 'string' ? safeAttributes.toolName : null
   switch (kind) {
     case 'tool.started':
     case 'tool.completed':
@@ -132,10 +129,14 @@ export async function foldEventIntoProjection(
   const quotaExhaustedAt =
     input.kind === 'quota.exhausted'
       ? input.occurredAt
-      : existing?.quotaExhaustedAt === null ||
-          existing?.quotaExhaustedAt === undefined
+      : input.kind === 'model.completed' &&
+          existing?.quotaExhaustedAt != null &&
+          input.occurredAt > Number(existing.quotaExhaustedAt)
         ? null
-        : Number(existing.quotaExhaustedAt)
+        : existing?.quotaExhaustedAt === null ||
+            existing?.quotaExhaustedAt === undefined
+          ? null
+          : Number(existing.quotaExhaustedAt)
 
   const runtimeActivity = deriveRuntimeActivity({
     now: nowSeconds,

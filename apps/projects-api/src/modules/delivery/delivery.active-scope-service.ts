@@ -21,6 +21,7 @@ import {
   listHarnesses,
   resolveExecutionDisplayAttribution,
 } from '../ai-catalog/index.js'
+import { listProjections } from '../runtime/index.js'
 
 type MilestoneRollup = Awaited<
   ReturnType<typeof repository.listActiveMilestoneRollups>
@@ -243,18 +244,51 @@ export async function listActiveDeliveryScopes(
     }
     return item
   }
-  const milestoneWork = milestoneRowsOfWork.map((row) =>
+  const pausedByMilestoneId = new Map(
+    milestones.map((milestone) => [milestone.id, milestone.status === 'paused'])
+  )
+  const parsedMilestoneWork = milestoneRowsOfWork.map((row) =>
+    activeDeliveryWorkSchema.parse(row.item)
+  )
+  const parsedIssueWork = issueRowsOfWork
+    .slice(0, 100)
+    .map((row) => activeDeliveryWorkSchema.parse(row.item))
+  // One batch read feeds runtime-plane evidence into display state;
+  // executions without a projection row keep the legacy bridge.
+  const projectionExecutionIds = [
+    ...new Set(
+      [...parsedMilestoneWork, ...parsedIssueWork].flatMap((item) => [
+        ...item.activeExecutions.map((execution) => execution.id),
+        ...(item.orchestrator ? [item.orchestrator.id] : []),
+      ])
+    ),
+  ]
+  const projectionsResult = hasWork
+    ? await listProjections(organizationId, projectionExecutionIds)
+    : { data: [], error: null }
+  if (projectionsResult.error) return projectionsResult
+  const runtimeProjections = new Map(
+    projectionsResult.data.map((projection) => [
+      projection.executionId,
+      projection,
+    ])
+  )
+  const milestoneWork = parsedMilestoneWork.map((item) =>
     attribute(
-      addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
+      addExecutionPresence(item, now, {
+        paused:
+          (item.milestone?.id != null &&
+            pausedByMilestoneId.get(item.milestone.id)) ??
+          false,
+        runtimeProjections,
+      })
     )
   )
-  const issueWork = issueRowsOfWork
-    .slice(0, 100)
-    .map((row) =>
-      attribute(
-        addExecutionPresence(activeDeliveryWorkSchema.parse(row.item), now)
-      )
+  const issueWork = parsedIssueWork.map((row) =>
+    attribute(
+      addExecutionPresence(row, now, { paused: false, runtimeProjections })
     )
+  )
   const milestoneScopes = milestones.map((milestone) => {
     const work = milestoneWork.filter(
       (item) => item.milestone?.id === milestone.id

@@ -3,7 +3,16 @@ import type {
   ActiveExecutionSummary,
   ExecutionPresence,
 } from '@876/projects/contracts'
-import { LIVE_EXECUTION_TTL_SECONDS } from '@876/projects/contracts'
+import {
+  LIVE_EXECUTION_TTL_SECONDS,
+  presenceFailureCodeSchema,
+} from '@876/projects/contracts'
+import {
+  computeExecutionDisplayState,
+  nativeSessionStateSchema,
+  observerHealthSchema,
+} from '@876/projects/runtime/display-state'
+import type { SerializedRuntimeProjection } from '../runtime/index.js'
 export { LIVE_EXECUTION_TTL_SECONDS } from '@876/projects/contracts'
 
 export const PRESENCE_HEARTBEAT_TARGET_SECONDS = 25
@@ -72,30 +81,90 @@ const PRESENCE_ORDER: Record<ExecutionPresence['state'], number> = {
   offline: 4,
 }
 
+export type DisplayStateScopeContext = {
+  paused: boolean
+  runtimeProjections?: Map<string, SerializedRuntimeProjection>
+}
+
 function decorateExecution(
   execution: ActiveExecutionSummary,
-  nowSeconds: number
+  nowSeconds: number,
+  item: ActiveDeliveryWork,
+  scope: DisplayStateScopeContext
 ) {
   const sessionLastSeenAt = execution.sessionLastSeenAt ?? null
+  const presence = resolveExecutionPresence(
+    { ...execution, sessionLastSeenAt },
+    nowSeconds
+  )
+  const failureCode = presenceFailureCodeSchema.safeParse(
+    execution.presenceFailure?.code
+  )
+  // Runtime-plane evidence feeds the same central function; without a
+  // projection row the legacy bridge applies unchanged.
+  const projection = scope.runtimeProjections?.get(execution.id)
+  const observerHealth = observerHealthSchema.safeParse(
+    projection?.observerHealth
+  )
+  const nativeSessionState = nativeSessionStateSchema.safeParse(
+    projection?.nativeSessionState
+  )
+  const displayState = computeExecutionDisplayState({
+    now: nowSeconds,
+    executionStatus: execution.status,
+    runStatus: item.run?.status ?? null,
+    blocked: item.blocked,
+    paused: scope.paused,
+    declaredWaitUntil: item.run?.declaredWait?.expectedUntil ?? null,
+    leaseLive: presence.state === 'live',
+    leaseObservedAt: execution.leaseObservedAt ?? null,
+    leaseExpiresAt: presence.expiresAt,
+    lastActivityAt: presence.lastActivityAt,
+    sessionActive: execution.sessionStatus === 'active',
+    sessionExists: execution.harnessSessionId != null,
+    presenceFailure:
+      failureCode.success && execution.presenceFailure != null
+        ? { code: failureCode.data, at: execution.presenceFailure.at }
+        : null,
+    runStartedAt: item.run?.startedAt ?? null,
+    verificationAt: item.verification?.activityAt ?? null,
+    approvalRequestedAt: projection?.approvalRequestedAt ?? null,
+    approvalDecidedAt: projection?.approvalDecidedAt ?? null,
+    quotaExhaustedAt: projection?.quotaExhaustedAt ?? null,
+    openTurnStartedAt: projection?.openTurnStartedAt ?? null,
+    lastRuntimeEventAt: projection?.lastRuntimeEventAt ?? null,
+    observerHealth: observerHealth.success ? observerHealth.data : null,
+    nativeSessionState: nativeSessionState.success
+      ? nativeSessionState.data
+      : null,
+  })
   return {
     ...execution,
     sessionLastSeenAt,
-    presence: resolveExecutionPresence(
-      { ...execution, sessionLastSeenAt },
-      nowSeconds
-    ),
+    presence,
+    displayState,
+    currentActivity:
+      projection?.currentActivity != null &&
+      projection.currentActivityAt != null
+        ? {
+            activity: projection.currentActivity,
+            at: projection.currentActivityAt,
+          }
+        : null,
+    runtimeCoverage: projection?.coverage?.ratio ?? null,
   }
 }
 
 export function addExecutionPresence(
   item: ActiveDeliveryWork,
-  nowSeconds: number
+  nowSeconds: number,
+  scope: DisplayStateScopeContext = { paused: false }
 ): ActiveDeliveryWork {
   const orchestrator = item.orchestrator
-    ? decorateExecution(item.orchestrator, nowSeconds)
+    ? decorateExecution(item.orchestrator, nowSeconds, item, scope)
     : null
   const activeExecutions = item.activeExecutions.map((execution) =>
-    decorateExecution(execution, nowSeconds)
+    decorateExecution(execution, nowSeconds, item, scope)
   )
   const executions = [
     ...(orchestrator ? [orchestrator] : []),
