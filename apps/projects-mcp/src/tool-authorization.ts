@@ -122,7 +122,7 @@ export function withToolAuthorization(
                     .map((item) => `${item.code}: ${item.message}`)
             } catch {
               guidance = [
-                'GUIDANCE_NOT_RESOLVED: Tracking compliance could not be checked. Preserve the successful tool result; verify the assignment and native lease through recovery.',
+                'GUIDANCE_NOT_RESOLVED: Tracking compliance could not be checked. Preserve the successful tool result; verify the assignment and adapter observation through recovery.',
               ]
             }
             if (guidance.length)
