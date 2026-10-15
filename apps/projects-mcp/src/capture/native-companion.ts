@@ -6,6 +6,8 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from '../config'
 import { runNativePresence } from './native-presence'
 import { recordSessionPresenceFailure } from './session-presence'
+import { createNativeTaskMirror } from '../task-sync/native'
+import { museTodoSnapshots } from '../task-sync/muse'
 
 const companions = new Map<string, AbortController>()
 
@@ -55,6 +57,21 @@ export async function attachNativePresence(
     const hostPid = await owningHost(harness)
     if (!hostPid)
       return 'MCP is outside the native harness process ancestry; use the native-session companion or process wrapper.'
+    const observer = await client.runtime.registerObserver(
+      config.organizationId,
+      {
+        projectId: session.data.projectId,
+        externalSessionId: nativeId,
+        harnessKey: execution.harnessKey ?? harness,
+        harnessVersion: execution.harnessVersion,
+        adapterInstanceId: execution.id,
+        executionId: execution.id,
+        harnessSessionId: session.data.id,
+      },
+      { signal: AbortSignal.timeout(5000) }
+    )
+    if (observer.error)
+      return `Native admission unavailable: ${observer.error.code}. Authorized work continues.`
     const date = new Date(session.data.startedAt * 1000)
       .toISOString()
       .slice(0, 10)
@@ -84,6 +101,27 @@ export async function attachNativePresence(
       PROJECTS_PROJECT_ID: session.data.projectId ?? undefined,
       PROJECTS_EXTERNAL_SESSION_ID: nativeId,
     }
+    const mirror =
+      harness === 'muse'
+        ? createNativeTaskMirror({
+            harnessKey: session.data.harnessKey ?? 'muse-code',
+            sessionId: session.data.id,
+            listId: `native-todos:${execution.runId}`,
+            warn: () =>
+              console.error(
+                '[876 Projects tasks] native mirror degraded; authorized work continues.'
+              ),
+            async send(snapshot) {
+              const result = await client.delivery.tasks.ingestNativeChecklist(
+                config.organizationId,
+                execution.runId,
+                snapshot,
+                { signal: AbortSignal.timeout(5000) }
+              )
+              return result.error === null
+            },
+          })
+        : null
     void runNativePresence(
       client,
       config,
@@ -92,7 +130,17 @@ export async function attachNativePresence(
       harness,
       hostPid,
       lifetime.signal,
-      (message) => console.error(message)
+      (message) => console.error(message),
+      mirror
+        ? (value) => {
+            for (const snapshot of museTodoSnapshots(
+              value,
+              nativeId,
+              execution.startedAt ?? execution.createdAt
+            ))
+              mirror.observe(snapshot.tasks, snapshot.revision)
+          }
+        : undefined
     )
       .catch(async () => {
         console.error(
@@ -113,6 +161,7 @@ export async function attachNativePresence(
         }
       })
       .finally(() => {
+        mirror?.stop()
         lifetime.abort()
         if (companions.get(execution.id) === lifetime)
           companions.delete(execution.id)

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createNativeTaskMirror } from './native'
 import { z } from 'zod'
 import type { SyncRunTasksInput } from '@876/projects'
 
@@ -49,62 +49,16 @@ export function opencodeTaskSnapshot(
 export function createOpencodeTaskAdapter(options: {
   externalSessionId: string
   sessionId: string
+  listId?: string
   send: (snapshot: SyncRunTasksInput) => Promise<boolean>
   warn: () => void
 }) {
-  let pending: ReturnType<typeof opencodeTaskSnapshot> = null
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let sending = false
-  let stopped = false
-  let sentHash: string | null = null
-
-  const schedule = () => {
-    if (!timer && !sending && !stopped) {
-      timer = setTimeout(() => void flush(), 250)
-      timer.unref()
-    }
-  }
-  async function flush() {
-    timer = undefined
-    const tasks = pending
-    pending = null
-    if (!tasks || stopped) return
-    const hash = createHash('sha256')
-      .update(JSON.stringify(tasks))
-      .digest('hex')
-    if (hash === sentHash) return
-    sending = true
-    try {
-      const success = await options.send({
-        source: {
-          harnessKey: 'opencode',
-          sessionId: options.sessionId,
-          listId: 'native-todos',
-        },
-        authoritative: true,
-        tasks,
-      })
-      if (success) sentHash = hash
-      else options.warn()
-    } catch {
-      options.warn()
-    } finally {
-      sending = false
-      if (pending) schedule()
-    }
-  }
+  const mirror = createNativeTaskMirror({ ...options, harnessKey: 'opencode' })
   return {
     observe(value: unknown) {
-      if (stopped) return
       const tasks = opencodeTaskSnapshot(value, options.externalSessionId)
-      if (!tasks) return
-      pending = tasks
-      schedule()
+      if (tasks) mirror.observe(tasks)
     },
-    stop() {
-      stopped = true
-      pending = null
-      clearTimeout(timer)
-    },
+    stop: mirror.stop,
   }
 }

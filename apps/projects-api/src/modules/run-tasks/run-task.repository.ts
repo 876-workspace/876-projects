@@ -9,6 +9,10 @@ import {
 import { taskLifecycleTimestamps } from './run-task.lifecycle.js'
 
 export type TaskRow = {
+  nativeRemoved?: boolean
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: string | null
   id: string
   tenantId: string
   projectId: string
@@ -60,19 +64,33 @@ export async function listByIssue(
 ): Promise<TaskRow[]> {
   const rows = await prisma.runTask.findMany({
     where: { tenantId, issueId },
-    include: runId
-      ? {
-          attempts: {
-            where: { tenantId, runId },
-            orderBy: [{ attemptNumber: 'desc' }],
-            take: 1,
-          },
-        }
-      : undefined,
+    include: {
+      syncLinks: { select: { metadata: true } },
+      ...(runId
+        ? {
+            attempts: {
+              where: { tenantId, runId },
+              orderBy: [{ attemptNumber: 'desc' }],
+              take: 1,
+            },
+          }
+        : {}),
+    },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows.map((row) => ({
     ...row,
+    ...(row.origin === 'harness' &&
+    row.syncLinks.length > 0 &&
+    row.syncLinks.every(
+      (link) =>
+        link.metadata &&
+        typeof link.metadata === 'object' &&
+        !Array.isArray(link.metadata) &&
+        link.metadata.stale === true
+    )
+      ? { nativeRemoved: true }
+      : {}),
     runAttempt: (row as { attempts?: TaskAttemptRow[] }).attempts?.[0] ?? null,
   })) as TaskRow[]
 }
@@ -121,6 +139,9 @@ export async function retrieveBySourceRef(
 }
 
 export async function createTask(params: {
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: string | null
   id: string
   tenantId: string
   projectId: string
@@ -176,6 +197,9 @@ export async function updateTask(
   tenantId: string,
   id: string,
   params: Partial<{
+    content: string | null
+    activeForm: string | null
+    taskClass: string | null
     planPageId: string | null
     milestoneKey: string | null
     parentTaskId: string | null
@@ -250,6 +274,9 @@ export async function listAttemptsByRun(
 }
 
 export type NativeTaskSnapshotRow = {
+  content?: string | null
+  activeForm?: string | null
+  taskClass?: string | null
   id: string
   externalTaskId: string
   title: string
@@ -397,6 +424,9 @@ export async function applyNativeTaskSnapshot(params: {
             projectId: params.projectId,
             issueId: params.issueId,
             title: row.title,
+            content: row.content ?? null,
+            activeForm: row.activeForm ?? null,
+            taskClass: row.taskClass ?? null,
             status: row.status,
             position: row.position,
             origin: 'harness',
@@ -452,6 +482,9 @@ export async function applyNativeTaskSnapshot(params: {
           const differs =
             task.origin === 'harness' &&
             (task.title !== row.title ||
+              task.content !== (row.content ?? null) ||
+              task.activeForm !== (row.activeForm ?? null) ||
+              task.taskClass !== (row.taskClass ?? null) ||
               task.status !== row.status ||
               task.position !== row.position)
           if (differs) {
@@ -464,6 +497,9 @@ export async function applyNativeTaskSnapshot(params: {
               where: { id: task.id },
               data: {
                 title: row.title,
+                content: row.content ?? null,
+                activeForm: row.activeForm ?? null,
+                taskClass: row.taskClass ?? null,
                 status: row.status,
                 position: row.position,
                 ...statusTimes,

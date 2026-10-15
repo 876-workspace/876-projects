@@ -6,6 +6,16 @@ import * as controller from './run-task.controller.js'
 
 export function createRunTaskRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/delivery/runs/:runId/native-checklists',
+    [requireInternalKey, requireModules('delivery')],
+    controller.ingestNativeChecklist
+  )
+  router.get(
+    '/delivery/runs/:runId/native-checklists',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listNativeChecklists
+  )
 
   router.get(
     '/delivery/issues/:issueRef/tasks',

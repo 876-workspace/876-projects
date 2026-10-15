@@ -23,6 +23,7 @@ export async function ProjectsTaskSync() {
     const adapter = createOpencodeTaskAdapter({
       externalSessionId,
       sessionId,
+      listId: `native-todos:${runId}`,
       warn,
       async send(snapshot) {
         const signal = AbortSignal.timeout(5000)
@@ -47,7 +48,7 @@ export async function ProjectsTaskSync() {
           execution.data.status !== 'running'
         )
           return false
-        const result = await client.delivery.tasks.sync(
+        const result = await client.delivery.tasks.ingestNativeChecklist(
           config.organizationId,
           runId,
           snapshot,

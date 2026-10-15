@@ -153,6 +153,9 @@ model RunTask {
   key                   String?
   title                 String
   description           String  @default("")
+  content               String?
+  activeForm            String? @map("active_form")
+  taskClass             String? @map("task_class")
   status                String  @default("pending")
   position              Int     @default(0)
   priority              String  @default("none")

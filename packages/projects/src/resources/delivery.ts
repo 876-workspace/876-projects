@@ -1,4 +1,9 @@
 import { request } from '../request'
+import { nativeChecklistSnapshotSchema } from '../task-mirror'
+import {
+  sessionAuthorizationSchema,
+  type AuthorizationRecord,
+} from '../work-structure'
 import { z } from 'zod'
 import type { PresenceFailureCode } from '../delivery-enums'
 import {
@@ -1459,6 +1464,40 @@ export function createDeliveryResource(runtime: Runtime) {
     verifications,
     acceptanceCriteria,
     sessions: {
+      recordAuthorization(
+        organizationId: string,
+        sessionId: string,
+        input: AuthorizationRecord,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/authorization`,
+            body: input,
+            signal: options.signal,
+          },
+          sessionAuthorizationSchema
+        )
+      },
+      currentAuthorization(
+        organizationId: string,
+        sessionId: string,
+        issueId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/harness-sessions/${encodeURIComponent(sessionId)}/authorization`,
+            query: { issueId },
+            signal: options.signal,
+          },
+          sessionAuthorizationSchema
+        )
+      },
       recordPresenceFailure(
         organizationId: string,
         sessionId: string,
@@ -1985,6 +2024,38 @@ export function createDeliveryResource(runtime: Runtime) {
       },
     },
     tasks: {
+      ingestNativeChecklist(
+        organizationId: string,
+        runId: string,
+        input: SyncRunTasksInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
+            body: input,
+            signal: options.signal,
+          },
+          runTaskSyncResultSchema
+        )
+      },
+      listNativeChecklists(
+        organizationId: string,
+        runId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/native-checklists`,
+            signal: options.signal,
+          },
+          z.array(nativeChecklistSnapshotSchema)
+        )
+      },
       listForIssue(
         organizationId: string,
         issueRef: string,
