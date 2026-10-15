@@ -30,6 +30,7 @@ import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
 import { createProjectsRouter } from '../modules/projects/projects.routes.js'
 import { createTenantsRouter } from '../modules/tenants/tenants.routes.js'
+import { createRuntimeRouter } from '../modules/runtime/index.js'
 import { createWorkStructureRouter } from '../modules/work-structure/work-structure.routes.js'
 import {
   createProjectCustomFieldsRouter,
@@ -93,6 +94,7 @@ export function buildRoutes() {
     createExternalWorkItemsRouter()
   )
   router.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  router.use('/v1/organizations/:organizationId', createRuntimeRouter())
   router.use(
     '/v1/organizations/:organizationId',
     createHistoricalReconciliationRouter()

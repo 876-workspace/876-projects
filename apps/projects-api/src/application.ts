@@ -16,9 +16,15 @@ export function createApp(): Express {
   const defaultJson = express.json({ limit: '1mb' })
   const importJson = express.json({ limit: '6mb' })
   const githubRaw = express.raw({ type: 'application/json', limit: '1mb' })
+  const otlpRaw = express.raw({
+    type: 'application/x-protobuf',
+    limit: '4mb',
+  })
   app.use((req, res, next) => {
     if (req.method === 'POST' && req.path === '/webhooks/github')
       return githubRaw(req, res, next)
+    if (req.method === 'POST' && /\/runtime\/otlp$/.test(req.path ?? ''))
+      return otlpRaw(req, res, next)
     if (req.method === 'POST' && /\/import-jobs$/.test(req.path ?? ''))
       return importJson(req, res, next)
     return defaultJson(req, res, next)

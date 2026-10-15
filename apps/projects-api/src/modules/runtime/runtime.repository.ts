@@ -814,7 +814,7 @@ export async function listItemsByExecution(
   executionId: string,
   options: ListItemsOptions = {}
 ): Promise<ExecutionItemWithCallRow[]> {
-  const limit = Math.min(Math.max(options.limit ?? 200, 1), 1000)
+  const limit = Math.min(Math.max(options.limit ?? 200, 1), 1001)
   const cursor =
     options.cursor !== undefined ? parseItemCursor(options.cursor) : null
   const rows = await runtimeDatabase().executionItem.findMany({
@@ -839,9 +839,9 @@ export async function listItemsByExecution(
     },
     include: { modelCall: true },
     orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
-    take: limit + 1,
+    take: limit,
   })
-  return rows.slice(0, limit) as ExecutionItemWithCallRow[]
+  return rows as ExecutionItemWithCallRow[]
 }
 
 export async function maxItemStartedAt(
