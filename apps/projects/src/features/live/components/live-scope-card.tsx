@@ -22,6 +22,7 @@ import {
 } from '../execution-liveness'
 import { formatCompactRelativeTime, formatRelativeTime } from '../relative-time'
 import { currentWorkLabel } from '../current-work-label'
+import { displayStateLabel } from '../display-state'
 import '../live-delivery.css'
 
 export function LiveScopeCard({
@@ -221,6 +222,21 @@ export function LiveScopeCard({
           />
         </div>
       ) : null}
+      {!terminal && lead?.currentActivity ? (
+        <p className="text-fg-muted mt-2 min-w-0 truncate text-xs">
+          {work?.run ? (
+            <Link
+              href={`/delivery/runs/${work.run.id}?section=runtime`}
+              className="hover:text-fg hover:underline"
+            >
+              {lead.currentActivity.activity}
+            </Link>
+          ) : (
+            lead.currentActivity.activity
+          )}{' '}
+          · {formatCompactRelativeTime(lead.currentActivity.at, now)}
+        </p>
+      ) : null}
       {children.length ? (
         <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-fg-muted text-xs">
@@ -249,8 +265,10 @@ export function LiveScopeCard({
       scope.signal?.state !== 'live' &&
       scope.signal?.lastSeenAt != null ? (
         <p className="text-fg-muted mt-2 text-xs">
-          No signal · last seen{' '}
-          {formatRelativeTime(scope.signal.lastSeenAt, now)}
+          {lead?.displayState
+            ? displayStateLabel(lead.displayState.state)
+            : 'No signal'}{' '}
+          · last seen {formatRelativeTime(scope.signal.lastSeenAt, now)}
         </p>
       ) : null}
       {expanded ? (

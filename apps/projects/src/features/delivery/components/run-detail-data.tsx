@@ -28,6 +28,7 @@ import {
   RunActivityPanel,
 } from './run-detail-panels'
 import { RunTranscriptsPanel } from './run-transcripts-panel'
+import { RunRuntimeData } from './run-runtime-data'
 
 async function RunPanelData({
   orgId,
@@ -170,6 +171,15 @@ async function RunPanelData({
         <RunActivityPanel
           detail={{ run, activity, executions }}
           query={query}
+        />
+      )
+    }
+    case 'runtime': {
+      return (
+        <RunRuntimeData
+          orgId={orgId}
+          runId={run.id}
+          runSectionQuery={{ runtimeExecution: query.runtimeExecution }}
         />
       )
     }
