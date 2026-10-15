@@ -95,6 +95,24 @@ export async function retrieve(
     : { data: null, error: getError('projects/comment-not-found') }
 }
 
+export async function retrieveById(
+  organizationId: string,
+  commentId: string
+): Promise<ServiceResult<SerializedComment>> {
+  const tenantResolution = await resolveTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenant = tenantResolution.tenant
+
+  const row = await repository.retrieveById(tenant.id, commentId)
+  if (!row) return { data: null, error: getError('projects/comment-not-found') }
+  const issueResolution = await resolveIssue(tenant.id, row.issueId)
+  if (issueResolution.error !== null)
+    return { data: null, error: getError('projects/comment-not-found') }
+
+  return { data: serializeComment(row), error: null }
+}
+
 export async function create(
   organizationId: string,
   issueRef: string,

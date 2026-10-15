@@ -1,7 +1,7 @@
 import { RECORD_ATTACHMENT_MAX_LIST_ENTRIES } from '@876/projects/contracts'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
-import * as commentRepository from '../comments/comments.repository.js'
+import * as comments from '../comments/index.js'
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
@@ -45,6 +45,7 @@ type ResolvedRecord = {
 }
 
 async function resolveRecord(
+  organizationId: string,
   tenantId: string,
   resourceType: RecordAttachmentResourceTypeInput,
   resourceRef: string
@@ -107,16 +108,12 @@ async function resolveRecord(
       error: null,
     }
   }
-  const comment = await commentRepository.retrieveById(tenantId, resourceRef)
-  if (!comment)
-    return { data: null, error: getError('projects/comment-not-found') }
-  const issue = await issues.resolveIssue(tenantId, comment.issueId)
-  if (!issue || issue.deletedAt !== null)
-    return { data: null, error: getError('projects/comment-not-found') }
+  const comment = await comments.retrieveById(organizationId, resourceRef)
+  if (comment.error !== null) return { data: null, error: comment.error }
   return {
     data: {
       resourceType,
-      resourceId: comment.id,
+      resourceId: comment.data.id,
       issueId: null,
     },
     error: null,
@@ -202,6 +199,7 @@ export async function list(
     return { data: null, error: getError('projects/tenant-not-found') }
 
   const resolved = await resolveRecord(
+    organizationId,
     tenant.id,
     query.resourceType,
     query.resourceId
@@ -229,12 +227,15 @@ export async function list(
     let scanned = 0
     const maxScanned = RECORD_ATTACHMENT_MAX_LIST_ENTRIES * 10
     for (;;) {
-      const rows = await commentRepository.list(record.issueId, {
+      const page = await comments.list(organizationId, record.issueId, {
         limit: 100,
-        ...(startingAfter !== undefined ? { startingAfter } : {}),
+        ...(startingAfter !== undefined
+          ? { starting_after: startingAfter }
+          : {}),
       })
-      if (rows.length === 0) break
-      for (const row of rows.slice(0, 100)) {
+      if (page.error !== null) return { data: null, error: page.error }
+      if (page.data.items.length === 0) break
+      for (const item of page.data.items) {
         scanned += 1
         if (scanned > maxScanned || budget <= 0) {
           truncated = true
@@ -245,7 +246,7 @@ export async function list(
           organizationId,
           actorUserId,
           'comment',
-          row.id,
+          item.id,
           budget
         )
         if (group.error !== null) return { data: null, error: group.error }
@@ -254,12 +255,12 @@ export async function list(
         budget -= group.entries.length
         if (group.entries.length > 0)
           commentAttachments.push({
-            commentId: row.id,
+            commentId: item.id,
             attachments: group.entries,
           })
       }
-      if (rows.length <= 100 || scanned > maxScanned || budget <= 0) break
-      startingAfter = rows[99]?.id
+      if (!page.data.hasMore || scanned > maxScanned || budget <= 0) break
+      startingAfter = page.data.items[page.data.items.length - 1]?.id
       if (!startingAfter) break
     }
   }
@@ -287,6 +288,7 @@ export async function readContent(
     return { data: null, error: getError('projects/tenant-not-found') }
 
   const resolved = await resolveRecord(
+    organizationId,
     tenant.id,
     query.resourceType,
     query.resourceId

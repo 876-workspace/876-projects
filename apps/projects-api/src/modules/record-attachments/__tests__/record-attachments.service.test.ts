@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tenantsApi, issuesApi, projectsApi, workStructureApi, commentsRepo } =
+const { tenantsApi, issuesApi, projectsApi, workStructureApi, commentsApi } =
   vi.hoisted(() => ({
     tenantsApi: { resolveTenant: vi.fn() },
     issuesApi: { resolveIssue: vi.fn() },
@@ -9,14 +9,14 @@ const { tenantsApi, issuesApi, projectsApi, workStructureApi, commentsRepo } =
       resolveMilestoneById: vi.fn(),
       resolveTaskListById: vi.fn(),
     },
-    commentsRepo: { list: vi.fn(), retrieveById: vi.fn() },
+    commentsApi: { list: vi.fn(), retrieveById: vi.fn() },
   }))
 
 vi.mock('../../tenants/index.js', () => tenantsApi)
 vi.mock('../../issues/index.js', () => issuesApi)
 vi.mock('../../projects/index.js', () => projectsApi)
 vi.mock('../../work-structure/index.js', () => workStructureApi)
-vi.mock('../../comments/comments.repository.js', () => commentsRepo)
+vi.mock('../../comments/index.js', () => commentsApi)
 
 const { list, readContent } = await import('../record-attachments.service.js')
 import type { AttachmentStorage } from '../record-attachments.storage.js'
@@ -207,7 +207,14 @@ describe('record attachment listing', () => {
       id: 'iss_1',
       deletedAt: null,
     })
-    commentsRepo.list.mockResolvedValue([{ id: 'cmt_1', issueId: 'iss_1' }])
+    commentsApi.list.mockResolvedValue({
+      data: {
+        items: [{ id: 'cmt_1', issueId: 'iss_1' }],
+        hasMore: false,
+        totalCount: 1,
+      },
+      error: null,
+    })
     const listLinks = vi.fn(async (input: { resourceId: string }) => ({
       data: input.resourceId === 'cmt_1' ? [link('file_9')] : [],
       error: null,
@@ -253,13 +260,15 @@ describe('record attachment listing', () => {
     )
   })
 
-  it('verifies the comment issue chain before listing', async () => {
-    commentsRepo.retrieveById.mockResolvedValue({
-      id: 'cmt_1',
-      tenantId: 'tnt_1',
-      issueId: 'iss_1',
+  it('maps comment resolution failures without touching storage', async () => {
+    commentsApi.retrieveById.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/comment-not-found',
+        message: 'The comment could not be found.',
+        httpStatus: 404,
+      },
     })
-    issuesApi.resolveIssue.mockResolvedValue(null)
     const listLinks = vi.fn()
     const storage = storageStub({ listLinks })
 
@@ -272,6 +281,7 @@ describe('record attachment listing', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/comment-not-found')
+    expect(commentsApi.retrieveById).toHaveBeenCalledWith('org_1', 'cmt_1')
     expect(listLinks).not.toHaveBeenCalled()
   })
 })
