@@ -1,12 +1,24 @@
-import type { Issue, IssueList, Project } from '@876/projects/contracts'
+import type {
+  Issue,
+  IssueList,
+  Project,
+  RecordAttachment,
+} from '@876/projects/contracts'
+import type { Discussion, DiscussionPost } from '@876/projects'
 import { describe, expect, it } from 'vitest'
 
 import {
   formatDate,
+  formatDiscussion,
+  formatDiscussionList,
+  formatDiscussionPosts,
   formatIssue,
   formatIssueLine,
   formatIssueList,
   formatProject,
+  formatRecordAttachment,
+  formatRecordAttachmentList,
+  formatTruncationWarning,
   toolError,
   type ToolResult,
 } from './format'
@@ -293,5 +305,142 @@ describe('delivery formatters expose ids', () => {
     expect(execution).toBe(
       'implementer [running] gpt-6-sol via native (ID: agx_1)'
     )
+  })
+})
+
+describe('intake evidence formatters', () => {
+  const sampleDiscussion: Discussion = {
+    object: 'projects.discussion',
+    id: 'dsc_1',
+    tenantId: 'tnt_123',
+    projectId: 'prj_console',
+    title: 'Launch readiness',
+    body: 'Are we ready?',
+    pinned: true,
+    locked: false,
+    clientVisible: false,
+    authorUserId: 'usr_author',
+    postCount: 3,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const samplePost: DiscussionPost = {
+    object: 'projects.discussion-post',
+    id: 'dpt_1',
+    tenantId: 'tnt_123',
+    discussionId: 'dsc_1',
+    authorUserId: 'usr_author',
+    body: 'Ready.',
+    editCount: 0,
+    createdAt: 1788400000,
+    updatedAt: 1788400000,
+  }
+
+  const sampleAttachment: RecordAttachment = {
+    object: 'projects.record-attachment',
+    linkId: 'rlink_1',
+    fileId: 'file_1',
+    resourceType: 'issue',
+    resourceId: 'iss_123',
+    name: 'shot.png',
+    contentType: 'image/png',
+    sizeBytes: 2048,
+    status: 'ready',
+    addedByUserId: 'usr_1',
+    createdAt: 1788400000,
+  }
+
+  it('returns no truncation warning for a complete collection', () => {
+    expect(
+      formatTruncationWarning({ shown: 3, total: 3, noun: 'comments' })
+    ).toBeNull()
+  })
+
+  it('names the shown count, total, and resume path when truncated', () => {
+    expect(
+      formatTruncationWarning({
+        shown: 1000,
+        total: 5230,
+        noun: 'comments',
+        resumeHint: 'page the remainder with `issue_comments`',
+      })
+    ).toBe(
+      'Showing 1000 of 5230 comments; page the remainder with `issue_comments`.'
+    )
+  })
+
+  it('marks an unknown total instead of inventing one', () => {
+    expect(
+      formatTruncationWarning({ shown: 5, total: null, noun: 'comments' })
+    ).toBe('Showing 5 comments (total unknown).')
+  })
+
+  it('renders a discussion with flags, author, and body', () => {
+    const output = formatDiscussion(sampleDiscussion)
+    expect(output).toContain('dsc_1 — Launch readiness')
+    expect(output).toContain('Posts: 3 (pinned)')
+    expect(output).toContain('@usr_author')
+    expect(output).toContain('Are we ready?')
+  })
+
+  it('renders an empty discussion list as zero found', () => {
+    expect(formatDiscussionList([])).toBe('0 discussions found.')
+  })
+
+  it('renders discussion list rows with post counts and flags', () => {
+    const output = formatDiscussionList([
+      sampleDiscussion,
+      { ...sampleDiscussion, id: 'dsc_2', pinned: false },
+    ])
+    expect(output).toContain('2 discussions:')
+    expect(output).toContain('dsc_1 — Launch readiness (3 posts) [pinned]')
+    expect(output).toContain('dsc_2 — Launch readiness (3 posts)')
+  })
+
+  it('renders discussion posts oldest-first style', () => {
+    const output = formatDiscussionPosts([samplePost])
+    expect(output).toContain('Posts:')
+    expect(output).toContain('Post on dsc_1')
+    expect(output).toContain('Ready.')
+  })
+
+  it('renders an attachment with its file id for retrieval', () => {
+    expect(formatRecordAttachment(sampleAttachment)).toBe(
+      '- shot.png — image/png, 2 KB — file `file_1`'
+    )
+  })
+
+  it('flags a non-ready attachment instead of hiding it', () => {
+    expect(
+      formatRecordAttachment({ ...sampleAttachment, status: 'pending' })
+    ).toContain('[pending]')
+  })
+
+  it('renders attachment lists with groups, gaps, and the fetch hint', () => {
+    const output = formatRecordAttachmentList({
+      attachments: [sampleAttachment],
+      commentAttachments: [
+        { commentId: 'cmt_3', attachments: [sampleAttachment] },
+      ],
+      truncated: true,
+      unavailableCount: 1,
+    })
+    expect(output).toContain('- shot.png — image/png, 2 KB — file `file_1`')
+    expect(output).toContain('[cmt_3]')
+    expect(output).toContain('1 attachment unavailable.')
+    expect(output).toContain('List truncated at 100 entries.')
+    expect(output).toContain('record_attachment_get')
+  })
+
+  it('renders an empty attachment list without dropping the hint', () => {
+    const output = formatRecordAttachmentList({
+      attachments: [],
+      commentAttachments: [],
+      truncated: false,
+      unavailableCount: 0,
+    })
+    expect(output).toContain('0 attachments recorded.')
+    expect(output).toContain('record_attachment_get')
   })
 })

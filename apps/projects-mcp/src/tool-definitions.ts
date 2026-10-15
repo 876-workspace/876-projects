@@ -1,4 +1,6 @@
+import { registerDiscussionTools } from './discussions-tools'
 import { registerGitHubTools } from './github-tools'
+import { registerRecordAttachmentTools } from './record-attachments-tools'
 import { registerWorkAuthorizationTools } from './work-authorization-tools'
 import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
@@ -355,6 +357,8 @@ export function registerProjectTools(
   registerPlanningTools(server, client, config)
   registerMilestoneWriteTools(server, client, config)
   registerDevelopmentWorkTools(server, client, config)
+  registerDiscussionTools(server, client, config)
+  registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config)
   registerLiveDeliveryTools(server, client, config)
   registerRuntimeStateTools(server, client, config)
@@ -444,7 +448,7 @@ export function registerProjectTools(
     'issue_get',
     {
       description:
-        'Retrieve a single issue by ID or identifier. Comments are included by default. Returns the configured workflow state, work item type, milestone, custom-field values, labels, timestamps, and activity counts.',
+        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, milestone, custom-field values, labels, timestamps, and activity counts.',
       inputSchema: issueGetSchema,
       outputSchema: issueGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -563,7 +567,7 @@ export function registerProjectTools(
     'issue_comments',
     {
       description:
-        'Read an issue comment thread oldest first. Comments carry the requester’s specification and must be read before implementing.',
+        'Read an issue comment thread oldest first, complete up to the intake cap with a truncation warning. Comments carry the requester’s specification and must be read before implementing.',
       inputSchema: issueCommentsSchema,
       outputSchema: issueCommentsOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -691,7 +695,7 @@ export function registerProjectTools(
     'milestone_get',
     {
       description:
-        'Retrieve one Milestone by ID. A Milestone groups Issues by delivery result.',
+        'Retrieve one Milestone by ID with member issues and record attachments. A Milestone groups Issues by delivery result.',
       inputSchema: milestoneGetSchema,
       outputSchema: milestoneGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,

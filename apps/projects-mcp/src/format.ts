@@ -31,6 +31,7 @@ import type {
   Project,
   ProjectList,
   ProjectTemplate,
+  RecordAttachment,
   Repository,
   RepositoryList,
   TaskList,
@@ -44,7 +45,14 @@ import type {
   WorkflowStateList,
   WorkItemTypeList,
 } from '@876/projects/contracts'
-import type { ActivityFeed, ActivityItem, WikiPage } from '@876/projects'
+import { formatAttachmentSize } from '@876/projects/agent-brief'
+import type {
+  ActivityFeed,
+  ActivityItem,
+  Discussion,
+  DiscussionPost,
+  WikiPage,
+} from '@876/projects'
 import type { MilestoneDetail } from '@876/projects/contracts'
 
 /**
@@ -251,6 +259,101 @@ export function formatComment(comment: Comment): string {
 export function formatComments(comments: readonly Comment[]): string {
   if (comments.length === 0) return '0 comments recorded.'
   return ['Comments:', ...comments.map(formatComment)].join('\n\n')
+}
+
+export function formatTruncationWarning(input: {
+  shown: number
+  total: number | null
+  noun: string
+  resumeHint?: string
+}): string | null {
+  if (input.total !== null && input.shown >= input.total) return null
+  const scope =
+    input.total === null
+      ? `Showing ${input.shown} ${input.noun} (total unknown)`
+      : `Showing ${input.shown} of ${input.total} ${input.noun}`
+  return input.resumeHint ? `${scope}; ${input.resumeHint}.` : `${scope}.`
+}
+
+export function formatDiscussion(discussion: Discussion): string {
+  const flags = [
+    discussion.pinned ? 'pinned' : null,
+    discussion.locked ? 'locked' : null,
+  ].filter((flag): flag is string => flag !== null)
+  const lines = [
+    `${discussion.id} — ${discussion.title}`,
+    `Posts: ${discussion.postCount}${flags.length > 0 ? ` (${flags.join(', ')})` : ''}`,
+  ]
+  if (discussion.authorUserId) lines.push(`Author: @${discussion.authorUserId}`)
+  const createdDate = formatDate(discussion.createdAt)
+  if (createdDate) lines.push(`Created: ${createdDate}`)
+  lines.push(`\n${discussion.body}`)
+  return lines.join('\n')
+}
+
+export function formatDiscussionList(
+  discussions: readonly Discussion[]
+): string {
+  if (discussions.length === 0) return '0 discussions found.'
+  const header = `${discussions.length} discussion${discussions.length === 1 ? '' : 's'}:`
+  const lines = discussions.map((discussion) => {
+    const flags = [
+      discussion.pinned ? 'pinned' : null,
+      discussion.locked ? 'locked' : null,
+    ].filter((flag): flag is string => flag !== null)
+    const suffix = flags.length > 0 ? ` [${flags.join(', ')}]` : ''
+    return `${discussion.id} — ${discussion.title} (${discussion.postCount} posts)${suffix}`
+  })
+  return [header, ...lines].join('\n')
+}
+
+export function formatDiscussionPost(post: DiscussionPost): string {
+  const dateStr = formatDate(post.createdAt)
+  const authorStr = post.authorUserId ? ` by @${post.authorUserId}` : ''
+  return `Post on ${post.discussionId} (${dateStr}${authorStr}):\n${post.body}`
+}
+
+export function formatDiscussionPosts(
+  posts: readonly DiscussionPost[]
+): string {
+  if (posts.length === 0) return '0 posts recorded.'
+  return ['Posts:', ...posts.map(formatDiscussionPost)].join('\n\n')
+}
+
+export function formatRecordAttachment(attachment: RecordAttachment): string {
+  const status = attachment.status === 'ready' ? '' : ` [${attachment.status}]`
+  return `- ${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${status} — file \`${attachment.fileId}\``
+}
+
+export function formatRecordAttachmentList(input: {
+  attachments: readonly RecordAttachment[]
+  commentAttachments: ReadonlyArray<{
+    commentId: string
+    attachments: readonly RecordAttachment[]
+  }>
+  truncated: boolean
+  unavailableCount: number
+}): string {
+  const lines: string[] = []
+  const rows = input.attachments.map(formatRecordAttachment)
+  for (const group of input.commentAttachments) {
+    for (const attachment of group.attachments) {
+      rows.push(
+        `- [${group.commentId}] ${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)} — file \`${attachment.fileId}\``
+      )
+    }
+  }
+  if (rows.length === 0) lines.push('0 attachments recorded.')
+  else lines.push('Attachments:', ...rows)
+  if (input.unavailableCount > 0)
+    lines.push(
+      `${input.unavailableCount} attachment${input.unavailableCount === 1 ? '' : 's'} unavailable.`
+    )
+  if (input.truncated) lines.push('List truncated at 100 entries.')
+  lines.push(
+    'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
+  )
+  return lines.join('\n')
 }
 
 export function formatIssueEventList(list: IssueEventList): string {

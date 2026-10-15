@@ -25,6 +25,7 @@ import {
   handleIssueUpdate,
   handleLabelCreate,
   handleLabelsList,
+  handleMilestoneGet,
   handleProjectCreate,
   handleProjectGet,
   handleProjectsList,
@@ -313,6 +314,115 @@ describe('handlers', () => {
     expect(textOf(withoutComments)).toContain('CONSOLE-12')
   })
 
+  it('issue_get warns when the thread exceeds the intake cap', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    let calls = 0
+    vi.spyOn(client.comments, 'list').mockImplementation(async () => {
+      calls += 1
+      return {
+        data: {
+          object: 'list' as const,
+          data: Array.from({ length: 100 }, (_, index) => ({
+            ...mockComment,
+            id: `cmt_${calls}_${index}`,
+          })),
+          has_more: true,
+          total_count: 5000,
+          url: '/comments',
+        },
+        error: null,
+      }
+    })
+
+    const result = await handleIssueGet(client, config, {
+      issue: 'CONSOLE-12',
+    })
+
+    expect(calls).toBe(10)
+    expect(textOf(result)).toContain(
+      'Showing 1000 of 5000 comments; page the remainder with `issue_comments` and starting_after.'
+    )
+    expect(result.structuredContent).toMatchObject({
+      commentTotalCount: 5000,
+      commentsTruncated: true,
+    })
+  })
+
+  it('milestone_get returns member issues and record attachments', async () => {
+    const milestone = {
+      object: 'projects.milestone' as const,
+      id: 'ms_v1',
+      tenantId: 'tnt_123',
+      projectId: 'prj_console',
+      key: 'v1',
+      name: 'Version 1',
+      summary: null,
+      description: null,
+      status: 'open',
+      startDate: null,
+      targetDate: null,
+      completedAt: null,
+      position: 0,
+      createdAt: 1788400000,
+      updatedAt: 1788400000,
+      ownerUserId: null,
+    }
+    vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
+      data: milestone,
+      error: null,
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [{ ...mockIssue, identifier: 'CONSOLE-12' }],
+        has_more: false,
+        total_count: 1,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            object: 'projects.record-attachment' as const,
+            linkId: 'rlink_1',
+            fileId: 'file_1',
+            resourceType: 'milestone' as const,
+            resourceId: 'ms_v1',
+            name: 'plan.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 4096,
+            status: 'ready' as const,
+            addedByUserId: null,
+            createdAt: 1788400000,
+          },
+        ],
+        commentAttachments: [],
+        truncated: false,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    expect(textOf(result)).toContain('Version 1')
+    expect(textOf(result)).toContain('Member issues (1):')
+    expect(textOf(result)).toContain('CONSOLE-12')
+    expect(textOf(result)).toContain('plan.pdf')
+    expect(result.structuredContent).toMatchObject({
+      milestone,
+      memberIssueTotalCount: 1,
+      memberIssuesTruncated: false,
+    })
+  })
+
   it('issue_brief returns the shared formatted brief for a fixture issue', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
@@ -358,12 +468,49 @@ describe('handlers', () => {
       },
       error: null,
     })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            object: 'projects.record-attachment',
+            linkId: 'rlink_1',
+            fileId: 'file_1',
+            resourceType: 'issue',
+            resourceId: 'iss_test_123',
+            name: 'shot.png',
+            contentType: 'image/png',
+            sizeBytes: 2048,
+            status: 'ready',
+            addedByUserId: 'usr_1',
+            createdAt: 1788400000,
+          },
+        ],
+        commentAttachments: [],
+        truncated: false,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
 
     const result = await handleIssueBrief(client, config, { ref: 'CONSOLE-12' })
 
     expect(result.structuredContent).toEqual({ brief: textOf(result) })
     expect(textOf(result)).toContain('# CONSOLE-12 — Fix workspace detail 404s')
     expect(textOf(result)).toContain('## Comments (1)')
+    expect(textOf(result)).toContain(
+      '- shot.png — image/png, 2 KB — file `file_1`'
+    )
+    expect(textOf(result)).toContain('record_attachment_get')
   })
 
   it('issue_brief degrades when a sub-fetch fails', async () => {
@@ -405,6 +552,25 @@ describe('handlers', () => {
         has_more: false,
         total_count: 0,
         url: '/states',
+      },
+      error: null,
+    })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        unavailableCount: 0,
       },
       error: null,
     })
@@ -633,11 +799,15 @@ describe('handlers', () => {
     expect(text.indexOf('First thought')).toBeLessThan(
       text.indexOf('Second thought')
     )
+    expect(result.structuredContent).toMatchObject({
+      commentTotalCount: 2,
+      truncated: false,
+    })
 
     listSpy.mockClear()
     const invalid = await handleIssueComments(client, config, {
       issue: 'CONSOLE-12',
-      limit: 101,
+      limit: 1001,
     })
     expect(listSpy).not.toHaveBeenCalled()
     expect(invalid.isError).toBe(true)
