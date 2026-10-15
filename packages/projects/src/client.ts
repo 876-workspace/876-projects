@@ -28,6 +28,7 @@ import { createReportsResource } from './resources/reports'
 import { createCalendarResource } from './resources/calendar'
 import { createEventsResource } from './resources/events'
 import { createMyWorkResource } from './resources/my-work'
+import { createRuntimeResource } from './resources/runtime'
 import { createRemindersResource } from './resources/reminders'
 import { createTimeEntriesResource } from './resources/time-entries'
 import { createTimesheetsResource } from './resources/timesheets'
@@ -106,6 +107,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     timesheets: createTimesheetsResource(runtime),
     calendar: createCalendarResource(runtime),
     myWork: createMyWorkResource(runtime),
+    runtime: createRuntimeResource(runtime),
   }
 }
 
