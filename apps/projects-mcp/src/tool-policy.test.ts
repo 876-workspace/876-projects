@@ -163,7 +163,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(16)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(22)
     for (const tool of MINIMAL_WORKER_TOOLS) {
       expect(WORKER_TOOLS, `${tool} minimal must nest in worker`).toContain(
         tool
