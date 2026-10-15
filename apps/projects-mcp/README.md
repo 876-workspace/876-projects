@@ -7,7 +7,7 @@ Task counts, Run/Step, verification, development evidence and obligations.
 It never updates work or renews leases. Attributed tool results carry a compact
 invariant plus state-aware attention, including ordinary reads.
 
-Install `876-projects-guidance` and add the guidance commands from `templates/hooks`
+Build this package and add the guidance commands from `templates/hooks`
 alongside capture. Set the actual `PROJECTS_EXECUTION_ID` and
 `PROJECTS_EXTERNAL_SESSION_ID` on the owning harness host, plus normal scoped
 Projects configuration. Bind children independently. `PROJECTS_GUIDANCE_MODE=shadow`
@@ -68,12 +68,18 @@ through Projects and Storage. The transcript body is never printed or sent
 through a model-facing MCP tool. Customer projects remain disabled until their
 Project development policy explicitly enables capture.
 
-Build the package and make `876-projects-capture` available on the harness
-process `PATH`:
+Build the package before enabling hooks. The hook examples invoke the checked-in
+package through `pnpm`, so a separate global CLI installation is not needed:
 
 ```bash
 pnpm --filter @876/projects-mcp build
 ```
+
+These examples run from the 876 workspace and require `pnpm` and `node` on the
+harness process `PATH`. They use the harness's inherited environment rather than
+loading workspace credentials, so delegated hooks retain their scoped authority.
+For an external repository, install the CLI and replace each workspace command
+with the corresponding installed executable.
 
 Set these variables in the harness process environment, not in hook output or
 repository settings:
@@ -97,8 +103,8 @@ by Projects using a short-lived signed upload target.
 
 Copy the matching example from [`templates/hooks`](./templates/hooks) into the
 harness's hook configuration, merging it with existing settings. The examples
-use the `876-projects-capture` executable and only enable local capture work;
-the Project policy remains authoritative:
+run the package's built CLI and only enable local capture work; the Project
+policy remains authoritative:
 
 - Claude Code: `templates/hooks/claude-code/settings.example.json`
 - Codex: `templates/hooks/codex/hooks.example.json`
