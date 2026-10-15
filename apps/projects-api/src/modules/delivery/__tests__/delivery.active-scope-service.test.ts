@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   listActiveWork: vi.fn(),
   listActiveMilestoneRollups: vi.fn(),
+  listProjections: vi.fn(),
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -15,6 +16,9 @@ vi.mock('../delivery.service.js', () => ({
 vi.mock('../delivery.active-repository.js', () => ({
   listActiveWork: mocks.listActiveWork,
   listActiveMilestoneRollups: mocks.listActiveMilestoneRollups,
+}))
+vi.mock('../../runtime/index.js', () => ({
+  listProjections: mocks.listProjections,
 }))
 
 const service = await import('../delivery.active-scope-service.js')
@@ -26,6 +30,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.listActiveWork.mockResolvedValue([])
+  mocks.listProjections.mockResolvedValue({ data: [], error: null })
 })
 
 describe('active delivery scope service', () => {

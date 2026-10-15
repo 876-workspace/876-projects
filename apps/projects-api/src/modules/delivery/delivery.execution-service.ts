@@ -81,6 +81,14 @@ export async function recordAuthenticatedExecutionActivity(
       executionId,
       now()
     )
+    // Corroborating MCP activity for blind-observer detection. Best
+    // effort: a missing projection row simply means no runtime plane.
+    const { recordMcpActivity } = await import('../runtime/index.js')
+    await recordMcpActivity(
+      tenant.data.id,
+      executionId,
+      nowUnixSeconds()
+    )
   } catch (error) {
     log.warn(
       { executionId, error },
