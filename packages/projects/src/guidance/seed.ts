@@ -53,7 +53,7 @@ const guides = [
     workIntents: ['implementation', 'documentation'],
     summary:
       'Maintain todos before substantive work. Use the exposed native tool; otherwise disclose and use Projects Tasks. Sync stable external IDs with the registered HarnessSession ID and authoritative snapshots, then read back. Tasks describe actions/results; Steps describe stages. Reconcile meaningful transitions and status replies; never count historical attempts or use heartbeats as progress.',
-    body: `# Tasks and stages\nEvery authorized task needs a maintained checklist, even short/solo work. Native todos are preferred. Absence of a native tool changes the mechanism, not the requirement; use Projects Tasks and disclose the limitation. For implementation, call run_tasks_sync at intake and meaningful transitions using stable externalTaskIds, harnessKey, the registered HarnessSession ID in source.sessionId, and a distinct listId for this assignment. Read run_tasks_list before edits and after changes. Use at most 100 tasks and two concurrently in progress; default to one.\n\nTitles name concrete actions and results, not ordinal Pass/Phase wrappers. Preserve IDs and completed work when refining scope. Split independently verifiable results before a broad task hides progress. Steps are workflow stages, not a second progress denominator. Implementation, verification and release gates remain distinct when required. Start current work before doing it; mark complete only with evidence.\n\nBefore progress/status replies compare tasks, Steps and actual work. Read back changed snapshots and stage state. Report completed/total checklist counts without claiming overall acceptance. If the user reports misleading counters, inspect current task attempts, repair missing transitions or umbrella tasks, and verify rendered UI before claiming a projection fix. No-op snapshots and heartbeats never reset meaningful-work clocks. Tool failures require active recovery and preserved pending transitions.`,
+    body: `# Tasks and stages\nEvery authorized task needs a maintained checklist, even short/solo work. Native todos are preferred. Absence of a native tool changes the mechanism, not the requirement; use Projects Tasks and disclose the limitation. For implementation, call run_tasks_sync at intake and meaningful transitions using stable externalTaskIds, harnessKey, the registered HarnessSession ID in source.sessionId, and a distinct listId for this assignment. Read run_tasks_list before edits and after changes. Use at most 100 tasks and two concurrently in progress; default to one.\n\nTitles use natural human language naming the concrete action or result, with no ordinal Pass/Phase wrappers and no phase, stage, or step labels in the title. Preserve IDs and completed work when refining scope. Split independently verifiable results before a broad task hides progress. Steps are workflow stages, not a second progress denominator. Implementation, verification and release gates remain distinct when required. Start current work before doing it; mark complete only with evidence.\n\nBefore progress/status replies compare tasks, Steps and actual work. Read back changed snapshots and stage state. Report completed/total checklist counts without claiming overall acceptance. If the user reports misleading counters, inspect current task attempts, repair missing transitions or umbrella tasks, and verify rendered UI before claiming a projection fix. No-op snapshots and heartbeats never reset meaningful-work clocks. Tool failures require active recovery and preserved pending transitions.`,
   },
   {
     slug: 'projects-implementation',
@@ -110,6 +110,42 @@ const guides = [
     summary:
       'Record branch, commit, PR and deployment evidence through Projects development links. Keep internal Projects identifiers out of PR metadata and branch names. Use Closes/Fixes/Refs #N only for a verified real repository GitHub Issue; omit the related issue section otherwise. PR creation, merge and production verification are distinct results; a link never proves Run completion.',
     body: `# Development links\nRecord known repository/branch/commit/PR/deployment links through issue_development_link and read issue_development_links. Preserve exact provider IDs, URLs, scope and evidence. Internal Projects identifiers stay out of PR titles, bodies, Related Issues, closing syntax and branch names. Never derive a GitHub Issue number from a Projects key. Before using Closes/Fixes/Refs #N, verify a real Issue in this repository; omit the Related GitHub Issue section when none exists. Projects development links preserve the private association. GitHub Issues are selective durable repository-facing work, not a substitute for Projects Plans/Briefs/Reports. Use Fixes only for full resolution and Refs for partial changes. Never publish sensitive content or credentials.\n\nReconcile touched software and documentation evidence through supported tools. Related-work reconciliation is bounded to at most ten plausible candidates with two bounded reads and verified evidence, not workspace scans. Capture precise pending merge/release/production gates. PR creation or update never automatically completes a Run; a merged change is not evidence of successful rollout. If PR ready is the agreed outcome, record that result and outstanding gates in the Report before truthful completion. Otherwise continue required checks/review/release or record the precise wait and stop native renewal while idle. MCP reminders apply to Issue reads and GitHub work after context loss: restore assignment IDs, Tasks and actual native runtime identity; successful server writes show only Recent activity. Keep each independently verifiable gate represented truthfully in Tasks/Steps. Server reconciliation behavior must be documented only after it actually exists; preserve local fallback gaps without pretending durable retries have run.`,
+  },
+  {
+    slug: 'projects/tracking-only',
+    name: 'Tracking-only intake',
+    enforcement: 'optional',
+    workIntents: ['planning', 'investigation'],
+    summary:
+      'Record-only tracking creates no Run, implementation Execution, Live work session, Tasks, or generic Wiki. Save structure, then stop.',
+    body: `# Tracking-only intake\nWhen the user says set up, upload, track, save for later or don't start: read the plan for its outcome and independent deliverables; reuse existing Milestones and Issues; create a Milestone only if the work-structure tests pass; create Issues with plain titles, type, short context and acceptance criteria; link dependencies; save each Issue Plan with issue_plan_upsert; do not create generic Wiki pages; stop with no Run, implementation Execution, Live work session, Tasks, verification claiming work started, or native implementation todos; return the structure and ask which Issue to start unless the user already named it.`,
+  },
+  {
+    slug: 'projects/work-structure',
+    name: 'Milestone and Issue structure',
+    enforcement: 'optional',
+    workIntents: ['planning', 'implementation', 'investigation'],
+    summary:
+      'Milestones are observable multi-Issue outcomes. Issues are independently understandable and verifiable changes. Titles pass the result and outside-reader tests.',
+    body: `# Work structure\nMilestone: use when two or more Issues together deliver one recognizable outcome whose exit criteria can be stated clearly. Do not use for one bug, one feature, one PR, one assignment, plan heading, phase or verification stage. Issue: split when results can ship, verify, defer or block independently or carry separate risk. Do not split by file, layer, agent or heading. Titles: use the result test and outside-reader test. Bug titles may state the symptom. Avoid internal jargon and bundles. Keep exact user-provided titles. Type: Bug for broken behavior, Feature for new capability, Task for internal work. Description: context plus acceptance. Put procedure in the Plan.`,
+  },
+  {
+    slug: 'projects/tasks',
+    name: 'Semantic task lists',
+    enforcement: 'optional',
+    workIntents: ['implementation'],
+    summary:
+      'Tasks are user work, meaningful checks and integration — never Projects, MCP, Live or sync chores. Write imperative content plus a present-continuous activeForm.',
+    body: `# Semantic tasks\nA Task is an action, object and result. Write imperative content plus a present-continuous activeForm; Live uses activeForm. Title every task in natural human language naming the concrete action or result, with no phase, stage, or step labels in the title. Use a list for three or more meaningful steps. Trivial one-step work needs one Task or none; questions need none. Aim for roughly 3–8; warn past ~12. Keep one in progress for sequential work. Rewording keeps identity. Review fixes update or append. Never Tasks: creating/registering Projects records, Live/lease/observer checks, MCP checks, sync/reconcile/readback, reading the guide, confirming handoff metadata, waiting for CI, permission requests, answering a question or writing an ad hoc file. Blocked reasons live in status metadata, not titles.`,
+  },
+  {
+    slug: 'projects/pr-lifecycle',
+    name: 'PR lifecycle on one Run',
+    enforcement: 'optional',
+    workIntents: ['implementation', 'review', 'verification'],
+    summary:
+      'PR work stays on the same Issue and Run. Review findings map to existing or new Tasks. Merge only when authorized.',
+    body: `# PR lifecycle\nPR work stays on the same Issue and Run. Opening/updating PRs, CI, merge and review are Steps/GitHub events, not separate Issues by default. When review findings arrive: record fix authorization; create Apply review findings (kind fix); map each finding to an existing Task, new Task or independently scoped linked Issue; record the mapping once; verify; update the PR. Do not add Watch CI as a standing Task. A failing check may create a specific fix Task. Merge only when authorized. Complete the Run after successful integration and required evidence.`,
   },
   ...['codex', 'muse', 'opencode'].map((harness) => ({
     slug: `projects-harness-${harness}`,
