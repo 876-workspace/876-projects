@@ -28,9 +28,7 @@ export const executionDisplayStateSchema = z.enum([
   'telemetry-lost',
   'unconfirmed-abandoned',
 ])
-export type ExecutionDisplayState = z.infer<
-  typeof executionDisplayStateSchema
->
+export type ExecutionDisplayState = z.infer<typeof executionDisplayStateSchema>
 
 export const observerHealthSchema = z.enum([
   'starting',
@@ -103,6 +101,7 @@ export type DisplayStateEvidence = {
   verificationAt: number | null
   /** v2 runtime plane (Phase 3+); absent until observers exist. */
   approvalRequestedAt?: number | null
+  approvalDecidedAt?: number | null
   quotaExhaustedAt?: number | null
   openTurnStartedAt?: number | null
   lastRuntimeEventAt?: number | null
@@ -168,6 +167,7 @@ export function computeExecutionDisplayState(
     runStartedAt,
     verificationAt,
     approvalRequestedAt,
+    approvalDecidedAt,
     quotaExhaustedAt,
     openTurnStartedAt,
     lastRuntimeEventAt,
@@ -199,19 +199,13 @@ export function computeExecutionDisplayState(
     policy.turnCeiling != null &&
     openTurnStartedAt <= now &&
     now - openTurnStartedAt <= policy.turnCeiling
-  const runtimeEventFresh = fresh(
-    lastRuntimeEventAt,
-    now,
-    policy.tActive
-  )
+  const runtimeEventFresh = fresh(lastRuntimeEventAt, now, policy.tActive)
   const failureFresh =
     presenceFailure != null &&
     fresh(presenceFailure.at, now, policy.tBlind ?? policy.tLost)
 
   const leaseEvidence: DisplayEvidence[] =
-    leaseObservedAt != null
-      ? [{ kind: 'lease', at: leaseObservedAt }]
-      : []
+    leaseObservedAt != null ? [{ kind: 'lease', at: leaseObservedAt }] : []
   const activityEvidence: DisplayEvidence[] =
     lastActivityAt != null
       ? [{ kind: 'last-activity', at: lastActivityAt }]
@@ -237,7 +231,11 @@ export function computeExecutionDisplayState(
     state: ExecutionDisplayState,
     reasonCode: string,
     evidenceList: DisplayEvidence[]
-  ): ExecutionDisplayStateDetail => ({ state, reasonCode, evidence: evidenceList })
+  ): ExecutionDisplayStateDetail => ({
+    state,
+    reasonCode,
+    evidence: evidenceList,
+  })
 
   // 1. Canonical Projects terminal state.
   if (executionStatus === 'completed')
@@ -268,14 +266,12 @@ export function computeExecutionDisplayState(
       ...sessionEvidence,
     ])
   if (paused)
-    return result('paused', 'paused', [
-      ...activityEvidence,
-      ...sessionEvidence,
-    ])
+    return result('paused', 'paused', [...activityEvidence, ...sessionEvidence])
 
   // 3. Fresh native approval request.
   if (
     approvalRequestedAt != null &&
+    (approvalDecidedAt == null || approvalDecidedAt < approvalRequestedAt) &&
     fresh(approvalRequestedAt, now, policy.tActive)
   )
     return result('needs-approval', 'approval-requested', [
@@ -289,10 +285,7 @@ export function computeExecutionDisplayState(
       ...activityEvidence,
       ...sessionEvidence,
     ])
-  if (
-    quotaExhaustedAt != null &&
-    fresh(quotaExhaustedAt, now, policy.tActive)
-  )
+  if (quotaExhaustedAt != null && fresh(quotaExhaustedAt, now, policy.tActive))
     return result('quota-exhausted', 'quota-exhausted', [
       { kind: 'quota-exhausted', at: quotaExhaustedAt },
     ])
@@ -344,22 +337,20 @@ export function computeExecutionDisplayState(
     ])
   // A declared wait (CI, human review) explains silence: it beats lost
   // and abandonment but never terminal or runtime states.
-  if (
-    declaredWaitUntil != null &&
-    declaredWaitUntil > now &&
-    runNonterminal
-  )
+  if (declaredWaitUntil != null && declaredWaitUntil > now && runNonterminal)
     return result('quiet', 'declared-wait', [
       ...activityEvidence,
       ...sessionEvidence,
     ])
   if (!sessionExists && effectiveAge <= policy.tLost)
     return result('quiet', 'awaiting-session', activityEvidence)
-  if (sessionActive && effectiveAge <= policy.tQuiet && !observerNegative && !failureFresh)
-    return result('quiet', 'quiet', [
-      ...activityEvidence,
-      ...sessionEvidence,
-    ])
+  if (
+    sessionActive &&
+    effectiveAge <= policy.tQuiet &&
+    !observerNegative &&
+    !failureFresh
+  )
+    return result('quiet', 'quiet', [...activityEvidence, ...sessionEvidence])
 
   // 9. Blind/degraded observation.
   if (observerHealth === 'blind')
@@ -398,10 +389,11 @@ export function computeExecutionDisplayState(
 
   // Gap band and unknown beginnings degrade to quiet, never terminal.
   if (sessionActive || !sessionExists)
-    return result('quiet', lastActivityAt == null ? 'no-activity-yet' : 'quiet-stale', [
-      ...activityEvidence,
-      ...sessionEvidence,
-    ])
+    return result(
+      'quiet',
+      lastActivityAt == null ? 'no-activity-yet' : 'quiet-stale',
+      [...activityEvidence, ...sessionEvidence]
+    )
   return result('telemetry-lost', 'signal-aged', [
     ...activityEvidence,
     ...sessionEvidence,

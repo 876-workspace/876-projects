@@ -35,9 +35,7 @@ export const observerCorroborationSchema = z.object({
   hasProcessActivity: z.boolean(),
   hasOpenTurn: z.boolean(),
 })
-export type ObserverCorroboration = z.infer<
-  typeof observerCorroborationSchema
->
+export type ObserverCorroboration = z.infer<typeof observerCorroborationSchema>
 
 export const observerHealthPolicySchema = z.object({
   /** Heartbeat freshness window; beyond it the observer is lost. */
@@ -73,14 +71,8 @@ export function computeObserverHealth(
   input: ObserverHealthInput,
   policy: ObserverHealthPolicy = DEFAULT_OBSERVER_HEALTH_POLICY
 ): ObserverHealth {
-  const {
-    now,
-    stats,
-    capabilities,
-    corroboration,
-    startedAt,
-    stoppedAt,
-  } = input
+  const { now, stats, capabilities, corroboration, startedAt, stoppedAt } =
+    input
   const malformedRateThreshold = input.malformedRateThreshold ?? 0.25
 
   if (stoppedAt != null) return 'stopped'
@@ -95,12 +87,8 @@ export function computeObserverHealth(
     stats.lastHeartbeatAt == null ? Infinity : now - stats.lastHeartbeatAt
   if (heartbeatAge > policy.heartbeatFreshness) return 'lost'
 
-  const total =
-    stats.recognizedEventsTotal + stats.malformedEventsTotal
-  if (
-    total > 0 &&
-    stats.malformedEventsTotal / total >= malformedRateThreshold
-  )
+  const total = stats.recognizedEventsTotal + stats.malformedEventsTotal
+  if (total > 0 && stats.malformedEventsTotal / total >= malformedRateThreshold)
     return 'degraded'
 
   const corroborated =
@@ -109,7 +97,7 @@ export function computeObserverHealth(
     corroboration.hasOpenTurn
   const recognizedNone = stats.recognizedEventsTotal === 0
   const blindWindowElapsed =
-    policy.tBlind == null || now - startedAt >= policy.tBlind
+    policy.tBlind != null && now - startedAt >= policy.tBlind
   if (corroborated && recognizedNone && blindWindowElapsed) return 'blind'
 
   return 'healthy'
