@@ -24,7 +24,7 @@ describe('native todo mirror identity', () => {
         'Map Muse events',
         'Map Muse tool events into runtime events'
       )
-    ).toBe(true)
+    ).toBe(false)
     expect(
       todoTitlesMatch(
         'Map Muse events',
@@ -98,5 +98,32 @@ describe('native todo mirror identity', () => {
       kind: 'matched',
       taskId: 'task_9',
     })
+  })
+
+  it('keeps numeric and short sibling distinctions', () => {
+    expect(
+      todoTitlesMatch('Phase 1 authorization', 'Phase 2 authorization')
+    ).toBe(false)
+    expect(todoTitlesMatch('Add API tests', 'Add UI tests')).toBe(false)
+    expect(todoTitlesMatch('Add runtime tests', 'Add UI tests')).toBe(false)
+  })
+
+  it('creates a new identity when fuzzy candidates are ambiguous', () => {
+    const result = reconcileTodoSnapshot(
+      [{ title: 'Add runtime API authorization tests', status: 'pending' }],
+      [
+        {
+          taskId: 'a',
+          externalTaskId: 'a',
+          title: 'Add runtime API authorization regression tests',
+        },
+        {
+          taskId: 'b',
+          externalTaskId: 'b',
+          title: 'Add runtime API authorization integration tests',
+        },
+      ]
+    )
+    expect(result.decisions.get(0)).toEqual({ kind: 'create' })
   })
 })

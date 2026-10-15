@@ -1,3 +1,28 @@
+import { z } from 'zod'
+
+export const nativeChecklistSnapshotSchema = z.object({
+  object: z.literal('native-checklist-snapshot'),
+  id: z.string(),
+  runId: z.string(),
+  sessionId: z.string(),
+  createdAt: z.number(),
+  syncStatus: z.enum(['pending', 'synced', 'degraded']),
+  items: z.array(
+    z.object({
+      externalTaskId: z.string(),
+      title: z.string(),
+      status: z.string().optional(),
+      activeForm: z.string().nullable().optional(),
+      effectiveTaskClass: z.string(),
+      headlineEligible: z.boolean(),
+      lintCodes: z.array(z.string()),
+    })
+  ),
+})
+export type NativeChecklistSnapshot = z.infer<
+  typeof nativeChecklistSnapshotSchema
+>
+
 /**
  * 876 Projects Work Structure v3 — native todo mirror identity.
  *
@@ -62,7 +87,7 @@ function tokenSet(value: string): Set<string> {
   return new Set(
     normalizeTodoTitle(stripParentheticalSuffix(value))
       .split(' ')
-      .filter((token) => token.length > 2)
+      .filter((token) => token.length > 1 || /^\d+$/.test(token))
   )
 }
 
@@ -78,6 +103,34 @@ export function titleSimilarity(a: string, b: string): number {
 }
 
 const FUZZY_MATCH_THRESHOLD = 0.6
+const FUZZY_CONFIDENCE_MARGIN = 0.15
+
+function matchScore(
+  a: string,
+  b: string,
+  activeFormA?: string | null,
+  activeFormB?: string | null
+): number {
+  const keyA = normalizeTodoTitle(stripParentheticalSuffix(a)).replace(
+    TRAILING_ELLIPSIS,
+    ''
+  )
+  const keyB = normalizeTodoTitle(stripParentheticalSuffix(b)).replace(
+    TRAILING_ELLIPSIS,
+    ''
+  )
+  if (keyA === keyB) return 2
+  // Numeric plan positions and sibling identifiers must survive fallback matching.
+  if ((a.match(/\d+/g) ?? []).join(',') !== (b.match(/\d+/g) ?? []).join(','))
+    return 0
+  if (
+    activeFormA?.trim() &&
+    activeFormB?.trim() &&
+    normalizeTodoTitle(activeFormA) === normalizeTodoTitle(activeFormB)
+  )
+    return 1.5
+  return titleSimilarity(a, b)
+}
 
 export function todoTitlesMatch(
   a: string,
@@ -85,25 +138,7 @@ export function todoTitlesMatch(
   activeFormA?: string | null,
   activeFormB?: string | null
 ): boolean {
-  const keyA = normalizeTodoTitle(stripParentheticalSuffix(a))
-  const keyB = normalizeTodoTitle(stripParentheticalSuffix(b))
-  if (keyA === keyB) return true
-  if (keyA.length > 0 && (keyB.startsWith(keyA) || keyA.startsWith(keyB)))
-    return true
-  const tokensA = tokenSet(a)
-  const tokensB = tokenSet(b)
-  const [smaller, larger] =
-    tokensA.size <= tokensB.size ? [tokensA, tokensB] : [tokensB, tokensA]
-  if (smaller.size > 0 && [...smaller].every((token) => larger.has(token)))
-    return true
-  if (
-    activeFormA?.trim() &&
-    activeFormB?.trim() &&
-    normalizeTodoTitle(stripParentheticalSuffix(activeFormA)) ===
-      normalizeTodoTitle(stripParentheticalSuffix(activeFormB))
-  )
-    return true
-  return titleSimilarity(a, b) >= FUZZY_MATCH_THRESHOLD
+  return matchScore(a, b, activeFormA, activeFormB) >= FUZZY_MATCH_THRESHOLD
 }
 
 export type ReconcileResult = {
@@ -142,16 +177,25 @@ export function reconcileTodoSnapshot(
       return
     }
 
-    const fuzzy = known.find(
-      (entry) =>
-        !claimed.has(entry.taskId) &&
-        todoTitlesMatch(
+    const candidates = known
+      .filter((entry) => !claimed.has(entry.taskId))
+      .map((entry) => ({
+        entry,
+        score: matchScore(
           item.title,
           entry.title,
           item.activeForm,
           entry.activeForm
-        )
-    )
+        ),
+      }))
+      .sort((a, b) => b.score - a.score)
+    const [best, second] = candidates
+    const fuzzy =
+      best &&
+      best.score >= FUZZY_MATCH_THRESHOLD &&
+      (!second || best.score - second.score >= FUZZY_CONFIDENCE_MARGIN)
+        ? best.entry
+        : undefined
     if (fuzzy) {
       claimed.add(fuzzy.taskId)
       decisions.set(index, {
