@@ -504,6 +504,12 @@ export const issueDependencyCreateSchema = z
 
 export const issueCreateSchema = z
   .object({
+    titleSource: z
+      .enum(['user', 'agent', 'import'])
+      .optional()
+      .describe(
+        'Provenance of the exact submitted title; user titles are preserved without style warnings.'
+      ),
     title: z
       .string()
       .trim()

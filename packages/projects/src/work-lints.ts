@@ -276,7 +276,7 @@ function bundlesResults(title: string): boolean {
 }
 
 function looksLikePhase(title: string): boolean {
-  return /^(phase|wave|stage|step)\s+\d+/i.test(title.trim())
+  return hasStructuralTaskWrapper(title)
 }
 
 function containsJargon(title: string): string | null {
@@ -380,7 +380,7 @@ export function lintMilestone(input: MilestoneLintInput): WorkLint[] {
   const lints: WorkLint[] = []
   const name = input.name.trim()
 
-  if (/^(phase|wave)\s+\d+/i.test(name))
+  if (hasStructuralTaskWrapper(name))
     lints.push({
       code: 'MILESTONE_LOOKS_LIKE_PHASE',
       severity: 'warning',
