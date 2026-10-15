@@ -1,7 +1,7 @@
 import {
   firstStringAttribute,
   type OtlpScopeRecords,
-} from './otlp-records.js'
+} from './otlp-records'
 import {
   cappedString,
   classifySpanOutcome,
@@ -13,7 +13,7 @@ import {
   toolNameFrom,
   type OtlpMapperContext,
   type OtlpMapperResult,
-} from './otlp-shared.js'
+} from './otlp-shared'
 
 /**
  * Claude Code OTLP mapper. Span inventory verified against the

@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { observerHealthSchema } from './display-state.js'
-import type { ObserverHealth } from './display-state.js'
+import { observerHealthSchema } from './display-state'
+import type { ObserverHealth } from './display-state'
 
 /**
  * Observer capability contract (§9, P11). Missing capability is

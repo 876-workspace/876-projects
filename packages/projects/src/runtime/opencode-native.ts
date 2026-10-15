@@ -1,5 +1,5 @@
-import type { RuntimeEventIngest } from './envelope.js'
-import type { ObserverCapabilities } from './capabilities.js'
+import type { RuntimeEventIngest } from './envelope'
+import type { ObserverCapabilities } from './capabilities'
 
 /**
  * OpenCode native-store adapter. Maps persisted session/message/part

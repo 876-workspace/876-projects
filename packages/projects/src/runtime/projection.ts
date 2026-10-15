@@ -5,14 +5,14 @@ import {
   observerHealthSchema,
   type NativeSessionState,
   type ObserverHealth,
-} from './display-state.js'
+} from './display-state'
 import {
   isApprovalKind,
   isModelKind,
   isToolKind,
   isWorkEvidenceKind,
   type RuntimeEventKind,
-} from './envelope.js'
+} from './envelope'
 
 /**
  * Server-side current projection contract (§22). The UI reads

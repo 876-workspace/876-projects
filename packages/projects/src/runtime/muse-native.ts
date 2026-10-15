@@ -1,5 +1,5 @@
-import type { RuntimeEventIngest } from './envelope.js'
-import type { ObserverCapabilities } from './capabilities.js'
+import type { RuntimeEventIngest } from './envelope'
+import type { ObserverCapabilities } from './capabilities'
 
 /**
  * Muse native-log adapter. Maps session.jsonl flat records into

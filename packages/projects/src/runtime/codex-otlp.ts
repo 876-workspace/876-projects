@@ -1,7 +1,7 @@
 import {
   firstStringAttribute,
   type OtlpScopeRecords,
-} from './otlp-records.js'
+} from './otlp-records'
 import {
   cappedString,
   classifySpanOutcome,
@@ -13,7 +13,7 @@ import {
   toolNameFrom,
   type OtlpMapperContext,
   type OtlpMapperResult,
-} from './otlp-shared.js'
+} from './otlp-shared'
 
 /**
  * Codex OTLP mapper. Vocabulary verified against codex-cli 0.162.1

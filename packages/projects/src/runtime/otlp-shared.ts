@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { RuntimeEventIngest } from './envelope.js'
+import type { RuntimeEventIngest } from './envelope'
 import {
   firstStringAttribute,
   nanoToSeconds,
@@ -9,7 +9,7 @@ import {
   type OtlpAttributes,
   type OtlpScopeRecords,
   type OtlpSpan,
-} from './otlp-records.js'
+} from './otlp-records'
 
 /**
  * Shared OTLP mapper context. The harness identity comes from explicit

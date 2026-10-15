@@ -1,5 +1,5 @@
-import type { RuntimeEventIngest } from './envelope.js'
-import type { ObserverCapabilities } from './capabilities.js'
+import type { RuntimeEventIngest } from './envelope'
+import type { ObserverCapabilities } from './capabilities'
 
 /**
  * Generic process adapter. This is 876's own construct, not a harness
