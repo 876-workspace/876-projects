@@ -1,14 +1,13 @@
 import { spawn as nodeSpawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { syncHarness } from './sync.js'
-import {
-  buildOtlpEnv,
-  describeHarnessTelemetry,
-} from './telemetry.js'
+import { buildOtlpEnv, describeHarnessTelemetry } from './telemetry.js'
 
 export type PreflightStep = {
   name: string
@@ -251,6 +250,8 @@ export type TrackedLaunch = {
   ttlSeconds?: number
   /** Optional project scope for the pre-registered child observer. */
   projectId?: string
+  /** Known native session for adapters/resumed launches; never a launcher ID. */
+  externalSessionId?: string
 }
 
 export type LaunchRequest = {
@@ -349,6 +350,34 @@ export async function launchAgent(
 ): Promise<LaunchOutcome> {
   const startedAt = Date.now()
   const spawn = deps.spawn ?? defaultSpawn
+  const launchCommand = [...request.command]
+  // Only direct, new Claude sessions support choosing a native ID up front.
+  // Resume/continue and wrappers must supply their known identity explicitly.
+  if (
+    request.tracked &&
+    request.harnessId === 'claude' &&
+    basename(launchCommand[0] ?? '') === 'claude' &&
+    !launchCommand.some(
+      (arg) =>
+        [
+          '--session-id',
+          '--resume',
+          '-r',
+          '--continue',
+          '-c',
+          '--fork-session',
+        ].includes(arg) ||
+        arg.startsWith('--session-id=') ||
+        arg.startsWith('--resume=')
+    )
+  ) {
+    launchCommand.splice(
+      1,
+      0,
+      '--session-id',
+      request.tracked.externalSessionId ?? randomUUID()
+    )
+  }
   // Tracked launches ensure Projects MCP by default; --no-ensure opts
   // out for diagnostics. Degraded launches never touch MCP config.
   const preflight = await runLaunchPreflight(host, request.harnessId, {
@@ -443,41 +472,56 @@ export async function launchAgent(
     // runtime reports telemetry under this credential, never under the
     // MCP delegation token. Telemetry failure degrades observability
     // but never blocks the launch (P8).
-    const externalSessionId = `launcher:${executionId}`
-    const registered = await projects.registerObserver({
-      projectId: tracked.projectId ?? null,
-      externalSessionId,
-      harnessKey: request.harnessId,
-      harnessVersion: preflight.harnessVersion,
-    })
-    if (registered.error || !registered.data) {
+    const sessionFlag = launchCommand.indexOf('--session-id')
+    const externalSessionId =
+      tracked.externalSessionId ??
+      (request.harnessId === 'claude' && sessionFlag > 0
+        ? (launchCommand[sessionFlag + 1] ?? null)
+        : null)
+    if (!externalSessionId) {
       base.warnings.push(
-        `telemetry unavailable: observer registration failed: ${registered.error}`
+        'telemetry unavailable: native session identity is not known before launch'
       )
     } else {
-      const minted = await projects.mintObserverCredential(registered.data.id, {
-        ttlSeconds: tracked.ttlSeconds ?? 7200,
+      const registered = await projects.registerObserver({
+        adapterInstanceId: executionId,
+        projectId: tracked.projectId ?? null,
+        externalSessionId,
+        harnessKey: request.harnessId,
+        harnessVersion: preflight.harnessVersion,
       })
-      if (minted.error || !minted.data) {
+      if (registered.error || !registered.data) {
         base.warnings.push(
-          `telemetry unavailable: observer credential mint failed: ${minted.error}`
+          `telemetry unavailable: observer registration failed: ${registered.error}`
         )
       } else {
-        observerCredentialId = minted.data.id
-        observerInjection = {
-          PROJECTS_OBSERVER_ID: registered.data.id,
-          PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
-          PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
-        }
-        if (
-          describeHarnessTelemetry(request.harnessId).method === 'otlp-env'
-        ) {
+        const minted = await projects.mintObserverCredential(
+          registered.data.id,
+          {
+            ttlSeconds: tracked.ttlSeconds ?? 7200,
+          }
+        )
+        if (minted.error || !minted.data) {
+          base.warnings.push(
+            `telemetry unavailable: observer credential mint failed: ${minted.error}`
+          )
+        } else {
+          observerCredentialId = minted.data.id
           observerInjection = {
-            ...observerInjection,
-            ...buildOtlpEnv(
-              projects.runtimeOtlpEndpoint(),
-              minted.data.token
-            ),
+            PROJECTS_OBSERVER_ID: registered.data.id,
+            PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
+            PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
+          }
+          if (
+            describeHarnessTelemetry(request.harnessId).method === 'otlp-env'
+          ) {
+            observerInjection = {
+              ...observerInjection,
+              ...buildOtlpEnv(
+                projects.runtimeOtlpEndpoint(),
+                minted.data.token
+              ),
+            }
           }
         }
       }
@@ -502,7 +546,7 @@ export async function launchAgent(
   let result: SpawnResult
   let spawnError: string | null = null
   try {
-    result = await spawn(request.command, {
+    result = await spawn(launchCommand, {
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
@@ -540,9 +584,8 @@ export async function launchAgent(
         )
     }
     if (observerCredentialId) {
-      const revokedObserver = await projects.revokeObserverCredential(
-        observerCredentialId
-      )
+      const revokedObserver =
+        await projects.revokeObserverCredential(observerCredentialId)
       if (revokedObserver.error)
         base.warnings.push(
           `failed to revoke observer credential: ${revokedObserver.error}`

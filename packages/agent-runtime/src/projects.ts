@@ -61,6 +61,7 @@ export type LaunchProjectsClient = {
   ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
   revokeDelegationToken(tokenId: string): Promise<LaunchResult<boolean>>
   registerObserver(input: {
+    adapterInstanceId?: string
     projectId?: string | null
     externalSessionId: string
     harnessKey: string

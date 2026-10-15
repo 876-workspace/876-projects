@@ -319,6 +319,7 @@ describe('launchAgent', () => {
           runId: 'imprun_1',
           parentExecutionId: 'agex_0',
           issueId: 'iss_1',
+          externalSessionId: 'native-child-session',
         },
       },
       { projects, spawn }
@@ -340,7 +341,7 @@ describe('launchAgent', () => {
     expect(seenEnv.PROJECTS_ISSUE_ID).toBe('iss_1')
     expect(seenEnv.PROJECTS_OBSERVER_ID).toBe('rtobs_child')
     expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBe('pjrt_child')
-    expect(seenEnv.PROJECTS_EXTERNAL_SESSION_ID).toBe('launcher:agex_child')
+    expect(seenEnv.PROJECTS_EXTERNAL_SESSION_ID).toBe('native-child-session')
     // codex needs a config file the launcher never edits: no OTEL env.
     expect(seenEnv.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
   })
@@ -533,7 +534,12 @@ describe('launchAgent', () => {
       env,
       {
         harnessId: 'claude',
-        command: ['claude', 'do work'],
+        command: [
+          'claude',
+          '--session-id',
+          '7da53926-3cf4-4f21-b19f-dfb1248c697d',
+          'do work',
+        ],
         tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
       },
       {
@@ -556,11 +562,43 @@ describe('launchAgent', () => {
     )
     expect(projects.registerObserver).toHaveBeenCalledWith(
       expect.objectContaining({
-        externalSessionId: 'launcher:agex_child',
+        externalSessionId: '7da53926-3cf4-4f21-b19f-dfb1248c697d',
         harnessKey: 'claude',
       })
     )
   })
+
+  it.each([
+    ['codex', ['codex', 'exec', 'work']],
+    ['claude', ['claude', '--continue']],
+  ] as const)(
+    'does not mint a credential for an unknown %s native session',
+    async (harnessId, command) => {
+      const { binDir, env } = await fixtureHome()
+      await installBinary(binDir, harnessId)
+      const projects = stubProjects()
+      const outcome = await launchAgent(
+        env,
+        {
+          harnessId,
+          command: [...command],
+          tracked: { runId: 'imprun_1', parentExecutionId: 'agex_0' },
+        },
+        {
+          projects,
+          spawn: vi.fn(async () => ({
+            exitCode: 0,
+            signal: null,
+            timedOut: false,
+          })),
+        }
+      )
+      expect(outcome.ok).toBe(true)
+      expect(outcome.warnings.join(' ')).toContain('native session identity')
+      expect(projects.registerObserver).not.toHaveBeenCalled()
+      expect(projects.mintObserverCredential).not.toHaveBeenCalled()
+    }
+  )
 
   it('warns and continues when observer registration fails', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
