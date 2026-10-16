@@ -20,7 +20,7 @@ export function trackingReminders(name: string, attributed: boolean): string[] {
     )
   )
     reminders.push(
-      'Maintain semantic native Tasks for substantive work with multiple meaningful steps. Supported mirrors own sync; use Projects Tasks only when unsupported. Degradation is non-blocking. Restore existing assignment IDs after context loss.'
+      'Maintain semantic native Tasks for substantive work with multiple meaningful steps. Supported mirrors own sync; use Projects Tasks only when unsupported. Task-mirror degradation is non-blocking; presence degradation always requires repair first. Restore existing assignment IDs after context loss.'
     )
   if (/github|development_link/.test(name)) reminders.push(PR_METADATA_REMINDER)
   if (/runs_complete|execution_report/.test(name))
