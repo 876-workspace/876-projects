@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
     retrieveRun: vi.fn(),
   },
   tenant: vi.fn(),
-  admission: { requireExecutionAdmission: vi.fn() },
+  admission: {
+    requireExecutionAdmission: vi.fn(),
+    deriveExecutionAdmission: vi.fn(),
+  },
 }))
 vi.mock('../delivery.report-repository.js', () => mocks.reports)
 vi.mock('../delivery.repository.js', () => mocks.delivery)

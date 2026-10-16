@@ -13,7 +13,10 @@ const {
   admissionMod,
 } = vi.hoisted(() => ({
   tenantsMod: { resolveTenant: vi.fn() },
-  admissionMod: { requireExecutionAdmission: vi.fn() },
+  admissionMod: {
+    requireExecutionAdmission: vi.fn(),
+    deriveExecutionAdmission: vi.fn(),
+  },
   projectsMod: { resolveProject: vi.fn() },
   issuesMod: { retrieve: vi.fn() },
   sessionsMod: { resolveTenantSession: vi.fn() },
