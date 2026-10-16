@@ -11,8 +11,19 @@ import type {
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import { CheckCircle, XCircle } from '@876/ui/icons'
+import {
+  ChartBarIcon,
+  CheckCircle,
+  FolderIcon,
+  InboxIcon,
+  SignalIcon,
+  XCircle,
+} from '@876/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+import { StatBlock } from '@/design-system/data/stat-block'
+import { StatusDot } from '@/design-system/data/status-dot'
 import {
   ProjectsSection,
   ProjectsSectionHeader,
@@ -246,9 +257,16 @@ function LiveNow({
             Live delivery activity is not available for this workspace.
           </p>
         ) : sorted.length === 0 && !result.error && freshness === 'fresh' ? (
-          <p className="text-fg-muted text-[12.5px]">
-            No active Runs or agents right now.
-          </p>
+          <ProjectsEmptyState
+            icon={<SignalIcon />}
+            title="No runs in flight"
+            description="Active runs and agents will appear here in real time."
+            action={
+              <ProjectsButton href="/delivery" variant="ghost" size="sm">
+                View delivery
+              </ProjectsButton>
+            }
+          />
         ) : (
           <ul className="divide-line divide-y [&>li:first-child>article]:pt-0">
             {sorted.map((item) => (
@@ -293,23 +311,17 @@ function SummaryStrip({
       <ProjectsCard padding={false}>
         <div className="grid grid-cols-2 sm:grid-cols-4">
           {cells.map(({ label, value, href }) => (
-            <Link
+            <div
               key={label}
-              href={href}
-              className="focus-visible:outline-info border-line flex min-w-0 flex-col items-start gap-2 px-5 py-4 even:border-l focus-visible:outline-2 focus-visible:-outline-offset-2 sm:border-l sm:first:border-l-0"
+              className="border-line min-w-0 px-5 py-4 even:border-l sm:border-l sm:first:border-l-0"
             >
-              <span className="text-fg-muted text-small block truncate">
-                {label}
-              </span>
-              <span
-                className={cn(
-                  'text-stat block leading-none font-medium tracking-tight tabular-nums',
-                  value === 0 ? 'text-fg-subtle' : 'text-fg'
-                )}
-              >
-                {value}
-              </span>
-            </Link>
+              <StatBlock
+                label={label}
+                value={value}
+                href={href}
+                muted={value === 0}
+              />
+            </div>
           ))}
         </div>
       </ProjectsCard>
@@ -354,7 +366,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                     </span>
                   </span>
                   {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                    <span className="text-bad shrink-0 text-[11px] font-semibold">
+                    <span className="text-bad shrink-0 text-[11px] font-medium capitalize">
                       {issue.priority}
                     </span>
                   ) : null}
@@ -363,9 +375,16 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-fg-muted py-1 text-[12.5px]">
-            Nothing assigned to you.
-          </p>
+          <ProjectsEmptyState
+            icon={<InboxIcon />}
+            title="You're clear"
+            description="Nothing is assigned to you."
+            action={
+              <ProjectsButton href="/issues" variant="ghost" size="sm">
+                Browse open work
+              </ProjectsButton>
+            }
+          />
         )}
       </ProjectsCard>
     </ProjectsSection>
@@ -428,10 +447,15 @@ function ActiveProjects({
                       <span className="text-fg block truncate text-[12.5px] font-medium">
                         {project.name}
                       </span>
-                      <span className="text-fg-muted mt-0.5 flex min-w-0 flex-wrap gap-x-2 text-[11px]">
+                      <span className="text-fg-muted mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[11px]">
                         <span>{project.key}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{project.status}</span>
+                        <StatusDot
+                          tone={
+                            project.status === 'active' ? 'positive' : 'neutral'
+                          }
+                        >
+                          {project.status}
+                        </StatusDot>
                       </span>
                       {activity?.runs.size ? (
                         <span className="text-fg-muted mt-1 block max-w-full truncate text-[11px] tabular-nums">
@@ -447,9 +471,16 @@ function ActiveProjects({
             })}
           </ul>
         ) : (
-          <p className="text-fg-muted py-1 text-[12.5px]">
-            No active projects.
-          </p>
+          <ProjectsEmptyState
+            icon={<FolderIcon />}
+            title="No active projects"
+            description="Projects you can access will appear here."
+            action={
+              <ProjectsButton href="/projects/new" variant="ghost" size="sm">
+                New project
+              </ProjectsButton>
+            }
+          />
         )}
       </ProjectsCard>
     </ProjectsSection>
@@ -496,25 +527,52 @@ function RecentReports({
                     </span>
                     <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[11.5px] break-words">
                       {report.summary || report.title}
-                      {report.result ? ` · ${report.result}` : ''}
                     </span>
                   </span>
-                  <time
-                    suppressHydrationWarning
-                    dateTime={new Date(report.submittedAt * 1000).toISOString()}
-                    title={new Date(report.submittedAt * 1000).toISOString()}
-                    className="text-fg-muted shrink-0 text-[11px] tabular-nums"
-                  >
-                    {relativeActivity(report.submittedAt, now)}
-                  </time>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    {report.result ? (
+                      <StatusDot
+                        tone={
+                          report.result === 'failed'
+                            ? 'negative'
+                            : report.result === 'partial'
+                              ? 'warning'
+                              : 'positive'
+                        }
+                      >
+                        {report.result}
+                      </StatusDot>
+                    ) : null}
+                    <time
+                      suppressHydrationWarning
+                      dateTime={new Date(
+                        report.submittedAt * 1000
+                      ).toISOString()}
+                      title={new Date(report.submittedAt * 1000).toISOString()}
+                      className="text-fg-muted text-[11px] tabular-nums"
+                    >
+                      {relativeActivity(report.submittedAt, now)}
+                    </time>
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-fg-muted py-1 text-[12.5px]">
-            Completed Runs and reports will appear here.
-          </p>
+          <ProjectsEmptyState
+            icon={<ChartBarIcon />}
+            title="No completed runs yet"
+            description="Finished runs and their reports will appear here."
+            action={
+              <ProjectsButton
+                href="/reports/delivery"
+                variant="ghost"
+                size="sm"
+              >
+                Browse reports
+              </ProjectsButton>
+            }
+          />
         )}
       </ProjectsCard>
     </ProjectsSection>

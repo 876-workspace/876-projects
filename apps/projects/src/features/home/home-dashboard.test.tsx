@@ -213,7 +213,7 @@ describe('Home live delivery', () => {
   it('shows an unknown Live summary and no confirmed empty after a failed server seed', () => {
     renderHome([], 'error')
     expect(screen.getByRole('link', { name: 'Live—' })).toBeTruthy()
-    expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+    expect(screen.queryByText('No runs in flight')).toBeNull()
     expect(screen.getByRole('status').textContent).toContain(
       'Live status couldn’t be refreshed'
     )
@@ -224,7 +224,7 @@ describe('Home live delivery', () => {
     expect(
       screen.queryByText('Started issue without live execution')
     ).toBeNull()
-    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+    expect(screen.getByText('No runs in flight')).toBeTruthy()
   })
 
   it.each([
@@ -292,7 +292,7 @@ describe('Home live delivery', () => {
     expect(
       screen.queryByText('Started issue without live execution')
     ).toBeNull()
-    expect(screen.getByText('No active Runs or agents right now.')).toBeTruthy()
+    expect(screen.getByText('No runs in flight')).toBeTruthy()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(25_001)
@@ -352,7 +352,7 @@ describe('Home live delivery', () => {
     expect(
       screen.queryByText('Started issue without live execution')
     ).toBeNull()
-    expect(screen.queryByText('No active Runs or agents right now.')).toBeNull()
+    expect(screen.queryByText('No runs in flight')).toBeNull()
     expect(screen.getByRole('status').textContent).toContain('last confirmed')
   })
 
@@ -437,9 +437,9 @@ describe('Home section anatomy', () => {
     renderHome()
 
     for (const text of [
-      'Nothing assigned to you.',
-      'No active projects.',
-      'Completed Runs and reports will appear here.',
+      "You're clear",
+      'No active projects',
+      'No completed runs yet',
     ]) {
       expect(screen.getByText(text).closest('.rounded-card')).not.toBeNull()
     }
