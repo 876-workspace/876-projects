@@ -3,6 +3,14 @@ import { STEP_KINDS_LEGACY, STEP_KINDS_V3 } from './work-structure'
 
 export const LIVE_EXECUTION_TTL_SECONDS = 90
 
+/**
+ * A lapsed lease older than this triggers the automatic presence-repair
+ * obligation. Turn transitions and brief idle gaps re-observe on their own;
+ * only a lease that never existed or stayed dark past this window means the
+ * adapter needs repair.
+ */
+export const PRESENCE_REPAIR_GRACE_SECONDS = 300
+
 export {
   AUTHORIZED_ACTIONS,
   TASK_CLASSES,

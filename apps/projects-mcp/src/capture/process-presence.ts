@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { basename } from 'node:path'
 import type {
   Execution,
   HarnessSession,
@@ -8,6 +9,7 @@ import type {
 } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { presenceFailureCodeSchema } from '@876/projects/contracts'
+import { observedExecutionLease } from '@876/projects/guidance'
 import type { Config } from '../config'
 import {
   appendPresenceBaseline,
@@ -55,6 +57,44 @@ type PresenceEnvironment = Record<string, string | undefined>
 type WarningCode = 'config' | 'identity' | 'lookup' | 'refresh' | 'command'
 type LeaseLossReason = 'claim' | 'renewal'
 
+/**
+ * Exit code when a managed command is denied for lack of admission. The AI
+ * session itself continues: repair the presence failure, verify the lease,
+ * and retry the command. Mirrors sysexits EX_TEMPFAIL (retryable).
+ */
+export const ADMISSION_DENIED_EXIT_CODE = 75
+
+const CONTROL_PLANE_HARNESSES = new Set([
+  'claude',
+  'codex',
+  'opencode',
+  'cline',
+  'gemini',
+])
+
+/**
+ * Repair/status entrypoints that must stay runnable while unadmitted so the
+ * agent can heal presence. Matched by exact argv only: the wrapper spawns
+ * without a shell, so compound commands never reach this check, and anything
+ * merely starting with a repair verb is denied like any other mutation.
+ */
+export function isControlPlaneCommand(
+  command: string,
+  args: string[]
+): boolean {
+  const binary = basename(command)
+  if (binary === '876-projects-doctor' && args.length === 0) return true
+  if (binary !== '876') return false
+  if (args.length === 2 && args[0] === 'mcp')
+    return args[1] === 'discover' || args[1] === 'doctor' || args[1] === 'sync'
+  return (
+    args.length === 3 &&
+    args[0] === 'mcp' &&
+    args[1] === 'ensure' &&
+    CONTROL_PLANE_HARNESSES.has(args[2]!)
+  )
+}
+
 function safeWarning(warn: (message: string) => void, code: WarningCode) {
   warn(`[876 Projects presence] ${code}; command continues.`)
 }
@@ -74,7 +114,7 @@ async function readOwnedActiveSession(
   env: PresenceEnvironment,
   lifetime: AbortSignal,
   warn: (message: string) => void
-): Promise<HarnessSession | null> {
+): Promise<{ session: HarnessSession; execution: Execution } | null> {
   const sessionId = readId(env, 'PROJECTS_HARNESS_SESSION_ID')
   const executionId = readId(env, 'PROJECTS_EXECUTION_ID')
   if (!sessionId || !executionId) {
@@ -168,7 +208,7 @@ async function readOwnedActiveSession(
     safeWarning(warn, 'identity')
     return null
   }
-  return session
+  return { session, execution }
 }
 
 /**
@@ -230,17 +270,18 @@ export function startProcessPresence(
   }
 
   const initialize = async () => {
-    const session = await readOwnedActiveSession(
+    const owned = await readOwnedActiveSession(
       client,
       config,
       env,
       lifetime,
       reportWarning
     )
-    if (!session) {
+    if (!owned) {
       if (!stopped && !lifetime.aborted) onLeaseLost?.('claim')
       return
     }
+    const session = owned.session
     if (stopped || lifetime.aborted) return
     if (!isActive()) {
       onLeaseLost?.('claim')
@@ -416,23 +457,62 @@ export async function runChildCommand(
   const spawnChild = dependencies.spawnChild ?? spawn
   // A child command cannot prove that an existing interactive execution is
   // working. Native observation owns that lifecycle, including idle and stop.
+  // Managed commands run only while admission holds: lineage verified (or
+  // freshly registered with wrapper-owned observation) and a live observed
+  // lease covering the execution. Without admission the wrapper denies the
+  // spawn, records the diagnostic, and emits the repair the agent must
+  // perform; the AI session itself continues and retries after repairing.
+  // Only exact control-plane argv (repair/status entrypoints) runs unadmitted.
+  // The unmanaged generic process-runner path stays outside Projects admission.
+  const client = dependencies.client
+  const config = dependencies.config
   const claimsProcessOwnership =
     !env.PROJECTS_EXECUTION_ID && !env.PROJECTS_HARNESS_SESSION_ID
-  if (
-    dependencies.client &&
-    dependencies.config &&
+  const wantsRegistration =
     claimsProcessOwnership &&
-    env.PROJECTS_RUN_ID &&
-    env.PROJECTS_HARNESS_KEY
-  ) {
+    Boolean(env.PROJECTS_RUN_ID) &&
+    Boolean(env.PROJECTS_HARNESS_KEY)
+  const managed = !claimsProcessOwnership || wantsRegistration
+  const controlPlane = isControlPlaneCommand(command, args)
+  const deny = async (
+    code: WarningCode | 'native-observation',
+    detail: string
+  ): Promise<number> => {
+    warn(
+      `[876 Projects presence] ${code}; managed command denied and not spawned. PRESENCE REPAIR REQUIRED: ${detail}`
+    )
+    const sessionId =
+      client && config ? readId(env, 'PROJECTS_HARNESS_SESSION_ID') : null
+    if (client && config && sessionId) {
+      try {
+        await recordSessionPresenceFailure(
+          client.delivery.sessions,
+          config.organizationId,
+          sessionId,
+          code,
+          AbortSignal.timeout(5000)
+        )
+      } catch {
+        // Diagnostics are best-effort; the repair directive stands regardless.
+      }
+    }
+    return ADMISSION_DENIED_EXIT_CODE
+  }
+  let denial: {
+    code: WarningCode | 'native-observation'
+    detail: string
+  } | null = null
+  if (managed && (!client || !config))
+    denial = {
+      code: 'config',
+      detail:
+        'operator configuration is missing or invalid; restore configuration, verify the lease, and repair before continuing work.',
+    }
+  else if (wantsRegistration && client && config) {
     try {
-      env = await registerProcessExecution(
-        dependencies.client,
-        dependencies.config,
-        env
-      )
+      env = await registerProcessExecution(client, config, env)
     } catch {
-      safeWarning(warn, 'identity')
+      // Unregistered below: one directive covers failed and partial lineage.
     }
   }
   const ownsExecutionLifecycle =
@@ -440,10 +520,52 @@ export async function runChildCommand(
     Boolean(env.PROJECTS_EXECUTION_ID) &&
     Boolean(env.PROJECTS_HARNESS_SESSION_ID)
   const mayObserveExecution = ownsExecutionLifecycle
-  if (env.PROJECTS_EXECUTION_ID && !ownsExecutionLifecycle)
-    warn(
-      '[876 Projects presence] Existing executions require native lifecycle observation; the command runs without a process lease.'
+  if (!claimsProcessOwnership && client && config) {
+    const owned = await readOwnedActiveSession(
+      client,
+      config,
+      env,
+      AbortSignal.timeout(15000),
+      warn
     )
+    if (!owned) {
+      denial = {
+        code: 'identity',
+        detail:
+          'execution lineage could not be verified; check the lineage, verify the lease, and repair before continuing work.',
+      }
+    } else {
+      const lease = observedExecutionLease(
+        owned.execution,
+        owned.session,
+        Math.floor(Date.now() / 1000)
+      )
+      if (lease.state !== 'live')
+        denial = {
+          code: 'native-observation',
+          detail: `no observed lease covers execution ${owned.execution.id}; attach the native-session companion for this session, verify with delivery_live_scopes_list, and repair before continuing work.`,
+        }
+      else
+        warn(
+          '[876 Projects presence] native lifecycle observation owns this execution; running under the observed lease.'
+        )
+    }
+  } else if (managed && !ownsExecutionLifecycle && client && config) {
+    denial = {
+      code: 'identity',
+      detail:
+        'process execution could not be registered; supply PROJECTS_RUN_ID and PROJECTS_HARNESS_KEY or diagnose with 876 mcp doctor, verify the lease, and repair before continuing work.',
+    }
+  }
+  if (denial) {
+    if (controlPlane) {
+      warn(
+        `[876 Projects presence] control-plane command runs without admission (${denial.code}); repair presence before running managed commands.`
+      )
+    } else {
+      return deny(denial.code, denial.detail)
+    }
+  }
   let child: ChildLike
   try {
     child = spawnChild(command, args, {
@@ -452,7 +574,7 @@ export async function runChildCommand(
       env: childEnvironment(env),
     })
   } catch {
-    safeWarning(warn, 'command')
+    warn('[876 Projects presence] command; command failed to start.')
     if (dependencies.client && dependencies.config && ownsExecutionLifecycle) {
       try {
         await finishProcessExecution(
@@ -462,7 +584,9 @@ export async function runChildCommand(
           127
         )
       } catch {
-        safeWarning(warn, 'identity')
+        warn(
+          '[876 Projects presence] identity; exit reconciliation unavailable.'
+        )
       }
     }
     return 127
@@ -501,7 +625,7 @@ export async function runChildCommand(
       resolve(code)
     }
     child.once('error', () => {
-      safeWarning(warn, 'command')
+      warn('[876 Projects presence] command; command failed to start.')
       finish(127)
     })
     child.once(
@@ -529,7 +653,7 @@ export async function runChildCommand(
         exitCode
       )
     } catch {
-      safeWarning(warn, 'refresh')
+      warn('[876 Projects presence] refresh; exit reconciliation unavailable.')
     }
   }
   return exitCode

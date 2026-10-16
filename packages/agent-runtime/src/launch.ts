@@ -470,17 +470,25 @@ export async function launchAgent(
     token = issued.data.token
     // Separate ingestion-scoped observer credential (§20.3): the child
     // runtime reports telemetry under this credential, never under the
-    // MCP delegation token. Telemetry failure degrades observability
-    // but never blocks the launch (P8).
+    // MCP delegation token. The launch itself proceeds because a worker
+    // that does not exist yet cannot be held; enforcement happens
+    // worker-side, where the presence wrapper denies the worker's managed
+    // commands until its admission verifies. The warnings below carry the
+    // exact worker repair path, not an advisory suggestion.
     const sessionFlag = launchCommand.indexOf('--session-id')
     const externalSessionId =
       tracked.externalSessionId ??
       (request.harnessId === 'claude' && sessionFlag > 0
         ? (launchCommand[sessionFlag + 1] ?? null)
         : null)
+    const repairDuty =
+      'the worker must establish live presence, verify the lease, and repair before continuing work; ' +
+      'its presence wrapper denies managed commands until admission verifies. ' +
+      'Worker repair path: run `876 mcp doctor`, then `876 mcp ensure <harness>` to reconcile ' +
+      'registration, attach the native-session companion, and verify with delivery_live_scopes_list'
     if (!externalSessionId) {
       base.warnings.push(
-        'telemetry unavailable: native session identity is not known before launch'
+        `telemetry unavailable: native session identity is not known before launch; ${repairDuty}`
       )
     } else {
       const registered = await projects.registerObserver({
@@ -493,7 +501,7 @@ export async function launchAgent(
       })
       if (registered.error || !registered.data) {
         base.warnings.push(
-          `telemetry unavailable: observer registration failed: ${registered.error}`
+          `telemetry unavailable: observer registration failed: ${registered.error}; ${repairDuty}`
         )
       } else {
         const minted = await projects.mintObserverCredential(
@@ -504,7 +512,7 @@ export async function launchAgent(
         )
         if (minted.error || !minted.data) {
           base.warnings.push(
-            `telemetry unavailable: observer credential mint failed: ${minted.error}`
+            `telemetry unavailable: observer credential mint failed: ${minted.error}; ${repairDuty}`
           )
         } else {
           observerCredentialId = minted.data.id

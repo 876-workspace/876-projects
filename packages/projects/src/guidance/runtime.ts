@@ -1,5 +1,8 @@
 import type { CompactRunContext, Execution, HarnessSession } from '../contracts'
-import { LIVE_EXECUTION_TTL_SECONDS } from '../delivery-enums'
+import {
+  LIVE_EXECUTION_TTL_SECONDS,
+  PRESENCE_REPAIR_GRACE_SECONDS,
+} from '../delivery-enums'
 import type { ObserverHealth } from '../runtime/display-state'
 import type {
   RuntimeGuidanceBoundary,
@@ -50,6 +53,21 @@ const DEGRADED_OBSERVER_HEALTH: ReadonlySet<ObserverHealth> = new Set([
   'lost',
 ])
 
+/**
+ * Repair is due when the lease never existed or lapsed past the grace
+ * window. Turn transitions and brief idle gaps re-observe on their own;
+ * nagging those would train agents to ignore the obligation.
+ */
+function presenceRepairDue(
+  presence: { leaseObservedAt: number | null },
+  now: number
+): boolean {
+  return (
+    presence.leaseObservedAt === null ||
+    now - presence.leaseObservedAt > PRESENCE_REPAIR_GRACE_SECONDS
+  )
+}
+
 export function projectRuntimeGuidance(
   execution: Execution,
   context: CompactRunContext,
@@ -76,8 +94,10 @@ export function projectRuntimeGuidance(
   const audit = boundary === 'handoff' || boundary === 'stop'
   // Observer-owned executions never ask the model to maintain leases:
   // the runtime plane owns liveness, and only a degraded observer at a
-  // disclosure boundary produces an advisory. Without runtime input the
-  // legacy lease obligations apply unchanged.
+  // disclosure boundary produces an advisory. Every other active execution
+  // without a live lease gets an automatic repair obligation by default:
+  // establish presence, verify the lease, repair the adapter when
+  // verification fails, then continue work.
   if (runtime?.observerOwned) {
     if (
       active &&
@@ -87,18 +107,22 @@ export function projectRuntimeGuidance(
     )
       add(
         'TELEMETRY_DEGRADED',
-        `Runtime telemetry is ${runtime.observerHealth}. Continue authorized work; 876 reconciles observability separately.`,
-        undefined,
+        `Runtime telemetry is ${runtime.observerHealth}. Disclose the degradation and verify observer recovery before continuing work.`,
+        'observer_status_get',
         'important'
       )
-  } else if (runtime?.observerOwned === false) {
-    if (active && presence.state !== 'live')
+  } else {
+    if (active && presence.state !== 'live' && presenceRepairDue(presence, now))
       add(
         'PRESENCE_MISSING',
-        'This exact Execution lacks a fresh native lease. Repair and verify its adapter.',
+        'This exact Execution has no live lease. Establish live presence, verify the lease, and repair the adapter when verification fails, before continuing work.',
         'delivery_live_scopes_list'
       )
-    if (active && ['startup', 'resume', 'compact'].includes(boundary))
+    if (
+      active &&
+      presence.state !== 'live' &&
+      ['startup', 'resume', 'compact'].includes(boundary)
+    )
       add(
         'PRESENCE_VERIFY_DUE',
         'Verify a new lease observation and subsequent renewal for this native runtime.',

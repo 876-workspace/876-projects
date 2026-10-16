@@ -42,7 +42,7 @@ For AI agent protocols, reading/writing guidelines, and system prompt snippets, 
 | `dev`            | `pnpm --filter @876/projects-mcp dev`                               | Run server with `tsx` under the `react-server` condition.                                      |
 | `start`          | `pnpm --filter @876/projects-mcp start`                             | Run compiled bundle with Node under the `react-server` condition.                              |
 | `mcp`            | `pnpm --filter @876/projects-mcp mcp`                               | Rebuild, then serve the compiled bundle: the MCP client entry.                                 |
-| `doctor`         | `pnpm --filter @876/projects-mcp doctor`                            | Non-secret diagnostics: config presence plus remote reachability.                              |
+| `doctor`         | `pnpm --filter @876/projects-mcp doctor`                            | Non-secret diagnostics: config, presence-identity viability, plus remote reachability.         |
 | `tracking:defer` | `pnpm --filter @876/projects-mcp tracking:defer -- --summary "..."` | Write a gitignored `.876/pending-tracking/` note when Projects is unreachable. No network use. |
 
 ## Environment
@@ -181,8 +181,14 @@ pnpm --filter @876/projects-mcp presence -- opencode run -m <model> --variant ma
 The wrapper needs the standard Projects operator configuration above plus
 `PROJECTS_RUN_ID` and `PROJECTS_HARNESS_KEY`, with no pre-existing session or
 execution IDs. It registers the actual process before launch and verifies its
-session, execution, Run and Project before refreshing every 25 seconds. It starts
-the command even if Projects is unavailable, forwards signals, and stops
+session, execution, Run and Project before refreshing every 25 seconds.
+A managed command runs only while admission holds: verified lineage (or a fresh
+wrapper-owned registration) plus a live observed lease. Without admission the
+wrapper denies the spawn with exit code 75, records the diagnostic, and prints
+the exact `PRESENCE REPAIR REQUIRED` directive; the AI session itself continues
+and retries after repairing. Only exact control-plane argv (`876 mcp
+discover|doctor|sync`, `876 mcp ensure <harness>`, `876-projects-doctor`) runs
+unadmitted so repair stays possible. The wrapper forwards signals and stops
 refreshing when the child exits. Clean exit finishes its own execution; it never
 completes the Run. Supplied pre-existing lineage is neither refreshed nor
 finished: existing interactive work uses the native companion.

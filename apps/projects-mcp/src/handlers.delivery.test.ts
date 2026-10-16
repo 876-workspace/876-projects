@@ -847,6 +847,9 @@ describe('delivery handlers', () => {
       sourceRef: 'launch:unique',
     })
     expect(result.isError).toBeUndefined()
+    // Text-only MCP clients never see structuredContent: the raw token must
+    // be readable in the text exactly once.
+    expect(textOf(result)).toContain('pjdt_raw')
   })
 
   it('execution_report submits the report', async () => {
