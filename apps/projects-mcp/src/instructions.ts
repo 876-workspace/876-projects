@@ -26,8 +26,7 @@ Do not create model heartbeat/lease traffic or add tracking mechanics to
 semantic todos. Read execution_runtime_state_get only for an explicit presence
 assertion, a deterministic degraded-telemetry warning, or assigned observability
 work. Runtime telemetry cannot prove tests, review, acceptance or Run completion.
-Load \`876-projects-legacy-presence.md\` only when runtime state explicitly selects
-legacy fallback. Missing runtime state means presence is unverified: establish,
+Load \`.agents/compat/876-projects-legacy-presence.md\` only when runtime state explicitly selects legacy fallback. Missing runtime state means presence is unverified: establish,
 verify and repair before continuing work. Startup and recovery admission
 require a fresh runtime assertion, never a model lease loop.
 `

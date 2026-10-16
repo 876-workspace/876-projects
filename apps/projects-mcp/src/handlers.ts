@@ -3424,7 +3424,7 @@ export async function handleDelegationTokenCreate(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `Delegation token ${result.data.id} issued for execution ${result.data.executionId}; expires at ${result.data.expiresAt}. The raw token is shown once and never stored.`,
+    `Delegation token ${result.data.id} issued for execution ${result.data.executionId}; expires at ${result.data.expiresAt}. Raw token (shown once, never stored): ${result.data.token}`,
     { token: result.data }
   )
 }
