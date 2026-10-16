@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { cn } from '@876/core/utils'
 import type { Result } from '@876/projects/contracts'
 import type { TrackingHealthResult } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
+import { CheckCircle, Clock, Minus } from '@876/ui/icons'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
@@ -49,7 +51,7 @@ const RUN_SECTION_GROUPS = [
 ] as const
 
 const linkClass =
-  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'focus-visible:outline-info -mx-1 rounded-md px-1 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2'
 
 /** Server-only result boundary: expected errors remain local to their section. */
 function ResultRegion<T>({
@@ -226,38 +228,52 @@ export function RunTrackingHealthPanel({
           </StatusDot>
         </div>
         {trackingHealth ? (
-          <ul className="grid gap-x-5 gap-y-1 text-[12px] sm:grid-cols-2">
-            {trackingHealth.requirements.map((requirement) => (
-              <li
-                key={requirement.kind}
-                className="flex min-w-0 items-start gap-2"
-                title={requirement.reason}
-              >
-                <span
-                  aria-hidden="true"
-                  className={
-                    requirement.state === 'satisfied'
-                      ? 'text-good'
-                      : requirement.state === 'not-required'
-                        ? 'text-fg-muted'
-                        : 'text-warn'
-                  }
+          <ul className="grid gap-x-5 sm:grid-cols-2">
+            {trackingHealth.requirements.map((requirement) => {
+              const satisfied = requirement.state === 'satisfied'
+              const notRequired = requirement.state === 'not-required'
+              return (
+                <li
+                  key={requirement.kind}
+                  className="border-line flex min-w-0 items-center gap-2 border-b py-1.5 last:border-b-0"
+                  title={requirement.reason}
                 >
-                  {requirement.state === 'satisfied'
-                    ? '✓'
-                    : requirement.state === 'not-required'
-                      ? '–'
-                      : '!'}
-                </span>
-                <span className="text-fg min-w-0">
-                  {requirement.kind === 'steps'
-                    ? stepsLabel
-                    : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
-                      requirement.kind)}
-                  <span className="text-fg-muted"> · {requirement.state}</span>
-                </span>
-              </li>
-            ))}
+                  {satisfied ? (
+                    <CheckCircle
+                      aria-hidden="true"
+                      className="text-good size-4 shrink-0"
+                    />
+                  ) : notRequired ? (
+                    <Minus
+                      aria-hidden="true"
+                      className="text-fg-subtle size-4 shrink-0"
+                    />
+                  ) : (
+                    <Clock
+                      aria-hidden="true"
+                      className="text-warn size-4 shrink-0"
+                    />
+                  )}
+                  <span className="text-fg min-w-0 flex-1 truncate text-[12.5px]">
+                    {requirement.kind === 'steps'
+                      ? stepsLabel
+                      : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
+                        requirement.kind)}
+                  </span>
+                  <StatusDot
+                    tone={
+                      satisfied
+                        ? 'positive'
+                        : notRequired
+                          ? 'neutral'
+                          : 'warning'
+                    }
+                  >
+                    {requirement.state}
+                  </StatusDot>
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <p className="text-fg-muted text-[12px]">
@@ -888,24 +904,27 @@ export function RunTabs({
             ))}
           </div>
         ) : null}
-        <div className="border-line hidden flex-wrap gap-x-5 gap-y-1 border-b sm:flex">
-          {sectionLabels.map((label) => {
-            const active = activeSection === label.toLowerCase()
-            return (
-              <Link
-                key={label}
-                href={sectionHref(label.toLowerCase())}
-                aria-current={active ? 'page' : undefined}
-                className={`focus-visible:outline-info -mb-px min-h-10 content-center border-b-2 px-0.5 text-[12.5px] focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  active
-                    ? 'border-fg text-fg font-medium'
-                    : 'text-fg-muted hover:text-fg border-transparent'
-                }`}
-              >
-                {label}
-              </Link>
-            )
-          })}
+        <div className="projects-tab-rail mt-4 hidden sm:block">
+          <div className="projects-tab-track">
+            {sectionLabels.map((label) => {
+              const active = activeSection === label.toLowerCase()
+              return (
+                <Link
+                  key={label}
+                  href={sectionHref(label.toLowerCase())}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
+                    active
+                      ? 'bg-surface text-fg shadow-raised'
+                      : 'text-fg-muted hover:text-fg'
+                  )}
+                >
+                  {label}
+                </Link>
+              )
+            })}
+          </div>
         </div>
       </nav>
       {children}

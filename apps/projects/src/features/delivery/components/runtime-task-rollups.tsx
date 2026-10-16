@@ -17,7 +17,7 @@ export function RuntimeTaskRollups({
   if (rollups.length === 0) return null
   return (
     <section aria-label="Task runtime rollups" className="min-w-0">
-      <h3 className="text-fg mb-2 text-sm font-semibold">
+      <h3 className="text-fg mb-2 text-sm font-medium">
         Task segments{' '}
         <span className="text-fg-muted font-normal">· derived</span>
       </h3>

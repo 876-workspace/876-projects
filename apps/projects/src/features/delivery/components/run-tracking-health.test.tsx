@@ -32,14 +32,14 @@ describe('RunTrackingHealthPanel', () => {
     render(<RunTrackingHealthPanel trackingHealth={attention} />)
     expect(screen.getByText('attention required')).toBeInTheDocument()
     expect(screen.getByText('Documentation').closest('li')).toHaveTextContent(
-      'Documentation · pending'
+      'Documentationpending'
     )
     expect(screen.getByText('Verification').closest('li')).toHaveTextContent(
-      'Verification · satisfied'
+      'Verificationsatisfied'
     )
     expect(
       screen.getByText('Development links').closest('li')
-    ).toHaveTextContent('Development links · not-required')
+    ).toHaveTextContent('Development linksnot-required')
   })
 
   it('shows unavailable when Projects context cannot be read', () => {

@@ -147,7 +147,7 @@ function RuntimeExecutionStrip({
             aria-current={active ? 'true' : undefined}
             className={
               active
-                ? 'border-line bg-surface rounded-xl border p-3'
+                ? 'border-line bg-card rounded-xl border p-3'
                 : 'border-line rounded-xl border border-dashed p-3 hover:underline'
             }
           >

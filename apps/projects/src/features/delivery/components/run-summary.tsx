@@ -1,11 +1,13 @@
-import Link from 'next/link'
 import type {
   Run,
   Execution,
   Verification,
   AcceptanceCriterion,
 } from '@876/projects/contracts'
+import { EntityChip } from '@/design-system/primitives/entity-chip'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { StatBlock } from '@/design-system/data/stat-block'
+import { VerificationBar } from '@/design-system/data/hatch-bar'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ExecutionAttribution } from './execution-attribution'
 
@@ -17,15 +19,20 @@ export function VerificationSummary({
   const counts = { passed: 0, failed: 0, pending: 0, skipped: 0 }
   for (const check of checks) counts[check.status]++
   return (
-    <span className="inline-flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11.5px]">
-      <span className="text-good">✓ {counts.passed} passed</span>
-      <span
-        className={counts.failed ? 'text-bad font-medium' : 'text-fg-muted'}
-      >
-        × {counts.failed} failed
+    <span className="flex min-w-0 flex-col gap-2">
+      <VerificationBar
+        passed={counts.passed}
+        failed={counts.failed}
+        pending={counts.pending}
+        skipped={counts.skipped}
+        label={`${counts.passed} passed, ${counts.failed} failed, ${counts.pending} pending, ${counts.skipped} skipped`}
+      />
+      <span className="flex min-w-0 flex-wrap gap-1.5">
+        <StatusDot tone="positive">{counts.passed} passed</StatusDot>
+        <StatusDot tone="negative">{counts.failed} failed</StatusDot>
+        <StatusDot tone="info">{counts.pending} pending</StatusDot>
+        <StatusDot tone="neutral">{counts.skipped} skipped</StatusDot>
       </span>
-      <span className="text-warn">◌ {counts.pending} pending</span>
-      <span className="text-fg-muted">– {counts.skipped} skipped</span>
     </span>
   )
 }
@@ -66,6 +73,11 @@ export function RunSummary({
     run.startedAt === null
       ? null
       : Math.max(0, (run.completedAt ?? now) - run.startedAt)
+  const owner = ownerLabel ?? run.createdByUserId
+  const resolvedCriteria = criteria
+    ? criteria.filter((c) => c.status === 'passed' || c.status === 'waived')
+        .length
+    : null
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -81,68 +93,94 @@ export function RunSummary({
           </StatusDot>
         </div>
         {issue ? (
-          <Link
-            href={`/issues/${issue.identifier}`}
-            className="focus-visible:outline-info mt-2 inline-block max-w-full min-w-0 rounded-sm text-[12.5px] [overflow-wrap:anywhere] break-words underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {issue.identifier} · {issue.title}
-          </Link>
+          <div className="mt-2 max-w-full">
+            <EntityChip href={`/issues/${issue.identifier}`}>
+              {issue.identifier} · {issue.title}
+            </EntityChip>
+          </div>
         ) : null}
       </div>
       <ProjectsCard>
-        <dl className="grid gap-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-fg-muted">Owner</dt>
-            <dd className="text-fg [overflow-wrap:anywhere] break-words">
-              {ownerLabel ?? run.createdByUserId ?? 'Not recorded'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Executions</dt>
-            <dd className="text-fg">{executions?.length ?? 'Unavailable'}</dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Reports on this page</dt>
-            <dd className="text-fg">
-              {reportCount ?? 'Unavailable'}
-              {reportsHaveMore ? '+' : ''}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Verification</dt>
-            <dd className="text-fg">
-              {checks ? <VerificationSummary checks={checks} /> : 'Unavailable'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Acceptance</dt>
-            <dd className="text-fg">
-              {criteria
-                ? `${criteria.filter((c) => c.status === 'passed' || c.status === 'waived').length} / ${criteria.length} resolved`
-                : 'Unavailable'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Base branch</dt>
-            <dd className="text-fg [overflow-wrap:anywhere] break-words">
-              {run.baseBranch ?? 'Not recorded'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Working branch</dt>
-            <dd className="text-fg [overflow-wrap:anywhere] break-words">
-              {run.workingBranch ?? 'Not recorded'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted">Duration</dt>
-            <dd className="text-fg">
-              {duration === null
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+          <StatBlock
+            size="sm"
+            label="Owner"
+            value={owner ?? 'Not recorded'}
+            muted={!owner}
+          />
+          <StatBlock
+            size="sm"
+            label="Executions"
+            value={executions?.length ?? 'Unavailable'}
+            muted={executions === null}
+          />
+          <StatBlock
+            size="sm"
+            label="Reports on this page"
+            value={
+              reportCount === null
+                ? 'Unavailable'
+                : `${reportCount}${reportsHaveMore ? '+' : ''}`
+            }
+            muted={reportCount === null}
+          />
+          <StatBlock
+            size="sm"
+            label="Acceptance"
+            value={
+              criteria === null || resolvedCriteria === null
+                ? 'Unavailable'
+                : `${resolvedCriteria} / ${criteria.length} resolved`
+            }
+            muted={criteria === null}
+          />
+          <StatBlock
+            size="sm"
+            label="Base branch"
+            value={
+              run.baseBranch ? (
+                <EntityChip mono>{run.baseBranch}</EntityChip>
+              ) : (
+                'Not recorded'
+              )
+            }
+            muted={!run.baseBranch}
+          />
+          <StatBlock
+            size="sm"
+            label="Working branch"
+            value={
+              run.workingBranch ? (
+                <EntityChip mono>{run.workingBranch}</EntityChip>
+              ) : (
+                'Not recorded'
+              )
+            }
+            muted={!run.workingBranch}
+          />
+          <StatBlock
+            size="sm"
+            label="Duration"
+            value={
+              duration === null
                 ? 'Not started'
-                : `${Math.floor(duration / 60)} minutes`}
-            </dd>
+                : `${Math.floor(duration / 60)} minutes`
+            }
+            muted={duration === null}
+          />
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <span className="text-fg-muted text-caption block truncate">
+              Verification
+            </span>
+            {checks ? (
+              <VerificationSummary checks={checks} />
+            ) : (
+              <span className="text-fg-subtle block text-[15px] leading-snug font-medium tracking-tight">
+                Unavailable
+              </span>
+            )}
           </div>
-        </dl>
+        </div>
         {orchestrators.length ? (
           <div className="mt-4 flex flex-col gap-2">
             <h3 className="text-fg text-[12.5px] font-medium">Orchestrators</h3>

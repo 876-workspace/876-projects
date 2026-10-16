@@ -193,7 +193,7 @@ export function BoardDragBoard({
               count={columnIssues.length}
             >
               {columnIssues.length === 0 ? (
-                <p className="text-fg-subtle flex items-center justify-center py-8 text-xs">
+                <p className="text-fg-muted flex items-center justify-center py-8 text-xs">
                   Drop issues here
                 </p>
               ) : (

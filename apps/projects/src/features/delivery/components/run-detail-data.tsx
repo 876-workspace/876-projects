@@ -1,7 +1,8 @@
-import Link from 'next/link'
 import { Suspense } from 'react'
+import { MapIcon } from '@876/ui/icons'
 import { nowUnixSeconds } from '@876/core/timestamps'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import type {
@@ -280,12 +281,15 @@ export async function RunDetailData({
   return (
     <>
       {canViewDocs ? (
-        <Link
-          className="focus-visible:outline-info mb-4 inline-block rounded-sm text-[12.5px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          href={`/projects/${encodeURIComponent(result.data.projectId)}/software/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
-        >
-          View Change Tour
-        </Link>
+        <div className="mb-4 flex justify-end">
+          <ProjectsButton
+            variant="ghost"
+            href={`/projects/${encodeURIComponent(result.data.projectId)}/software/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
+          >
+            <MapIcon aria-hidden="true" />
+            View Change Tour
+          </ProjectsButton>
+        </div>
       ) : null}
       <RunTabs
         runId={result.data.id}

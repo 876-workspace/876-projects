@@ -23,7 +23,7 @@ export function IssueDetailsRail({
       >
         <div className="flex flex-col gap-4">
           {details}
-          <div className="border-line bg-surface rounded-card overflow-hidden border">
+          <div className="border-line bg-card rounded-card overflow-hidden border">
             {children}
           </div>
         </div>

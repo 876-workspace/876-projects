@@ -94,6 +94,23 @@ export function liveWorkWithAttempts() {
     sessionLastSeenAt: null,
     reportStatus: null,
     harnessSessionId: null,
+    // Mirror activeExecutionSummarySchema defaults: liveWork() overrides are
+    // typed as contract output, where defaulted fields are required.
+    parentExecutionId: null,
+    delegationDepth: null,
+    briefId: null,
+    finishedAt: null,
+    harnessVersion: null,
+    controllerHarnessKey: null,
+    runtimeConfiguration: null,
+    leaseObservedAt: null,
+    lastServerActivityAt: null,
+    modelName: null,
+    harnessName: null,
+    modelIconKey: null,
+    harnessIconKey: null,
+    attributionResolution: 'unknown',
+    modelProviderKey: null,
   } as const
   const livePresence = {
     state: 'live',

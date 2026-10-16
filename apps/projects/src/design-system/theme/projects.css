@@ -72,6 +72,82 @@ body {
   .projects-page {
     padding: 0;
   }
+
+  /* The sidebar nav owns its scroll region; the thumb stays invisible
+     until hover so a scrolled list still advertises itself. */
+  .projects-sidebar nav {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .projects-sidebar nav:hover {
+    scrollbar-color: rgb(0 0 0 / 0.15) transparent;
+  }
+
+  .projects-sidebar nav::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .projects-sidebar nav::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .projects-sidebar nav:hover::-webkit-scrollbar-thumb {
+    background: rgb(0 0 0 / 0.15);
+  }
+
+  .projects-sidebar nav::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ── Framed desktop shell ──────────────────────────────────────────
+   At 1024px and up the app lives inside a rounded shell on the
+   backdrop; below that the canvas goes full-bleed. */
+@media (min-width: 64rem) {
+  body {
+    background-color: var(--projects-backdrop);
+  }
+
+  .projects-root {
+    min-height: 0;
+    height: calc(100dvh - 24px);
+    margin: 12px;
+    width: calc(100% - 24px);
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-shell);
+    background-color: var(--projects-frame);
+    box-shadow: var(--projects-shadow-shell);
+    overflow: hidden;
+  }
+
+  .projects-sidebar {
+    position: static;
+    height: auto;
+    width: 232px;
+  }
+
+  .projects-main {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 28px 32px 40px;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.15) transparent;
+  }
+
+  .projects-main::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .projects-main::-webkit-scrollbar-thumb {
+    background: rgb(0 0 0 / 0.15);
+    border-radius: 999px;
+  }
+
+  .projects-main::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 /* ── Page titles ─────────────────────────────────────────────────────
@@ -80,7 +156,7 @@ body {
   color: var(--projects-fg);
   font-size: var(--projects-text-title);
   line-height: 1.08;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.035em;
 }
 
@@ -119,7 +195,7 @@ body {
   color: var(--projects-fg);
   font-size: var(--projects-text-section-title);
   line-height: 1.25;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
@@ -134,6 +210,9 @@ body {
 }
 
 .projects-section-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--projects-fg-muted);
   font-size: 13px;
   line-height: 1.4;
@@ -265,7 +344,7 @@ body {
 }
 
 .projects-table tbody tr:hover {
-  background-color: var(--projects-hover);
+  background-color: rgb(255 255 255 / 0.6);
 }
 
 .projects-table tbody tr[data-selected='true'],
@@ -288,4 +367,34 @@ body {
 
 .projects-no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Focus and motion ──────────────────────────────────────────────
+   Zero-specificity fallback ring so every keyboard-reachable control
+   shows the info ring even where a component sets no explicit one;
+   component-level focus-visible utilities always win. Motion stays at
+   120ms for hover fills and 180ms for tab/segment changes, and honors
+   reduced-motion. */
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [tabindex]
+):focus-visible {
+  outline: 2px solid var(--projects-info);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects-root *,
+  .projects-root *::before,
+  .projects-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

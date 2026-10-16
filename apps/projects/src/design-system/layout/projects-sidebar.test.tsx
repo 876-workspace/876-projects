@@ -63,7 +63,6 @@ const baseProps = {
     orgSwitcher: true,
   },
   notificationCount: 0,
-  timerProjects: [],
   searchNavigation: [{ title: 'Projects', href: '/projects' }],
   createActions: [
     { label: 'Issue', href: '/issues/new' },
@@ -99,12 +98,12 @@ describe('ProjectsSidebar', () => {
     )
   })
 
-  it('labels secondary groups and leaves the first group unlabeled', () => {
+  it('labels every group including the first', () => {
     renderSidebar()
 
     // The group label renders as plain text next to the same-titled link.
     expect(screen.getAllByText('Settings')).toHaveLength(2)
-    expect(screen.queryByText('Workspace')).not.toBeInTheDocument()
+    expect(screen.getByText('Workspace')).toBeInTheDocument()
   })
 
   it('hides labels and keeps icon links when collapsed', () => {

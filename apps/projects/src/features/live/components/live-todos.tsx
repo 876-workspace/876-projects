@@ -88,7 +88,7 @@ export function LiveTodos({
     tasks.some((task) => task.runAttempt?.status === 'in-progress')
   return (
     <section aria-label="Todos" className="space-y-2">
-      <h4 className="text-fg text-base font-semibold">Todos</h4>
+      <h4 className="text-fg text-base font-medium">Todos</h4>
       {checklist ? (
         <p className="text-fg-muted text-xs">
           {checklist.source === 'native'

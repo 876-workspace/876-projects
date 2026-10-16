@@ -66,9 +66,9 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
               ref={active ? activeRef : undefined}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'focus-visible:outline-info inline-flex min-h-(--projects-tab-height) shrink-0 items-center rounded-sm px-3.5 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+                'focus-visible:outline-info inline-flex min-h-(--projects-tab-height) shrink-0 items-center rounded-sm px-3.5 text-[13px] whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
                 active
-                  ? 'bg-surface text-fg font-semibold shadow-xs'
+                  ? 'bg-surface text-fg shadow-raised font-medium'
                   : 'text-fg-muted hover:text-fg font-medium'
               )}
             >

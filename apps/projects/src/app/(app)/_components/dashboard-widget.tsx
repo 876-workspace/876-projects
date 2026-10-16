@@ -96,7 +96,7 @@ export function ProjectsDashboardWidget({
     return (
       <section
         data-slot="dashboard-widget"
-        className="border-line bg-surface flex flex-col gap-1 rounded-[18px] border p-5"
+        className="border-line bg-card flex flex-col gap-1 rounded-[18px] border p-5"
       >
         <h3 className="text-fg text-[13px] font-medium">{widget.title}</h3>
         <p className="text-fg-muted text-[12.5px]">Widget data mismatch</p>
@@ -107,7 +107,7 @@ export function ProjectsDashboardWidget({
   return (
     <section
       data-slot="dashboard-widget"
-      className="border-line bg-surface flex flex-col gap-3 rounded-[18px] border p-5"
+      className="border-line bg-card flex flex-col gap-3 rounded-[18px] border p-5"
     >
       <h3 className="text-fg text-[13px] font-medium">{widget.title}</h3>
       {data.kind === 'record-count' ? (

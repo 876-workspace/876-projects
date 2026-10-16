@@ -20,7 +20,7 @@ export default function ErrorBoundary({
           {error.message || 'This section could not be rendered.'}
         </p>
         {error.digest ? (
-          <p className="text-fg-subtle font-mono text-[11px]">{error.digest}</p>
+          <p className="text-fg-muted font-mono text-[11px]">{error.digest}</p>
         ) : null}
         <div>
           <ProjectsButton type="button" onClick={retry}>

@@ -13,7 +13,6 @@ import { ProjectsFrame } from '@/design-system/layout/projects-frame'
 import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
 import type { CreateAction } from '@/lib/auth/create-actions'
 
-import type { SidebarTimerProject } from './sidebar-timer'
 import { FloatingGlobalAdd } from './global-add'
 import { MobileNav } from './mobile-nav'
 import { TabBar } from './tab-bar'
@@ -29,7 +28,6 @@ export async function Shell({
   uiFeatures,
   navigation,
   notificationCount = 0,
-  timerProjects = [],
   createActions,
 }: {
   children: ReactNode
@@ -40,7 +38,6 @@ export async function Shell({
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
   notificationCount?: number
-  timerProjects?: readonly SidebarTimerProject[]
   createActions: CreateAction[]
 }) {
   const sidebarCookie = (await cookies()).get('sidebar_state')
@@ -63,7 +60,6 @@ export async function Shell({
           apps={apps}
           uiFeatures={uiFeatures}
           notificationCount={notificationCount}
-          timerProjects={timerProjects}
           searchNavigation={searchNavigation}
           createActions={createActions}
           defaultCollapsed={defaultCollapsed}

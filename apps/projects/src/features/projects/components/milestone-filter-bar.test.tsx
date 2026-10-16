@@ -59,7 +59,10 @@ describe('MilestoneFilterBar', () => {
     renderBar({ project: 'prj_1', status: 'active' })
 
     expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
-    expect(screen.getByLabelText('Status')).toHaveValue('active')
+    expect(screen.getByRole('link', { name: 'Active' })).toHaveAttribute(
+      'aria-current',
+      'true'
+    )
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
@@ -75,16 +78,17 @@ describe('MilestoneFilterBar', () => {
     expect(requestSubmit.mock.instances[0]).toBe(document.querySelector('form'))
   })
 
-  it('submits the form when the status filter changes', () => {
-    const requestSubmit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit')
-    renderBar()
+  it('links status segments that preserve the project filter', () => {
+    renderBar({ project: 'prj_1', status: 'active' })
 
-    fireEvent.change(screen.getByLabelText('Status'), {
-      target: { value: 'completed' },
-    })
-
-    expect(requestSubmit).toHaveBeenCalledTimes(1)
-    expect(requestSubmit.mock.instances[0]).toBe(document.querySelector('form'))
+    expect(screen.getByRole('link', { name: 'Completed' })).toHaveAttribute(
+      'href',
+      '/milestones?project=prj_1&status=completed'
+    )
+    expect(screen.getByRole('link', { name: 'Active' })).toHaveAttribute(
+      'href',
+      '/milestones?project=prj_1'
+    )
   })
 
   it('submits the changed controls to the milestones route', () => {
@@ -99,13 +103,13 @@ describe('MilestoneFilterBar', () => {
     ).toHaveTextContent('Alpha Redesign')
   })
 
-  it('offers Clear only while a filter is applied', () => {
+  it('offers Reset only while a filter is applied', () => {
     const { unmount } = renderBar()
-    expect(screen.queryByRole('link', { name: 'Clear' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Reset' })).toBeNull()
     unmount()
 
     renderBar({ project: 'prj_1' })
-    expect(screen.getByRole('link', { name: 'Clear' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Reset' })).toHaveAttribute(
       'href',
       '/milestones'
     )

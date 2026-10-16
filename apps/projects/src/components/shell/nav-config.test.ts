@@ -113,17 +113,17 @@ describe('Projects navigation access binding', () => {
       ).flatMap((group) => group.entries.map(({ href }) => href))
     ).toEqual([
       '/',
+      '/my-work',
+      '/time',
       '/projects',
       '/milestones',
       '/cycles',
       '/calendar',
-      '/my-work',
-      '/time',
       '/delivery',
-      '/reports',
       '/issues',
       '/board',
       '/inbox',
+      '/reports',
       '/labels',
       '/settings/users',
       '/settings',
@@ -184,13 +184,29 @@ describe('Projects navigation access binding', () => {
     expect(withoutSources).not.toContain('/my-work')
   })
 
-  it('places Calendar and My Work directly after Cycles', () => {
-    const hrefs = navConfig.flatMap((group) =>
-      group.entries.map(({ href }) => href)
-    )
+  it('groups entries into Work, Plan, Track and Insights', () => {
+    expect(navConfig.map((group) => group.key)).toEqual([
+      'work',
+      'plan',
+      'track',
+      'insights',
+      'configuration',
+      'settings',
+    ])
 
-    expect(hrefs.indexOf('/calendar')).toBe(hrefs.indexOf('/cycles') + 1)
-    expect(hrefs.indexOf('/my-work')).toBe(hrefs.indexOf('/calendar') + 1)
+    const group = (key: string) =>
+      navConfig
+        .find((candidate) => candidate.key === key)!
+        .entries.map(({ href }) => href)
+
+    expect(group('work')).toEqual(['/', '/my-work', '/time'])
+    expect(group('plan')).toEqual([
+      '/projects',
+      '/milestones',
+      '/cycles',
+      '/calendar',
+    ])
+    expect(group('track')).toEqual(['/delivery', '/issues', '/board', '/inbox'])
   })
 
   it('gates Calendar on its module and composes My Work from source permissions', () => {
@@ -198,13 +214,13 @@ describe('Projects navigation access binding', () => {
       .flatMap((group) => group.entries)
       .filter(({ href }) => href === '/calendar' || href === '/my-work')
 
-    expect(entries.map(({ title }) => title)).toEqual(['Calendar', 'My Work'])
+    expect(entries.map(({ title }) => title)).toEqual(['My Work', 'Calendar'])
     expect(entries[0]!.requires).toEqual({
-      module: 'calendar',
-      permission: 'projects.view',
+      anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
     })
     expect(entries[1]!.requires).toEqual({
-      anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
+      module: 'calendar',
+      permission: 'projects.view',
     })
   })
 

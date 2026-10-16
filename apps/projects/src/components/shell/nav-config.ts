@@ -3,7 +3,7 @@ import { defineNavigation } from '@876/core/access'
 /** Projects navigation is resolved on the server before it crosses into the shell. */
 export const navConfig = defineNavigation([
   {
-    key: 'workspace',
+    key: 'work',
     entries: [
       {
         key: 'dashboard',
@@ -13,6 +13,29 @@ export const navConfig = defineNavigation([
         colorClassName: 'text-blue-500 dark:text-blue-400',
         requires: { permission: 'dashboard.view' },
       },
+      {
+        key: 'my-work',
+        title: 'My Work',
+        href: '/my-work',
+        icon: 'my-work',
+        colorClassName: 'text-emerald-500 dark:text-emerald-400',
+        requires: {
+          anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
+        },
+      },
+      {
+        key: 'time',
+        title: 'Time',
+        href: '/time',
+        icon: 'time',
+        colorClassName: 'text-lime-500 dark:text-lime-400',
+        requires: { module: 'time-tracking', permission: 'projects.view' },
+      },
+    ],
+  },
+  {
+    key: 'plan',
+    entries: [
       {
         key: 'projects',
         title: 'Projects',
@@ -45,22 +68,11 @@ export const navConfig = defineNavigation([
         colorClassName: 'text-fuchsia-500 dark:text-fuchsia-400',
         requires: { module: 'calendar', permission: 'projects.view' },
       },
-      {
-        key: 'my-work',
-        title: 'My Work',
-        href: '/my-work',
-        icon: 'my-work',
-        colorClassName: 'text-emerald-500 dark:text-emerald-400',
-        requires: { anyPermission: ['projects.view', 'issues.view', 'delivery.view'] },
-      },
-      {
-        key: 'time',
-        title: 'Time',
-        href: '/time',
-        icon: 'time',
-        colorClassName: 'text-lime-500 dark:text-lime-400',
-        requires: { module: 'time-tracking', permission: 'projects.view' },
-      },
+    ],
+  },
+  {
+    key: 'track',
+    entries: [
       {
         key: 'delivery',
         title: 'Delivery',
@@ -68,14 +80,6 @@ export const navConfig = defineNavigation([
         icon: 'delivery',
         colorClassName: 'text-indigo-500 dark:text-indigo-400',
         requires: { module: 'delivery', permission: 'delivery.view' },
-      },
-      {
-        key: 'reports',
-        title: 'Reports',
-        href: '/reports',
-        icon: 'reports',
-        colorClassName: 'text-violet-500 dark:text-violet-400',
-        requires: { module: 'reports', permission: 'projects.view' },
       },
       {
         key: 'issues',
@@ -100,6 +104,19 @@ export const navConfig = defineNavigation([
         icon: 'issues',
         colorClassName: 'text-amber-500 dark:text-amber-400',
         requires: { module: 'issues', permission: 'issues.view' },
+      },
+    ],
+  },
+  {
+    key: 'insights',
+    entries: [
+      {
+        key: 'reports',
+        title: 'Reports',
+        href: '/reports',
+        icon: 'reports',
+        colorClassName: 'text-violet-500 dark:text-violet-400',
+        requires: { module: 'reports', permission: 'projects.view' },
       },
     ],
   },

@@ -32,7 +32,7 @@ export function ProjectsTableCard({
       {title || description ? (
         <header className="projects-table-card-header">
           {title ? (
-            <h2 className="text-fg text-heading font-semibold tracking-tight">
+            <h2 className="text-fg text-heading font-medium tracking-tight">
               {title}
             </h2>
           ) : null}

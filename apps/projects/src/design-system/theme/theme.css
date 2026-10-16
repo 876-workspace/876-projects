@@ -13,6 +13,7 @@
 @theme inline {
   --color-canvas: var(--projects-canvas);
   --color-shell: var(--projects-shell);
+  --color-card: var(--projects-card);
   --color-surface: var(--projects-surface);
   --color-surface-2: var(--projects-surface-subtle);
   --color-sunken: var(--projects-sunken);
@@ -43,6 +44,7 @@
   --spacing-card: var(--projects-card-padding);
 
   --shadow-sm: var(--projects-shadow-sm);
+  --shadow-raised: var(--projects-shadow-raised);
   --shadow-pop: var(--projects-shadow-pop);
   --shadow-modal: var(--projects-shadow-modal);
 

@@ -8,6 +8,7 @@ import { projects } from '@/lib/clients/projects'
 import { MilestoneFilterBar } from '@/features/projects/components/milestone-filter-bar'
 import type { MilestoneFilterStatus } from '@/features/projects/milestone-filters'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
@@ -24,6 +25,13 @@ function milestoneTone(status: string): StatusTone {
 
 function milestoneLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1)
+}
+
+function projectInitials(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean)
+  if (words.length === 0) return '–'
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase()
+  return `${words[0]![0]}${words[1]![0]}`.toUpperCase()
 }
 
 export async function MilestoneListData({
@@ -50,6 +58,15 @@ export async function MilestoneListData({
   const projectNames = new Map(
     (projectList.data?.data ?? []).map((entry) => [entry.id, entry.name])
   )
+  // A column no row fills earns no space.
+  const hasTarget = rows.some((milestone) => milestone.targetDate !== null)
+  const columns = [
+    { key: 'milestone', header: 'Milestone' },
+    { key: 'project', header: 'Project' },
+    { key: 'status', header: 'Status' },
+    { key: 'owner', header: 'Owner' },
+    ...(hasTarget ? [{ key: 'target', header: 'Target' }] : []),
+  ]
 
   return (
     <div className="flex flex-col gap-3">
@@ -69,18 +86,22 @@ export async function MilestoneListData({
         footer={`${rows.length} milestones in this view`}
       >
         <div className="hidden sm:block">
-          <ProjectsTable
-            caption="Milestones"
-            columns={[
-              { key: 'milestone', header: 'Milestone' },
-              { key: 'project', header: 'Project' },
-              { key: 'status', header: 'Status' },
-              { key: 'owner', header: 'Owner' },
-              { key: 'target', header: 'Target' },
-            ]}
-          >
+          <ProjectsTable caption="Milestones" columns={columns}>
             {rows.length === 0 ? (
-              <ProjectsTableEmpty colSpan={5} title="No milestones yet." />
+              <ProjectsTableEmpty
+                colSpan={columns.length}
+                title="No milestones in this view"
+                description="Milestones group issues into a shippable scope with a target date."
+                action={
+                  <ProjectsButton
+                    href="/milestones/new"
+                    variant="ghost"
+                    size="sm"
+                  >
+                    New milestone
+                  </ProjectsButton>
+                }
+              />
             ) : (
               rows.map((milestone) => (
                 <MilestoneRow
@@ -93,8 +114,9 @@ export async function MilestoneListData({
                     milestone.ownerUserId
                       ? (members.labels[milestone.ownerUserId] ??
                         milestone.ownerUserId)
-                      : 'Unassigned'
+                      : null
                   }
+                  showTarget={hasTarget}
                 />
               ))
             )}
@@ -102,16 +124,27 @@ export async function MilestoneListData({
         </div>
         <div className="sm:hidden">
           {rows.length === 0 ? (
-            <p className="text-fg-muted px-4 py-8 text-center text-[12.5px]">
-              No milestones yet.
-            </p>
+            <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
+              <p className="text-fg text-[13px] font-medium">
+                No milestones in this view
+              </p>
+              <div className="mt-2.5">
+                <ProjectsButton
+                  href="/milestones/new"
+                  variant="ghost"
+                  size="sm"
+                >
+                  New milestone
+                </ProjectsButton>
+              </div>
+            </div>
           ) : (
             <ul className="divide-line divide-y">
               {rows.map((milestone) => (
                 <li key={milestone.id} className="px-4 py-3">
                   <Link
                     href={`/milestones/${encodeURIComponent(milestone.id)}`}
-                    className="focus-visible:outline-info text-fg rounded-sm text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info text-fg rounded-sm text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {milestone.name}
                   </Link>
@@ -120,11 +153,11 @@ export async function MilestoneListData({
                       {milestone.summary}
                     </p>
                   ) : null}
-                  <div className="mt-1.5 flex items-center gap-2">
+                  <div className="mt-1.5 flex min-w-0 items-center gap-2">
                     <StatusDot tone={milestoneTone(milestone.status)}>
                       {milestoneLabel(milestone.status)}
                     </StatusDot>
-                    <span className="text-fg-muted text-[11.5px]">
+                    <span className="text-fg-muted min-w-0 truncate text-[11.5px] whitespace-nowrap">
                       {projectNames.get(milestone.projectId) ??
                         milestone.projectId}
                     </span>
@@ -143,17 +176,19 @@ function MilestoneRow({
   milestone,
   projectName,
   owner,
+  showTarget,
 }: {
   milestone: MilestoneDetail
   projectName: string
-  owner: string
+  owner: string | null
+  showTarget: boolean
 }) {
   return (
     <tr>
       <td>
         <Link
           href={`/milestones/${encodeURIComponent(milestone.id)}`}
-          className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-info text-fg rounded-sm text-[12.5px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {milestone.name}
         </Link>
@@ -162,21 +197,49 @@ function MilestoneRow({
             {milestone.summary}
           </div>
         ) : (
-          <div className="text-fg-subtle mt-1 font-mono text-[10px]">
+          <div className="text-fg-muted mt-1 font-mono text-[10px]">
             {milestone.key}
           </div>
         )}
       </td>
-      <td className="text-[12.5px]">{projectName}</td>
+      <td>
+        <span className="border-line bg-surface inline-flex h-7 max-w-44 items-center gap-1.5 rounded-lg border pr-2.5 pl-1 text-[12px] font-medium whitespace-nowrap">
+          <span
+            aria-hidden="true"
+            className="bg-surface-2 text-fg-muted flex size-4 shrink-0 items-center justify-center rounded text-[8px] font-semibold"
+          >
+            {projectInitials(projectName)}
+          </span>
+          <span className="min-w-0 truncate">{projectName}</span>
+        </span>
+      </td>
       <td>
         <StatusDot tone={milestoneTone(milestone.status)}>
           {milestoneLabel(milestone.status)}
         </StatusDot>
       </td>
-      <td className="text-[12.5px]">{owner}</td>
-      <td className="text-[12.5px] tabular-nums">
-        {formatDate(milestone.targetDate)}
+      <td>
+        {owner ? (
+          <span className="text-[12.5px]">{owner}</span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="border-fg-subtle/50 flex size-5 items-center justify-center rounded-full border border-dashed text-[10px]"
+            />
+            <span className="text-fg-muted text-[12.5px]">Unassigned</span>
+          </span>
+        )}
       </td>
+      {showTarget ? (
+        <td className="text-[12.5px] tabular-nums">
+          {milestone.targetDate ? (
+            formatDate(milestone.targetDate)
+          ) : (
+            <span className="text-fg-muted">No date</span>
+          )}
+        </td>
+      ) : null}
     </tr>
   )
 }
