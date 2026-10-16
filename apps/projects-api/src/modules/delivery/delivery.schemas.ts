@@ -851,6 +851,19 @@ export type IssueDelegationTokenBody = z.infer<
 export type VerifyDelegationTokenBody = z.infer<
   typeof verifyDelegationTokenBodySchema
 >
+export const attachExecutionBodySchema = z.strictObject({
+  delegationToken: z.string().trim().min(1),
+  nativeSessionId: z.string().trim().min(1).max(300),
+  harnessKey: z.string().trim().min(1).max(100),
+  harnessVersion: z.string().trim().max(100).optional(),
+  credentialTtlSeconds: z
+    .number()
+    .int()
+    .min(60)
+    .max(24 * 3600)
+    .optional(),
+})
+export type AttachExecutionBody = z.infer<typeof attachExecutionBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>

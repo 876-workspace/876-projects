@@ -410,3 +410,201 @@ describe('native root presence lifecycle', () => {
     })
   })
 })
+
+describe('observer heartbeat', () => {
+  async function setup(options: { lines: string[] }) {
+    const directory = await mkdtemp(join(tmpdir(), '876-native-heartbeat-'))
+    const path = join(directory, 'session.jsonl')
+    const { client } = createClient()
+    vi.spyOn(client.delivery.sessions, 'retrieve').mockResolvedValue({
+      data: {
+        externalSessionId: 'native-1',
+        harnessKey: 'codex',
+      },
+      error: null,
+    } as never)
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
+      data: { status: 'implementing' },
+      error: null,
+    } as never)
+    presence.start.mockReturnValue(presence.stop)
+    const fetchMock = vi.fn<typeof fetch>()
+    fetchMock.mockResolvedValue({ ok: true } as Response)
+    vi.stubGlobal('fetch', fetchMock)
+    await writeFile(
+      path,
+      options.lines.join('\n') + (options.lines.length ? '\n' : '')
+    )
+    return { directory, path, client, fetchMock }
+  }
+
+  it('heartbeats event counters with the observer credential', async () => {
+    const { directory, path, client, fetchMock } = await setup({
+      lines: [
+        JSON.stringify({ type: 'session_meta', payload: { id: 'native-1' } }),
+        JSON.stringify(codex('task_started')),
+      ],
+    })
+    const lifetime = new AbortController()
+    let now = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const done = runNativePresence(
+      client,
+      {
+        organizationId: 'org',
+        apiUrl: 'https://example.test',
+        secretKey: 'unused',
+      },
+      {
+        PROJECTS_EXTERNAL_SESSION_ID: 'native-1',
+        PROJECTS_HARNESS_SESSION_ID: 'session',
+        PROJECTS_EXECUTION_ID: 'execution',
+        PROJECTS_RUN_ID: 'run',
+        PROJECTS_OBSERVER_CREDENTIAL: 'observer-token',
+      },
+      path,
+      'codex',
+      process.pid,
+      lifetime.signal,
+      vi.fn()
+    )
+    try {
+      await vi.waitFor(() => expect(presence.start).toHaveBeenCalled(), {
+        timeout: 7000,
+      })
+      now += 6_000
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled(), {
+        timeout: 7000,
+      })
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://example.test/v1/organizations/org/runtime/observers/heartbeat',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            authorization: 'Bearer observer-token',
+          }),
+        })
+      )
+      const body = JSON.parse(
+        (fetchMock.mock.calls[0]?.[1] as { body: string }).body
+      )
+      expect(body).toEqual({
+        recognizedEventsTotal: 2,
+        malformedEventsTotal: 0,
+        lastRecognizedEventAt: 1_700_000_000,
+      })
+    } finally {
+      lifetime.abort()
+      await done
+      nowSpy.mockRestore()
+      vi.unstubAllGlobals()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }, 18000)
+
+  it('survives corrupt records and counts them as malformed', async () => {
+    const { directory, path, client, fetchMock } = await setup({
+      lines: [
+        JSON.stringify({ type: 'session_meta', payload: { id: 'native-1' } }),
+        '{corrupt record',
+        JSON.stringify(codex('task_started')),
+      ],
+    })
+    const lifetime = new AbortController()
+    let now = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const done = runNativePresence(
+      client,
+      {
+        organizationId: 'org',
+        apiUrl: 'https://example.test',
+        secretKey: 'unused',
+      },
+      {
+        PROJECTS_EXTERNAL_SESSION_ID: 'native-1',
+        PROJECTS_HARNESS_SESSION_ID: 'session',
+        PROJECTS_EXECUTION_ID: 'execution',
+        PROJECTS_RUN_ID: 'run',
+        PROJECTS_OBSERVER_CREDENTIAL: 'observer-token',
+      },
+      path,
+      'codex',
+      process.pid,
+      lifetime.signal,
+      vi.fn()
+    )
+    try {
+      // The corrupt line neither crashes the companion nor blocks work.
+      await vi.waitFor(() => expect(presence.start).toHaveBeenCalled(), {
+        timeout: 7000,
+      })
+      now += 6_000
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled(), {
+        timeout: 7000,
+      })
+      const body = JSON.parse(
+        (fetchMock.mock.calls[0]?.[1] as { body: string }).body
+      )
+      expect(body).toEqual({
+        recognizedEventsTotal: 2,
+        malformedEventsTotal: 1,
+        lastRecognizedEventAt: 1_700_000_000,
+      })
+    } finally {
+      lifetime.abort()
+      await done
+      nowSpy.mockRestore()
+      vi.unstubAllGlobals()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }, 18000)
+
+  it('sends no heartbeat without an observer credential', async () => {
+    const { directory, path, client, fetchMock } = await setup({
+      lines: [
+        JSON.stringify({ type: 'session_meta', payload: { id: 'native-1' } }),
+        JSON.stringify(codex('task_started')),
+      ],
+    })
+    const lifetime = new AbortController()
+    let now = 1_700_000_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const done = runNativePresence(
+      client,
+      {
+        organizationId: 'org',
+        apiUrl: 'https://example.test',
+        secretKey: 'unused',
+      },
+      {
+        PROJECTS_EXTERNAL_SESSION_ID: 'native-1',
+        PROJECTS_HARNESS_SESSION_ID: 'session',
+        PROJECTS_EXECUTION_ID: 'execution',
+        PROJECTS_RUN_ID: 'run',
+      },
+      path,
+      'codex',
+      process.pid,
+      lifetime.signal,
+      vi.fn()
+    )
+    try {
+      await vi.waitFor(() => expect(presence.start).toHaveBeenCalled(), {
+        timeout: 7000,
+      })
+      now += 6_000
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      lifetime.abort()
+      await done
+      nowSpy.mockRestore()
+      vi.unstubAllGlobals()
+      await rm(directory, { recursive: true, force: true })
+    }
+  }, 18000)
+})

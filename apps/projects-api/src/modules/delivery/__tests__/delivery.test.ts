@@ -10,8 +10,13 @@ const {
   eventWrite,
   sessionsMod,
   wikiWrites,
+  admissionMod,
 } = vi.hoisted(() => ({
   tenantsMod: { resolveTenant: vi.fn() },
+  admissionMod: {
+    requireExecutionAdmission: vi.fn(),
+    deriveExecutionAdmission: vi.fn(),
+  },
   projectsMod: { resolveProject: vi.fn() },
   issuesMod: { retrieve: vi.fn() },
   sessionsMod: { resolveTenantSession: vi.fn() },
@@ -94,6 +99,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.admission.service.js', () => admissionMod)
 vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
 vi.mock('../../harness-sessions/index.js', () => sessionsMod)
@@ -264,6 +270,9 @@ function executionRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // Admission itself is covered in delivery.admission.service.test.ts; these
+  // service tests assume an admitted subject unless denying explicitly.
+  admissionMod.requireExecutionAdmission.mockResolvedValue(null)
   policyRepository.ensurePolicy.mockResolvedValue({
     trackingMode: 'standard',
     planPolicy: 'on-demand',
@@ -500,6 +509,31 @@ describe('Runs', () => {
 
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledOnce()
+  })
+
+  it('denies run completion while the finalizing execution is unadmitted', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
+    admissionMod.requireExecutionAdmission.mockResolvedValue({
+      code: 'projects/admission-required',
+      message: 'denied',
+      httpStatus: 409,
+      details: {
+        executionId: 'root',
+        state: 'repair_required',
+        reasonCode: 'observer-not-attached',
+        level: 'L1',
+      },
+    })
+    const result = await service.completeRun('org_1', 'imprun_1', {
+      result: 'completed',
+      completionSummary: 'Verified and reconciled.',
+      finalizingExecutionId: 'root',
+    })
+    expect(result.error?.code).toBe('projects/admission-required')
+    expect(result.error?.details).toMatchObject({
+      reasonCode: 'observer-not-attached',
+    })
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
   it('still blocks other active Executions when the root finalizes the Run', async () => {
@@ -1565,5 +1599,37 @@ describe('executions', () => {
       updatedAt: expect.any(BigInt),
     })
     expect(result.data?.accepted).toBe(true)
+  })
+
+  it('denies a success-claiming status write while the execution is unadmitted', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    admissionMod.requireExecutionAdmission.mockResolvedValue({
+      code: 'projects/admission-required',
+      message: 'denied',
+      httpStatus: 409,
+    })
+    const result = await executionService.updateExecution('org_1', 'agex_1', {
+      status: 'completed',
+    })
+    expect(result.error?.code).toBe('projects/admission-required')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
+  it('denies a report submission while the execution is unadmitted', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    admissionMod.requireExecutionAdmission.mockResolvedValue({
+      code: 'projects/admission-required',
+      message: 'denied',
+      httpStatus: 409,
+    })
+    const result = await executionService.submitExecutionReport(
+      'org_1',
+      'agex_1',
+      { reportResult: 'completed' }
+    )
+    expect(result.error?.code).toBe('projects/admission-required')
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
   })
 })

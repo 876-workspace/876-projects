@@ -1,4 +1,5 @@
 import { request } from '../request'
+import { executionAdmissionSchema } from '../admission/codes'
 import { issueDeliveryProjectionSchema } from '../issue-delivery-projection'
 import { nativeChecklistSnapshotSchema } from '../task-mirror'
 import {
@@ -898,6 +899,21 @@ export function createDeliveryResource(runtime: Runtime) {
           signal: options.signal,
         },
         executionSchema
+      )
+    },
+    admission(
+      organizationId: string,
+      executionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/admission`,
+          signal: options.signal,
+        },
+        executionAdmissionSchema
       )
     },
   }

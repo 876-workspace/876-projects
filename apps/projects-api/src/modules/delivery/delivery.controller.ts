@@ -8,6 +8,8 @@ import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
+import * as admissionService from './delivery.admission.service.js'
+import * as attachService from './delivery.attach.service.js'
 import * as delegationService from './delivery.delegation-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as planService from './delivery.plan-service.js'
@@ -15,6 +17,7 @@ import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
 import {
   acceptExecutionBodySchema,
+  attachExecutionBodySchema,
   createExecutionReportBodySchema,
   executionReportParamsSchema,
   finalizeExecutionReportBodySchema,
@@ -619,6 +622,34 @@ export async function retrieveExecution(req: Request, res: Response) {
     await executionService.retrieveExecution(
       params.organizationId,
       params.executionId
+    )
+  )
+}
+
+export async function readExecutionAdmission(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const tenant = await service.resolveEnabledTenant(params.organizationId)
+  if (tenant.error !== null) return sendProjectsResult(res, tenant)
+  return sendProjectsResult(
+    res,
+    await admissionService.deriveExecutionAdmission(
+      tenant.data.id,
+      params.executionId
+    )
+  )
+}
+
+export async function attachExecutionNativeSession(
+  req: Request,
+  res: Response
+) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await attachService.attachExecutionNativeSession(
+      params.organizationId,
+      params.executionId,
+      attachExecutionBodySchema.parse(req.body)
     )
   )
 }

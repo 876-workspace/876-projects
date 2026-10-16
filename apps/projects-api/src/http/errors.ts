@@ -168,6 +168,11 @@ export const PROJECTS_ERRORS = {
       'The harness session does not exist in this tenant and cannot be linked.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/admission-required': {
+    message:
+      'This execution is not admitted for managed work-plane mutations. Repair Live admission and retry.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/plan-not-found': {
     message: 'The Plan could not be found for this run.',
     httpStatus: 404 as HttpStatusCode,

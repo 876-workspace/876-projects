@@ -11,6 +11,7 @@ import * as tenants from '../tenants/index.js'
 import * as wiki from '../wiki/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
+import { requireExecutionAdmission } from './delivery.admission.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   canTransitionRun,
@@ -697,6 +698,15 @@ export async function completeRun(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
+  // Run completion is the terminal delivery claim: the attributed
+  // finalizing execution must be admitted before the run goes terminal.
+  if (body.finalizingExecutionId) {
+    const completionDenial = await requireExecutionAdmission(
+      resolved.data.id,
+      body.finalizingExecutionId
+    )
+    if (completionDenial) return { data: null, error: completionDenial }
+  }
   const result = await repository.withRunCompletionWrite(
     resolved.data.id,
     run.data.id,

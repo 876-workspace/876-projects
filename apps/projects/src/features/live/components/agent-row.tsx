@@ -128,6 +128,34 @@ function capitalizeRole(role: string): string {
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
 
+/**
+ * Truthful runtime label from the §12.3 dimensions. Admission is the
+ * strict gate, so a non-admitted state wins over lease liveness; todo
+ * degradation is visible but never overrides admission. Null means the
+ * row renders its legacy liveness label unchanged.
+ */
+export function resolveRuntimeState(execution: {
+  runtime?: ActiveExecutionSummary['runtime']
+}): { label: string | null; detail: string | null } {
+  const runtime = execution.runtime
+  if (!runtime) return { label: null, detail: null }
+  const detail = runtime.admissionReason
+  switch (runtime.admission) {
+    case 'repair_required':
+      return { label: 'Repairing', detail }
+    case 'blocked_external':
+      return { label: 'Needs action', detail }
+    case 'no_signal':
+      return { label: 'No signal', detail }
+    case 'admitted':
+      return runtime.todoSource === 'degraded'
+        ? { label: 'Todos degraded', detail: null }
+        : { label: null, detail: null }
+    default:
+      return { label: null, detail: null }
+  }
+}
+
 export function agentChipLabel(
   execution: ActiveExecutionSummary,
   now: number
@@ -186,14 +214,16 @@ export function AgentRow({
   const live = isExecutionLive(execution, now)
   const queued = execution.status === 'queued'
   const roleLabel = capitalizeRole(execution.role)
-  const stateLabel = queued ? 'Queued' : live ? 'Live' : 'Last active'
+  const runtimeState = resolveRuntimeState(execution)
+  const stateLabel =
+    runtimeState.label ?? (queued ? 'Queued' : live ? 'Live' : 'Last active')
   const activityAge = formatCompactRelativeTime(execution.lastActivityAt, now)
-  const meta = `${harness.name} · ${roleLabel} · ${activityAge}${queued ? ' · Queued' : ''}`
+  const meta = `${harness.name} · ${roleLabel} · ${activityAge}${queued ? ' · Queued' : ''}${runtimeState.label ? ` · ${runtimeState.label}` : ''}${runtimeState.detail ? ` (${runtimeState.detail})` : ''}`
   return (
     <div
       data-testid="agent-identity"
       role="group"
-      aria-label={`${model.name}, running via ${harness.name}${reasoning.label ? `, ${reasoning.label} reasoning` : ''}, ${roleLabel}, ${stateLabel}`}
+      aria-label={`${model.name}, running via ${harness.name}${reasoning.label ? `, ${reasoning.label} reasoning` : ''}, ${roleLabel}, ${stateLabel}${runtimeState.detail ? `, ${runtimeState.detail}` : ''}`}
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 @min-[34rem]:flex @min-[34rem]:flex-wrap @min-[34rem]:gap-y-1"
     >
       <HarnessChip
@@ -219,6 +249,13 @@ export function AgentRow({
           {activityAge}
         </span>
         {queued ? ' · Queued' : ''}
+        {runtimeState.label ? (
+          <span data-testid="agent-runtime-state">
+            {' '}
+            · {runtimeState.label}
+            {runtimeState.detail ? ` (${runtimeState.detail})` : ''}
+          </span>
+        ) : null}
       </span>
       {reasoning.label ? (
         <span className="col-start-3 row-start-2 justify-self-end">

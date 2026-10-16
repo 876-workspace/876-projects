@@ -25,7 +25,7 @@ export default defineConfig({
   platform: 'node',
   sourcemap: true,
   clean: true,
-  noExternal: ['@876/core', '@876/projects'],
+  noExternal: ['@876/core', '@876/projects', '@876/live-runtime'],
   define: {
     __AGENT_RUNTIME_VERSION__: JSON.stringify(
       typeof pkg.version === 'string' && pkg.version.length > 0
