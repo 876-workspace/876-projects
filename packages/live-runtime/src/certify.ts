@@ -874,7 +874,12 @@ const CASES: CaseDef[] = [
   },
 ]
 
-const HARNESS_REPORTED: Record<GuardHarness, Record<string, unknown>> = {
+/**
+ * Static first-party-documented guard facts per harness. Read-only display
+ * facts only — they never certify enforcement (§6: unknown versions run L1).
+ * Exported for the support-matrix renderer.
+ */
+export const HARNESS_REPORTED: Record<GuardHarness, Record<string, unknown>> = {
   'claude-code': {
     kind: 'hook-command',
     timeoutDefaultSec: null,

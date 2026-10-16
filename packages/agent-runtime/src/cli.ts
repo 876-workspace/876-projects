@@ -1,11 +1,16 @@
 import {
+  buildSupportMatrix,
   capabilityFromCertify,
+  guardHarnessList,
   inspectGitHooks,
   inspectGuardInstall,
   installGitHooks,
   installGuardHooks,
   loadCapabilityRecords,
   registryDataDir,
+  renderMatrixJson,
+  renderMatrixMarkdown,
+  renderMatrixText,
   runCertifySuite,
   saveCapabilityRecord,
   type GuardHarness,
@@ -277,12 +282,13 @@ function usage(out: CliOutput): number {
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
   out.log(
-    '       876 certify <claude-code|codex|muse-code|gemini-cli|cursor|copilot-cli> [--harness-version <v>] [--repo <path>] [--check]'
+    '       876 certify <harness|--all> [--harness-version <v>] [--repo <path>] [--save] [--check]'
   )
   out.log(
     '       876 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
   )
   out.log('       876 registry [list]')
+  out.log('       876 matrix [--json|--markdown]')
   return 2
 }
 
@@ -691,6 +697,33 @@ export async function runCli(
   }
   if (group === 'certify') {
     const name = command
+    if (name === '--all') {
+      const root = await projectsRepositoryRoot(
+        flagValue(rest, '--repo') ?? process.cwd()
+      )
+      const lines = ['876 certify --all (fake-harness):']
+      let failedSuites = 0
+      for (const harness of guardHarnessList()) {
+        const suite = await runCertifySuite(harness, {
+          harnessVersion: flagValue(rest, '--harness-version') ?? null,
+          homeDir: env.homeDir,
+          platform: env.platform,
+          projectRoot: root,
+        })
+        const failed = suite.results.filter((result) => !result.pass)
+        if (rest.includes('--save'))
+          await saveCapabilityRecord(
+            registryDataDir(env.homeDir),
+            capabilityFromCertify(suite)
+          )
+        if (failed.length > 0) failedSuites += 1
+        lines.push(
+          `  ${harness}: ${suite.level} ${suite.results.length - failed.length}/${suite.results.length} passed`
+        )
+      }
+      out.log(lines.join('\n'))
+      return rest.includes('--check') && failedSuites > 0 ? 1 : 0
+    }
     const mapped = name ? GUARD_HARNESS_ALIASES[name] : undefined
     if (!mapped) {
       const unguarded = name ? UNGUARDED_HARNESSES[name] : undefined
@@ -749,6 +782,22 @@ export async function runCli(
       ].join('\n')
     )
     out.log(JSON.stringify(records, null, 2))
+    return 0
+  }
+  if (group === 'matrix') {
+    const flags = command?.startsWith('--') ? [command, ...rest] : rest
+    if (command && command !== 'list' && !command.startsWith('--'))
+      return usage(out)
+    const rows = buildSupportMatrix(
+      await loadCapabilityRecords(registryDataDir(env.homeDir))
+    )
+    out.log(
+      flags.includes('--json')
+        ? renderMatrixJson(rows)
+        : flags.includes('--markdown')
+          ? renderMatrixMarkdown(rows)
+          : renderMatrixText(rows)
+    )
     return 0
   }
   if (group === 'agent' && command === 'run')

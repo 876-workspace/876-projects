@@ -251,6 +251,38 @@ describe('876 projects guard', () => {
     expect(listed.lines.join('\n')).toContain('cursor: L1')
   })
 
+  it('certifies all harnesses and renders the support matrix', async () => {
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const all = collector()
+    expect(
+      await runCli(['certify', '--all', '--repo', repo, '--save'], env, all)
+    ).toBe(0)
+    const summary = all.lines.join('\n')
+    for (const harness of [
+      'claude-code',
+      'codex',
+      'muse-code',
+      'gemini-cli',
+      'cursor',
+      'copilot-cli',
+    ])
+      expect(summary).toContain(harness)
+
+    const text = collector()
+    expect(await runCli(['matrix'], env, text)).toBe(0)
+    expect(text.lines.join('\n')).toContain('Fail-closed')
+
+    const json = collector()
+    expect(await runCli(['matrix', '--json'], env, json)).toBe(0)
+    const rows = JSON.parse(json.lines.join('\n')) as { harness: string }[]
+    expect(rows).toHaveLength(8)
+
+    const markdown = collector()
+    expect(await runCli(['matrix', '--markdown'], env, markdown)).toBe(0)
+    expect(markdown.lines.join('\n')).toContain('| Harness |')
+  })
+
   it('provenance check skips unenrolled repos and requires config', async () => {
     const { execFileSync } = await import('node:child_process')
     const env = await emptyEnv()
