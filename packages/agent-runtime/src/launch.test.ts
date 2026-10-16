@@ -595,6 +595,9 @@ describe('launchAgent', () => {
       )
       expect(outcome.ok).toBe(true)
       expect(outcome.warnings.join(' ')).toContain('native session identity')
+      expect(outcome.warnings.join(' ')).toContain(
+        'presence wrapper denies managed commands until admission verifies'
+      )
       expect(projects.registerObserver).not.toHaveBeenCalled()
       expect(projects.mintObserverCredential).not.toHaveBeenCalled()
     }
@@ -630,6 +633,10 @@ describe('launchAgent', () => {
     )
     expect(outcome.ok).toBe(true)
     expect(outcome.warnings.join('\n')).toContain('telemetry unavailable')
+    expect(outcome.warnings.join('\n')).toContain(
+      'presence wrapper denies managed commands until admission verifies'
+    )
+    expect(outcome.warnings.join('\n')).toContain('876 mcp doctor')
     expect(seenEnv.PROJECTS_DELEGATION_TOKEN).toBe('pjdt_fresh')
     expect(seenEnv.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
     expect(projects.calls).not.toContain('revokeObserverCredential')
