@@ -25,14 +25,16 @@ function numberFlag(name: string): number | undefined {
 async function main() {
   const [mode, harnessId] = process.argv.slice(2)
   if (
-    (mode !== 'pretooluse' && mode !== 'session-start') ||
+    (mode !== 'pretooluse' &&
+      mode !== 'session-start' &&
+      mode !== 'mirror-todos') ||
     !harnessId ||
     !adapterFor(harnessId)
   ) {
     process.stderr.write(
-      'Usage: 876-guard <pretooluse|session-start> <claude-code|codex|muse-code> [--hold-ms N] [--total-ms N]\n'
+      'Usage: 876-guard <pretooluse|session-start|mirror-todos> <claude-code|codex|muse-code> [--hold-ms N] [--total-ms N]\n'
     )
-    process.exitCode = mode === 'session-start' ? 0 : 2
+    process.exitCode = mode === 'pretooluse' ? 2 : 0
     return
   }
   const holdMaxMs = numberFlag('--hold-ms')
@@ -49,6 +51,12 @@ async function main() {
       ...(totalBudgetMs !== undefined ? { totalBudgetMs } : {}),
     },
     broker: {
+      mirrorTodos: (input) =>
+        brokerCall(socketPath, 'todos', {
+          harness: input.harness,
+          sessionId: input.sessionId,
+          extraction: input.extraction as Record<string, unknown> | null,
+        }),
       guardSeen: (input) => brokerCall(socketPath, 'guardSeen', { ...input }),
       check: (input) =>
         brokerCall(socketPath, 'check', { ...input }) as Promise<{
@@ -70,10 +78,10 @@ async function main() {
 }
 
 void main().catch((error) => {
-  // Fail closed even when the CLI itself breaks. Session-start still never
-  // blocks: enforcement lands on the first tool call instead.
+  // Fail closed even when the CLI itself breaks. Session-start and the todo
+  // mirror still never block: enforcement lands on tool calls instead.
   const mode = process.argv[2]
-  if (mode !== 'session-start') {
+  if (mode === 'pretooluse') {
     process.stderr.write(
       `876 Projects guard failed (${error instanceof Error ? error.message : 'unknown'}); changes are paused.\n`
     )

@@ -21,6 +21,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_todos",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos muse-code",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

@@ -16,14 +16,20 @@ describe('classifyTool', () => {
     expect(classifyTool('claude-code', 'Read')).toBe('read-only')
     expect(classifyTool('claude-code', 'Grep')).toBe('read-only')
     expect(classifyTool('claude-code', 'WebFetch')).toBe('read-only')
+    expect(classifyTool('claude-code', 'LSP')).toBe('read-only')
     expect(classifyTool('claude-code', 'TodoWrite')).toBe('read-only')
     expect(classifyTool('claude-code', 'TaskCreate')).toBe('read-only')
+    expect(classifyTool('claude-code', 'TaskGet')).toBe('read-only')
+    expect(classifyTool('claude-code', 'TaskList')).toBe('read-only')
     expect(classifyTool('codex', 'update_plan')).toBe('read-only')
     expect(classifyTool('muse-code', 'write_todos')).toBe('read-only')
   })
 
-  it('flags the Claude Task tool as a spawn', () => {
-    expect(classifyTool('claude-code', 'Task')).toBe('spawn')
+  it('flags subagent spawns', () => {
+    expect(classifyTool('claude-code', 'Agent')).toBe('spawn')
+    expect(classifyTool('claude-code', 'Workflow')).toBe('spawn')
+    // No Task tool exists; unknown names stay mutating, never spawn.
+    expect(classifyTool('claude-code', 'Task')).toBe('mutating')
   })
 
   it('treats edits, shell, notebooks, and MCP mutations as mutating', () => {
@@ -31,6 +37,8 @@ describe('classifyTool', () => {
     expect(classifyTool('claude-code', 'Edit')).toBe('mutating')
     expect(classifyTool('claude-code', 'Write')).toBe('mutating')
     expect(classifyTool('claude-code', 'NotebookEdit')).toBe('mutating')
+    expect(classifyTool('claude-code', 'Skill')).toBe('mutating')
+    expect(classifyTool('claude-code', 'Monitor')).toBe('mutating')
     expect(classifyTool('codex', 'Bash')).toBe('mutating')
     expect(classifyTool('codex', 'apply_patch')).toBe('mutating')
     expect(classifyTool('codex', 'mcp__fs__write')).toBe('mutating')

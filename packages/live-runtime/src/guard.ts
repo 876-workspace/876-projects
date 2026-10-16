@@ -1,6 +1,7 @@
 import { adapterFor } from './adapters/harnesses'
 import type { GuardOutput } from './adapters/types'
 import { classifyTool } from './classify'
+import { extractTodos } from './todos/extract'
 
 export type GuardPolicy = {
   /** Single broker call budget. */
@@ -21,6 +22,11 @@ export const DEFAULT_GUARD_POLICY: GuardPolicy = {
 }
 
 export type GuardBrokerPort = {
+  mirrorTodos(input: {
+    harness: string
+    sessionId: string
+    extraction: unknown
+  }): Promise<unknown>
   guardSeen(input: {
     harness: string
     sessionId: string
@@ -54,7 +60,7 @@ export type GuardBrokerPort = {
 }
 
 export type GuardRunInput = {
-  mode: 'pretooluse' | 'session-start'
+  mode: 'pretooluse' | 'session-start' | 'mirror-todos'
   harnessId: string
   stdin: string
   broker: GuardBrokerPort
@@ -104,26 +110,53 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
     try {
       payload = JSON.parse(input.stdin)
     } catch {
-      return input.mode === 'session-start'
-        ? allow()
-        : deny(
+      return input.mode === 'pretooluse'
+        ? deny(
             '876 Projects guard received malformed hook input; changes are paused.'
           )
+        : allow()
     }
     const adapter = adapterFor(input.harnessId)
     if (!adapter)
-      return input.mode === 'session-start'
-        ? allow()
-        : deny(
+      return input.mode === 'pretooluse'
+        ? deny(
             '876 Projects guard does not support this harness; changes are paused.'
           )
+        : allow()
     const call = adapter.parse(payload)
     if (!call)
-      return input.mode === 'session-start'
-        ? allow()
-        : deny(
+      return input.mode === 'pretooluse'
+        ? deny(
             '876 Projects guard could not read the tool call; changes are paused.'
           )
+        : allow()
+    if (input.mode === 'mirror-todos') {
+      // Soft obligation: the mirror never blocks a tool call. Parse gaps
+      // and broker outages surface as stale tasks, never as denies.
+      try {
+        const raw =
+          typeof payload === 'object' && payload !== null
+            ? (payload as Record<string, unknown>)
+            : {}
+        const extraction = extractTodos(
+          adapter.id,
+          call.event,
+          call.toolName,
+          call.toolInput,
+          raw
+        )
+        if (extraction) {
+          await input.broker.mirrorTodos({
+            harness: adapter.id,
+            sessionId: call.sessionId,
+            extraction,
+          })
+        }
+      } catch {
+        // Mirror gap; presence admission is unaffected.
+      }
+      return allow()
+    }
     // Canary hello on every guarded boundary, even for reads.
     try {
       await input.broker.guardSeen({
@@ -191,16 +224,17 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
       flow,
       new Promise<GuardOutput>((resolve) => {
         timer = setTimeout(() => {
-          if (input.mode === 'session-start') resolve(allow())
-          else
+          if (input.mode === 'pretooluse')
             resolve(deny('876 Projects guard timed out; changes are paused.'))
+          else resolve(allow())
         }, policy.totalBudgetMs)
         timer.unref?.()
       }),
     ])
   } catch {
-    if (input.mode === 'session-start') return allow()
-    return deny('876 Projects guard failed; changes are paused.')
+    if (input.mode === 'pretooluse')
+      return deny('876 Projects guard failed; changes are paused.')
+    return allow()
   } finally {
     if (timer) clearTimeout(timer)
   }

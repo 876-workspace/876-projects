@@ -9,6 +9,8 @@ export type GuardHookEvent =
   | 'SessionEnd'
   | 'SubagentStart'
   | 'SubagentStop'
+  | 'TaskCreated'
+  | 'TaskCompleted'
   | 'other'
 
 /** Harness-neutral tool call normalized from a hook stdin payload. */

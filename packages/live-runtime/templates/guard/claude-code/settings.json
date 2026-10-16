@@ -23,6 +23,40 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "TodoWrite|TaskUpdate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos claude-code",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "TaskCreated": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos claude-code",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "TaskCompleted": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos claude-code",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

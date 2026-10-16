@@ -17,19 +17,28 @@ function isControlPlaneTool(toolName: string): boolean {
   )
 }
 
+/**
+ * First-party tools reference: pure reads plus the todo/task planes, which
+ * stay allowed during repair (soft obligation, never a gate).
+ */
 const CLAUDE_READ_ONLY = new Set([
   'Read',
   'Glob',
   'Grep',
   'LS',
+  'LSP',
   'WebFetch',
   'WebSearch',
-  'TodoRead',
   'TodoWrite',
   'TaskCreate',
   'TaskUpdate',
-  'NotebookRead',
-  'BashOutput',
+  'TaskGet',
+  'TaskList',
+  'ReadMcpResourceTool',
+  'ListMcpResourcesTool',
+  'CronList',
+  'ToolSearch',
+  'AskUserQuestion',
 ])
 
 const CODEX_READ_ONLY = new Set([
@@ -42,7 +51,8 @@ const MUSE_READ_ONLY = new Set([
   'write_todos',
 ])
 
-const CLAUDE_SPAWN = new Set(['Task'])
+/** Agent spawns subagents; Workflow orchestrates subagent fleets. */
+const CLAUDE_SPAWN = new Set(['Agent', 'Workflow'])
 
 export function classifyTool(
   harness: GuardHarness,

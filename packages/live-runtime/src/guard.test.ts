@@ -7,6 +7,10 @@ function broker(overrides: Partial<GuardBrokerPort> = {}): GuardBrokerPort & {
   const calls: string[] = []
   return {
     calls,
+    mirrorTodos: vi.fn(async () => {
+      calls.push('mirrorTodos')
+      return { accepted: true }
+    }),
     guardSeen: vi.fn(async () => {
       calls.push('guardSeen')
       return { proven: true }
@@ -222,6 +226,69 @@ describe('runGuard', () => {
       broker: port,
     })
     expect(output).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+  })
+
+  it('mirrors todos without ever blocking', async () => {
+    const port = broker()
+    const output = await runGuard({
+      mode: 'mirror-todos',
+      harnessId: 'codex',
+      stdin: JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PostToolUse',
+        tool_name: 'update_plan',
+        tool_input: { plan: [{ step: 'A', status: 'pending' }] },
+        tool_use_id: 'call_1',
+      }),
+      broker: port,
+    })
+    expect(output).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+    expect(port.mirrorTodos).toHaveBeenCalledWith({
+      harness: 'codex',
+      sessionId: 'thr_123',
+      extraction: {
+        kind: 'full-list',
+        items: [{ text: 'A', status: 'pending' }],
+      },
+    })
+  })
+
+  it('mirror mode allows through broker outages and garbage', async () => {
+    const failing = broker({
+      mirrorTodos: vi.fn(async () => {
+        throw new Error('broker down')
+      }),
+    })
+    for (const stdin of [
+      '{malformed',
+      JSON.stringify({ hello: 'world' }),
+      JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        tool_input: {},
+      }),
+    ]) {
+      const output = await runGuard({
+        mode: 'mirror-todos',
+        harnessId: 'codex',
+        stdin,
+        broker: failing,
+      })
+      expect(output.exitCode).toBe(0)
+    }
+    const output = await runGuard({
+      mode: 'mirror-todos',
+      harnessId: 'codex',
+      stdin: JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PostToolUse',
+        tool_name: 'update_plan',
+        tool_input: { plan: [{ step: 'A', status: 'pending' }] },
+      }),
+      broker: failing,
+    })
+    expect(output.exitCode).toBe(0)
   })
 
   it('denies on its own deadline when the broker hangs', async () => {

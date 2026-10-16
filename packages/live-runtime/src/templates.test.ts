@@ -40,6 +40,29 @@ describe('guard hook templates', () => {
     expect(sessionStart?.command).toBe(`876-guard session-start ${harness}`)
   })
 
+  it.each([
+    ['claude-code/settings.json', 'claude-code', 'TodoWrite|TaskUpdate'],
+    ['codex/hooks.json', 'codex', 'update_plan'],
+    ['muse-code/hooks.json', 'muse-code', 'write_todos'],
+  ])('%s routes native todos to the mirror', async (file, harness, matcher) => {
+    const hooks = await load(file)
+    const postTool = hooks['PostToolUse']
+    expect(postTool).toHaveLength(1)
+    expect(postTool[0]?.matcher).toBe(matcher)
+    expect(postTool[0]?.hooks[0]?.command).toBe(
+      `876-guard mirror-todos ${harness}`
+    )
+  })
+
+  it('mirrors Claude TaskCreated and TaskCompleted deltas', async () => {
+    const hooks = await load('claude-code/settings.json')
+    for (const event of ['TaskCreated', 'TaskCompleted']) {
+      expect(hooks[event]?.[0]?.hooks[0]?.command).toBe(
+        '876-guard mirror-todos claude-code'
+      )
+    }
+  })
+
   it('sets the native fail-closed switch where one exists', async () => {
     const raw = await readFile(
       join(templatesDir, 'claude-code/settings.json'),

@@ -22,6 +22,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "update_plan",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos codex",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

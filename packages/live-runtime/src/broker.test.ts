@@ -18,6 +18,7 @@ function binding(overrides: Partial<BrokerBinding> = {}): BrokerBinding {
     runId: 'imprun_1',
     executionId: 'agex_1',
     harnessSessionId: 'hses_1',
+    harnessKey: 'codex',
     nativeSessionId: 'native_1',
     observerId: 'rtobs_1',
     observerIncarnation: 'inc_1',

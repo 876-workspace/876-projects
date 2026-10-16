@@ -22,6 +22,8 @@ function normalizeEvent(value: string | null): GuardHookEvent {
     case 'SessionEnd':
     case 'SubagentStart':
     case 'SubagentStop':
+    case 'TaskCreated':
+    case 'TaskCompleted':
       return value
     default:
       return 'other'

@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -11,6 +11,11 @@ import {
   type AdmissionState,
   type EnforcementLevel,
 } from '@876/projects/admission'
+import {
+  toSyncStatus,
+  type TodoExtraction,
+  type TodoItem,
+} from './todos/extract'
 
 export type BrokerBinding = {
   organizationId: string
@@ -18,6 +23,8 @@ export type BrokerBinding = {
   runId: string
   executionId: string
   harnessSessionId: string
+  /** Session harness key (codex, claude-code, muse-code, ...). */
+  harnessKey: string
   nativeSessionId: string
   observerId: string
   observerIncarnation: string
@@ -30,8 +37,25 @@ export type AdmissionProjection = {
   level: EnforcementLevel
 }
 
+export type NativeTaskSyncSnapshot = {
+  source: { harnessKey: string; sessionId: string; listId: string }
+  authoritative: true
+  tasks: Array<{
+    externalTaskId: string
+    title: string
+    content?: string
+    activeForm?: string
+    status: 'pending' | 'in-progress' | 'completed' | 'canceled' | 'skipped'
+    position: number
+  }>
+}
+
 export type BrokerServerPort = {
   readAdmission(executionId: string): Promise<AdmissionProjection>
+  syncNativeTasks?: (
+    runId: string,
+    snapshot: NativeTaskSyncSnapshot
+  ) => Promise<{ ok: boolean; error?: string }>
 }
 
 export class ServerUnreachable extends Error {
@@ -59,6 +83,31 @@ export type GuardDecisionRecord = {
   decision: 'allow' | 'deny' | 'hold'
   state: AdmissionState | null
   reasonCode: AdmissionReasonCode | null
+  note?: string
+}
+
+function isTodoExtraction(value: unknown): value is TodoExtraction {
+  if (typeof value !== 'object' || value === null) return false
+  const extraction = value as { kind?: unknown }
+  if (extraction.kind === 'full-list') {
+    const items = (value as { items?: unknown }).items
+    return (
+      Array.isArray(items) &&
+      items.every(
+        (item) =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as { text?: unknown }).text === 'string' &&
+          typeof (item as { status?: unknown }).status === 'string'
+      )
+    )
+  }
+  return (
+    (extraction.kind === 'task-created' ||
+      extraction.kind === 'task-completed' ||
+      extraction.kind === 'task-updated') &&
+    typeof (value as { taskId?: unknown }).taskId === 'string'
+  )
 }
 
 export type BrokerPolicy = {
@@ -96,6 +145,22 @@ export class LiveBroker {
   private readonly proofs = new Map<string, AdmissionProof>()
   private readonly proven = new Set<string>()
   private readonly bypassed = new Set<string>()
+  private readonly taskMaps = new Map<
+    string,
+    Map<
+      string,
+      { subject: string; description?: string; status: TodoItem['status'] }
+    >
+  >()
+  private readonly pendingSync = new Map<
+    string,
+    {
+      runId: string
+      snapshot: NativeTaskSyncSnapshot
+      timer?: ReturnType<typeof setTimeout>
+    }
+  >()
+  private readonly sentSyncHashes = new Map<string, string>()
   private lastServerContactAt = 0
   private ledgerChain: Promise<void> = Promise.resolve()
   private loaded = false
@@ -129,6 +194,29 @@ export class LiveBroker {
         this.bypassed.add(executionId)
     } catch {
       // No revocations recorded.
+    }
+    try {
+      const raw = await readFile(join(this.dataDir, 'task-maps.json'), 'utf8')
+      const parsed = JSON.parse(raw) as Record<
+        string,
+        Record<
+          string,
+          { subject: string; description?: string; status: TodoItem['status'] }
+        >
+      >
+      for (const [sessionKey, entries] of Object.entries(parsed ?? {})) {
+        const map = new Map<
+          string,
+          { subject: string; description?: string; status: TodoItem['status'] }
+        >()
+        for (const [taskId, entry] of Object.entries(entries ?? {})) {
+          if (entry && typeof entry.subject === 'string' && entry.status)
+            map.set(taskId, entry)
+        }
+        if (map.size) this.taskMaps.set(sessionKey, map)
+      }
+    } catch {
+      // No Task state yet; the map converges as Task events arrive.
     }
   }
 
@@ -467,6 +555,216 @@ export class LiveBroker {
       revoked: this.bypassed.size,
       lastServerContactAt: this.lastServerContactAt,
     }
+  }
+
+  private titleTaskId(text: string): string {
+    return `title:${createHash('sha256').update(text).digest('hex')}`
+  }
+
+  private persistTaskMaps(): void {
+    const data: Record<string, Record<string, unknown>> = {}
+    for (const [sessionKey, map] of this.taskMaps)
+      data[sessionKey] = Object.fromEntries(map)
+    void (async () => {
+      try {
+        await mkdir(this.dataDir, { recursive: true })
+        await writeFile(
+          join(this.dataDir, 'task-maps.json'),
+          JSON.stringify(data)
+        )
+      } catch {
+        // Memory map stands; persistence retries on the next delta.
+      }
+    })()
+  }
+
+  private scheduleSync(
+    listKey: string,
+    runId: string,
+    snapshot: NativeTaskSyncSnapshot
+  ): void {
+    const existing = this.pendingSync.get(listKey)
+    if (existing?.timer) clearTimeout(existing.timer)
+    const timer = setTimeout(() => void this.flushSync(listKey), 250)
+    timer.unref()
+    this.pendingSync.set(listKey, { runId, snapshot, timer })
+  }
+
+  private async flushSync(listKey: string): Promise<void> {
+    const pending = this.pendingSync.get(listKey)
+    if (!pending) return
+    this.pendingSync.delete(listKey)
+    const hash = createHash('sha256')
+      .update(JSON.stringify(pending.snapshot))
+      .digest('hex')
+    if (this.sentSyncHashes.get(listKey) === hash) return
+    if (!this.server?.syncNativeTasks) {
+      await this.record({
+        at: this.now(),
+        sessionId: '',
+        harness: '',
+        agentId: null,
+        tool: `mirror:${listKey}`,
+        toolUseId: null,
+        toolClass: 'mirror',
+        decision: 'deny',
+        state: null,
+        reasonCode: null,
+        note: 'no-sync-port',
+      })
+      return
+    }
+    try {
+      const result = await this.server.syncNativeTasks(
+        pending.runId,
+        pending.snapshot
+      )
+      if (result.ok) {
+        this.sentSyncHashes.set(listKey, hash)
+      } else {
+        await this.record({
+          at: this.now(),
+          sessionId: '',
+          harness: '',
+          agentId: null,
+          tool: `mirror:${listKey}`,
+          toolUseId: null,
+          toolClass: 'mirror',
+          decision: 'deny',
+          state: null,
+          reasonCode: null,
+          note: result.error ?? 'sync-failed',
+        })
+      }
+    } catch {
+      await this.record({
+        at: this.now(),
+        sessionId: '',
+        harness: '',
+        agentId: null,
+        tool: `mirror:${listKey}`,
+        toolUseId: null,
+        toolClass: 'mirror',
+        decision: 'deny',
+        state: null,
+        reasonCode: null,
+        note: 'sync-threw',
+      })
+    }
+  }
+
+  /** Flush all pending mirror syncs immediately (tests, shutdown). */
+  async flushTodos(): Promise<void> {
+    for (const [listKey, pending] of [...this.pendingSync]) {
+      if (pending.timer) clearTimeout(pending.timer)
+      this.pendingSync.set(listKey, {
+        runId: pending.runId,
+        snapshot: pending.snapshot,
+      })
+      await this.flushSync(listKey)
+    }
+  }
+
+  /**
+   * Native todo mirror intake (soft obligation, never a gate). Full-list
+   * tools sync title-addressed snapshots; Claude Task deltas merge into a
+   * per-session map that syncs under its own list so Task and TodoWrite
+   * mirrors never clobber each other.
+   */
+  async mirrorTodos(input: {
+    harness: string
+    sessionId: string
+    extraction: TodoExtraction
+  }): Promise<{ accepted: boolean; reason?: string }> {
+    await this.load()
+    if (!isTodoExtraction(input.extraction))
+      return { accepted: false, reason: 'bad-extraction' }
+    const binding = this.bindings.get(input.sessionId)
+    if (!binding) {
+      await this.record({
+        at: this.now(),
+        sessionId: input.sessionId,
+        harness: input.harness,
+        agentId: null,
+        tool: `mirror:${input.extraction.kind}`,
+        toolUseId: null,
+        toolClass: 'mirror',
+        decision: 'deny',
+        state: null,
+        reasonCode: null,
+        note: 'no-binding',
+      })
+      return { accepted: false, reason: 'no-binding' }
+    }
+    const source = {
+      harnessKey: binding.harnessKey,
+      sessionId: binding.harnessSessionId,
+    }
+    if (input.extraction.kind === 'full-list') {
+      const tasks = input.extraction.items.map((item, position) => ({
+        externalTaskId: this.titleTaskId(item.text),
+        title: item.text,
+        content: item.text,
+        ...(item.activeForm ? { activeForm: item.activeForm } : {}),
+        status: toSyncStatus(item.status),
+        position,
+      }))
+      // Dedupe repeated titles: project each external identity once.
+      const seen = new Set<string>()
+      const unique = tasks.filter((task) => {
+        if (seen.has(task.externalTaskId)) return false
+        seen.add(task.externalTaskId)
+        return true
+      })
+      this.scheduleSync(`native-todos:${binding.runId}`, binding.runId, {
+        source: { ...source, listId: `native-todos:${binding.runId}` },
+        authoritative: true,
+        tasks: unique,
+      })
+      return { accepted: true }
+    }
+    const sessionKey = `${input.harness}:${input.sessionId}`
+    let map = this.taskMaps.get(sessionKey)
+    if (!map) {
+      map = new Map()
+      this.taskMaps.set(sessionKey, map)
+    }
+    const delta = input.extraction
+    if (delta.kind === 'task-created') {
+      map.set(delta.taskId, {
+        subject: delta.subject,
+        ...(delta.description ? { description: delta.description } : {}),
+        status: 'pending',
+      })
+    } else if (delta.kind === 'task-completed') {
+      const existing = map.get(delta.taskId)
+      map.set(delta.taskId, {
+        subject: delta.subject,
+        ...(existing?.description ? { description: existing.description } : {}),
+        status: 'completed',
+      })
+    } else {
+      const existing = map.get(delta.taskId)
+      map.set(delta.taskId, {
+        subject: delta.subject ?? existing?.subject ?? delta.taskId,
+        ...(existing?.description ? { description: existing.description } : {}),
+        status: delta.status ?? existing?.status ?? 'pending',
+      })
+    }
+    this.persistTaskMaps()
+    const tasks = [...map].map(([taskId, entry], position) => ({
+      externalTaskId: `task:${taskId}`,
+      title: entry.subject,
+      content: entry.description ?? entry.subject,
+      status: toSyncStatus(entry.status),
+      position,
+    }))
+    this.scheduleSync(`native-tasks:${binding.runId}`, binding.runId, {
+      source: { ...source, listId: `native-tasks:${binding.runId}` },
+      authoritative: true,
+      tasks,
+    })
+    return { accepted: true }
   }
 
   /** Local derivation for broker-owned facts (used by the repair engine). */

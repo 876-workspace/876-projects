@@ -1,6 +1,11 @@
 import { rm } from 'node:fs/promises'
 import { executionAdmissionSchema } from '@876/projects/admission'
-import { LiveBroker, ServerUnreachable, type BrokerServerPort } from './broker'
+import {
+  LiveBroker,
+  ServerUnreachable,
+  type BrokerServerPort,
+  type NativeTaskSyncSnapshot,
+} from './broker'
 import { brokerCall, brokerDataDir, brokerSocketPath, serveBroker } from './ipc'
 
 function flag(name: string): string | null {
@@ -46,6 +51,36 @@ function serverPortFromEnv(): BrokerServerPort | null {
           `admission projection failed: ${body.error?.code ?? response.status}`
         )
       return executionAdmissionSchema.parse(body.data)
+    },
+    syncNativeTasks: async (
+      runId: string,
+      snapshot: NativeTaskSyncSnapshot
+    ) => {
+      const url =
+        `${apiUrl}/v1/organizations/${encodeURIComponent(organizationId)}` +
+        `/delivery/runs/${encodeURIComponent(runId)}/tasks/sync`
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(snapshot),
+          signal: AbortSignal.timeout(10_000),
+        })
+        const body = (await response.json().catch(() => ({}))) as {
+          error?: { code?: string }
+        }
+        if (!response.ok)
+          return {
+            ok: false,
+            error: body.error?.code ?? `http-${response.status}`,
+          }
+        return { ok: true }
+      } catch {
+        return { ok: false, error: 'unreachable' }
+      }
     },
   }
 }
@@ -98,6 +133,22 @@ async function serve() {
               : null,
           toolClass: String(params['toolClass'] ?? 'mutating'),
         })
+      case 'todos': {
+        const extraction = params['extraction']
+        if (
+          typeof extraction !== 'object' ||
+          extraction === null ||
+          typeof (extraction as { kind?: unknown }).kind !== 'string'
+        )
+          throw new Error('malformed todo extraction')
+        return broker.mirrorTodos({
+          harness: String(params['harness'] ?? ''),
+          sessionId: String(params['sessionId'] ?? ''),
+          extraction: extraction as Parameters<
+            typeof broker.mirrorTodos
+          >[0]['extraction'],
+        })
+      }
       case 'status':
         return broker.status()
       case 'acknowledge':
