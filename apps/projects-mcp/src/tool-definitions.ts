@@ -79,6 +79,7 @@ import {
   handleRunsCreate,
   handleRunsGet,
   handleRunsList,
+  handleIssueDeliveryProjection,
   handleRunsUpdate,
   handleIssuePlansGet,
   handleIssuePlansHistory,
@@ -237,6 +238,8 @@ import {
   runsGetSchema,
   runsListOutputSchema,
   runsListSchema,
+  deliveryProjectionSchema,
+  deliveryProjectionOutputSchema,
   runsUpdateSchema,
   runOutputSchema,
   issuePlanOutputSchema,
@@ -1099,6 +1102,20 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleRunsList(client, config, args))
+  )
+
+  server.registerTool(
+    'issue_delivery_projection',
+    {
+      description:
+        'Read the delivery projection for one issue: workflow state, derived delivery state, durable evidence (runs, pull requests, checks, tasks, reports), acceptance posture, declared scope, unattributed candidates, drift, and an advisory recommended transition. Read-only; it never mutates workflow state.',
+      inputSchema: deliveryProjectionSchema,
+      outputSchema: deliveryProjectionOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleIssueDeliveryProjection(client, config, args)
+    )
   )
 
   // 43. runs_create

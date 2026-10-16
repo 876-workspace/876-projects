@@ -1,0 +1,164 @@
+import type {
+  DeliveryState,
+  IssueDeliveryProjection,
+} from '@876/projects/contracts'
+
+import { projects } from '@/lib/clients/projects'
+import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+const DELIVERY_TONE: Record<DeliveryState, StatusTone> = {
+  'not-started': 'neutral',
+  active: 'info',
+  verifying: 'info',
+  reviewing: 'info',
+  'completed-evidence': 'positive',
+  blocked: 'negative',
+  'tracking-degraded': 'warning',
+}
+
+const WORKFLOW_TONE: Record<string, StatusTone> = {
+  backlog: 'neutral',
+  todo: 'neutral',
+  'in-progress': 'info',
+  'in-review': 'info',
+  done: 'positive',
+  canceled: 'neutral',
+}
+
+function label(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1).replaceAll('-', ' ')
+}
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function evidenceParts(projection: IssueDeliveryProjection) {
+  const evidence = projection.evidence
+  const parts: string[] = []
+  if (evidence.activeRunIds.length > 0)
+    parts.push(
+      plural(evidence.activeRunIds.length, 'active run', 'active runs')
+    )
+  if (evidence.completedRunIds.length > 0)
+    parts.push(
+      plural(evidence.completedRunIds.length, 'completed run', 'completed runs')
+    )
+  if (evidence.openPullRequests.length > 0)
+    parts.push(plural(evidence.openPullRequests.length, 'open PR', 'open PRs'))
+  if (evidence.mergedPullRequests.length > 0)
+    parts.push(
+      plural(evidence.mergedPullRequests.length, 'merged PR', 'merged PRs')
+    )
+  const checks = evidence.verificationPassed + evidence.verificationFailed
+  if (checks > 0)
+    parts.push(
+      `${evidence.verificationPassed} passed / ${evidence.verificationFailed} failed checks`
+    )
+  const tasks = evidence.semanticTasksPending + evidence.semanticTasksCompleted
+  if (tasks > 0)
+    parts.push(`${evidence.semanticTasksCompleted}/${tasks} tasks complete`)
+  if (evidence.reportsPresent) parts.push('reports present')
+  return parts
+}
+
+export async function IssueDeliveryProjectionData({
+  orgId,
+  issueRef,
+}: {
+  orgId: string
+  issueRef: string
+}) {
+  const result = await projects.delivery.issueProjection.forIssue(
+    orgId,
+    issueRef
+  )
+  if (result.error?.code === 'projects/delivery-disabled') return null
+  if (result.error)
+    return (
+      <ProjectsNotice
+        title="Delivery state could not be loaded"
+        description={result.error.message}
+      />
+    )
+
+  const projection = result.data
+  const parts = evidenceParts(projection)
+  const acceptance = projection.acceptance.declared
+    ? `declared, ${projection.acceptance.satisfied ? 'satisfied' : 'unsatisfied'}`
+    : 'not declared'
+
+  return (
+    <ProjectsSection aria-label="Delivery state" className="min-w-0">
+      <ProjectsSectionHeader title="Delivery state" />
+      <ProjectsCard>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="inline-flex items-center gap-2 text-[12.5px]">
+            <span className="text-fg-muted">Workflow</span>
+            <StatusDot
+              tone={WORKFLOW_TONE[projection.workflowState] ?? 'neutral'}
+            >
+              {label(projection.workflowState)}
+            </StatusDot>
+          </span>
+          <span className="inline-flex items-center gap-2 text-[12.5px]">
+            <span className="text-fg-muted">Delivery</span>
+            <StatusDot tone={DELIVERY_TONE[projection.deliveryState]}>
+              {label(projection.deliveryState)}
+            </StatusDot>
+          </span>
+        </div>
+        <p className="text-fg-muted mt-2 text-[12.5px]">
+          {parts.length > 0 ? parts.join(' · ') : 'No delivery evidence yet.'}
+        </p>
+        <p className="text-fg-muted mt-2 text-[12.5px]">
+          Acceptance: {acceptance}
+          {projection.acceptance.requiredVerifications.length > 0
+            ? ` (unresolved checks: ${projection.acceptance.requiredVerifications.join(', ')})`
+            : ''}
+        </p>
+        {projection.scope.length > 0 ? (
+          <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
+            Scope: {projection.scope.join(', ')}
+          </p>
+        ) : null}
+        {projection.unattributed.length > 0 ? (
+          <p className="text-fg-muted mt-2 font-mono text-[11.5px] break-all">
+            Unattributed:{' '}
+            {projection.unattributed
+              .map(
+                (candidate) =>
+                  `${candidate.sha} (${plural(candidate.paths.length, 'path', 'paths')})`
+              )
+              .join(', ')}
+          </p>
+        ) : null}
+        {projection.attributionStatus === 'unavailable' ? (
+          <p className="text-fg-muted mt-2 text-[12.5px]">
+            Attribution gaps have not been checked. Commit evidence is
+            unavailable.
+          </p>
+        ) : null}
+        {projection.drift ? (
+          <p className="mt-2 inline-flex items-center gap-2 text-[12.5px]">
+            <span className="text-fg-muted">Drift</span>
+            <StatusDot tone="warning">{label(projection.drift)}</StatusDot>
+          </p>
+        ) : null}
+        {projection.recommendedTransition ? (
+          <p className="text-fg-muted mt-2 text-[12.5px]">
+            Recommended: {label(projection.recommendedTransition.from)} →{' '}
+            {label(projection.recommendedTransition.to)} (
+            {label(projection.recommendedTransition.reasonCode)})
+          </p>
+        ) : null}
+      </ProjectsCard>
+    </ProjectsSection>
+  )
+}

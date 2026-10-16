@@ -14,6 +14,7 @@ export * from './software-path'
 export * from './software-source'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
+export * from './issue-delivery-projection'
 export * from './runtime-contracts'
 export {
   deletedSchema,

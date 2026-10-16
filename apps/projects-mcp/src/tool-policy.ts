@@ -195,6 +195,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   delivery_live_scopes_list: orchestratorRead('run.read'),
   development_reconciliation_candidates: orchestratorRead('run.read'),
   runs_list: orchestratorRead('run.read'),
+  issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
   briefs_list: orchestratorRead('run.read'),
   briefs_get: orchestratorRead('run.read'),

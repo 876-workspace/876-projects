@@ -6,6 +6,7 @@ import * as activeScopeService from './delivery.active-scope-service.js'
 import { legacyDeliveryScope } from './delivery.scope-compatibility.js'
 import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
+import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as delegationService from './delivery.delegation-service.js'
 import * as reportService from './delivery.report-service.js'
@@ -232,6 +233,17 @@ export async function createRun(req: Request, res: Response) {
     res,
     { data: result.data.run, error: null },
     result.data.created ? 201 : 200
+  )
+}
+
+export async function getIssueDeliveryProjection(req: Request, res: Response) {
+  const params = issueRunsParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await issueProjectionService.getIssueDeliveryProjection(
+      params.organizationId,
+      params.issueRef
+    )
   )
 }
 
