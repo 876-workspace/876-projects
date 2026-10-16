@@ -895,8 +895,18 @@ export async function runCertifySuite(
   )
   for (const def of cases) {
     const started = Date.now()
+    // Ref'd watchdog: holds the event loop (a bare hung promise does
+    // not) so the guard's own unref'd deadline can fire, and bounds
+    // every case even if the runtime under test wedges.
+    let watchdog: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      watchdog = setTimeout(
+        () => reject(new Error(`case timed out after 30 s: ${def.id}`)),
+        30_000
+      )
+    })
     try {
-      const detail = await def.run(harness)
+      const detail = await Promise.race([def.run(harness), timeout])
       results.push({
         id: def.id,
         group: def.group,
@@ -914,6 +924,8 @@ export async function runCertifySuite(
         detail: error instanceof Error ? error.message : 'unknown failure',
         ms: Date.now() - started,
       })
+    } finally {
+      if (watchdog) clearTimeout(watchdog)
     }
   }
   const runtimeLevel = results.every((result) => result.pass) ? 'L2' : 'L1'

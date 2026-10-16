@@ -286,7 +286,10 @@ async function serve() {
 
 async function main() {
   const [command] = process.argv.slice(2)
-  const socketPath = flag('--socket') ?? brokerSocketPath()
+  const socketPath =
+    flag('--socket') ||
+    process.env['PROJECTS_BROKER_SOCKET']?.trim() ||
+    brokerSocketPath()
   if (command === 'serve') {
     await serve()
     return
