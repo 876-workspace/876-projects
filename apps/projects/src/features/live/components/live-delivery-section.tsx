@@ -11,11 +11,14 @@ import {
   MAX_STALE_RETAIN_SECONDS,
 } from './live-refresh-status'
 import { cn } from '@876/core/utils'
+import { SignalIcon } from '@876/ui/icons'
 import type {
   ActiveDeliveryScope,
   ActiveDeliveryWork,
 } from '@876/projects/contracts'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import {
   ProjectsSection,
   ProjectsSectionHeader,
@@ -139,7 +142,7 @@ export function LiveDeliverySection({
   }
   const header = (
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-fg text-[15px] font-semibold">
+      <h2 className="text-fg text-[15px] font-medium">
         Live &amp; active work
       </h2>
       <span className="text-fg-muted text-xs">
@@ -185,19 +188,28 @@ export function LiveDeliverySection({
   )
   const empty =
     freshness === 'fresh' ? (
-      <div
-        className={cn(
-          !embedded && 'border-line bg-surface rounded-xl border p-4'
-        )}
-      >
-        <p className="text-fg text-sm">No active Runs or agents right now.</p>
-        <Link
-          className="text-fg flex min-h-11 items-center text-sm"
-          href="/delivery/live"
-        >
-          See recent delivery →
-        </Link>
-      </div>
+      embedded ? (
+        <ProjectsEmptyState
+          icon={<SignalIcon />}
+          title="No runs in flight"
+          description="Active runs and agents will appear here in real time."
+          action={
+            <ProjectsButton href="/delivery/live" variant="ghost" size="sm">
+              See recent delivery
+            </ProjectsButton>
+          }
+        />
+      ) : (
+        <div className="border-line bg-card rounded-xl border p-4">
+          <p className="text-fg text-sm">No active Runs or agents right now.</p>
+          <Link
+            className="text-fg flex min-h-11 items-center text-sm"
+            href="/delivery/live"
+          >
+            See recent delivery →
+          </Link>
+        </div>
+      )
     ) : !collapsed && freshness === 'refreshing' ? (
       <p className="text-fg-muted text-sm">Checking Live status…</p>
     ) : null

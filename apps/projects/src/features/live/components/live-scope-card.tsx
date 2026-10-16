@@ -131,7 +131,7 @@ export function LiveScopeCard({
       className={
         embedded
           ? 'live-delivery @container min-w-0 pt-2 pb-4'
-          : 'live-delivery border-line bg-surface @container min-w-0 rounded-[20px] border px-5 pt-2 pb-5'
+          : 'live-delivery border-line bg-card @container min-w-0 rounded-[20px] border px-5 pt-2 pb-5'
       }
     >
       <header>
