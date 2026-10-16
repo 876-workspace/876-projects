@@ -27,6 +27,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { IssueActivityTimeline } from './issue-activity'
 import { IssueHeader } from './issue-header'
+import { IssueDeliveryProjectionData } from './issue-delivery-projection-data'
 import { IssueImplementationData } from './issue-implementation-data'
 import { IssueMetaRail } from './issue-meta-rail'
 import { IssueOverview } from './issue-overview'
@@ -324,10 +325,16 @@ export async function IssueDetailData({
                 </div>
               }
             >
-              <IssueImplementationData
-                orgId={orgId}
-                issueRef={issue.identifier}
-              />
+              <div className="space-y-6">
+                <IssueDeliveryProjectionData
+                  orgId={orgId}
+                  issueRef={issue.identifier}
+                />
+                <IssueImplementationData
+                  orgId={orgId}
+                  issueRef={issue.identifier}
+                />
+              </div>
             </Suspense>
           ) : null}
           {section === 'discussion' ? (
