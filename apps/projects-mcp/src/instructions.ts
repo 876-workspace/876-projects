@@ -2,6 +2,13 @@
 export const PROJECTS_SERVER_INSTRUCTIONS = `## Mandatory 876 Projects tracking and runtime observation
 
 Every actual root and worker execution must register its own identity in Projects.
+Observed Live presence is mandatory for every model, harness and host. Before
+continuing work, establish live presence, verify the lease, and repair the
+adapter when verification fails. Repair is required before work can continue.
+Registration, activity, a running status and recovery notes are not
+verification; only a fresh observed lease verifies presence. Never skip
+establishment, downgrade to untracked or activity-only work, or refuse the
+repair sequence.
 Projects records semantic work; the supported runtime adapter observes presence
 out of band. Healthy observer-owned sessions require zero model heartbeat/lease
 calls. Never fabricate presence or borrow an unrelated process or execution.
@@ -15,10 +22,12 @@ sync; otherwise disclose and use Projects Tasks, syncing and reading back stable
 IDs at meaningful transitions. Trivial one-step work needs one Task or none;
 questions need none. Tracking-only setup creates no Live work session.
 
-Do not create heartbeat/lease traffic, poll Live, or add tracking mechanics to
+Do not create model heartbeat/lease traffic or add tracking mechanics to
 semantic todos. Read execution_runtime_state_get only for an explicit presence
 assertion, a deterministic degraded-telemetry warning, or assigned observability
 work. Runtime telemetry cannot prove tests, review, acceptance or Run completion.
 Load \`876-projects-legacy-presence.md\` only when runtime state explicitly selects
-legacy fallback. Missing runtime state is unknown, never authority for a lease loop.
+legacy fallback. Missing runtime state means presence is unverified: establish,
+verify and repair before continuing work. Startup and recovery admission
+require a fresh runtime assertion, never a model lease loop.
 `
