@@ -12,9 +12,7 @@ export function RuntimeAnalytics({
 }: {
   timeline: ExecutionTimelineContract
 }) {
-  const items = timeline.entries.filter(
-    (entry) => entry.entry === 'item'
-  )
+  const items = timeline.entries.filter((entry) => entry.entry === 'item')
   if (items.length === 0) return null
 
   let toolMs = 0
@@ -67,7 +65,7 @@ export function RuntimeAnalytics({
 
   return (
     <section aria-label="Runtime analytics" className="min-w-0">
-      <h3 className="text-fg mb-2 text-sm font-semibold">Analytics</h3>
+      <h3 className="text-fg mb-2 text-sm font-medium">Analytics</h3>
       <dl className="text-fg-muted grid grid-cols-2 gap-x-4 gap-y-2 text-xs @min-[30rem]:grid-cols-4">
         <div>
           <dt>Items</dt>
