@@ -4,8 +4,8 @@ const mocks = vi.hoisted(() => ({
   verifyDelegationToken: vi.fn(),
   retrieveExecution: vi.fn(),
   resolveEnabledTenant: vi.fn(),
-  findBindingByExecution: vi.fn(),
-  endBinding: vi.fn(),
+  endSuperseded: vi.fn(),
+  bindIdentity: vi.fn(),
   registerObserver: vi.fn(),
   mintObserverCredential: vi.fn(),
 }))
@@ -18,9 +18,11 @@ vi.mock('../delivery.execution-service.js', () => ({
 vi.mock('../delivery.service.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
 }))
-vi.mock('../../runtime/runtime.repository.js', () => ({
-  findBindingByExecution: mocks.findBindingByExecution,
-  endBinding: mocks.endBinding,
+vi.mock('../../runtime/runtime.binding.service.js', () => ({
+  endSupersededExecutionBinding: mocks.endSuperseded,
+}))
+vi.mock('../../runtime/runtime.evidence.service.js', () => ({
+  bindEvidenceIdentity: mocks.bindIdentity,
 }))
 vi.mock('../../runtime/runtime.observer.service.js', () => ({
   registerObserver: mocks.registerObserver,
@@ -63,7 +65,8 @@ beforeEach(() => {
     })
   )
   mocks.registerObserver.mockResolvedValue(ok({ id: 'rtobs_1' }))
-  mocks.findBindingByExecution.mockResolvedValue(null)
+  mocks.endSuperseded.mockResolvedValue(undefined)
+  mocks.bindIdentity.mockResolvedValue(true)
   mocks.mintObserverCredential.mockResolvedValue(
     ok({ id: 'cred_9', token: 'pjrt_secret', scopes: [], expiresAt: 1 })
   )
@@ -93,22 +96,24 @@ describe('attachExecutionNativeSession', () => {
       adapterInstanceId: 'agex_1',
       executionId: 'agex_1',
     })
-    expect(mocks.endBinding).not.toHaveBeenCalled()
+    expect(mocks.endSuperseded).toHaveBeenCalledWith(
+      'ten_1',
+      'agex_1',
+      'thr_123'
+    )
+    expect(mocks.bindIdentity).toHaveBeenCalledWith(
+      'ten_1',
+      'agex_1',
+      null,
+      null
+    )
   })
 
-  it('ends a superseded live binding when the worker respawns elsewhere', async () => {
-    mocks.findBindingByExecution.mockResolvedValue({
-      id: 'bind_old',
-      endedAt: null,
-      externalSessionId: 'thr_old',
-    })
+  it('fails attach when evidence identity cannot bind', async () => {
+    mocks.bindIdentity.mockResolvedValue(false)
     const result = await attachExecutionNativeSession('org_1', 'agex_1', BODY)
-    expect(result.error).toBeNull()
-    expect(mocks.endBinding).toHaveBeenCalledWith(
-      'ten_1',
-      'bind_old',
-      expect.any(BigInt)
-    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/runtime-binding-invalid')
   })
 
   it('rejects cross-execution tokens and terminal executions', async () => {

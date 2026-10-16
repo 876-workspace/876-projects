@@ -1,13 +1,12 @@
 import { RUNTIME_CAPABILITY_REVISION } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { toDbUnixSeconds } from '../../platform/timestamps.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { verifyDelegationToken } from './delivery.delegation-service.js'
 import { retrieveExecution } from './delivery.execution-service.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import { nativeHarnessKey } from '../runtime/runtime.identity.js'
-import * as runtimeRepository from '../runtime/runtime.repository.js'
+import { bindEvidenceIdentity } from '../runtime/runtime.evidence.service.js'
+import { endSupersededExecutionBinding } from '../runtime/runtime.binding.service.js'
 import {
   mintObserverCredential,
   registerObserver,
@@ -18,6 +17,7 @@ export type AttachExecutionBody = {
   nativeSessionId: string
   harnessKey: string
   harnessVersion?: string
+  hostIdentity?: string
   credentialTtlSeconds?: number
 }
 
@@ -28,6 +28,9 @@ export type ExecutionAttachFacts = {
   executionId: string
   harnessSessionId: string
   harnessKey: string
+  harnessVersion: string | null
+  hostIdentity: string | null
+  credentialExpiresAt: number
   observerId: string
   /** Fresh supervision generation; doubles as the observer credential id. */
   observerIncarnation: string
@@ -84,24 +87,11 @@ export async function attachExecutionNativeSession(
   })
   if (registered.error) return registered
 
-  // One live binding per execution: a re-attach from a new native session
-  // (worker respawn) ends the superseded binding. History is preserved
-  // via endedAt; nothing is rewritten.
-  const live = await runtimeRepository.findBindingByExecution(
+  await endSupersededExecutionBinding(
     tenantId,
-    executionId
+    executionId,
+    body.nativeSessionId
   )
-  if (
-    live &&
-    live.endedAt === null &&
-    live.externalSessionId !== body.nativeSessionId
-  ) {
-    await runtimeRepository.endBinding(
-      tenantId,
-      live.id,
-      toDbUnixSeconds(nowUnixSeconds())
-    )
-  }
 
   const current = await retrieveExecution(organizationId, executionId)
   if (current.error) return current
@@ -120,6 +110,16 @@ export async function attachExecutionNativeSession(
   )
   if (minted.error) return minted
 
+  if (
+    !(await bindEvidenceIdentity(
+      tenantId,
+      executionId,
+      body.hostIdentity ?? null,
+      body.harnessVersion ?? null
+    ))
+  )
+    return { data: null, error: getError('projects/runtime-binding-invalid') }
+
   return {
     data: {
       organizationId,
@@ -128,6 +128,9 @@ export async function attachExecutionNativeSession(
       executionId,
       harnessSessionId: current.data.harnessSessionId,
       harnessKey,
+      harnessVersion: body.harnessVersion ?? null,
+      hostIdentity: body.hostIdentity ?? null,
+      credentialExpiresAt: minted.data.expiresAt,
       observerId: registered.data.id,
       observerIncarnation: minted.data.id,
       capabilityRevision: RUNTIME_CAPABILITY_REVISION,

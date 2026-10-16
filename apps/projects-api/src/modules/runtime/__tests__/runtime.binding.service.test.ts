@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   attachTurnsToExecution: vi.fn(),
   attachItemsToExecution: vi.fn(),
   retrieveObserver: vi.fn(),
+  findBindingByExecution: vi.fn(),
   seedClaimCoverage: vi.fn(),
 }))
 
@@ -29,6 +30,7 @@ vi.mock('../runtime.repository.js', () => ({
   attachTurnsToExecution: mocks.attachTurnsToExecution,
   attachItemsToExecution: mocks.attachItemsToExecution,
   retrieveObserver: mocks.retrieveObserver,
+  findBindingByExecution: mocks.findBindingByExecution,
 }))
 vi.mock('../runtime.projection.service.js', () => ({
   seedClaimCoverage: mocks.seedClaimCoverage,
@@ -237,5 +239,46 @@ describe('resolveIngestBinding', () => {
     expect(
       (created as unknown as Record<string, unknown>).bindingGeneration
     ).toBe(0)
+  })
+})
+
+describe('endSupersededExecutionBinding', () => {
+  it('ends a live binding from another native session', async () => {
+    mocks.findBindingByExecution.mockResolvedValue(
+      bindingRow({
+        id: 'bind_old',
+        executionId: 'agex_1',
+        externalSessionId: 'native_old',
+        endedAt: null,
+      })
+    )
+    await service.endSupersededExecutionBinding(
+      tenantId,
+      'agex_1',
+      'native_new'
+    )
+    expect(mocks.endBinding).toHaveBeenCalledWith(
+      tenantId,
+      'bind_old',
+      expect.any(BigInt)
+    )
+  })
+
+  it('keeps the live binding for the same native session', async () => {
+    mocks.findBindingByExecution.mockResolvedValue(
+      bindingRow({ executionId: 'agex_1', externalSessionId: 'native_1' })
+    )
+    await service.endSupersededExecutionBinding(tenantId, 'agex_1', 'native_1')
+    expect(mocks.endBinding).not.toHaveBeenCalled()
+  })
+
+  it('ignores missing and already-ended bindings', async () => {
+    mocks.findBindingByExecution.mockResolvedValue(null)
+    await service.endSupersededExecutionBinding(tenantId, 'agex_1', 'native_1')
+    mocks.findBindingByExecution.mockResolvedValue(
+      bindingRow({ endedAt: 999n, externalSessionId: 'native_old' })
+    )
+    await service.endSupersededExecutionBinding(tenantId, 'agex_1', 'native_1')
+    expect(mocks.endBinding).not.toHaveBeenCalled()
   })
 })

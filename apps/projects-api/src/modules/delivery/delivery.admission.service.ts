@@ -9,9 +9,11 @@ import type { ServiceResult } from '../../http/result.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { getLogger } from '../../platform/logger.js'
 import * as repository from './delivery.repository.js'
-import * as sessionRepository from '../harness-sessions/harness-session.repository.js'
+import { retrieveSessionRow } from '../harness-sessions/harness-session.service.js'
 import type { HarnessSessionRow } from '../harness-sessions/harness-session.serializers.js'
-import * as runtimeRepository from '../runtime/runtime.repository.js'
+import { findBindingByExecution } from '../runtime/runtime.binding.service.js'
+import { retrieveObserver } from '../runtime/runtime.observer.service.js'
+import { resolveRuntimeAdmissionEvidence } from '../runtime/runtime.evidence.service.js'
 
 const TERMINAL_EXECUTION_STATUSES = new Set([
   'completed',
@@ -73,21 +75,12 @@ export async function resolveAdmissionFacts(
         : 'running'
 
   const session = execution.harnessSessionId
-    ? await sessionRepository.retrieveSession(
-        tenantId,
-        execution.harnessSessionId
-      )
+    ? await retrieveSessionRow(tenantId, execution.harnessSessionId)
     : null
-  const binding = await runtimeRepository.findBindingByExecution(
-    tenantId,
-    executionId
-  )
+  const binding = await findBindingByExecution(tenantId, executionId)
   const observer =
     binding && binding.endedAt === null
-      ? await runtimeRepository.retrieveObserver(
-          tenantId,
-          binding.observerInstanceId
-        )
+      ? await retrieveObserver(tenantId, binding.observerInstanceId)
       : null
 
   let bindingMismatch: AdmissionFacts['bindingMismatch'] = null
@@ -128,6 +121,12 @@ export async function resolveAdmissionFacts(
     observer !== null &&
     observer.stoppedAt === null
 
+  const evidence = await resolveRuntimeAdmissionEvidence(
+    tenantId,
+    executionId,
+    nowSec
+  )
+
   return {
     data: {
       executionStatus: lifecycle,
@@ -145,19 +144,20 @@ export async function resolveAdmissionFacts(
         status,
         nowSec
       ),
-      guardProven: false,
-      guardBypassDetected: false,
-      enforcementLevel: 'L1',
-      harnessVersionCertified: false,
-      processAlive: null,
-      credentialsUsable: null,
-      hookState: null,
+      guardProven: evidence.guardProven,
+      guardBypassDetected: evidence.guardBypassDetected,
+      enforcementLevel: evidence.enforcementLevel,
+      harnessVersionCertified: evidence.harnessVersionCertified,
+      processAlive: evidence.processAlive,
+      credentialsUsable: evidence.credentialsUsable,
+      hookState: evidence.hookState,
     },
     error: null,
   }
 }
 
 export type ExecutionAdmission = AdmissionVerdict & {
+  admissionSegmentId: string | null
   executionId: string
   observedAt: number
 }
@@ -171,8 +171,19 @@ export async function deriveExecutionAdmission(
   const facts = await resolveAdmissionFacts(tenantId, executionId, nowSec)
   if (facts.error) return facts
   const verdict = deriveAdmission(facts.data, nowSec)
+  const evidence = await resolveRuntimeAdmissionEvidence(
+    tenantId,
+    executionId,
+    nowSec
+  )
   return {
-    data: { ...verdict, executionId, observedAt: nowSec },
+    data: {
+      ...verdict,
+      executionId,
+      observedAt: nowSec,
+      admissionSegmentId:
+        verdict.state === 'admitted' ? evidence.admissionSegmentId : null,
+    },
     error: null,
   }
 }

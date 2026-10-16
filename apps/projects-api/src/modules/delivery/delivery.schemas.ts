@@ -852,6 +852,7 @@ export type VerifyDelegationTokenBody = z.infer<
   typeof verifyDelegationTokenBodySchema
 >
 export const attachExecutionBodySchema = z.strictObject({
+  hostIdentity: z.string().min(1).max(500).optional(),
   delegationToken: z.string().trim().min(1),
   nativeSessionId: z.string().trim().min(1).max(300),
   harnessKey: z.string().trim().min(1).max(100),

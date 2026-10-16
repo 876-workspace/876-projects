@@ -352,7 +352,7 @@ describe('Runs', () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.listChecksByRun.mockResolvedValue([])
     repository.listCriteriaByIssue.mockResolvedValue([])
-    const result = await service.completeRun('org_1', 'imprun_1')
+    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
     expect(result.error?.code).toBe('projects/invalid-run-transition')
     expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
@@ -466,7 +466,7 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1')
+    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('completed')
   })
@@ -500,6 +500,10 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'root',
+      runId: 'imprun_1',
+    })
 
     const result = await service.completeRun('org_1', 'imprun_1', {
       result: 'completed',
@@ -513,6 +517,10 @@ describe('Runs', () => {
 
   it('denies run completion while the finalizing execution is unadmitted', async () => {
     repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'root',
+      runId: 'imprun_1',
+    })
     admissionMod.requireExecutionAdmission.mockResolvedValue({
       code: 'projects/admission-required',
       message: 'denied',
@@ -533,6 +541,28 @@ describe('Runs', () => {
     expect(result.error?.details).toMatchObject({
       reasonCode: 'observer-not-attached',
     })
+    expect(repository.completeLockedRun).not.toHaveBeenCalled()
+  })
+
+  it('rejects a foreign finalizer and an unattributed completion', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'verifying' }))
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'root',
+      runId: 'imprun_other',
+    })
+    const foreign = await service.completeRun('org_1', 'imprun_1', {
+      result: 'completed',
+      completionSummary: 'Verified and reconciled.',
+      finalizingExecutionId: 'root',
+    })
+    expect(foreign.error?.code).toBe('projects/execution-not-found')
+
+    repository.retrieveExecution.mockResolvedValue(null)
+    const unattributed = await service.completeRun('org_1', 'imprun_1', {
+      result: 'completed',
+      completionSummary: 'Verified and reconciled.',
+    })
+    expect(unattributed.error?.code).toBe('projects/admission-required')
     expect(repository.completeLockedRun).not.toHaveBeenCalled()
   })
 
@@ -569,6 +599,10 @@ describe('Runs', () => {
         })
     )
 
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'root',
+      runId: 'imprun_1',
+    })
     const result = await service.completeRun('org_1', 'imprun_1', {
       result: 'completed',
       completionSummary: 'Verified and reconciled.',
@@ -588,7 +622,7 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1')
+    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('completed')
   })
@@ -632,7 +666,7 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValueOnce(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1')
+    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('completed')
   })
@@ -650,7 +684,7 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1')
+    const result = await service.completeRun('org_1', 'imprun_1', {}, 'user_1')
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
@@ -681,10 +715,15 @@ describe('Runs', () => {
     repository.completeLockedRun.mockResolvedValue(
       runRow({ status: 'completed' })
     )
-    const result = await service.completeRun('org_1', 'imprun_1', {
-      result: 'partial',
-      completionSummary: 'Shipped behind a flag; docs pending.',
-    })
+    const result = await service.completeRun(
+      'org_1',
+      'imprun_1',
+      {
+        result: 'partial',
+        completionSummary: 'Shipped behind a flag; docs pending.',
+      },
+      'user_1'
+    )
     expect(result.error).toBeNull()
     expect(repository.completeLockedRun).toHaveBeenCalledWith(
       expect.any(BigInt),
@@ -715,7 +754,12 @@ describe('Runs', () => {
       { result: 'completed' },
       { result: 'partial', completionSummary: '  ' },
     ] as const) {
-      const result = await service.completeRun('org_1', 'imprun_1', declaration)
+      const result = await service.completeRun(
+        'org_1',
+        'imprun_1',
+        declaration,
+        'user_1'
+      )
       expect(result.error?.code).toBe('projects/invalid-request')
     }
     expect(repository.completeLockedRun).not.toHaveBeenCalled()

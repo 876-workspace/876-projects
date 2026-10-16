@@ -1,4 +1,10 @@
 export * from './runtime.schemas.js'
+export {
+  resolveRuntimeAdmissionEvidence,
+  recordRuntimeAdmissionEvidence,
+  verifyAdmissionSegment,
+  bindEvidenceIdentity,
+} from './runtime.evidence.service.js'
 export * from './runtime.serializers.js'
 export * from './runtime.observer.service.js'
 export * from './runtime.binding.service.js'

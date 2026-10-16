@@ -2,6 +2,78 @@
 // and current projections. Execution and harness references stay opaque:
 // the runtime module never joins delivery tables.
 
+model RuntimeAdmissionEvidence {
+  id                  String @id
+  tenantId            String @map("tenant_id")
+  executionId         String @map("execution_id")
+  observerId          String @map("observer_id")
+  observerIncarnation String @map("observer_incarnation")
+  revision            Int
+  facts               Json
+  receivedAt          BigInt @map("received_at")
+
+  @@unique([tenantId, executionId, observerIncarnation, revision])
+  @@index([tenantId, executionId, receivedAt])
+  @@map("projects_runtime_admission_evidence")
+}
+
+model RuntimeAdmissionSegment {
+  id                  String @id
+  tenantId            String @map("tenant_id")
+  executionId         String @map("execution_id")
+  observerIncarnation String @map("observer_incarnation")
+  guardGeneration     String @map("guard_generation")
+  state               String
+  level               String
+  reasonCode          String? @map("reason_code")
+  startedAt           BigInt @map("started_at")
+  coveredUntil        BigInt @map("covered_until")
+  endedAt             BigInt? @map("ended_at")
+  bypassDetected      Boolean @default(false) @map("bypass_detected")
+
+  @@index([tenantId, executionId, startedAt])
+  @@map("projects_runtime_admission_segments")
+}
+
+model RuntimeHarnessCertification {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  harnessKey   String @map("harness_key")
+  exactVersion String @map("exact_version")
+  record       Json
+  publishedAt  BigInt @map("published_at")
+
+  @@unique([tenantId, harnessKey, exactVersion])
+  @@map("projects_runtime_harness_certifications")
+}
+
+model RuntimeCommitAttestation {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  projectId   String @map("project_id")
+  commitSha   String @map("commit_sha")
+  userId      String @map("user_id")
+  reason      String
+  createdAt   BigInt @map("created_at")
+
+  @@unique([tenantId, projectId, commitSha])
+  @@map("projects_runtime_commit_attestations")
+}
+
+model RuntimeCommitProvenance {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  projectId   String @map("project_id")
+  commitSha   String @map("commit_sha")
+  executionId String @map("execution_id")
+  segmentId   String @map("segment_id")
+  committedAt BigInt @map("committed_at")
+  verifiedAt  BigInt @map("verified_at")
+
+  @@unique([tenantId, projectId, commitSha])
+  @@map("projects_runtime_commit_provenance")
+}
+
 model RuntimeObserverInstance {
   id                     String  @id
   tenantId               String  @map("tenant_id")
@@ -60,6 +132,8 @@ model RuntimeSessionBinding {
   executionId        String? @map("execution_id")
   bindingGeneration  Int     @map("binding_generation")
   observerInstanceId String  @map("observer_instance_id")
+  hostIdentity       String? @map("host_identity")
+  harnessVersion     String? @map("harness_version")
   boundAt            BigInt  @map("bound_at")
   endedAt            BigInt? @map("ended_at")
 

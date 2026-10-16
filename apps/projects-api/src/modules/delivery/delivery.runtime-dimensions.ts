@@ -11,16 +11,18 @@ import { deriveExecutionAdmission } from './delivery.admission.service.js'
 /**
  * Live execution dimensions (§12.3) batch attach. Admission verdicts are
  * read-time per execution; todo-source bookkeeping comes from two batch
- * queries (sync links by session, task origins by issue). Semantic
- * lifecycle fields are never touched here.
+ * queries (sync links by session, task origins by execution). Semantic
+ * lifecycle fields are never touched here. Origins stay per execution:
+ * an execution must never borrow todo health from another session's
+ * tasks on the same issue.
  */
 
 export type SessionLinkCounts = { fresh: number; stale: number }
-export type IssueOriginCounts = { native: boolean; projects: boolean }
+export type ExecutionOriginCounts = { native: boolean; projects: boolean }
 
 export type TodoSourceBatch = {
   linksBySession: Map<string, SessionLinkCounts>
-  originsByIssue: Map<string, IssueOriginCounts>
+  originsByExecution: Map<string, ExecutionOriginCounts>
 }
 
 type LinkRow = {
@@ -30,18 +32,18 @@ type LinkRow = {
 }
 
 type OriginRow = {
-  issue_id: string
   origin: string
-  total: bigint
+  assigned_id: string | null
+  created_id: string | null
 }
 
 export async function fetchTodoSourceBatch(
   tenantId: string,
   sessionIds: string[],
-  issueIds: string[]
+  executionIds: string[]
 ): Promise<TodoSourceBatch> {
   const linksBySession = new Map<string, SessionLinkCounts>()
-  const originsByIssue = new Map<string, IssueOriginCounts>()
+  const originsByExecution = new Map<string, ExecutionOriginCounts>()
   if (sessionIds.length > 0) {
     const rows = await prisma.$queryRaw<LinkRow[]>(Prisma.sql`
       SELECT link.harness_session_id, COUNT(*) AS total,
@@ -57,25 +59,30 @@ export async function fetchTodoSourceBatch(
         stale: Number(row.stale),
       })
   }
-  if (issueIds.length > 0) {
+  if (executionIds.length > 0) {
     const rows = await prisma.$queryRaw<OriginRow[]>(Prisma.sql`
-      SELECT task.issue_id, task.origin, COUNT(*) AS total
+      SELECT task.origin, task.assigned_execution_id AS assigned_id,
+        task.created_by_execution_id AS created_id
       FROM projects_run_tasks task
       WHERE task.tenant_id = ${tenantId}
-        AND task.issue_id IN (${Prisma.join(issueIds)})
-      GROUP BY task.issue_id, task.origin
+        AND (task.assigned_execution_id IN (${Prisma.join(executionIds)})
+          OR task.created_by_execution_id IN (${Prisma.join(executionIds)}))
+      GROUP BY task.origin, task.assigned_execution_id, task.created_by_execution_id
     `)
     for (const row of rows) {
-      const entry = originsByIssue.get(row.issue_id) ?? {
-        native: false,
-        projects: false,
+      for (const executionId of [row.assigned_id, row.created_id]) {
+        if (!executionId) continue
+        const entry = originsByExecution.get(executionId) ?? {
+          native: false,
+          projects: false,
+        }
+        if (row.origin === 'harness') entry.native = true
+        else entry.projects = true
+        originsByExecution.set(executionId, entry)
       }
-      if (row.origin === 'harness') entry.native = true
-      else entry.projects = true
-      originsByIssue.set(row.issue_id, entry)
     }
   }
-  return { linksBySession, originsByIssue }
+  return { linksBySession, originsByExecution }
 }
 
 export type RuntimeDimensionsDeps = {
@@ -90,7 +97,7 @@ export type RuntimeDimensionsDeps = {
   fetchTodoBatch: (
     tenantId: string,
     sessionIds: string[],
-    issueIds: string[]
+    executionIds: string[]
   ) => Promise<TodoSourceBatch>
 }
 
@@ -122,10 +129,10 @@ export async function attachRuntimeDimensions(
       )
     ),
   ]
-  const issueIds = [...new Set(items.map((item) => item.issue.id))]
+  const executionIds = [...new Set(executions.map((execution) => execution.id))]
   let batch: TodoSourceBatch
   try {
-    batch = await deps.fetchTodoBatch(tenantId, sessionIds, issueIds)
+    batch = await deps.fetchTodoBatch(tenantId, sessionIds, executionIds)
   } catch {
     return items
   }
@@ -152,7 +159,7 @@ export async function attachRuntimeDimensions(
           stale: 0,
         })
       : { fresh: 0, stale: 0 }
-    const origins = batch.originsByIssue.get(item.issue.id) ?? {
+    const origins = batch.originsByExecution.get(execution.id) ?? {
       native: false,
       projects: false,
     }
@@ -162,7 +169,7 @@ export async function attachRuntimeDimensions(
         verdict,
         freshLinks: links.fresh,
         staleLinks: links.stale,
-        hasNativeTasks: origins.native,
+        hasNativeTasks: links.fresh + links.stale > 0 || origins.native,
         hasProjectsTasks: origins.projects,
       }),
     }

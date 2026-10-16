@@ -86,6 +86,8 @@ export type RuntimeSessionBindingRow = {
   executionId: string | null
   bindingGeneration: number
   observerInstanceId: string
+  hostIdentity: string | null
+  harnessVersion: string | null
   boundAt: bigint
   endedAt: bigint | null
 }
@@ -492,6 +494,18 @@ export async function endBinding(
   await runtimeDatabase().runtimeSessionBinding.updateMany({
     where: { tenantId, id: bindingId, endedAt: null },
     data: { endedAt },
+  })
+}
+
+export async function updateBindingIdentity(
+  tenantId: string,
+  bindingId: string,
+  hostIdentity: string | null,
+  harnessVersion: string | null
+): Promise<void> {
+  await runtimeDatabase().runtimeSessionBinding.updateMany({
+    where: { tenantId, id: bindingId },
+    data: { hostIdentity, harnessVersion },
   })
 }
 

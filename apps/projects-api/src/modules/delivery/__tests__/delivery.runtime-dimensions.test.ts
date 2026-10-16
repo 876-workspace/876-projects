@@ -62,7 +62,7 @@ function deps(options: {
     },
     fetchTodoBatch: async () => ({
       linksBySession: new Map(Object.entries(options.links ?? {})),
-      originsByIssue: new Map(Object.entries(options.origins ?? {})),
+      originsByExecution: new Map(Object.entries(options.origins ?? {})),
     }),
   }
 }
@@ -83,7 +83,7 @@ describe('attachRuntimeDimensions', () => {
         ...deps({
           verdicts: { exec_1: ADMITTED },
           links: { hses_1: { fresh: 2, stale: 0 } },
-          origins: { iss_1: { native: true, projects: false } },
+          origins: { exec_1: { native: true, projects: false } },
         }),
       }
     )
@@ -113,7 +113,7 @@ describe('attachRuntimeDimensions', () => {
       1000,
       deps({
         verdicts: { exec_1: ADMITTED },
-        origins: { iss_1: { native: false, projects: true } },
+        origins: { exec_1: { native: false, projects: true } },
       })
     )
     expect(fallback[0]?.activeExecutions[0]?.runtime?.todoSource).toBe(
@@ -127,6 +127,54 @@ describe('attachRuntimeDimensions', () => {
       deps({ verdicts: { exec_1: ADMITTED } })
     )
     expect(empty[0]?.activeExecutions[0]?.runtime?.todoSource).toBe(
+      'unavailable'
+    )
+  })
+
+  it('keeps task origins per execution instead of borrowing from the issue', async () => {
+    const item = workItem({
+      activeExecutions: [
+        {
+          id: 'exec_1',
+          role: 'implementer',
+          status: 'running',
+          modelKey: null,
+          rawModelIdentifier: 'muse-spark',
+          harnessKey: 'muse-code',
+          routeKey: null,
+          startedAt: 800,
+          lastActivityAt: 900,
+          reportStatus: null,
+          harnessSessionId: 'hses_1',
+        },
+        {
+          id: 'exec_2',
+          role: 'implementer',
+          status: 'running',
+          modelKey: null,
+          rawModelIdentifier: 'gpt-6',
+          harnessKey: 'codex',
+          routeKey: null,
+          startedAt: 810,
+          lastActivityAt: 900,
+          reportStatus: null,
+          harnessSessionId: 'hses_2',
+        },
+      ],
+    })
+    const items = await attachRuntimeDimensions(
+      'tenant_1',
+      [item],
+      1000,
+      deps({
+        verdicts: { exec_1: ADMITTED, exec_2: ADMITTED },
+        origins: { exec_1: { native: false, projects: true } },
+      })
+    )
+    expect(items[0]?.activeExecutions[0]?.runtime?.todoSource).toBe(
+      'projects-fallback'
+    )
+    expect(items[0]?.activeExecutions[1]?.runtime?.todoSource).toBe(
       'unavailable'
     )
   })
@@ -201,7 +249,7 @@ describe('attachRuntimeDimensions', () => {
       },
       fetchTodoBatch: async () => ({
         linksBySession: new Map(),
-        originsByIssue: new Map(),
+        originsByExecution: new Map(),
       }),
     }
     const partial = await attachRuntimeDimensions(
@@ -224,7 +272,7 @@ describe('attachRuntimeDimensions', () => {
         calls += 1
         return {
           linksBySession: new Map(),
-          originsByIssue: new Map(),
+          originsByExecution: new Map(),
         }
       },
     }

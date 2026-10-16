@@ -80,9 +80,47 @@ export async function resolveIngestBinding(
     executionId: null,
     bindingGeneration: current ? current.bindingGeneration + 1 : 0,
     observerInstanceId,
+    hostIdentity: null,
+    harnessVersion: null,
     boundAt: toDbUnixSeconds(nowSeconds),
     endedAt: null,
   })
+}
+
+/**
+ * Latest binding generation for one execution, regardless of liveness.
+ * Admission gates read through this instead of reaching into the
+ * module's repository.
+ */
+export async function findBindingByExecution(
+  tenantId: string,
+  executionId: string
+): Promise<repository.RuntimeSessionBindingRow | null> {
+  return repository.findBindingByExecution(tenantId, executionId)
+}
+
+/**
+ * One live binding per execution: a re-attach from a new native session
+ * (worker respawn) ends the superseded binding. History is preserved
+ * via endedAt; nothing is rewritten.
+ */
+export async function endSupersededExecutionBinding(
+  tenantId: string,
+  executionId: string,
+  nativeSessionId: string
+): Promise<void> {
+  const live = await repository.findBindingByExecution(tenantId, executionId)
+  if (
+    live &&
+    live.endedAt === null &&
+    live.externalSessionId !== nativeSessionId
+  ) {
+    await repository.endBinding(
+      tenantId,
+      live.id,
+      toDbUnixSeconds(nowUnixSeconds())
+    )
+  }
 }
 
 export type ClaimBindingResult = {
@@ -168,6 +206,8 @@ export async function claimBindingForExecution(
     executionId: body.executionId,
     bindingGeneration: decision.bindingGeneration,
     observerInstanceId,
+    hostIdentity: null,
+    harnessVersion: null,
     boundAt: timestamp,
     endedAt: null,
   })

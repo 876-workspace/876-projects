@@ -6,17 +6,23 @@ const mocks = vi.hoisted(() => ({
   retrieveSession: vi.fn(),
   findBindingByExecution: vi.fn(),
   retrieveObserver: vi.fn(),
+  resolveEvidence: vi.fn(),
 }))
 vi.mock('../delivery.repository.js', () => ({
   retrieveExecution: mocks.retrieveExecution,
   retrieveRun: mocks.retrieveRun,
 }))
-vi.mock('../../harness-sessions/harness-session.repository.js', () => ({
-  retrieveSession: mocks.retrieveSession,
+vi.mock('../../harness-sessions/harness-session.service.js', () => ({
+  retrieveSessionRow: mocks.retrieveSession,
 }))
-vi.mock('../../runtime/runtime.repository.js', () => ({
+vi.mock('../../runtime/runtime.binding.service.js', () => ({
   findBindingByExecution: mocks.findBindingByExecution,
+}))
+vi.mock('../../runtime/runtime.observer.service.js', () => ({
   retrieveObserver: mocks.retrieveObserver,
+}))
+vi.mock('../../runtime/runtime.evidence.service.js', () => ({
+  resolveRuntimeAdmissionEvidence: mocks.resolveEvidence,
 }))
 const service = await import('../delivery.admission.service.js')
 
@@ -71,6 +77,16 @@ beforeEach(() => {
   mocks.retrieveSession.mockResolvedValue(sessionRow())
   mocks.findBindingByExecution.mockResolvedValue(bindingRow())
   mocks.retrieveObserver.mockResolvedValue(observerRow())
+  mocks.resolveEvidence.mockResolvedValue({
+    guardProven: false,
+    guardBypassDetected: false,
+    enforcementLevel: 'L1',
+    harnessVersionCertified: false,
+    processAlive: null,
+    credentialsUsable: null,
+    hookState: null,
+    admissionSegmentId: 'aseg_1',
+  })
 })
 
 describe('resolveAdmissionFacts', () => {
@@ -178,6 +194,7 @@ describe('deriveExecutionAdmission', () => {
       level: 'L1',
       executionId: 'agex_1',
       observedAt: NOW,
+      admissionSegmentId: 'aseg_1',
     })
   })
 

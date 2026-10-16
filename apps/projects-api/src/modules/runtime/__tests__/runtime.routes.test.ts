@@ -49,11 +49,8 @@ vi.mock('../runtime.rollup.service.js', () => ({
   getTaskRollups: mocks.getTaskRollups,
 }))
 vi.mock('../../../http/internal-auth.js', () => ({
-  requireInternalKey: (
-    _req: unknown,
-    _res: unknown,
-    next: () => void
-  ) => next(),
+  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
 }))
 vi.mock('../../../http/module-access.js', () => ({
   requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>
@@ -132,9 +129,7 @@ describe('runtime routes', () => {
       .send(Buffer.from(GOLDEN_TRACES))
 
     expect(response.status).toBe(401)
-    expect(response.body.error.code).toBe(
-      'projects/runtime-credential-invalid'
-    )
+    expect(response.body.error.code).toBe('projects/runtime-credential-invalid')
     expect(mocks.receiveOtlp).not.toHaveBeenCalled()
   })
 
@@ -420,7 +415,8 @@ describe('runtime routes', () => {
       'org_1',
       'rtobs_1',
       { recognizedEventsTotal: 4 },
-      { hasMcpActivity: false, hasProcessActivity: true }
+      { hasMcpActivity: false, hasProcessActivity: true },
+      'rtcred_1'
     )
   })
 

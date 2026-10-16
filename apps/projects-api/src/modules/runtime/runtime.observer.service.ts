@@ -58,6 +58,17 @@ function sameObserverIntent(
 }
 
 /**
+ * Observer row for admission gates. Cross-module callers read through
+ * this instead of reaching into the module's repository.
+ */
+export async function retrieveObserver(
+  tenantId: string,
+  observerId: string
+): Promise<repository.RuntimeObserverRow | null> {
+  return repository.retrieveObserver(tenantId, observerId)
+}
+
+/**
  * Register an observer for a native session, or resume the existing
  * one. A resume carrying different identity is a competing observer
  * and conflicts: one live observer owns one native session.
@@ -172,7 +183,8 @@ export async function recordObserverHeartbeat(
   organizationId: string,
   observerId: string,
   body: ObserverHeartbeatBody,
-  corroboration: { hasMcpActivity: boolean; hasProcessActivity: boolean }
+  corroboration: { hasMcpActivity: boolean; hasProcessActivity: boolean },
+  credentialId?: string
 ): Promise<ServiceResult<SerializedRuntimeObserver>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -188,6 +200,23 @@ export async function recordObserverHeartbeat(
 
   const timestamp = now()
   const nowSeconds = Number(timestamp)
+  if (body.admissionEvidence) {
+    if (!credentialId)
+      return {
+        data: null,
+        error: getError('projects/runtime-credential-invalid'),
+      }
+    const { recordRuntimeAdmissionEvidence } =
+      await import('./runtime.evidence.service.js')
+    const error = await recordRuntimeAdmissionEvidence(
+      tenantId,
+      observerId,
+      credentialId,
+      body.admissionEvidence,
+      nowSeconds
+    )
+    if (error) return { data: null, error }
+  }
   const health = computeObserverHealth({
     now: nowSeconds,
     stats: {

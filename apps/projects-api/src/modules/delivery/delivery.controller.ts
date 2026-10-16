@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { getSessionUserId } from '../../http/session-auth.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as activeService from './delivery.active-service.js'
@@ -291,7 +292,12 @@ export async function completeRun(req: Request, res: Response) {
       : completeRunBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await service.completeRun(params.organizationId, params.runId, body)
+    await service.completeRun(
+      params.organizationId,
+      params.runId,
+      body,
+      getSessionUserId(res)
+    )
   )
 }
 
