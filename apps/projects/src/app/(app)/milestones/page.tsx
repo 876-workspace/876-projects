@@ -11,17 +11,12 @@ import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { MilestoneSearchParams } from '@/types/planning'
 
 export const metadata: Metadata = { title: 'Milestones' }
 
 type Props = { searchParams: Promise<MilestoneSearchParams> }
-
-function statusHref(status: string): string {
-  return status === 'active' ? '/milestones' : `/milestones?status=${status}`
-}
 
 export default async function MilestonesPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'milestones', permission: 'projects.view' })
@@ -42,26 +37,10 @@ export default async function MilestonesPage({ searchParams }: Props) {
         title="Milestones"
         description={description}
         actions={
-          <>
-            <ProjectsFilterSelect
-              options={MILESTONE_FILTER_OPTIONS.map((option) => ({
-                value: option.value,
-                label:
-                  option.value === 'all'
-                    ? 'Status: All'
-                    : `Status: ${option.label}`,
-                href: statusHref(option.value),
-              }))}
-              value={filters.filterStatus}
-              ariaLabel="Filter by milestone status"
-              paramKey="status"
-              defaultValue="active"
-            />
-            <ProjectsButton href="/milestones/new">
-              <Plus aria-hidden="true" />
-              New milestone
-            </ProjectsButton>
-          </>
+          <ProjectsButton href="/milestones/new">
+            <Plus aria-hidden="true" />
+            New milestone
+          </ProjectsButton>
         }
       />
       <div className="mt-4">

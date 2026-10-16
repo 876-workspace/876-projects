@@ -71,4 +71,25 @@ describe('MilestoneListData', () => {
 
     expect(markup).toContain('1 milestones in this view')
   })
+
+  it('hides the Target column when no row has a date', async () => {
+    const markup = renderToStaticMarkup(
+      await MilestoneListData({ filterStatus: 'active' })
+    )
+
+    expect(markup).not.toContain('>Target</th>')
+    expect(markup).toContain('Unassigned')
+  })
+
+  it('shows the Target column when a row has a date', async () => {
+    mocks.listMilestones.mockResolvedValue({
+      data: { data: [{ ...MILESTONE, targetDate: '2026-12-01' }] },
+      error: null,
+    })
+    const markup = renderToStaticMarkup(
+      await MilestoneListData({ filterStatus: 'active' })
+    )
+
+    expect(markup).toContain('>Target</th>')
+  })
 })

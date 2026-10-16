@@ -14,7 +14,9 @@ import type { ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { termLabel } from '@876/projects/vocabulary'
+import { HatchBar } from '@/design-system/data/hatch-bar'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { CheckCircle, Minus } from '@876/ui/icons'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
@@ -139,19 +141,11 @@ export function MilestoneDetailView({
               }
             />
             <ProjectsCard>
-              <div
-                role="progressbar"
-                aria-label={`${milestoneNoun} progress`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={summary?.progressPercent ?? 0}
-                className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
-              >
-                <div
-                  className="bg-good h-full rounded-full"
-                  style={{ width: `${summary?.progressPercent ?? 0}%` }}
-                />
-              </div>
+              <HatchBar
+                value={summary?.progressPercent ?? 0}
+                tone={summary ? 'positive' : 'neutral'}
+                label={`${milestoneNoun} progress`}
+              />
             </ProjectsCard>
           </ProjectsSection>
 
@@ -228,14 +222,33 @@ export function MilestoneDetailView({
                 {planning.exitCriteria.length > 0 ? (
                   <ul className="mt-2 space-y-2">
                     {planning.exitCriteria.map((criterion) => (
-                      <li key={criterion.id} className="text-fg text-[12px]">
-                        <span className="text-fg-muted mr-2">
-                          {criterion.status === 'passed' ? '✓' : '○'}
+                      <li
+                        key={criterion.id}
+                        className="text-fg flex items-center gap-2 text-[12px]"
+                      >
+                        {criterion.status === 'passed' ? (
+                          <CheckCircle
+                            aria-label="Passed"
+                            className="text-good size-4 shrink-0"
+                          />
+                        ) : (
+                          <Minus
+                            aria-label={criterion.status}
+                            className="text-fg-subtle size-4 shrink-0"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          {criterion.description}
                         </span>
-                        {criterion.description}
-                        <span className="text-fg-muted ml-2">
+                        <StatusDot
+                          tone={
+                            criterion.status === 'passed'
+                              ? 'positive'
+                              : 'neutral'
+                          }
+                        >
                           {criterion.status}
-                        </span>
+                        </StatusDot>
                       </li>
                     ))}
                   </ul>
