@@ -79,6 +79,7 @@ import {
   formatRunList,
   formatRunStep,
   formatRunStepList,
+  formatIssueDeliveryProjection,
   formatIssue,
   formatIssueEventList,
   formatIssueLine,
@@ -163,6 +164,7 @@ import {
   repositoriesGetSchema,
   repositoriesUpdateSchema,
   runsListSchema,
+  deliveryProjectionSchema,
   runsCreateSchema,
   runsGetSchema,
   runsUpdateSchema,
@@ -2466,6 +2468,23 @@ export async function handleRepositoriesUpdate(
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatRepository(result.data), {
     repository: result.data,
+  })
+}
+
+export async function handleIssueDeliveryProjection(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = deliveryProjectionSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.issueProjection.forIssue(
+    config.organizationId,
+    parsed.data.ref
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatIssueDeliveryProjection(result.data), {
+    projection: result.data,
   })
 }
 

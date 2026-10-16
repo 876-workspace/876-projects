@@ -23,6 +23,7 @@ import type {
   RunStep,
   RunStepList,
   Issue,
+  IssueDeliveryProjection,
   IssueEventList,
   IssueList,
   Label,
@@ -752,6 +753,39 @@ export function formatRunStep(step: RunStep): string {
 export function formatRunStepList(list: RunStepList): string {
   if (list.data.length === 0) return '0 Steps found.'
   return list.data.map(formatRunStep).join('\n')
+}
+
+export function formatIssueDeliveryProjection(
+  projection: IssueDeliveryProjection
+): string {
+  const evidence = projection.evidence
+  const parts = [
+    `${evidence.activeRunIds.length} active / ${evidence.completedRunIds.length} completed runs`,
+    `${evidence.openPullRequests.length} open / ${evidence.mergedPullRequests.length} merged PRs`,
+    `${evidence.verificationPassed} passed / ${evidence.verificationFailed} failed checks`,
+    `${evidence.semanticTasksCompleted} complete / ${evidence.semanticTasksPending} pending tasks`,
+    evidence.reportsPresent ? 'reports present' : 'no reports',
+  ]
+  const acceptance = projection.acceptance.declared
+    ? `declared, ${projection.acceptance.satisfied ? 'satisfied' : 'unsatisfied'}`
+    : 'not declared'
+  const lines = [
+    `${projection.identifier} delivery: ${projection.deliveryState} (workflow: ${projection.workflowState})`,
+    `Evidence: ${parts.join(', ')}`,
+    `Acceptance: ${acceptance}`,
+  ]
+  if (projection.scope.length > 0)
+    lines.push(`Scope: ${projection.scope.join(', ')}`)
+  if (projection.unattributed.length > 0)
+    lines.push(
+      `Unattributed: ${projection.unattributed.map((candidate) => candidate.sha).join(', ')}`
+    )
+  if (projection.drift) lines.push(`Drift: ${projection.drift}`)
+  if (projection.recommendedTransition)
+    lines.push(
+      `Recommended: ${projection.recommendedTransition.from} -> ${projection.recommendedTransition.to} (${projection.recommendedTransition.reasonCode})`
+    )
+  return lines.join('\n')
 }
 
 export function formatBrief(brief: Brief): string {

@@ -18,6 +18,7 @@ import {
   stepKindSchema,
   taskClassSchema,
   issueSchema,
+  issueDeliveryProjectionSchema,
   labelSchema,
   captureSchema,
   milestoneDetailSchema,
@@ -1619,6 +1620,22 @@ export const issueGetOutputSchema = z.object({
 
 export const issueBriefOutputSchema = z.object({
   brief: z.string(),
+})
+
+export const deliveryProjectionSchema = z
+  .object({
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'The unique issue ID or human-readable identifier (such as CONSOLE-12).'
+      ),
+  })
+  .strict()
+
+export const deliveryProjectionOutputSchema = z.object({
+  projection: issueDeliveryProjectionSchema,
 })
 
 export const issueDependenciesListOutputSchema = z.object({
