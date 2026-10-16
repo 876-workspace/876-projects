@@ -183,7 +183,42 @@ export type BrokerOptions = {
   server: BrokerServerPort | null
   proofKey?: string | Uint8Array
   now?: () => number
+  /** Millisecond clock for latency telemetry (default Date.now). */
+  millis?: () => number
   policy?: Partial<BrokerPolicy>
+}
+
+/**
+ * Operational telemetry (§15.4): counters plus avg/max latencies,
+ * exposed via status() so regressions surface before customers feel
+ * them. In-memory per daemon generation; trending sinks arrive later.
+ */
+export type BrokerTelemetry = {
+  checks: { total: number; admitted: number; denied: number }
+  deniedByReason: Record<string, number>
+  checkLatencyMs: { count: number; sum: number; max: number }
+  heals: { total: number; released: number; stillDenied: number }
+  healLatencyMs: { count: number; sum: number; max: number }
+  proofs: { minted: number; offlineServed: number }
+  attach: Record<string, number>
+  attachLatencyMs: { count: number; sum: number; max: number }
+  evidence: { submitted: number; revoked: number }
+  observer: Record<string, number>
+}
+
+function emptyTelemetry(): BrokerTelemetry {
+  return {
+    checks: { total: 0, admitted: 0, denied: 0 },
+    deniedByReason: {},
+    checkLatencyMs: { count: 0, sum: 0, max: 0 },
+    heals: { total: 0, released: 0, stillDenied: 0 },
+    healLatencyMs: { count: 0, sum: 0, max: 0 },
+    proofs: { minted: 0, offlineServed: 0 },
+    attach: {},
+    attachLatencyMs: { count: 0, sum: 0, max: 0 },
+    evidence: { submitted: 0, revoked: 0 },
+    observer: {},
+  }
 }
 
 /**
@@ -198,6 +233,8 @@ export class LiveBroker {
   private readonly server: BrokerServerPort | null
   private readonly proofKey: string | Uint8Array
   private readonly now: () => number
+  private readonly millis: () => number
+  private readonly telemetry: BrokerTelemetry = emptyTelemetry()
   private readonly policy: BrokerPolicy
   private readonly bindings = new Map<string, StoredBinding>()
   private readonly observers = new Map<string, ObserverSupervisor>()
@@ -233,6 +270,7 @@ export class LiveBroker {
     this.server = options.server
     this.proofKey = options.proofKey ?? randomBytes(32)
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000))
+    this.millis = options.millis ?? (() => Date.now())
     this.policy = { ...DEFAULT_BROKER_POLICY, ...options.policy }
   }
 
@@ -373,6 +411,7 @@ export class LiveBroker {
       // No ledger yet: every mutating evidence item is unguarded.
     }
     const unguarded = findUnguardedMutations(decisions, evidence)
+    this.telemetry.evidence.submitted += evidence.length
     const revoked: string[] = []
     for (const item of unguarded) {
       const binding = this.bindings.get(item.sessionId)
@@ -380,6 +419,7 @@ export class LiveBroker {
       if (!executionId || this.bypassed.has(executionId)) continue
       await this.revokeForBypass(executionId)
       revoked.push(executionId)
+      this.telemetry.evidence.revoked += 1
       await this.record({
         at: this.now(),
         sessionId: item.sessionId,
@@ -474,6 +514,16 @@ export class LiveBroker {
     await this.ledgerChain
   }
 
+  private recordLatency(
+    bucket: { count: number; sum: number; max: number },
+    startedMs: number
+  ): void {
+    const elapsed = Math.max(0, this.millis() - startedMs)
+    bucket.count += 1
+    bucket.sum += elapsed
+    bucket.max = Math.max(bucket.max, elapsed)
+  }
+
   private async checkResult(
     input: {
       harness: string
@@ -483,8 +533,18 @@ export class LiveBroker {
       toolUseId: string | null
       toolClass: string
     },
-    verdict: CheckVerdict
+    verdict: CheckVerdict,
+    startedMs: number
   ): Promise<CheckVerdict> {
+    this.telemetry.checks.total += 1
+    if (verdict.admitted) this.telemetry.checks.admitted += 1
+    else {
+      this.telemetry.checks.denied += 1
+      const reason = verdict.reasonCode ?? verdict.state
+      this.telemetry.deniedByReason[reason] =
+        (this.telemetry.deniedByReason[reason] ?? 0) + 1
+    }
+    this.recordLatency(this.telemetry.checkLatencyMs, startedMs)
     await this.record({
       at: this.now(),
       sessionId: input.sessionId,
@@ -509,26 +569,35 @@ export class LiveBroker {
     toolClass: string
   }): Promise<CheckVerdict> {
     await this.load()
+    const startedMs = this.millis()
     const now = this.now()
     const binding = this.bindings.get(input.sessionId)
     if (!binding)
-      return this.checkResult(input, {
-        admitted: false,
-        state: 'repair_required',
-        reasonCode: 'observer-not-attached',
-        level: 'L1',
-        proof: null,
-        offline: false,
-      })
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'observer-not-attached',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
     if (this.bypassed.has(binding.executionId))
-      return this.checkResult(input, {
-        admitted: false,
-        state: 'repair_required',
-        reasonCode: 'guard-bypass-detected',
-        level: 'L1',
-        proof: null,
-        offline: false,
-      })
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'guard-bypass-detected',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
     // Canary (§8.1): a mutating check without a guard hello in this broker
     // generation means the guard never ran (untrusted hash, disabled hooks,
     // stale config). The guard sends guardSeen before every check, so a
@@ -539,71 +608,101 @@ export class LiveBroker {
       (input.toolClass === 'mutating' || input.toolClass === 'spawn') &&
       !this.proven.has(`${input.harness}:${input.sessionId}`)
     )
-      return this.checkResult(input, {
-        admitted: false,
-        state: 'repair_required',
-        reasonCode: 'guard-unproven',
-        level: 'L1',
-        proof: null,
-        offline: false,
-      })
-    const cached = this.cachedProof(binding, now)
-    if (cached)
-      return this.checkResult(input, {
-        admitted: true,
-        state: 'admitted',
-        reasonCode: 'harness-version-uncertified',
-        level: 'L1',
-        proof: cached,
-        offline: false,
-      })
-    if (!this.server)
-      return this.checkResult(input, {
-        admitted: false,
-        state: 'repair_required',
-        reasonCode: 'observer-not-attached',
-        level: 'L1',
-        proof: null,
-        offline: false,
-      })
-    try {
-      const projection = await this.server.readAdmission(binding.executionId)
-      this.lastServerContactAt = now
-      if (projection.state !== 'admitted')
-        return this.checkResult(input, {
-          ...projection,
+      return this.checkResult(
+        input,
+        {
           admitted: false,
+          state: 'repair_required',
+          reasonCode: 'guard-unproven',
+          level: 'L1',
           proof: null,
           offline: false,
-        })
-      const proof = this.mintProof(binding, now)
-      this.proofs.set(binding.executionId, proof)
-      return this.checkResult(input, {
-        ...projection,
-        admitted: true,
-        proof,
-        offline: false,
-      })
-    } catch (error) {
-      if (!(error instanceof ServerUnreachable)) throw error
-      const graced = this.gracedProof(binding, now)
-      if (graced)
-        return this.checkResult(input, {
+        },
+        startedMs
+      )
+    const cached = this.cachedProof(binding, now)
+    if (cached)
+      return this.checkResult(
+        input,
+        {
           admitted: true,
           state: 'admitted',
           reasonCode: 'harness-version-uncertified',
           level: 'L1',
-          proof: graced,
+          proof: cached,
+          offline: false,
+        },
+        startedMs
+      )
+    if (!this.server)
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'observer-not-attached',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
+    try {
+      const projection = await this.server.readAdmission(binding.executionId)
+      this.lastServerContactAt = now
+      if (projection.state !== 'admitted')
+        return this.checkResult(
+          input,
+          {
+            ...projection,
+            admitted: false,
+            proof: null,
+            offline: false,
+          },
+          startedMs
+        )
+      const proof = this.mintProof(binding, now)
+      this.proofs.set(binding.executionId, proof)
+      this.telemetry.proofs.minted += 1
+      return this.checkResult(
+        input,
+        {
+          ...projection,
+          admitted: true,
+          proof,
+          offline: false,
+        },
+        startedMs
+      )
+    } catch (error) {
+      if (!(error instanceof ServerUnreachable)) throw error
+      const graced = this.gracedProof(binding, now)
+      if (graced) this.telemetry.proofs.offlineServed += 1
+      if (graced)
+        return this.checkResult(
+          input,
+          {
+            admitted: true,
+            state: 'admitted',
+            reasonCode: 'harness-version-uncertified',
+            level: 'L1',
+            proof: graced,
+            offline: true,
+          },
+          startedMs
+        )
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'server-unreachable',
+          level: 'L1',
+          proof: null,
           offline: true,
-        })
-      return this.checkResult(input, {
-        admitted: false,
-        state: 'repair_required',
-        reasonCode: 'server-unreachable',
-        level: 'L1',
-        proof: null,
-        offline: true,
-      })
+        },
+        startedMs
+      )
     }
   }
 
@@ -678,10 +777,14 @@ export class LiveBroker {
     toolClass: string
   }): Promise<CheckVerdict> {
     await this.load()
+    const startedMs = this.millis()
+    this.telemetry.heals.total += 1
     for (const [sessionId, binding] of await loadBindings(this.dataDir))
       this.bindings.set(sessionId, binding)
     const binding = this.bindings.get(input.sessionId)
     if (!binding || !this.server) {
+      this.telemetry.heals.stillDenied += 1
+      this.recordLatency(this.telemetry.healLatencyMs, startedMs)
       await this.record({
         at: this.now(),
         sessionId: input.sessionId,
@@ -705,10 +808,15 @@ export class LiveBroker {
     }
     const sessionKey = `${input.harness}:${input.sessionId}`
     const observer = await this.ensureObserver(sessionKey, binding)
+    this.telemetry.observer[observer] =
+      (this.telemetry.observer[observer] ?? 0) + 1
     // Force a fresh server derivation (no cache) so a repair that just
     // landed releases the held call immediately.
     this.proofs.delete(binding.executionId)
     const verdict = await this.check(input)
+    if (verdict.admitted) this.telemetry.heals.released += 1
+    else this.telemetry.heals.stillDenied += 1
+    this.recordLatency(this.telemetry.healLatencyMs, startedMs)
     if (!verdict.admitted) {
       await this.record({
         at: this.now(),
@@ -766,6 +874,7 @@ export class LiveBroker {
     provenSessions: number
     revoked: number
     lastServerContactAt: number
+    telemetry: BrokerTelemetry
   } {
     return {
       bindings: this.bindings.size,
@@ -773,6 +882,7 @@ export class LiveBroker {
       provenSessions: this.proven.size,
       revoked: this.bypassed.size,
       lastServerContactAt: this.lastServerContactAt,
+      telemetry: JSON.parse(JSON.stringify(this.telemetry)) as BrokerTelemetry,
     }
   }
 
@@ -1007,6 +1117,7 @@ export class LiveBroker {
       reason: string,
       decision: 'allow' | 'deny' = 'deny'
     ) => {
+      this.telemetry.attach[reason] = (this.telemetry.attach[reason] ?? 0) + 1
       await this.record({
         at: this.now(),
         sessionId: candidate.sessionId,
@@ -1049,6 +1160,7 @@ export class LiveBroker {
       return { attached: false, reason: 'unverified', recipe: false }
     }
     let facts: AttachFacts
+    const verifyStartedMs = this.millis()
     try {
       facts = await this.server.verifyAttach({
         executionId,
@@ -1057,6 +1169,7 @@ export class LiveBroker {
         harnessKey: candidate.harness,
         harnessVersion: candidate.harnessVersion ?? null,
       })
+      this.recordLatency(this.telemetry.attachLatencyMs, verifyStartedMs)
     } catch (error) {
       if (error instanceof AttachRejected) {
         await note(`attach:${error.reasonCode}`)

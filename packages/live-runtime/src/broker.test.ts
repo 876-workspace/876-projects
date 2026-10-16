@@ -738,6 +738,90 @@ describe('LiveBroker canary and ledger', () => {
     )
   })
 
+  it('exposes operational telemetry through status', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'live-broker-'))
+    const ms = { value: 1000 }
+    const broker = new LiveBroker({
+      dataDir,
+      server: admittedServer(),
+      millis: () => ms.value,
+    })
+    broker.setBinding(binding())
+    // Denied check (unproven), then a proven admission.
+    await broker.check(CHECK)
+    ms.value += 12
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    ms.value += 8
+    await broker.check(CHECK)
+    ms.value += 40
+    await broker.heal(CHECK)
+    const status = broker.status()
+    expect(status.telemetry.checks).toEqual({
+      total: 3,
+      admitted: 2,
+      denied: 1,
+    })
+    expect(status.telemetry.deniedByReason).toEqual({
+      'guard-unproven': 1,
+    })
+    expect(status.telemetry.checkLatencyMs.count).toBe(3)
+    expect(status.telemetry.checkLatencyMs.max).toBeGreaterThanOrEqual(0)
+    expect(status.telemetry.heals).toMatchObject({ total: 1, released: 1 })
+    expect(status.telemetry.proofs.minted).toBeGreaterThanOrEqual(1)
+    expect(status.telemetry.observer).toEqual({ skipped: 1 })
+    // Attach + evidence counters.
+    const server = admittedServer() as unknown as {
+      verifyAttach: ReturnType<typeof vi.fn>
+    }
+    server.verifyAttach = vi.fn(async () => ({
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      runId: 'imprun_1',
+      executionId: 'agex_1',
+      harnessSessionId: 'hses_1',
+      harnessKey: 'codex',
+      observerId: 'rtobs_1',
+      observerIncarnation: 'cred_9',
+      capabilityRevision: 1,
+      credential: 'pjrt_secret',
+    }))
+    const abroker = new LiveBroker({
+      dataDir: await mkdtemp(join(tmpdir(), 'live-broker-')),
+      server: server as unknown as BrokerServerPort,
+    })
+    await abroker.attach({
+      harness: 'codex',
+      sessionId: 'native_1',
+      transcriptPath: null,
+      reporterPid: null,
+      executionId: 'agex_1',
+      delegationToken: 'tok_worker',
+    })
+    const astatus = abroker.status()
+    expect(astatus.telemetry.attach['attach:partial']).toBe(1)
+    expect(astatus.telemetry.attachLatencyMs.count).toBe(1)
+    await abroker.submitEvidence([
+      {
+        sessionId: 'native_1',
+        agentId: null,
+        toolUseId: 'call_x',
+        tool: 'apply_patch',
+        toolClass: 'mutating',
+        startedAt: NOW,
+        argsHash: null,
+      },
+    ])
+    expect(abroker.status().telemetry.evidence).toEqual({
+      submitted: 1,
+      revoked: 1,
+    })
+  })
+
   it('persists bindings and revocations across restarts', async () => {
     const { broker, dataDir } = await brokerWith(admittedServer())
     broker.setBinding(binding())
