@@ -532,13 +532,13 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(23)
   })
 
-  it('observes but never finishes a supplied pre-existing execution', async () => {
+  it('never lends a process lease to a supplied pre-existing execution', async () => {
     const { client, executions } = createClient()
     const child = new FakeChild()
     const signals = new EventEmitter()
     const presenceStarter = vi.fn(() => vi.fn())
     const warn = vi.fn()
-    const done = runChildCommand('vitest', ['run'], {
+    const done = runChildCommand('sleep', ['28800'], {
       client,
       config,
       env: {
@@ -557,16 +557,9 @@ describe('process-owned Projects session presence', () => {
     await expect(done).resolves.toBe(7)
     expect(executions.create).not.toHaveBeenCalled()
     expect(executions.update).not.toHaveBeenCalled()
-    expect(presenceStarter).toHaveBeenCalledOnce()
-    expect(presenceStarter).toHaveBeenCalledWith(
-      client,
-      config,
-      expect.objectContaining({
-        PROJECTS_HARNESS_SESSION_ID: session.id,
-        PROJECTS_EXECUTION_ID: execution.id,
-      }),
-      expect.any(AbortSignal),
-      warn
+    expect(presenceStarter).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('require native lifecycle observation')
     )
   })
 

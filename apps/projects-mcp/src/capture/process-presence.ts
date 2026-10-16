@@ -414,13 +414,8 @@ export async function runChildCommand(
   const warn =
     dependencies.warn ?? ((message) => process.stderr.write(`${message}\n`))
   const spawnChild = dependencies.spawnChild ?? spawn
-  // Execution-finalization ownership and observation authority are separate
-  // concepts. A wrapper may finish only the execution it registered and owns.
-  // When the host supplies pre-existing lineage IDs (for example an
-  // interactive root's session and execution), the wrapper must never
-  // terminate that execution merely because the wrapped child exited — but it
-  // may still observe the supplied lineage. Lineage validity is enforced
-  // inside startProcessPresence; invalid lineage is refused there.
+  // A child command cannot prove that an existing interactive execution is
+  // working. Native observation owns that lifecycle, including idle and stop.
   const claimsProcessOwnership =
     !env.PROJECTS_EXECUTION_ID && !env.PROJECTS_HARNESS_SESSION_ID
   if (
@@ -444,9 +439,11 @@ export async function runChildCommand(
     claimsProcessOwnership &&
     Boolean(env.PROJECTS_EXECUTION_ID) &&
     Boolean(env.PROJECTS_HARNESS_SESSION_ID)
-  const mayObserveExecution =
-    Boolean(env.PROJECTS_EXECUTION_ID) &&
-    Boolean(env.PROJECTS_HARNESS_SESSION_ID)
+  const mayObserveExecution = ownsExecutionLifecycle
+  if (env.PROJECTS_EXECUTION_ID && !ownsExecutionLifecycle)
+    warn(
+      '[876 Projects presence] Existing executions require native lifecycle observation; the command runs without a process lease.'
+    )
   let child: ChildLike
   try {
     child = spawnChild(command, args, {
