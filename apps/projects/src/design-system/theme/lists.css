@@ -2,7 +2,7 @@
   min-width: 0;
   border: 1px solid var(--projects-border);
   border-radius: var(--projects-radius-card);
-  background: var(--projects-surface);
+  background: var(--projects-card);
 }
 
 .projects-table-card-header {

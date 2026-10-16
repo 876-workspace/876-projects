@@ -88,20 +88,23 @@ describe('Projects design tokens', () => {
     const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
 
     expect(tokens).toContain('--projects-canvas: var(--projects-frame);')
-    expect(tokens).toContain('--projects-primary: #151514;')
-    expect(tokens).toContain('--projects-radius-card: 22px;')
+    expect(tokens).toContain('--projects-primary: #2b2b2d;')
+    expect(tokens).toContain('--projects-radius-card: 20px;')
     expect(tokens).toContain('--projects-negative: #e5338a;')
-    expect(tokens).not.toContain('--projects-outer-canvas')
-    expect(tokens).not.toContain('--projects-radius-shell')
-    expect(tokens).toContain('--projects-frame: #f5f5f3;')
+    expect(tokens).toContain('--projects-backdrop: #dadada;')
+    expect(tokens).toContain('--projects-card: #f8f8f8;')
+    expect(tokens).toContain('--projects-radius-shell: 28px;')
+    expect(tokens).toContain('--projects-frame: #f2f2f2;')
   })
 
   it('maps the short utilities to the namespaced vars', () => {
     const theme = readFileSync(join(here, 'theme.css'), 'utf8')
 
     expect(theme).toContain('--color-canvas: var(--projects-canvas);')
+    expect(theme).toContain('--color-card: var(--projects-card);')
     expect(theme).toContain('--color-primary-fg: var(--projects-primary-fg);')
     expect(theme).toContain('--radius-card: var(--projects-radius-card);')
+    expect(theme).toContain('--shadow-raised: var(--projects-shadow-raised);')
     expect(theme).toContain('--shadow-pop: var(--projects-shadow-pop);')
     expect(theme).toContain('--text-display: 56px;')
     expect(theme).toContain('--text-display--font-weight: 500;')
@@ -113,4 +116,41 @@ describe('Projects design tokens', () => {
     expect(tokens).toContain(":root[data-theme='dark']")
     expect(tokens).toContain(':root.dark')
   })
+
+  it('holds subtle captions at 4.5:1 on card and frame surfaces', () => {
+    const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
+    const light = tokens.slice(0, tokens.indexOf(":root[data-theme='dark']"))
+
+    expect(
+      contrast(light, '--projects-fg-subtle', '--projects-card')
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrast(light, '--projects-fg-subtle', '--projects-frame')
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrast(tokens, '--projects-fg-subtle', '--projects-card')
+    ).toBeGreaterThanOrEqual(4.5)
+  })
 })
+
+/** WCAG contrast of two hex custom properties; last definition wins. */
+function contrast(css: string, fg: string, bg: string): number {
+  const value = (property: string): string => {
+    const matches = Array.from(
+      css.matchAll(new RegExp(`${property}:\\s*(#[0-9a-fA-F]{6})`, 'g'))
+    )
+    if (matches.length === 0) throw new Error(`missing ${property}`)
+    return matches[matches.length - 1]![1]!
+  }
+  const luminance = (hex: string): number => {
+    const channels = [1, 3, 5].map((at) => {
+      const c = parseInt(hex.slice(at, at + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+    })
+    return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
+  }
+  const [lighter, darker] = [luminance(value(fg)), luminance(value(bg))].sort(
+    (a, b) => b - a
+  )
+  return (lighter! + 0.05) / (darker! + 0.05)
+}

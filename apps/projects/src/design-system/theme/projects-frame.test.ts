@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Guards the Projects shell contract (see ./projects.css): the app is
- * full-bleed with no decorative outer frame. The document scrolls naturally;
- * on desktop the sidebar sticks beside it. Page roots must not re-add gutters.
+ * Guards the Projects shell contract (see ./projects.css): below 1024px the
+ * canvas goes full-bleed with a sticky sidebar; at 1024px and up the app
+ * lives inside a rounded shell on the backdrop with its own scroll region.
+ * Page roots must not re-add gutters.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -30,13 +31,18 @@ function readGlobalsCss(): string {
 }
 
 describe('Projects shell contract', () => {
-  it('renders no outer canvas or card on desktop', () => {
-    const desktop = desktopCss()
+  it('frames the app in a rounded shell on wide desktop', () => {
+    const css = readFrameCss()
+    const shell = css.slice(css.indexOf('@media (min-width: 64rem)'))
 
-    expect(desktop).not.toContain('--projects-outer-canvas')
-    expect(desktop).not.toMatch(/\.projects-main\s*{[^}]*overflow:\s*hidden/s)
-    expect(desktop).not.toMatch(/\.projects-root\s*{[^}]*border-radius/s)
-    expect(desktop).not.toMatch(/\.projects-root\s*{[^}]*overflow/s)
+    expect(shell).toMatch(
+      /\.projects-root\s*{[^}]*border-radius:\s*var\(--projects-radius-shell\)/s
+    )
+    expect(shell).toMatch(/\.projects-root\s*{[^}]*overflow:\s*hidden/s)
+    expect(shell).toMatch(
+      /\.projects-root\s*{[^}]*box-shadow:\s*var\(--projects-shadow-shell\)/s
+    )
+    expect(shell).toMatch(/\.projects-main\s*{[^}]*overflow-y:\s*auto/s)
   })
 
   it('keeps the sidebar stuck beside full-bleed content', () => {
@@ -91,5 +97,24 @@ describe('Projects shell contract', () => {
     expect(globals).toContain(
       '--projects-mobile-content-bottom-clearance: calc('
     )
+  })
+
+  it('rings every keyboard-reachable control in info at 2px offset', () => {
+    const css = readFrameCss()
+
+    expect(css).toMatch(
+      /:where\(\s*a,\s*button,\s*input,\s*select,\s*textarea/s
+    )
+    expect(css).toMatch(
+      /\):focus-visible\s*{\s*outline:\s*2px solid var\(--projects-info\);\s*outline-offset:\s*2px;/s
+    )
+  })
+
+  it('collapses motion under reduced-motion', () => {
+    const css = readFrameCss()
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion'))
+
+    expect(reduced).toContain('animation-duration: 0.01ms !important')
+    expect(reduced).toContain('transition-duration: 0.01ms !important')
   })
 })
