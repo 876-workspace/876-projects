@@ -773,6 +773,11 @@ export function formatIssueDeliveryProjection(
     `${projection.identifier} delivery: ${projection.deliveryState} (workflow: ${projection.workflowState})`,
     `Evidence: ${parts.join(', ')}`,
     `Acceptance: ${acceptance}`,
+    ...(projection.attributionStatus === 'unavailable'
+      ? [
+          'Attribution scan unavailable; an empty candidate list is not evidence of no gaps.',
+        ]
+      : []),
   ]
   if (projection.scope.length > 0)
     lines.push(`Scope: ${projection.scope.join(', ')}`)

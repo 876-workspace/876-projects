@@ -120,7 +120,7 @@ export async function IssueDeliveryProjectionData({
         <p className="text-fg-muted mt-2 text-[12.5px]">
           Acceptance: {acceptance}
           {projection.acceptance.requiredVerifications.length > 0
-            ? ` (failing: ${projection.acceptance.requiredVerifications.join(', ')})`
+            ? ` (unresolved checks: ${projection.acceptance.requiredVerifications.join(', ')})`
             : ''}
         </p>
         {projection.scope.length > 0 ? (
@@ -137,6 +137,12 @@ export async function IssueDeliveryProjectionData({
                   `${candidate.sha} (${plural(candidate.paths.length, 'path', 'paths')})`
               )
               .join(', ')}
+          </p>
+        ) : null}
+        {projection.attributionStatus === 'unavailable' ? (
+          <p className="text-fg-muted mt-2 text-[12.5px]">
+            Attribution gaps have not been checked. Commit evidence is
+            unavailable.
           </p>
         ) : null}
         {projection.drift ? (

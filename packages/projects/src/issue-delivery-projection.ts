@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isSemanticTaskClass } from './work-structure'
 
 export const DELIVERY_STATES = [
   'not-started',
@@ -82,6 +83,7 @@ export const issueDeliveryProjectionSchema = z.object({
   acceptance: deliveryAcceptanceSchema,
   scope: z.array(z.string()),
   unattributed: z.array(unattributedCandidateSchema),
+  attributionStatus: z.enum(['available', 'unavailable']),
   drift: deliveryDriftSchema.nullable(),
   recommendedTransition: deliveryRecommendedTransitionSchema.optional(),
 })
@@ -116,6 +118,7 @@ export type DeliveryProjectionRunInput = {
   id: string
   status: string
   targets: string[]
+  result?: string | null
 }
 
 export type DeliveryProjectionPullRequestInput = {
@@ -130,6 +133,7 @@ export type DeliveryProjectionCheckInput = {
 
 export type DeliveryProjectionTaskInput = {
   status: string
+  taskClass?: string | null
 }
 
 export type DeliveryProjectionCriterionInput = {
@@ -154,7 +158,7 @@ export type DeliveryProjectionInput = {
   criteria: DeliveryProjectionCriterionInput[]
   reportsPresent: boolean
   executionsPerRun: { runId: string; count: number }[]
-  commits: DeliveryProjectionCommitInput[]
+  commits: DeliveryProjectionCommitInput[] | null
   attributedShas: string[]
 }
 
@@ -209,9 +213,9 @@ function deriveDeliveryState(args: {
   if (args.verifying) return 'verifying'
   // `reviewing` needs a review-requested signal that pull-request links do
   // not track yet; open PRs count as active work until PROJ-746 adds it.
+  if (args.stuck) return 'blocked'
   if (args.degraded) return 'tracking-degraded'
   if (args.activeWork) return 'active'
-  if (args.stuck) return 'blocked'
   return 'not-started'
 }
 
@@ -236,9 +240,8 @@ function deriveDrift(args: {
   )
     return 'workflow-behind-delivery'
   if (
-    (started || workflowState === 'done') &&
-    !args.hasEvidence &&
-    !args.hasUnattributed
+    (workflowState === 'done' && deliveryState !== 'completed-evidence') ||
+    (started && !args.hasEvidence && !args.hasUnattributed)
   )
     return 'workflow-ahead-of-evidence'
   if (args.tasksStale) return 'task-state-stale'
@@ -252,7 +255,6 @@ function deriveRecommendedTransition(args: {
   deliveryState: DeliveryState
   hasActiveRuns: boolean
   acceptanceDeclared: boolean
-  acceptanceSatisfied: boolean
 }): DeliveryRecommendedTransition | undefined {
   const { workflowState } = args
   if (workflowState === 'done' || workflowState === 'canceled') return undefined
@@ -268,10 +270,9 @@ function deriveRecommendedTransition(args: {
     return {
       from: workflowState,
       to: 'done',
-      reasonCode:
-        args.acceptanceDeclared && args.acceptanceSatisfied
-          ? 'evidence-complete'
-          : 'evidence-complete-acceptance-undeclared',
+      reasonCode: args.acceptanceDeclared
+        ? 'evidence-complete'
+        : 'evidence-complete-acceptance-undeclared',
     }
   if (
     (workflowState === 'backlog' || workflowState === 'todo') &&
@@ -318,14 +319,20 @@ export function deriveIssueDeliveryProjection(
   ).length
   const failedChecks = input.checks.filter((check) => check.status === 'failed')
   const verificationFailed = failedChecks.length
+  const unresolvedChecks = input.checks.filter(
+    (check) => check.status === 'failed' || check.status === 'pending'
+  )
   const requiredVerifications = [
-    ...new Set(failedChecks.map((check) => check.name)),
+    ...new Set(unresolvedChecks.map((check) => check.name)),
   ].sort()
 
-  const semanticTasksPending = input.tasks.filter((task) =>
+  const semanticTasks = input.tasks.filter((task) =>
+    isSemanticTaskClass(task.taskClass)
+  )
+  const semanticTasksPending = semanticTasks.filter((task) =>
     OPEN_TASK_STATUSES.has(task.status)
   ).length
-  const semanticTasksCompleted = input.tasks.filter(
+  const semanticTasksCompleted = semanticTasks.filter(
     (task) => task.status === 'completed'
   ).length
 
@@ -336,7 +343,7 @@ export function deriveIssueDeliveryProjection(
       (criterion) =>
         criterion.status === 'passed' || criterion.status === 'waived'
     ) &&
-    verificationFailed === 0
+    unresolvedChecks.length === 0
 
   const scope = [
     ...new Set(
@@ -348,19 +355,25 @@ export function deriveIssueDeliveryProjection(
   ].sort()
   const unattributed = matchUnattributedCommits(
     scope,
-    input.commits,
+    input.commits ?? [],
     input.attributedShas
   )
 
   const evidenceComplete =
-    (completedRunIds.length > 0 || mergedPullRequests.length > 0) &&
-    verificationFailed === 0 &&
+    (input.runs.some(
+      (run) => run.status === 'completed' && run.result === 'completed'
+    ) ||
+      mergedPullRequests.length > 0) &&
+    activeRunIds.length === 0 &&
+    openPullRequests.length === 0 &&
+    unresolvedChecks.length === 0 &&
+    (!declared || satisfied) &&
     semanticTasksPending === 0
   const trackedRuns = input.runs.filter((run) =>
     TRACKED_RUN_STATUSES.has(run.status)
   )
   const trackingFootprint =
-    input.tasks.length + input.checks.length + (input.reportsPresent ? 1 : 0)
+    semanticTasks.length + input.checks.length + (input.reportsPresent ? 1 : 0)
   const degraded = trackedRuns.length > 0 && trackingFootprint === 0
   const activeWork = activeRunIds.length > 0 || openPullRequests.length > 0
   const inFlightWork =
@@ -412,7 +425,6 @@ export function deriveIssueDeliveryProjection(
     deliveryState,
     hasActiveRuns: activeRunIds.length > 0,
     acceptanceDeclared: declared,
-    acceptanceSatisfied: satisfied,
   })
 
   const projection: IssueDeliveryProjection = {
@@ -438,6 +450,7 @@ export function deriveIssueDeliveryProjection(
     },
     scope,
     unattributed,
+    attributionStatus: input.commits === null ? 'unavailable' : 'available',
     drift,
     ...(recommendedTransition ? { recommendedTransition } : {}),
   }

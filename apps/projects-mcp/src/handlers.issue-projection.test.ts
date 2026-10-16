@@ -24,6 +24,7 @@ const projection: IssueDeliveryProjection = {
   acceptance: { declared: true, requiredVerifications: [], satisfied: true },
   scope: ['apps/api'],
   unattributed: [],
+  attributionStatus: 'unavailable',
   drift: 'workflow-behind-delivery',
   recommendedTransition: {
     from: 'todo',

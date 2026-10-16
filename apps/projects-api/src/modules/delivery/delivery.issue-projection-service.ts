@@ -20,8 +20,8 @@ async function resolveEnabledIssue(organizationId: string, issueRef: string) {
   const disabled = await requireDeliveryEnabled(tenant.id)
   if (disabled !== null) return { tenant: null, error: disabled }
   const issueResult = await issues.retrieve(organizationId, issueRef)
-  if (issueResult.error !== null || issueResult.data === null)
-    return { tenant: null, error: getError('projects/issue-not-found') }
+  if (issueResult.error !== null)
+    return { tenant: null, error: issueResult.error }
   return { tenant, issue: issueResult.data, error: null }
 }
 
@@ -38,8 +38,6 @@ export async function getIssueDeliveryProjection(
   const resolved = await resolveEnabledIssue(organizationId, issueRef)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const { tenant, issue } = resolved
-  if (!tenant || !issue)
-    return { data: null, error: getError('projects/issue-not-found') }
 
   const [runs, linksResult, tasksResult, criteria] = await Promise.all([
     repository.listRunsByIssue(tenant.id, issue.id),
@@ -51,8 +49,6 @@ export async function getIssueDeliveryProjection(
     return { data: null, error: linksResult.error }
   if (tasksResult.error !== null)
     return { data: null, error: tasksResult.error }
-  if (linksResult.data === null || tasksResult.data === null)
-    return { data: null, error: getError('projects/issue-not-found') }
 
   const perRun = await Promise.all(
     runs.map(async (run) => {
@@ -73,23 +69,25 @@ export async function getIssueDeliveryProjection(
       id: run.id,
       status: run.status,
       targets: [...run.targets],
+      result: run.result,
     })),
-    pullRequests: (linksResult.data ?? [])
+    pullRequests: linksResult.data
       .filter((link) => link.kind === 'pull-request')
       .map((link) => ({ url: link.url, state: link.state })),
     checks: perRun.flatMap(({ checks }) =>
       checks.map((check) => ({ name: check.name, status: check.status }))
     ),
-    tasks: (tasksResult.data ?? []).map((task) => ({ status: task.status })),
+    tasks: tasksResult.data.map((task) => ({
+      status: task.status,
+      taskClass: task.taskClass,
+    })),
     criteria: criteria.map((criterion) => ({ status: criterion.status })),
-    reportsPresent: perRun.some(({ reports }) =>
-      reports.some((report) => report.status === 'final')
-    ),
+    reportsPresent: perRun.some(({ reports }) => reports.length > 0),
     executionsPerRun: perRun.map(({ run, executions }) => ({
       runId: run.id,
       count: executions.length,
     })),
-    commits: [],
+    commits: null,
     attributedShas: [],
   })
 

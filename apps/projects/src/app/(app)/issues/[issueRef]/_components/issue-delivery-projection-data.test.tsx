@@ -42,6 +42,7 @@ function makeProjection(
     },
     scope: [],
     unattributed: [],
+    attributionStatus: 'unavailable',
     drift: null,
     ...overrides,
   }
@@ -56,6 +57,12 @@ async function renderProjection() {
 }
 
 describe('IssueDeliveryProjectionData', () => {
+  it('shows unavailable attribution rather than implying there are no gaps', async () => {
+    await renderProjection()
+    expect(
+      screen.getByText(/Attribution gaps have not been checked/)
+    ).toBeInTheDocument()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.forIssue.mockResolvedValue({
@@ -121,7 +128,7 @@ describe('IssueDeliveryProjectionData', () => {
     expect(screen.getByText(/4 passed \/ 1 failed checks/)).toBeInTheDocument()
     expect(screen.getByText(/2\/3 tasks complete/)).toBeInTheDocument()
     expect(screen.getByText(/Scope: apps\/api/)).toBeInTheDocument()
-    expect(screen.getByText(/failing: unit/)).toBeInTheDocument()
+    expect(screen.getByText(/unresolved checks: unit/)).toBeInTheDocument()
   })
 
   it('shows an empty state when no evidence exists', async () => {
