@@ -74,15 +74,12 @@ async function readOwnedActiveSession(
   config: Config,
   env: PresenceEnvironment,
   lifetime: AbortSignal,
-  warn: (message: string) => void,
-  outcome: 'continues' | 'refused' = 'continues'
+  warn: (message: string) => void
 ): Promise<{ session: HarnessSession; execution: Execution } | null> {
-  const deny = (code: WarningCode) =>
-    warn(`[876 Projects presence] ${code}; command ${outcome}.`)
   const sessionId = readId(env, 'PROJECTS_HARNESS_SESSION_ID')
   const executionId = readId(env, 'PROJECTS_EXECUTION_ID')
   if (!sessionId || !executionId) {
-    deny('identity')
+    safeWarning(warn, 'identity')
     return null
   }
 
@@ -99,11 +96,11 @@ async function readOwnedActiveSession(
       }),
     ])
   } catch {
-    if (!lifetime.aborted) deny('lookup')
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
     return null
   }
   if (sessionResult.error || executionResult.error) {
-    deny('lookup')
+    safeWarning(warn, 'lookup')
     return null
   }
 
@@ -120,7 +117,7 @@ async function readOwnedActiveSession(
     (readId(env, 'PROJECTS_RUN_ID') !== null &&
       execution.runId !== readId(env, 'PROJECTS_RUN_ID'))
   ) {
-    deny('identity')
+    safeWarning(warn, 'identity')
     return null
   }
 
@@ -132,11 +129,11 @@ async function readOwnedActiveSession(
       { signal: requestSignal(lifetime) }
     )
   } catch {
-    if (!lifetime.aborted) deny('lookup')
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
     return null
   }
   if (runResult.error) {
-    deny('lookup')
+    safeWarning(warn, 'lookup')
     return null
   }
   const run = runResult.data
@@ -146,7 +143,7 @@ async function readOwnedActiveSession(
     run.projectId !== session.projectId ||
     (expectedProjectId !== null && run.projectId !== expectedProjectId)
   ) {
-    deny('identity')
+    safeWarning(warn, 'identity')
     return null
   }
 
@@ -158,18 +155,18 @@ async function readOwnedActiveSession(
       { signal: requestSignal(lifetime) }
     )
   } catch {
-    if (!lifetime.aborted) deny('lookup')
+    if (!lifetime.aborted) safeWarning(warn, 'lookup')
     return null
   }
   if (issueResult.error) {
-    deny('lookup')
+    safeWarning(warn, 'lookup')
     return null
   }
   if (
     issueResult.data.id !== run.issueId ||
     issueResult.data.projectId !== run.projectId
   ) {
-    deny('identity')
+    safeWarning(warn, 'identity')
     return null
   }
   return { session, execution }
