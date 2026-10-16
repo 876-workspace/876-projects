@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDoctor, runDoctor } from './doctor'
+import {
+  formatDoctor,
+  runDoctor as runDoctorImplementation,
+  type DoctorDeps,
+} from './doctor'
+
+function runDoctor(deps: DoctorDeps) {
+  return runDoctorImplementation({
+    probeAuthorizationRoute: async () => 'projects/harness-session-not-found',
+    ...deps,
+  })
+}
 
 const configuredEnv = {
   API_876_SECRET_KEY: '876_sk_live_test_value_that_must_never_print',
@@ -8,6 +19,21 @@ const configuredEnv = {
 }
 
 describe('runDoctor', () => {
+  it('rejects a reachable API that lacks the authorization route', async () => {
+    const result = await runDoctor({
+      env: configuredEnv,
+      pnpmVersion: async () => '11.3.0',
+      retrieveTenant: async () => ({ ok: true }),
+      probeAuthorizationRoute: async () => 'projects/not-found',
+    })
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('deploy a compatible API build')
+    expect(result.checks).toContainEqual({
+      name: 'session authorization route',
+      status: 'failed',
+      detail: 'projects/not-found',
+    })
+  })
   it('reports ready when the tenant probe succeeds', async () => {
     const result = await runDoctor({
       env: configuredEnv,

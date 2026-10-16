@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
+import { z } from 'zod'
 
 import type {
   AcceptanceCriterion,
@@ -694,6 +695,12 @@ export function toolError(
   const publicMessage = isUnexpected
     ? 'The Projects MCP tool failed unexpectedly. Check the server logs for details.'
     : detail
+  const routeDetails =
+    typeof error !== 'string' && code === 'projects/not-found'
+      ? z
+          .object({ operation: z.string(), recovery: z.string() })
+          .safeParse(error.details)
+      : null
 
   if (isUnexpected) {
     console.error('876 Projects MCP unexpected tool error:', detail)
@@ -712,7 +719,12 @@ export function toolError(
           : {}),
       },
     },
-    content: [{ type: 'text', text: `Error [${code}]: ${publicMessage}` }],
+    content: [
+      {
+        type: 'text',
+        text: `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}`,
+      },
+    ],
   }
 }
 

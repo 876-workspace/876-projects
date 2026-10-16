@@ -77,7 +77,21 @@ export async function request<T>(
     }
   }
 
-  if (envelope.data.error) return { data: null, error: envelope.data.error }
+  if (envelope.data.error)
+    return {
+      data: null,
+      error:
+        envelope.data.error.code === 'projects/not-found'
+          ? {
+              ...envelope.data.error,
+              details: {
+                operation: `${init.method} ${init.path.split('?')[0]}`,
+                recovery:
+                  'The deployed Projects API does not expose this route. Deploy a compatible API build before retrying.',
+              },
+            }
+          : envelope.data.error,
+    }
 
   const parsed = dataSchema.safeParse(envelope.data.data)
   if (!response.ok || !parsed.success) {

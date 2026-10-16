@@ -39,6 +39,7 @@ export type DoctorResult = {
 
 export type DoctorDeps = {
   env: Record<string, string | undefined>
+  probeAuthorizationRoute?: () => Promise<string | null>
   pnpmVersion?: () => Promise<string | null>
   retrieveTenant?: (
     apiUrl: string,
@@ -174,6 +175,45 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       checks.push({ name: 'token exchange', status: 'ok' })
       checks.push({ name: 'Projects API', status: 'ok' })
       checks.push({ name: 'tenant', status: 'ok' })
+
+      const probeAuthorizationRoute =
+        deps.probeAuthorizationRoute ??
+        (async () => {
+          const client = create876ProjectsOperatorClient({
+            baseUrl: config.apiUrl,
+            credential: createServiceCredential({
+              secretKey: config.secretKey,
+              apiUrl: deps.env.API_URL,
+            }),
+          })
+          // A read-only missing-session response proves the route exists;
+          // unlike tenant connectivity it detects a stale deployed API.
+          const result = await client.delivery.sessions.currentAuthorization(
+            config.organizationId,
+            'hses_capability_probe',
+            'iss_capability_probe',
+            { signal: AbortSignal.timeout(15000) }
+          )
+          return result.error?.code ?? null
+        })
+      const authorizationCode = await probeAuthorizationRoute()
+      const authorizationAvailable =
+        authorizationCode === null ||
+        authorizationCode === 'projects/harness-session-not-found'
+      checks.push({
+        name: 'session authorization route',
+        status: authorizationAvailable ? 'ok' : 'failed',
+        ...(!authorizationAvailable ? { detail: authorizationCode } : {}),
+      })
+      if (!authorizationAvailable)
+        return {
+          checks,
+          ready: false,
+          summary:
+            authorizationCode === 'projects/not-found'
+              ? 'not ready: deployed Projects API lacks session authorization; deploy a compatible API build'
+              : 'not ready: session authorization probe failed',
+        }
 
       const profile = config.profile ?? 'full'
       const writeScope = hasWriteScope(config)
