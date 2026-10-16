@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 import {
   loadBindings,
   loadObserverCredential,
+  deleteObserverCredential,
   parseBinding,
+  pruneObserverCredentials,
   saveBinding,
   saveObserverCredential,
 } from './bindings'
@@ -79,5 +81,33 @@ describe('observer credential store', () => {
     const mode = (await stat(join(dataDir, 'observer-credentials.json'))).mode
     // eslint-disable-next-line no-bitwise
     expect(mode & 0o777).toBe(0o600)
+  })
+
+  it('removes superseded credentials without exposing another observer token', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'live-bindings-'))
+    await saveObserverCredential(dataDir, 'rtobs_1', 'old-token')
+    await saveObserverCredential(dataDir, 'rtobs_2', 'other-token')
+    await deleteObserverCredential(dataDir, 'rtobs_1')
+    await expect(loadObserverCredential(dataDir, 'rtobs_1')).resolves.toBeNull()
+    await expect(loadObserverCredential(dataDir, 'rtobs_2')).resolves.toBe(
+      'other-token'
+    )
+    await deleteObserverCredential(dataDir, 'rtobs_2')
+    await expect(
+      stat(join(dataDir, 'observer-credentials.json'))
+    ).rejects.toThrow()
+  })
+
+  it('cleans orphaned credentials after a broker restart', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'live-bindings-'))
+    await saveObserverCredential(dataDir, 'rtobs_active', 'active-token')
+    await saveObserverCredential(dataDir, 'rtobs_orphan', 'orphan-token')
+    await pruneObserverCredentials(dataDir, new Set(['rtobs_active']))
+    await expect(loadObserverCredential(dataDir, 'rtobs_active')).resolves.toBe(
+      'active-token'
+    )
+    await expect(
+      loadObserverCredential(dataDir, 'rtobs_orphan')
+    ).resolves.toBeNull()
   })
 })

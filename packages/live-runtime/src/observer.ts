@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { readProcessBirth, type HarnessProcess } from './attach'
 
 export type ObserverRecipe = {
   command: string
   args: string[]
   env: Record<string, string | undefined>
+  inheritEnv?: boolean
   /** Pidfile so a restarted broker finds (and replaces) orphans. */
   pidFile?: string
 }
@@ -45,7 +47,9 @@ export class ObserverSupervisor {
     if (this.stopped || this.isAlive()) return this.isAlive()
     try {
       this.child = spawn(this.recipe.command, this.recipe.args, {
-        env: { ...process.env, ...this.recipe.env },
+        env: this.recipe.inheritEnv
+          ? { ...process.env, ...this.recipe.env }
+          : this.recipe.env,
         stdio: 'ignore',
         detached: process.platform !== 'win32',
       })
@@ -61,7 +65,20 @@ export class ObserverSupervisor {
       void (async () => {
         try {
           await mkdir(dirname(pidFile), { recursive: true })
-          await writeFile(pidFile, String(pid))
+          const birth = await readProcessBirth(pid)
+          const bootId = await readFile(
+            '/proc/sys/kernel/random/boot_id',
+            'utf8'
+          ).catch(() => null)
+          if (birth && bootId)
+            await writeFile(
+              pidFile,
+              JSON.stringify({
+                pid,
+                startedAt: birth.startedAt,
+                bootId: bootId.trim(),
+              })
+            )
         } catch {
           // Supervision continues; the pidfile is best-effort.
         }
@@ -114,20 +131,80 @@ export async function sweepStaleObservers(pidDir: string): Promise<string[]> {
     if (!entry.endsWith('.pid')) continue
     const path = join(pidDir, entry)
     try {
-      const pid = Number.parseInt(await readFile(path, 'utf8'), 10)
-      if (Number.isSafeInteger(pid) && pid > 1) {
+      const entryData: unknown = JSON.parse(await readFile(path, 'utf8'))
+      const identity =
+        typeof entryData === 'object' && entryData !== null ? entryData : null
+      const pid = identity && 'pid' in identity ? identity.pid : null
+      const startedAt =
+        identity && 'startedAt' in identity ? identity.startedAt : null
+      const bootId = identity && 'bootId' in identity ? identity.bootId : null
+      const currentBootId = await readFile(
+        '/proc/sys/kernel/random/boot_id',
+        'utf8'
+      ).catch(() => null)
+      if (
+        typeof pid === 'number' &&
+        Number.isSafeInteger(pid) &&
+        pid > 1 &&
+        typeof startedAt === 'string' &&
+        typeof bootId === 'string' &&
+        currentBootId?.trim() === bootId &&
+        (await readProcessBirth(pid))?.startedAt === startedAt
+      ) {
         try {
-          process.kill(pid, 0)
           process.kill(pid, 'SIGTERM')
           swept.push(entry)
         } catch {
           // Not running; fall through to unlink.
         }
       }
-      await rm(path, { force: true })
     } catch {
-      // Best-effort sweep.
+      // Invalid or legacy pidfiles cannot authorize killing a process.
     }
+    await rm(path, { force: true }).catch(() => {})
   }
   return swept
+}
+
+/**
+ * The broker's self-observe recipe, Linux only: process birth comes from
+ * /proc, which other platforms lack. Elsewhere the broker falls back to
+ * transcript observers plus server-side gating instead of bricking guarded
+ * sessions with an observer it can never supervise.
+ */
+export function resolveProcessObserverCommand(
+  platform: NodeJS.Platform,
+  execPath: string,
+  scriptPath: string | undefined
+): string[] | null {
+  if (platform !== 'linux' || !scriptPath) return null
+  return [execPath, scriptPath, 'observe']
+}
+
+/** Process evidence is tied to the birth observed during hook ancestry. */
+export async function observeHarnessProcess(
+  host: HarnessProcess,
+  signal: AbortSignal,
+  sendHeartbeat: (processAlive: boolean) => Promise<void>,
+  intervalMs = 5000
+): Promise<void> {
+  if (process.platform !== 'linux')
+    throw new Error('process-observer-unsupported')
+  for (;;) {
+    if (signal.aborted) return
+    const birth = await readProcessBirth(host.pid)
+    const alive =
+      birth?.startedAt === host.startedAt && birth.comm === host.comm
+    await sendHeartbeat(alive)
+    if (!alive || signal.aborted) return
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', done)
+        resolve()
+      }
+      const timer = setTimeout(done, intervalMs)
+      signal.addEventListener('abort', done, { once: true })
+    })
+  }
 }

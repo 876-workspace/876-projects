@@ -1,7 +1,8 @@
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import {
   attachFactsSchema,
   executionAdmissionSchema,
+  runtimeAdmissionEvidenceSchema,
 } from '@876/projects/admission'
 import {
   AttachRejected,
@@ -12,12 +13,19 @@ import {
   type VerifyAttachInput,
 } from './broker'
 import {
+  deleteBinding,
+  deleteObserverCredential,
+  loadBindings,
   parseBinding,
   saveBinding,
   saveObserverCredential,
   type StoredBinding,
 } from './bindings'
 import { brokerCall, brokerDataDir, brokerSocketPath, serveBroker } from './ipc'
+import {
+  observeHarnessProcess,
+  resolveProcessObserverCommand,
+} from './observer'
 
 function flag(name: string): string | null {
   const argv = process.argv.slice(2)
@@ -79,6 +87,7 @@ function serverPortFromEnv(): BrokerServerPort | null {
             delegationToken: input.delegationToken,
             nativeSessionId: input.nativeSessionId,
             harnessKey: input.harnessKey,
+            ...(input.hostIdentity ? { hostIdentity: input.hostIdentity } : {}),
             ...(input.harnessVersion
               ? { harnessVersion: input.harnessVersion }
               : {}),
@@ -133,7 +142,16 @@ function serverPortFromEnv(): BrokerServerPort | null {
 async function serve() {
   const dataDir = flag('--data-dir') ?? brokerDataDir()
   const socketPath = flag('--socket') ?? brokerSocketPath()
-  const broker = new LiveBroker({ dataDir, server: serverPortFromEnv() })
+  const broker = new LiveBroker({
+    dataDir,
+    server: serverPortFromEnv(),
+    processObserverCommand:
+      resolveProcessObserverCommand(
+        process.platform,
+        process.execPath,
+        process.argv[1]
+      ) ?? undefined,
+  })
   await broker.load()
   // A stale socket from a crashed broker would refuse binds; remove it.
   await rm(socketPath, { force: true })
@@ -277,11 +295,95 @@ async function serve() {
     }
   })
   const shutdown = () => {
-    void close().finally(() => process.exit(0))
+    void broker.shutdown().finally(() => close().finally(() => process.exit(0)))
   }
   process.once('SIGINT', shutdown)
   process.once('SIGTERM', shutdown)
   process.stdout.write(`876-broker listening on ${socketPath}\n`)
+}
+
+async function observe() {
+  const rawPid = process.argv[3]
+  const pid = Number(rawPid)
+  const startedAt = process.env['PROJECTS_HOST_STARTED_AT']
+  const comm = process.env['PROJECTS_HOST_COMM']
+  const hostIdentity = process.env['PROJECTS_HOST_IDENTITY']
+  const credential = process.env['PROJECTS_OBSERVER_CREDENTIAL']
+  const apiUrl = process.env['PROJECTS_API_URL']
+  const organizationId = process.env['PROJECTS_ORGANIZATION_ID']
+  const externalSessionId = process.env['PROJECTS_EXTERNAL_SESSION_ID']
+  const executionId = process.env['PROJECTS_EXECUTION_ID']
+  const harnessSessionId = process.env['PROJECTS_HARNESS_SESSION_ID']
+  const harnessKey = process.env['PROJECTS_HARNESS_KEY']
+  const observerIncarnation = process.env['PROJECTS_OBSERVER_INCARNATION']
+  const guardEvidencePath = process.env['PROJECTS_GUARD_EVIDENCE_PATH']
+  const capabilityRevision = Number(process.env['PROJECTS_CAPABILITY_REVISION'])
+  if (
+    !Number.isSafeInteger(pid) ||
+    pid <= 1 ||
+    !startedAt ||
+    !comm ||
+    !hostIdentity ||
+    !credential ||
+    !apiUrl ||
+    !organizationId ||
+    !externalSessionId ||
+    !executionId ||
+    !harnessSessionId ||
+    !harnessKey ||
+    !observerIncarnation ||
+    !guardEvidencePath ||
+    !Number.isSafeInteger(capabilityRevision)
+  )
+    throw new Error('process observer identity or transport missing')
+  const lifetime = new AbortController()
+  process.once('SIGINT', () => lifetime.abort())
+  process.once('SIGTERM', () => lifetime.abort())
+  let lastRevision = 0
+  await observeHarnessProcess(
+    { pid, startedAt, comm },
+    lifetime.signal,
+    async (processAlive) => {
+      const guard = runtimeAdmissionEvidenceSchema
+        .pick({
+          guardGeneration: true,
+          guardHelloSeen: true,
+          guardPreToolSeen: true,
+          guardBypassDetected: true,
+          hookState: true,
+        })
+        .parse(JSON.parse(await readFile(guardEvidencePath, 'utf8')))
+      lastRevision = Math.max(Date.now(), lastRevision + 1)
+      const admissionEvidence = runtimeAdmissionEvidenceSchema.parse({
+        executionId,
+        harnessSessionId,
+        nativeSessionId: externalSessionId,
+        hostIdentity,
+        observerIncarnation,
+        revision: lastRevision,
+        harnessVersion: process.env['PROJECTS_HARNESS_VERSION'] ?? null,
+        processAlive,
+        capabilityRevision,
+        ...guard,
+      })
+      const response = await fetch(
+        `${apiUrl}/v1/organizations/${encodeURIComponent(organizationId)}/runtime/observers/heartbeat`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${credential}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            admissionEvidence,
+          }),
+          signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(5000)]),
+        }
+      )
+      if (!response.ok)
+        throw new Error(`process observer heartbeat failed: ${response.status}`)
+    }
+  )
 }
 
 async function main() {
@@ -292,6 +394,10 @@ async function main() {
     brokerSocketPath()
   if (command === 'serve') {
     await serve()
+    return
+  }
+  if (command === 'observe') {
+    await observe()
     return
   }
   if (command === 'status') {
@@ -341,6 +447,17 @@ async function main() {
       return
     }
     const dataDir = flag('--data-dir') ?? brokerDataDir()
+    const previous = await loadBindings(dataDir)
+    for (const old of previous.values()) {
+      if (
+        old.nativeSessionId === binding.nativeSessionId ||
+        old.executionId === binding.executionId
+      ) {
+        await deleteObserverCredential(dataDir, old.observerId)
+        if (old.nativeSessionId !== binding.nativeSessionId)
+          await deleteBinding(dataDir, old.nativeSessionId)
+      }
+    }
     await saveBinding(dataDir, binding)
     const credential = flag('--credential')
     if (credential)

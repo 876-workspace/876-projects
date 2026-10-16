@@ -2,6 +2,7 @@ import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { readProcessBirth } from './attach'
 import { LiveBroker, ServerUnreachable, type BrokerServerPort } from './broker'
 import type { StoredBinding } from './bindings'
 
@@ -37,7 +38,8 @@ async function brokerWith(
     | (Pick<BrokerServerPort, 'readAdmission'> &
         Partial<Pick<BrokerServerPort, 'verifyAttach' | 'syncNativeTasks'>>)
     | null,
-  now: number = NOW
+  now: number = NOW,
+  options: { processObserverCommand?: string[] } = {}
 ): Promise<{ broker: LiveBroker; dataDir: string }> {
   const dataDir = await mkdtemp(join(tmpdir(), 'live-broker-'))
   const port: BrokerServerPort | null = server
@@ -49,7 +51,12 @@ async function brokerWith(
       }
     : null
   return {
-    broker: new LiveBroker({ dataDir, server: port, now: () => now }),
+    broker: new LiveBroker({
+      dataDir,
+      server: port,
+      now: () => now,
+      ...options,
+    }),
     dataDir,
   }
 }
@@ -77,6 +84,56 @@ describe('LiveBroker.check', () => {
       reasonCode: 'observer-not-attached',
     })
   })
+
+  it('denies when the process observer has no host identity to supervise', async () => {
+    const { broker } = await brokerWith(admittedServer(), NOW, {
+      processObserverCommand: ['/bin/false'],
+    })
+    broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    const verdict = await broker.check(CHECK)
+    expect(verdict).toMatchObject({
+      admitted: false,
+      state: 'repair_required',
+      reasonCode: 'observer-not-attached',
+    })
+  })
+
+  it.runIf(process.platform === 'linux')(
+    'denies when the supervised process observer is missing',
+    async () => {
+      const birth = await readProcessBirth(process.pid)
+      expect(birth).not.toBeNull()
+      const { broker } = await brokerWith(admittedServer(), NOW, {
+        processObserverCommand: ['/bin/false'],
+      })
+      broker.setBinding(
+        binding({
+          hostPid: process.pid,
+          hostStartedAt: birth!.startedAt,
+          hostComm: birth!.comm,
+          hostIdentity: 'host/boot/pid/start',
+        })
+      )
+      await broker.guardSeen({
+        harness: 'codex',
+        sessionId: 'native_1',
+        harnessVersion: null,
+        hookDigest: null,
+      })
+      const verdict = await broker.check(CHECK)
+      expect(verdict).toMatchObject({
+        admitted: false,
+        state: 'repair_required',
+        reasonCode: 'observer-degraded',
+      })
+    }
+  )
 
   it('admits on a fresh server verdict and caches a proof', async () => {
     const server = admittedServer()
@@ -411,6 +468,7 @@ describe('LiveBroker attach', () => {
       nativeSessionId: 'native_1',
       harnessKey: 'codex',
       harnessVersion: null,
+      hostIdentity: null,
     })
     const stored = JSON.parse(
       await readFile(join(dataDir, 'bindings.json'), 'utf8')
@@ -519,7 +577,7 @@ describe('LiveBroker attach', () => {
     })
   })
 
-  it('completes the observer recipe from the harness ancestry', async () => {
+  it('stores the companion recipe from the harness ancestry', async () => {
     const { spawn } = await import('node:child_process')
     const { symlink, writeFile, chmod } = await import('node:fs/promises')
     const dir = await mkdtemp(join(tmpdir(), 'live-attach-'))
@@ -534,11 +592,25 @@ describe('LiveBroker attach', () => {
     const previousPath = process.env['PATH']
     process.env['PATH'] = `${dir}${previousPath ? `:${previousPath}` : ''}`
     try {
-      const { broker } = await brokerWith(attachServer())
+      const { broker, dataDir } = await brokerWith(attachServer())
       const result = await broker.attach(
         candidate({ reporterPid: child.pid ?? 0 })
       )
-      expect(result).toEqual({ attached: true, recipe: true })
+      expect(result).toEqual({ attached: true, recipe: false })
+      const stored = JSON.parse(
+        await readFile(join(dataDir, 'bindings.json'), 'utf8')
+      )
+      expect(stored.bindings[0]).toMatchObject({
+        hostPid: child.pid,
+        hostComm: 'codex',
+        observerCommand: [
+          presenceBin,
+          '--native-session',
+          'codex',
+          '/tmp/rollout.jsonl',
+          String(child.pid),
+        ],
+      })
       await broker.guardSeen({
         harness: 'codex',
         sessionId: 'native_1',
@@ -557,6 +629,7 @@ describe('LiveBroker attach', () => {
 describe('LiveBroker canary and ledger', () => {
   it('marks sessions proven on guard hello', async () => {
     const { broker } = await brokerWith(null)
+    broker.setBinding(binding({ harnessVersion: '0.124.0' }))
     expect(broker.isProven('codex', 'native_1')).toBe(false)
     await broker.guardSeen({
       harness: 'codex',
@@ -566,6 +639,24 @@ describe('LiveBroker canary and ledger', () => {
     })
     expect(broker.isProven('codex', 'native_1')).toBe(true)
     expect(broker.isProven('codex', 'native_other')).toBe(false)
+  })
+
+  it('rejects a canary from a different harness version', async () => {
+    const { broker } = await brokerWith(admittedServer())
+    broker.setBinding(binding({ harnessVersion: '1.2.3' }))
+    await expect(
+      broker.guardSeen({
+        harness: 'codex',
+        sessionId: 'native_1',
+        harnessVersion: '1.2.4',
+        hookDigest: 'sha256:digest',
+      })
+    ).resolves.toEqual({ proven: false })
+    expect(broker.isProven('codex', 'native_1')).toBe(false)
+    await expect(broker.check(CHECK)).resolves.toMatchObject({
+      admitted: false,
+      reasonCode: 'guard-unproven',
+    })
   })
 
   it('withholds mutating admission until the guard proves itself', async () => {
@@ -719,6 +810,18 @@ describe('LiveBroker canary and ledger', () => {
     ).catch(() => '')
     expect(ledger).toBe('')
 
+    const segmented = {
+      readAdmission: vi.fn(async () => ({
+        state: 'admitted' as const,
+        reasonCode: 'harness-version-uncertified' as const,
+        level: 'L1' as const,
+        admissionSegmentId: 'aseg_1',
+      })),
+    }
+    const { broker: segmentedBroker } = await brokerWith(segmented)
+    segmentedBroker.setBinding(binding())
+    expect(await segmentedBroker.admissionForExecution('agex_1')).toBe('aseg_1')
+
     const denied = {
       readAdmission: vi.fn(async () => ({
         state: 'repair_required' as const,
@@ -773,7 +876,10 @@ describe('LiveBroker canary and ledger', () => {
     expect(status.telemetry.checkLatencyMs.max).toBeGreaterThanOrEqual(0)
     expect(status.telemetry.heals).toMatchObject({ total: 1, released: 1 })
     expect(status.telemetry.proofs.minted).toBeGreaterThanOrEqual(1)
-    expect(status.telemetry.observer).toEqual({ skipped: 1 })
+    expect(status.telemetry.observer).toEqual({
+      'process:skipped': 1,
+      skipped: 1,
+    })
     // Attach + evidence counters.
     const server = admittedServer() as unknown as {
       verifyAttach: ReturnType<typeof vi.fn>

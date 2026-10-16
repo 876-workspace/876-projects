@@ -3,29 +3,53 @@ import { delimiter, join } from 'node:path'
 
 const HARNESS_BINARIES: Record<string, string[]> = {
   'claude-code': ['claude'],
+  claude: ['claude'],
   codex: ['codex'],
+  'codex-cli': ['codex'],
   'muse-code': ['muse'],
+  muse: ['muse'],
+  gemini: ['gemini'],
+  cursor: ['cursor'],
+  copilot: ['copilot'],
 }
 
 function matchesBinary(comm: string, names: string[]): boolean {
   return names.some((name) => comm === name || comm.startsWith(`${name}-`))
 }
 
-async function procStat(
-  pid: number
-): Promise<{ comm: string; ppid: number } | null> {
+async function procStat(pid: number): Promise<ProcessBirth | null> {
   try {
     const stat = await readFile(`/proc/${pid}/stat`, 'utf8')
     const close = stat.lastIndexOf(')')
-    if (close < 0) return null
+    if (close < 0) throw new Error('process-stat-malformed')
     const comm = stat.slice(stat.indexOf('(') + 1, close)
     const rest = stat.slice(close + 2).split(' ')
     const ppid = Number.parseInt(rest[1] ?? '', 10)
-    if (!Number.isSafeInteger(ppid)) return null
-    return { comm, ppid }
-  } catch {
-    return null
+    const startedAt = rest[19]
+    if (!Number.isSafeInteger(ppid) || !startedAt || !/^\d+$/.test(startedAt))
+      throw new Error('process-stat-malformed')
+    return { comm, ppid, startedAt }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (error.code === 'ENOENT' || error.code === 'ESRCH')
+    )
+      return null
+    throw error
   }
+}
+
+export type ProcessBirth = { comm: string; ppid: number; startedAt: string }
+export type HarnessProcess = { pid: number; comm: string; startedAt: string }
+
+/** A PID is usable only with the same Linux process birth on every read. */
+export async function readProcessBirth(
+  pid: number
+): Promise<ProcessBirth | null> {
+  if (process.platform !== 'linux' || !Number.isSafeInteger(pid) || pid <= 1)
+    return null
+  return procStat(pid)
 }
 
 /**
@@ -33,16 +57,14 @@ async function procStat(
  * Linux only (/proc); other platforms return null and the attach stays
  * partial (binding without a supervised-observer recipe).
  */
-export type ProcStatReader = (
-  pid: number
-) => Promise<{ comm: string; ppid: number } | null>
+export type ProcStatReader = (pid: number) => Promise<ProcessBirth | null>
 
-export async function findHarnessPid(
+export async function findHarnessProcess(
   harness: string,
   startPid: number,
   platform: NodeJS.Platform = process.platform,
   readStat: ProcStatReader = procStat
-): Promise<number | null> {
+): Promise<HarnessProcess | null> {
   if (platform !== 'linux') return null
   if (!Number.isSafeInteger(startPid) || startPid <= 1) return null
   const names = HARNESS_BINARIES[harness]
@@ -51,7 +73,8 @@ export async function findHarnessPid(
   for (let depth = 0; depth < 32; depth += 1) {
     const stat = await readStat(pid)
     if (!stat) return null
-    if (matchesBinary(stat.comm, names)) return pid
+    if (matchesBinary(stat.comm, names))
+      return { pid, comm: stat.comm, startedAt: stat.startedAt }
     if (stat.ppid <= 1 || stat.ppid === pid) return null
     pid = stat.ppid
   }

@@ -36,8 +36,8 @@ export const PRE_PUSH_HOOK = `#!/bin/sh
 if command -v 876-broker >/dev/null 2>&1; then
   OUT="$(876-broker admission --execution "$PROJECTS_EXECUTION_ID" 2>/dev/null)" || OUT="unknown"
   case "$OUT" in
-    admitted*) ;;
-    *) echo "876 warning: execution $PROJECTS_EXECUTION_ID is not admitted ($OUT); CI provenance may fail." >&2 ;;
+    aseg_*) ;;
+    *) echo "876 warning: execution $PROJECTS_EXECUTION_ID has no covering admission segment ($OUT); CI provenance may fail." >&2 ;;
   esac
 else
   echo "876 warning: 876-broker not on PATH; skipping admission check." >&2

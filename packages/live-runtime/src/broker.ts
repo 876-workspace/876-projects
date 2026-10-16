@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   deriveAdmission,
@@ -18,8 +18,11 @@ import {
   type TodoItem,
 } from './todos/extract'
 import {
+  deleteObserverCredential,
+  deleteBinding,
   loadBindings,
   loadObserverCredential,
+  pruneObserverCredentials,
   saveBinding,
   saveObserverCredential,
   type StoredBinding,
@@ -37,9 +40,10 @@ import {
 } from './reconcile'
 import {
   companionHarness,
-  findHarnessPid,
+  findHarnessProcess,
   findOnPath,
   observerRecipe,
+  readProcessBirth,
 } from './attach'
 import { writeSessionRecord } from './registry'
 import { hostname } from 'node:os'
@@ -62,6 +66,7 @@ export type AdmissionProjection = {
   state: AdmissionState
   reasonCode: AdmissionReasonCode | null
   level: EnforcementLevel
+  admissionSegmentId?: string | null
 }
 
 export type NativeTaskSyncSnapshot = {
@@ -84,6 +89,9 @@ export type AttachFacts = {
   executionId: string
   harnessSessionId: string
   harnessKey: string
+  harnessVersion?: string | null
+  hostIdentity?: string | null
+  credentialExpiresAt?: number
   observerId: string
   observerIncarnation: string
   capabilityRevision: number
@@ -96,6 +104,7 @@ export type VerifyAttachInput = {
   nativeSessionId: string
   harnessKey: string
   harnessVersion?: string | null
+  hostIdentity?: string | null
 }
 
 /** The server refused the attach (mismatch, conflict, bad token). */
@@ -187,6 +196,15 @@ export type BrokerOptions = {
   /** Millisecond clock for latency telemetry (default Date.now). */
   millis?: () => number
   policy?: Partial<BrokerPolicy>
+  processObserverCommand?: string[]
+}
+
+type GuardEvidence = {
+  guardGeneration: string
+  guardHelloSeen: boolean
+  guardPreToolSeen: boolean
+  guardBypassDetected: boolean
+  hookState: 'ok' | 'untrusted' | 'disabled' | null
 }
 
 /**
@@ -237,8 +255,14 @@ export class LiveBroker {
   private readonly millis: () => number
   private readonly telemetry: BrokerTelemetry = emptyTelemetry()
   private readonly policy: BrokerPolicy
+  private readonly processObserverCommand: string[] | null
   private readonly bindings = new Map<string, StoredBinding>()
   private readonly observers = new Map<string, ObserverSupervisor>()
+  private readonly processObservers = new Map<string, ObserverSupervisor>()
+  private readonly credentialTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >()
   private readonly repairAttempts = new Map<
     string,
     { count: number; windowStart: number }
@@ -246,6 +270,8 @@ export class LiveBroker {
   private readonly proofs = new Map<string, AdmissionProof>()
   private readonly proven = new Set<string>()
   private readonly bypassed = new Set<string>()
+  private readonly guardGeneration = randomBytes(16).toString('hex')
+  private readonly guardEvidence = new Map<string, GuardEvidence>()
   private readonly taskMaps = new Map<
     string,
     Map<
@@ -273,6 +299,7 @@ export class LiveBroker {
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000))
     this.millis = options.millis ?? (() => Date.now())
     this.policy = { ...DEFAULT_BROKER_POLICY, ...options.policy }
+    this.processObserverCommand = options.processObserverCommand ?? null
   }
 
   async load(): Promise<void> {
@@ -281,6 +308,20 @@ export class LiveBroker {
     await mkdir(this.dataDir, { recursive: true })
     for (const [sessionId, binding] of await loadBindings(this.dataDir))
       this.bindings.set(sessionId, binding)
+    await pruneObserverCredentials(
+      this.dataDir,
+      new Set(
+        [...this.bindings.values()]
+          .filter(
+            (binding) =>
+              !binding.credentialExpiresAt ||
+              binding.credentialExpiresAt > this.now()
+          )
+          .map((binding) => binding.observerId)
+      )
+    )
+    for (const binding of this.bindings.values())
+      this.scheduleCredentialExpiry(binding)
     await sweepStaleObservers(join(this.dataDir, 'observers'))
     try {
       const raw = await readFile(join(this.dataDir, 'revocations.json'), 'utf8')
@@ -316,9 +357,74 @@ export class LiveBroker {
   }
 
   setBinding(binding: StoredBinding): void {
+    this.proven.delete(`${binding.harnessKey}:${binding.nativeSessionId}`)
     this.bindings.set(binding.nativeSessionId, binding)
     void saveBinding(this.dataDir, binding).catch(() => {
       // Best-effort cache; the next attach rewrites it.
+    })
+  }
+
+  private async stopBindingObserver(binding: StoredBinding): Promise<void> {
+    const timer = this.credentialTimers.get(binding.observerIncarnation)
+    if (timer) clearTimeout(timer)
+    this.credentialTimers.delete(binding.observerIncarnation)
+    const key = `${binding.harnessKey}:${binding.nativeSessionId}`
+    this.observers.get(key)?.stop()
+    this.observers.delete(key)
+    this.processObservers.get(key)?.stop()
+    this.processObservers.delete(key)
+    await deleteObserverCredential(this.dataDir, binding.observerId)
+    this.guardEvidence.delete(binding.observerIncarnation)
+    await rm(this.guardEvidencePath(binding), { force: true })
+  }
+
+  private scheduleCredentialExpiry(binding: StoredBinding): void {
+    if (!binding.credentialExpiresAt) return
+    const delay = Math.max(0, binding.credentialExpiresAt - this.now()) * 1000
+    const timer = setTimeout(
+      () => {
+        this.credentialTimers.delete(binding.observerIncarnation)
+        void this.stopBindingObserver(binding).catch(() => {
+          process.stderr.write(
+            '[876 broker] observer credential cleanup failed; repair required.\n'
+          )
+        })
+      },
+      Math.min(delay, 2_147_483_647)
+    )
+    timer.unref()
+    this.credentialTimers.set(binding.observerIncarnation, timer)
+  }
+
+  private guardEvidencePath(binding: StoredBinding): string {
+    return join(
+      this.dataDir,
+      'guard-evidence',
+      `${binding.observerIncarnation}.json`
+    )
+  }
+
+  private async updateGuardEvidence(
+    binding: StoredBinding,
+    changes: Partial<GuardEvidence>
+  ): Promise<void> {
+    const prior = this.guardEvidence.get(binding.observerIncarnation)
+    const evidence: GuardEvidence = {
+      guardGeneration: this.guardGeneration,
+      guardHelloSeen: false,
+      guardPreToolSeen: false,
+      guardBypassDetected: this.bypassed.has(binding.executionId),
+      hookState: null,
+      ...prior,
+      ...changes,
+    }
+    this.guardEvidence.set(binding.observerIncarnation, evidence)
+    await mkdir(join(this.dataDir, 'guard-evidence'), {
+      recursive: true,
+      mode: 0o700,
+    })
+    await writeFile(this.guardEvidencePath(binding), JSON.stringify(evidence), {
+      mode: 0o600,
     })
   }
 
@@ -329,7 +435,18 @@ export class LiveBroker {
     harnessVersion: string | null
     hookDigest: string | null
   }): Promise<{ proven: boolean }> {
-    this.proven.add(`${input.harness}:${input.sessionId}`)
+    await this.load()
+    const binding = this.bindings.get(input.sessionId)
+    const proven =
+      binding?.harnessKey === input.harness &&
+      (binding.harnessVersion ?? null) === input.harnessVersion
+    if (proven && binding) {
+      this.proven.add(`${input.harness}:${input.sessionId}`)
+      await this.updateGuardEvidence(binding, {
+        guardHelloSeen: true,
+        hookState: input.hookDigest ? 'ok' : null,
+      })
+    }
     await this.record({
       at: this.now(),
       sessionId: input.sessionId,
@@ -338,11 +455,11 @@ export class LiveBroker {
       tool: null,
       toolUseId: null,
       toolClass: 'canary',
-      decision: 'allow',
+      decision: proven ? 'allow' : 'deny',
       state: null,
       reasonCode: null,
     })
-    return { proven: true }
+    return { proven }
   }
 
   isProven(harness: string, sessionId: string): boolean {
@@ -353,6 +470,13 @@ export class LiveBroker {
   async revokeForBypass(executionId: string): Promise<void> {
     this.bypassed.add(executionId)
     this.proofs.delete(executionId)
+    await Promise.all(
+      [...this.bindings.values()]
+        .filter((binding) => binding.executionId === executionId)
+        .map((binding) =>
+          this.updateGuardEvidence(binding, { guardBypassDetected: true })
+        )
+    )
     try {
       await writeFile(
         join(this.dataDir, 'revocations.json'),
@@ -364,7 +488,17 @@ export class LiveBroker {
   }
 
   async acknowledgeBypass(executionId: string): Promise<boolean> {
+    if (!this.server || !this.bypassed.has(executionId)) return false
+    const projection = await this.server.readAdmission(executionId)
+    if (projection.reasonCode === 'guard-bypass-detected') return false
     const had = this.bypassed.delete(executionId)
+    await Promise.all(
+      [...this.bindings.values()]
+        .filter((binding) => binding.executionId === executionId)
+        .map((binding) =>
+          this.updateGuardEvidence(binding, { guardBypassDetected: false })
+        )
+    )
     try {
       await writeFile(
         join(this.dataDir, 'revocations.json'),
@@ -586,6 +720,106 @@ export class LiveBroker {
         },
         startedMs
       )
+    if (binding.harnessKey !== input.harness)
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'native-session-mismatch',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
+    if (binding.credentialExpiresAt && now >= binding.credentialExpiresAt) {
+      this.proofs.delete(binding.executionId)
+      await this.stopBindingObserver(binding)
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'credentials-unavailable',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
+    }
+    if (this.processObserverCommand && !binding.hostIdentity)
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'observer-not-attached',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
+    if (binding.hostPid && binding.hostStartedAt && binding.hostComm) {
+      let birth: Awaited<ReturnType<typeof readProcessBirth>>
+      try {
+        birth = await readProcessBirth(binding.hostPid)
+      } catch {
+        this.proofs.delete(binding.executionId)
+        return this.checkResult(
+          input,
+          {
+            admitted: false,
+            state: 'repair_required',
+            reasonCode: 'observer-degraded',
+            level: 'L1',
+            proof: null,
+            offline: false,
+          },
+          startedMs
+        )
+      }
+      if (
+        birth?.startedAt !== binding.hostStartedAt ||
+        birth.comm !== binding.hostComm
+      ) {
+        this.proofs.delete(binding.executionId)
+        return this.checkResult(
+          input,
+          {
+            admitted: false,
+            state: 'no_signal',
+            reasonCode: 'external-runtime-unavailable',
+            level: 'L1',
+            proof: null,
+            offline: false,
+          },
+          startedMs
+        )
+      }
+    }
+    if (
+      this.processObserverCommand &&
+      !this.processObservers
+        .get(`${binding.harnessKey}:${binding.nativeSessionId}`)
+        ?.isAlive()
+    ) {
+      this.proofs.delete(binding.executionId)
+      return this.checkResult(
+        input,
+        {
+          admitted: false,
+          state: 'repair_required',
+          reasonCode: 'observer-degraded',
+          level: 'L1',
+          proof: null,
+          offline: false,
+        },
+        startedMs
+      )
+    }
     if (this.bypassed.has(binding.executionId))
       return this.checkResult(
         input,
@@ -621,6 +855,8 @@ export class LiveBroker {
         },
         startedMs
       )
+    if (input.toolClass === 'mutating' || input.toolClass === 'spawn')
+      await this.updateGuardEvidence(binding, { guardPreToolSeen: true })
     const cached = this.cachedProof(binding, now)
     if (cached)
       return this.checkResult(
@@ -651,6 +887,8 @@ export class LiveBroker {
     try {
       const projection = await this.server.readAdmission(binding.executionId)
       this.lastServerContactAt = now
+      if (projection.state === 'terminal')
+        await this.stopBindingObserver(binding)
       if (projection.state !== 'admitted')
         return this.checkResult(
           input,
@@ -712,6 +950,75 @@ export class LiveBroker {
     return join(this.dataDir, 'observers', `${safe}.pid`)
   }
 
+  private async ensureProcessObserver(
+    sessionKey: string,
+    binding: StoredBinding
+  ): Promise<'alive' | 'started' | 'skipped' | 'failed'> {
+    const existing = this.processObservers.get(sessionKey)
+    if (existing?.isAlive()) return 'alive'
+    if (existing) this.processObservers.delete(sessionKey)
+    if (
+      !this.processObserverCommand?.length ||
+      !binding.hostPid ||
+      !binding.hostStartedAt ||
+      !binding.hostComm ||
+      !binding.hostIdentity ||
+      process.platform !== 'linux'
+    )
+      return 'skipped'
+    const birth = await readProcessBirth(binding.hostPid).catch(() => null)
+    if (
+      birth?.startedAt !== binding.hostStartedAt ||
+      birth.comm !== binding.hostComm
+    )
+      return 'failed'
+    const credential = await loadObserverCredential(
+      this.dataDir,
+      binding.observerId
+    )
+    if (!credential) return 'failed'
+    await this.updateGuardEvidence(binding, {})
+    const supervisor = new ObserverSupervisor(
+      {
+        command: this.processObserverCommand[0],
+        args: [
+          ...this.processObserverCommand.slice(1),
+          String(binding.hostPid),
+        ],
+        env: {
+          PROJECTS_API_URL: process.env['PROJECTS_API_URL'],
+          PROJECTS_ORGANIZATION_ID: binding.organizationId,
+          PROJECTS_OBSERVER_CREDENTIAL: credential,
+          PROJECTS_OBSERVER_ID: binding.observerId,
+          PROJECTS_OBSERVER_INCARNATION: binding.observerIncarnation,
+          PROJECTS_EXECUTION_ID: binding.executionId,
+          PROJECTS_HARNESS_SESSION_ID: binding.harnessSessionId,
+          PROJECTS_EXTERNAL_SESSION_ID: binding.nativeSessionId,
+          PROJECTS_HARNESS_KEY: binding.harnessKey,
+          PROJECTS_HARNESS_VERSION: binding.harnessVersion ?? undefined,
+          PROJECTS_PROJECT_ID: binding.projectId,
+          PROJECTS_HOST_IDENTITY: binding.hostIdentity,
+          PROJECTS_HOST_STARTED_AT: binding.hostStartedAt,
+          PROJECTS_HOST_COMM: binding.hostComm,
+          PROJECTS_CAPABILITY_REVISION: String(binding.capabilityRevision),
+          PROJECTS_GUARD_EVIDENCE_PATH: this.guardEvidencePath(binding),
+        },
+        pidFile: this.pidFileFor(
+          `process:${sessionKey}:${binding.observerIncarnation}`
+        ),
+      },
+      {
+        onExit: () => {
+          if (this.processObservers.get(sessionKey) === supervisor)
+            this.processObservers.delete(sessionKey)
+        },
+      }
+    )
+    if (!supervisor.start()) return 'failed'
+    this.processObservers.set(sessionKey, supervisor)
+    return 'started'
+  }
+
   /**
    * Ensure a supervised observer for the session. Bounded: 3 spawns per
    * 60 s window, then exhausted until the window lapses. No internal
@@ -734,23 +1041,21 @@ export class LiveBroker {
     } else {
       this.repairAttempts.set(sessionKey, { count: 1, windowStart: now })
     }
-    const credential = await loadObserverCredential(
-      this.dataDir,
-      binding.observerId
-    )
     const supervisor = new ObserverSupervisor(
       {
         command: recipe[0],
         args: recipe.slice(1),
+        inheritEnv: true,
         env: {
           PROJECTS_HARNESS_SESSION_ID: binding.harnessSessionId,
           PROJECTS_EXECUTION_ID: binding.executionId,
           PROJECTS_RUN_ID: binding.runId,
           PROJECTS_PROJECT_ID: binding.projectId,
           PROJECTS_EXTERNAL_SESSION_ID: binding.nativeSessionId,
-          PROJECTS_OBSERVER_CREDENTIAL: credential ?? undefined,
         },
-        pidFile: this.pidFileFor(sessionKey),
+        pidFile: this.pidFileFor(
+          `${sessionKey}:${binding.observerIncarnation}`
+        ),
       },
       {
         onExit: () => {
@@ -808,6 +1113,12 @@ export class LiveBroker {
       }
     }
     const sessionKey = `${input.harness}:${input.sessionId}`
+    const processObserver = await this.ensureProcessObserver(
+      sessionKey,
+      binding
+    )
+    this.telemetry.observer[`process:${processObserver}`] =
+      (this.telemetry.observer[`process:${processObserver}`] ?? 0) + 1
     const observer = await this.ensureObserver(sessionKey, binding)
     this.telemetry.observer[observer] =
       (this.telemetry.observer[observer] ?? 0) + 1
@@ -853,6 +1164,11 @@ export class LiveBroker {
     try {
       const projection = await this.server.readAdmission(executionId)
       this.lastServerContactAt = this.now()
+      // Git trailers need the covering segment, not the state: only an
+      // admitted projection with a live segment stamps a provable value.
+      // Anything else stamps honestly and CI provenance rejects it.
+      if (projection.state === 'admitted' && projection.admissionSegmentId)
+        return projection.admissionSegmentId
       return projection.reasonCode
         ? `${projection.state}:${projection.reasonCode}`
         : projection.state
@@ -867,6 +1183,15 @@ export class LiveBroker {
   stopObservers(): void {
     for (const supervisor of this.observers.values()) supervisor.stop()
     this.observers.clear()
+    for (const supervisor of this.processObservers.values()) supervisor.stop()
+    this.processObservers.clear()
+    for (const timer of this.credentialTimers.values()) clearTimeout(timer)
+    this.credentialTimers.clear()
+  }
+
+  async shutdown(): Promise<void> {
+    this.stopObservers()
+    await pruneObserverCredentials(this.dataDir, new Set())
   }
 
   status(): {
@@ -1140,18 +1465,27 @@ export class LiveBroker {
       return { attached: false, reason: 'no-identity', recipe: false }
     }
     const existing = this.bindings.get(candidate.sessionId)
-    let hostPid: number | null = null
+    let host: Awaited<ReturnType<typeof findHarnessProcess>> = null
     if (candidate.reporterPid)
-      hostPid = await findHarnessPid(candidate.harness, candidate.reporterPid)
+      host = await findHarnessProcess(candidate.harness, candidate.reporterPid)
+    const bootId = host
+      ? await readFile('/proc/sys/kernel/random/boot_id', 'utf8').catch(
+          () => null
+        )
+      : null
+    const hostIdentity =
+      host && bootId
+        ? `${hostname()}:${bootId.trim()}:${host.pid}:${host.startedAt}`
+        : null
     let executionId = candidate.executionId?.trim() || null
     let delegationToken = candidate.delegationToken?.trim() || null
     let pendingPid: number | null = null
-    if ((!executionId || !delegationToken) && hostPid) {
-      const pending = await readPendingAttach(this.dataDir, hostPid)
+    if ((!executionId || !delegationToken) && host) {
+      const pending = await readPendingAttach(this.dataDir, host.pid)
       if (pending) {
         executionId = pending.executionId
         delegationToken = pending.delegationToken
-        pendingPid = hostPid
+        pendingPid = host.pid
       }
     }
     if (!executionId || !delegationToken) {
@@ -1171,6 +1505,7 @@ export class LiveBroker {
         nativeSessionId: candidate.sessionId,
         harnessKey: candidate.harness,
         harnessVersion: candidate.harnessVersion ?? null,
+        hostIdentity,
       })
       this.recordLatency(this.telemetry.attachLatencyMs, verifyStartedMs)
     } catch (error) {
@@ -1181,19 +1516,28 @@ export class LiveBroker {
       await note('attach:verify-failed')
       return { attached: false, reason: 'verify-failed', recipe: false }
     }
+    if (
+      (facts.hostIdentity !== undefined &&
+        facts.hostIdentity !== hostIdentity) ||
+      (facts.harnessVersion !== undefined &&
+        facts.harnessVersion !== (candidate.harnessVersion ?? null))
+    ) {
+      await note('attach:identity-mismatch')
+      return { attached: false, reason: 'identity-mismatch', recipe: false }
+    }
     if (pendingPid) await consumePendingAttach(this.dataDir, pendingPid)
     await sweepPendingAttach(this.dataDir).catch(() => {})
     // Complete the supervised-observer recipe where a tailer exists.
-    let recipe: string[] | undefined = existing?.observerCommand
+    let recipe: string[] | undefined
     const companion = companionHarness(candidate.harness)
-    if (!recipe && companion && candidate.transcriptPath && hostPid) {
+    if (companion && candidate.transcriptPath && host) {
       const presenceBinary = await findOnPath('876-projects-presence')
       if (presenceBinary)
         recipe = observerRecipe(
           presenceBinary,
           companion,
           candidate.transcriptPath,
-          hostPid
+          host.pid
         )
     }
     const binding: StoredBinding = {
@@ -1207,15 +1551,41 @@ export class LiveBroker {
       observerId: facts.observerId,
       observerIncarnation: facts.observerIncarnation,
       capabilityRevision: facts.capabilityRevision,
+      ...(facts.credentialExpiresAt
+        ? { credentialExpiresAt: facts.credentialExpiresAt }
+        : {}),
+      harnessVersion: candidate.harnessVersion ?? null,
+      ...(host && hostIdentity
+        ? {
+            hostPid: host.pid,
+            hostStartedAt: host.startedAt,
+            hostComm: host.comm,
+            hostIdentity,
+          }
+        : {}),
       ...(recipe ? { observerCommand: recipe } : {}),
     }
+    for (const previous of this.bindings.values()) {
+      if (
+        previous.executionId !== binding.executionId ||
+        previous.nativeSessionId === binding.nativeSessionId
+      )
+        continue
+      await this.stopBindingObserver(previous)
+      this.bindings.delete(previous.nativeSessionId)
+      this.proven.delete(`${previous.harnessKey}:${previous.nativeSessionId}`)
+      await deleteBinding(this.dataDir, previous.nativeSessionId)
+    }
+    if (existing) await this.stopBindingObserver(existing)
+    this.proven.delete(`${candidate.harness}:${candidate.sessionId}`)
     this.bindings.set(candidate.sessionId, binding)
-    await saveBinding(this.dataDir, binding).catch(() => {})
+    await saveBinding(this.dataDir, binding)
     await saveObserverCredential(
       this.dataDir,
       binding.observerId,
       facts.credential
-    ).catch(() => {})
+    )
+    this.scheduleCredentialExpiry(binding)
     await writeSessionRecord(this.dataDir, {
       harness: candidate.harness,
       externalSessionId: candidate.sessionId,
@@ -1224,8 +1594,20 @@ export class LiveBroker {
       lastValidated: this.now(),
       adapterVersion: `${candidate.harness}-1`,
     }).catch(() => {})
-    await note(recipe ? 'attach:ok' : 'attach:partial', 'allow')
-    return { attached: true, recipe: Boolean(recipe) }
+    const processObserver = await this.ensureProcessObserver(
+      `${binding.harnessKey}:${binding.nativeSessionId}`,
+      binding
+    )
+    await note(
+      processObserver === 'started' || processObserver === 'alive'
+        ? 'attach:ok'
+        : 'attach:partial',
+      'allow'
+    )
+    return {
+      attached: true,
+      recipe: processObserver === 'started' || processObserver === 'alive',
+    }
   }
 
   /** Local derivation for broker-owned facts (used by the repair engine). */

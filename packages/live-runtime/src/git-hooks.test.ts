@@ -81,7 +81,21 @@ describe('git hook scripts', () => {
       },
     })
     expect(warned.stderr).toContain('876 warning')
-    await writeFile(join(bin, '876-broker'), '#!/bin/sh\necho "admitted"\n', {
+    // A bare state without a covering segment warns: only aseg_* is quiet.
+    await writeFile(
+      join(bin, '876-broker'),
+      '#!/bin/sh\necho "admitted:harness-version-uncertified"\n',
+      { mode: 0o755 }
+    )
+    const stateless = await execFileAsync('sh', [hook], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env['PATH']}`,
+        PROJECTS_EXECUTION_ID: 'agex_1',
+      },
+    })
+    expect(stateless.stderr).toContain('876 warning')
+    await writeFile(join(bin, '876-broker'), '#!/bin/sh\necho "aseg_1"\n', {
       mode: 0o755,
     })
     const quiet = await execFileAsync('sh', [hook], {
