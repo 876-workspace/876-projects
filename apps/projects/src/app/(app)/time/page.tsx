@@ -12,6 +12,7 @@ import {
   resolveTimePeriod,
 } from '@/features/time/components/time-period'
 import { MyTimeData } from '@/features/time/components/my-time-data'
+import { HeaderTimer } from '@/features/time/components/header-timer'
 import { TimePeriodNav } from '@/features/time/components/time-period-nav'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -33,6 +34,22 @@ export default async function TimePage({ searchParams }: Props) {
   const now = nowUnixSeconds()
   const period = resolveTimePeriod({ from, to }, now)
   const current = defaultTimePeriod(now)
+  const canEdit = canAccess(access, 'projects.edit')
+
+  let timerProjects: { id: string; name: string }[] = []
+  if (canEdit) {
+    try {
+      const { projects } = await import('@/lib/clients/projects')
+      const listed = await projects.projects.list(orgId, { limit: 100 })
+      if (listed.data)
+        timerProjects = listed.data.data.map((project) => ({
+          id: project.id,
+          name: project.name,
+        }))
+    } catch {
+      timerProjects = []
+    }
+  }
 
   return (
     <div className="projects-page">
@@ -40,8 +57,11 @@ export default async function TimePage({ searchParams }: Props) {
         title="My time"
         description="Entries and timesheets for the selected week."
         actions={
-          canAccess(access, 'projects.edit') ? (
-            <div className="flex items-center gap-2">
+          canEdit ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {timerProjects.length > 0 ? (
+                <HeaderTimer projects={timerProjects} />
+              ) : null}
               <ProjectsButton href="/time/approvals" variant="ghost">
                 Approvals
               </ProjectsButton>
@@ -69,7 +89,7 @@ export default async function TimePage({ searchParams }: Props) {
           userId={userId}
           period={period}
           entryParam={entry}
-          canEdit={canAccess(access, 'projects.edit')}
+          canEdit={canEdit}
         />
       </Suspense>
     </div>

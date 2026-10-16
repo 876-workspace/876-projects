@@ -1,19 +1,20 @@
-'use client'
-
-import { TimerControl } from '@876/time-ui/timer-control'
 import { useEffect, useState } from 'react'
 
 import { timeClient } from '@/lib/client/time'
 
-export type SidebarTimerProject = { id: string; name: string }
+export type TimerProject = { id: string; name: string }
 
-type TimerView = { startedAt: number; contextLabel: string | null } | null
+export type TimerView = {
+  startedAt: number
+  contextLabel: string | null
+} | null
 
-export function SidebarTimer({
-  projects = [],
-}: {
-  projects?: readonly SidebarTimerProject[]
-}) {
+/**
+ * Shared timer state: the host component owns only layout; all timer
+ * reads and mutations live here so the sidebar and page-header
+ * controls can never drift apart.
+ */
+export function useTimerState(projects: readonly TimerProject[] = []) {
   const [timer, setTimer] = useState<TimerView>(null)
   const [loaded, setLoaded] = useState(false)
   const [projectId, setProjectId] = useState('')
@@ -69,38 +70,13 @@ export function SidebarTimer({
     if (!result.error) setTimer(null)
   }
 
-  if (!loaded) return null
-
-  return (
-    <div data-sidebar-timer className="space-y-2">
-      {timer === null && projects.length > 1 ? (
-        <label className="flex items-center gap-2 px-3 text-xs">
-          <span className="text-fg-muted">Project</span>
-          <select
-            aria-label="Timer project"
-            value={effectiveProjectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            className="min-w-0 flex-1 rounded border bg-transparent px-1 py-1"
-          >
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <TimerControl
-        variant="sidebar"
-        timer={
-          timer
-            ? { startedAt: timer.startedAt, contextLabel: timer.contextLabel }
-            : null
-        }
-        onStart={start}
-        onStop={stop}
-        onDiscard={discard}
-      />
-    </div>
-  )
+  return {
+    loaded,
+    timer,
+    projectId: effectiveProjectId,
+    setProjectId,
+    start,
+    stop,
+    discard,
+  }
 }
