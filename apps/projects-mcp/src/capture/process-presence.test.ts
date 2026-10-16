@@ -502,22 +502,60 @@ describe('process-owned Projects session presence', () => {
     stop()
   })
 
-  it('starts and preserves child status when tracking is unavailable', async () => {
-    const { client } = createClient({ sessionResult: failure() })
+  it('runs with a repair directive when its lineage cannot be verified', async () => {
+    const { client, sessions } = createClient({ sessionResult: failure() })
     const child = new FakeChild()
     const spawnChild = vi.fn(() => child)
     const signals = new EventEmitter()
-    const privateEnv = {
-      ...env,
-      API_876_SECRET_KEY: 'projects-secret',
-      API_INTERNAL_KEY: 'internal-secret',
-      PROJECTS_CAPTURE_TOKEN: 'capture-secret',
-      PROJECTS_INTERNAL_KEY: 'projects-internal-secret',
-    }
+    const warn = vi.fn()
     const done = runChildCommand('cline', ['task'], {
       client,
       config,
-      env: privateEnv,
+      env,
+      spawnChild,
+      signals,
+      warn,
+    })
+
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
+    child.emit('close', 23, null)
+    await expect(done).resolves.toBe(23)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+    expect(sessions.recordPresenceFailure).toHaveBeenCalled()
+  })
+
+  it('runs with a repair directive when operator configuration is missing', async () => {
+    const child = new FakeChild()
+    const spawnChild = vi.fn(() => child)
+    const signals = new EventEmitter()
+    const warn = vi.fn()
+    const done = runChildCommand('cline', ['task'], {
+      env,
+      spawnChild,
+      signals,
+      warn,
+    })
+
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
+    child.emit('close', 23, null)
+    await expect(done).resolves.toBe(23)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
+  it('runs unmanaged commands as a plain process runner', async () => {
+    const child = new FakeChild()
+    const spawnChild = vi.fn(() => child)
+    const signals = new EventEmitter()
+    const done = runChildCommand('cline', ['task'], {
+      env: {
+        PATH: '/bin',
+        API_876_SECRET_KEY: 'projects-secret',
+        PROJECTS_INTERNAL_KEY: 'projects-internal-secret',
+      },
       spawnChild,
       signals,
       warn: vi.fn(),
@@ -526,16 +564,26 @@ describe('process-owned Projects session presence', () => {
     expect(spawnChild).toHaveBeenCalledWith('cline', ['task'], {
       stdio: 'inherit',
       shell: false,
-      env,
+      env: { PATH: '/bin' },
     })
     child.emit('close', 23, null)
     await expect(done).resolves.toBe(23)
   })
 
   it('never lends a process lease to a supplied pre-existing execution', async () => {
-    const { client, executions } = createClient()
+    const liveSession = {
+      ...session,
+      metadata: {
+        leaseExecutionId: execution.id,
+        leaseObservedAt: Math.floor(Date.now() / 1000),
+      },
+    }
+    const { client, executions } = createClient({
+      sessionResult: success(liveSession),
+    })
     const child = new FakeChild()
     const signals = new EventEmitter()
+    const spawnChild = vi.fn(() => child)
     const presenceStarter = vi.fn(() => vi.fn())
     const warn = vi.fn()
     const done = runChildCommand('sleep', ['28800'], {
@@ -547,26 +595,31 @@ describe('process-owned Projects session presence', () => {
         PROJECTS_RUN_ID: run.id,
         PROJECTS_PROJECT_ID: run.projectId,
       },
-      spawnChild: () => child,
+      spawnChild,
       signals,
       presenceStarter,
       warn,
     })
 
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
     child.emit('close', 7, null)
     await expect(done).resolves.toBe(7)
     expect(executions.create).not.toHaveBeenCalled()
     expect(executions.update).not.toHaveBeenCalled()
     expect(presenceStarter).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('require native lifecycle observation')
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('observed lease'))
+    expect(warn.mock.calls.flat().join(' ')).not.toContain(
+      'PRESENCE REPAIR REQUIRED'
     )
   })
 
-  it('leaves a pre-existing execution untouched when spawn fails', async () => {
-    const { client, executions } = createClient()
+  it('runs with a repair directive when no lease covers the execution', async () => {
+    const { client, executions, sessions } = createClient()
+    const child = new FakeChild()
     const signals = new EventEmitter()
-    const done = runChildCommand('vitest', ['run'], {
+    const spawnChild = vi.fn(() => child)
+    const warn = vi.fn()
+    const done = runChildCommand('sleep', ['28800'], {
       client,
       config,
       env: {
@@ -575,6 +628,31 @@ describe('process-owned Projects session presence', () => {
         PROJECTS_RUN_ID: run.id,
         PROJECTS_PROJECT_ID: run.projectId,
       },
+      spawnChild,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn,
+    })
+
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
+    child.emit('close', 7, null)
+    await expect(done).resolves.toBe(7)
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(executions.update).not.toHaveBeenCalled()
+    expect(sessions.beginPresence).not.toHaveBeenCalled()
+    expect(sessions.recordPresenceFailure).toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('native-session companion')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
+  it('leaves an unmanaged execution untouched when spawn fails', async () => {
+    const signals = new EventEmitter()
+    const done = runChildCommand('vitest', ['run'], {
+      env: {},
       spawnChild: () => {
         throw new Error('spawn unavailable')
       },
@@ -584,8 +662,6 @@ describe('process-owned Projects session presence', () => {
     })
 
     await expect(done).resolves.toBe(127)
-    expect(executions.create).not.toHaveBeenCalled()
-    expect(executions.update).not.toHaveBeenCalled()
   })
 
   it('finishes the process execution the wrapper registered itself', async () => {
@@ -745,11 +821,42 @@ describe('process-owned Projects session presence', () => {
     )
   }, 15000)
 
+  it('runs with a repair directive when registration fails', async () => {
+    const { client, executions } = createClient({ runResult: failure() })
+    const child = new FakeChild()
+    const signals = new EventEmitter()
+    const spawnChild = vi.fn(() => child)
+    const warn = vi.fn()
+    const done = runChildCommand('cline', ['task'], {
+      client,
+      config,
+      env: {
+        PROJECTS_RUN_ID: run.id,
+        PROJECTS_HARNESS_KEY: 'cline',
+      },
+      spawnChild,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn,
+    })
+
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
+    child.emit('close', 7, null)
+    await expect(done).resolves.toBe(7)
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('could not be registered')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
   it('forwards signals and preserves a signaled child exit code', async () => {
     const child = new FakeChild()
     const signals = new EventEmitter()
     const done = runChildCommand('opencode', ['task'], {
-      env,
+      env: {},
       spawnChild: () => child,
       signals,
       presenceStarter: () => vi.fn(),
