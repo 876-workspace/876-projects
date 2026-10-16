@@ -65,7 +65,7 @@ export function IssueCommentsData({
             {toggleable.map((comment) => (
               <li
                 key={comment.id}
-                className="border-line bg-surface flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
+                className="border-line bg-card flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-4 py-3"
               >
                 <span className="text-fg-muted max-w-md truncate text-xs">
                   {comment.body.slice(0, 80)}

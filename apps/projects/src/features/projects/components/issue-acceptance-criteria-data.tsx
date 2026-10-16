@@ -1,4 +1,5 @@
 import type { AcceptanceCriterion } from '@876/projects/contracts'
+import { CheckIcon } from '@876/ui/icons'
 
 import { formatDateTime } from '@876/projects-ui/format-date'
 
@@ -78,13 +79,13 @@ export async function IssueAcceptanceCriteriaData({
                 <span
                   aria-hidden="true"
                   className={[
-                    'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border text-[0.625rem] font-bold',
+                    'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border',
                     verified
                       ? 'border-good bg-good text-primary-fg'
                       : 'border-line bg-surface text-transparent',
                   ].join(' ')}
                 >
-                  ✓
+                  <CheckIcon className="size-3" strokeWidth={3} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-fg text-[12.5px] leading-5">
