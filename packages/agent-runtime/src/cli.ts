@@ -1,9 +1,13 @@
 import {
+  capabilityFromCertify,
   inspectGitHooks,
   inspectGuardInstall,
   installGitHooks,
   installGuardHooks,
+  loadCapabilityRecords,
+  registryDataDir,
   runCertifySuite,
+  saveCapabilityRecord,
   type GuardHarness,
   type GuardInstallScope,
 } from '@876/live-runtime'
@@ -273,11 +277,12 @@ function usage(out: CliOutput): number {
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
   out.log(
-    '       876 certify <claude-code|codex|muse-code> [--harness-version <v>] [--repo <path>] [--check]'
+    '       876 certify <claude-code|codex|muse-code|gemini-cli|cursor|copilot-cli> [--harness-version <v>] [--repo <path>] [--check]'
   )
   out.log(
     '       876 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
   )
+  out.log('       876 registry [list]')
   return 2
 }
 
@@ -317,6 +322,23 @@ const GUARD_HARNESS_ALIASES: Record<string, GuardHarness> = {
   codex: 'codex',
   'muse-code': 'muse-code',
   muse: 'muse-code',
+  'gemini-cli': 'gemini-cli',
+  gemini: 'gemini-cli',
+  cursor: 'cursor',
+  'copilot-cli': 'copilot-cli',
+  copilot: 'copilot-cli',
+}
+
+/**
+ * Harnesses without a command-hook transport or proven session identity.
+ * They stay L1 (observed + integration-gated) with an explicit reason
+ * instead of failing as "unknown harness".
+ */
+const UNGUARDED_HARNESSES: Record<string, string> = {
+  opencode:
+    'opencode exposes only in-process plugin hooks with no session identity in tool events (plus a reported subagent bypass); L1 only until proven',
+  cline:
+    'cline exposes only SDK plugin hooks with unproven session identity; L1 only until proven',
 }
 
 function guardScopeFlag(rest: string[]): GuardInstallScope | null {
@@ -336,10 +358,13 @@ async function selectGuardHarnesses(
     const harnesses: GuardHarness[] = []
     for (const name of explicit) {
       const mapped = GUARD_HARNESS_ALIASES[name]
-      if (!mapped)
+      if (!mapped) {
+        const unguarded = UNGUARDED_HARNESSES[name]
+        if (unguarded) return { error: unguarded }
         return {
-          error: `unknown guard harness "${name}" (expected claude-code, codex, or muse-code)`,
+          error: `unknown guard harness "${name}" (expected claude-code, codex, muse-code, gemini-cli, cursor, or copilot-cli)`,
         }
+      }
       if (!harnesses.includes(mapped)) harnesses.push(mapped)
     }
     return { harnesses }
@@ -416,7 +441,14 @@ async function guardDoctor(
   root: string
 ): Promise<Record<string, Record<string, unknown>>> {
   const report: Record<string, Record<string, unknown>> = {}
-  for (const harness of ['claude-code', 'codex', 'muse-code'] as const) {
+  for (const harness of [
+    'claude-code',
+    'codex',
+    'muse-code',
+    'gemini-cli',
+    'cursor',
+    'copilot-cli',
+  ] as const) {
     const guardEnv = {
       homeDir: env.homeDir,
       platform: env.platform,
@@ -661,8 +693,10 @@ export async function runCli(
     const name = command
     const mapped = name ? GUARD_HARNESS_ALIASES[name] : undefined
     if (!mapped) {
+      const unguarded = name ? UNGUARDED_HARNESSES[name] : undefined
       out.log(
-        'Usage: 876 certify <claude-code|codex|muse-code> [--harness-version <v>] [--repo <path>] [--check]'
+        unguarded ??
+          'Usage: 876 certify <claude-code|codex|muse-code|gemini-cli|cursor|copilot-cli> [--harness-version <v>] [--repo <path>] [--check]'
       )
       return 2
     }
@@ -676,6 +710,15 @@ export async function runCli(
       projectRoot: root,
     })
     const failed = report.results.filter((result) => !result.pass)
+    if (rest.includes('--save')) {
+      const signed = await saveCapabilityRecord(
+        registryDataDir(env.homeDir),
+        capabilityFromCertify(report)
+      )
+      out.log(
+        `saved ${signed.record.harness} capability record (level ${signed.record.level}, suite ${signed.record.suiteVersion})`
+      )
+    }
     out.log(
       [
         `876 certify ${report.harness} (suite ${report.suiteVersion}, fake-harness):`,
@@ -688,6 +731,25 @@ export async function runCli(
     )
     out.log(JSON.stringify(report, null, 2))
     return rest.includes('--check') && failed.length > 0 ? 1 : 0
+  }
+  if (group === 'registry') {
+    const records = await loadCapabilityRecords(registryDataDir(env.homeDir))
+    if (command && command !== 'list') return usage(out)
+    out.log(
+      [
+        '876 capability registry:',
+        ...records.map((entry) =>
+          entry.status === 'certified'
+            ? `  ${entry.harness}: ${entry.record.level} (suite ${entry.record.suiteVersion}, ${entry.record.versionRange})`
+            : `  ${entry.harness}: ${entry.status}`
+        ),
+        ...(records.length === 0
+          ? ['  (empty: run 876 certify <harness> --save)']
+          : []),
+      ].join('\n')
+    )
+    out.log(JSON.stringify(records, null, 2))
+    return 0
   }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)

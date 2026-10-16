@@ -1,5 +1,16 @@
-/** Phase 1 harnesses with first-party-documented hook surfaces. */
-export type GuardHarness = 'claude-code' | 'codex' | 'muse-code'
+/**
+ * Harnesses with first-party-documented command-hook surfaces. Phase 1
+ * (claude-code, codex, muse-code) plus Phase 2 (gemini-cli, cursor,
+ * copilot-cli). OpenCode and Cline expose no command-hook transport with
+ * proven session identity, so they stay L1 without a guard adapter.
+ */
+export type GuardHarness =
+  | 'claude-code'
+  | 'codex'
+  | 'muse-code'
+  | 'gemini-cli'
+  | 'cursor'
+  | 'copilot-cli'
 
 export type GuardHookEvent =
   | 'PreToolUse'

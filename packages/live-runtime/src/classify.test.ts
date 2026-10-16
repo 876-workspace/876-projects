@@ -3,7 +3,14 @@ import { classifyTool } from './classify'
 
 describe('classifyTool', () => {
   it('passes 876 control-plane tools on every harness', () => {
-    for (const harness of ['claude-code', 'codex', 'muse-code'] as const) {
+    for (const harness of [
+      'claude-code',
+      'codex',
+      'muse-code',
+      'gemini-cli',
+      'cursor',
+      'copilot-cli',
+    ] as const) {
       expect(classifyTool(harness, '876_status')).toBe('control-plane')
       expect(classifyTool(harness, '876_repair')).toBe('control-plane')
       expect(classifyTool(harness, 'mcp__876_projects__guidance_get')).toBe(
@@ -23,6 +30,11 @@ describe('classifyTool', () => {
     expect(classifyTool('claude-code', 'TaskList')).toBe('read-only')
     expect(classifyTool('codex', 'update_plan')).toBe('read-only')
     expect(classifyTool('muse-code', 'write_todos')).toBe('read-only')
+    expect(classifyTool('gemini-cli', 'write_todos')).toBe('read-only')
+    expect(classifyTool('cursor', 'Read')).toBe('read-only')
+    expect(classifyTool('cursor', 'Grep')).toBe('read-only')
+    expect(classifyTool('copilot-cli', 'Read')).toBe('read-only')
+    expect(classifyTool('copilot-cli', 'TodoWrite')).toBe('read-only')
   })
 
   it('flags subagent spawns', () => {
@@ -30,6 +42,8 @@ describe('classifyTool', () => {
     expect(classifyTool('claude-code', 'Workflow')).toBe('spawn')
     // No Task tool exists; unknown names stay mutating, never spawn.
     expect(classifyTool('claude-code', 'Task')).toBe('mutating')
+    expect(classifyTool('cursor', 'Task')).toBe('spawn')
+    expect(classifyTool('copilot-cli', 'Agent')).toBe('spawn')
   })
 
   it('treats edits, shell, notebooks, and MCP mutations as mutating', () => {
@@ -44,6 +58,13 @@ describe('classifyTool', () => {
     expect(classifyTool('codex', 'mcp__fs__write')).toBe('mutating')
     expect(classifyTool('codex', 'mcp__fs__read')).toBe('mutating')
     expect(classifyTool('muse-code', 'edit_file')).toBe('mutating')
+    expect(classifyTool('gemini-cli', 'edit')).toBe('mutating')
+    expect(classifyTool('cursor', 'Shell')).toBe('mutating')
+    expect(classifyTool('cursor', 'Write')).toBe('mutating')
+    expect(classifyTool('cursor', 'Delete')).toBe('mutating')
+    expect(classifyTool('cursor', 'MCP:fs_write')).toBe('mutating')
+    expect(classifyTool('copilot-cli', 'Bash')).toBe('mutating')
+    expect(classifyTool('copilot-cli', 'Edit')).toBe('mutating')
   })
 
   it('fails safe on unknown and missing tool names', () => {

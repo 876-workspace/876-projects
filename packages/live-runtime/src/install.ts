@@ -1,7 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { GuardHarness } from './adapters/types'
-import { guardHookTemplate, type GuardHookTemplate } from './guard-templates'
+import {
+  guardHookTemplate,
+  templateHookShape,
+  type GuardHookTemplate,
+} from './guard-templates'
 
 export type GuardInstallScope = 'user' | 'project' | 'managed'
 
@@ -22,6 +26,22 @@ const MANAGED_GUIDANCE: Record<GuardHarness, string> = {
     'Codex managed hooks come from enterprise requirements.toml ([hooks] plus features.hooks = true). User-scope hooks additionally need one-time hash trust via /hooks in Codex.',
   'muse-code':
     'Muse managed hooks load from the admin-configured managed_hooks_path. Set managed_hooks_env_vars for the PROJECTS_* ids, or pass --managed-path with an explicit directory you control.',
+  'gemini-cli':
+    'Gemini managed hooks live in the admin-owned system settings. Rerun elevated to write them, or pass --managed-path with an explicit file you control.',
+  cursor:
+    'Cursor managed hooks are enterprise MDM/dashboard owned. Distribute the 876 guard template through your device policy, or pass --managed-path with an explicit file you control.',
+  'copilot-cli':
+    'Copilot managed hooks are root-owned policy files. Rerun elevated to write them, or pass --managed-path with an explicit file you control.',
+}
+
+/**
+ * First-party-documented managed hook paths. Attempted directly (an EACCES
+ * tells the operator to rerun elevated); harnesses without a documented
+ * managed path refuse with guidance instead of guessing.
+ */
+const DOCUMENTED_MANAGED_PATHS: Partial<Record<GuardHarness, string>> = {
+  'gemini-cli': '/etc/gemini-cli/settings.json',
+  'copilot-cli': '/etc/github-copilot/policy.d/876.json',
 }
 
 /**
@@ -47,6 +67,18 @@ export async function resolveGuardInstallTarget(
           ok: true,
           path: join(env.homeDir, '.config', 'muse', 'settings.json'),
         }
+      case 'gemini-cli':
+        return {
+          ok: true,
+          path: join(env.homeDir, '.muse', 'settings.json'),
+        }
+      case 'cursor':
+        return { ok: true, path: join(env.homeDir, '.cursor', 'hooks.json') }
+      case 'copilot-cli':
+        return {
+          ok: true,
+          path: join(env.homeDir, '.copilot', 'hooks', '876.json'),
+        }
     }
   }
   if (scope === 'project') {
@@ -68,9 +100,26 @@ export async function resolveGuardInstallTarget(
           ok: true,
           path: join(options.projectRoot, '.muse', 'hooks.json'),
         }
+      case 'gemini-cli':
+        return {
+          ok: true,
+          path: join(options.projectRoot, '.muse', 'settings.json'),
+        }
+      case 'cursor':
+        return {
+          ok: true,
+          path: join(options.projectRoot, '.cursor', 'hooks.json'),
+        }
+      case 'copilot-cli':
+        return {
+          ok: true,
+          path: join(options.projectRoot, '.github', 'hooks', '876.json'),
+        }
     }
   }
   if (options.managedPath) return { ok: true, path: options.managedPath }
+  const documented = DOCUMENTED_MANAGED_PATHS[harness]
+  if (documented) return { ok: true, path: documented }
   if (harness === 'muse-code') {
     try {
       const raw = await readFile(
@@ -115,12 +164,38 @@ function groupHasGuard(group: HookGroup): boolean {
   )
 }
 
+function flatEntryHasGuard(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null) return false
+  const record = entry as Record<string, unknown>
+  if (
+    typeof record['command'] === 'string' &&
+    record['command'].startsWith(GUARD_COMMAND_PREFIX)
+  )
+    return true
+  if (record['exec'] === '876-guard') return true
+  if (
+    Array.isArray(record['args']) &&
+    record['args'].some(
+      (arg) => typeof arg === 'string' && arg.includes('876-guard')
+    )
+  )
+    return true
+  return false
+}
+
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
 /**
- * Merge the 876 guard groups into an existing hook config. Stale 876
- * entries are replaced (upgrade-aware), every non-876 entry is preserved
- * byte-for-byte, and unparseable configs refuse instead of clobbering.
+ * Merge the 876 guard entries into an existing hook config. Stale 876
+ * entries are replaced (upgrade-aware), every non-876 entry is preserved,
+ * and unparseable configs refuse instead of clobbering. Grouped harnesses
+ * (claude/codex/muse) merge matcher groups; flat harnesses
+ * (gemini/cursor/copilot) merge native hook entries.
  */
 export function mergeGuardHooks(
+  harness: GuardHarness,
   existingRaw: string | null,
   template: GuardHookTemplate
 ):
@@ -163,27 +238,30 @@ export function mergeGuardHooks(
       error: 'hook config "hooks" is not an object; refusing to overwrite',
     }
   const hooks = { ...((rawHooks ?? {}) as Record<string, unknown>) }
-  for (const [event, groups] of Object.entries(template.hooks)) {
+  const shape = templateHookShape(harness)
+  for (const [event, entries] of Object.entries(template.hooks)) {
     const current = hooks[event]
     if (current !== undefined && !Array.isArray(current))
       return {
         ok: false,
         error: `hook config event "${event}" is not an array; refusing to overwrite`,
       }
-    const kept = ((current ?? []) as unknown[]).filter((group) => {
-      if (!isHookGroup(group)) return true
-      return !groupHasGuard(group)
+    const kept = ((current ?? []) as unknown[]).filter((entry) => {
+      if (shape === 'grouped') {
+        if (!isHookGroup(entry)) return true
+        return !groupHasGuard(entry)
+      }
+      return !flatEntryHasGuard(entry)
     })
-    hooks[event] = [
-      ...kept,
-      ...groups.map((group) => ({
-        ...group,
-        hooks: group.hooks.map((entry) => ({ ...entry })),
-      })),
-    ]
+    hooks[event] = [...kept, ...cloneJson(entries)]
   }
   const merged = {
     ...existing,
+    // Flat configs carry a top-level version: adopt the template's on
+    // fresh installs, never downgrade one the operator already has.
+    ...(template.version !== undefined && existing['version'] === undefined
+      ? { version: template.version }
+      : {}),
     hooks,
   }
   const text = `${JSON.stringify(merged, null, 2)}\n`
@@ -217,7 +295,11 @@ export async function installGuardHooks(
         error: `cannot read ${target.path}: ${error instanceof Error ? error.message : 'unknown'}`,
       }
   }
-  const merged = mergeGuardHooks(existingRaw, guardHookTemplate(harness))
+  const merged = mergeGuardHooks(
+    harness,
+    existingRaw,
+    guardHookTemplate(harness)
+  )
   if (!merged.ok) return { ok: false, path: target.path, error: merged.error }
   if (!merged.changed) return { ok: true, path: target.path, changed: false }
   try {
@@ -288,20 +370,32 @@ export async function inspectGuardInstall(
   const hooks = parsed['hooks']
   if (typeof hooks !== 'object' || hooks === null || Array.isArray(hooks))
     return { state: 'missing', path: target.path }
-  for (const [event, groups] of Object.entries(template.hooks)) {
+  const shape = templateHookShape(harness)
+  for (const [event, entries] of Object.entries(template.hooks)) {
     const current = (hooks as Record<string, unknown>)[event]
     if (!Array.isArray(current)) return { state: 'missing', path: target.path }
-    const installed = current.filter(isHookGroup).filter(groupHasGuard)
-    if (installed.length !== groups.length)
-      return { state: 'stale', path: target.path }
-    const want = groups
-      .map((group) =>
-        normalizeGroup({ matcher: group.matcher, hooks: group.hooks })
-      )
-      .sort()
-    const have = installed.map(normalizeGroup).sort()
-    if (JSON.stringify(want) !== JSON.stringify(have))
-      return { state: 'stale', path: target.path }
+    if (shape === 'grouped') {
+      const installed = current.filter(isHookGroup).filter(groupHasGuard)
+      if (installed.length !== entries.length)
+        return { state: 'stale', path: target.path }
+      const want = entries
+        .map((entry) => {
+          const group = entry as unknown as HookGroup
+          return normalizeGroup({ matcher: group.matcher, hooks: group.hooks })
+        })
+        .sort()
+      const have = installed.map(normalizeGroup).sort()
+      if (JSON.stringify(want) !== JSON.stringify(have))
+        return { state: 'stale', path: target.path }
+    } else {
+      const installed = current.filter(flatEntryHasGuard)
+      if (installed.length !== entries.length)
+        return { state: 'stale', path: target.path }
+      const want = entries.map((entry) => JSON.stringify(entry)).sort()
+      const have = installed.map((entry) => JSON.stringify(entry)).sort()
+      if (JSON.stringify(want) !== JSON.stringify(have))
+        return { state: 'stale', path: target.path }
+    }
   }
   return { state: 'current', path: target.path }
 }

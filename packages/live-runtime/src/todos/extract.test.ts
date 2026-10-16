@@ -108,6 +108,30 @@ describe('extractTodos', () => {
     })
   })
 
+  it('extracts Gemini write_todos and Copilot TodoWrite lists', () => {
+    const input = {
+      todos: [
+        { content: 'Write code', status: 'pending' },
+        { content: 'Ship it', status: 'completed' },
+      ],
+    }
+    for (const [harness, tool] of [
+      ['gemini-cli', 'write_todos'],
+      ['copilot-cli', 'TodoWrite'],
+    ] as const) {
+      expect(extractTodos(harness, 'PostToolUse', tool, input, {})).toEqual({
+        kind: 'full-list',
+        items: [
+          { text: 'Write code', status: 'pending' },
+          { text: 'Ship it', status: 'completed' },
+        ],
+      })
+    }
+    // Cursor has no native todo tool: the mirror stays quiet and the
+    // Projects fallback owns task state.
+    expect(extractTodos('cursor', 'PostToolUse', 'Task', input, {})).toBeNull()
+  })
+
   it('extracts Claude TaskCreated and TaskCompleted deltas', () => {
     expect(
       extractTodos('claude-code', 'TaskCreated', null, null, {

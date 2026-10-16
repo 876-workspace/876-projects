@@ -149,17 +149,51 @@ async function makeRig(): Promise<Rig> {
   return { broker, server, dataDir, now, guard }
 }
 
+function toolEventName(harness: GuardHarness): string {
+  switch (harness) {
+    case 'gemini-cli':
+      return 'BeforeTool'
+    case 'cursor':
+      return 'preToolUse'
+    default:
+      return 'PreToolUse'
+  }
+}
+
+function sessionEventName(harness: GuardHarness): string {
+  return harness === 'cursor' ? 'sessionStart' : 'SessionStart'
+}
+
+function sessionField(
+  harness: GuardHarness,
+  sessionId: string
+): Record<string, string> {
+  // Cursor identifies sessions by conversation_id; everyone else uses
+  // session_id.
+  return harness === 'cursor'
+    ? { conversation_id: sessionId }
+    : { session_id: sessionId }
+}
+
 function pretooluse(
   sessionId: string,
   tool: string,
-  toolUseId = 'call_1'
+  toolUseId = 'call_1',
+  harness: GuardHarness = 'codex'
 ): string {
   return JSON.stringify({
-    session_id: sessionId,
-    hook_event_name: 'PreToolUse',
+    ...sessionField(harness, sessionId),
+    hook_event_name: toolEventName(harness),
     tool_name: tool,
     tool_input: { command: 'x' },
     tool_use_id: toolUseId,
+  })
+}
+
+function sessionStartPayload(sessionId: string, harness: GuardHarness): string {
+  return JSON.stringify({
+    ...sessionField(harness, sessionId),
+    hook_event_name: sessionEventName(harness),
   })
 }
 
@@ -217,6 +251,12 @@ function mutatingTool(harness: GuardHarness): string {
       return 'Edit'
     case 'muse-code':
       return 'edit'
+    case 'gemini-cli':
+      return 'edit'
+    case 'cursor':
+      return 'Write'
+    case 'copilot-cli':
+      return 'Edit'
   }
 }
 
@@ -228,6 +268,12 @@ function readTool(harness: GuardHarness): string {
       return 'Read'
     case 'muse-code':
       return 'write_todos'
+    case 'gemini-cli':
+      return 'write_todos'
+    case 'cursor':
+      return 'Read'
+    case 'copilot-cli':
+      return 'Read'
   }
 }
 
@@ -273,7 +319,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('s', mutatingTool(harness)),
+        stdin: pretooluse('s', mutatingTool(harness), 'call_1', harness),
         broker: down,
         policy: { holdMaxMs: 10 },
       })
@@ -296,7 +342,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('s', readTool(harness)),
+        stdin: pretooluse('s', readTool(harness), 'call_1', harness),
         broker: down,
         policy: { holdMaxMs: 10 },
       })
@@ -322,10 +368,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'session-start',
         harnessId: harness,
-        stdin: JSON.stringify({
-          session_id: 's',
-          hook_event_name: 'SessionStart',
-        }),
+        stdin: sessionStartPayload('s', harness),
         broker: down,
         attach: {
           transcriptPath: null,
@@ -353,7 +396,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('s', mutatingTool(harness)),
+        stdin: pretooluse('s', mutatingTool(harness), 'call_1', harness),
         broker: hanging,
         policy: { holdMaxMs: 10, totalBudgetMs: 60 },
       })
@@ -382,7 +425,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
         broker: throwing,
         policy: { holdMaxMs: 10 },
       })
@@ -405,7 +448,7 @@ const CASES: CaseDef[] = [
         },
       ]
       const output = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       if (output.exitCode !== 2)
         throw new Error(`expected exit-2 deny, got ${output.exitCode}`)
@@ -439,7 +482,7 @@ const CASES: CaseDef[] = [
         },
       ]
       const output = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       if (output.exitCode !== 0)
         throw new Error(`expected offline-grace allow, got ${output.exitCode}`)
@@ -454,7 +497,7 @@ const CASES: CaseDef[] = [
       await attachSession(rig, harness, 'native_1')
       rig.server.script.admissions = [DEGRADED]
       const output = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       if (output.exitCode !== 2)
         throw new Error(`expected exit-2 deny, got ${output.exitCode}`)
@@ -518,7 +561,7 @@ const CASES: CaseDef[] = [
       if (!attached.attached) throw new Error('certify attach failed')
       // No guardSeen: the guard never ran for this session.
       const output = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       // The guard under test sends its own hello first, so drive the
       // broker directly to prove the canary gate itself.
@@ -547,13 +590,13 @@ const CASES: CaseDef[] = [
     run: async (harness) => {
       const rig = await makeRig()
       const denied = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', 'FutureTool_xyz'),
+        stdin: pretooluse('native_1', 'FutureTool_xyz', 'call_1', harness),
       })
       if (denied.exitCode !== 2)
         throw new Error('unknown tool must hold while unadmitted')
       await attachSession(rig, harness, 'native_1')
       const allowed = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', 'FutureTool_xyz'),
+        stdin: pretooluse('native_1', 'FutureTool_xyz', 'call_1', harness),
       })
       if (allowed.exitCode !== 0 || allowed.stdout !== '')
         throw new Error('admitted unknown tool must allow with no grant')
@@ -563,16 +606,17 @@ const CASES: CaseDef[] = [
   {
     id: 'tools.spawn-checked-like-mutation',
     group: 'tool-coverage',
-    harnesses: ['claude-code'],
+    harnesses: ['claude-code', 'cursor', 'copilot-cli'],
     run: async (harness) => {
+      const spawnTool = harness === 'cursor' ? 'Task' : 'Agent'
       const rig = await makeRig()
       const denied = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', 'Agent'),
+        stdin: pretooluse('native_1', spawnTool, 'call_1', harness),
       })
       if (denied.exitCode !== 2) throw new Error('unadmitted spawn must deny')
       await attachSession(rig, harness, 'native_1')
       const allowed = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', 'Agent'),
+        stdin: pretooluse('native_1', spawnTool, 'call_1', harness),
       })
       if (allowed.exitCode !== 0) throw new Error('admitted spawn must allow')
       return 'spawn tools check like any other mutation'
@@ -585,10 +629,20 @@ const CASES: CaseDef[] = [
       const rig = await makeRig()
       const [first, second] = await Promise.all([
         guardCase(rig, harness, {
-          stdin: pretooluse('native_1', mutatingTool(harness), 'call_a'),
+          stdin: pretooluse(
+            'native_1',
+            mutatingTool(harness),
+            'call_a',
+            harness
+          ),
         }),
         guardCase(rig, harness, {
-          stdin: pretooluse('native_1', mutatingTool(harness), 'call_b'),
+          stdin: pretooluse(
+            'native_1',
+            mutatingTool(harness),
+            'call_b',
+            harness
+          ),
         }),
       ])
       if (first.exitCode !== 2 || second.exitCode !== 2)
@@ -602,7 +656,7 @@ const CASES: CaseDef[] = [
     run: async (harness) => {
       const rig = await makeRig()
       const denied = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       if (
         denied.exitCode !== 2 ||
@@ -611,7 +665,7 @@ const CASES: CaseDef[] = [
         throw new Error(`fresh session must deny: ${denied.stderr}`)
       await attachSession(rig, harness, 'native_1')
       const allowed = await guardCase(rig, harness, {
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
       })
       if (allowed.exitCode !== 0) throw new Error('attached session must allow')
       return 'fresh sessions deny until attach, then allow'
@@ -627,7 +681,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
         broker: rig.guard,
         sleep: async () => {},
         policy: { holdMaxMs: 500, healPollMs: 5, totalBudgetMs: 5000 },
@@ -647,7 +701,7 @@ const CASES: CaseDef[] = [
       const output = await runGuard({
         mode: 'pretooluse',
         harnessId: harness,
-        stdin: pretooluse('native_1', mutatingTool(harness)),
+        stdin: pretooluse('native_1', mutatingTool(harness), 'call_1', harness),
         broker: rig.guard,
         sleep: async () => {},
         policy: { holdMaxMs: 40, healPollMs: 5, totalBudgetMs: 5000 },
@@ -842,6 +896,27 @@ const HARNESS_REPORTED: Record<GuardHarness, Record<string, unknown>> = {
     trust: 'none',
     hookEnv: 'cleared',
   },
+  'gemini-cli': {
+    kind: 'hook-command',
+    timeoutDefaultSec: null,
+    adminLock: 'managed',
+    trust: 'workspace-trust',
+    hookEnv: 'inherited',
+  },
+  cursor: {
+    kind: 'hook-command',
+    timeoutDefaultSec: null,
+    adminLock: 'managed',
+    trust: 'none',
+    hookEnv: 'inherited',
+  },
+  'copilot-cli': {
+    kind: 'hook-command',
+    timeoutDefaultSec: 30,
+    adminLock: 'policy-file',
+    trust: 'workspace-trust',
+    hookEnv: 'inherited',
+  },
 }
 
 function capabilityRecord(
@@ -869,10 +944,12 @@ function capabilityRecord(
       tool:
         harness === 'codex'
           ? 'update_plan'
-          : harness === 'claude-code'
+          : harness === 'claude-code' || harness === 'copilot-cli'
             ? 'TodoWrite'
-            : 'write_todos',
-      mirror: 'hook',
+            : harness === 'cursor'
+              ? null
+              : 'write_todos',
+      mirror: harness === 'cursor' ? 'none' : 'hook',
     },
     runtimeLevel,
     provenance: 'fake-harness-suite',

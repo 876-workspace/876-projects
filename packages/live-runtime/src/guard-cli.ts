@@ -32,7 +32,7 @@ async function main() {
     !adapterFor(harnessId)
   ) {
     process.stderr.write(
-      'Usage: 876-guard <pretooluse|session-start|mirror-todos> <claude-code|codex|muse-code> [--hold-ms N] [--total-ms N]\n'
+      'Usage: 876-guard <pretooluse|session-start|mirror-todos> <claude-code|codex|muse-code|gemini-cli|cursor|copilot-cli> [--hold-ms N] [--total-ms N]\n'
     )
     process.exitCode = mode === 'pretooluse' ? 2 : 0
     return

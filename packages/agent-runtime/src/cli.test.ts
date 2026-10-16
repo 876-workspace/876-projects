@@ -227,6 +227,28 @@ describe('876 projects guard', () => {
     const bad = collector()
     expect(await runCli(['certify', 'nope'], env, bad)).toBe(2)
     expect(bad.lines.join('\n')).toContain('Usage: 876 certify')
+
+    const unguarded = collector()
+    expect(await runCli(['certify', 'opencode'], env, unguarded)).toBe(2)
+    expect(unguarded.lines.join('\n')).toContain('L1 only until proven')
+  })
+
+  it('saves certify records to the registry and lists them', async () => {
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const empty = collector()
+    expect(await runCli(['registry'], env, empty)).toBe(0)
+    expect(empty.lines.join('\n')).toContain('(empty:')
+
+    const saved = collector()
+    expect(
+      await runCli(['certify', 'cursor', '--repo', repo, '--save'], env, saved)
+    ).toBe(0)
+    expect(saved.lines.join('\n')).toContain('saved cursor capability record')
+
+    const listed = collector()
+    expect(await runCli(['registry', 'list'], env, listed)).toBe(0)
+    expect(listed.lines.join('\n')).toContain('cursor: L1')
   })
 
   it('provenance check skips unenrolled repos and requires config', async () => {

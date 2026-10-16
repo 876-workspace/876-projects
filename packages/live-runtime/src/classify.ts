@@ -54,6 +54,16 @@ const MUSE_READ_ONLY = new Set([
 /** Agent spawns subagents; Workflow orchestrates subagent fleets. */
 const CLAUDE_SPAWN = new Set(['Agent', 'Workflow'])
 
+const GEMINI_READ_ONLY = new Set([
+  // Native todo plane: always allowed, never a gate (§13.3).
+  'write_todos',
+])
+
+// Cursor native tool types (first-party hooks reference). Task spawns
+// subagents; MCP:* tools classify mutating until proven otherwise.
+const CURSOR_READ_ONLY = new Set(['Read', 'Grep'])
+const CURSOR_SPAWN = new Set(['Task'])
+
 export function classifyTool(
   harness: GuardHarness,
   toolName: string | null
@@ -73,6 +83,20 @@ export function classifyTool(
       return 'mutating'
     case 'muse-code':
       if (MUSE_READ_ONLY.has(toolName)) return 'read-only'
+      return 'mutating'
+    case 'gemini-cli':
+      if (GEMINI_READ_ONLY.has(toolName)) return 'read-only'
+      // Gemini tool names beyond the todo plane stay [Verify]: unknown
+      // names classify mutating (held while unadmitted).
+      return 'mutating'
+    case 'cursor':
+      if (CURSOR_READ_ONLY.has(toolName)) return 'read-only'
+      if (CURSOR_SPAWN.has(toolName)) return 'spawn'
+      return 'mutating'
+    case 'copilot-cli':
+      // PascalCase surface reports Claude tool names (first-party docs).
+      if (CLAUDE_READ_ONLY.has(toolName)) return 'read-only'
+      if (CLAUDE_SPAWN.has(toolName)) return 'spawn'
       return 'mutating'
   }
 }

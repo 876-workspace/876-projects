@@ -143,6 +143,11 @@ export function extractTodos(
     'claude-code': ['TodoWrite'],
     codex: ['update_plan'],
     'muse-code': ['write_todos'],
+    'gemini-cli': ['write_todos'],
+    // Cursor has no documented native todo tool: Projects fallback.
+    cursor: [],
+    // PascalCase surface reports the runtime update_todo tool as TodoWrite.
+    'copilot-cli': ['TodoWrite'],
   }
   if (!toolName || !listTools[harness].includes(toolName)) return null
   const items = extractList(toolInput)

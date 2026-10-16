@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { CERTIFY_SUITE_VERSION, runCertifySuite } from './certify'
 
 describe('runCertifySuite', () => {
-  it.each(['codex', 'claude-code', 'muse-code'] as const)(
+  it.each([
+    'codex',
+    'claude-code',
+    'muse-code',
+    'gemini-cli',
+    'cursor',
+    'copilot-cli',
+  ] as const)(
     'proves the fake-harness matrix for %s',
     async (harness) => {
       const homeDir = await mkdtemp(join(tmpdir(), 'live-certify-'))

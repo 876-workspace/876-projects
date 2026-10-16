@@ -157,7 +157,7 @@ describe('runGuard', () => {
       {
         name: 'unknown harness',
         stdin: PRETOOLUSE,
-        harnessId: 'cursor',
+        harnessId: 'opencode',
         broker: broker(),
       },
       {

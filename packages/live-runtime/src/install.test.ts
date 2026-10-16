@@ -29,6 +29,22 @@ describe('resolveGuardInstallTarget', () => {
         projectRoot: '/repo',
       })
     ).toEqual({ ok: true, path: '/repo/.codex/hooks.json' })
+    expect(await resolveGuardInstallTarget('gemini-cli', 'user', env)).toEqual({
+      ok: true,
+      path: '/home/dev/.muse/settings.json',
+    })
+    expect(await resolveGuardInstallTarget('cursor', 'user', env)).toEqual({
+      ok: true,
+      path: '/home/dev/.cursor/hooks.json',
+    })
+    expect(await resolveGuardInstallTarget('copilot-cli', 'user', env)).toEqual(
+      { ok: true, path: '/home/dev/.copilot/hooks/876.json' }
+    )
+    expect(
+      await resolveGuardInstallTarget('copilot-cli', 'project', env, {
+        projectRoot: '/repo',
+      })
+    ).toEqual({ ok: true, path: '/repo/.github/hooks/876.json' })
     expect(await resolveGuardInstallTarget('codex', 'project', env)).toEqual({
       ok: false,
       error: 'project scope needs a repository root',
@@ -45,6 +61,15 @@ describe('resolveGuardInstallTarget', () => {
       managedPath: '/etc/codex/hooks.json',
     })
     expect(explicit).toEqual({ ok: true, path: '/etc/codex/hooks.json' })
+    // Documented managed paths are attempted (EACCES guides elevation);
+    // undocumented ones refuse instead of guessing.
+    expect(
+      await resolveGuardInstallTarget('copilot-cli', 'managed', env)
+    ).toEqual({ ok: true, path: '/etc/github-copilot/policy.d/876.json' })
+    expect(await resolveGuardInstallTarget('cursor', 'managed', env)).toEqual({
+      ok: false,
+      error: expect.stringContaining('MDM'),
+    })
   })
 
   it('resolves muse managed hooks from the configured path only', async () => {
@@ -67,7 +92,7 @@ describe('resolveGuardInstallTarget', () => {
 
 describe('mergeGuardHooks', () => {
   it('writes a fresh config from the template', () => {
-    const merged = mergeGuardHooks(null, guardHookTemplate('codex'))
+    const merged = mergeGuardHooks('codex', null, guardHookTemplate('codex'))
     expect(merged.ok).toBe(true)
     if (!merged.ok) return
     expect(merged.changed).toBe(true)
@@ -96,7 +121,7 @@ describe('mergeGuardHooks', () => {
         ],
       },
     })
-    const merged = mergeGuardHooks(existing, template)
+    const merged = mergeGuardHooks('codex', existing, template)
     expect(merged.ok).toBe(true)
     if (!merged.ok) return
     expect(merged.changed).toBe(true)
@@ -107,21 +132,75 @@ describe('mergeGuardHooks', () => {
     expect(groups[0].hooks[0].command).toBe('echo hi')
     expect(groups[1]).toEqual(template.hooks.PreToolUse[0])
     // Idempotent: merging again reports no change.
-    const again = mergeGuardHooks(merged.merged, template)
+    const again = mergeGuardHooks('codex', merged.merged, template)
     expect(again.ok).toBe(true)
     if (!again.ok) return
     expect(again.changed).toBe(false)
   })
 
+  it('merges flat native entries for cursor-family harnesses', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'live-install-'))
+    const env = { homeDir, platform: 'linux' as const }
+    const first = await installGuardHooks('cursor', 'user', env)
+    expect(first).toMatchObject({
+      ok: true,
+      path: join(homeDir, '.cursor', 'hooks.json'),
+      changed: true,
+    })
+    if (!first.ok) return
+    const raw = JSON.parse(await readFile(first.path, 'utf8'))
+    expect(raw.version).toBe(1)
+    expect(raw.hooks['preToolUse'][0]).toMatchObject({
+      command: '876-guard pretooluse cursor',
+      failClosed: true,
+    })
+    expect(await inspectGuardInstall('cursor', 'user', env)).toMatchObject({
+      state: 'current',
+    })
+    // Foreign entries survive; stale 876 entries upgrade.
+    raw.hooks['preToolUse'].unshift({ command: 'echo hi' })
+    raw.hooks['preToolUse'][1].timeout = 5
+    await writeFile(first.path, JSON.stringify(raw))
+    expect(await inspectGuardInstall('cursor', 'user', env)).toMatchObject({
+      state: 'stale',
+    })
+    const upgraded = await installGuardHooks('cursor', 'user', env)
+    expect(upgraded).toMatchObject({ ok: true, changed: true })
+    const fresh = JSON.parse(await readFile(first.path, 'utf8'))
+    expect(fresh.hooks['preToolUse'][0]).toEqual({ command: 'echo hi' })
+    expect(fresh.hooks['preToolUse'][1]).toMatchObject({
+      command: '876-guard pretooluse cursor',
+      timeout: 30,
+    })
+  })
+
+  it('merges exec-style entries for copilot-cli', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'live-install-'))
+    const env = { homeDir, platform: 'linux' as const }
+    const installed = await installGuardHooks('copilot-cli', 'user', env)
+    expect(installed).toMatchObject({
+      ok: true,
+      path: join(homeDir, '.copilot', 'hooks', '876.json'),
+      changed: true,
+    })
+    expect(await inspectGuardInstall('copilot-cli', 'user', env)).toMatchObject(
+      { state: 'current' }
+    )
+  })
+
   it('refuses to overwrite malformed configs', () => {
     const template = guardHookTemplate('codex')
-    expect(mergeGuardHooks('not json', template)).toMatchObject({ ok: false })
-    expect(mergeGuardHooks('[1,2]', template)).toMatchObject({ ok: false })
-    expect(mergeGuardHooks('{"hooks": []}', template)).toMatchObject({
+    expect(mergeGuardHooks('codex', 'not json', template)).toMatchObject({
+      ok: false,
+    })
+    expect(mergeGuardHooks('codex', '[1,2]', template)).toMatchObject({
+      ok: false,
+    })
+    expect(mergeGuardHooks('codex', '{"hooks": []}', template)).toMatchObject({
       ok: false,
     })
     expect(
-      mergeGuardHooks('{"hooks": {"PreToolUse": {}}}', template)
+      mergeGuardHooks('codex', '{"hooks": {"PreToolUse": {}}}', template)
     ).toMatchObject({ ok: false })
   })
 })
