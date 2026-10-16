@@ -266,6 +266,12 @@ async function serve() {
             String(params['executionId'] ?? '')
           ),
         }
+      case 'admission':
+        return {
+          admission: await broker.admissionForExecution(
+            String(params['executionId'] ?? '')
+          ),
+        }
       default:
         throw new Error(`unknown broker method: ${method}`)
     }
@@ -288,6 +294,22 @@ async function main() {
   if (command === 'status') {
     const status = await brokerCall(socketPath, 'status')
     process.stdout.write(`${JSON.stringify(status, null, 2)}\n`)
+    return
+  }
+  if (command === 'admission') {
+    // Informational readout for git hooks: never fails, prints unknown
+    // when the daemon is unreachable so hooks stamp honestly.
+    const executionId = flag('--execution') ?? ''
+    try {
+      const result = (await brokerCall(socketPath, 'admission', {
+        executionId,
+      })) as { admission?: unknown }
+      process.stdout.write(
+        `${typeof result.admission === 'string' ? result.admission : 'unknown'}\n`
+      )
+    } catch {
+      process.stdout.write('unknown(broker-unreachable)\n')
+    }
     return
   }
   if (command === 'bind') {
@@ -345,7 +367,9 @@ async function main() {
     )
     return
   }
-  process.stderr.write('Usage: 876-broker <serve|status|acknowledge|bind>\n')
+  process.stderr.write(
+    'Usage: 876-broker <serve|status|admission|acknowledge|bind>\n'
+  )
   process.exitCode = 2
 }
 

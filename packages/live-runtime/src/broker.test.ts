@@ -699,6 +699,45 @@ describe('LiveBroker canary and ledger', () => {
     expect((await broker.check(CHECK)).admitted).toBe(true)
   })
 
+  it('reports one-line admission for git hooks without recording', async () => {
+    const server = admittedServer()
+    const { broker, dataDir } = await brokerWith(server)
+    expect(await broker.admissionForExecution('agex_1')).toBe('unbound')
+    broker.setBinding(binding())
+    expect(await broker.admissionForExecution('agex_1')).toBe(
+      'admitted:harness-version-uncertified'
+    )
+    await broker.revokeForBypass('agex_1')
+    expect(await broker.admissionForExecution('agex_1')).toBe(
+      'repair_required:guard-bypass-detected'
+    )
+    const { readFile } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    const ledger = await readFile(
+      join(dataDir, 'guard-decisions.jsonl'),
+      'utf8'
+    ).catch(() => '')
+    expect(ledger).toBe('')
+
+    const denied = {
+      readAdmission: vi.fn(async () => ({
+        state: 'repair_required' as const,
+        reasonCode: 'observer-degraded' as const,
+        level: 'L1' as const,
+      })),
+    }
+    const { broker: deniedBroker } = await brokerWith(denied)
+    deniedBroker.setBinding(binding())
+    expect(await deniedBroker.admissionForExecution('agex_1')).toBe(
+      'repair_required:observer-degraded'
+    )
+    const { broker: offline } = await brokerWith(null)
+    offline.setBinding(binding())
+    expect(await offline.admissionForExecution('agex_1')).toBe(
+      'unknown(server-unreachable)'
+    )
+  })
+
   it('persists bindings and revocations across restarts', async () => {
     const { broker, dataDir } = await brokerWith(admittedServer())
     broker.setBinding(binding())

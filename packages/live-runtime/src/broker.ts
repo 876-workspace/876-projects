@@ -727,6 +727,33 @@ export class LiveBroker {
     return verdict
   }
 
+  /**
+   * One-line admission readout for git hooks (`state[:reason]`). Fresh
+   * server derivation, no proof minted, nothing recorded: the ledger
+   * holds guard decisions, not informational reads.
+   */
+  async admissionForExecution(executionId: string): Promise<string> {
+    await this.load()
+    const binding = [...this.bindings.values()].find(
+      (entry) => entry.executionId === executionId
+    )
+    if (!binding) return 'unbound'
+    if (this.bypassed.has(executionId))
+      return 'repair_required:guard-bypass-detected'
+    if (!this.server) return 'unknown(server-unreachable)'
+    try {
+      const projection = await this.server.readAdmission(executionId)
+      this.lastServerContactAt = this.now()
+      return projection.reasonCode
+        ? `${projection.state}:${projection.reasonCode}`
+        : projection.state
+    } catch (error) {
+      if (error instanceof ServerUnreachable)
+        return 'unknown(server-unreachable)'
+      throw error
+    }
+  }
+
   /** Stop all supervised observers (shutdown, tests). */
   stopObservers(): void {
     for (const supervisor of this.observers.values()) supervisor.stop()

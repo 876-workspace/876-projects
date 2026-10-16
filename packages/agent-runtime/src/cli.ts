@@ -1,10 +1,17 @@
 import {
+  inspectGitHooks,
   inspectGuardInstall,
+  installGitHooks,
   installGuardHooks,
   runCertifySuite,
   type GuardHarness,
   type GuardInstallScope,
 } from '@876/live-runtime'
+import {
+  checkRangeProvenance,
+  ProvenanceInfraError,
+  readProvenanceConfig,
+} from './provenance.js'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import {
   initProjectsContract,
@@ -267,6 +274,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       876 certify <claude-code|codex|muse-code> [--harness-version <v>] [--repo <path>] [--check]'
+  )
+  out.log(
+    '       876 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
   )
   return 2
 }
@@ -571,6 +581,12 @@ export async function runCli(
       if (registrationCode !== 0) return registrationCode
       const guardCode = await commandGuardInstall(env, out, rest, root)
       if (guardCode !== 0) return guardCode
+      // Git hooks are warn-only locally (the CI check gates); a foreign
+      // hook refuses with guidance but never fails init.
+      if (!rest.includes('--dry-run')) {
+        const gitHooks = await installGitHooks(root)
+        out.log(JSON.stringify({ gitHooks }, null, 2))
+      }
     }
     const health = await inspectProjectsContract(root)
     out.log(
@@ -579,6 +595,7 @@ export async function runCli(
           ...health,
           harnesses: await discoverHarnesses(env),
           guard: await guardDoctor(env, root),
+          gitHooks: await inspectGitHooks(root),
           activation: 'unverified',
           note: 'Registration is not activation or observed Live. Verify the actual native session after setup.',
         },
@@ -587,6 +604,58 @@ export async function runCli(
       )
     )
     return rest.includes('--check') && health.state !== 'current' ? 1 : 0
+  }
+  if (group === 'provenance' && command === 'check') {
+    const root = await projectsRepositoryRoot(
+      flagValue(rest, '--repo') ?? process.cwd()
+    )
+    const enrollment = await readProvenanceConfig(root)
+    if (!enrollment || !enrollment.enabled) {
+      out.log(
+        `876 provenance check ${root}:\n  disabled: no enabled .876/provenance.json`
+      )
+      out.log(
+        JSON.stringify({ enabled: false, projectId: null, pass: true }, null, 2)
+      )
+      return 0
+    }
+    const config = resolveLaunchProjectsConfig(process.env)
+    if (config.error || !config.data) {
+      out.log(JSON.stringify({ ok: false, error: config.error }))
+      return 2
+    }
+    const { organizationId, baseUrl, secretKey } = config.data
+    try {
+      const result = await checkRangeProvenance({
+        repoRoot: root,
+        base: flagValue(rest, '--base') ?? 'HEAD~1',
+        head: flagValue(rest, '--head') ?? 'HEAD',
+        organizationId,
+        apiUrl: baseUrl,
+        secretKey,
+      })
+      const failed = result.verdicts.filter((verdict) => !verdict.pass)
+      out.log(
+        [
+          `876 provenance check ${root}:`,
+          result.enabled
+            ? `  commits: ${result.commits} stamped: ${result.stamped} failures: ${failed.length}`
+            : '  disabled: no enabled .876/provenance.json',
+          ...failed.map(
+            (verdict) =>
+              `  FAIL ${verdict.sha.slice(0, 12)} ${verdict.executionId ?? '(unstamped)'}: ${verdict.reason} — ${verdict.subject}`
+          ),
+        ].join('\n')
+      )
+      out.log(JSON.stringify(result, null, 2))
+      return result.pass ? 0 : 1
+    } catch (error) {
+      if (error instanceof ProvenanceInfraError) {
+        out.log(JSON.stringify({ ok: false, error: error.message }))
+        return 1
+      }
+      throw error
+    }
   }
   if (group === 'certify') {
     const name = command

@@ -229,6 +229,89 @@ describe('876 projects guard', () => {
     expect(bad.lines.join('\n')).toContain('Usage: 876 certify')
   })
 
+  it('provenance check skips unenrolled repos and requires config', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    const savedOrg = process.env['PROJECTS_ORGANIZATION_ID']
+    const savedKey = process.env['PROJECTS_INTERNAL_KEY']
+    const savedSecret = process.env['API_876_SECRET_KEY']
+    const savedApi = process.env['PROJECTS_API_URL']
+    process.env['PROJECTS_ORGANIZATION_ID'] = 'org_1'
+    process.env['PROJECTS_INTERNAL_KEY'] = 'secret'
+    process.env['PROJECTS_API_URL'] = 'http://127.0.0.1:9'
+    try {
+      const out = collector()
+      expect(
+        await runCli(['provenance', 'check', '--repo', repo], env, out)
+      ).toBe(0)
+      expect(out.lines.join('\n')).toContain('disabled')
+    } finally {
+      if (savedOrg === undefined) delete process.env['PROJECTS_ORGANIZATION_ID']
+      else process.env['PROJECTS_ORGANIZATION_ID'] = savedOrg
+      if (savedKey === undefined) delete process.env['PROJECTS_INTERNAL_KEY']
+      else process.env['PROJECTS_INTERNAL_KEY'] = savedKey
+      if (savedApi === undefined) delete process.env['PROJECTS_API_URL']
+      else process.env['PROJECTS_API_URL'] = savedApi
+    }
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    await mkdir(join(repo, '.876'), { recursive: true })
+    await writeFile(
+      join(repo, '.876', 'provenance.json'),
+      JSON.stringify({ enabled: true, projectId: 'prj_1' })
+    )
+    delete process.env['PROJECTS_ORGANIZATION_ID']
+    delete process.env['API_876_SECRET_KEY']
+    delete process.env['PROJECTS_INTERNAL_KEY']
+    const missing = collector()
+    const missingCode = await runCli(
+      ['provenance', 'check', '--repo', repo],
+      env,
+      missing
+    )
+    expect(missingCode).toBe(2)
+    expect(missing.lines.join('\n')).toContain('PROJECTS_ORGANIZATION_ID')
+    if (savedOrg !== undefined)
+      process.env['PROJECTS_ORGANIZATION_ID'] = savedOrg
+    if (savedKey !== undefined) process.env['PROJECTS_INTERNAL_KEY'] = savedKey
+    if (savedSecret !== undefined)
+      process.env['API_876_SECRET_KEY'] = savedSecret
+  })
+
+  it('init installs git hooks and doctor reports them', async () => {
+    const { access } = await import('node:fs/promises')
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const out = collector()
+    expect(
+      await runCli(
+        [
+          'projects',
+          'init',
+          '--repo',
+          repo,
+          '--guard-harness',
+          'codex',
+          '--guard-scope',
+          'project',
+        ],
+        env,
+        out
+      )
+    ).toBe(0)
+    await access(join(repo, '.git', 'hooks', 'prepare-commit-msg'))
+    await access(join(repo, '.git', 'hooks', 'pre-push'))
+    const doctorOut = collector()
+    expect(
+      await runCli(['projects', 'doctor', '--repo', repo], env, doctorOut)
+    ).toBe(0)
+    const doctor = JSON.parse(doctorOut.lines.join('\n'))
+    expect(doctor.gitHooks['prepare-commit-msg']).toMatchObject({
+      state: 'current',
+    })
+  })
+
   it('dry-run inspects without writing', async () => {
     const { access } = await import('node:fs/promises')
     const env = await emptyEnv()
