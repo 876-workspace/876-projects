@@ -220,6 +220,44 @@ async function serve() {
               : null,
         })
       }
+      case 'evidence': {
+        const items = params['evidence']
+        if (!Array.isArray(items)) throw new Error('malformed evidence batch')
+        return broker.submitEvidence(
+          items.map((item) => {
+            const record = item as Record<string, unknown>
+            const toolClass = record['toolClass']
+            if (
+              typeof record['sessionId'] !== 'string' ||
+              typeof record['tool'] !== 'string' ||
+              (toolClass !== 'mutating' &&
+                toolClass !== 'spawn' &&
+                toolClass !== 'read-only' &&
+                toolClass !== 'control-plane') ||
+              typeof record['startedAt'] !== 'number'
+            )
+              throw new Error('malformed tool evidence')
+            return {
+              sessionId: record['sessionId'],
+              agentId:
+                typeof record['agentId'] === 'string'
+                  ? record['agentId']
+                  : null,
+              toolUseId:
+                typeof record['toolUseId'] === 'string'
+                  ? record['toolUseId']
+                  : null,
+              tool: record['tool'],
+              toolClass,
+              startedAt: record['startedAt'],
+              argsHash:
+                typeof record['argsHash'] === 'string'
+                  ? record['argsHash']
+                  : null,
+            }
+          })
+        )
+      }
       case 'status':
         return broker.status()
       case 'acknowledge':

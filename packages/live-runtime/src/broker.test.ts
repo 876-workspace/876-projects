@@ -82,6 +82,12 @@ describe('LiveBroker.check', () => {
     const server = admittedServer()
     const { broker } = await brokerWith(server)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const first = await broker.check(CHECK)
     expect(first.admitted).toBe(true)
     expect(first.proof).not.toBeNull()
@@ -102,6 +108,12 @@ describe('LiveBroker.check', () => {
     }
     const { broker } = await brokerWith(server)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const verdict = await broker.check(CHECK)
     expect(verdict).toMatchObject({
       admitted: false,
@@ -114,6 +126,12 @@ describe('LiveBroker.check', () => {
   it('denies bypass-revoked executions until acknowledged', async () => {
     const { broker } = await brokerWith(admittedServer())
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     await broker.revokeForBypass('agex_1')
     const denied = await broker.check(CHECK)
     expect(denied).toMatchObject({
@@ -131,6 +149,12 @@ describe('LiveBroker.check', () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'live-broker-'))
     const broker = new LiveBroker({ dataDir, server, now: () => now })
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const online = await broker.check(CHECK)
     expect(online).toMatchObject({ admitted: true, offline: false })
     // Server drops after the proof expired but inside the 120 s grace.
@@ -156,6 +180,12 @@ describe('LiveBroker.check', () => {
     }
     const { broker } = await brokerWith(server, NOW + 1000)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const verdict = await broker.check(CHECK)
     expect(verdict).toMatchObject({
       admitted: false,
@@ -172,6 +202,12 @@ describe('LiveBroker.check', () => {
     }
     const { broker } = await brokerWith(server)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     await expect(broker.check(CHECK)).rejects.toThrow('http 500')
   })
 })
@@ -192,6 +228,12 @@ describe('LiveBroker.heal', () => {
     }
     const { broker } = await brokerWith(server)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const held = await broker.heal(CHECK)
     expect(held.admitted).toBe(false)
     admitted = true
@@ -231,6 +273,12 @@ describe('LiveBroker observer repair', () => {
           ],
         })
       )
+      await broker.guardSeen({
+        harness: 'codex',
+        sessionId: 'native_1',
+        harnessVersion: null,
+        hookDigest: null,
+      })
       const first = await broker.heal(CHECK)
       expect(first.admitted).toBe(false)
       const second = await broker.heal(CHECK)
@@ -258,6 +306,12 @@ describe('LiveBroker observer repair', () => {
           observerCommand: [process.execPath, '-e', 'process.exit(3)'],
         })
       )
+      await broker.guardSeen({
+        harness: 'codex',
+        sessionId: 'native_1',
+        harnessVersion: null,
+        hookDigest: null,
+      })
       for (let i = 0; i < 5; i += 1) {
         await broker.heal(CHECK)
         await new Promise((resolve) => setTimeout(resolve, 150))
@@ -279,6 +333,12 @@ describe('LiveBroker observer repair', () => {
     const { broker, dataDir } = await brokerWith(server)
     const { saveBinding } = await import('./bindings')
     await saveBinding(dataDir, binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     const verdict = await broker.heal(CHECK)
     expect(verdict.admitted).toBe(true)
     expect(server.readAdmission).toHaveBeenCalled()
@@ -294,6 +354,12 @@ describe('LiveBroker observer repair', () => {
     }
     const { broker, dataDir } = await brokerWith(server)
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     await broker.heal(CHECK)
     const notes = await ledgerNotes(dataDir)
     expect(notes).toContain('observer:skipped')
@@ -473,6 +539,12 @@ describe('LiveBroker attach', () => {
         candidate({ reporterPid: child.pid ?? 0 })
       )
       expect(result).toEqual({ attached: true, recipe: true })
+      await broker.guardSeen({
+        harness: 'codex',
+        sessionId: 'native_1',
+        harnessVersion: null,
+        hookDigest: null,
+      })
       const verdict = await broker.check(CHECK)
       expect(verdict.admitted).toBe(true)
     } finally {
@@ -496,18 +568,71 @@ describe('LiveBroker canary and ledger', () => {
     expect(broker.isProven('codex', 'native_other')).toBe(false)
   })
 
+  it('withholds mutating admission until the guard proves itself', async () => {
+    const { broker } = await brokerWith(admittedServer())
+    broker.setBinding(binding())
+    const unproven = await broker.check(CHECK)
+    expect(unproven).toMatchObject({
+      admitted: false,
+      state: 'repair_required',
+      reasonCode: 'guard-unproven',
+    })
+    // Reads pass through to the server verdict without the gate.
+    const read = await broker.check({ ...CHECK, toolClass: 'read-only' })
+    expect(read.admitted).toBe(true)
+    // One hello releases the held mutation.
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    const released = await broker.check(CHECK)
+    expect(released.admitted).toBe(true)
+  })
+
+  it('resets proof across broker restarts until the guard re-announces', async () => {
+    const { broker, dataDir } = await brokerWith(admittedServer())
+    broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    expect((await broker.check(CHECK)).admitted).toBe(true)
+    const restarted = new LiveBroker({ dataDir, server: admittedServer() })
+    await restarted.load()
+    const cold = await restarted.check(CHECK)
+    expect(cold.reasonCode).toBe('guard-unproven')
+    await restarted.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    expect((await restarted.check(CHECK)).admitted).toBe(true)
+  })
+
   it('appends every check to the decision ledger', async () => {
     const { broker, dataDir } = await brokerWith(admittedServer())
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     await broker.check(CHECK)
     const content = await readFile(
       join(dataDir, 'guard-decisions.jsonl'),
       'utf8'
     )
-    const [record] = content
+    const records = content
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line))
+    const record = records.find((entry) => entry.tool === 'apply_patch')
     expect(record).toMatchObject({
       sessionId: 'native_1',
       tool: 'apply_patch',
@@ -518,9 +643,71 @@ describe('LiveBroker canary and ledger', () => {
     })
   })
 
+  it('revokes executions with unguarded mutations, keeps guarded ones', async () => {
+    const { broker } = await brokerWith(admittedServer())
+    broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+    await broker.check(CHECK)
+    // Guarded mutation (same toolUseId) plus a read: no revoke.
+    const clean = await broker.submitEvidence([
+      {
+        sessionId: 'native_1',
+        agentId: null,
+        toolUseId: 'call_1',
+        tool: 'apply_patch',
+        toolClass: 'mutating',
+        startedAt: NOW,
+        argsHash: null,
+      },
+      {
+        sessionId: 'native_1',
+        agentId: null,
+        toolUseId: 'call_2',
+        tool: 'read',
+        toolClass: 'read-only',
+        startedAt: NOW,
+        argsHash: null,
+      },
+    ])
+    expect(clean).toEqual({ unguarded: [], revoked: [] })
+    expect((await broker.check(CHECK)).admitted).toBe(true)
+    // Unguarded mutation: revoke until a human acknowledges.
+    const dirty = await broker.submitEvidence([
+      {
+        sessionId: 'native_1',
+        agentId: null,
+        toolUseId: 'call_sneaky',
+        tool: 'apply_patch',
+        toolClass: 'mutating',
+        startedAt: NOW,
+        argsHash: null,
+      },
+    ])
+    expect(dirty.unguarded).toHaveLength(1)
+    expect(dirty.revoked).toEqual(['agex_1'])
+    const denied = await broker.check(CHECK)
+    expect(denied).toMatchObject({
+      admitted: false,
+      reasonCode: 'guard-bypass-detected',
+    })
+    expect(await broker.acknowledgeBypass('agex_1')).toBe(true)
+    expect((await broker.check(CHECK)).admitted).toBe(true)
+  })
+
   it('persists bindings and revocations across restarts', async () => {
     const { broker, dataDir } = await brokerWith(admittedServer())
     broker.setBinding(binding())
+    await broker.guardSeen({
+      harness: 'codex',
+      sessionId: 'native_1',
+      harnessVersion: null,
+      hookDigest: null,
+    })
     await broker.revokeForBypass('agex_1')
     const restarted = new LiveBroker({ dataDir, server: null })
     await restarted.load()

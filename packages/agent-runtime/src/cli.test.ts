@@ -204,6 +204,31 @@ describe('876 projects guard', () => {
     expect(JSON.parse(guardLine)).toEqual({ ok: true, installs: [] })
   })
 
+  it('certifies a harness with the fake-harness matrix', async () => {
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const out = collector()
+    const code = await runCli(
+      ['certify', 'codex', '--repo', repo, '--harness-version', '0.124.0'],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    const text = out.lines.join('\n')
+    expect(text).toContain('runtime: L2')
+    expect(text).toContain('certified level: L1')
+    const report = JSON.parse(out.lines[out.lines.length - 1] as string)
+    expect(report.harness).toBe('codex')
+    expect(report.harnessVersion).toBe('0.124.0')
+    expect(
+      report.results.filter((result: { pass: boolean }) => !result.pass)
+    ).toEqual([])
+
+    const bad = collector()
+    expect(await runCli(['certify', 'nope'], env, bad)).toBe(2)
+    expect(bad.lines.join('\n')).toContain('Usage: 876 certify')
+  })
+
   it('dry-run inspects without writing', async () => {
     const { access } = await import('node:fs/promises')
     const env = await emptyEnv()

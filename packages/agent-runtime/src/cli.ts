@@ -1,6 +1,7 @@
 import {
   inspectGuardInstall,
   installGuardHooks,
+  runCertifySuite,
   type GuardHarness,
   type GuardInstallScope,
 } from '@876/live-runtime'
@@ -263,6 +264,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
+  )
+  out.log(
+    '       876 certify <claude-code|codex|muse-code> [--harness-version <v>] [--repo <path>] [--check]'
   )
   return 2
 }
@@ -583,6 +587,38 @@ export async function runCli(
       )
     )
     return rest.includes('--check') && health.state !== 'current' ? 1 : 0
+  }
+  if (group === 'certify') {
+    const name = command
+    const mapped = name ? GUARD_HARNESS_ALIASES[name] : undefined
+    if (!mapped) {
+      out.log(
+        'Usage: 876 certify <claude-code|codex|muse-code> [--harness-version <v>] [--repo <path>] [--check]'
+      )
+      return 2
+    }
+    const root = await projectsRepositoryRoot(
+      flagValue(rest, '--repo') ?? process.cwd()
+    )
+    const report = await runCertifySuite(mapped, {
+      harnessVersion: flagValue(rest, '--harness-version') ?? null,
+      homeDir: env.homeDir,
+      platform: env.platform,
+      projectRoot: root,
+    })
+    const failed = report.results.filter((result) => !result.pass)
+    out.log(
+      [
+        `876 certify ${report.harness} (suite ${report.suiteVersion}, fake-harness):`,
+        `  runtime: ${report.runtimeLevel}  certified level: ${report.level}`,
+        `  cases: ${report.results.length - failed.length}/${report.results.length} passed`,
+        ...failed.map((result) => `  FAIL ${result.id}: ${result.detail}`),
+        `  install: user=${report.integration.userInstall.state} project=${report.integration.projectInstall.state}`,
+        `  ${report.levelReason}`,
+      ].join('\n')
+    )
+    out.log(JSON.stringify(report, null, 2))
+    return rest.includes('--check') && failed.length > 0 ? 1 : 0
   }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)

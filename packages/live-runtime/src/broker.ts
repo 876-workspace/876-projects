@@ -30,6 +30,11 @@ import {
 } from './pending'
 import { ObserverSupervisor, sweepStaleObservers } from './observer'
 import {
+  findUnguardedMutations,
+  type GuardDecisionEvidence,
+  type ToolEvidence,
+} from './reconcile'
+import {
   companionHarness,
   findHarnessPid,
   findOnPath,
@@ -332,6 +337,66 @@ export class LiveBroker {
     return had
   }
 
+  /**
+   * Reconciliation intake (§8.2, negative proof). Executed-tool evidence
+   * (PostToolUse, OTel, ACP) is matched against the guard decision ledger;
+   * every unguarded mutation revokes its execution until a human
+   * acknowledges. Reads/control-plane evidence never revokes.
+   */
+  async submitEvidence(
+    evidence: ToolEvidence[]
+  ): Promise<{ unguarded: ToolEvidence[]; revoked: string[] }> {
+    await this.load()
+    const decisions: GuardDecisionEvidence[] = []
+    try {
+      const raw = await readFile(
+        join(this.dataDir, 'guard-decisions.jsonl'),
+        'utf8'
+      )
+      for (const line of raw.split('\n').filter(Boolean).slice(-5000)) {
+        try {
+          const record = JSON.parse(line) as GuardDecisionRecord
+          if (record && typeof record.sessionId === 'string')
+            decisions.push({
+              sessionId: record.sessionId,
+              agentId: record.agentId ?? null,
+              toolUseId: record.toolUseId ?? null,
+              tool: record.tool ?? null,
+              at: typeof record.at === 'number' ? record.at : 0,
+            })
+        } catch {
+          // Skip corrupt ledger lines; presence of evidence still revokes
+          // below when no decision matches.
+        }
+      }
+    } catch {
+      // No ledger yet: every mutating evidence item is unguarded.
+    }
+    const unguarded = findUnguardedMutations(decisions, evidence)
+    const revoked: string[] = []
+    for (const item of unguarded) {
+      const binding = this.bindings.get(item.sessionId)
+      const executionId = binding?.executionId
+      if (!executionId || this.bypassed.has(executionId)) continue
+      await this.revokeForBypass(executionId)
+      revoked.push(executionId)
+      await this.record({
+        at: this.now(),
+        sessionId: item.sessionId,
+        harness: binding?.harnessKey ?? 'unknown',
+        agentId: item.agentId,
+        tool: item.tool,
+        toolUseId: item.toolUseId,
+        toolClass: 'reconcile',
+        decision: 'deny',
+        state: 'repair_required',
+        reasonCode: 'guard-bypass-detected',
+        note: 'reconcile:unguarded-mutation',
+      })
+    }
+    return { unguarded, revoked }
+  }
+
   private mintProof(binding: BrokerBinding, now: number): AdmissionProof {
     const unsigned = {
       version: 1 as const,
@@ -460,6 +525,24 @@ export class LiveBroker {
         admitted: false,
         state: 'repair_required',
         reasonCode: 'guard-bypass-detected',
+        level: 'L1',
+        proof: null,
+        offline: false,
+      })
+    // Canary (§8.1): a mutating check without a guard hello in this broker
+    // generation means the guard never ran (untrusted hash, disabled hooks,
+    // stale config). The guard sends guardSeen before every check, so a
+    // legitimately guarded call always re-proves first — including right
+    // after a broker restart. Reads skip the gate (the guard allows them
+    // without admission anyway) so the ledger stays truthful.
+    if (
+      (input.toolClass === 'mutating' || input.toolClass === 'spawn') &&
+      !this.proven.has(`${input.harness}:${input.sessionId}`)
+    )
+      return this.checkResult(input, {
+        admitted: false,
+        state: 'repair_required',
+        reasonCode: 'guard-unproven',
         level: 'L1',
         proof: null,
         offline: false,
