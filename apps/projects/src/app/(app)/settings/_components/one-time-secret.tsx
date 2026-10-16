@@ -20,7 +20,7 @@ export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
   return (
     <section
       data-slot="one-time-secret"
-      className="border-line bg-surface flex flex-col gap-3 rounded-[18px] border p-5"
+      className="border-line bg-card flex flex-col gap-3 rounded-[18px] border p-5"
       aria-label="New client secret"
     >
       <h3 className="text-fg text-[13px] font-medium">Client secret created</h3>

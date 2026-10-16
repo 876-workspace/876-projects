@@ -74,7 +74,7 @@ export function ConflictPanel({
   return (
     <div
       role="alert"
-      className="border-line bg-surface flex flex-col gap-2 rounded-[10px] border p-3 text-[12.5px]"
+      className="border-line bg-card flex flex-col gap-2 rounded-[10px] border p-3 text-[12.5px]"
       data-slot="conflict-panel"
     >
       <p className="text-fg font-medium">Someone else saved first.</p>
