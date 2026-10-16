@@ -128,6 +128,11 @@ export function createDeliveryRouter(): Router {
     controller.createRun
   )
   router.get(
+    '/delivery/issues/:issueRef/delivery-projection',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getIssueDeliveryProjection
+  )
+  router.get(
     '/delivery/runs/:runId',
     [requireInternalKey, requireModules('delivery')],
     controller.retrieveRun

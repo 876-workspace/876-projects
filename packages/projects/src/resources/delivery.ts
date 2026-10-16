@@ -1,4 +1,5 @@
 import { request } from '../request'
+import { issueDeliveryProjectionSchema } from '../issue-delivery-projection'
 import { nativeChecklistSnapshotSchema } from '../task-mirror'
 import {
   sessionAuthorizationSchema,
@@ -1463,6 +1464,23 @@ export function createDeliveryResource(runtime: Runtime) {
     },
     verifications,
     acceptanceCriteria,
+    issueProjection: {
+      forIssue(
+        organizationId: string,
+        issueRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/issues/${encodeURIComponent(issueRef)}/delivery-projection`,
+            signal: options.signal,
+          },
+          issueDeliveryProjectionSchema
+        )
+      },
+    },
     sessions: {
       recordAuthorization(
         organizationId: string,
