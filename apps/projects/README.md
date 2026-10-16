@@ -23,6 +23,11 @@ readers. Development and production currently share the Projects database.
 Live cards use Task counts as their only progress denominator: one rectangular
 block per Task, with completed, active and remaining work shown separately.
 Run Steps remain available in delivery details, without a second card counter.
+Expanded Todos show whether progress comes from native checklist snapshots or
+agent-maintained Tasks, together with the last recorded update. Failed source
+reads and degraded native synchronization are explicit; newer work activity
+with an unchanged active checklist warns that recorded progress may be behind.
+These disclosures preserve the recorded Tasks rather than inventing completion.
 Harness logos carry presence dots; model, reasoning and role are separate.
 Only parent-linked executions are Subagents. A crashed/replaced root remains
 execution history and does not become a subagent. Counts and dots require an

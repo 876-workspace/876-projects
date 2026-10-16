@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import type { RunTaskAttempt, RunTaskList } from '@876/projects/contracts'
+import type { RunTaskAttempt } from '@876/projects/contracts'
+import type { LiveRunTasks } from '@/types/live-run-tasks'
+import { formatCompactRelativeTime } from '../relative-time'
 import {
   AlertCircle,
   CheckCircle,
@@ -50,11 +52,13 @@ function TaskTitle({ title }: { title: string }) {
 export function LiveTodos({
   runId,
   updatedAt,
+  now,
 }: {
   runId: string
   updatedAt: number | null
+  now: number
 }) {
-  const [result, setResult] = useState<RunTaskList | null>(null)
+  const [result, setResult] = useState<LiveRunTasks | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -76,9 +80,38 @@ export function LiveTodos({
   }, [runId, updatedAt, retry])
   const tasks =
     result?.data.filter((task) => task.runAttempt?.runId === runId) ?? []
+  const checklist = result?.checklist
+  const lagging =
+    checklist?.lastUpdatedAt != null &&
+    updatedAt != null &&
+    updatedAt - checklist.lastUpdatedAt > 300 &&
+    tasks.some((task) => task.runAttempt?.status === 'in-progress')
   return (
     <section aria-label="Todos" className="space-y-2">
       <h4 className="text-fg text-base font-semibold">Todos</h4>
+      {checklist ? (
+        <p className="text-fg-muted text-xs">
+          {checklist.source === 'native'
+            ? 'Native checklist sync'
+            : checklist.source === 'agent'
+              ? 'Agent-maintained checklist'
+              : 'Checklist source unavailable'}
+          {checklist.lastUpdatedAt != null
+            ? ` · updated ${formatCompactRelativeTime(checklist.lastUpdatedAt, now)}`
+            : ''}
+        </p>
+      ) : null}
+      {checklist?.syncStatus === 'degraded' ||
+      checklist?.source === 'unknown' ? (
+        <p role="status" className="text-warn text-xs">
+          Checklist sync is unavailable. Recorded progress may be behind.
+        </p>
+      ) : lagging ? (
+        <p role="status" className="text-warn text-xs">
+          Work activity is newer than the last checklist update. Recorded
+          progress may be behind.
+        </p>
+      ) : null}
       {error ? (
         <p role="status" className="text-warn text-xs">
           {error}{' '}

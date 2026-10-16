@@ -6,13 +6,13 @@ import type {
   AgentTranscriptSearchResponse,
   DeliveryModuleState,
   Run,
-  RunTaskList,
   AiObservationResolutionInput,
   AiModelObservation,
 } from '@876/projects/contracts'
 
 import type { ActiveDeliveryWorkList } from '@876/projects'
 import type { ActiveDeliveryScopeList } from '@/types/active-delivery-stream'
+import type { LiveRunTasks } from '@/types/live-run-tasks'
 import { request } from './request'
 
 export const deliveryClient = {
@@ -22,7 +22,7 @@ export const deliveryClient = {
     )
   },
   runTasks(runId: string, signal?: AbortSignal) {
-    return request<RunTaskList>(
+    return request<LiveRunTasks>(
       `/api/delivery/runs/${encodeURIComponent(runId)}/tasks`,
       { signal }
     )

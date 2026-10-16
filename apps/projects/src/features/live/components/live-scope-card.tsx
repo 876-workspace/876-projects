@@ -301,6 +301,7 @@ export function LiveScopeCard({
               key={work.run.id}
               runId={work.run.id}
               updatedAt={lastActivity ?? null}
+              now={now}
             />
           ) : null}
           {scope.progress.verification ? (
