@@ -712,7 +712,7 @@ export async function handleIssueBrief(
   if (commentsResult.error !== null) notes.push('Comments could not be loaded.')
   if (subIssuesResult.error !== null)
     notes.push('Sub-issues could not be loaded.')
-  if (parentResult?.error !== null)
+  if (parentResult && parentResult.error !== null)
     notes.push('Parent issue could not be loaded.')
   if (statesResult.error !== null)
     notes.push('Workflow states could not be loaded.')
@@ -810,6 +810,7 @@ export async function handleIssueBrief(
       : null
   const brief = formatAgentBrief({
     issue,
+    milestoneLabel: issue.milestone?.name,
     externalWorkItems: issue.externalWorkItems,
     comments: collectedComments?.comments,
     commentNotice:

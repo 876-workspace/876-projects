@@ -431,7 +431,25 @@ describe('handlers', () => {
 
   it('issue_brief returns the shared formatted brief for a fixture issue', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
-      data: mockIssue,
+      data: {
+        ...mockIssue,
+        milestone: {
+          object: 'projects.milestone',
+          id: 'ms_brief',
+          tenantId: mockIssue.tenantId,
+          projectId: mockIssue.projectId,
+          key: 'release',
+          name: 'Release readiness',
+          status: 'open',
+          position: 0,
+          description: null,
+          startDate: null,
+          targetDate: null,
+          completedAt: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      },
       error: null,
     })
     vi.spyOn(client.comments, 'list').mockResolvedValue({
@@ -515,6 +533,7 @@ describe('handlers', () => {
 
     expect(result.structuredContent).toEqual({ brief: textOf(result) })
     expect(textOf(result)).toContain('# CONSOLE-12 — Fix workspace detail 404s')
+    expect(textOf(result)).toContain('| Milestone | Release readiness |')
     expect(textOf(result)).toContain('## Comments (1)')
     expect(textOf(result)).toContain(
       '- shot.png — image/png, 2 KB — file `file_1`'
