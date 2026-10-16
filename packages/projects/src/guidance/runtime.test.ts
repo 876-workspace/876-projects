@@ -120,7 +120,7 @@ function codes(snapshot: ReturnType<typeof projectRuntimeGuidance>): string[] {
 }
 
 describe('projectRuntimeGuidance presence obligations', () => {
-  it('retains bounded fallback obligations only for explicit legacy mode', () => {
+  it('demands establish-verify-repair for explicit legacy mode', () => {
     const snapshot = projectRuntimeGuidance(
       execution,
       context,
@@ -135,7 +135,7 @@ describe('projectRuntimeGuidance presence obligations', () => {
     expect(codes(snapshot)).toContain('PRESENCE_MISSING')
     expect(codes(snapshot)).toContain('PRESENCE_VERIFY_DUE')
   })
-  it('does not demand a lease when runtime ownership is unknown', () => {
+  it('demands establish-verify-repair when runtime ownership is unknown', () => {
     const snapshot = projectRuntimeGuidance(
       execution,
       context,
@@ -143,8 +143,40 @@ describe('projectRuntimeGuidance presence obligations', () => {
       'startup',
       now
     )
-    expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
-    expect(codes(snapshot)).not.toContain('PRESENCE_VERIFY_DUE')
+    expect(codes(snapshot)).toContain('PRESENCE_MISSING')
+    expect(codes(snapshot)).toContain('PRESENCE_VERIFY_DUE')
+    const missing = snapshot.obligations.find(
+      (item) => item.code === 'PRESENCE_MISSING'
+    )
+    expect(missing?.message).toContain('before continuing work')
+    expect(missing?.severity).toBe('required')
+  })
+  it('stays silent for a recently lapsed lease and demands repair past the grace window', () => {
+    const leased = (leaseObservedAt: number) =>
+      harnessSessionSchema.parse({
+        ...session,
+        metadata: {
+          leaseExecutionId: execution.id,
+          leaseObservedAt,
+        },
+      })
+    const recent = projectRuntimeGuidance(
+      execution,
+      context,
+      leased(now - 100),
+      'tool',
+      now
+    )
+    expect(recent.presence.state).toBe('recent')
+    expect(codes(recent)).not.toContain('PRESENCE_MISSING')
+    const stale = projectRuntimeGuidance(
+      execution,
+      context,
+      leased(now - 400),
+      'tool',
+      now
+    )
+    expect(codes(stale)).toContain('PRESENCE_MISSING')
   })
 
   it('stays silent for a healthy observer-owned execution', () => {
@@ -191,7 +223,10 @@ describe('projectRuntimeGuidance presence obligations', () => {
       )
       expect(degraded).toHaveLength(1)
       expect(degraded[0]?.severity).toBe('important')
-      expect(degraded[0]?.message).toContain('Continue authorized work')
+      expect(degraded[0]?.message).toContain(
+        'verify observer recovery before continuing work'
+      )
+      expect(degraded[0]?.actionTool).toBe('observer_status_get')
       expect(codes(snapshot)).not.toContain('PRESENCE_MISSING')
     }
   })
