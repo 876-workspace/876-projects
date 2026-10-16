@@ -24,6 +24,23 @@ const muse = (kind: string, task = 'root', session = 'native-1') => ({
   payload_type: 'runtime.session.task',
   payload: { event: { kind, task_id: task } },
 })
+const museRun = (
+  eventKind: string,
+  run = 'run-1',
+  session = 'native-1',
+  terminal?: string
+) => ({
+  stream: { kind: 'session', id: session },
+  payload_type: 'runtime.session',
+  payload: {
+    kind: 'run',
+    run_id: run,
+    event: {
+      kind: eventKind,
+      ...(terminal ? { terminal } : {}),
+    },
+  },
+})
 
 describe('native root presence lifecycle', () => {
   it.each(['codex', 'muse'] as const)(
@@ -311,6 +328,42 @@ describe('native root presence lifecycle', () => {
       expect(current).toEqual(state())
     }
   )
+
+  it.each(['completed', 'failed', 'cancelled'])(
+    'holds Muse presence for the open turn bracket and releases on %s',
+    (terminal) => {
+      const current = state()
+      observeNativePresence(current, museRun('started'), 'muse', 'native-1')
+      expect([...current.activeTasks]).toEqual(['run:run-1'])
+      expect(current.hasObservedWork).toBe(true)
+      observeNativePresence(
+        current,
+        museRun('terminal', 'run-1', 'native-1', terminal),
+        'muse',
+        'native-1'
+      )
+      expect(current.activeTasks.size).toBe(0)
+    }
+  )
+
+  it('keeps Muse run brackets apart from task ids and ignores other sessions', () => {
+    const current = state()
+    for (const event of [
+      museRun('started', 'shared'),
+      muse('started', 'shared'),
+      museRun('terminal', 'shared', 'other-session', 'completed'),
+      muse('completed', 'shared', 'other-session'),
+    ])
+      observeNativePresence(current, event, 'muse', 'native-1')
+    expect([...current.activeTasks].sort()).toEqual(['run:shared', 'shared'])
+    observeNativePresence(
+      current,
+      museRun('terminal', 'shared', 'native-1', 'completed'),
+      'muse',
+      'native-1'
+    )
+    expect([...current.activeTasks]).toEqual(['shared'])
+  })
 
   it('does not mistake Muse scheduling, tools, or an open session for active work', () => {
     const current = state()

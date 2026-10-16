@@ -76,6 +76,10 @@ function observeNativeRecord(
     state.ended = true
     state.activeTasks.clear()
   }
+  if (row.payload_type === 'runtime.session') {
+    observeMuseRunRecord(state, payload)
+    return
+  }
   if (row.payload_type !== 'runtime.session.task') return
   const event = record(payload.event)
   if (!event) return
@@ -92,6 +96,33 @@ function observeNativeRecord(
     )
   )
     state.activeTasks.delete(task)
+}
+
+/**
+ * Muse turn brackets. Interactive work is bracketed by runtime.session run
+ * started/terminal records keyed by run_id, mirroring the observer-side turn
+ * mapping. runtime.session.task records cover only narrow internal tasks and
+ * never open alone during interactive turns, so a task-only gate can never
+ * hold a lease for interactive Muse work. Any terminal event closes its
+ * bracket: a terminal run is never active, regardless of outcome.
+ */
+function observeMuseRunRecord(
+  state: NativePresenceState,
+  payload: Record<string, unknown>
+) {
+  if (payload.kind !== 'run') return
+  const event = record(payload.event)
+  const runId = payload.run_id
+  if (typeof runId !== 'string' || !event) return
+  // Namespace run brackets apart from task ids sharing the active set.
+  const key = `run:${runId}`
+  if (event.kind === 'started') {
+    state.hasObservedWork = true
+    state.ended = false
+    state.activeTasks.add(key)
+    return
+  }
+  if (event.kind === 'terminal') state.activeTasks.delete(key)
 }
 
 /** Observe one native session and its host, never an arbitrary long-lived MCP process. */
