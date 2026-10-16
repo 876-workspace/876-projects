@@ -163,6 +163,77 @@ describe('formatAgentBrief', () => {
     expect(brief({ links: [], attachments: [] })).not.toMatch(
       /## (Links|Attachments)/
     ))
+  it('renders attachments with file ids and comment sources', () =>
+    expect(
+      brief({
+        attachments: [
+          {
+            name: 'shot.png',
+            contentType: 'image/png',
+            sizeBytes: 12288,
+            fileId: 'file_1',
+          },
+          {
+            name: 'note.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 90112,
+            fileId: 'file_9',
+            commentId: 'cmt_3',
+          },
+        ],
+      })
+    ).toContain(
+      '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`\n\nFetch bytes on demand with `record_attachment_get`'
+    ))
+  it('renders attachment and comment notices', () => {
+    const output = brief({
+      attachmentNotice: 'List truncated at 100 entries.',
+      commentNotice: 'Showing oldest 1000 of 1001 comments.',
+    })
+    expect(output).toContain('> List truncated at 100 entries.')
+    expect(output).toContain('> Showing oldest 1000 of 1001 comments.')
+  })
+  it('quotes every line of a multiline continuation notice', () => {
+    const output = brief({
+      commentNotice: 'More comments remain.\n\nContinue:\nissue_comments {',
+    })
+    expect(output).toContain(
+      '> More comments remain.\n> \n> Continue:\n> issue_comments {'
+    )
+  })
+  it('marks attachment inspection capability on rows', () =>
+    expect(
+      brief({
+        attachments: [
+          {
+            name: 'shot.png',
+            contentType: 'image/png',
+            sizeBytes: 12288,
+            fileId: 'file_1',
+            inspectability: 'inspectable',
+          },
+          {
+            name: 'note.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 90112,
+            fileId: 'file_9',
+            inspectability: 'unsupported-type',
+          },
+        ],
+      })
+    ).toContain(
+      '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- note.pdf — application/pdf, 88 KB [unsupported-type] — file `file_9`'
+    ))
+  it('distinguishes a list failure from zero attachments', () => {
+    const output = brief({
+      attachments: [],
+      attachmentFailure:
+        'projects/record-attachment-unavailable: The attachment bytes are temporarily unavailable.',
+    })
+    expect(output).toContain(
+      '## Attachments\n\nAttachments could not be listed. Attachment evidence is unreviewed.\nReason: projects/record-attachment-unavailable: The attachment bytes are temporarily unavailable.'
+    )
+  })
   it('renders a zero-comment heading and none marker', () =>
     expect(brief()).toContain('## Comments (0)\n\n_None._'))
   it('sorts comments oldest first', () => {

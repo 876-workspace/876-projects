@@ -50,6 +50,17 @@ export async function retrieve(
   return row as CommentRow | null
 }
 
+export async function retrieveById(
+  tenantId: string,
+  id: string
+): Promise<CommentRow | null> {
+  const row = await prisma.comment.findFirst({
+    where: { tenantId, id, deletedAt: null },
+  })
+
+  return row as CommentRow | null
+}
+
 export async function create(params: {
   id: string
   tenantId: string

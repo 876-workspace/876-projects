@@ -345,6 +345,27 @@ describe('rollout read handlers', () => {
     const spy = vi
       .spyOn(client.milestones, 'retrieve')
       .mockResolvedValue({ data: mockMilestone, error: null })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
     const result = await handleMilestoneGet(client, config, {
       milestone: 'ms_v1',
     })

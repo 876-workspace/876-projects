@@ -5,6 +5,7 @@ import { createExternalWorkItemsResource } from './resources/external-work-items
 import { createSoftwareResource } from './resources/software'
 import { createPlanArtifactsResource } from './resources/plan-artifacts'
 import { createPlansResource } from './resources/plans'
+import { createRecordAttachmentsResource } from './resources/record-attachments'
 
 import { createCommentsResource } from './resources/comments'
 import { createCustomFieldsResource } from './resources/custom-fields'
@@ -86,6 +87,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     wiki: createWikiResource(runtime),
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
+    recordAttachments: createRecordAttachmentsResource(runtime),
     clientGrants: createClientGrantsResource(runtime),
     milestones: createMilestonesResource(runtime),
     taskLists: createTaskListsResource(runtime),

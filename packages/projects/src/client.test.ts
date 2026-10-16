@@ -160,6 +160,7 @@ describe('client / runtime', () => {
       'projectTemplates',
       'projects',
       'rates',
+      'recordAttachments',
       'reminders',
       'reports',
       'runtime',

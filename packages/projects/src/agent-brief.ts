@@ -2,12 +2,20 @@ import {
   formatExternalTracking,
   type ExternalTrackingReference,
 } from './external-work-items'
-import type { Comment, DevelopmentLink, Issue } from './contracts'
+import type {
+  AttachmentInspectability,
+  Comment,
+  DevelopmentLink,
+  Issue,
+} from './contracts'
 
 export type AgentBriefAttachment = {
   name: string
   contentType: string
   sizeBytes: number
+  fileId?: string
+  commentId?: string
+  inspectability?: AttachmentInspectability
 }
 
 export type AgentBriefLink = {
@@ -25,6 +33,14 @@ export type AgentBriefInput = {
   externalWorkItems?: readonly ExternalTrackingReference[]
   developmentLinks?: readonly DevelopmentLink[]
   attachments?: readonly AgentBriefAttachment[]
+  attachmentNotice?: string | null
+  /**
+   * Safe list-failure reason (`code: message`). When set, the brief
+   * renders an explicit unreviewed-evidence block instead of an
+   * ordinary zero-attachments state.
+   */
+  attachmentFailure?: string | null
+  commentNotice?: string | null
   projectName?: string | null
   assigneeLabel?: string | null
   milestoneLabel?: string | null
@@ -54,9 +70,18 @@ function formatPriority(priority: Issue['priority']): string {
     : priority[0]?.toUpperCase() + priority.slice(1)
 }
 
-function formatSize(sizeBytes: number): string {
+export function formatAttachmentSize(sizeBytes: number): string {
   if (sizeBytes < 1024) return `${sizeBytes} B`
-  return `${Math.round(sizeBytes / 1024)} KB`
+  if (sizeBytes < 1024 * 1024) return `${Math.round(sizeBytes / 1024)} KB`
+  const megabytes = sizeBytes / (1024 * 1024)
+  return `${megabytes >= 10 ? Math.round(megabytes) : Math.round(megabytes * 10) / 10} MB`
+}
+
+function quote(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n')
 }
 
 export function formatAgentPrompt(
@@ -152,17 +177,43 @@ export function formatAgentBrief(input: AgentBriefInput): string {
       '',
       '## Attachments',
       '',
-      ...input.attachments.map(
-        (attachment) =>
-          `- ${attachment.name} — ${attachment.contentType}, ${formatSize(attachment.sizeBytes)}`
-      )
+      ...input.attachments.map((attachment) => {
+        const source = attachment.commentId ? `[${attachment.commentId}] ` : ''
+        const file = attachment.fileId ? ` — file \`${attachment.fileId}\`` : ''
+        const capability =
+          attachment.inspectability !== undefined &&
+          attachment.inspectability !== 'inspectable'
+            ? ` [${attachment.inspectability}]`
+            : ''
+        return `- ${source}${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${capability}${file}`
+      }),
+      '',
+      'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
     )
+  }
+  if (
+    input.attachmentFailure !== null &&
+    input.attachmentFailure !== undefined
+  ) {
+    sections.push(
+      '',
+      '## Attachments',
+      '',
+      'Attachments could not be listed. Attachment evidence is unreviewed.',
+      `Reason: ${input.attachmentFailure}`
+    )
+  }
+  if (input.attachmentNotice) {
+    sections.push('', quote(input.attachmentNotice))
   }
 
   const comments = [...(input.comments ?? [])].sort(
     (left, right) => left.createdAt - right.createdAt
   )
   sections.push('', `## Comments (${comments.length})`, '')
+  if (input.commentNotice) {
+    sections.push(quote(input.commentNotice), '')
+  }
   if (comments.length === 0) {
     sections.push('_None._')
   } else {

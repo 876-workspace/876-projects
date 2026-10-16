@@ -26,6 +26,8 @@ import {
   projectSchema,
   projectStatusSchema,
   projectTemplateSchema,
+  recordAttachmentListEnvelopeSchema,
+  recordAttachmentSchema,
   taskListSchema,
   tenantSchema,
   timeApprovalStatusSchema,
@@ -58,6 +60,8 @@ import {
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
+  discussionPostSchema,
+  discussionSchema,
   wikiPageSchema,
   wikiPageKindSchema,
 } from '@876/projects'
@@ -762,9 +766,17 @@ export const issueCommentsSchema = z
       .number()
       .int()
       .min(1)
-      .max(100)
+      .max(1000)
       .optional()
-      .describe('Maximum comments to return (1 to 100).'),
+      .describe(
+        'Maximum comments to return, oldest first (1 to 1000). Defaults to the complete thread.'
+      ),
+    startingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Comment ID to page after when continuing a truncated thread.'),
   })
   .strict()
 
@@ -876,6 +888,155 @@ export const milestoneGetSchema = z
       .trim()
       .min(1)
       .describe('Milestone ID whose details to retrieve.'),
+    membersStartingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Resume cursor from a previous milestone_get response that reported more member issues.'
+      ),
+  })
+  .strict()
+
+export const discussionsListSchema = z
+  .object({
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Project ID or key (such as CONSOLE) whose discussions to list.'
+      ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Maximum discussions per page (1 to 100).'),
+    startingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Discussion ID to page after.'),
+  })
+  .strict()
+
+export const discussionGetSchema = z
+  .object({
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID or key (such as CONSOLE) owning the discussion.'),
+    discussion: z.string().trim().min(1).describe('Discussion ID to retrieve.'),
+    includePosts: z
+      .boolean()
+      .optional()
+      .describe(
+        'Include replies oldest-first up to the intake cap (default true).'
+      ),
+    postLimit: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe('Maximum replies to return (defaults to the intake cap).'),
+  })
+  .strict()
+
+export const discussionPostsListSchema = z
+  .object({
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Project ID or key (such as CONSOLE) owning the discussion.'),
+    discussion: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Discussion ID whose replies to list.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Maximum replies per page (1 to 100).'),
+    startingAfter: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Reply ID to page after.'),
+  })
+  .strict()
+
+export const recordAttachmentsListSchema = z
+  .object({
+    resourceType: z
+      .enum(['project', 'milestone', 'task-list', 'issue', 'comment'])
+      .describe('Record kind the attachments hang off.'),
+    resourceId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Record database ID; issues accept the identifier (such as CONSOLE-12) and projects accept the key.'
+      ),
+    includeComments: z
+      .boolean()
+      .optional()
+      .describe(
+        'For issues, also list attachments hanging off comments (default false).'
+      ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Maximum attachment entries in this page (default 100).'),
+    cursor: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Resume cursor from a previous truncated response for the same resource.'
+      ),
+  })
+  .strict()
+
+export const recordAttachmentGetSchema = z
+  .object({
+    resourceType: z
+      .enum(['project', 'milestone', 'task-list', 'issue', 'comment'])
+      .describe('Record kind the attachment hangs off.'),
+    resourceId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Record database ID; issues accept the identifier (such as CONSOLE-12) and projects accept the key.'
+      ),
+    fileId: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Storage file ID (file_…) from the attachment metadata.'),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe(
+        'Byte offset for text windows; resume with the previous nextOffset. Ignored for images.'
+      ),
   })
   .strict()
 
@@ -1442,6 +1603,18 @@ export const issuesListOutputSchema = z.object({
 export const issueGetOutputSchema = z.object({
   issue: issueSchema,
   comments: z.array(commentSchema).optional(),
+  commentTotalCount: z.number().int().nullable().optional(),
+  hasMore: z
+    .boolean()
+    .optional()
+    .describe('True when comments remain beyond this response.'),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Resume cursor for the remaining comments; pass as startingAfter to issue_comments.'
+    ),
 })
 
 export const issueBriefOutputSchema = z.object({
@@ -1543,6 +1716,14 @@ export const issueCommentOutputSchema = z.object({
 
 export const issueCommentsOutputSchema = z.object({
   comments: z.array(commentSchema),
+  commentTotalCount: z.number().int().nullable(),
+  hasMore: z
+    .boolean()
+    .describe('True when comments remain beyond this response.'),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .describe('Resume cursor for the remaining comments.'),
 })
 
 export const issueEventsOutputSchema = z.object({
@@ -1576,6 +1757,101 @@ export const milestonesListOutputSchema = z.object({
 
 export const milestoneGetOutputSchema = z.object({
   milestone: milestoneDetailSchema,
+  memberIssues: z.array(issueSchema).optional(),
+  memberIssueTotalCount: z.number().int().nullable().optional(),
+  hasMore: z
+    .boolean()
+    .optional()
+    .describe('True when member issues remain beyond this response.'),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Resume cursor for the remaining member issues; pass as membersStartingAfter.'
+    ),
+  attachments: z.array(recordAttachmentSchema).optional(),
+  attachmentNotice: z.string().nullable().optional(),
+})
+
+export const discussionsListOutputSchema = z.object({
+  discussions: z.array(discussionSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .describe('Resume cursor for the remaining discussions.'),
+})
+
+export const discussionGetOutputSchema = z.object({
+  discussion: discussionSchema,
+  posts: z.array(discussionPostSchema).optional(),
+  postTotalCount: z.number().int().nullable().optional(),
+  hasMore: z
+    .boolean()
+    .optional()
+    .describe('True when replies remain beyond this response.'),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      'Resume cursor for the remaining replies; pass as startingAfter to discussion_posts_list.'
+    ),
+})
+
+export const discussionPostsListOutputSchema = z.object({
+  posts: z.array(discussionPostSchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+  nextStartingAfter: z
+    .string()
+    .nullable()
+    .describe('Resume cursor for the remaining replies.'),
+})
+
+export const recordAttachmentsListOutputSchema =
+  recordAttachmentListEnvelopeSchema
+
+export const attachmentInspectionStatusSchema = z.enum([
+  'inspected',
+  'inspected-partial',
+  'unsupported-type',
+  'too-large',
+  'not-ready',
+  'unavailable',
+])
+
+export const recordAttachmentGetOutputSchema = z.object({
+  fileId: z.string(),
+  status: attachmentInspectionStatusSchema.describe(
+    'Inspection outcome. Only inspected means the complete file was reviewed.'
+  ),
+  kind: z
+    .enum(['text', 'image'])
+    .optional()
+    .describe('How the returned bytes render.'),
+  contentType: z.string().optional(),
+  byteSize: z
+    .number()
+    .int()
+    .optional()
+    .describe('Bytes carried by this response.'),
+  totalBytes: z
+    .number()
+    .int()
+    .optional()
+    .describe('Total file bytes; present once any window is inspected.'),
+  nextOffset: z
+    .number()
+    .int()
+    .optional()
+    .describe('Resume offset for the next text window.'),
+  reason: z
+    .string()
+    .optional()
+    .describe('Why the file could not be inspected.'),
 })
 
 export const cyclesListOutputSchema = z.object({

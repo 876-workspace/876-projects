@@ -16,6 +16,7 @@ const { tenantsRepo, issuesRepo, repository, collaboration } = vi.hoisted(
       list: vi.fn(),
       count: vi.fn(),
       retrieve: vi.fn(),
+      retrieveById: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       softDelete: vi.fn(),
@@ -207,6 +208,33 @@ describe('comments module', () => {
       mockIssueRow.id,
       mockCommentRow.id
     )
+  })
+
+  it('retrieveById resolves a comment by id and verifies its issue chain', async () => {
+    repository.retrieveById.mockResolvedValue(mockCommentRow)
+
+    const result = await service.retrieveById('org_test_1', mockCommentRow.id)
+
+    expect(result.error).toBeNull()
+    expect(result.data?.id).toBe(mockCommentRow.id)
+    expect(repository.retrieveById).toHaveBeenCalledWith(
+      tenant.id,
+      mockCommentRow.id
+    )
+    expect(issuesRepo.resolveIssue).toHaveBeenCalledWith(
+      tenant.id,
+      mockCommentRow.issueId
+    )
+  })
+
+  it('retrieveById maps a severed issue chain to comment-not-found', async () => {
+    repository.retrieveById.mockResolvedValue(mockCommentRow)
+    issuesRepo.resolveIssue.mockResolvedValue(null)
+
+    const result = await service.retrieveById('org_test_1', mockCommentRow.id)
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/comment-not-found')
   })
 
   it('update is privileged internal CRUD and does not accept an actor assertion', async () => {

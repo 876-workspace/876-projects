@@ -25,6 +25,7 @@ import {
   handleIssueUpdate,
   handleLabelCreate,
   handleLabelsList,
+  handleMilestoneGet,
   handleProjectCreate,
   handleProjectGet,
   handleProjectsList,
@@ -313,6 +314,121 @@ describe('handlers', () => {
     expect(textOf(withoutComments)).toContain('CONSOLE-12')
   })
 
+  it('issue_get warns when the thread exceeds the intake cap', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    let calls = 0
+    vi.spyOn(client.comments, 'list').mockImplementation(async () => {
+      calls += 1
+      return {
+        data: {
+          object: 'list' as const,
+          data: Array.from({ length: 100 }, (_, index) => ({
+            ...mockComment,
+            id: `cmt_${calls}_${index}`,
+          })),
+          has_more: true,
+          total_count: 5000,
+          url: '/comments',
+        },
+        error: null,
+      }
+    })
+
+    const result = await handleIssueGet(client, config, {
+      issue: 'CONSOLE-12',
+    })
+
+    expect(calls).toBe(10)
+    expect(textOf(result)).toContain(
+      'Showing 1000 of 5000 comments. Intake stopped at the item limit. More comments remain.'
+    )
+    expect(textOf(result)).toContain('startingAfter: "cmt_10_99"')
+    expect(result.structuredContent).toMatchObject({
+      commentTotalCount: 5000,
+      hasMore: true,
+      nextStartingAfter: 'cmt_10_99',
+    })
+  })
+
+  it('milestone_get returns member issues and record attachments', async () => {
+    const milestone = {
+      object: 'projects.milestone' as const,
+      id: 'ms_v1',
+      tenantId: 'tnt_123',
+      projectId: 'prj_console',
+      key: 'v1',
+      name: 'Version 1',
+      summary: null,
+      description: null,
+      status: 'open',
+      startDate: null,
+      targetDate: null,
+      completedAt: null,
+      position: 0,
+      createdAt: 1788400000,
+      updatedAt: 1788400000,
+      ownerUserId: null,
+    }
+    vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
+      data: milestone,
+      error: null,
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [{ ...mockIssue, identifier: 'CONSOLE-12' }],
+        has_more: false,
+        total_count: 1,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            object: 'projects.record-attachment' as const,
+            linkId: 'rlink_1',
+            fileId: 'file_1',
+            resourceType: 'milestone' as const,
+            resourceId: 'ms_v1',
+            name: 'plan.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 4096,
+            status: 'ready' as const,
+            inspectability: 'unsupported-type' as const,
+            addedByUserId: null,
+            createdAt: 1788400000,
+          },
+        ],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    expect(textOf(result)).toContain('Version 1')
+    expect(textOf(result)).toContain('Member issues (1):')
+    expect(textOf(result)).toContain('CONSOLE-12')
+    expect(textOf(result)).toContain('plan.pdf')
+    expect(result.structuredContent).toMatchObject({
+      milestone,
+      memberIssueTotalCount: 1,
+      hasMore: false,
+      nextStartingAfter: null,
+    })
+  })
+
   it('issue_brief returns the shared formatted brief for a fixture issue', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
@@ -358,12 +474,52 @@ describe('handlers', () => {
       },
       error: null,
     })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            object: 'projects.record-attachment',
+            linkId: 'rlink_1',
+            fileId: 'file_1',
+            resourceType: 'issue',
+            resourceId: 'iss_test_123',
+            name: 'shot.png',
+            contentType: 'image/png',
+            sizeBytes: 2048,
+            status: 'ready',
+            inspectability: 'inspectable',
+            addedByUserId: 'usr_1',
+            createdAt: 1788400000,
+          },
+        ],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
 
     const result = await handleIssueBrief(client, config, { ref: 'CONSOLE-12' })
 
     expect(result.structuredContent).toEqual({ brief: textOf(result) })
     expect(textOf(result)).toContain('# CONSOLE-12 — Fix workspace detail 404s')
     expect(textOf(result)).toContain('## Comments (1)')
+    expect(textOf(result)).toContain(
+      '- shot.png — image/png, 2 KB — file `file_1`'
+    )
+    expect(textOf(result)).toContain('record_attachment_get')
   })
 
   it('issue_brief degrades when a sub-fetch fails', async () => {
@@ -405,6 +561,27 @@ describe('handlers', () => {
         has_more: false,
         total_count: 0,
         url: '/states',
+      },
+      error: null,
+    })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
       },
       error: null,
     })
@@ -633,14 +810,537 @@ describe('handlers', () => {
     expect(text.indexOf('First thought')).toBeLessThan(
       text.indexOf('Second thought')
     )
+    expect(result.structuredContent).toMatchObject({
+      commentTotalCount: 2,
+      hasMore: false,
+      nextStartingAfter: null,
+    })
 
     listSpy.mockClear()
     const invalid = await handleIssueComments(client, config, {
       issue: 'CONSOLE-12',
-      limit: 101,
+      limit: 1001,
     })
     expect(listSpy).not.toHaveBeenCalled()
     expect(invalid.isError).toBe(true)
+  })
+
+  it('issue_comments names the resumed window honestly when more remain', async () => {
+    vi.spyOn(client.comments, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [{ ...mockComment, id: 'cmt_2', body: 'Second thought' }],
+        has_more: true,
+        total_count: 9,
+        url: '/comments',
+      },
+      error: null,
+    })
+
+    const result = await handleIssueComments(client, config, {
+      issue: 'CONSOLE-12',
+      limit: 1,
+      startingAfter: 'cmt_1',
+    })
+
+    const text = textOf(result)
+    expect(text).toContain('Showing 1 comment after cmt_1.')
+    expect(text).toContain('Collection total: 9.')
+    expect(text).not.toContain('1 of 9')
+    expect(text).toContain('startingAfter: "cmt_2"')
+    expect(result.structuredContent).toMatchObject({
+      hasMore: true,
+      nextStartingAfter: 'cmt_2',
+    })
+  })
+
+  it('issue_comments shows no continuation once a resumed window completes', async () => {
+    vi.spyOn(client.comments, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [{ ...mockComment, id: 'cmt_9', body: 'Ninth thought' }],
+        has_more: false,
+        total_count: 9,
+        url: '/comments',
+      },
+      error: null,
+    })
+
+    const result = await handleIssueComments(client, config, {
+      issue: 'CONSOLE-12',
+      startingAfter: 'cmt_8',
+    })
+
+    const text = textOf(result)
+    expect(text).toContain('Ninth thought')
+    expect(text).not.toContain('Showing')
+    expect(text).not.toContain('Continue:')
+    expect(result.structuredContent).toMatchObject({
+      hasMore: false,
+      nextStartingAfter: null,
+    })
+  })
+
+  it('milestone_get continues member issues through an explicit cursor', async () => {
+    vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'projects.milestone' as const,
+        id: 'ms_v1',
+        tenantId: 'tnt_123',
+        projectId: 'prj_console',
+        key: 'v1',
+        name: 'Version 1',
+        summary: null,
+        description: null,
+        status: 'open',
+        startDate: null,
+        targetDate: null,
+        completedAt: null,
+        position: 0,
+        createdAt: 1788400000,
+        updatedAt: 1788400000,
+        ownerUserId: null,
+      },
+      error: null,
+    })
+    const listSpy = vi
+      .spyOn(client.issues, 'list')
+      .mockImplementation(async (_org, query) => ({
+        data: {
+          object: 'list' as const,
+          data:
+            query?.startingAfter === undefined
+              ? [{ ...mockIssue, id: 'iss_1', identifier: 'CONSOLE-1' }]
+              : [{ ...mockIssue, id: 'iss_2', identifier: 'CONSOLE-2' }],
+          has_more: query?.startingAfter === undefined,
+          total_count: 2,
+          url: '/issues',
+        },
+        error: null,
+      }))
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    // The walk completes here (2 members under every cap), so force the
+    // continuation path through a fresh capped scenario below instead.
+    expect(result.structuredContent).toMatchObject({ hasMore: false })
+
+    let memberCalls = 0
+    listSpy.mockImplementation(async () => {
+      memberCalls += 1
+      return {
+        data: {
+          object: 'list' as const,
+          data: [
+            {
+              ...mockIssue,
+              id: `iss_${memberCalls}`,
+              identifier: `CONSOLE-${memberCalls}`,
+            },
+          ],
+          has_more: true,
+          total_count: 5000,
+          url: '/issues',
+        },
+        error: null,
+      }
+    })
+    const capped = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    expect(textOf(capped)).toContain('More member issues remain.')
+    expect(textOf(capped)).toContain('membersStartingAfter: "iss_1000"')
+    expect(capped.structuredContent).toMatchObject({
+      hasMore: true,
+      nextStartingAfter: 'iss_1000',
+    })
+
+    listSpy.mockClear()
+    await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+      membersStartingAfter: 'iss_1',
+    })
+    expect(listSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({ startingAfter: 'iss_1' })
+    )
+  })
+
+  it('milestone_get continues truncated attachments with the exact cursor', async () => {
+    vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'projects.milestone' as const,
+        id: 'ms_v1',
+        tenantId: 'tnt_123',
+        projectId: 'prj_console',
+        key: 'v1',
+        name: 'Version 1',
+        summary: null,
+        description: null,
+        status: 'open',
+        startDate: null,
+        targetDate: null,
+        completedAt: null,
+        position: 0,
+        createdAt: 1788400000,
+        updatedAt: 1788400000,
+        ownerUserId: null,
+      },
+      error: null,
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: true,
+        truncationReason: 'entry-limit',
+        nextCursor: 'cursor_ms',
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    expect(textOf(result)).toContain('record_attachments_list {')
+    expect(textOf(result)).toContain('cursor: "cursor_ms"')
+    expect(result.structuredContent).toMatchObject({
+      attachmentNotice: 'Attachment list truncated (entry limit).',
+    })
+  })
+
+  it('milestone_get reports an attachment failure as unreviewed evidence', async () => {
+    vi.spyOn(client.milestones, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'projects.milestone' as const,
+        id: 'ms_v1',
+        tenantId: 'tnt_123',
+        projectId: 'prj_console',
+        key: 'v1',
+        name: 'Version 1',
+        summary: null,
+        description: null,
+        status: 'open',
+        startDate: null,
+        targetDate: null,
+        completedAt: null,
+        position: 0,
+        createdAt: 1788400000,
+        updatedAt: 1788400000,
+        ownerUserId: null,
+      },
+      error: null,
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/record-attachment-unavailable',
+        message: 'The attachment bytes are temporarily unavailable.',
+      },
+    })
+
+    const result = await handleMilestoneGet(client, config, {
+      milestone: 'ms_v1',
+    })
+
+    expect(result.isError).toBeUndefined()
+    expect(textOf(result)).toContain('Attachment evidence is unreviewed.')
+    expect(textOf(result)).toContain(
+      'Reason: projects/record-attachment-unavailable'
+    )
+  })
+
+  it('issue_brief carries the exact comment continuation call', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    let calls = 0
+    vi.spyOn(client.comments, 'list').mockImplementation(async () => {
+      calls += 1
+      return {
+        data: {
+          object: 'list' as const,
+          data: Array.from({ length: 100 }, (_, index) => ({
+            ...mockComment,
+            id: `cmt_${calls}_${index}`,
+          })),
+          has_more: true,
+          total_count: 5000,
+          url: '/comments',
+        },
+        error: null,
+      }
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.issueRelations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/relations',
+      },
+      error: null,
+    })
+    vi.spyOn(client.workflowStates, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/states',
+      },
+      error: null,
+    })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [],
+        commentAttachments: [],
+        truncated: false,
+        truncationReason: null,
+        nextCursor: null,
+        unavailableCount: 0,
+      },
+      error: null,
+    })
+
+    const result = await handleIssueBrief(client, config, { ref: 'CONSOLE-12' })
+
+    expect(calls).toBe(10)
+    expect(textOf(result)).toContain('More comments remain.')
+    expect(textOf(result)).toContain('startingAfter: "cmt_10_99"')
+  })
+
+  it('issue_brief reports an attachment failure as unreviewed evidence', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    vi.spyOn(client.comments, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/comments',
+      },
+      error: null,
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.issueRelations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/relations',
+      },
+      error: null,
+    })
+    vi.spyOn(client.workflowStates, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/states',
+      },
+      error: null,
+    })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/record-attachment-unavailable',
+        message: 'The attachment bytes are temporarily unavailable.',
+      },
+    })
+
+    const result = await handleIssueBrief(client, config, { ref: 'CONSOLE-12' })
+
+    expect(result.isError).toBeUndefined()
+    expect(textOf(result)).toContain('## Attachments')
+    expect(textOf(result)).toContain(
+      'Attachments could not be listed. Attachment evidence is unreviewed.'
+    )
+    expect(textOf(result)).toContain(
+      'Reason: projects/record-attachment-unavailable: The attachment bytes are temporarily unavailable.'
+    )
+  })
+
+  it('issue_brief carries truncated evidence continuations with cursors', async () => {
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    let calls = 0
+    vi.spyOn(client.comments, 'list').mockImplementation(async () => {
+      calls += 1
+      return {
+        data: {
+          object: 'list' as const,
+          data: Array.from({ length: 100 }, (_, index) => ({
+            ...mockComment,
+            id: `cmt_${calls}_${index}`,
+          })),
+          has_more: true,
+          total_count: 5000,
+          url: '/comments',
+        },
+        error: null,
+      }
+    })
+    vi.spyOn(client.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    vi.spyOn(client.issueRelations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/relations',
+      },
+      error: null,
+    })
+    vi.spyOn(client.workflowStates, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/states',
+      },
+      error: null,
+    })
+    vi.spyOn(client.developmentLinks, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/development-links',
+      },
+      error: null,
+    })
+    vi.spyOn(client.recordAttachments, 'list').mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            object: 'projects.record-attachment' as const,
+            linkId: 'rlink_1',
+            fileId: 'file_1',
+            resourceType: 'issue' as const,
+            resourceId: 'iss_test_123',
+            name: 'spec.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 90112,
+            status: 'ready' as const,
+            inspectability: 'unsupported-type' as const,
+            addedByUserId: 'usr_1',
+            createdAt: 1788400000,
+          },
+        ],
+        commentAttachments: [],
+        truncated: true,
+        truncationReason: 'entry-limit',
+        nextCursor: 'cursor_brief',
+        unavailableCount: 2,
+      },
+      error: null,
+    })
+
+    const result = await handleIssueBrief(client, config, { ref: 'CONSOLE-12' })
+
+    const text = textOf(result)
+    expect(text).toContain('startingAfter: "cmt_10_99"')
+    expect(text).toContain('Attachment list truncated (entry limit).')
+    expect(text).toContain('2 attachments unavailable.')
+    expect(text).toContain('[unsupported-type]')
+    expect(text).toContain('record_attachments_list {')
+    expect(text).toContain('cursor: "cursor_brief"')
+    expect(text).toContain('includeComments: true,')
   })
 
   it('workspace_get derives open issue filters from configured state categories', async () => {
