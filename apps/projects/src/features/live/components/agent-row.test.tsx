@@ -130,6 +130,88 @@ describe('AgentRow', () => {
     rerender(<AgentRow execution={execution()} now={1000} />)
     expect(screen.queryByTestId('agent-count')).toBeNull()
   })
+
+  it('omits the runtime state when no dimensions are attached', () => {
+    render(
+      <AgentRow execution={execution({ runtime: undefined })} now={1000} />
+    )
+    expect(screen.queryByTestId('agent-runtime-state')).toBeNull()
+  })
+
+  it('shows repairing with the exact reason code', () => {
+    render(
+      <AgentRow
+        execution={execution({
+          runtime: {
+            admission: 'repair_required',
+            admissionReason: 'observer-not-attached',
+            todoSource: 'native',
+            enforcement: 'L1',
+          },
+        })}
+        now={1000}
+      />
+    )
+    const state = screen.getByTestId('agent-runtime-state')
+    expect(state).toHaveTextContent('Repairing (observer-not-attached)')
+    expect(
+      screen.getByTestId('agent-identity').getAttribute('aria-label')
+    ).toContain('Repairing, observer-not-attached')
+  })
+
+  it('shows blocked-external and no-signal truthfully', () => {
+    const { rerender } = render(
+      <AgentRow
+        execution={execution({
+          runtime: {
+            admission: 'blocked_external',
+            admissionReason: 'hook-untrusted',
+            todoSource: 'native',
+            enforcement: 'L1',
+          },
+        })}
+        now={1000}
+      />
+    )
+    expect(screen.getByTestId('agent-runtime-state')).toHaveTextContent(
+      'Needs action (hook-untrusted)'
+    )
+    rerender(
+      <AgentRow
+        execution={execution({
+          runtime: {
+            admission: 'no_signal',
+            admissionReason: 'external-runtime-unavailable',
+            todoSource: 'unavailable',
+            enforcement: 'L1',
+          },
+        })}
+        now={1000}
+      />
+    )
+    expect(screen.getByTestId('agent-runtime-state')).toHaveTextContent(
+      'No signal (external-runtime-unavailable)'
+    )
+  })
+
+  it('shows todo degradation without overriding healthy admission', () => {
+    render(
+      <AgentRow
+        execution={execution({
+          runtime: {
+            admission: 'admitted',
+            admissionReason: null,
+            todoSource: 'degraded',
+            enforcement: 'L1',
+          },
+        })}
+        now={1000}
+      />
+    )
+    expect(screen.getByTestId('agent-runtime-state')).toHaveTextContent(
+      'Todos degraded'
+    )
+  })
 })
 
 describe('HarnessChip', () => {
