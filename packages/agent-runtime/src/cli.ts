@@ -338,13 +338,13 @@ const GUARD_HARNESS_ALIASES: Record<string, GuardHarness> = {
 
 /**
  * Harnesses without a certified guard adapter (Phase 3 long tail plus
- * hookless harnesses). They stay L1 with an explicit reason instead of
+ * hookless harnesses). They stay catalog-only L0 with an explicit reason instead of
  * failing as "unknown harness". Single source: live-runtime longtail.
  */
 const UNGUARDED_HARNESSES: Record<string, string> = Object.fromEntries(
   Object.entries(L1_ONLY_HARNESSES).map(([name, entry]) => [
     name,
-    `${name}: ${entry.reason}; L1 only until proven`,
+    `${name}: ${entry.reason}; catalog-only L0 until proven`,
   ])
 )
 
@@ -712,7 +712,7 @@ export async function runCli(
           projectRoot: root,
         })
         const failed = suite.results.filter((result) => !result.pass)
-        if (rest.includes('--save'))
+        if (rest.includes('--save') && failed.length === 0)
           await saveCapabilityRecord(
             registryDataDir(env.homeDir),
             capabilityFromCertify(suite)
@@ -744,19 +744,19 @@ export async function runCli(
       projectRoot: root,
     })
     const failed = report.results.filter((result) => !result.pass)
-    if (rest.includes('--save')) {
+    if (rest.includes('--save') && failed.length === 0) {
       const signed = await saveCapabilityRecord(
         registryDataDir(env.homeDir),
         capabilityFromCertify(report)
       )
       out.log(
-        `saved ${signed.record.harness} capability record (level ${signed.record.level}, suite ${signed.record.suiteVersion})`
+        `saved ${signed.record.harness} simulator-passed record (level ${signed.record.level}, suite ${signed.record.suiteVersion})`
       )
     }
     out.log(
       [
         `876 certify ${report.harness} (suite ${report.suiteVersion}, fake-harness):`,
-        `  runtime: ${report.runtimeLevel}  certified level: ${report.level}`,
+        `  simulator runtime: ${report.runtimeLevel}  admission ceiling: ${report.level}`,
         `  cases: ${report.results.length - failed.length}/${report.results.length} passed`,
         ...failed.map((result) => `  FAIL ${result.id}: ${result.detail}`),
         `  install: user=${report.integration.userInstall.state} project=${report.integration.projectInstall.state}`,
@@ -773,8 +773,9 @@ export async function runCli(
       [
         '876 capability registry:',
         ...records.map((entry) =>
-          entry.status === 'certified'
-            ? `  ${entry.harness}: ${entry.record.level} (suite ${entry.record.suiteVersion}, ${entry.record.versionRange})`
+          entry.status === 'simulator-passed' ||
+          entry.status === 'vendor-certified'
+            ? `  ${entry.harness}: ${entry.status} ${entry.record.level} (suite ${entry.record.suiteVersion}, ${entry.record.versionRange})`
             : `  ${entry.harness}: ${entry.status}`
         ),
         ...(records.length === 0

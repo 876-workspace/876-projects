@@ -215,8 +215,8 @@ describe('876 projects guard', () => {
     )
     expect(code).toBe(0)
     const text = out.lines.join('\n')
-    expect(text).toContain('runtime: L2')
-    expect(text).toContain('certified level: L1')
+    expect(text).toContain('simulator runtime: L2')
+    expect(text).toContain('admission ceiling: L1')
     const report = JSON.parse(out.lines[out.lines.length - 1] as string)
     expect(report.harness).toBe('codex')
     expect(report.harnessVersion).toBe('0.124.0')
@@ -230,11 +230,11 @@ describe('876 projects guard', () => {
 
     const unguarded = collector()
     expect(await runCli(['certify', 'opencode'], env, unguarded)).toBe(2)
-    expect(unguarded.lines.join('\n')).toContain('L1 only until proven')
+    expect(unguarded.lines.join('\n')).toContain('catalog-only L0 until proven')
 
     const longtail = collector()
     expect(await runCli(['certify', 'windsurf'], env, longtail)).toBe(2)
-    expect(longtail.lines.join('\n')).toContain('L1 only until proven')
+    expect(longtail.lines.join('\n')).toContain('catalog-only L0 until proven')
 
     const hookless = collector()
     expect(await runCli(['certify', 'aider'], env, hookless)).toBe(2)
@@ -252,11 +252,13 @@ describe('876 projects guard', () => {
     expect(
       await runCli(['certify', 'cursor', '--repo', repo, '--save'], env, saved)
     ).toBe(0)
-    expect(saved.lines.join('\n')).toContain('saved cursor capability record')
+    expect(saved.lines.join('\n')).toContain(
+      'saved cursor simulator-passed record'
+    )
 
     const listed = collector()
     expect(await runCli(['registry', 'list'], env, listed)).toBe(0)
-    expect(listed.lines.join('\n')).toContain('cursor: L1')
+    expect(listed.lines.join('\n')).toContain('cursor: simulator-passed L1')
   })
 
   it('certifies all harnesses and renders the support matrix', async () => {
