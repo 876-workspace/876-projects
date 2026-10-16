@@ -1,8 +1,5 @@
 import type { CompactRunContext, Execution, HarnessSession } from '../contracts'
-import {
-  LIVE_EXECUTION_TTL_SECONDS,
-  PRESENCE_REPAIR_GRACE_SECONDS,
-} from '../delivery-enums'
+import { LIVE_EXECUTION_TTL_SECONDS } from '../delivery-enums'
 import type { ObserverHealth } from '../runtime/display-state'
 import type {
   RuntimeGuidanceBoundary,
@@ -53,21 +50,6 @@ const DEGRADED_OBSERVER_HEALTH: ReadonlySet<ObserverHealth> = new Set([
   'lost',
 ])
 
-/**
- * Repair is due when the lease never existed or lapsed past the grace
- * window. Turn transitions and brief idle gaps re-observe on their own;
- * nagging those would train agents to ignore the obligation.
- */
-function presenceRepairDue(
-  presence: { leaseObservedAt: number | null },
-  now: number
-): boolean {
-  return (
-    presence.leaseObservedAt === null ||
-    now - presence.leaseObservedAt > PRESENCE_REPAIR_GRACE_SECONDS
-  )
-}
-
 export function projectRuntimeGuidance(
   execution: Execution,
   context: CompactRunContext,
@@ -112,7 +94,7 @@ export function projectRuntimeGuidance(
         'important'
       )
   } else {
-    if (active && presence.state !== 'live' && presenceRepairDue(presence, now))
+    if (active && presence.state !== 'live')
       add(
         'PRESENCE_MISSING',
         'This exact Execution has no live lease. Establish live presence, verify the lease, and repair the adapter when verification fails, before continuing work.',

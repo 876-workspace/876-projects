@@ -151,7 +151,7 @@ describe('projectRuntimeGuidance presence obligations', () => {
     expect(missing?.message).toContain('before continuing work')
     expect(missing?.severity).toBe('required')
   })
-  it('stays silent for a recently lapsed lease and demands repair past the grace window', () => {
+  it('demands repair for any lapsed legacy lease without a grace window', () => {
     const leased = (leaseObservedAt: number) =>
       harnessSessionSchema.parse({
         ...session,
@@ -160,23 +160,26 @@ describe('projectRuntimeGuidance presence obligations', () => {
           leaseObservedAt,
         },
       })
-    const recent = projectRuntimeGuidance(
+    const live = projectRuntimeGuidance(
       execution,
       context,
-      leased(now - 100),
+      leased(now - 10),
       'tool',
       now
     )
-    expect(recent.presence.state).toBe('recent')
-    expect(codes(recent)).not.toContain('PRESENCE_MISSING')
-    const stale = projectRuntimeGuidance(
-      execution,
-      context,
-      leased(now - 400),
-      'tool',
-      now
-    )
-    expect(codes(stale)).toContain('PRESENCE_MISSING')
+    expect(live.presence.state).toBe('live')
+    expect(codes(live)).not.toContain('PRESENCE_MISSING')
+    for (const leaseObservedAt of [now - 100, now - 400]) {
+      const lapsed = projectRuntimeGuidance(
+        execution,
+        context,
+        leased(leaseObservedAt),
+        'tool',
+        now
+      )
+      expect(lapsed.presence.state).toBe('recent')
+      expect(codes(lapsed)).toContain('PRESENCE_MISSING')
+    }
   })
 
   it('stays silent for a healthy observer-owned execution', () => {
