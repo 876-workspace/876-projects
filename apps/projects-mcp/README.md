@@ -481,6 +481,18 @@ plugin (`PROJECTS_PRESENCE_OPENCODE=1`) requiring actual native/session/executio
 lineage. It is not labeled fully Live-capable until real active/idle/resume
 acceptance passes. See [guidance architecture](../../docs/architecture/projects-guidance.md).
 
+## Live admission runtime (PROJ-753)
+
+Managed substantive work requires current exact admission: the harness
+hook calls `876-guard`, which holds the call while the resident
+`876-broker` repairs, then releases or denies with exit 2 and a factual
+reason. Presence is the hard gate; todo sync is a soft obligation.
+Guidance hooks inject scenario cards (startup/resume/presence-loss)
+selected from trusted facts; enforcement lives in the deny, never in
+card wording. See `@876/live-runtime` (`packages/live-runtime/README.md`)
+for the broker/guard/certify/provenance operator surface and the
+support matrix.
+
 ## Work structure discovery
 
 Use `work_item_types_list` and `workflow_states_list` before creating or updating an issue so its type and state keys are valid. For a project's milestones, call `milestones_list` with its ID, for example `{ "projectId": "prj_console", "status": "open" }`.
