@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authorizeWorkMutation } from './work-authorization'
+import { nativeWorkSessionKey, withWorkSession } from './work-session'
 import {
   config,
   createClient,
@@ -12,7 +13,7 @@ import {
 } from '@876/projects/contracts'
 
 function session() {
-  const nativeId = process.env.CODEX_THREAD_ID ?? 'native-a'
+  const nativeId = nativeWorkSessionKey() ?? 'native-a'
   return harnessSessionSchema.parse({
     object: 'projects.harness-session',
     id: `session-${nativeId}`,
@@ -91,6 +92,24 @@ describe('production work mutation authorization', () => {
     })
     expect(a?.isError).toBe(true)
     expect(b).toBeNull()
+  })
+  it('checks each Codex request permission instead of sharing host authority', async () => {
+    const results = await Promise.all(
+      ['native-a', 'native-b'].map((threadId) =>
+        withWorkSession({ mcpReq: { _meta: { threadId } } }, () =>
+          authorizeWorkMutation(client, config, 'run_tasks_create', {
+            issue: mockIssue.id,
+          })
+        )
+      )
+    )
+    expect(results[0]?.isError).toBe(true)
+    expect(results[1]).toBeNull()
+    expect(client.delivery.sessions.currentAuthorization).toHaveBeenCalledWith(
+      config.organizationId,
+      'session-native-b',
+      mockIssue.id
+    )
   })
   it.each(['run_steps_create', 'execution_create', 'run_tasks_sync'])(
     'fails closed when %s cannot resolve the Run',

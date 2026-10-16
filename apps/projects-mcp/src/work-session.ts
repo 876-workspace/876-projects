@@ -14,16 +14,27 @@ export function withWorkSession<T>(
   callback: () => T,
   organizationId?: string
 ): T {
-  const transportId =
-    extra && typeof extra === 'object' && 'sessionId' in extra
-      ? extra.sessionId
+  const request =
+    extra && typeof extra === 'object' && 'mcpReq' in extra
+      ? extra.mcpReq
       : null
+  const meta =
+    request && typeof request === 'object' && '_meta' in request
+      ? request._meta
+      : null
+  const threadId =
+    meta && typeof meta === 'object' && 'threadId' in meta
+      ? meta.threadId
+      : null
+  // Codex app-server shares MCP processes across threads. Its per-request
+  // identity must take precedence over process-wide environment defaults.
   const identity =
+    (typeof threadId === 'string' ? threadId.trim() || null : null) ??
     process.env.CODEX_THREAD_ID ??
     process.env.CODEX_SESSION_ID ??
     process.env.CLAUDE_SESSION_ID ??
     process.env.MUSE_SESSION_ID ??
-    (typeof transportId === 'string' ? transportId : null)
+    null
   return identity
     ? sessionScope.run({ nativeId: identity, organizationId }, callback)
     : callback()
