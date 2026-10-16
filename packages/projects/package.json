@@ -35,6 +35,10 @@
       "types": "./src/contracts.ts",
       "default": "./src/contracts.ts"
     },
+    "./admission": {
+      "types": "./src/admission/index.ts",
+      "default": "./src/admission/index.ts"
+    },
     "./runtime/display-state": {
       "types": "./src/runtime/display-state.ts",
       "default": "./src/runtime/display-state.ts"
