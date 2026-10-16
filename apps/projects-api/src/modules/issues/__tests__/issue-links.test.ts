@@ -992,6 +992,26 @@ describe('issue relations', () => {
 })
 
 describe('issue dependencies', () => {
+  it('resolves display identifiers for both dependency endpoints', async () => {
+    const result = await service.createDependency(
+      tenant.organizationId,
+      issueA.identifier,
+      {
+        predecessorIssueId: issueB.identifier,
+        successorIssueId: issueA.identifier,
+      }
+    )
+    expect(result.error).toBeNull()
+    expect(result.data?.predecessorIssueId).toBe(issueB.id)
+    expect(result.data?.successorIssueId).toBe(issueA.id)
+    expect(issueLinksRepo.createDependency).toHaveBeenCalledWith(
+      expect.objectContaining({
+        predecessorIssueId: issueB.id,
+        successorIssueId: issueA.id,
+      })
+    )
+  })
+
   it('creates a finish-to-start dependency by default', async () => {
     // ACT — no type or lag supplied
     const result = await service.createDependency(

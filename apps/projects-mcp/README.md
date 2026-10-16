@@ -170,8 +170,8 @@ runtime-guaranteed session cleanup and explicit termination at task end.
 Disclose which adapter was used and verify the execution's observed state;
 registration alone never proves Live.
 
-Wrap a real child process with the package `presence` command to refresh its existing
-Projects harness session while the process is alive:
+Wrap a real child process with the package `presence` command to register and
+observe that process while it runs:
 
 ```sh
 pnpm --filter @876/projects-mcp presence -- cline -c /path/to/repository -m <model> --thinking xhigh "<task>"
@@ -179,16 +179,13 @@ pnpm --filter @876/projects-mcp presence -- opencode run -m <model> --variant ma
 ```
 
 The wrapper needs the standard Projects operator configuration above plus
-`PROJECTS_HARNESS_SESSION_ID` and `PROJECTS_EXECUTION_ID`. Set
-`PROJECTS_RUN_ID` and `PROJECTS_PROJECT_ID` when known; they are checked against
-the linked execution. The wrapper verifies that the execution is running, is
-linked to the active session, and belongs to the same Project before refreshing
-session presence every 25 seconds. It starts the command even if Projects is
-unavailable, forwards signals, and stops refreshing when the child exits.
-When supplied a Run and harness identity without session/execution IDs it
-registers the actual process before launch. Clean exit finishes that execution;
-it never completes the Run or Phase. A supplied pre-existing lineage is
-observed only; the wrapper never finishes an execution it did not register.
+`PROJECTS_RUN_ID` and `PROJECTS_HARNESS_KEY`, with no pre-existing session or
+execution IDs. It registers the actual process before launch and verifies its
+session, execution, Run and Project before refreshing every 25 seconds. It starts
+the command even if Projects is unavailable, forwards signals, and stops
+refreshing when the child exits. Clean exit finishes its own execution; it never
+completes the Run. Supplied pre-existing lineage is neither refreshed nor
+finished: existing interactive work uses the native companion.
 Lease refusals are recorded in session
 metadata (`presenceFailure`) and are readable with `harness_sessions_get`.
 A live lease cannot be replaced by a second adapter. Track each worker with
@@ -299,6 +296,22 @@ selection when native identity is available. The production MCP wrapper resolves
 current permission before low-level work mutations; unknown identity/permission
 and failed assignment resolution deny writes. The event log survives process
 restart and is separate from MCP connection lifetime.
+
+Shared Codex app-server hosts bind each tool call from the host-supplied
+`mcpReq._meta.threadId`. This takes precedence over process environment identity;
+dedicated harness processes may still use their native session environment.
+An MCP transport session is never treated as a native coding session. Missing
+identity continues to deny work mutations. After updating the MCP server,
+restart its connection so an existing process loads the fix.
+
+The MCP doctor probes the deployed session authorization route as well as tenant
+connectivity. A missing route fails readiness with a deployment instruction;
+generic route errors include the HTTP operation without query parameters.
+
+Process wrappers observe only executions they create and own. Supplying an
+interactive execution's IDs to `presence -- sleep` cannot keep that execution
+Live. Existing interactive executions use the native companion, which observes
+Codex and framed Muse lifecycle records and stops renewal while idle.
 
 The hook returns immediately, coalesces bursts for 250ms, sends only changed
 whitelisted snapshots, serializes requests and bounds transport to five seconds.

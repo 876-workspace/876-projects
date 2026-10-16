@@ -67,15 +67,6 @@ async function resolveAnchorIssue(
   return row
 }
 
-async function resolveLinkEndpoint(
-  tenantId: string,
-  id: string
-): Promise<IssueRow | null> {
-  const row = await issuesRepository.retrieve(tenantId, id)
-  if (!row || row.deletedAt !== null) return null
-  return row
-}
-
 /**
  * Lists every dependency touching any of the given issues.
  *
@@ -84,7 +75,7 @@ async function resolveLinkEndpoint(
  */
 export async function listDependenciesForIssueIds(
   tenantId: string,
-  issueIds: string[],
+  issueIds: string[]
 ) {
   return repository.listDependenciesForIssues(tenantId, issueIds)
 }
@@ -114,7 +105,7 @@ export async function createRelation(
   const source = await resolveAnchorIssue(resolved.tenant.id, issueRef)
   if (!source)
     return { data: null, error: getError('projects/issue-not-found') }
-  const target = await resolveLinkEndpoint(
+  const target = await resolveAnchorIssue(
     resolved.tenant.id,
     body.targetIssueId
   )
@@ -238,8 +229,8 @@ export async function createDependency(
   if (!anchor)
     return { data: null, error: getError('projects/issue-not-found') }
   const [predecessor, successor] = await Promise.all([
-    resolveLinkEndpoint(resolved.tenant.id, body.predecessorIssueId),
-    resolveLinkEndpoint(resolved.tenant.id, body.successorIssueId),
+    resolveAnchorIssue(resolved.tenant.id, body.predecessorIssueId),
+    resolveAnchorIssue(resolved.tenant.id, body.successorIssueId),
   ])
   if (!predecessor || !successor)
     return { data: null, error: getError('projects/issue-not-found') }

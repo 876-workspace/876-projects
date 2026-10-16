@@ -669,7 +669,7 @@ export const issueUpdateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Milestone ID belonging to the target project. Pass null to clear it.'
+        'Milestone ID belonging to the target project. Pass JSON null to clear it, never the string "null".'
       ),
     customFields: z
       .array(customFieldValueArgsSchema)
@@ -2274,7 +2274,7 @@ export const runsUpdateSchema = z
     title: deliveryTitleField('New run title.'),
     status: deliveryStatusField(
       deliveryRunStatuses,
-      'New run status. Completed runs are immutable; use runs_complete to finish a run.'
+      'New run status. Start with proposed → planning → ready → implementing → verifying, then runs_complete. Use lifecycleCapabilities.allowedTransitions from runs_get for the current Run. Completed runs are immutable.'
     ),
     strategy: deliveryStatusField(
       deliveryRunStrategies,

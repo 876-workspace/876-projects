@@ -28,6 +28,34 @@ function conflictFetch() {
 const dataSchema = z.object({ id: z.string() })
 
 describe('client error envelopes', () => {
+  it('identifies an absent API route without leaking query credentials', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: { code: 'projects/not-found', message: 'Not found.' },
+          }),
+          { status: 404, headers: { 'content-type': 'application/json' } }
+        )
+    )
+    const result = await request(
+      buildRuntime({ credential: testCredential().credential, fetch }),
+      {
+        method: 'GET',
+        path: '/delivery/harness-sessions/hses_1/authorization?token=private',
+      },
+      dataSchema
+    )
+    expect(result.error).toMatchObject({
+      code: 'projects/not-found',
+      details: {
+        operation: 'GET /delivery/harness-sessions/hses_1/authorization',
+        recovery: expect.stringContaining('Deploy a compatible API build'),
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain('private')
+  })
   it('preserves conflict details through the service request path', async () => {
     const fetch = conflictFetch()
     const result = await request(

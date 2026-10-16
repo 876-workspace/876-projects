@@ -862,6 +862,14 @@ export function registerDevelopmentWorkTools(
           )
         )
 
+      if (preparedIssues.length > 0 && !nativeWorkSessionKey())
+        trackingWarnings.push(
+          warning(
+            'projects/native-session-unbound',
+            'Work records were prepared, but work authorization and Live admission cannot start without native session identity. Reconnect the MCP server with host-supplied request metadata or a dedicated native session environment.'
+          )
+        )
+
       for (const prepared of preparedIssues) {
         if (nativeWorkSessionKey()) {
           const session = await resolveWorkSession(client, config, project.id)
