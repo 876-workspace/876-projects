@@ -1,0 +1,68 @@
+import type { GuardHarness } from './adapters/types'
+
+/**
+ * Tool classification (§7.2). Unknown tools are mutating until proven
+ * otherwise, so harness updates that ship new tools fail safe.
+ */
+export type ToolClass = 'control-plane' | 'read-only' | 'mutating' | 'spawn'
+
+/** 876 repair/status surfaces that must run while unadmitted. */
+function isControlPlaneTool(toolName: string): boolean {
+  if (toolName === '876_status' || toolName === '876_repair') return true
+  const lower = toolName.toLowerCase()
+  return (
+    lower.startsWith('mcp__876_projects__') ||
+    lower.startsWith('mcp__876-') ||
+    lower.startsWith('876-mcp__')
+  )
+}
+
+const CLAUDE_READ_ONLY = new Set([
+  'Read',
+  'Glob',
+  'Grep',
+  'LS',
+  'WebFetch',
+  'WebSearch',
+  'TodoRead',
+  'TodoWrite',
+  'TaskCreate',
+  'TaskUpdate',
+  'NotebookRead',
+  'BashOutput',
+])
+
+const CODEX_READ_ONLY = new Set([
+  // Native todo plane: always allowed, never a gate (§13.3).
+  'update_plan',
+])
+
+const MUSE_READ_ONLY = new Set([
+  // Native todo plane: always allowed, never a gate (§13.3).
+  'write_todos',
+])
+
+const CLAUDE_SPAWN = new Set(['Task'])
+
+export function classifyTool(
+  harness: GuardHarness,
+  toolName: string | null
+): ToolClass {
+  if (toolName === null) return 'mutating'
+  if (isControlPlaneTool(toolName)) return 'control-plane'
+  switch (harness) {
+    case 'claude-code':
+      if (CLAUDE_READ_ONLY.has(toolName)) return 'read-only'
+      if (CLAUDE_SPAWN.has(toolName)) return 'spawn'
+      return 'mutating'
+    case 'codex':
+      if (CODEX_READ_ONLY.has(toolName)) return 'read-only'
+      // Codex/Muse spawn tool names stay [Verify]: unknown names classify
+      // mutating (held while unadmitted), and reconciliation watches the
+      // subagent paths the registry has not proven.
+      return 'mutating'
+    case 'muse-code':
+      if (MUSE_READ_ONLY.has(toolName)) return 'read-only'
+      return 'mutating'
+  }
+}

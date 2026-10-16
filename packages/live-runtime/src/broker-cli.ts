@@ -1,0 +1,162 @@
+import { rm } from 'node:fs/promises'
+import { executionAdmissionSchema } from '@876/projects/admission'
+import { LiveBroker, ServerUnreachable, type BrokerServerPort } from './broker'
+import { brokerCall, brokerDataDir, brokerSocketPath, serveBroker } from './ipc'
+
+function flag(name: string): string | null {
+  const argv = process.argv.slice(2)
+  const index = argv.indexOf(name)
+  if (index < 0 || index + 1 >= argv.length) return null
+  return argv[index + 1] ?? null
+}
+
+/**
+ * Minimal admission-projection client. Production wiring passes a delegation
+ * token with execution.self.read; full operator-credential support lands
+ * with the shared config helper in the next increment.
+ */
+function serverPortFromEnv(): BrokerServerPort | null {
+  const apiUrl = process.env['PROJECTS_API_URL']?.trim()
+  const organizationId = process.env['PROJECTS_ORGANIZATION_ID']?.trim()
+  const token =
+    process.env['PROJECTS_BROKER_TOKEN']?.trim() ||
+    process.env['PROJECTS_DELEGATION_TOKEN']?.trim()
+  if (!apiUrl || !organizationId || !token) return null
+  return {
+    readAdmission: async (executionId: string) => {
+      const url =
+        `${apiUrl}/v1/organizations/${encodeURIComponent(organizationId)}` +
+        `/delivery/executions/${encodeURIComponent(executionId)}/admission`
+      let response: Response
+      try {
+        response = await fetch(url, {
+          headers: { authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(10_000),
+        })
+      } catch {
+        throw new ServerUnreachable()
+      }
+      if (response.status >= 500) throw new ServerUnreachable()
+      const body = (await response.json()) as {
+        data?: unknown
+        error?: { code?: string }
+      }
+      if (!response.ok || !body.data)
+        throw new Error(
+          `admission projection failed: ${body.error?.code ?? response.status}`
+        )
+      return executionAdmissionSchema.parse(body.data)
+    },
+  }
+}
+
+async function serve() {
+  const dataDir = flag('--data-dir') ?? brokerDataDir()
+  const socketPath = flag('--socket') ?? brokerSocketPath()
+  const broker = new LiveBroker({ dataDir, server: serverPortFromEnv() })
+  await broker.load()
+  // A stale socket from a crashed broker would refuse binds; remove it.
+  await rm(socketPath, { force: true })
+  const { close } = await serveBroker(socketPath, async (method, params) => {
+    switch (method) {
+      case 'guardSeen':
+        return broker.guardSeen({
+          harness: String(params['harness'] ?? ''),
+          sessionId: String(params['sessionId'] ?? ''),
+          harnessVersion:
+            typeof params['harnessVersion'] === 'string'
+              ? params['harnessVersion']
+              : null,
+          hookDigest:
+            typeof params['hookDigest'] === 'string'
+              ? params['hookDigest']
+              : null,
+        })
+      case 'check':
+        return broker.check({
+          harness: String(params['harness'] ?? ''),
+          sessionId: String(params['sessionId'] ?? ''),
+          agentId:
+            typeof params['agentId'] === 'string' ? params['agentId'] : null,
+          tool: typeof params['tool'] === 'string' ? params['tool'] : null,
+          toolUseId:
+            typeof params['toolUseId'] === 'string'
+              ? params['toolUseId']
+              : null,
+          toolClass: String(params['toolClass'] ?? 'mutating'),
+        })
+      case 'heal':
+        return broker.heal({
+          harness: String(params['harness'] ?? ''),
+          sessionId: String(params['sessionId'] ?? ''),
+          agentId:
+            typeof params['agentId'] === 'string' ? params['agentId'] : null,
+          tool: typeof params['tool'] === 'string' ? params['tool'] : null,
+          toolUseId:
+            typeof params['toolUseId'] === 'string'
+              ? params['toolUseId']
+              : null,
+          toolClass: String(params['toolClass'] ?? 'mutating'),
+        })
+      case 'status':
+        return broker.status()
+      case 'acknowledge':
+        return {
+          acknowledged: await broker.acknowledgeBypass(
+            String(params['executionId'] ?? '')
+          ),
+        }
+      default:
+        throw new Error(`unknown broker method: ${method}`)
+    }
+  })
+  const shutdown = () => {
+    void close().finally(() => process.exit(0))
+  }
+  process.once('SIGINT', shutdown)
+  process.once('SIGTERM', shutdown)
+  process.stdout.write(`876-broker listening on ${socketPath}\n`)
+}
+
+async function main() {
+  const [command] = process.argv.slice(2)
+  const socketPath = flag('--socket') ?? brokerSocketPath()
+  if (command === 'serve') {
+    await serve()
+    return
+  }
+  if (command === 'status') {
+    const status = await brokerCall(socketPath, 'status')
+    process.stdout.write(`${JSON.stringify(status, null, 2)}\n`)
+    return
+  }
+  if (command === 'acknowledge') {
+    const executionId = flag('--execution')
+    const reason = flag('--reason')
+    if (!executionId || !reason) {
+      process.stderr.write(
+        'Usage: 876-broker acknowledge --execution <id> --reason <text>\n'
+      )
+      process.exitCode = 2
+      return
+    }
+    const result = (await brokerCall(socketPath, 'acknowledge', {
+      executionId,
+    })) as { acknowledged?: boolean }
+    process.stdout.write(
+      result.acknowledged
+        ? `revocation cleared for ${executionId} (${reason})\n`
+        : `no revocation recorded for ${executionId}\n`
+    )
+    return
+  }
+  process.stderr.write('Usage: 876-broker <serve|status|acknowledge>\n')
+  process.exitCode = 2
+}
+
+void main().catch((error) => {
+  process.stderr.write(
+    `876-broker failed: ${error instanceof Error ? error.message : 'unknown'}\n`
+  )
+  process.exitCode = 1
+})

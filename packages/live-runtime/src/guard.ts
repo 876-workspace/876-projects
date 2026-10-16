@@ -1,0 +1,207 @@
+import { adapterFor } from './adapters/harnesses'
+import type { GuardOutput } from './adapters/types'
+import { classifyTool } from './classify'
+
+export type GuardPolicy = {
+  /** Single broker call budget. */
+  brokerCallMs: number
+  /** Hold-and-heal window for one mutating call. */
+  holdMaxMs: number
+  /** Delay between heal polls. */
+  healPollMs: number
+  /** Whole-guard deadline, below the harness hook timeout. */
+  totalBudgetMs: number
+}
+
+export const DEFAULT_GUARD_POLICY: GuardPolicy = {
+  brokerCallMs: 1500,
+  holdMaxMs: 20_000,
+  healPollMs: 500,
+  totalBudgetMs: 25_000,
+}
+
+export type GuardBrokerPort = {
+  guardSeen(input: {
+    harness: string
+    sessionId: string
+    harnessVersion: string | null
+    hookDigest: string | null
+  }): Promise<unknown>
+  check(input: {
+    harness: string
+    sessionId: string
+    agentId: string | null
+    tool: string | null
+    toolUseId: string | null
+    toolClass: string
+  }): Promise<{
+    admitted: boolean
+    state: string
+    reasonCode: string | null
+  }>
+  heal(input: {
+    harness: string
+    sessionId: string
+    agentId: string | null
+    tool: string | null
+    toolUseId: string | null
+    toolClass: string
+  }): Promise<{
+    admitted: boolean
+    state: string
+    reasonCode: string | null
+  }>
+}
+
+export type GuardRunInput = {
+  mode: 'pretooluse' | 'session-start'
+  harnessId: string
+  stdin: string
+  broker: GuardBrokerPort
+  sleep?: (ms: number) => Promise<void>
+  policy?: Partial<GuardPolicy>
+}
+
+const MAX_REASON_CHARS = 600
+
+function allow(): GuardOutput {
+  // Never a grant: empty output lets the harness permission flow decide.
+  return { exitCode: 0, stdout: '', stderr: '' }
+}
+
+function deny(reason: string): GuardOutput {
+  // Exit 2 + stderr blocks on all three Phase 1 harnesses and overrides
+  // any JSON, so the deny path has no output-shape failure mode.
+  const trimmed =
+    reason.length > MAX_REASON_CHARS
+      ? `${reason.slice(0, MAX_REASON_CHARS - 1)}…`
+      : reason
+  return { exitCode: 2, stdout: '', stderr: trimmed }
+}
+
+function denyReason(state: string, reasonCode: string | null): string {
+  const cause = reasonCode ? `${state} (${reasonCode})` : state
+  return (
+    `876 Projects: Live admission for this session is ${cause}. ` +
+    'Repository changes are paused by policy and the runtime is repairing; ' +
+    'retry shortly. Allowed now: reads and 876 repair tools.'
+  )
+}
+
+/**
+ * Universal guard flow (Appendix B). Fail-closed without exception: every
+ * internal failure — malformed input, unknown harness, broker error,
+ * timeout — becomes a valid deny on a mutating call. Reads and
+ * control-plane tools bypass admission but never bypass the broker: when
+ * the broker itself is unreachable they deny too, so no silent divergence
+ * can grow between the ledger and reality.
+ */
+export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
+  const policy = { ...DEFAULT_GUARD_POLICY, ...input.policy }
+  const sleep = input.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
+  const flow = (async (): Promise<GuardOutput> => {
+    let payload: unknown
+    try {
+      payload = JSON.parse(input.stdin)
+    } catch {
+      return input.mode === 'session-start'
+        ? allow()
+        : deny(
+            '876 Projects guard received malformed hook input; changes are paused.'
+          )
+    }
+    const adapter = adapterFor(input.harnessId)
+    if (!adapter)
+      return input.mode === 'session-start'
+        ? allow()
+        : deny(
+            '876 Projects guard does not support this harness; changes are paused.'
+          )
+    const call = adapter.parse(payload)
+    if (!call)
+      return input.mode === 'session-start'
+        ? allow()
+        : deny(
+            '876 Projects guard could not read the tool call; changes are paused.'
+          )
+    // Canary hello on every guarded boundary, even for reads.
+    try {
+      await input.broker.guardSeen({
+        harness: adapter.id,
+        sessionId: call.sessionId,
+        harnessVersion: null,
+        hookDigest: null,
+      })
+    } catch {
+      // Session-start never blocks (enforcement lands on the first tool
+      // call); a mutating pre-tool check denies when the broker is down.
+      if (input.mode === 'session-start') return allow()
+      if (call.event !== 'PreToolUse') return allow()
+      return deny(
+        '876 Projects broker is unreachable; changes are paused while the runtime recovers.'
+      )
+    }
+    if (input.mode === 'session-start' || call.event !== 'PreToolUse')
+      return allow()
+    const toolClass = classifyTool(adapter.id, call.toolName)
+    const checkInput = {
+      harness: adapter.id,
+      sessionId: call.sessionId,
+      agentId: call.agentId,
+      tool: call.toolName,
+      toolUseId: call.toolUseId,
+      toolClass,
+    }
+    let verdict: { admitted: boolean; state: string; reasonCode: string | null }
+    try {
+      verdict = await input.broker.check(checkInput)
+    } catch {
+      return deny(
+        '876 Projects admission check failed; changes are paused while the runtime recovers.'
+      )
+    }
+    if (toolClass === 'control-plane' || toolClass === 'read-only')
+      return allow()
+    if (verdict.admitted) return allow()
+    // Hold-and-heal: the runtime repairs outside the model while the call
+    // waits, then the call proceeds only if admission verifies.
+    const deadline = Date.now() + policy.holdMaxMs
+    for (;;) {
+      try {
+        verdict = await input.broker.heal(checkInput)
+      } catch {
+        return deny(
+          '876 Projects repair check failed; changes are paused while the runtime recovers.'
+        )
+      }
+      if (verdict.admitted) return allow()
+      if (Date.now() >= deadline) break
+      await sleep(
+        Math.min(policy.healPollMs, Math.max(0, deadline - Date.now()))
+      )
+    }
+    return deny(denyReason(verdict.state, verdict.reasonCode))
+  })()
+
+  // Own deadline below the harness hook timeout. Unref'd so a fast guard
+  // never waits out the budget before exiting.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      flow,
+      new Promise<GuardOutput>((resolve) => {
+        timer = setTimeout(() => {
+          if (input.mode === 'session-start') resolve(allow())
+          else
+            resolve(deny('876 Projects guard timed out; changes are paused.'))
+        }, policy.totalBudgetMs)
+        timer.unref?.()
+      }),
+    ])
+  } catch {
+    if (input.mode === 'session-start') return allow()
+    return deny('876 Projects guard failed; changes are paused.')
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
