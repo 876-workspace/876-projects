@@ -231,6 +231,14 @@ describe('876 projects guard', () => {
     const unguarded = collector()
     expect(await runCli(['certify', 'opencode'], env, unguarded)).toBe(2)
     expect(unguarded.lines.join('\n')).toContain('L1 only until proven')
+
+    const longtail = collector()
+    expect(await runCli(['certify', 'windsurf'], env, longtail)).toBe(2)
+    expect(longtail.lines.join('\n')).toContain('L1 only until proven')
+
+    const hookless = collector()
+    expect(await runCli(['certify', 'aider'], env, hookless)).toBe(2)
+    expect(hookless.lines.join('\n')).toContain('no hook interface')
   })
 
   it('saves certify records to the registry and lists them', async () => {
@@ -276,7 +284,7 @@ describe('876 projects guard', () => {
     const json = collector()
     expect(await runCli(['matrix', '--json'], env, json)).toBe(0)
     const rows = JSON.parse(json.lines.join('\n')) as { harness: string }[]
-    expect(rows).toHaveLength(8)
+    expect(rows).toHaveLength(15)
 
     const markdown = collector()
     expect(await runCli(['matrix', '--markdown'], env, markdown)).toBe(0)

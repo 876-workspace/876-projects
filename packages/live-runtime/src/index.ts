@@ -1,5 +1,6 @@
 export * from './adapters/types'
 export * from './adapters/harnesses'
+export * from './adapters/longtail'
 export * from './bindings'
 export * from './broker'
 export * from './capabilities'

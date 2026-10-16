@@ -3,6 +3,7 @@ import {
   capabilityFromCertify,
   guardHarnessList,
   inspectGitHooks,
+  L1_ONLY_HARNESSES,
   inspectGuardInstall,
   installGitHooks,
   installGuardHooks,
@@ -336,16 +337,16 @@ const GUARD_HARNESS_ALIASES: Record<string, GuardHarness> = {
 }
 
 /**
- * Harnesses without a command-hook transport or proven session identity.
- * They stay L1 (observed + integration-gated) with an explicit reason
- * instead of failing as "unknown harness".
+ * Harnesses without a certified guard adapter (Phase 3 long tail plus
+ * hookless harnesses). They stay L1 with an explicit reason instead of
+ * failing as "unknown harness". Single source: live-runtime longtail.
  */
-const UNGUARDED_HARNESSES: Record<string, string> = {
-  opencode:
-    'opencode exposes only in-process plugin hooks with no session identity in tool events (plus a reported subagent bypass); L1 only until proven',
-  cline:
-    'cline exposes only SDK plugin hooks with unproven session identity; L1 only until proven',
-}
+const UNGUARDED_HARNESSES: Record<string, string> = Object.fromEntries(
+  Object.entries(L1_ONLY_HARNESSES).map(([name, entry]) => [
+    name,
+    `${name}: ${entry.reason}; L1 only until proven`,
+  ])
+)
 
 function guardScopeFlag(rest: string[]): GuardInstallScope | null {
   const scope = flagValue(rest, '--guard-scope')

@@ -30,7 +30,7 @@ const certified: LoadedCapability = {
 }
 
 describe('support matrix', () => {
-  it('covers all eight harnesses in stable order', () => {
+  it('covers all fifteen harnesses in stable order', () => {
     const rows = buildSupportMatrix([certified])
     expect(rows.map((row) => row.harness)).toEqual([
       'claude-code',
@@ -41,6 +41,13 @@ describe('support matrix', () => {
       'copilot-cli',
       'opencode',
       'cline',
+      'windsurf',
+      'kiro',
+      'droid',
+      'augment',
+      'amp',
+      'aider',
+      'continue',
     ])
   })
 
@@ -93,12 +100,33 @@ describe('support matrix', () => {
     expect(opencode?.note).toContain('no command-hook transport')
   })
 
+  it('pins the long tail and hookless harnesses to L1 with reasons', () => {
+    const rows = buildSupportMatrix([])
+    for (const harness of [
+      'windsurf',
+      'kiro',
+      'droid',
+      'augment',
+      'amp',
+      'aider',
+      'continue',
+    ]) {
+      const row = rows.find((candidate) => candidate.harness === harness)
+      expect(row).toMatchObject({ level: 'L1', guardKind: 'none' })
+      expect(row?.note).toBeTruthy()
+    }
+    const windsurf = rows.find((row) => row.harness === 'windsurf')
+    expect(windsurf?.note).toContain('unverified')
+    const aider = rows.find((row) => row.harness === 'aider')
+    expect(aider?.note).toContain('no hook interface')
+  })
+
   it('renders text, json, and stable markdown', () => {
     const rows = buildSupportMatrix([certified])
     const text = renderMatrixText(rows)
     expect(text).toContain('Harness')
     expect(text).toContain('codex')
-    expect(JSON.parse(renderMatrixJson(rows))).toHaveLength(8)
+    expect(JSON.parse(renderMatrixJson(rows))).toHaveLength(15)
     const markdown = renderMatrixMarkdown(rows)
     expect(markdown).toContain('| Harness |')
     expect(markdown).toContain('| codex | >=0.124 | L2 | certified |')

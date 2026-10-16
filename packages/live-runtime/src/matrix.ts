@@ -1,5 +1,6 @@
 import { HARNESS_REPORTED } from './certify'
 import type { LoadedCapability } from './capabilities'
+import { L1_ONLY_HARNESSES } from './adapters/longtail'
 import type { GuardHarness } from './adapters/types'
 
 /**
@@ -18,13 +19,14 @@ export const MATRIX_HARNESSES: readonly string[] = [
   'copilot-cli',
   'opencode',
   'cline',
+  'windsurf',
+  'kiro',
+  'droid',
+  'augment',
+  'amp',
+  'aider',
+  'continue',
 ] as const
-
-/** Harnesses with no command-hook guard transport (L1 by construction). */
-const UNGUARDED: Record<string, string> = {
-  opencode: 'no command-hook transport; plugin events only',
-  cline: 'script hooks cannot fail closed; no proven session identity',
-}
 
 export type MatrixRow = {
   harness: string
@@ -56,8 +58,8 @@ function bool(value: unknown): string {
 export function buildSupportMatrix(loaded: LoadedCapability[]): MatrixRow[] {
   const byHarness = new Map(loaded.map((entry) => [entry.harness, entry]))
   return MATRIX_HARNESSES.map((harness) => {
-    const unguardedReason = UNGUARDED[harness]
-    if (unguardedReason)
+    const l1Only = L1_ONLY_HARNESSES[harness]
+    if (l1Only)
       return {
         harness,
         versionRange: 'any',
@@ -68,11 +70,11 @@ export function buildSupportMatrix(loaded: LoadedCapability[]): MatrixRow[] {
         coversSubagents: 'unknown',
         coversHostedTools: 'unknown',
         adminLock: 'none',
-        todoTool: harness === 'opencode' ? 'todo tools' : 'Focus Chain file',
-        todoMirror: harness === 'opencode' ? 'plugin-event' : 'file-watch',
+        todoTool: l1Only.todoTool,
+        todoMirror: l1Only.todoMirror,
         suiteVersion: 'n/a',
         certifiedAt: null,
-        note: unguardedReason,
+        note: l1Only.reason,
       } satisfies MatrixRow
     const entry = byHarness.get(harness)
     const reported =
@@ -196,6 +198,6 @@ export function renderMatrixMarkdown(rows: MatrixRow[]): string {
 
 export function guardHarnessList(): GuardHarness[] {
   return MATRIX_HARNESSES.filter(
-    (harness): harness is GuardHarness => !(harness in UNGUARDED)
+    (harness): harness is GuardHarness => !(harness in L1_ONLY_HARNESSES)
   )
 }
