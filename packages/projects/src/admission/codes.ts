@@ -44,6 +44,7 @@ export const executionAdmissionSchema = z.object({
   level: enforcementLevelSchema,
   executionId: z.string(),
   observedAt: z.number(),
+  admissionSegmentId: z.string().nullable().optional(),
 })
 export type ExecutionAdmissionProjection = z.infer<
   typeof executionAdmissionSchema

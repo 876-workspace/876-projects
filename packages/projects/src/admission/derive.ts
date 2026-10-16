@@ -145,7 +145,7 @@ export function deriveAdmission(
     return {
       state: 'admitted',
       reasonCode: 'harness-version-uncertified',
-      level: 'L1',
+      level: facts.enforcementLevel === 'L0' ? 'L0' : 'L1',
     }
   return {
     state: 'admitted',

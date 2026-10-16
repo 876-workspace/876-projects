@@ -1,4 +1,5 @@
 export * from './attach'
+export * from './evidence'
 export * from './codes'
 export * from './derive'
 export * from './proof'
