@@ -20,9 +20,18 @@ import {
   loadBindings,
   loadObserverCredential,
   saveBinding,
+  saveObserverCredential,
   type StoredBinding,
 } from './bindings'
 import { ObserverSupervisor, sweepStaleObservers } from './observer'
+import {
+  companionHarness,
+  findHarnessPid,
+  findOnPath,
+  observerRecipe,
+} from './attach'
+import { writeSessionRecord } from './registry'
+import { hostname } from 'node:os'
 
 export type BrokerBinding = {
   organizationId: string
@@ -828,6 +837,146 @@ export class LiveBroker {
       tasks,
     })
     return { accepted: true }
+  }
+
+  /**
+   * Worker self-attach from a session-start hook: complete the launcher's
+   * partial binding (or establish one for launcher-less interactive roots)
+   * with the transcript location and a supervised-observer recipe. Worker
+   * ids are untrusted until the server verifies the exact chain, so attach
+   * without a reachable server always refuses.
+   */
+  async attach(candidate: {
+    harness: string
+    sessionId: string
+    transcriptPath: string | null
+    reporterPid: number | null
+    ids: Partial<
+      Pick<
+        StoredBinding,
+        | 'organizationId'
+        | 'projectId'
+        | 'runId'
+        | 'executionId'
+        | 'harnessSessionId'
+        | 'harnessKey'
+        | 'observerId'
+        | 'observerIncarnation'
+      > & { capabilityRevision?: number }
+    >
+    credential?: string | null
+  }): Promise<{ attached: boolean; reason?: string; recipe: boolean }> {
+    await this.load()
+    const note = async (
+      reason: string,
+      decision: 'allow' | 'deny' = 'deny'
+    ) => {
+      await this.record({
+        at: this.now(),
+        sessionId: candidate.sessionId,
+        harness: candidate.harness,
+        agentId: null,
+        tool: 'attach',
+        toolUseId: null,
+        toolClass: 'attach',
+        decision,
+        state: null,
+        reasonCode: null,
+        note: reason,
+      })
+    }
+    if (!candidate.harness || !candidate.sessionId) {
+      await note('attach:no-identity')
+      return { attached: false, reason: 'no-identity', recipe: false }
+    }
+    const existing = this.bindings.get(candidate.sessionId)
+    const defined = Object.fromEntries(
+      Object.entries(candidate.ids ?? {}).filter(
+        ([, value]) => value !== undefined && value !== null && value !== ''
+      )
+    )
+    const merged = { ...existing, ...defined } as Partial<StoredBinding>
+    merged.nativeSessionId = candidate.sessionId
+    const required = [
+      'organizationId',
+      'projectId',
+      'runId',
+      'executionId',
+      'harnessSessionId',
+      'harnessKey',
+      'observerId',
+      'observerIncarnation',
+    ] as const
+    if (
+      !required.every(
+        (field) =>
+          typeof merged[field] === 'string' &&
+          (merged[field] as string).length > 0
+      ) ||
+      typeof merged.capabilityRevision !== 'number'
+    ) {
+      await note('attach:incomplete')
+      return { attached: false, reason: 'incomplete', recipe: false }
+    }
+    if (!this.server) {
+      await note('attach:unverified')
+      return { attached: false, reason: 'unverified', recipe: false }
+    }
+    let verified: AdmissionProjection
+    try {
+      verified = await this.server.readAdmission(merged.executionId as string)
+    } catch {
+      await note('attach:verify-failed')
+      return { attached: false, reason: 'verify-failed', recipe: false }
+    }
+    if (
+      verified.reasonCode === 'native-session-mismatch' ||
+      verified.reasonCode === 'execution-session-mismatch'
+    ) {
+      await note(`attach:${verified.reasonCode}`)
+      return { attached: false, reason: verified.reasonCode, recipe: false }
+    }
+    // Complete the supervised-observer recipe where a tailer exists.
+    let recipe: string[] | undefined = existing?.observerCommand
+    const companion = companionHarness(candidate.harness)
+    if (
+      !recipe &&
+      companion &&
+      candidate.transcriptPath &&
+      candidate.reporterPid
+    ) {
+      const [hostPid, presenceBinary] = await Promise.all([
+        findHarnessPid(candidate.harness, candidate.reporterPid),
+        findOnPath('876-projects-presence'),
+      ])
+      if (hostPid && presenceBinary)
+        recipe = observerRecipe(
+          presenceBinary,
+          companion,
+          candidate.transcriptPath,
+          hostPid
+        )
+    }
+    const binding = merged as StoredBinding
+    if (recipe) binding.observerCommand = recipe
+    this.bindings.set(candidate.sessionId, binding)
+    await saveBinding(this.dataDir, binding).catch(() => {})
+    if (candidate.credential)
+      await saveObserverCredential(
+        this.dataDir,
+        binding.observerId,
+        candidate.credential
+      ).catch(() => {})
+    await writeSessionRecord(this.dataDir, {
+      harness: candidate.harness,
+      externalSessionId: candidate.sessionId,
+      location: candidate.transcriptPath ?? '',
+      hostIdentity: hostname(),
+      lastValidated: this.now(),
+      adapterVersion: `${candidate.harness}-1`,
+    }).catch(() => {})
+    await note(recipe ? 'attach:ok' : 'attach:partial', 'allow')
+    return { attached: true, recipe: Boolean(recipe) }
   }
 
   /** Local derivation for broker-owned facts (used by the repair engine). */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runGuard, type GuardBrokerPort } from './guard'
+import { buildAttachCandidate, runGuard, type GuardBrokerPort } from './guard'
 
 function broker(overrides: Partial<GuardBrokerPort> = {}): GuardBrokerPort & {
   calls: string[]
@@ -14,6 +14,10 @@ function broker(overrides: Partial<GuardBrokerPort> = {}): GuardBrokerPort & {
     guardSeen: vi.fn(async () => {
       calls.push('guardSeen')
       return { proven: true }
+    }),
+    attach: vi.fn(async () => {
+      calls.push('attach')
+      return { attached: true, recipe: false }
     }),
     check: vi.fn(async () => {
       calls.push('check')
@@ -226,6 +230,94 @@ describe('runGuard', () => {
       broker: port,
     })
     expect(output).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+  })
+
+  it('self-attaches on session start without ever blocking', async () => {
+    const port = broker()
+    const candidate = buildAttachCandidate(
+      'codex',
+      JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'SessionStart',
+        transcript_path: '/tmp/rollout.jsonl',
+      }),
+      {
+        PROJECTS_ORGANIZATION_ID: 'org_1',
+        PROJECTS_PROJECT_ID: 'prj_1',
+        PROJECTS_RUN_ID: 'imprun_1',
+        PROJECTS_EXECUTION_ID: 'agex_1',
+        PROJECTS_HARNESS_SESSION_ID: 'hses_1',
+        PROJECTS_OBSERVER_ID: 'rtobs_1',
+        PROJECTS_OBSERVER_INCARNATION: 'inc_1',
+        PROJECTS_CAPABILITY_REVISION: '7',
+        PROJECTS_OBSERVER_CREDENTIAL: 'cred_1',
+      },
+      4242
+    )
+    const output = await runGuard({
+      mode: 'session-start',
+      harnessId: 'codex',
+      stdin: SESSION_START,
+      broker: port,
+      attach: candidate,
+    })
+    expect(output).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+    expect(port.attach).toHaveBeenCalledWith({
+      harness: 'codex',
+      sessionId: 'thr_123',
+      transcriptPath: '/tmp/rollout.jsonl',
+      reporterPid: 4242,
+      ids: {
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        runId: 'imprun_1',
+        executionId: 'agex_1',
+        harnessSessionId: 'hses_1',
+        harnessKey: 'codex',
+        observerId: 'rtobs_1',
+        observerIncarnation: 'inc_1',
+        capabilityRevision: 7,
+      },
+      credential: 'cred_1',
+    })
+
+    const failing = broker({
+      attach: vi.fn(async () => {
+        throw new Error('broker down')
+      }),
+    })
+    const allowed = await runGuard({
+      mode: 'session-start',
+      harnessId: 'codex',
+      stdin: SESSION_START,
+      broker: failing,
+      attach: candidate,
+    })
+    expect(allowed).toEqual({ exitCode: 0, stdout: '', stderr: '' })
+  })
+
+  it('harvests worker fallbacks and survives garbage input', async () => {
+    const candidate = buildAttachCandidate(
+      'muse-code',
+      'not json',
+      {
+        PROJECTS_WORKER_PROJECT_ID: 'prj_w',
+        PROJECTS_WORKER_RUN_ID: 'run_w',
+        PROJECTS_CAPABILITY_REVISION: 'nope',
+      },
+      99
+    )
+    expect(candidate).toMatchObject({
+      transcriptPath: null,
+      reporterPid: 99,
+      ids: {
+        projectId: 'prj_w',
+        runId: 'run_w',
+        harnessKey: 'muse-code',
+        capabilityRevision: undefined,
+      },
+      credential: null,
+    })
   })
 
   it('mirrors todos without ever blocking', async () => {

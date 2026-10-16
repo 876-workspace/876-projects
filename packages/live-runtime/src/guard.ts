@@ -33,6 +33,14 @@ export type GuardBrokerPort = {
     harnessVersion: string | null
     hookDigest: string | null
   }): Promise<unknown>
+  attach(input: {
+    harness: string
+    sessionId: string
+    transcriptPath: string | null
+    reporterPid: number | null
+    ids: Record<string, string | number | undefined>
+    credential: string | null
+  }): Promise<{ attached: boolean; reason?: string; recipe: boolean }>
   check(input: {
     harness: string
     sessionId: string
@@ -66,6 +74,65 @@ export type GuardRunInput = {
   broker: GuardBrokerPort
   sleep?: (ms: number) => Promise<void>
   policy?: Partial<GuardPolicy>
+  /**
+   * Worker identity offered for self-attach on session-start. Session-start
+   * never blocks, so a missing or rejected attach only leaves the session
+   * canary-proven but unbound until the first guarded tool call.
+   */
+  attach?: {
+    transcriptPath: string | null
+    reporterPid: number | null
+    ids: Record<string, string | number | undefined>
+    credential: string | null
+  }
+}
+
+/**
+ * Harvest a session-start attach candidate from the launcher-injected
+ * environment plus the hook payload's transcript path. The guard is a
+ * direct harness child, so its own pid anchors the ancestry walk.
+ */
+export function buildAttachCandidate(
+  harnessId: string,
+  stdin: string,
+  env: NodeJS.ProcessEnv,
+  reporterPid: number
+): NonNullable<GuardRunInput['attach']> {
+  let transcriptPath = env['PROJECTS_TRANSCRIPT_PATH']?.trim() || null
+  if (!transcriptPath) {
+    try {
+      const payload = JSON.parse(stdin) as Record<string, unknown>
+      const fromHook = payload['transcript_path'] ?? payload['transcriptPath']
+      transcriptPath =
+        typeof fromHook === 'string' && fromHook.trim() ? fromHook.trim() : null
+    } catch {
+      transcriptPath = null
+    }
+  }
+  const revision = Number(env['PROJECTS_CAPABILITY_REVISION'])
+  return {
+    transcriptPath,
+    reporterPid,
+    ids: {
+      organizationId: env['PROJECTS_ORGANIZATION_ID']?.trim() || undefined,
+      projectId:
+        env['PROJECTS_PROJECT_ID']?.trim() ||
+        env['PROJECTS_WORKER_PROJECT_ID']?.trim() ||
+        undefined,
+      runId:
+        env['PROJECTS_RUN_ID']?.trim() ||
+        env['PROJECTS_WORKER_RUN_ID']?.trim() ||
+        undefined,
+      executionId: env['PROJECTS_EXECUTION_ID']?.trim() || undefined,
+      harnessSessionId: env['PROJECTS_HARNESS_SESSION_ID']?.trim() || undefined,
+      harnessKey: env['PROJECTS_HARNESS_KEY']?.trim() || harnessId,
+      observerId: env['PROJECTS_OBSERVER_ID']?.trim() || undefined,
+      observerIncarnation:
+        env['PROJECTS_OBSERVER_INCARNATION']?.trim() || undefined,
+      capabilityRevision: Number.isFinite(revision) ? revision : undefined,
+    },
+    credential: env['PROJECTS_OBSERVER_CREDENTIAL']?.trim() || null,
+  }
 }
 
 const MAX_REASON_CHARS = 600
@@ -174,8 +241,27 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
         '876 Projects broker is unreachable; changes are paused while the runtime recovers.'
       )
     }
-    if (input.mode === 'session-start' || call.event !== 'PreToolUse')
+    if (input.mode === 'session-start') {
+      // Worker self-attach: best effort, never blocks. A rejected attach
+      // leaves the session canary-proven but unbound; the first mutating
+      // tool call then holds for admission as usual.
+      if (input.attach) {
+        try {
+          await input.broker.attach({
+            harness: adapter.id,
+            sessionId: call.sessionId,
+            transcriptPath: input.attach.transcriptPath,
+            reporterPid: input.attach.reporterPid,
+            ids: input.attach.ids,
+            credential: input.attach.credential,
+          })
+        } catch {
+          // Attach gap; enforcement lands on the first tool call.
+        }
+      }
       return allow()
+    }
+    if (call.event !== 'PreToolUse') return allow()
     const toolClass = classifyTool(adapter.id, call.toolName)
     const checkInput = {
       harness: adapter.id,

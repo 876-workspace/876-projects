@@ -63,6 +63,18 @@ describe('guard hook templates', () => {
     }
   })
 
+  it('bundles byte-identical templates for installers', async () => {
+    const { GUARD_HOOK_TEMPLATES } = await import('./guard-templates')
+    for (const [file, harness] of [
+      ['claude-code/settings.json', 'claude-code'],
+      ['codex/hooks.json', 'codex'],
+      ['muse-code/hooks.json', 'muse-code'],
+    ] as const) {
+      const raw = await readFile(join(templatesDir, file), 'utf8')
+      expect(GUARD_HOOK_TEMPLATES[harness]).toEqual(JSON.parse(raw))
+    }
+  })
+
   it('sets the native fail-closed switch where one exists', async () => {
     const raw = await readFile(
       join(templatesDir, 'claude-code/settings.json'),

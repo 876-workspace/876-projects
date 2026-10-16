@@ -1,6 +1,6 @@
 import { adapterFor } from './adapters/harnesses'
 import { brokerCall, brokerSocketPath } from './ipc'
-import { runGuard } from './guard'
+import { buildAttachCandidate, runGuard } from './guard'
 
 function readStdin(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -46,6 +46,16 @@ async function main() {
     mode,
     harnessId,
     stdin,
+    ...(mode === 'session-start'
+      ? {
+          attach: buildAttachCandidate(
+            harnessId,
+            stdin,
+            process.env,
+            process.pid
+          ),
+        }
+      : {}),
     policy: {
       ...(holdMaxMs !== undefined ? { holdMaxMs } : {}),
       ...(totalBudgetMs !== undefined ? { totalBudgetMs } : {}),
@@ -58,6 +68,10 @@ async function main() {
           extraction: input.extraction as Record<string, unknown> | null,
         }),
       guardSeen: (input) => brokerCall(socketPath, 'guardSeen', { ...input }),
+      attach: (input) =>
+        brokerCall(socketPath, 'attach', {
+          ...input,
+        }) as Promise<{ attached: boolean; reason?: string; recipe: boolean }>,
       check: (input) =>
         brokerCall(socketPath, 'check', { ...input }) as Promise<{
           admitted: boolean

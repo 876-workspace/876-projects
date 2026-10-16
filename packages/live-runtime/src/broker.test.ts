@@ -286,6 +286,120 @@ describe('LiveBroker observer repair', () => {
   })
 })
 
+describe('LiveBroker attach', () => {
+  function candidate(overrides = {}) {
+    return {
+      harness: 'codex',
+      sessionId: 'native_1',
+      transcriptPath: '/tmp/rollout.jsonl',
+      reporterPid: process.pid,
+      ids: {
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        runId: 'imprun_1',
+        executionId: 'agex_1',
+        harnessSessionId: 'hses_1',
+        harnessKey: 'codex',
+        observerId: 'rtobs_1',
+        observerIncarnation: 'inc_1',
+        capabilityRevision: 7,
+      },
+      credential: null,
+      ...overrides,
+    }
+  }
+
+  it('attaches worker ids after server verification and writes the registry', async () => {
+    const { broker, dataDir } = await brokerWith(admittedServer())
+    const result = await broker.attach(candidate())
+    expect(result).toEqual({ attached: true, recipe: false })
+    const stored = JSON.parse(
+      await readFile(join(dataDir, 'bindings.json'), 'utf8')
+    )
+    expect(stored.bindings).toHaveLength(1)
+    expect(stored.bindings[0].executionId).toBe('agex_1')
+    const registry = JSON.parse(
+      await readFile(
+        join(dataDir, 'native-sessions', 'codex', 'native_1.json'),
+        'utf8'
+      )
+    )
+    expect(registry).toMatchObject({
+      harness: 'codex',
+      externalSessionId: 'native_1',
+      location: '/tmp/rollout.jsonl',
+    })
+  })
+
+  it('rejects incomplete, mismatched, and unverifiable attaches', async () => {
+    const { broker } = await brokerWith(admittedServer())
+    await expect(
+      broker.attach(candidate({ ids: { executionId: 'agex_1' } }))
+    ).resolves.toMatchObject({ attached: false, reason: 'incomplete' })
+    await expect(
+      broker.attach(candidate({ harness: '', sessionId: '' }))
+    ).resolves.toMatchObject({ attached: false, reason: 'no-identity' })
+
+    const mismatchServer = {
+      readAdmission: vi.fn(async () => ({
+        state: 'repair_required' as const,
+        reasonCode: 'execution-session-mismatch' as const,
+        level: 'L1' as const,
+      })),
+    }
+    const mismatch = await brokerWith(mismatchServer)
+    await expect(mismatch.broker.attach(candidate())).resolves.toMatchObject({
+      attached: false,
+      reason: 'execution-session-mismatch',
+    })
+
+    const failingServer = {
+      readAdmission: vi.fn(async () => {
+        throw new Error('down')
+      }),
+    }
+    const failing = await brokerWith(failingServer)
+    await expect(failing.broker.attach(candidate())).resolves.toMatchObject({
+      attached: false,
+      reason: 'verify-failed',
+    })
+
+    const noServer = await brokerWith(null)
+    await expect(noServer.broker.attach(candidate())).resolves.toMatchObject({
+      attached: false,
+      reason: 'unverified',
+    })
+  })
+
+  it('completes the observer recipe from the harness ancestry', async () => {
+    const { spawn } = await import('node:child_process')
+    const { symlink, writeFile, chmod } = await import('node:fs/promises')
+    const dir = await mkdtemp(join(tmpdir(), 'live-attach-'))
+    const harnessLink = join(dir, 'codex')
+    await symlink(process.execPath, harnessLink)
+    const presenceBin = join(dir, '876-projects-presence')
+    await writeFile(presenceBin, '#!/bin/sh\n')
+    await chmod(presenceBin, 0o755)
+    const child = spawn(harnessLink, ['-e', 'setTimeout(() => {}, 15000)'], {
+      stdio: 'ignore',
+    })
+    const previousPath = process.env['PATH']
+    process.env['PATH'] = `${dir}${previousPath ? `:${previousPath}` : ''}`
+    try {
+      const { broker } = await brokerWith(admittedServer())
+      const result = await broker.attach(
+        candidate({ reporterPid: child.pid ?? 0 })
+      )
+      expect(result).toEqual({ attached: true, recipe: true })
+      const verdict = await broker.check(CHECK)
+      expect(verdict.admitted).toBe(true)
+    } finally {
+      process.env['PATH'] = previousPath
+      child.kill('SIGKILL')
+    }
+  })
+})
+
 describe('LiveBroker canary and ledger', () => {
   it('marks sessions proven on guard hello', async () => {
     const { broker } = await brokerWith(null)

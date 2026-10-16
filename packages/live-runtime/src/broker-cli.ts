@@ -155,6 +155,43 @@ async function serve() {
           >[0]['extraction'],
         })
       }
+      case 'attach': {
+        const ids = params['ids']
+        if (typeof ids !== 'object' || ids === null)
+          throw new Error('malformed attach candidate')
+        const record = ids as Record<string, unknown>
+        const text = (value: unknown) =>
+          typeof value === 'string' ? value : undefined
+        const revision = record['capabilityRevision']
+        return broker.attach({
+          harness: String(params['harness'] ?? ''),
+          sessionId: String(params['sessionId'] ?? ''),
+          transcriptPath:
+            typeof params['transcriptPath'] === 'string'
+              ? params['transcriptPath']
+              : null,
+          reporterPid:
+            typeof params['reporterPid'] === 'number'
+              ? params['reporterPid']
+              : null,
+          ids: {
+            organizationId: text(record['organizationId']),
+            projectId: text(record['projectId']),
+            runId: text(record['runId']),
+            executionId: text(record['executionId']),
+            harnessSessionId: text(record['harnessSessionId']),
+            harnessKey: text(record['harnessKey']),
+            observerId: text(record['observerId']),
+            observerIncarnation: text(record['observerIncarnation']),
+            capabilityRevision:
+              typeof revision === 'number' ? revision : undefined,
+          },
+          credential:
+            typeof params['credential'] === 'string'
+              ? params['credential']
+              : null,
+        })
+      }
       case 'status':
         return broker.status()
       case 'acknowledge':
