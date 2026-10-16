@@ -23,6 +23,11 @@ import {
   saveObserverCredential,
   type StoredBinding,
 } from './bindings'
+import {
+  consumePendingAttach,
+  readPendingAttach,
+  sweepPendingAttach,
+} from './pending'
 import { ObserverSupervisor, sweepStaleObservers } from './observer'
 import {
   companionHarness,
@@ -66,8 +71,40 @@ export type NativeTaskSyncSnapshot = {
   }>
 }
 
+export type AttachFacts = {
+  organizationId: string
+  projectId: string
+  runId: string
+  executionId: string
+  harnessSessionId: string
+  harnessKey: string
+  observerId: string
+  observerIncarnation: string
+  capabilityRevision: number
+  credential: string
+}
+
+export type VerifyAttachInput = {
+  executionId: string
+  delegationToken: string
+  nativeSessionId: string
+  harnessKey: string
+  harnessVersion?: string | null
+}
+
+/** The server refused the attach (mismatch, conflict, bad token). */
+export class AttachRejected extends Error {
+  readonly reasonCode: string
+  constructor(reasonCode: string) {
+    super(`attach rejected: ${reasonCode}`)
+    this.name = 'AttachRejected'
+    this.reasonCode = reasonCode
+  }
+}
+
 export type BrokerServerPort = {
   readAdmission(executionId: string): Promise<AdmissionProjection>
+  verifyAttach(input: VerifyAttachInput): Promise<AttachFacts>
   syncNativeTasks?: (
     runId: string,
     snapshot: NativeTaskSyncSnapshot
@@ -840,31 +877,20 @@ export class LiveBroker {
   }
 
   /**
-   * Worker self-attach from a session-start hook: complete the launcher's
-   * partial binding (or establish one for launcher-less interactive roots)
-   * with the transcript location and a supervised-observer recipe. Worker
-   * ids are untrusted until the server verifies the exact chain, so attach
-   * without a reachable server always refuses.
+   * Worker self-attach from a session-start hook. The worker asserts only
+   * its execution id plus delegation token (hook env, or the launcher's
+   * pid-keyed pending claim under cleared env); every lineage fact in the
+   * stored binding is server-derived. Attach without a reachable server
+   * always refuses.
    */
   async attach(candidate: {
     harness: string
     sessionId: string
     transcriptPath: string | null
     reporterPid: number | null
-    ids: Partial<
-      Pick<
-        StoredBinding,
-        | 'organizationId'
-        | 'projectId'
-        | 'runId'
-        | 'executionId'
-        | 'harnessSessionId'
-        | 'harnessKey'
-        | 'observerId'
-        | 'observerIncarnation'
-      > & { capabilityRevision?: number }
-    >
-    credential?: string | null
+    harnessVersion?: string | null
+    executionId?: string | null
+    delegationToken?: string | null
   }): Promise<{ attached: boolean; reason?: string; recipe: boolean }> {
     await this.load()
     const note = async (
@@ -890,31 +916,21 @@ export class LiveBroker {
       return { attached: false, reason: 'no-identity', recipe: false }
     }
     const existing = this.bindings.get(candidate.sessionId)
-    const defined = Object.fromEntries(
-      Object.entries(candidate.ids ?? {}).filter(
-        ([, value]) => value !== undefined && value !== null && value !== ''
-      )
-    )
-    const merged = { ...existing, ...defined } as Partial<StoredBinding>
-    merged.nativeSessionId = candidate.sessionId
-    const required = [
-      'organizationId',
-      'projectId',
-      'runId',
-      'executionId',
-      'harnessSessionId',
-      'harnessKey',
-      'observerId',
-      'observerIncarnation',
-    ] as const
-    if (
-      !required.every(
-        (field) =>
-          typeof merged[field] === 'string' &&
-          (merged[field] as string).length > 0
-      ) ||
-      typeof merged.capabilityRevision !== 'number'
-    ) {
+    let hostPid: number | null = null
+    if (candidate.reporterPid)
+      hostPid = await findHarnessPid(candidate.harness, candidate.reporterPid)
+    let executionId = candidate.executionId?.trim() || null
+    let delegationToken = candidate.delegationToken?.trim() || null
+    let pendingPid: number | null = null
+    if ((!executionId || !delegationToken) && hostPid) {
+      const pending = await readPendingAttach(this.dataDir, hostPid)
+      if (pending) {
+        executionId = pending.executionId
+        delegationToken = pending.delegationToken
+        pendingPid = hostPid
+      }
+    }
+    if (!executionId || !delegationToken) {
       await note('attach:incomplete')
       return { attached: false, reason: 'incomplete', recipe: false }
     }
@@ -922,34 +938,31 @@ export class LiveBroker {
       await note('attach:unverified')
       return { attached: false, reason: 'unverified', recipe: false }
     }
-    let verified: AdmissionProjection
+    let facts: AttachFacts
     try {
-      verified = await this.server.readAdmission(merged.executionId as string)
-    } catch {
+      facts = await this.server.verifyAttach({
+        executionId,
+        delegationToken,
+        nativeSessionId: candidate.sessionId,
+        harnessKey: candidate.harness,
+        harnessVersion: candidate.harnessVersion ?? null,
+      })
+    } catch (error) {
+      if (error instanceof AttachRejected) {
+        await note(`attach:${error.reasonCode}`)
+        return { attached: false, reason: error.reasonCode, recipe: false }
+      }
       await note('attach:verify-failed')
       return { attached: false, reason: 'verify-failed', recipe: false }
     }
-    if (
-      verified.reasonCode === 'native-session-mismatch' ||
-      verified.reasonCode === 'execution-session-mismatch'
-    ) {
-      await note(`attach:${verified.reasonCode}`)
-      return { attached: false, reason: verified.reasonCode, recipe: false }
-    }
+    if (pendingPid) await consumePendingAttach(this.dataDir, pendingPid)
+    await sweepPendingAttach(this.dataDir).catch(() => {})
     // Complete the supervised-observer recipe where a tailer exists.
     let recipe: string[] | undefined = existing?.observerCommand
     const companion = companionHarness(candidate.harness)
-    if (
-      !recipe &&
-      companion &&
-      candidate.transcriptPath &&
-      candidate.reporterPid
-    ) {
-      const [hostPid, presenceBinary] = await Promise.all([
-        findHarnessPid(candidate.harness, candidate.reporterPid),
-        findOnPath('876-projects-presence'),
-      ])
-      if (hostPid && presenceBinary)
+    if (!recipe && companion && candidate.transcriptPath && hostPid) {
+      const presenceBinary = await findOnPath('876-projects-presence')
+      if (presenceBinary)
         recipe = observerRecipe(
           presenceBinary,
           companion,
@@ -957,16 +970,26 @@ export class LiveBroker {
           hostPid
         )
     }
-    const binding = merged as StoredBinding
-    if (recipe) binding.observerCommand = recipe
+    const binding: StoredBinding = {
+      organizationId: facts.organizationId,
+      projectId: facts.projectId,
+      runId: facts.runId,
+      executionId: facts.executionId,
+      harnessSessionId: facts.harnessSessionId,
+      harnessKey: facts.harnessKey,
+      nativeSessionId: candidate.sessionId,
+      observerId: facts.observerId,
+      observerIncarnation: facts.observerIncarnation,
+      capabilityRevision: facts.capabilityRevision,
+      ...(recipe ? { observerCommand: recipe } : {}),
+    }
     this.bindings.set(candidate.sessionId, binding)
     await saveBinding(this.dataDir, binding).catch(() => {})
-    if (candidate.credential)
-      await saveObserverCredential(
-        this.dataDir,
-        binding.observerId,
-        candidate.credential
-      ).catch(() => {})
+    await saveObserverCredential(
+      this.dataDir,
+      binding.observerId,
+      facts.credential
+    ).catch(() => {})
     await writeSessionRecord(this.dataDir, {
       harness: candidate.harness,
       externalSessionId: candidate.sessionId,

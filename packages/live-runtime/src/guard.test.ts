@@ -235,22 +235,14 @@ describe('runGuard', () => {
   it('self-attaches on session start without ever blocking', async () => {
     const port = broker()
     const candidate = buildAttachCandidate(
-      'codex',
       JSON.stringify({
         session_id: 'thr_123',
         hook_event_name: 'SessionStart',
         transcript_path: '/tmp/rollout.jsonl',
       }),
       {
-        PROJECTS_ORGANIZATION_ID: 'org_1',
-        PROJECTS_PROJECT_ID: 'prj_1',
-        PROJECTS_RUN_ID: 'imprun_1',
         PROJECTS_EXECUTION_ID: 'agex_1',
-        PROJECTS_HARNESS_SESSION_ID: 'hses_1',
-        PROJECTS_OBSERVER_ID: 'rtobs_1',
-        PROJECTS_OBSERVER_INCARNATION: 'inc_1',
-        PROJECTS_CAPABILITY_REVISION: '7',
-        PROJECTS_OBSERVER_CREDENTIAL: 'cred_1',
+        PROJECTS_DELEGATION_TOKEN: 'tok_worker',
       },
       4242
     )
@@ -267,18 +259,9 @@ describe('runGuard', () => {
       sessionId: 'thr_123',
       transcriptPath: '/tmp/rollout.jsonl',
       reporterPid: 4242,
-      ids: {
-        organizationId: 'org_1',
-        projectId: 'prj_1',
-        runId: 'imprun_1',
-        executionId: 'agex_1',
-        harnessSessionId: 'hses_1',
-        harnessKey: 'codex',
-        observerId: 'rtobs_1',
-        observerIncarnation: 'inc_1',
-        capabilityRevision: 7,
-      },
-      credential: 'cred_1',
+      harnessVersion: null,
+      executionId: 'agex_1',
+      delegationToken: 'tok_worker',
     })
 
     const failing = broker({
@@ -296,27 +279,23 @@ describe('runGuard', () => {
     expect(allowed).toEqual({ exitCode: 0, stdout: '', stderr: '' })
   })
 
-  it('harvests worker fallbacks and survives garbage input', async () => {
-    const candidate = buildAttachCandidate(
-      'muse-code',
-      'not json',
-      {
-        PROJECTS_WORKER_PROJECT_ID: 'prj_w',
-        PROJECTS_WORKER_RUN_ID: 'run_w',
-        PROJECTS_CAPABILITY_REVISION: 'nope',
-      },
-      99
-    )
-    expect(candidate).toMatchObject({
+  it('harvests only execution proof and survives garbage input', async () => {
+    const candidate = buildAttachCandidate('not json', {}, 99)
+    expect(candidate).toEqual({
       transcriptPath: null,
       reporterPid: 99,
-      ids: {
-        projectId: 'prj_w',
-        runId: 'run_w',
-        harnessKey: 'muse-code',
-        capabilityRevision: undefined,
-      },
-      credential: null,
+      harnessVersion: null,
+      executionId: null,
+      delegationToken: null,
+    })
+    const versioned = buildAttachCandidate(
+      JSON.stringify({ harness_version: '1.2.3' }),
+      { PROJECTS_TRANSCRIPT_PATH: ' /tmp/t.jsonl ' },
+      7
+    )
+    expect(versioned).toMatchObject({
+      transcriptPath: '/tmp/t.jsonl',
+      harnessVersion: '1.2.3',
     })
   })
 

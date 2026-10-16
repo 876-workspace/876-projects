@@ -319,6 +319,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.readExecutionAdmission
   )
+  router.post(
+    '/delivery/executions/:executionId/attach',
+    [requireInternalKey, requireModules('delivery')],
+    controller.attachExecutionNativeSession
+  )
   router.patch(
     '/delivery/executions/:executionId',
     [requireInternalKey, requireModules('delivery')],

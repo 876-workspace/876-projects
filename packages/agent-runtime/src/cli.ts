@@ -1,3 +1,9 @@
+import {
+  inspectGuardInstall,
+  installGuardHooks,
+  type GuardHarness,
+  type GuardInstallScope,
+} from '@876/live-runtime'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import {
   initProjectsContract,
@@ -253,7 +259,7 @@ function usage(out: CliOutput): number {
     'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
   )
   out.log(
-    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--dry-run] [--check]'
+    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--guard-harness <key>...] [--guard-scope <user|project|managed>] [--managed-path <path>] [--dry-run] [--check]'
   )
   out.log(
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
@@ -289,6 +295,126 @@ function flagValues(args: string[], flag: string): string[] {
       values.push(args[i + 1] as string)
   }
   return values
+}
+
+const GUARD_HARNESS_ALIASES: Record<string, GuardHarness> = {
+  'claude-code': 'claude-code',
+  claude: 'claude-code',
+  codex: 'codex',
+  'muse-code': 'muse-code',
+  muse: 'muse-code',
+}
+
+function guardScopeFlag(rest: string[]): GuardInstallScope | null {
+  const scope = flagValue(rest, '--guard-scope')
+  if (scope === undefined) return 'user'
+  if (scope === 'user' || scope === 'project' || scope === 'managed')
+    return scope
+  return null
+}
+
+async function selectGuardHarnesses(
+  env: HostEnvironment,
+  rest: string[]
+): Promise<{ harnesses: GuardHarness[] } | { error: string }> {
+  const explicit = flagValues(rest, '--guard-harness')
+  if (explicit.length > 0) {
+    const harnesses: GuardHarness[] = []
+    for (const name of explicit) {
+      const mapped = GUARD_HARNESS_ALIASES[name]
+      if (!mapped)
+        return {
+          error: `unknown guard harness "${name}" (expected claude-code, codex, or muse-code)`,
+        }
+      if (!harnesses.includes(mapped)) harnesses.push(mapped)
+    }
+    return { harnesses }
+  }
+  const single = flagValue(rest, '--harness')
+  if (single) {
+    // MCP-only harnesses (opencode/cline/gemini) have no guard: selecting
+    // one skips guard install instead of failing the whole init.
+    const mapped = GUARD_HARNESS_ALIASES[single]
+    return { harnesses: mapped ? [mapped] : [] }
+  }
+  const detections = await discoverHarnesses(env)
+  const harnesses: GuardHarness[] = []
+  for (const detection of detections) {
+    if (!detection.installed) continue
+    const mapped = GUARD_HARNESS_ALIASES[detection.id]
+    if (mapped && !harnesses.includes(mapped)) harnesses.push(mapped)
+  }
+  return { harnesses }
+}
+
+async function commandGuardInstall(
+  env: HostEnvironment,
+  out: CliOutput,
+  rest: string[],
+  root: string
+): Promise<number> {
+  const scope = guardScopeFlag(rest)
+  if (!scope) {
+    out.log(
+      JSON.stringify({
+        ok: false,
+        error: 'unknown --guard-scope (expected user, project, or managed)',
+      })
+    )
+    return 2
+  }
+  const selected = await selectGuardHarnesses(env, rest)
+  if ('error' in selected) {
+    out.log(JSON.stringify({ ok: false, error: selected.error }))
+    return 2
+  }
+  const managedPath = flagValue(rest, '--managed-path')
+  const installs = []
+  for (const harness of selected.harnesses) {
+    if (rest.includes('--dry-run')) {
+      const inspected = await inspectGuardInstall(
+        harness,
+        scope,
+        {
+          homeDir: env.homeDir,
+          platform: env.platform,
+        },
+        { projectRoot: root, managedPath }
+      )
+      installs.push({ harness, scope, dryRun: true, ...inspected })
+      continue
+    }
+    const installed = await installGuardHooks(
+      harness,
+      scope,
+      { homeDir: env.homeDir, platform: env.platform },
+      { projectRoot: root, managedPath }
+    )
+    installs.push({ harness, scope, ...installed })
+  }
+  const failed = installs.filter((install) => 'ok' in install && !install.ok)
+  out.log(JSON.stringify({ ok: failed.length === 0, installs }, null, 2))
+  return failed.length === 0 ? 0 : 1
+}
+
+async function guardDoctor(
+  env: HostEnvironment,
+  root: string
+): Promise<Record<string, Record<string, unknown>>> {
+  const report: Record<string, Record<string, unknown>> = {}
+  for (const harness of ['claude-code', 'codex', 'muse-code'] as const) {
+    const guardEnv = {
+      homeDir: env.homeDir,
+      platform: env.platform,
+    }
+    report[harness] = {
+      user: await inspectGuardInstall(harness, 'user', guardEnv),
+      project: await inspectGuardInstall(harness, 'project', guardEnv, {
+        projectRoot: root,
+      }),
+    }
+  }
+  return report
 }
 
 async function commandAgentRun(
@@ -439,6 +565,8 @@ export async function runCli(
         ? await commandEnsure(env, out, [selected, ...syncFlags])
         : await commandSync(env, out, syncFlags)
       if (registrationCode !== 0) return registrationCode
+      const guardCode = await commandGuardInstall(env, out, rest, root)
+      if (guardCode !== 0) return guardCode
     }
     const health = await inspectProjectsContract(root)
     out.log(
@@ -446,6 +574,7 @@ export async function runCli(
         {
           ...health,
           harnesses: await discoverHarnesses(env),
+          guard: await guardDoctor(env, root),
           activation: 'unverified',
           note: 'Registration is not activation or observed Live. Verify the actual native session after setup.',
         },

@@ -38,8 +38,9 @@ export type GuardBrokerPort = {
     sessionId: string
     transcriptPath: string | null
     reporterPid: number | null
-    ids: Record<string, string | number | undefined>
-    credential: string | null
+    harnessVersion: string | null
+    executionId: string | null
+    delegationToken: string | null
   }): Promise<{ attached: boolean; reason?: string; recipe: boolean }>
   check(input: {
     harness: string
@@ -82,56 +83,46 @@ export type GuardRunInput = {
   attach?: {
     transcriptPath: string | null
     reporterPid: number | null
-    ids: Record<string, string | number | undefined>
-    credential: string | null
+    harnessVersion: string | null
+    executionId: string | null
+    delegationToken: string | null
   }
 }
 
 /**
  * Harvest a session-start attach candidate from the launcher-injected
- * environment plus the hook payload's transcript path. The guard is a
- * direct harness child, so its own pid anchors the ancestry walk.
+ * environment plus the hook payload's transcript path. Only the execution
+ * id and delegation token travel with the worker; every lineage fact is
+ * server-derived. The guard is a direct harness child, so its own pid
+ * anchors the ancestry walk (and the pending-claim lookup under cleared
+ * env, where the ids are absent).
  */
 export function buildAttachCandidate(
-  harnessId: string,
   stdin: string,
   env: NodeJS.ProcessEnv,
   reporterPid: number
 ): NonNullable<GuardRunInput['attach']> {
   let transcriptPath = env['PROJECTS_TRANSCRIPT_PATH']?.trim() || null
-  if (!transcriptPath) {
-    try {
-      const payload = JSON.parse(stdin) as Record<string, unknown>
+  let harnessVersion: string | null = null
+  try {
+    const payload = JSON.parse(stdin) as Record<string, unknown>
+    if (!transcriptPath) {
       const fromHook = payload['transcript_path'] ?? payload['transcriptPath']
       transcriptPath =
         typeof fromHook === 'string' && fromHook.trim() ? fromHook.trim() : null
-    } catch {
-      transcriptPath = null
     }
+    const version = payload['harness_version'] ?? payload['harnessVersion']
+    harnessVersion =
+      typeof version === 'string' && version.trim() ? version.trim() : null
+  } catch {
+    // Payload probes are best effort; attach proceeds without them.
   }
-  const revision = Number(env['PROJECTS_CAPABILITY_REVISION'])
   return {
     transcriptPath,
     reporterPid,
-    ids: {
-      organizationId: env['PROJECTS_ORGANIZATION_ID']?.trim() || undefined,
-      projectId:
-        env['PROJECTS_PROJECT_ID']?.trim() ||
-        env['PROJECTS_WORKER_PROJECT_ID']?.trim() ||
-        undefined,
-      runId:
-        env['PROJECTS_RUN_ID']?.trim() ||
-        env['PROJECTS_WORKER_RUN_ID']?.trim() ||
-        undefined,
-      executionId: env['PROJECTS_EXECUTION_ID']?.trim() || undefined,
-      harnessSessionId: env['PROJECTS_HARNESS_SESSION_ID']?.trim() || undefined,
-      harnessKey: env['PROJECTS_HARNESS_KEY']?.trim() || harnessId,
-      observerId: env['PROJECTS_OBSERVER_ID']?.trim() || undefined,
-      observerIncarnation:
-        env['PROJECTS_OBSERVER_INCARNATION']?.trim() || undefined,
-      capabilityRevision: Number.isFinite(revision) ? revision : undefined,
-    },
-    credential: env['PROJECTS_OBSERVER_CREDENTIAL']?.trim() || null,
+    harnessVersion,
+    executionId: env['PROJECTS_EXECUTION_ID']?.trim() || null,
+    delegationToken: env['PROJECTS_DELEGATION_TOKEN']?.trim() || null,
   }
 }
 
@@ -252,8 +243,9 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
             sessionId: call.sessionId,
             transcriptPath: input.attach.transcriptPath,
             reporterPid: input.attach.reporterPid,
-            ids: input.attach.ids,
-            credential: input.attach.credential,
+            harnessVersion: input.attach.harnessVersion,
+            executionId: input.attach.executionId,
+            delegationToken: input.attach.delegationToken,
           })
         } catch {
           // Attach gap; enforcement lands on the first tool call.

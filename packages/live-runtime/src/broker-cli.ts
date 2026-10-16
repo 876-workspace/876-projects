@@ -1,10 +1,15 @@
 import { rm } from 'node:fs/promises'
-import { executionAdmissionSchema } from '@876/projects/admission'
 import {
+  attachFactsSchema,
+  executionAdmissionSchema,
+} from '@876/projects/admission'
+import {
+  AttachRejected,
   LiveBroker,
   ServerUnreachable,
   type BrokerServerPort,
   type NativeTaskSyncSnapshot,
+  type VerifyAttachInput,
 } from './broker'
 import {
   parseBinding,
@@ -57,6 +62,40 @@ function serverPortFromEnv(): BrokerServerPort | null {
           `admission projection failed: ${body.error?.code ?? response.status}`
         )
       return executionAdmissionSchema.parse(body.data)
+    },
+    verifyAttach: async (input: VerifyAttachInput) => {
+      const url =
+        `${apiUrl}/v1/organizations/${encodeURIComponent(organizationId)}` +
+        `/delivery/executions/${encodeURIComponent(input.executionId)}/attach`
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            delegationToken: input.delegationToken,
+            nativeSessionId: input.nativeSessionId,
+            harnessKey: input.harnessKey,
+            ...(input.harnessVersion
+              ? { harnessVersion: input.harnessVersion }
+              : {}),
+          }),
+          signal: AbortSignal.timeout(10_000),
+        })
+      } catch {
+        throw new ServerUnreachable()
+      }
+      if (response.status >= 500) throw new ServerUnreachable()
+      const body = (await response.json().catch(() => ({}))) as {
+        data?: unknown
+        error?: { code?: string }
+      }
+      if (!response.ok || !body.data)
+        throw new AttachRejected(body.error?.code ?? `http-${response.status}`)
+      return attachFactsSchema.parse(body.data)
     },
     syncNativeTasks: async (
       runId: string,
@@ -156,13 +195,6 @@ async function serve() {
         })
       }
       case 'attach': {
-        const ids = params['ids']
-        if (typeof ids !== 'object' || ids === null)
-          throw new Error('malformed attach candidate')
-        const record = ids as Record<string, unknown>
-        const text = (value: unknown) =>
-          typeof value === 'string' ? value : undefined
-        const revision = record['capabilityRevision']
         return broker.attach({
           harness: String(params['harness'] ?? ''),
           sessionId: String(params['sessionId'] ?? ''),
@@ -174,21 +206,17 @@ async function serve() {
             typeof params['reporterPid'] === 'number'
               ? params['reporterPid']
               : null,
-          ids: {
-            organizationId: text(record['organizationId']),
-            projectId: text(record['projectId']),
-            runId: text(record['runId']),
-            executionId: text(record['executionId']),
-            harnessSessionId: text(record['harnessSessionId']),
-            harnessKey: text(record['harnessKey']),
-            observerId: text(record['observerId']),
-            observerIncarnation: text(record['observerIncarnation']),
-            capabilityRevision:
-              typeof revision === 'number' ? revision : undefined,
-          },
-          credential:
-            typeof params['credential'] === 'string'
-              ? params['credential']
+          harnessVersion:
+            typeof params['harnessVersion'] === 'string'
+              ? params['harnessVersion']
+              : null,
+          executionId:
+            typeof params['executionId'] === 'string'
+              ? params['executionId']
+              : null,
+          delegationToken:
+            typeof params['delegationToken'] === 'string'
+              ? params['delegationToken']
               : null,
         })
       }

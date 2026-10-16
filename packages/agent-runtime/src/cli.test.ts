@@ -88,3 +88,152 @@ describe('876 mcp', () => {
     expect(typeof parsed.runtime.commit).toBe('string')
   })
 })
+
+describe('876 projects guard', () => {
+  async function fixtureRepo(): Promise<string> {
+    const repo = await mkdtemp(join(tmpdir(), 'agent-runtime-repo-'))
+    fixtureDirs.push(repo)
+    return repo
+  }
+
+  it('init installs project-scope guard hooks and doctor reports them', async () => {
+    const { readFile } = await import('node:fs/promises')
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const out = collector()
+    const code = await runCli(
+      [
+        'projects',
+        'init',
+        '--repo',
+        repo,
+        '--guard-harness',
+        'codex',
+        '--guard-scope',
+        'project',
+      ],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    const guardLine = out.lines.find((line) =>
+      line.includes('"installs"')
+    ) as string
+    expect(JSON.parse(guardLine)).toMatchObject({ ok: true })
+    const hooks = JSON.parse(
+      await readFile(join(repo, '.codex', 'hooks.json'), 'utf8')
+    )
+    expect(hooks.hooks.PreToolUse[0].hooks[0].command).toBe(
+      '876-guard pretooluse codex'
+    )
+
+    const doctorOut = collector()
+    expect(
+      await runCli(['projects', 'doctor', '--repo', repo], env, doctorOut)
+    ).toBe(0)
+    const doctor = JSON.parse(doctorOut.lines.join('\n'))
+    expect(doctor.guard.codex.project).toMatchObject({ state: 'current' })
+    expect(doctor.guard.codex.user).toMatchObject({ state: 'missing' })
+  })
+
+  it('rejects unknown guard harnesses and scopes', async () => {
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const badHarness = collector()
+    expect(
+      await runCli(
+        ['projects', 'init', '--repo', repo, '--guard-harness', 'nope'],
+        env,
+        badHarness
+      )
+    ).toBe(2)
+    expect(badHarness.lines.join('\n')).toContain('unknown guard harness')
+    const badScope = collector()
+    expect(
+      await runCli(
+        [
+          'projects',
+          'init',
+          '--repo',
+          repo,
+          '--guard-harness',
+          'codex',
+          '--guard-scope',
+          'galaxy',
+        ],
+        env,
+        badScope
+      )
+    ).toBe(2)
+    expect(badScope.lines.join('\n')).toContain('unknown --guard-scope')
+  })
+
+  it('refuses managed scope without elevation guidance and skips MCP-only harnesses', async () => {
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const managed = collector()
+    expect(
+      await runCli(
+        [
+          'projects',
+          'init',
+          '--repo',
+          repo,
+          '--guard-harness',
+          'codex',
+          '--guard-scope',
+          'managed',
+        ],
+        env,
+        managed
+      )
+    ).toBe(1)
+    expect(managed.lines.join('\n')).toContain('requirements.toml')
+
+    const skipped = collector()
+    expect(
+      await runCli(
+        ['projects', 'init', '--repo', repo, '--harness', 'opencode'],
+        env,
+        skipped
+      )
+    ).toBe(0)
+    const guardLine = skipped.lines.find((line) =>
+      line.includes('"installs"')
+    ) as string
+    expect(JSON.parse(guardLine)).toEqual({ ok: true, installs: [] })
+  })
+
+  it('dry-run inspects without writing', async () => {
+    const { access } = await import('node:fs/promises')
+    const env = await emptyEnv()
+    const repo = await fixtureRepo()
+    const out = collector()
+    expect(
+      await runCli(
+        [
+          'projects',
+          'init',
+          '--repo',
+          repo,
+          '--guard-harness',
+          'codex',
+          '--dry-run',
+        ],
+        env,
+        out
+      )
+    ).toBe(0)
+    await expect(
+      access(join(env.homeDir, '.codex', 'hooks.json'))
+    ).rejects.toThrow()
+    const guardLine = out.lines.find((line) =>
+      line.includes('"installs"')
+    ) as string
+    expect(JSON.parse(guardLine).installs[0]).toMatchObject({
+      harness: 'codex',
+      dryRun: true,
+      state: 'missing',
+    })
+  })
+})

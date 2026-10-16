@@ -33,12 +33,23 @@ const CHECK = {
 }
 
 async function brokerWith(
-  server: BrokerServerPort | null,
+  server:
+    | (Pick<BrokerServerPort, 'readAdmission'> &
+        Partial<Pick<BrokerServerPort, 'verifyAttach' | 'syncNativeTasks'>>)
+    | null,
   now: number = NOW
 ): Promise<{ broker: LiveBroker; dataDir: string }> {
   const dataDir = await mkdtemp(join(tmpdir(), 'live-broker-'))
+  const port: BrokerServerPort | null = server
+    ? {
+        verifyAttach: async () => {
+          throw new Error('verifyAttach not stubbed')
+        },
+        ...server,
+      }
+    : null
   return {
-    broker: new LiveBroker({ dataDir, server, now: () => now }),
+    broker: new LiveBroker({ dataDir, server: port, now: () => now }),
     dataDir,
   }
 }
@@ -50,6 +61,9 @@ function admittedServer() {
       reasonCode: 'harness-version-uncertified' as const,
       level: 'L1' as const,
     })),
+    verifyAttach: vi.fn(async () => {
+      throw new Error('verifyAttach not stubbed')
+    }),
   }
 }
 
@@ -287,37 +301,68 @@ describe('LiveBroker observer repair', () => {
 })
 
 describe('LiveBroker attach', () => {
+  const FACTS = {
+    organizationId: 'org_1',
+    projectId: 'prj_1',
+    runId: 'imprun_1',
+    executionId: 'agex_1',
+    harnessSessionId: 'hses_1',
+    harnessKey: 'codex',
+    observerId: 'rtobs_1',
+    observerIncarnation: 'cred_9',
+    capabilityRevision: 1,
+    credential: 'pjrt_secret',
+  }
+
+  function attachServer(facts = FACTS) {
+    const base = admittedServer()
+    return {
+      ...base,
+      verifyAttach: vi.fn(async () => ({ ...facts })),
+    }
+  }
+
   function candidate(overrides = {}) {
     return {
       harness: 'codex',
       sessionId: 'native_1',
       transcriptPath: '/tmp/rollout.jsonl',
       reporterPid: process.pid,
-      ids: {
-        organizationId: 'org_1',
-        projectId: 'prj_1',
-        runId: 'imprun_1',
-        executionId: 'agex_1',
-        harnessSessionId: 'hses_1',
-        harnessKey: 'codex',
-        observerId: 'rtobs_1',
-        observerIncarnation: 'inc_1',
-        capabilityRevision: 7,
-      },
-      credential: null,
+      executionId: 'agex_1',
+      delegationToken: 'tok_worker',
       ...overrides,
     }
   }
 
-  it('attaches worker ids after server verification and writes the registry', async () => {
-    const { broker, dataDir } = await brokerWith(admittedServer())
+  it('stores the server-derived binding, credential, and registry', async () => {
+    const server = attachServer()
+    const { broker, dataDir } = await brokerWith(server)
     const result = await broker.attach(candidate())
     expect(result).toEqual({ attached: true, recipe: false })
+    expect(server.verifyAttach).toHaveBeenCalledWith({
+      executionId: 'agex_1',
+      delegationToken: 'tok_worker',
+      nativeSessionId: 'native_1',
+      harnessKey: 'codex',
+      harnessVersion: null,
+    })
     const stored = JSON.parse(
       await readFile(join(dataDir, 'bindings.json'), 'utf8')
     )
     expect(stored.bindings).toHaveLength(1)
-    expect(stored.bindings[0].executionId).toBe('agex_1')
+    expect(stored.bindings[0]).toMatchObject({
+      organizationId: 'org_1',
+      executionId: 'agex_1',
+      harnessSessionId: 'hses_1',
+      nativeSessionId: 'native_1',
+      observerId: 'rtobs_1',
+      observerIncarnation: 'cred_9',
+      capabilityRevision: 1,
+    })
+    const credentials = JSON.parse(
+      await readFile(join(dataDir, 'observer-credentials.json'), 'utf8')
+    )
+    expect(credentials['rtobs_1']).toBe('pjrt_secret')
     const registry = JSON.parse(
       await readFile(
         join(dataDir, 'native-sessions', 'codex', 'native_1.json'),
@@ -331,30 +376,67 @@ describe('LiveBroker attach', () => {
     })
   })
 
-  it('rejects incomplete, mismatched, and unverifiable attaches', async () => {
-    const { broker } = await brokerWith(admittedServer())
+  it('resolves the launcher pending claim under cleared env', async () => {
+    const { spawn } = await import('node:child_process')
+    const { symlink } = await import('node:fs/promises')
+    const { writePendingAttach, readPendingAttach } = await import('./pending')
+    const dir = await mkdtemp(join(tmpdir(), 'live-attach-'))
+    const harnessLink = join(dir, 'codex')
+    await symlink(process.execPath, harnessLink)
+    const child = spawn(harnessLink, ['-e', 'setTimeout(() => {}, 15000)'], {
+      stdio: 'ignore',
+    })
+    try {
+      const server = attachServer()
+      const { broker, dataDir } = await brokerWith(server)
+      await writePendingAttach(dataDir, child.pid ?? 0, {
+        executionId: 'agex_1',
+        delegationToken: 'tok_worker',
+        writtenAt: Math.floor(Date.now() / 1000),
+      })
+      const result = await broker.attach(
+        candidate({
+          reporterPid: child.pid ?? 0,
+          executionId: null,
+          delegationToken: null,
+        })
+      )
+      expect(result).toEqual({ attached: true, recipe: false })
+      expect(server.verifyAttach).toHaveBeenCalledWith(
+        expect.objectContaining({ executionId: 'agex_1' })
+      )
+      // Consumed on first use.
+      expect(await readPendingAttach(dataDir, child.pid ?? 0)).toBeNull()
+    } finally {
+      child.kill('SIGKILL')
+    }
+  })
+
+  it('rejects incomplete, refused, and unverifiable attaches', async () => {
+    const { broker } = await brokerWith(attachServer())
     await expect(
-      broker.attach(candidate({ ids: { executionId: 'agex_1' } }))
+      broker.attach(candidate({ executionId: null, delegationToken: null }))
     ).resolves.toMatchObject({ attached: false, reason: 'incomplete' })
     await expect(
       broker.attach(candidate({ harness: '', sessionId: '' }))
     ).resolves.toMatchObject({ attached: false, reason: 'no-identity' })
 
-    const mismatchServer = {
-      readAdmission: vi.fn(async () => ({
-        state: 'repair_required' as const,
-        reasonCode: 'execution-session-mismatch' as const,
-        level: 'L1' as const,
-      })),
+    const { AttachRejected } = await import('./broker')
+    const refusedServer = {
+      ...admittedServer(),
+      verifyAttach: vi.fn(async () => {
+        throw new AttachRejected('projects/delegation-token-invalid')
+      }),
     }
-    const mismatch = await brokerWith(mismatchServer)
-    await expect(mismatch.broker.attach(candidate())).resolves.toMatchObject({
+    const refused = await brokerWith(refusedServer)
+    await expect(refused.broker.attach(candidate())).resolves.toMatchObject({
       attached: false,
-      reason: 'execution-session-mismatch',
+      reason: 'projects/delegation-token-invalid',
     })
 
     const failingServer = {
-      readAdmission: vi.fn(async () => {
+      ...admittedServer(),
+      verifyAttach: vi.fn(async () => {
         throw new Error('down')
       }),
     }
@@ -386,7 +468,7 @@ describe('LiveBroker attach', () => {
     const previousPath = process.env['PATH']
     process.env['PATH'] = `${dir}${previousPath ? `:${previousPath}` : ''}`
     try {
-      const { broker } = await brokerWith(admittedServer())
+      const { broker } = await brokerWith(attachServer())
       const result = await broker.attach(
         candidate({ reporterPid: child.pid ?? 0 })
       )

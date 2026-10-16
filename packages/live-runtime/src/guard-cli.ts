@@ -48,12 +48,7 @@ async function main() {
     stdin,
     ...(mode === 'session-start'
       ? {
-          attach: buildAttachCandidate(
-            harnessId,
-            stdin,
-            process.env,
-            process.pid
-          ),
+          attach: buildAttachCandidate(stdin, process.env, process.pid),
         }
       : {}),
     policy: {

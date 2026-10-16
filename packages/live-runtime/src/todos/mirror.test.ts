@@ -44,6 +44,9 @@ async function mirrorBroker() {
         level: 'L1' as const,
       })),
       syncNativeTasks,
+      verifyAttach: vi.fn(async () => {
+        throw new Error('verifyAttach not stubbed')
+      }),
     },
   })
   broker.setBinding(binding())
@@ -194,6 +197,9 @@ describe('broker todo mirror', () => {
           level: 'L1' as const,
         })),
         syncNativeTasks,
+        verifyAttach: vi.fn(async () => {
+          throw new Error('verifyAttach not stubbed')
+        }),
       },
     })
     restarted.setBinding(binding())

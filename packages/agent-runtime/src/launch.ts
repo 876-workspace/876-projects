@@ -2,6 +2,11 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 
+import {
+  brokerDataDir,
+  consumePendingAttach,
+  writePendingAttach,
+} from '@876/live-runtime'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import { discoverHarnesses } from './harnesses/index.js'
@@ -274,7 +279,13 @@ export type SpawnResult = {
 
 export type SpawnFn = (
   command: string[],
-  options: { cwd?: string; env: Record<string, string>; timeoutMs?: number }
+  options: {
+    cwd?: string
+    env: Record<string, string>
+    timeoutMs?: number
+    /** Fired synchronously after fork with the child pid (or null). */
+    onSpawn?: (pid: number | null) => void
+  }
 ) => Promise<SpawnResult>
 
 export type LaunchOutcome = {
@@ -293,7 +304,12 @@ export type LaunchOutcome = {
 
 export function defaultSpawn(
   command: string[],
-  options: { cwd?: string; env: Record<string, string>; timeoutMs?: number }
+  options: {
+    cwd?: string
+    env: Record<string, string>
+    timeoutMs?: number
+    onSpawn?: (pid: number | null) => void
+  }
 ): Promise<SpawnResult> {
   return new Promise((resolve) => {
     const [file, ...args] = command
@@ -302,6 +318,11 @@ export function defaultSpawn(
       env: options.env,
       stdio: 'inherit',
     })
+    try {
+      options.onSpawn?.(child.pid ?? null)
+    } catch {
+      // A throwing listener must not fail the spawn.
+    }
     let timedOut = false
     let escalationTimer: ReturnType<typeof setTimeout> | null = null
     const timer =
@@ -546,15 +567,39 @@ export async function launchAgent(
       : {}
   let result: SpawnResult
   let spawnError: string | null = null
+  let pendingPid: number | null = null
+  // Tracked workers self-attach from session-start; the pid-keyed pending
+  // claim covers cleared-env harnesses (Muse) where hook env is stripped.
+  // Best effort: a failed write only loses the pending path, never the
+  // launch, and the broker consumes plus sweeps claims on attach.
+  const claimDataDir = brokerDataDir(host.homeDir)
+  const claimExecutionId = executionId
+  const claimToken = token
+  const onSpawn =
+    claimExecutionId && claimToken
+      ? (pid: number | null) => {
+          if (pid === null) return
+          pendingPid = pid
+          void writePendingAttach(claimDataDir, pid, {
+            executionId: claimExecutionId,
+            delegationToken: claimToken,
+            writtenAt: Math.floor(Date.now() / 1000),
+          }).catch(() => {})
+        }
+      : undefined
   try {
     result = await spawn(launchCommand, {
       cwd: request.cwd,
       env: { ...childEnv.env, ...injection },
       timeoutMs: request.timeoutMs,
+      ...(onSpawn ? { onSpawn } : {}),
     })
   } catch (error) {
     spawnError = error instanceof Error ? error.message : String(error)
     result = { exitCode: null, signal: null, timedOut: false }
+  } finally {
+    if (pendingPid !== null)
+      await consumePendingAttach(claimDataDir, pendingPid).catch(() => {})
   }
 
   const status =
