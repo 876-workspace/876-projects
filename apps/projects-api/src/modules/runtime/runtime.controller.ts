@@ -24,9 +24,7 @@ import {
   serializeTaskRollup,
   serializeTimelineEntry,
 } from './runtime.serializers.js'
-import {
-  runtimeObserverPrincipal,
-} from './runtime.observer-auth.js'
+import { runtimeObserverPrincipal } from './runtime.observer-auth.js'
 import {
   OTLP_PROTOBUF_CONTENT_TYPE,
   receiveOtlp,
@@ -67,15 +65,12 @@ export async function receiveOtlpBatch(req: Request, res: Response) {
   const headerSignal = headerValue(req.headers['x-876-otlp-signal'])
   const signal: OtlpSignal | null =
     query.signal ??
-    (headerSignal === 'traces' || headerSignal === 'logs'
-      ? headerSignal
-      : null)
+    (headerSignal === 'traces' || headerSignal === 'logs' ? headerSignal : null)
   return sendProjectsResult(
     res,
     await receiveOtlp(params.organizationId, principal.rawToken, {
       contentType:
-        headerValue(req.headers['content-type']) ??
-        OTLP_PROTOBUF_CONTENT_TYPE,
+        headerValue(req.headers['content-type']) ?? OTLP_PROTOBUF_CONTENT_TYPE,
       body,
       signal,
       harnessKey: headerValue(req.headers['x-876-harness']),
@@ -161,7 +156,11 @@ export async function mintRuntimeObserverCredential(
   const body = mintObserverCredentialBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await mintObserverCredential(params.organizationId, params.observerId, body),
+    await mintObserverCredential(
+      params.organizationId,
+      params.observerId,
+      body
+    ),
     201
   )
 }
@@ -198,7 +197,8 @@ export async function recordRuntimeObserverHeartbeat(
       params.organizationId,
       principal.observerInstanceId,
       body,
-      { hasMcpActivity: false, hasProcessActivity: true }
+      { hasMcpActivity: false, hasProcessActivity: true },
+      principal.credentialId
     ),
     200
   )
@@ -235,10 +235,14 @@ export async function claimRuntimeBinding(req: Request, res: Response) {
   const body = claimBindingRouteBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await claimBindingForExecution(params.organizationId, body.externalSessionId, {
-      executionId: body.executionId,
-      harnessSessionId: body.harnessSessionId ?? null,
-    }),
+    await claimBindingForExecution(
+      params.organizationId,
+      body.externalSessionId,
+      {
+        executionId: body.executionId,
+        harnessSessionId: body.harnessSessionId ?? null,
+      }
+    ),
     200
   )
 }
@@ -281,10 +285,7 @@ export async function readExecutionObserver(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await getExecutionObserverStatus(
-      params.organizationId,
-      params.executionId
-    ),
+    await getExecutionObserverStatus(params.organizationId, params.executionId),
     200
   )
 }

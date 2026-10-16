@@ -77,6 +77,98 @@ export function liveWork(overrides: Partial<ActiveDeliveryWork> = {}) {
   })
 }
 
+/**
+ * Takeover shape: a current orchestrator with one live subagent plus
+ * completed, failed, and canceled previous attempts. Statuses come from
+ * the record (status, finishedAt, displayState) — never inferred.
+ */
+export function liveWorkWithAttempts() {
+  const base = {
+    role: 'implementer',
+    modelKey: 'gpt-6-sol',
+    rawModelIdentifier: null,
+    harnessKey: 'codex-cli',
+    routeKey: null,
+    startedAt: 800,
+    lastActivityAt: 970,
+    sessionLastSeenAt: null,
+    reportStatus: null,
+    harnessSessionId: null,
+  } as const
+  const livePresence = {
+    state: 'live',
+    lastActivityAt: 970,
+    ageSeconds: 30,
+    expiresAt: 1030,
+  } as const
+  const pastPresence = (at: number) =>
+    ({
+      state: 'offline',
+      lastActivityAt: at,
+      ageSeconds: null,
+      expiresAt: null,
+    }) as const
+  return liveWork({
+    orchestrator: {
+      ...base,
+      id: 'exec-root',
+      role: 'orchestrator',
+      status: 'running',
+      presence: livePresence,
+    },
+    activeExecutions: [
+      {
+        ...base,
+        id: 'exec-child',
+        parentExecutionId: 'exec-root',
+        status: 'running',
+        rawModelIdentifier: 'gpt-6.1-sol',
+        modelKey: null,
+        presence: livePresence,
+      },
+      {
+        ...base,
+        id: 'exec-done',
+        status: 'completed',
+        finishedAt: 950,
+        lastActivityAt: 950,
+        presence: pastPresence(950),
+        displayState: {
+          state: 'completed',
+          reasonCode: 'execution-completed',
+          evidence: [],
+        },
+      },
+      {
+        ...base,
+        id: 'exec-failed',
+        status: 'failed',
+        finishedAt: 940,
+        lastActivityAt: 940,
+        presence: pastPresence(940),
+        displayState: {
+          state: 'failed',
+          reasonCode: 'execution-failed',
+          evidence: [],
+        },
+      },
+      {
+        ...base,
+        id: 'exec-canceled',
+        status: 'canceled',
+        finishedAt: 930,
+        lastActivityAt: 930,
+        presence: pastPresence(930),
+        displayState: {
+          state: 'canceled',
+          reasonCode: 'execution-canceled',
+          evidence: [],
+        },
+      },
+    ],
+  })
+}
+
 export function liveScope() {
   const work = liveWork()
   return activeDeliveryScopeSchema.parse({

@@ -21,6 +21,7 @@ import {
   executionDisplayStateDetailSchema,
   executionDisplayStateSchema,
 } from './runtime/display-state'
+import { executionRuntimeDimensionsSchema } from './runtime/projection'
 
 export const EXECUTION_REPORT_KINDS = [
   'orchestration',
@@ -292,6 +293,7 @@ export const activeExecutionSummarySchema = z.object({
     .optional(),
   presence: executionPresenceSchema.optional(),
   displayState: executionDisplayStateDetailSchema.optional(),
+  runtime: executionRuntimeDimensionsSchema.optional(),
   currentActivity: z
     .object({ activity: z.string(), at: z.number() })
     .nullable()

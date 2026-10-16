@@ -36,14 +36,26 @@ async function defaultWrite(path: string, line: string): Promise<void> {
   await appendFile(path, line, { mode: 0o600 })
 }
 
+// Serializes timing appends so the spool keeps call order. Concurrent
+// fire-and-forget appends can otherwise land out of order, which corrupts
+// the claim/renew timing series the spool exists to measure.
+let pending: Promise<void> = Promise.resolve()
+
 /** Best-effort local timing spool; failures never affect presence or the child. */
 export async function appendPresenceBaseline(
   env: Record<string, string | undefined>,
   record: PresenceBaselineRecord,
   write: BaselineWriter = defaultWrite
 ): Promise<void> {
+  const task = pending.then(() =>
+    write(presenceBaselinePath(env), `${JSON.stringify(record)}\n`)
+  )
+  pending = task.then(
+    () => undefined,
+    () => undefined
+  )
   try {
-    await write(presenceBaselinePath(env), `${JSON.stringify(record)}\n`)
+    await task
   } catch {
     // Baseline capture must never fail presence or the wrapped command.
   }

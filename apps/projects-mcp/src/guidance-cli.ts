@@ -79,7 +79,7 @@ void main().catch(() => {
         runtimeHookOutput(
           harness,
           observedEvent,
-          `${RUNTIME_INVARIANT}\nGUIDANCE_NOT_RESOLVED: Preserve known IDs and repair tracking while authorized work continues.`,
+          `${RUNTIME_INVARIANT}\nGUIDANCE_NOT_RESOLVED: Preserve known IDs and repair tracking. Live presence loss requires repair before continuing work.`,
           process.env.PROJECTS_GUIDANCE_MODE !== 'canary'
         )
       )

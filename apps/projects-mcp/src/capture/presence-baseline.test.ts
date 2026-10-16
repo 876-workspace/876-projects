@@ -47,6 +47,27 @@ describe('presence baseline spool', () => {
     expect(JSON.parse(lines[1]).event).toBe('presence.renew')
   })
 
+  it('keeps call order across concurrent fire-and-forget appends', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'baseline-order-'))
+    const path = join(dir, 'spool.jsonl')
+    const env = { PROJECTS_PRESENCE_BASELINE_PATH: path }
+    const events = Array.from(
+      { length: 20 },
+      (_, index) => `presence.${index % 2 === 0 ? 'claim' : 'renew'}`
+    ) as PresenceBaselineRecord['event'][]
+
+    await Promise.all(
+      events.map((event, index) =>
+        appendPresenceBaseline(env, { ...record, event, at: index })
+      )
+    )
+
+    const lines = (await readFile(path, 'utf8')).trim().split('\n')
+    expect(lines.map((line) => JSON.parse(line).at)).toEqual(
+      events.map((_, index) => index)
+    )
+  })
+
   it('never throws when the spool is unwritable', async () => {
     const write = vi.fn(async () => {
       throw new Error('disk unavailable')

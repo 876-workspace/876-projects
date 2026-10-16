@@ -1,0 +1,39 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard session-start gemini-cli",
+            "timeout": 15000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard pretooluse gemini-cli",
+            "timeout": 30000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "^write_todos$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard mirror-todos gemini-cli",
+            "timeout": 15000
+          }
+        ]
+      }
+    ]
+  }
+}

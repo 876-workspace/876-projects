@@ -13,6 +13,7 @@ import {
 } from './tracking-reminders'
 import {
   runtimeGuidanceSnapshotSchema,
+  selectRuntimeCards,
   type RuntimeGuidanceBoundary,
 } from '@876/projects/guidance'
 import { createHash, randomUUID } from 'node:crypto'
@@ -145,7 +146,7 @@ export async function runtimeGuidanceHook(
       : await readRuntimeGuidance(client, config, binding.executionId, boundary)
   if (result.error)
     return feedback(
-      `${RUNTIME_INVARIANT}\nGUIDANCE_NOT_RESOLVED: Preserve known IDs and successful writes; repair tracking while authorized work continues.${boundary === 'stop' ? `\n${COMPLETION_AUDIT}` : ''}`
+      `${RUNTIME_INVARIANT}\nGUIDANCE_NOT_RESOLVED: Preserve known IDs and successful writes; repair tracking. Live presence loss requires repair before continuing work.${boundary === 'stop' ? `\n${COMPLETION_AUDIT}` : ''}`
     )
   if (
     result.data.identity.externalSessionId !== event.session_id ||
@@ -205,6 +206,17 @@ export async function runtimeGuidanceHook(
     )
   )
     extras.push(PR_METADATA_REMINDER)
+  // Scenario cards (§14.5): lifecycle orientation plus an edge-triggered
+  // presence-loss card. Cards ride the extras budget, so injection stays
+  // capped and the presence-loss card fires once per transition.
+  for (const card of selectRuntimeCards({
+    boundary,
+    presenceState: result.data.presence.state,
+    previousPresenceState: cached?.snapshot.presence.state ?? null,
+    executionId: result.data.assignment.executionId,
+    harness: result.data.identity.harness,
+  }))
+    extras.push(card.text)
   // Edge-triggered tool guidance: a healthy unchanged boundary injects
   // nothing. Changed obligations and meaningful extras still inject.
   if (

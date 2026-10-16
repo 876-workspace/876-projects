@@ -27,6 +27,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { requireExecutionAdmission } from './delivery.admission.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -85,11 +86,7 @@ export async function recordAuthenticatedExecutionActivity(
     // Corroborating MCP activity for blind-observer detection. Best
     // effort: a missing projection row simply means no runtime plane.
     const { recordMcpActivity } = await import('../runtime/index.js')
-    await recordMcpActivity(
-      tenant.data.id,
-      executionId,
-      nowUnixSeconds()
-    )
+    await recordMcpActivity(tenant.data.id, executionId, nowUnixSeconds())
   } catch (error) {
     log.warn(
       { executionId, error },
@@ -559,6 +556,12 @@ export async function updateExecution(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  // Success claims require current admission; lifecycle and honest-failure
+  // writes stay available so unadmitted executions can still report.
+  if (status === 'completed') {
+    const denial = await requireExecutionAdmission(tenantId, existing.id)
+    if (denial) return { data: null, error: denial }
+  }
   if (
     status === 'running' &&
     run.data.executionPattern === 'orchestrated' &&
@@ -747,6 +750,10 @@ export async function submitExecutionReport(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
+  // Report submission is a delivery claim: the subject execution must be
+  // admitted. Bare status/termination writes stay ungated below this.
+  const reportDenial = await requireExecutionAdmission(tenantId, existing.id)
+  if (reportDenial) return { data: null, error: reportDenial }
   const status =
     body.status ??
     (body.reportResult === 'completed'
@@ -928,6 +935,15 @@ export async function createCheck(
         error: getError('projects/execution-not-found'),
       }
   }
+  // Verification claims require an admitted author; unattributed checks
+  // predate execution attribution and stay open until the provenance gate.
+  if (body.executionId !== null && body.executionId !== undefined) {
+    const checkDenial = await requireExecutionAdmission(
+      tenantId,
+      body.executionId
+    )
+    if (checkDenial) return { data: null, error: checkDenial }
+  }
   // P9: runtime telemetry can inform display state but never satisfies
   // a semantic verification gate.
   const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
@@ -1020,6 +1036,11 @@ export async function updateCheck(
         data: null,
         error: getError('projects/execution-not-found'),
       }
+  }
+  const checkAuthor = body.executionId ?? existing.executionId
+  if (checkAuthor !== null && checkAuthor !== undefined) {
+    const checkDenial = await requireExecutionAdmission(tenantId, checkAuthor)
+    if (checkDenial) return { data: null, error: checkDenial }
   }
   const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
   if (!provenance.ok)

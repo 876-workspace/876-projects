@@ -269,7 +269,8 @@ describe('Runtime Guidance facts and boundaries', () => {
         now
       )
       expect(s.presence.state).toBe('offline')
-      expect(s.obligations.map((i) => i.code)).not.toContain('PRESENCE_MISSING')
+      // A borrowed or future timestamp is not an observation: repair is due.
+      expect(s.obligations.map((i) => i.code)).toContain('PRESENCE_MISSING')
     }
   })
   it('derives missing Tasks, verification, phase and branch obligations from recorded facts', () => {

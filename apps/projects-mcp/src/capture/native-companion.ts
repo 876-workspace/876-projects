@@ -1,27 +1,16 @@
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Execution } from '@876/projects/contracts'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from '../config'
 import { runNativePresence } from './native-presence'
+import { findOwningHostPid } from './host-ancestry'
 import { recordSessionPresenceFailure } from './session-presence'
 import { createNativeTaskMirror } from '../task-sync/native'
 import { museTodoSnapshots } from '../task-sync/muse'
 
 const companions = new Map<string, AbortController>()
-
-async function owningHost(harness: 'codex' | 'muse') {
-  let pid = process.ppid
-  for (let depth = 0; depth < 12 && pid > 1; depth++) {
-    const fields = await readFile(`/proc/${pid}/stat`, 'utf8')
-    const end = fields.lastIndexOf(')')
-    const command = fields.slice(fields.indexOf('(') + 1, end)
-    if (command === harness) return pid
-    pid = Number(fields.slice(end + 2).split(' ')[1])
-  }
-  return null
-}
 
 /** Auto-attach only to a native session under this MCP server's own harness ancestry. */
 export async function attachNativePresence(
@@ -54,7 +43,7 @@ export async function attachNativePresence(
     const nativeId = session.data.externalSessionId
     if (!nativeId || !/^[a-f0-9-]{36}$/.test(nativeId))
       return 'Native presence needs the real harness externalSessionId; session registration alone is not live.'
-    const hostPid = await owningHost(harness)
+    const hostPid = await findOwningHostPid(harness)
     if (!hostPid)
       return 'MCP is outside the native harness process ancestry; use the native-session companion or process wrapper.'
     const observer = await client.runtime.registerObserver(
@@ -71,7 +60,7 @@ export async function attachNativePresence(
       { signal: AbortSignal.timeout(5000) }
     )
     if (observer.error)
-      return `Native admission unavailable: ${observer.error.code}. Authorized work continues.`
+      return `Native admission unavailable: ${observer.error.code}. Establish live presence, verify the lease, and repair before continuing work.`
     const date = new Date(session.data.startedAt * 1000)
       .toISOString()
       .slice(0, 10)

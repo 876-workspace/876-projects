@@ -66,7 +66,9 @@ async function main() {
     config = validateConfig(process.env)
     client = createProjectsOperatorClient(config)
   } catch {
-    warn('[876 Projects presence] config; command continues.')
+    warn(
+      '[876 Projects presence] config unavailable. PRESENCE REPAIR REQUIRED: restore operator configuration, verify the lease, and repair before continuing work.'
+    )
   }
 
   process.exitCode = await runChildCommand(command, args, {
@@ -75,7 +77,10 @@ async function main() {
   })
 }
 
-void main().catch(() => {
-  warn('[876 Projects presence] command; command continues.')
+void main().catch((error) => {
+  const reason = error instanceof Error ? error.message : 'unknown'
+  warn(
+    `[876 Projects presence] ${reason}; no lease established. PRESENCE REPAIR REQUIRED: repair the adapter and verify the lease before continuing work.`
+  )
   process.exitCode = 1
 })

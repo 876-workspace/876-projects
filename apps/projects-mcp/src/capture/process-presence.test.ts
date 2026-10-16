@@ -18,6 +18,8 @@ import {
   type ProcessRegistrationClient,
 } from './process-registration'
 import {
+  ADMISSION_DENIED_EXIT_CODE,
+  isControlPlaneCommand,
   runChildCommand,
   startProcessPresence,
   type ProcessPresenceClient,
@@ -502,22 +504,62 @@ describe('process-owned Projects session presence', () => {
     stop()
   })
 
-  it('starts and preserves child status when tracking is unavailable', async () => {
-    const { client } = createClient({ sessionResult: failure() })
+  it('denies a managed command without spawning when its lineage cannot be verified', async () => {
+    const { client, sessions } = createClient({ sessionResult: failure() })
+    const spawnChild = vi.fn(() => new FakeChild())
+    const signals = new EventEmitter()
+    const warn = vi.fn()
+    const exitCode = await runChildCommand('cline', ['task'], {
+      client,
+      config,
+      env,
+      spawnChild,
+      signals,
+      warn,
+    })
+
+    expect(exitCode).toBe(ADMISSION_DENIED_EXIT_CODE)
+    expect(spawnChild).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('managed command denied and not spawned')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+    expect(sessions.recordPresenceFailure).toHaveBeenCalled()
+  })
+
+  it('denies a managed command without spawning when operator configuration is missing', async () => {
+    const spawnChild = vi.fn(() => new FakeChild())
+    const signals = new EventEmitter()
+    const warn = vi.fn()
+    const exitCode = await runChildCommand('cline', ['task'], {
+      env,
+      spawnChild,
+      signals,
+      warn,
+    })
+
+    expect(exitCode).toBe(ADMISSION_DENIED_EXIT_CODE)
+    expect(spawnChild).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('managed command denied and not spawned')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
+  it('runs unmanaged commands as a plain process runner', async () => {
     const child = new FakeChild()
     const spawnChild = vi.fn(() => child)
     const signals = new EventEmitter()
-    const privateEnv = {
-      ...env,
-      API_876_SECRET_KEY: 'projects-secret',
-      API_INTERNAL_KEY: 'internal-secret',
-      PROJECTS_CAPTURE_TOKEN: 'capture-secret',
-      PROJECTS_INTERNAL_KEY: 'projects-internal-secret',
-    }
     const done = runChildCommand('cline', ['task'], {
-      client,
-      config,
-      env: privateEnv,
+      env: {
+        PATH: '/bin',
+        API_876_SECRET_KEY: 'projects-secret',
+        PROJECTS_INTERNAL_KEY: 'projects-internal-secret',
+      },
       spawnChild,
       signals,
       warn: vi.fn(),
@@ -526,16 +568,26 @@ describe('process-owned Projects session presence', () => {
     expect(spawnChild).toHaveBeenCalledWith('cline', ['task'], {
       stdio: 'inherit',
       shell: false,
-      env,
+      env: { PATH: '/bin' },
     })
     child.emit('close', 23, null)
     await expect(done).resolves.toBe(23)
   })
 
   it('never lends a process lease to a supplied pre-existing execution', async () => {
-    const { client, executions } = createClient()
+    const liveSession = {
+      ...session,
+      metadata: {
+        leaseExecutionId: execution.id,
+        leaseObservedAt: Math.floor(Date.now() / 1000),
+      },
+    }
+    const { client, executions } = createClient({
+      sessionResult: success(liveSession),
+    })
     const child = new FakeChild()
     const signals = new EventEmitter()
+    const spawnChild = vi.fn(() => child)
     const presenceStarter = vi.fn(() => vi.fn())
     const warn = vi.fn()
     const done = runChildCommand('sleep', ['28800'], {
@@ -547,26 +599,30 @@ describe('process-owned Projects session presence', () => {
         PROJECTS_RUN_ID: run.id,
         PROJECTS_PROJECT_ID: run.projectId,
       },
-      spawnChild: () => child,
+      spawnChild,
       signals,
       presenceStarter,
       warn,
     })
 
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
     child.emit('close', 7, null)
     await expect(done).resolves.toBe(7)
     expect(executions.create).not.toHaveBeenCalled()
     expect(executions.update).not.toHaveBeenCalled()
     expect(presenceStarter).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('require native lifecycle observation')
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('observed lease'))
+    expect(warn.mock.calls.flat().join(' ')).not.toContain(
+      'PRESENCE REPAIR REQUIRED'
     )
   })
 
-  it('leaves a pre-existing execution untouched when spawn fails', async () => {
-    const { client, executions } = createClient()
+  it('denies a managed command without spawning when no lease covers the execution', async () => {
+    const { client, executions, sessions } = createClient()
     const signals = new EventEmitter()
-    const done = runChildCommand('vitest', ['run'], {
+    const spawnChild = vi.fn(() => new FakeChild())
+    const warn = vi.fn()
+    const exitCode = await runChildCommand('sleep', ['28800'], {
       client,
       config,
       env: {
@@ -575,6 +631,30 @@ describe('process-owned Projects session presence', () => {
         PROJECTS_RUN_ID: run.id,
         PROJECTS_PROJECT_ID: run.projectId,
       },
+      spawnChild,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn,
+    })
+
+    expect(exitCode).toBe(ADMISSION_DENIED_EXIT_CODE)
+    expect(spawnChild).not.toHaveBeenCalled()
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(executions.update).not.toHaveBeenCalled()
+    expect(sessions.beginPresence).not.toHaveBeenCalled()
+    expect(sessions.recordPresenceFailure).toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('native-session companion')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
+  it('leaves an unmanaged execution untouched when spawn fails', async () => {
+    const signals = new EventEmitter()
+    const done = runChildCommand('vitest', ['run'], {
+      env: {},
       spawnChild: () => {
         throw new Error('spawn unavailable')
       },
@@ -584,8 +664,6 @@ describe('process-owned Projects session presence', () => {
     })
 
     await expect(done).resolves.toBe(127)
-    expect(executions.create).not.toHaveBeenCalled()
-    expect(executions.update).not.toHaveBeenCalled()
   })
 
   it('finishes the process execution the wrapper registered itself', async () => {
@@ -745,11 +823,90 @@ describe('process-owned Projects session presence', () => {
     )
   }, 15000)
 
+  it('denies a managed command without spawning when registration fails', async () => {
+    const { client, executions } = createClient({ runResult: failure() })
+    const signals = new EventEmitter()
+    const spawnChild = vi.fn(() => new FakeChild())
+    const warn = vi.fn()
+    const exitCode = await runChildCommand('cline', ['task'], {
+      client,
+      config,
+      env: {
+        PROJECTS_RUN_ID: run.id,
+        PROJECTS_HARNESS_KEY: 'cline',
+      },
+      spawnChild,
+      signals,
+      presenceStarter: () => vi.fn(),
+      warn,
+    })
+
+    expect(exitCode).toBe(ADMISSION_DENIED_EXIT_CODE)
+    expect(spawnChild).not.toHaveBeenCalled()
+    expect(executions.create).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('could not be registered')
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('PRESENCE REPAIR REQUIRED')
+    )
+  })
+
+  it('runs exact control-plane argv without admission so repair stays possible', async () => {
+    const { client } = createClient({ sessionResult: failure() })
+    const signals = new EventEmitter()
+    const child = new FakeChild()
+    const spawnChild = vi.fn(() => child)
+    const warn = vi.fn()
+    const done = runChildCommand('876', ['mcp', 'doctor'], {
+      client,
+      config,
+      env,
+      spawnChild,
+      signals,
+      warn,
+    })
+
+    await vi.waitFor(() => expect(spawnChild).toHaveBeenCalledOnce())
+    child.emit('close', 0, null)
+    await expect(done).resolves.toBe(0)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('control-plane command runs without admission')
+    )
+    expect(warn.mock.calls.flat().join(' ')).not.toContain(
+      'managed command denied'
+    )
+  })
+
+  it.each<[string, string[]]>([
+    ['876-projects-doctor', []],
+    ['876', ['mcp', 'discover']],
+    ['876', ['mcp', 'doctor']],
+    ['876', ['mcp', 'sync']],
+    ['876', ['mcp', 'ensure', 'codex']],
+    ['/usr/local/bin/876', ['mcp', 'doctor']],
+  ])('treats %s %s as control-plane argv', (command, args) => {
+    expect(isControlPlaneCommand(command, args)).toBe(true)
+  })
+
+  it.each<[string, string[]]>([
+    ['876', ['mcp', 'doctor', '--force']],
+    ['876', ['mcp', 'ensure']],
+    ['876', ['mcp', 'ensure', 'unknown-harness']],
+    ['876', ['mcp']],
+    ['876', ['exec', 'do work']],
+    ['876-projects-doctor', ['--json']],
+    ['pnpm', ['--filter', '@876/projects-mcp', 'doctor']],
+    ['cline', ['task']],
+  ])('does not treat %s %s as control-plane argv', (command, args) => {
+    expect(isControlPlaneCommand(command, args)).toBe(false)
+  })
+
   it('forwards signals and preserves a signaled child exit code', async () => {
     const child = new FakeChild()
     const signals = new EventEmitter()
     const done = runChildCommand('opencode', ['task'], {
-      env,
+      env: {},
       spawnChild: () => child,
       signals,
       presenceStarter: () => vi.fn(),

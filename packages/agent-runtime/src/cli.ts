@@ -1,3 +1,27 @@
+import {
+  buildSupportMatrix,
+  capabilityFromCertify,
+  guardHarnessList,
+  inspectGitHooks,
+  L1_ONLY_HARNESSES,
+  inspectGuardInstall,
+  installGitHooks,
+  installGuardHooks,
+  loadCapabilityRecords,
+  registryDataDir,
+  renderMatrixJson,
+  renderMatrixMarkdown,
+  renderMatrixText,
+  runCertifySuite,
+  saveCapabilityRecord,
+  type GuardHarness,
+  type GuardInstallScope,
+} from '@876/live-runtime'
+import {
+  checkRangeProvenance,
+  ProvenanceInfraError,
+  readProvenanceConfig,
+} from './provenance.js'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import {
   initProjectsContract,
@@ -253,11 +277,19 @@ function usage(out: CliOutput): number {
     'Usage: 876 mcp <discover|status|doctor|sync|ensure> [--json] [--dry-run] [--force]'
   )
   out.log(
-    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--dry-run] [--check]'
+    '       876 projects <init|doctor> [--repo <path>] [--harness <key>|--all-installed] [--guard-harness <key>...] [--guard-scope <user|project|managed>] [--managed-path <path>] [--dry-run] [--check]'
   )
   out.log(
     '       876 agent run <harness> --run <id> --parent-execution <id> [--issue <id>] [--brief <id>] [--role <role>] [--capability <cap>...] [--ttl <sec>] [--project <id>] [--ensure|--no-ensure] [--degraded] [--dry-run] [--json] [--timeout <ms>] [--cwd <dir>] [--env K=V...] -- <command> [args...]'
   )
+  out.log(
+    '       876 certify <harness|--all> [--harness-version <v>] [--repo <path>] [--save] [--check]'
+  )
+  out.log(
+    '       876 provenance check [--repo <path>] [--base <sha>] [--head <sha>]'
+  )
+  out.log('       876 registry [list]')
+  out.log('       876 matrix [--json|--markdown]')
   return 2
 }
 
@@ -289,6 +321,153 @@ function flagValues(args: string[], flag: string): string[] {
       values.push(args[i + 1] as string)
   }
   return values
+}
+
+const GUARD_HARNESS_ALIASES: Record<string, GuardHarness> = {
+  'claude-code': 'claude-code',
+  claude: 'claude-code',
+  codex: 'codex',
+  'muse-code': 'muse-code',
+  muse: 'muse-code',
+  'gemini-cli': 'gemini-cli',
+  gemini: 'gemini-cli',
+  cursor: 'cursor',
+  'copilot-cli': 'copilot-cli',
+  copilot: 'copilot-cli',
+}
+
+/**
+ * Harnesses without a certified guard adapter (Phase 3 long tail plus
+ * hookless harnesses). They stay catalog-only L0 with an explicit reason instead of
+ * failing as "unknown harness". Single source: live-runtime longtail.
+ */
+const UNGUARDED_HARNESSES: Record<string, string> = Object.fromEntries(
+  Object.entries(L1_ONLY_HARNESSES).map(([name, entry]) => [
+    name,
+    `${name}: ${entry.reason}; catalog-only L0 until proven`,
+  ])
+)
+
+function guardScopeFlag(rest: string[]): GuardInstallScope | null {
+  const scope = flagValue(rest, '--guard-scope')
+  if (scope === undefined) return 'user'
+  if (scope === 'user' || scope === 'project' || scope === 'managed')
+    return scope
+  return null
+}
+
+async function selectGuardHarnesses(
+  env: HostEnvironment,
+  rest: string[]
+): Promise<{ harnesses: GuardHarness[] } | { error: string }> {
+  const explicit = flagValues(rest, '--guard-harness')
+  if (explicit.length > 0) {
+    const harnesses: GuardHarness[] = []
+    for (const name of explicit) {
+      const mapped = GUARD_HARNESS_ALIASES[name]
+      if (!mapped) {
+        const unguarded = UNGUARDED_HARNESSES[name]
+        if (unguarded) return { error: unguarded }
+        return {
+          error: `unknown guard harness "${name}" (expected claude-code, codex, muse-code, gemini-cli, cursor, or copilot-cli)`,
+        }
+      }
+      if (!harnesses.includes(mapped)) harnesses.push(mapped)
+    }
+    return { harnesses }
+  }
+  const single = flagValue(rest, '--harness')
+  if (single) {
+    // MCP-only harnesses (opencode/cline/gemini) have no guard: selecting
+    // one skips guard install instead of failing the whole init.
+    const mapped = GUARD_HARNESS_ALIASES[single]
+    return { harnesses: mapped ? [mapped] : [] }
+  }
+  const detections = await discoverHarnesses(env)
+  const harnesses: GuardHarness[] = []
+  for (const detection of detections) {
+    if (!detection.installed) continue
+    const mapped = GUARD_HARNESS_ALIASES[detection.id]
+    if (mapped && !harnesses.includes(mapped)) harnesses.push(mapped)
+  }
+  return { harnesses }
+}
+
+async function commandGuardInstall(
+  env: HostEnvironment,
+  out: CliOutput,
+  rest: string[],
+  root: string
+): Promise<number> {
+  const scope = guardScopeFlag(rest)
+  if (!scope) {
+    out.log(
+      JSON.stringify({
+        ok: false,
+        error: 'unknown --guard-scope (expected user, project, or managed)',
+      })
+    )
+    return 2
+  }
+  const selected = await selectGuardHarnesses(env, rest)
+  if ('error' in selected) {
+    out.log(JSON.stringify({ ok: false, error: selected.error }))
+    return 2
+  }
+  const managedPath = flagValue(rest, '--managed-path')
+  const installs = []
+  for (const harness of selected.harnesses) {
+    if (rest.includes('--dry-run')) {
+      const inspected = await inspectGuardInstall(
+        harness,
+        scope,
+        {
+          homeDir: env.homeDir,
+          platform: env.platform,
+        },
+        { projectRoot: root, managedPath }
+      )
+      installs.push({ harness, scope, dryRun: true, ...inspected })
+      continue
+    }
+    const installed = await installGuardHooks(
+      harness,
+      scope,
+      { homeDir: env.homeDir, platform: env.platform },
+      { projectRoot: root, managedPath }
+    )
+    installs.push({ harness, scope, ...installed })
+  }
+  const failed = installs.filter((install) => 'ok' in install && !install.ok)
+  out.log(JSON.stringify({ ok: failed.length === 0, installs }, null, 2))
+  return failed.length === 0 ? 0 : 1
+}
+
+async function guardDoctor(
+  env: HostEnvironment,
+  root: string
+): Promise<Record<string, Record<string, unknown>>> {
+  const report: Record<string, Record<string, unknown>> = {}
+  for (const harness of [
+    'claude-code',
+    'codex',
+    'muse-code',
+    'gemini-cli',
+    'cursor',
+    'copilot-cli',
+  ] as const) {
+    const guardEnv = {
+      homeDir: env.homeDir,
+      platform: env.platform,
+    }
+    report[harness] = {
+      user: await inspectGuardInstall(harness, 'user', guardEnv),
+      project: await inspectGuardInstall(harness, 'project', guardEnv, {
+        projectRoot: root,
+      }),
+    }
+  }
+  return report
 }
 
 async function commandAgentRun(
@@ -439,6 +618,14 @@ export async function runCli(
         ? await commandEnsure(env, out, [selected, ...syncFlags])
         : await commandSync(env, out, syncFlags)
       if (registrationCode !== 0) return registrationCode
+      const guardCode = await commandGuardInstall(env, out, rest, root)
+      if (guardCode !== 0) return guardCode
+      // Git hooks are warn-only locally (the CI check gates); a foreign
+      // hook refuses with guidance but never fails init.
+      if (!rest.includes('--dry-run')) {
+        const gitHooks = await installGitHooks(root)
+        out.log(JSON.stringify({ gitHooks }, null, 2))
+      }
     }
     const health = await inspectProjectsContract(root)
     out.log(
@@ -446,6 +633,8 @@ export async function runCli(
         {
           ...health,
           harnesses: await discoverHarnesses(env),
+          guard: await guardDoctor(env, root),
+          gitHooks: await inspectGitHooks(root),
           activation: 'unverified',
           note: 'Registration is not activation or observed Live. Verify the actual native session after setup.',
         },
@@ -454,6 +643,164 @@ export async function runCli(
       )
     )
     return rest.includes('--check') && health.state !== 'current' ? 1 : 0
+  }
+  if (group === 'provenance' && command === 'check') {
+    const root = await projectsRepositoryRoot(
+      flagValue(rest, '--repo') ?? process.cwd()
+    )
+    const enrollment = await readProvenanceConfig(root)
+    if (!enrollment || !enrollment.enabled) {
+      out.log(
+        `876 provenance check ${root}:\n  disabled: no enabled .876/provenance.json`
+      )
+      out.log(
+        JSON.stringify({ enabled: false, projectId: null, pass: true }, null, 2)
+      )
+      return 0
+    }
+    const config = resolveLaunchProjectsConfig(process.env)
+    if (config.error || !config.data) {
+      out.log(JSON.stringify({ ok: false, error: config.error }))
+      return 2
+    }
+    const { organizationId, baseUrl, secretKey } = config.data
+    try {
+      const result = await checkRangeProvenance({
+        repoRoot: root,
+        base: flagValue(rest, '--base') ?? 'HEAD~1',
+        head: flagValue(rest, '--head') ?? 'HEAD',
+        organizationId,
+        apiUrl: baseUrl,
+        secretKey,
+      })
+      const failed = result.verdicts.filter((verdict) => !verdict.pass)
+      out.log(
+        [
+          `876 provenance check ${root}:`,
+          result.enabled
+            ? `  commits: ${result.commits} stamped: ${result.stamped} failures: ${failed.length}`
+            : '  disabled: no enabled .876/provenance.json',
+          ...failed.map(
+            (verdict) =>
+              `  FAIL ${verdict.sha.slice(0, 12)} ${verdict.executionId ?? '(unstamped)'}: ${verdict.reason} — ${verdict.subject}`
+          ),
+        ].join('\n')
+      )
+      out.log(JSON.stringify(result, null, 2))
+      return result.pass ? 0 : 1
+    } catch (error) {
+      if (error instanceof ProvenanceInfraError) {
+        out.log(JSON.stringify({ ok: false, error: error.message }))
+        return 1
+      }
+      throw error
+    }
+  }
+  if (group === 'certify') {
+    const name = command
+    if (name === '--all') {
+      const root = await projectsRepositoryRoot(
+        flagValue(rest, '--repo') ?? process.cwd()
+      )
+      const lines = ['876 certify --all (fake-harness):']
+      let failedSuites = 0
+      for (const harness of guardHarnessList()) {
+        const suite = await runCertifySuite(harness, {
+          harnessVersion: flagValue(rest, '--harness-version') ?? null,
+          homeDir: env.homeDir,
+          platform: env.platform,
+          projectRoot: root,
+        })
+        const failed = suite.results.filter((result) => !result.pass)
+        if (rest.includes('--save') && failed.length === 0)
+          await saveCapabilityRecord(
+            registryDataDir(env.homeDir),
+            capabilityFromCertify(suite)
+          )
+        if (failed.length > 0) failedSuites += 1
+        lines.push(
+          `  ${harness}: ${suite.level} ${suite.results.length - failed.length}/${suite.results.length} passed`
+        )
+      }
+      out.log(lines.join('\n'))
+      return rest.includes('--check') && failedSuites > 0 ? 1 : 0
+    }
+    const mapped = name ? GUARD_HARNESS_ALIASES[name] : undefined
+    if (!mapped) {
+      const unguarded = name ? UNGUARDED_HARNESSES[name] : undefined
+      out.log(
+        unguarded ??
+          'Usage: 876 certify <claude-code|codex|muse-code|gemini-cli|cursor|copilot-cli> [--harness-version <v>] [--repo <path>] [--check]'
+      )
+      return 2
+    }
+    const root = await projectsRepositoryRoot(
+      flagValue(rest, '--repo') ?? process.cwd()
+    )
+    const report = await runCertifySuite(mapped, {
+      harnessVersion: flagValue(rest, '--harness-version') ?? null,
+      homeDir: env.homeDir,
+      platform: env.platform,
+      projectRoot: root,
+    })
+    const failed = report.results.filter((result) => !result.pass)
+    if (rest.includes('--save') && failed.length === 0) {
+      const signed = await saveCapabilityRecord(
+        registryDataDir(env.homeDir),
+        capabilityFromCertify(report)
+      )
+      out.log(
+        `saved ${signed.record.harness} simulator-passed record (level ${signed.record.level}, suite ${signed.record.suiteVersion})`
+      )
+    }
+    out.log(
+      [
+        `876 certify ${report.harness} (suite ${report.suiteVersion}, fake-harness):`,
+        `  simulator runtime: ${report.runtimeLevel}  admission ceiling: ${report.level}`,
+        `  cases: ${report.results.length - failed.length}/${report.results.length} passed`,
+        ...failed.map((result) => `  FAIL ${result.id}: ${result.detail}`),
+        `  install: user=${report.integration.userInstall.state} project=${report.integration.projectInstall.state}`,
+        `  ${report.levelReason}`,
+      ].join('\n')
+    )
+    out.log(JSON.stringify(report, null, 2))
+    return rest.includes('--check') && failed.length > 0 ? 1 : 0
+  }
+  if (group === 'registry') {
+    const records = await loadCapabilityRecords(registryDataDir(env.homeDir))
+    if (command && command !== 'list') return usage(out)
+    out.log(
+      [
+        '876 capability registry:',
+        ...records.map((entry) =>
+          entry.status === 'simulator-passed' ||
+          entry.status === 'vendor-certified'
+            ? `  ${entry.harness}: ${entry.status} ${entry.record.level} (suite ${entry.record.suiteVersion}, ${entry.record.versionRange})`
+            : `  ${entry.harness}: ${entry.status}`
+        ),
+        ...(records.length === 0
+          ? ['  (empty: run 876 certify <harness> --save)']
+          : []),
+      ].join('\n')
+    )
+    out.log(JSON.stringify(records, null, 2))
+    return 0
+  }
+  if (group === 'matrix') {
+    const flags = command?.startsWith('--') ? [command, ...rest] : rest
+    if (command && command !== 'list' && !command.startsWith('--'))
+      return usage(out)
+    const rows = buildSupportMatrix(
+      await loadCapabilityRecords(registryDataDir(env.homeDir))
+    )
+    out.log(
+      flags.includes('--json')
+        ? renderMatrixJson(rows)
+        : flags.includes('--markdown')
+          ? renderMatrixMarkdown(rows)
+          : renderMatrixText(rows)
+    )
+    return 0
   }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)

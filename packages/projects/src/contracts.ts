@@ -7,6 +7,7 @@ export * from './ai-execution-runtime'
 export {
   canonicalReasoningEffortSchema,
   LIVE_EXECUTION_TTL_SECONDS,
+  RUNTIME_CAPABILITY_REVISION,
   presenceFailureCodeSchema,
   type PresenceFailureCode,
 } from './delivery-enums'

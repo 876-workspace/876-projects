@@ -11,6 +11,7 @@ import * as tenants from '../tenants/index.js'
 import * as wiki from '../wiki/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
+import { requireExecutionAdmission } from './delivery.admission.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   canTransitionRun,
@@ -691,12 +692,35 @@ export async function updateRun(
 export async function completeRun(
   organizationId: string,
   runId: string,
-  body: CompleteRunBody = {}
+  body: CompleteRunBody = {},
+  humanUserId: string | null = null
 ): Promise<ServiceResult<SerializedRun>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const run = await resolveRun(resolved.data.id, runId)
   if (run.error !== null) return run
+  // Run completion is the terminal delivery claim: the attributed
+  // finalizing execution must be admitted before the run goes terminal.
+  if (body.finalizingExecutionId) {
+    const finalizer = await repository.retrieveExecution(
+      resolved.data.id,
+      body.finalizingExecutionId
+    )
+    if (!finalizer || finalizer.runId !== run.data.id)
+      return { data: null, error: getError('projects/execution-not-found') }
+    const completionDenial = await requireExecutionAdmission(
+      resolved.data.id,
+      body.finalizingExecutionId
+    )
+    if (completionDenial) return { data: null, error: completionDenial }
+  } else if (!humanUserId)
+    return {
+      data: null,
+      error: getError('projects/admission-required', {
+        description:
+          'AI completion requires finalizingExecutionId; human completion requires an authenticated user session.',
+      }),
+    }
   const result = await repository.withRunCompletionWrite(
     resolved.data.id,
     run.data.id,

@@ -189,6 +189,18 @@ export async function createOrResumeSession(
   }
 }
 
+/**
+ * Tenant-scoped session read for admission gates, including the lease
+ * metadata the serialized session omits. Cross-module callers read
+ * through this instead of reaching into the module's repository.
+ */
+export async function retrieveSessionRow(
+  tenantId: string,
+  sessionId: string
+): Promise<HarnessSessionRow | null> {
+  return repository.retrieveSession(tenantId, sessionId)
+}
+
 export async function retrieveSession(
   organizationId: string,
   sessionId: string

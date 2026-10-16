@@ -73,7 +73,8 @@ async function authorizeGrantedWorkerRequest(
     return allowed('run.read') && input.params.runId === grant.runId
   if (
     route === 'GET /delivery/executions/:executionId' ||
-    route === 'GET /delivery/executions/:executionId/reports'
+    route === 'GET /delivery/executions/:executionId/reports' ||
+    route === 'GET /delivery/executions/:executionId/admission'
   )
     return (
       allowed('execution.self.read') &&

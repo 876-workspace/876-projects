@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "exec": "876-guard",
+        "args": ["session-start", "copilot-cli"],
+        "timeoutSec": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "type": "command",
+        "exec": "876-guard",
+        "args": ["pretooluse", "copilot-cli"],
+        "timeoutSec": 30
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "exec": "876-guard",
+        "args": ["mirror-todos", "copilot-cli"],
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

@@ -42,7 +42,7 @@ describe('generated Projects guidance', () => {
   })
   it('keeps the legacy guide conditional and available', () => {
     const legacy = readFileSync(
-      resolve(root, '.agents/rules/876-projects-legacy-presence.md'),
+      resolve(root, '.agents/compat/876-projects-legacy-presence.md'),
       'utf8'
     )
     expect(legacy).toContain(

@@ -12,7 +12,8 @@ refresh it when the source changes. Do not maintain a separate paraphrased polic
 
 The pointer must say: read the guide before every task and when joining delegated
 work; Projects tracking, documentation and verified Live presence are mandatory
-for every agent, with active recovery while authorized work continues. Include
+for every agent, with establish-verify-repair sequencing: repair is required
+before work can continue. Include
 the guide reference and actual assignment IDs in every delegation launch message.
 
 Preserve the user's existing planning, model and delegation settings. Harness

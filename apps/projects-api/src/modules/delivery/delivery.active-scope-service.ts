@@ -13,6 +13,7 @@ import {
 import type { ListPayload, ServiceResult } from '../../http/result.js'
 import * as repository from './delivery.active-repository.js'
 import { addExecutionPresence } from './delivery.presence.js'
+import { attachRuntimeDimensions } from './delivery.runtime-dimensions.js'
 import { resolveEnabledTenant } from './delivery.service.js'
 import { decorateScope } from './delivery.live-projection.js'
 import { getLogger } from '../../platform/logger.js'
@@ -289,8 +290,14 @@ export async function listActiveDeliveryScopes(
       addExecutionPresence(row, now, { paused: false, runtimeProjections })
     )
   )
+  // Read-time §12.3 dimensions (admission, todo source, enforcement).
+  // Failures attach nothing; existing presence/display still render.
+  const [milestoneWithRuntime, issueWithRuntime] = await Promise.all([
+    attachRuntimeDimensions(tenant.data.id, milestoneWork, now),
+    attachRuntimeDimensions(tenant.data.id, issueWork, now),
+  ])
   const milestoneScopes = milestones.map((milestone) => {
-    const work = milestoneWork.filter(
+    const work = milestoneWithRuntime.filter(
       (item) => item.milestone?.id === milestone.id
     )
     return decorateScope(
@@ -300,7 +307,7 @@ export async function listActiveDeliveryScopes(
       milestone.completedAt == null ? null : Number(milestone.completedAt)
     )
   })
-  const issueScopes = issueWork.map((item) => {
+  const issueScopes = issueWithRuntime.map((item) => {
     const scope = serializeIssueScope(item, now)
     scope.milestoneBreadcrumb = item.milestone
       ? { id: item.milestone.id, title: item.milestone.name }

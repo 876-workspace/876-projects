@@ -76,8 +76,10 @@ export function projectRuntimeGuidance(
   const audit = boundary === 'handoff' || boundary === 'stop'
   // Observer-owned executions never ask the model to maintain leases:
   // the runtime plane owns liveness, and only a degraded observer at a
-  // disclosure boundary produces an advisory. Without runtime input the
-  // legacy lease obligations apply unchanged.
+  // disclosure boundary produces an advisory. Every other active execution
+  // without a live lease gets an automatic repair obligation by default:
+  // establish presence, verify the lease, repair the adapter when
+  // verification fails, then continue work.
   if (runtime?.observerOwned) {
     if (
       active &&
@@ -87,18 +89,22 @@ export function projectRuntimeGuidance(
     )
       add(
         'TELEMETRY_DEGRADED',
-        `Runtime telemetry is ${runtime.observerHealth}. Continue authorized work; 876 reconciles observability separately.`,
-        undefined,
+        `Runtime telemetry is ${runtime.observerHealth}. Disclose the degradation and verify observer recovery before continuing work.`,
+        'observer_status_get',
         'important'
       )
-  } else if (runtime?.observerOwned === false) {
+  } else {
     if (active && presence.state !== 'live')
       add(
         'PRESENCE_MISSING',
-        'This exact Execution lacks a fresh native lease. Repair and verify its adapter.',
+        'This exact Execution has no live lease. Establish live presence, verify the lease, and repair the adapter when verification fails, before continuing work.',
         'delivery_live_scopes_list'
       )
-    if (active && ['startup', 'resume', 'compact'].includes(boundary))
+    if (
+      active &&
+      presence.state !== 'live' &&
+      ['startup', 'resume', 'compact'].includes(boundary)
+    )
       add(
         'PRESENCE_VERIFY_DUE',
         'Verify a new lease observation and subsequent renewal for this native runtime.',

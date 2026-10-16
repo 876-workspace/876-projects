@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { runtimeAdmissionEvidenceSchema } from '@876/projects/admission'
 import { runtimeObserverRegistrationSchema } from '@876/projects/contracts'
 import { runtimeEventIngestSchema } from '@876/projects/runtime/envelope'
 
@@ -7,6 +8,7 @@ export type RegisterObserverBody = z.infer<typeof registerObserverBodySchema>
 
 export const observerHeartbeatBodySchema = z
   .object({
+    admissionEvidence: runtimeAdmissionEvidenceSchema.optional(),
     recognizedEventsTotal: z.number().int().min(0).optional(),
     recognizedByClass: z.record(z.string(), z.number().int().min(0)).optional(),
     malformedEventsTotal: z.number().int().min(0).optional(),

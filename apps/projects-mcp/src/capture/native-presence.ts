@@ -76,6 +76,10 @@ function observeNativeRecord(
     state.ended = true
     state.activeTasks.clear()
   }
+  if (row.payload_type === 'runtime.session') {
+    observeMuseRunRecord(state, payload)
+    return
+  }
   if (row.payload_type !== 'runtime.session.task') return
   const event = record(payload.event)
   if (!event) return
@@ -92,6 +96,33 @@ function observeNativeRecord(
     )
   )
     state.activeTasks.delete(task)
+}
+
+/**
+ * Muse turn brackets. Interactive work is bracketed by runtime.session run
+ * started/terminal records keyed by run_id, mirroring the observer-side turn
+ * mapping. runtime.session.task records cover only narrow internal tasks and
+ * never open alone during interactive turns, so a task-only gate can never
+ * hold a lease for interactive Muse work. Any terminal event closes its
+ * bracket: a terminal run is never active, regardless of outcome.
+ */
+function observeMuseRunRecord(
+  state: NativePresenceState,
+  payload: Record<string, unknown>
+) {
+  if (payload.kind !== 'run') return
+  const event = record(payload.event)
+  const runId = payload.run_id
+  if (typeof runId !== 'string' || !event) return
+  // Namespace run brackets apart from task ids sharing the active set.
+  const key = `run:${runId}`
+  if (event.kind === 'started') {
+    state.hasObservedWork = true
+    state.ended = false
+    state.activeTasks.add(key)
+    return
+  }
+  if (event.kind === 'terminal') state.activeTasks.delete(key)
 }
 
 /** Observe one native session and its host, never an arbitrary long-lived MCP process. */
@@ -136,6 +167,7 @@ export async function runNativePresence(
     return host.slice(host.lastIndexOf(')') + 2).split(' ')[19]
   }
   const originalHost = await hostIdentity()
+  const observerCredential = env.PROJECTS_OBSERVER_CREDENTIAL?.trim() || null
   let offset = 0
   let skippingOversizedRecord = false
   let started = false
@@ -144,6 +176,9 @@ export async function runNativePresence(
   let stop: (() => void) | undefined
   let checkingLifecycle = false
   let finalized = false
+  let recognizedEventsTotal = 0
+  let malformedEventsTotal = 0
+  let lastRecognizedEventAt: number | null = null
   try {
     while (!signal.aborted) {
       // The PID must be supplied by the harness that owns this exact native
@@ -162,7 +197,16 @@ export async function runNativePresence(
           if (skippingOversizedRecord) lines.pop()
           for (const line of lines) {
             if (line.trim()) {
-              const value: unknown = JSON.parse(line)
+              // One corrupt record must never kill observation of the rest.
+              let value: unknown
+              try {
+                value = JSON.parse(line)
+              } catch {
+                malformedEventsTotal += 1
+                continue
+              }
+              recognizedEventsTotal += 1
+              lastRecognizedEventAt = Math.floor(Date.now() / 1000)
               observeChecklist?.(value)
               observeNativePresence(state, value, harness, nativeSessionId)
             }
@@ -203,6 +247,28 @@ export async function runNativePresence(
       if (!checkingLifecycle && Date.now() - lastLifecycleCheckAt >= 5_000) {
         lastLifecycleCheckAt = Date.now()
         checkingLifecycle = true
+        // Observer heartbeat: process liveness independent of model
+        // activity. Failures stay silent here; the server TTL surfaces
+        // staleness and the broker supervises restarts.
+        if (observerCredential) {
+          const heartbeat = {
+            recognizedEventsTotal,
+            malformedEventsTotal,
+            lastRecognizedEventAt,
+          }
+          void fetch(
+            `${config.apiUrl}/v1/organizations/${config.organizationId}/runtime/observers/heartbeat`,
+            {
+              method: 'POST',
+              headers: {
+                authorization: `Bearer ${observerCredential}`,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify(heartbeat),
+              signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+            }
+          ).catch(() => {})
+        }
         // Keep observing the native log and host while remote reads wait for
         // credential refresh or transport. One checkpoint may be in flight.
         void Promise.all([
