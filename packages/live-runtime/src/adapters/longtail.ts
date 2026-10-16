@@ -1,6 +1,6 @@
 /**
  * Harnesses without a certified guard adapter (§17, Phase 3 long tail plus
- * hookless harnesses). They stay L1 — observed plus integration-gated —
+ * hookless harnesses). They stay catalog-only L0 — no guard execution proof —
  * with an explicit reason instead of failing as "unknown harness".
  *
  * No guard adapter is generated from secondary-source event counts: hook

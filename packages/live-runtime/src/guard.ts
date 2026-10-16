@@ -103,7 +103,8 @@ export function buildAttachCandidate(
   reporterPid: number
 ): NonNullable<GuardRunInput['attach']> {
   let transcriptPath = env['PROJECTS_TRANSCRIPT_PATH']?.trim() || null
-  let harnessVersion: string | null = null
+  let harnessVersion: string | null =
+    env['PROJECTS_HARNESS_VERSION']?.trim() || null
   try {
     const payload = JSON.parse(stdin) as Record<string, unknown>
     if (!transcriptPath) {
@@ -112,8 +113,8 @@ export function buildAttachCandidate(
         typeof fromHook === 'string' && fromHook.trim() ? fromHook.trim() : null
     }
     const version = payload['harness_version'] ?? payload['harnessVersion']
-    harnessVersion =
-      typeof version === 'string' && version.trim() ? version.trim() : null
+    if (typeof version === 'string' && version.trim())
+      harnessVersion = version.trim()
   } catch {
     // Payload probes are best effort; attach proceeds without them.
   }
@@ -155,10 +156,8 @@ function denyReason(state: string, reasonCode: string | null): string {
 /**
  * Universal guard flow (Appendix B). Fail-closed without exception: every
  * internal failure — malformed input, unknown harness, broker error,
- * timeout — becomes a valid deny on a mutating call. Reads and
- * control-plane tools bypass admission but never bypass the broker: when
- * the broker itself is unreachable they deny too, so no silent divergence
- * can grow between the ledger and reality.
+ * timeout — becomes a valid deny on a mutating call. Exact status/repair
+ * operations stay available when the broker itself is unreachable.
  */
 export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
   const policy = { ...DEFAULT_GUARD_POLICY, ...input.policy }
@@ -188,6 +187,12 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
             '876 Projects guard could not read the tool call; changes are paused.'
           )
         : allow()
+    if (
+      input.mode === 'pretooluse' &&
+      call.event === 'PreToolUse' &&
+      classifyTool(adapter.id, call.toolName) === 'control-plane'
+    )
+      return allow()
     if (input.mode === 'mirror-todos') {
       // Soft obligation: the mirror never blocks a tool call. Parse gaps
       // and broker outages surface as stale tasks, never as denies.
@@ -220,7 +225,10 @@ export async function runGuard(input: GuardRunInput): Promise<GuardOutput> {
       await input.broker.guardSeen({
         harness: adapter.id,
         sessionId: call.sessionId,
-        harnessVersion: null,
+        harnessVersion:
+          input.attach?.harnessVersion ??
+          buildAttachCandidate(input.stdin, process.env, process.pid)
+            .harnessVersion,
         hookDigest: null,
       })
     } catch {

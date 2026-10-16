@@ -93,14 +93,19 @@ describe('guard hook templates', () => {
 
   it('uses native event names, units, and entry shapes per harness', async () => {
     // Gemini: BeforeTool/AfterTool events, millisecond timeouts.
-    const gemini = JSON.parse(
-      await readFile(join(templatesDir, 'gemini-cli/settings.json'), 'utf8')
-    ) as { hooks: Record<string, Array<{ command: string; timeout: number }>> }
-    expect(gemini.hooks['BeforeTool']?.[0]?.command).toBe(
-      '876-guard pretooluse gemini-cli'
-    )
-    expect(gemini.hooks['BeforeTool']?.[0]?.timeout).toBe(30000)
-    expect(gemini.hooks['AfterTool']?.[0]?.command).toBe(
+    const gemini = await load('gemini-cli/settings.json')
+    expect(gemini['BeforeTool']?.[0]).toEqual({
+      matcher: '*',
+      hooks: [
+        {
+          type: 'command',
+          command: '876-guard pretooluse gemini-cli',
+          timeout: 30000,
+        },
+      ],
+    })
+    expect(gemini['AfterTool']?.[0]?.matcher).toBe('^write_todos$')
+    expect(gemini['AfterTool']?.[0]?.hooks[0]?.command).toBe(
       '876-guard mirror-todos gemini-cli'
     )
     // Cursor: native flat entries with failClosed on the blocking hook.

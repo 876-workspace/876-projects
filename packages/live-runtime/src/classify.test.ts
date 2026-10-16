@@ -13,10 +13,37 @@ describe('classifyTool', () => {
     ] as const) {
       expect(classifyTool(harness, '876_status')).toBe('control-plane')
       expect(classifyTool(harness, '876_repair')).toBe('control-plane')
-      expect(classifyTool(harness, 'mcp__876_projects__guidance_get')).toBe(
-        'control-plane'
-      )
+      expect(
+        classifyTool(harness, 'mcp__876_projects__execution_runtime_guidance')
+      ).toBe('control-plane')
     }
+  })
+
+  it('allows only exact safe Projects operations across transport name variants', () => {
+    const prefixes = [
+      'mcp__876_projects__',
+      'mcp__876-projects__',
+      '876-mcp__876_projects__',
+      '876-mcp__876-projects__',
+      'mcp_876_projects_',
+    ]
+    for (const prefix of prefixes) {
+      expect(
+        classifyTool('codex', `${prefix}execution_runtime_state_get`)
+      ).toBe('control-plane')
+      for (const operation of [
+        'execution_update',
+        'run_tasks_sync',
+        'development_session_start',
+        'unknown_future_mutation',
+        'execution_runtime_state_get_extra',
+      ])
+        expect(classifyTool('codex', `${prefix}${operation}`)).toBe('mutating')
+    }
+    expect(
+      classifyTool('codex', 'mcp__876-other__execution_runtime_state_get')
+    ).toBe('mutating')
+    expect(classifyTool('codex', '876_status_extra')).toBe('mutating')
   })
 
   it('allows read-only and todo-plane tools', () => {

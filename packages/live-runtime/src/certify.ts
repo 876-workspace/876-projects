@@ -110,7 +110,11 @@ function scriptedServer(): ScriptedServer {
       if (script.attachError) throw script.attachError
       const facts = script.attachFacts
       if (!facts) throw new AttachRejected('projects/delegation-token-invalid')
-      return { ...facts, executionId: input.executionId }
+      return {
+        ...facts,
+        executionId: input.executionId,
+        harnessKey: input.harnessKey,
+      }
     },
   }
 }

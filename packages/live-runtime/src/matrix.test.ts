@@ -10,7 +10,7 @@ import type { LoadedCapability } from './capabilities'
 
 const certified: LoadedCapability = {
   harness: 'codex',
-  status: 'certified',
+  status: 'simulator-passed',
   record: {
     harness: 'codex',
     versionRange: '>=0.124',
@@ -22,10 +22,11 @@ const certified: LoadedCapability = {
       adminLock: 'managed',
     },
     todo: { tool: 'update_plan', mirror: 'hook' },
-    level: 'L2',
+    level: 'L1',
     certifiedAt: 1792123456,
     suiteVersion: '1.3.0',
     provenance: 'fake-harness-suite',
+    evidence: 'simulator-passed',
   },
 }
 
@@ -51,20 +52,48 @@ describe('support matrix', () => {
     ])
   })
 
-  it('renders certified facts from the registry record', () => {
+  it('renders simulator facts without a vendor certification claim', () => {
     const row = buildSupportMatrix([certified]).find(
       (candidate) => candidate.harness === 'codex'
     )
     expect(row).toMatchObject({
-      level: 'L2',
-      status: 'certified',
+      level: 'L1',
+      status: 'simulator-passed',
       versionRange: '>=0.124',
       failClosed: 'yes',
       coversHostedTools: 'no',
       todoTool: 'update_plan',
       suiteVersion: '1.3.0',
-      note: null,
+      note: expect.stringContaining('real harness execution'),
     })
+  })
+
+  it('keeps separate version and evidence rows with truthful levels', () => {
+    if (certified.status !== 'simulator-passed')
+      throw new Error('expected simulator fixture')
+    const vendor: LoadedCapability = {
+      harness: 'codex',
+      status: 'vendor-certified',
+      record: {
+        ...certified.record,
+        versionRange: '>=0.124.0 <0.125.0',
+        evidence: 'vendor-certified',
+        level: 'L2',
+        vendorEvidence: {
+          source: 'harness-run',
+          artifactDigest: 'sha256:proof',
+        },
+      },
+    }
+    const rows = buildSupportMatrix([certified, vendor]).filter(
+      (row) => row.harness === 'codex'
+    )
+    expect(
+      rows.map((row) => [row.versionRange, row.status, row.level])
+    ).toEqual([
+      ['>=0.124', 'simulator-passed', 'L1'],
+      ['>=0.124.0 <0.125.0', 'vendor-certified', 'L2'],
+    ])
   })
 
   it('downgrades missing records to disclosed L1', () => {
@@ -72,7 +101,7 @@ describe('support matrix', () => {
       (candidate) => candidate.harness === 'cursor'
     )
     expect(row).toMatchObject({ level: 'L1', status: 'uncertified' })
-    expect(row?.note).toContain('no certified record')
+    expect(row?.note).toContain('no capability record')
     // Static read-only facts still render.
     expect(row?.guardKind).toBe('hook-command')
   })
@@ -89,18 +118,18 @@ describe('support matrix', () => {
     expect(cursor).toMatchObject({ level: 'L1', status: 'unparseable' })
   })
 
-  it('pins unguarded harnesses to L1 by construction', () => {
+  it('pins unguarded harnesses to L0 by construction', () => {
     const rows = buildSupportMatrix([])
     const opencode = rows.find((row) => row.harness === 'opencode')
     expect(opencode).toMatchObject({
-      level: 'L1',
+      level: 'L0',
       guardKind: 'none',
       todoMirror: 'plugin-event',
     })
     expect(opencode?.note).toContain('no command-hook transport')
   })
 
-  it('pins the long tail and hookless harnesses to L1 with reasons', () => {
+  it('pins the long tail and hookless harnesses to L0 with reasons', () => {
     const rows = buildSupportMatrix([])
     for (const harness of [
       'windsurf',
@@ -112,7 +141,7 @@ describe('support matrix', () => {
       'continue',
     ]) {
       const row = rows.find((candidate) => candidate.harness === harness)
-      expect(row).toMatchObject({ level: 'L1', guardKind: 'none' })
+      expect(row).toMatchObject({ level: 'L0', guardKind: 'none' })
       expect(row?.note).toBeTruthy()
     }
     const windsurf = rows.find((row) => row.harness === 'windsurf')
@@ -129,7 +158,7 @@ describe('support matrix', () => {
     expect(JSON.parse(renderMatrixJson(rows))).toHaveLength(15)
     const markdown = renderMatrixMarkdown(rows)
     expect(markdown).toContain('| Harness |')
-    expect(markdown).toContain('| codex | >=0.124 | L2 | certified |')
+    expect(markdown).toContain('| codex | >=0.124 | L1 | simulator-passed |')
     // Volatile timestamps stay out of the checked-in doc.
     expect(markdown).not.toContain('1792123456')
   })

@@ -15,10 +15,9 @@ import {
 } from './index'
 
 /**
- * The checked-in support matrix is generated from real fake-harness suite
- * runs, not fixtures. After a suite-behavior change, regenerate with:
- *   HOME=$(mktemp -d) 876 certify --all --save && \
- *   HOME=$HOME 876 matrix --markdown > packages/live-runtime/SUPPORT-MATRIX.md
+ * The checked-in support matrix is generated from fake-harness suite runs,
+ * not fixtures. Inspect `876 matrix --markdown` after `876 certify --all --save`
+ * and update the checked-in projection from that generated output.
  */
 describe('support matrix doc', () => {
   it('matches freshly generated suite output', async () => {
@@ -30,6 +29,7 @@ describe('support matrix doc', () => {
         platform: 'linux',
         projectRoot: home,
       })
+      expect(report.results.every((result) => result.pass)).toBe(true)
       await saveCapabilityRecord(home, capabilityFromCertify(report))
     }
     const rows = buildSupportMatrix(await loadCapabilityRecords(home))

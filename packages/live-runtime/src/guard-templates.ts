@@ -39,8 +39,8 @@ export function templateHookShape(harness: GuardHarness): 'grouped' | 'flat' {
     case 'claude-code':
     case 'codex':
     case 'muse-code':
-      return 'grouped'
     case 'gemini-cli':
+      return 'grouped'
     case 'cursor':
     case 'copilot-cli':
       return 'flat'

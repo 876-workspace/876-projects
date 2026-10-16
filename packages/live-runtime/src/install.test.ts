@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { guardHookTemplate } from './guard-templates'
 import {
@@ -31,8 +32,13 @@ describe('resolveGuardInstallTarget', () => {
     ).toEqual({ ok: true, path: '/repo/.codex/hooks.json' })
     expect(await resolveGuardInstallTarget('gemini-cli', 'user', env)).toEqual({
       ok: true,
-      path: '/home/dev/.muse/settings.json',
+      path: '/home/dev/.gemini/settings.json',
     })
+    expect(
+      await resolveGuardInstallTarget('gemini-cli', 'project', env, {
+        projectRoot: '/repo',
+      })
+    ).toEqual({ ok: true, path: '/repo/.gemini/settings.json' })
     expect(await resolveGuardInstallTarget('cursor', 'user', env)).toEqual({
       ok: true,
       path: '/home/dev/.cursor/hooks.json',
@@ -186,6 +192,28 @@ describe('mergeGuardHooks', () => {
     expect(await inspectGuardInstall('copilot-cli', 'user', env)).toMatchObject(
       { state: 'current' }
     )
+  })
+
+  it('preserves documented Gemini matcher groups while upgrading guard hooks', async () => {
+    const fixture = await readFile(
+      fileURLToPath(
+        new URL('./fixtures/gemini-hooks-settings.json', import.meta.url)
+      ),
+      'utf8'
+    )
+    const template = guardHookTemplate('gemini-cli')
+    const merged = mergeGuardHooks('gemini-cli', fixture, template)
+    expect(merged.ok).toBe(true)
+    if (!merged.ok) return
+    const hooks = JSON.parse(merged.merged).hooks
+    expect(hooks.BeforeTool[0]).toEqual(JSON.parse(fixture).hooks.BeforeTool[0])
+    expect(hooks.BeforeTool[1]).toEqual(template.hooks.BeforeTool[0])
+    expect(
+      mergeGuardHooks('gemini-cli', merged.merged, template)
+    ).toMatchObject({
+      ok: true,
+      changed: false,
+    })
   })
 
   it('refuses to overwrite malformed configs', () => {

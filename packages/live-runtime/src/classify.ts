@@ -6,14 +6,34 @@ import type { GuardHarness } from './adapters/types'
  */
 export type ToolClass = 'control-plane' | 'read-only' | 'mutating' | 'spawn'
 
-/** 876 repair/status surfaces that must run while unadmitted. */
+/** Exact Projects reads and repair diagnostics available while unadmitted. */
+const SAFE_PROJECTS_OPERATIONS = new Set([
+  'execution_runtime_state_get',
+  'execution_runtime_guidance',
+  'observer_status_get',
+  'harness_sessions_get',
+  'execution_context',
+  'issue_brief',
+  'run_tasks_list',
+  'discussions_list',
+  'discussion_posts_list',
+  'record_attachments_list',
+])
+
+const PROJECTS_PREFIXES = [
+  'mcp__876_projects__',
+  'mcp__876-projects__',
+  '876-mcp__876_projects__',
+  '876-mcp__876-projects__',
+  'mcp_876_projects_',
+] as const
+
 function isControlPlaneTool(toolName: string): boolean {
   if (toolName === '876_status' || toolName === '876_repair') return true
-  const lower = toolName.toLowerCase()
-  return (
-    lower.startsWith('mcp__876_projects__') ||
-    lower.startsWith('mcp__876-') ||
-    lower.startsWith('876-mcp__')
+  return PROJECTS_PREFIXES.some(
+    (prefix) =>
+      toolName.startsWith(prefix) &&
+      SAFE_PROJECTS_OPERATIONS.has(toolName.slice(prefix.length))
   )
 }
 

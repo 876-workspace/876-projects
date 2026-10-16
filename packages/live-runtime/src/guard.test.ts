@@ -55,6 +55,64 @@ describe('runGuard', () => {
     })
     expect(output).toEqual({ exitCode: 0, stdout: '', stderr: '' })
     expect(port.calls).toEqual(['guardSeen', 'check'])
+    expect(port.guardSeen).toHaveBeenCalledWith({
+      harness: 'codex',
+      sessionId: 'thr_123',
+      harnessVersion: null,
+      hookDigest: null,
+    })
+  })
+
+  it('passes the exact hook version to guardSeen on tool calls', async () => {
+    const port = broker()
+    await runGuard({
+      mode: 'pretooluse',
+      harnessId: 'codex',
+      stdin: JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'apply_patch',
+        harness_version: '0.163.0',
+      }),
+      broker: port,
+    })
+    expect(port.guardSeen).toHaveBeenCalledWith({
+      harness: 'codex',
+      sessionId: 'thr_123',
+      harnessVersion: '0.163.0',
+      hookDigest: null,
+    })
+  })
+
+  it('allows exact repair diagnostics without a broker and guards unknown Projects mutations', async () => {
+    const port = broker({
+      guardSeen: vi.fn(async () => {
+        throw new Error('broker down')
+      }),
+    })
+    const status = await runGuard({
+      mode: 'pretooluse',
+      harnessId: 'codex',
+      stdin: JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'mcp__876_projects__execution_runtime_state_get',
+      }),
+      broker: port,
+    })
+    expect(status.exitCode).toBe(0)
+    expect(port.guardSeen).not.toHaveBeenCalled()
+    const mutation = await runGuard({
+      mode: 'pretooluse',
+      harnessId: 'codex',
+      stdin: JSON.stringify({
+        session_id: 'thr_123',
+        hook_event_name: 'PreToolUse',
+        tool_name: 'mcp__876_projects__unknown_future_mutation',
+      }),
+      broker: port,
+    })
+    expect(mutation.exitCode).toBe(2)
   })
 
   it('allows reads without admission but still checks the broker', async () => {
@@ -297,6 +355,13 @@ describe('runGuard', () => {
       transcriptPath: '/tmp/t.jsonl',
       harnessVersion: '1.2.3',
     })
+    expect(
+      buildAttachCandidate(
+        'not json',
+        { PROJECTS_HARNESS_VERSION: ' 2.0.0 ' },
+        7
+      ).harnessVersion
+    ).toBe('2.0.0')
   })
 
   it('mirrors todos without ever blocking', async () => {

@@ -1,13 +1,12 @@
 import { HARNESS_REPORTED } from './certify'
-import type { LoadedCapability } from './capabilities'
+import { isClaimedVersionRange, type LoadedCapability } from './capabilities'
 import { L1_ONLY_HARNESSES } from './adapters/longtail'
 import type { GuardHarness } from './adapters/types'
 
 /**
  * Public support matrix (§16.3), rendered from capability-registry data —
- * never hand-written. Marketing/enforcement claims may only use the level
- * shown here. Unknown versions and tampered/unparseable records render at
- * L1 with their status disclosed.
+ * never hand-written. Each signed version claim renders separately; simulator
+ * evidence cannot be presented as vendor certification.
  */
 
 export const MATRIX_HARNESSES: readonly string[] = [
@@ -32,7 +31,12 @@ export type MatrixRow = {
   harness: string
   versionRange: string
   level: 'L3' | 'L2' | 'L1' | 'L0'
-  status: 'certified' | 'uncertified' | 'tampered' | 'unparseable'
+  status:
+    | 'vendor-certified'
+    | 'simulator-passed'
+    | 'uncertified'
+    | 'tampered'
+    | 'unparseable'
   guardKind: string
   failClosed: string
   coversSubagents: string
@@ -56,77 +60,101 @@ function bool(value: unknown): string {
 }
 
 export function buildSupportMatrix(loaded: LoadedCapability[]): MatrixRow[] {
-  const byHarness = new Map(loaded.map((entry) => [entry.harness, entry]))
-  return MATRIX_HARNESSES.map((harness) => {
+  return MATRIX_HARNESSES.flatMap((harness) => {
     const l1Only = L1_ONLY_HARNESSES[harness]
     if (l1Only)
-      return {
-        harness,
-        versionRange: 'any',
-        level: 'L1',
-        status: 'uncertified',
-        guardKind: 'none',
-        failClosed: 'n/a',
-        coversSubagents: 'unknown',
-        coversHostedTools: 'unknown',
-        adminLock: 'none',
-        todoTool: l1Only.todoTool,
-        todoMirror: l1Only.todoMirror,
-        suiteVersion: 'n/a',
-        certifiedAt: null,
-        note: l1Only.reason,
-      } satisfies MatrixRow
-    const entry = byHarness.get(harness)
+      return [
+        {
+          harness,
+          versionRange: 'any',
+          level: 'L0',
+          status: 'uncertified',
+          guardKind: 'none',
+          failClosed: 'n/a',
+          coversSubagents: 'unknown',
+          coversHostedTools: 'unknown',
+          adminLock: 'none',
+          todoTool: l1Only.todoTool,
+          todoMirror: l1Only.todoMirror,
+          suiteVersion: 'n/a',
+          certifiedAt: null,
+          note: l1Only.reason,
+        } satisfies MatrixRow,
+      ]
+    const entries = loaded.filter((entry) => entry.harness === harness)
     const reported =
       (HARNESS_REPORTED as Record<string, Record<string, unknown>>)[harness] ??
       {}
-    if (entry?.status === 'certified') {
-      const guard = entry.record.guard
-      return {
+    if (entries.length)
+      return entries.map((entry): MatrixRow => {
+        if (!('record' in entry))
+          return {
+            harness,
+            versionRange: 'unknown',
+            level: 'L1',
+            status: entry.status,
+            guardKind: str(reported['kind'], 'unknown'),
+            failClosed: bool(reported['failClosed']),
+            coversSubagents: 'unknown',
+            coversHostedTools: 'unknown',
+            adminLock: str(reported['adminLock'], 'unknown'),
+            todoTool: 'unknown',
+            todoMirror: 'unknown',
+            suiteVersion: 'n/a',
+            certifiedAt: null,
+            note:
+              entry.status === 'tampered'
+                ? 'registry record failed signature verification'
+                : 'registry record is malformed',
+          }
+        const guard = entry.record.guard
+        return {
+          harness,
+          versionRange: entry.record.versionRange,
+          level:
+            entry.status === 'vendor-certified' &&
+            isClaimedVersionRange(entry.record.versionRange)
+              ? entry.record.level
+              : 'L1',
+          status: entry.status,
+          guardKind: str(guard['kind'], str(reported['kind'], 'unknown')),
+          failClosed: bool(guard['failClosed']),
+          coversSubagents: str(guard['coversSubagents'], 'unknown'),
+          coversHostedTools: str(guard['coversHostedTools'], 'unknown'),
+          adminLock: str(
+            guard['adminLock'],
+            str(reported['adminLock'], 'unknown')
+          ),
+          todoTool: entry.record.todo.tool ?? 'none',
+          todoMirror: entry.record.todo.mirror,
+          suiteVersion: entry.record.suiteVersion,
+          certifiedAt: entry.record.certifiedAt,
+          note:
+            entry.status === 'simulator-passed'
+              ? 'simulator passed; real harness execution remains unverified'
+              : !isClaimedVersionRange(entry.record.versionRange)
+                ? 'unclaimed or unbounded version cannot grant certification'
+                : null,
+        }
+      })
+    return [
+      {
         harness,
-        versionRange: entry.record.versionRange,
-        level: entry.record.level,
-        status: 'certified',
-        guardKind: str(guard['kind'], str(reported['kind'], 'unknown')),
-        failClosed: bool(guard['failClosed']),
-        coversSubagents: str(guard['coversSubagents'], 'unknown'),
-        coversHostedTools: str(guard['coversHostedTools'], 'unknown'),
-        adminLock: str(
-          guard['adminLock'],
-          str(reported['adminLock'], 'unknown')
-        ),
-        todoTool: entry.record.todo.tool ?? 'none',
-        todoMirror: entry.record.todo.mirror,
-        suiteVersion: entry.record.suiteVersion,
-        certifiedAt: entry.record.certifiedAt,
-        note: null,
-      } satisfies MatrixRow
-    }
-    const status =
-      entry?.status === 'tampered' || entry?.status === 'unparseable'
-        ? entry.status
-        : 'uncertified'
-    return {
-      harness,
-      versionRange: 'uncertified',
-      level: 'L1',
-      status,
-      guardKind: str(reported['kind'], 'unknown'),
-      failClosed: bool(reported['failClosed']),
-      coversSubagents: 'unknown',
-      coversHostedTools: 'unknown',
-      adminLock: str(reported['adminLock'], 'unknown'),
-      todoTool: 'unknown',
-      todoMirror: 'unknown',
-      suiteVersion: 'n/a',
-      certifiedAt: null,
-      note:
-        status === 'tampered'
-          ? 'registry record failed signature verification'
-          : status === 'unparseable'
-            ? 'registry record is malformed'
-            : 'no certified record for this harness on this host',
-    } satisfies MatrixRow
+        versionRange: 'uncertified',
+        level: 'L1',
+        status: 'uncertified',
+        guardKind: str(reported['kind'], 'unknown'),
+        failClosed: bool(reported['failClosed']),
+        coversSubagents: 'unknown',
+        coversHostedTools: 'unknown',
+        adminLock: str(reported['adminLock'], 'unknown'),
+        todoTool: 'unknown',
+        todoMirror: 'unknown',
+        suiteVersion: 'n/a',
+        certifiedAt: null,
+        note: 'no capability record for this harness on this host',
+      } satisfies MatrixRow,
+    ]
   })
 }
 
@@ -180,7 +208,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[]): string {
       `| ${row.harness} | ${row.versionRange} | ${row.level} | ${row.status} | ${row.guardKind} | ${row.failClosed} | ${row.coversSubagents} | ${row.coversHostedTools} | ${row.adminLock} | ${row.todoTool} | ${row.todoMirror} | ${row.suiteVersion} |`
   )
   const notes = rows.flatMap((row) =>
-    row.note ? [`- **${row.harness}**: ${row.note}.`] : []
+    row.note ? [`- **${row.harness} ${row.versionRange}**: ${row.note}.`] : []
   )
   return [
     '# 876 Live Admission — support matrix',

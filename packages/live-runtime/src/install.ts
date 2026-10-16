@@ -70,7 +70,7 @@ export async function resolveGuardInstallTarget(
       case 'gemini-cli':
         return {
           ok: true,
-          path: join(env.homeDir, '.muse', 'settings.json'),
+          path: join(env.homeDir, '.gemini', 'settings.json'),
         }
       case 'cursor':
         return { ok: true, path: join(env.homeDir, '.cursor', 'hooks.json') }
@@ -103,7 +103,7 @@ export async function resolveGuardInstallTarget(
       case 'gemini-cli':
         return {
           ok: true,
-          path: join(options.projectRoot, '.muse', 'settings.json'),
+          path: join(options.projectRoot, '.gemini', 'settings.json'),
         }
       case 'cursor':
         return {
@@ -191,8 +191,8 @@ function cloneJson<T>(value: T): T {
  * Merge the 876 guard entries into an existing hook config. Stale 876
  * entries are replaced (upgrade-aware), every non-876 entry is preserved,
  * and unparseable configs refuse instead of clobbering. Grouped harnesses
- * (claude/codex/muse) merge matcher groups; flat harnesses
- * (gemini/cursor/copilot) merge native hook entries.
+ * (claude/codex/muse/gemini) merge matcher groups; flat harnesses
+ * (cursor/copilot) merge native hook entries.
  */
 export function mergeGuardHooks(
   harness: GuardHarness,
