@@ -12,10 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
-  LayoutGrid,
   LogOut,
   Moon,
-  Plus,
   Sun,
 } from '@876/ui/icons'
 import { DropdownMenu, DropdownMenuTrigger } from '@876/ui/dropdown-menu'
@@ -30,10 +28,6 @@ import {
 } from '@/design-system/primitives/projects-menu'
 import { request } from '@/lib/client/request'
 import { NavIcon } from '@/components/shell/nav-icons'
-import {
-  SidebarTimer,
-  type SidebarTimerProject,
-} from '@/components/shell/sidebar-timer'
 
 import { isActiveProjectsPath } from './nav-path'
 import type { CreateAction } from '@/lib/auth/create-actions'
@@ -75,7 +69,6 @@ export function ProjectsSidebar({
   apps,
   uiFeatures,
   notificationCount = 0,
-  timerProjects = [],
   searchNavigation,
   createActions,
   defaultCollapsed = false,
@@ -87,7 +80,6 @@ export function ProjectsSidebar({
   apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   notificationCount?: number
-  timerProjects?: readonly SidebarTimerProject[]
   searchNavigation: Array<{ title: string; href: string }>
   createActions: CreateAction[]
   defaultCollapsed?: boolean
@@ -193,14 +185,14 @@ export function ProjectsSidebar({
 
       <nav
         aria-label="Projects navigation"
-        className="projects-no-scrollbar mt-2 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
+        className="mt-2 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
         <div
           className={cn('flex flex-col gap-0.5', collapsed && 'items-center')}
         >
-          {navigation.map((group, groupIndex) => (
+          {navigation.map((group) => (
             <div key={group.key} className="flex w-full flex-col gap-0.5">
-              {!collapsed && groupIndex > 0 ? (
+              {!collapsed ? (
                 <p className="text-fg-muted text-caption px-2.5 pt-3 pb-1 font-medium">
                   {group.label ?? prettyGroupLabel(group.key)}
                 </p>
@@ -279,94 +271,7 @@ export function ProjectsSidebar({
         </Link>
       </div>
 
-      {!collapsed && timerProjects.length > 0 ? (
-        <div className="mt-1">
-          <SidebarTimer projects={timerProjects} />
-        </div>
-      ) : null}
-
       <div className="border-line mt-2 border-t pt-2">
-        {!collapsed ? (
-          <div className="flex items-center gap-1 px-1 pb-1.5">
-            {uiFeatures.appSwitcher ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label="Switch app"
-                  className="text-fg-muted hover:bg-fg/[0.06] hover:text-fg focus-visible:outline-info flex size-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
-                >
-                  <LayoutGrid aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-                <ProjectsMenuContent align="start" side="top">
-                  {apps.map((app) => (
-                    <ProjectsMenuItem
-                      key={app.url}
-                      render={<Link href={app.url} />}
-                    >
-                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="bg-surface-2 text-fg-muted flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold"
-                        >
-                          {app.initials ?? app.name.slice(0, 2)}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">
-                          {app.name}
-                        </span>
-                        {app.current ? (
-                          <span
-                            aria-label="Current app"
-                            className="bg-good size-1.5 shrink-0 rounded-full"
-                          />
-                        ) : null}
-                      </span>
-                    </ProjectsMenuItem>
-                  ))}
-                </ProjectsMenuContent>
-              </DropdownMenu>
-            ) : null}
-            {uiFeatures.themeSwitcher ? (
-              <button
-                type="button"
-                aria-label={
-                  resolvedTheme === 'dark'
-                    ? 'Switch to light theme'
-                    : 'Switch to dark theme'
-                }
-                onClick={() =>
-                  setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
-                }
-                className="text-fg-muted hover:bg-fg/[0.06] hover:text-fg focus-visible:outline-info flex size-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
-              >
-                {resolvedTheme === 'dark' ? (
-                  <Sun aria-hidden="true" className="size-4" />
-                ) : (
-                  <Moon aria-hidden="true" className="size-4" />
-                )}
-              </button>
-            ) : null}
-            {uiFeatures.globalAdd && createActions.length > 0 ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label="Create new"
-                  className="text-fg-muted hover:bg-fg/[0.06] hover:text-fg focus-visible:outline-info flex size-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
-                >
-                  <Plus aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-                <ProjectsMenuContent align="start" side="top">
-                  {createActions.map((action) => (
-                    <ProjectsMenuItem
-                      key={action.href}
-                      render={<Link href={action.href} />}
-                    >
-                      {action.label}
-                    </ProjectsMenuItem>
-                  ))}
-                </ProjectsMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </div>
-        ) : null}
-
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`Account: ${user.name}`}
@@ -414,6 +319,66 @@ export function ProjectsSidebar({
             align={collapsed ? 'start' : 'center'}
             side="top"
           >
+            {uiFeatures.appSwitcher && apps.length > 0 ? (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="text-fg-muted px-2.5 pt-1 pb-1 text-[11px] font-medium"
+                >
+                  Apps
+                </div>
+                {apps.map((app) => (
+                  <ProjectsMenuItem
+                    key={app.url}
+                    render={<Link href={app.url} />}
+                  >
+                    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="bg-surface-2 text-fg-muted flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold"
+                      >
+                        {app.initials ?? app.name.slice(0, 2)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {app.name}
+                      </span>
+                      {app.current ? (
+                        <span
+                          aria-label="Current app"
+                          className="bg-good size-1.5 shrink-0 rounded-full"
+                        />
+                      ) : null}
+                    </span>
+                  </ProjectsMenuItem>
+                ))}
+                <div
+                  aria-hidden="true"
+                  className="border-line mx-2 my-1.5 border-t"
+                />
+              </>
+            ) : null}
+            {uiFeatures.globalAdd && createActions.length > 0 ? (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="text-fg-muted px-2.5 pt-1 pb-1 text-[11px] font-medium"
+                >
+                  Create new
+                </div>
+                {createActions.map((action) => (
+                  <ProjectsMenuItem
+                    key={action.href}
+                    render={<Link href={action.href} />}
+                  >
+                    {action.label}
+                  </ProjectsMenuItem>
+                ))}
+                <div
+                  aria-hidden="true"
+                  className="border-line mx-2 my-1.5 border-t"
+                />
+              </>
+            ) : null}
             {uiFeatures.orgSwitcher && orgs.length > 1 ? (
               <>
                 <div
@@ -460,6 +425,22 @@ export function ProjectsSidebar({
               />
               Install app
             </ProjectsMenuItem>
+            {uiFeatures.themeSwitcher ? (
+              <ProjectsMenuItem
+                onSelect={() =>
+                  setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
+                }
+              >
+                {resolvedTheme === 'dark' ? (
+                  <Sun aria-hidden="true" className="text-fg-muted size-4" />
+                ) : (
+                  <Moon aria-hidden="true" className="text-fg-muted size-4" />
+                )}
+                {resolvedTheme === 'dark'
+                  ? 'Switch to light theme'
+                  : 'Switch to dark theme'}
+              </ProjectsMenuItem>
+            ) : null}
             <ProjectsMenuItem onSelect={handleSignOut}>
               <LogOut aria-hidden="true" className="text-fg-muted size-4" />
               Sign out
