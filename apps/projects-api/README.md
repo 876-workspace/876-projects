@@ -7,6 +7,18 @@ database queries and transactions. Shared wire contracts live in
 
 ## Project identity and Live projection
 
+`GET /delivery/issues/:issueRef/delivery-projection` independently presents
+workflow state and durable delivery evidence. Completion recommendations require
+successful Run results or merged PRs, no active Runs/open PRs, no unresolved
+checks or semantic Tasks, and satisfied declared acceptance criteria. System
+Tasks do not count toward progress. This endpoint never changes workflow state.
+
+The shared attribution matcher operates on supplied merged-commit paths. The
+service currently has no commit-path evidence source: it returns
+`attributionStatus: unavailable`, which the UI and MCP explicitly display.
+An empty candidate list in that state does not establish that attribution gaps
+are absent. Commit ingestion remains a release gap for automatic gap detection.
+
 Live delivery uses observed, unexpired execution leases for active counts and
 keeps completion and idle/waiting history for five hours. Task progress and Run
 Step stages are distinct. A completed Run inside an open Milestone can be shown
