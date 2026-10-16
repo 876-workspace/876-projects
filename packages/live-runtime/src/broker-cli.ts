@@ -6,6 +6,12 @@ import {
   type BrokerServerPort,
   type NativeTaskSyncSnapshot,
 } from './broker'
+import {
+  parseBinding,
+  saveBinding,
+  saveObserverCredential,
+  type StoredBinding,
+} from './bindings'
 import { brokerCall, brokerDataDir, brokerSocketPath, serveBroker } from './ipc'
 
 function flag(name: string): string | null {
@@ -181,6 +187,41 @@ async function main() {
     process.stdout.write(`${JSON.stringify(status, null, 2)}\n`)
     return
   }
+  if (command === 'bind') {
+    const raw = flag('--binding-json')
+    if (!raw) {
+      process.stderr.write(
+        'Usage: 876-broker bind --binding-json <json> [--credential <token>] [--data-dir <dir>]\n'
+      )
+      process.exitCode = 2
+      return
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      process.stderr.write('876-broker bind: binding is not valid JSON.\n')
+      process.exitCode = 2
+      return
+    }
+    let binding: StoredBinding
+    try {
+      binding = parseBinding(parsed)
+    } catch {
+      process.stderr.write('876-broker bind: binding failed validation.\n')
+      process.exitCode = 2
+      return
+    }
+    const dataDir = flag('--data-dir') ?? brokerDataDir()
+    await saveBinding(dataDir, binding)
+    const credential = flag('--credential')
+    if (credential)
+      await saveObserverCredential(dataDir, binding.observerId, credential)
+    process.stdout.write(
+      `${JSON.stringify({ bound: binding.nativeSessionId, executionId: binding.executionId })}\n`
+    )
+    return
+  }
   if (command === 'acknowledge') {
     const executionId = flag('--execution')
     const reason = flag('--reason')
@@ -201,7 +242,7 @@ async function main() {
     )
     return
   }
-  process.stderr.write('Usage: 876-broker <serve|status|acknowledge>\n')
+  process.stderr.write('Usage: 876-broker <serve|status|acknowledge|bind>\n')
   process.exitCode = 2
 }
 

@@ -2,16 +2,12 @@ import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  LiveBroker,
-  ServerUnreachable,
-  type BrokerBinding,
-  type BrokerServerPort,
-} from './broker'
+import { LiveBroker, ServerUnreachable, type BrokerServerPort } from './broker'
+import type { StoredBinding } from './bindings'
 
 const NOW = 1_792_123_456
 
-function binding(overrides: Partial<BrokerBinding> = {}): BrokerBinding {
+function binding(overrides: Partial<StoredBinding> = {}): StoredBinding {
   return {
     organizationId: 'org_1',
     projectId: 'prj_1',
@@ -187,6 +183,106 @@ describe('LiveBroker.heal', () => {
     admitted = true
     const released = await broker.heal(CHECK)
     expect(released.admitted).toBe(true)
+  })
+})
+
+describe('LiveBroker observer repair', () => {
+  async function ledgerNotes(dataDir: string): Promise<string[]> {
+    const content = await readFile(
+      join(dataDir, 'guard-decisions.jsonl'),
+      'utf8'
+    )
+    return content
+      .trim()
+      .split('\n')
+      .map((line) => (JSON.parse(line) as { note?: string }).note ?? '')
+  }
+
+  it('spawns the observer recipe during heal and reuses the live child', async () => {
+    const server = {
+      readAdmission: vi.fn(async () => ({
+        state: 'repair_required' as const,
+        reasonCode: 'observer-degraded' as const,
+        level: 'L1' as const,
+      })),
+    }
+    const { broker, dataDir } = await brokerWith(server)
+    try {
+      broker.setBinding(
+        binding({
+          observerCommand: [
+            process.execPath,
+            '-e',
+            'setTimeout(() => {}, 30000)',
+          ],
+        })
+      )
+      const first = await broker.heal(CHECK)
+      expect(first.admitted).toBe(false)
+      const second = await broker.heal(CHECK)
+      expect(second.admitted).toBe(false)
+      const notes = await ledgerNotes(dataDir)
+      expect(notes).toContain('observer:started')
+      expect(notes).toContain('observer:alive')
+    } finally {
+      broker.stopObservers()
+    }
+  })
+
+  it('bounds crash-looping observers to 3 spawns per window', async () => {
+    const server = {
+      readAdmission: vi.fn(async () => ({
+        state: 'repair_required' as const,
+        reasonCode: 'observer-not-attached' as const,
+        level: 'L1' as const,
+      })),
+    }
+    const { broker, dataDir } = await brokerWith(server)
+    try {
+      broker.setBinding(
+        binding({
+          observerCommand: [process.execPath, '-e', 'process.exit(3)'],
+        })
+      )
+      for (let i = 0; i < 5; i += 1) {
+        await broker.heal(CHECK)
+        await new Promise((resolve) => setTimeout(resolve, 150))
+      }
+      const notes = (await ledgerNotes(dataDir)).filter((note) =>
+        note.startsWith('observer:')
+      )
+      expect(notes.filter((note) => note === 'observer:started')).toHaveLength(
+        3
+      )
+      expect(notes).toContain('observer:exhausted')
+    } finally {
+      broker.stopObservers()
+    }
+  })
+
+  it('picks up externally written bindings during heal', async () => {
+    const server = admittedServer()
+    const { broker, dataDir } = await brokerWith(server)
+    const { saveBinding } = await import('./bindings')
+    await saveBinding(dataDir, binding())
+    const verdict = await broker.heal(CHECK)
+    expect(verdict.admitted).toBe(true)
+    expect(server.readAdmission).toHaveBeenCalled()
+  })
+
+  it('skips supervision without a recipe', async () => {
+    const server = {
+      readAdmission: vi.fn(async () => ({
+        state: 'repair_required' as const,
+        reasonCode: 'observer-degraded' as const,
+        level: 'L1' as const,
+      })),
+    }
+    const { broker, dataDir } = await brokerWith(server)
+    broker.setBinding(binding())
+    await broker.heal(CHECK)
+    const notes = await ledgerNotes(dataDir)
+    expect(notes).toContain('observer:skipped')
   })
 })
 

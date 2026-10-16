@@ -16,6 +16,13 @@ import {
   type TodoExtraction,
   type TodoItem,
 } from './todos/extract'
+import {
+  loadBindings,
+  loadObserverCredential,
+  saveBinding,
+  type StoredBinding,
+} from './bindings'
+import { ObserverSupervisor, sweepStaleObservers } from './observer'
 
 export type BrokerBinding = {
   organizationId: string
@@ -141,7 +148,12 @@ export class LiveBroker {
   private readonly proofKey: string | Uint8Array
   private readonly now: () => number
   private readonly policy: BrokerPolicy
-  private readonly bindings = new Map<string, BrokerBinding>()
+  private readonly bindings = new Map<string, StoredBinding>()
+  private readonly observers = new Map<string, ObserverSupervisor>()
+  private readonly repairAttempts = new Map<
+    string,
+    { count: number; windowStart: number }
+  >()
   private readonly proofs = new Map<string, AdmissionProof>()
   private readonly proven = new Set<string>()
   private readonly bypassed = new Set<string>()
@@ -177,16 +189,9 @@ export class LiveBroker {
     if (this.loaded) return
     this.loaded = true
     await mkdir(this.dataDir, { recursive: true })
-    try {
-      const raw = await readFile(join(this.dataDir, 'bindings.json'), 'utf8')
-      const parsed = JSON.parse(raw) as { bindings?: BrokerBinding[] }
-      for (const binding of parsed.bindings ?? []) {
-        if (binding?.nativeSessionId && binding?.executionId)
-          this.bindings.set(binding.nativeSessionId, binding)
-      }
-    } catch {
-      // No bindings yet; heal reports exactly that.
-    }
+    for (const [sessionId, binding] of await loadBindings(this.dataDir))
+      this.bindings.set(sessionId, binding)
+    await sweepStaleObservers(join(this.dataDir, 'observers'))
     try {
       const raw = await readFile(join(this.dataDir, 'revocations.json'), 'utf8')
       const parsed = JSON.parse(raw) as { bypassed?: string[] }
@@ -220,21 +225,11 @@ export class LiveBroker {
     }
   }
 
-  setBinding(binding: BrokerBinding): void {
+  setBinding(binding: StoredBinding): void {
     this.bindings.set(binding.nativeSessionId, binding)
-    void this.persistBindings()
-  }
-
-  private async persistBindings(): Promise<void> {
-    try {
-      await mkdir(this.dataDir, { recursive: true })
-      await writeFile(
-        join(this.dataDir, 'bindings.json'),
-        JSON.stringify({ bindings: [...this.bindings.values()] }, null, 2)
-      )
-    } catch {
+    void saveBinding(this.dataDir, binding).catch(() => {
       // Best-effort cache; the next attach rewrites it.
-    }
+    })
   }
 
   /** Guard canary hello: positive proof the guard is in the loop. */
@@ -483,10 +478,67 @@ export class LiveBroker {
     }
   }
 
+  private pidFileFor(sessionKey: string): string {
+    const safe = sessionKey.replace(/[^a-zA-Z0-9_-]/g, '_')
+    return join(this.dataDir, 'observers', `${safe}.pid`)
+  }
+
   /**
-   * Heal loop body: re-derive from the server and cache a fresh proof.
-   * Re-resolves the binding first so a repaired observer attach releases
-   * the very next check. Bounded by the guard's hold window, not retries.
+   * Ensure a supervised observer for the session. Bounded: 3 spawns per
+   * 60 s window, then exhausted until the window lapses. No internal
+   * sleeping: the guard's hold loop is the wait.
+   */
+  private async ensureObserver(
+    sessionKey: string,
+    binding: StoredBinding
+  ): Promise<'alive' | 'started' | 'skipped' | 'exhausted' | 'failed'> {
+    const existing = this.observers.get(sessionKey)
+    if (existing?.isAlive()) return 'alive'
+    if (existing) this.observers.delete(sessionKey)
+    const recipe = binding.observerCommand
+    if (!recipe || recipe.length === 0 || !recipe[0]) return 'skipped'
+    const now = this.now()
+    const attempts = this.repairAttempts.get(sessionKey)
+    if (attempts && now - attempts.windowStart < 60) {
+      if (attempts.count >= 3) return 'exhausted'
+      attempts.count += 1
+    } else {
+      this.repairAttempts.set(sessionKey, { count: 1, windowStart: now })
+    }
+    const credential = await loadObserverCredential(
+      this.dataDir,
+      binding.observerId
+    )
+    const supervisor = new ObserverSupervisor(
+      {
+        command: recipe[0],
+        args: recipe.slice(1),
+        env: {
+          PROJECTS_HARNESS_SESSION_ID: binding.harnessSessionId,
+          PROJECTS_EXECUTION_ID: binding.executionId,
+          PROJECTS_RUN_ID: binding.runId,
+          PROJECTS_PROJECT_ID: binding.projectId,
+          PROJECTS_EXTERNAL_SESSION_ID: binding.nativeSessionId,
+          PROJECTS_OBSERVER_CREDENTIAL: credential ?? undefined,
+        },
+        pidFile: this.pidFileFor(sessionKey),
+      },
+      {
+        onExit: () => {
+          if (this.observers.get(sessionKey) === supervisor)
+            this.observers.delete(sessionKey)
+        },
+      }
+    )
+    if (!supervisor.start()) return 'failed'
+    this.observers.set(sessionKey, supervisor)
+    return 'started'
+  }
+
+  /**
+   * Heal loop body: reload bindings (an attach that just landed releases
+   * this very call), ensure a supervised observer within budget, then
+   * force a fresh server derivation. Bounded by the guard's hold window.
    */
   async heal(input: {
     harness: string
@@ -497,6 +549,8 @@ export class LiveBroker {
     toolClass: string
   }): Promise<CheckVerdict> {
     await this.load()
+    for (const [sessionId, binding] of await loadBindings(this.dataDir))
+      this.bindings.set(sessionId, binding)
     const binding = this.bindings.get(input.sessionId)
     if (!binding || !this.server) {
       await this.record({
@@ -520,6 +574,8 @@ export class LiveBroker {
         offline: false,
       }
     }
+    const sessionKey = `${input.harness}:${input.sessionId}`
+    const observer = await this.ensureObserver(sessionKey, binding)
     // Force a fresh server derivation (no cache) so a repair that just
     // landed releases the held call immediately.
     this.proofs.delete(binding.executionId)
@@ -536,9 +592,16 @@ export class LiveBroker {
         decision: 'hold',
         state: verdict.state,
         reasonCode: verdict.reasonCode,
+        note: `observer:${observer}`,
       })
     }
     return verdict
+  }
+
+  /** Stop all supervised observers (shutdown, tests). */
+  stopObservers(): void {
+    for (const supervisor of this.observers.values()) supervisor.stop()
+    this.observers.clear()
   }
 
   status(): {

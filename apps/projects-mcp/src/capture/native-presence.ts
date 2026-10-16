@@ -136,6 +136,7 @@ export async function runNativePresence(
     return host.slice(host.lastIndexOf(')') + 2).split(' ')[19]
   }
   const originalHost = await hostIdentity()
+  const observerCredential = env.PROJECTS_OBSERVER_CREDENTIAL?.trim() || null
   let offset = 0
   let skippingOversizedRecord = false
   let started = false
@@ -144,6 +145,9 @@ export async function runNativePresence(
   let stop: (() => void) | undefined
   let checkingLifecycle = false
   let finalized = false
+  let recognizedEventsTotal = 0
+  let malformedEventsTotal = 0
+  let lastRecognizedEventAt: number | null = null
   try {
     while (!signal.aborted) {
       // The PID must be supplied by the harness that owns this exact native
@@ -162,7 +166,16 @@ export async function runNativePresence(
           if (skippingOversizedRecord) lines.pop()
           for (const line of lines) {
             if (line.trim()) {
-              const value: unknown = JSON.parse(line)
+              // One corrupt record must never kill observation of the rest.
+              let value: unknown
+              try {
+                value = JSON.parse(line)
+              } catch {
+                malformedEventsTotal += 1
+                continue
+              }
+              recognizedEventsTotal += 1
+              lastRecognizedEventAt = Math.floor(Date.now() / 1000)
               observeChecklist?.(value)
               observeNativePresence(state, value, harness, nativeSessionId)
             }
@@ -203,6 +216,28 @@ export async function runNativePresence(
       if (!checkingLifecycle && Date.now() - lastLifecycleCheckAt >= 5_000) {
         lastLifecycleCheckAt = Date.now()
         checkingLifecycle = true
+        // Observer heartbeat: process liveness independent of model
+        // activity. Failures stay silent here; the server TTL surfaces
+        // staleness and the broker supervises restarts.
+        if (observerCredential) {
+          const heartbeat = {
+            recognizedEventsTotal,
+            malformedEventsTotal,
+            lastRecognizedEventAt,
+          }
+          void fetch(
+            `${config.apiUrl}/v1/organizations/${config.organizationId}/runtime/observers/heartbeat`,
+            {
+              method: 'POST',
+              headers: {
+                authorization: `Bearer ${observerCredential}`,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify(heartbeat),
+              signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+            }
+          ).catch(() => {})
+        }
         // Keep observing the native log and host while remote reads wait for
         // credential refresh or transport. One checkpoint may be in flight.
         void Promise.all([
