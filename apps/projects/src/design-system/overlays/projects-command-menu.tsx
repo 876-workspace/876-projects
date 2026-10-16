@@ -133,7 +133,7 @@ export function ProjectsCommandMenu({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'border-line bg-surface text-fg-muted focus-visible:outline-info rounded-control text-caption relative flex h-8 w-full min-w-0 cursor-pointer items-center border pr-9 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2',
+          'border-line bg-surface text-fg-muted focus-visible:outline-info rounded-control text-caption relative flex h-9 w-full min-w-0 cursor-pointer items-center border pr-9 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2',
           className
         )}
       >

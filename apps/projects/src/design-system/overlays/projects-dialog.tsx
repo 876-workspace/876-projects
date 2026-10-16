@@ -69,7 +69,7 @@ export function ProjectsDialogTitle({
   return (
     <DialogPrimitive.Title
       className={cn(
-        'text-fg text-heading pr-7 leading-6 font-semibold',
+        'text-fg text-heading pr-7 leading-6 font-medium',
         className
       )}
       {...props}
