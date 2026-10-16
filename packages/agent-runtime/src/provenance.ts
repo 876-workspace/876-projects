@@ -1,49 +1,87 @@
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import {
+  createServiceCredential,
+  type ServiceCredential,
+} from '@876/core/service-auth/client'
 import { parseTrailers } from '@876/live-runtime'
 
-/**
- * Provenance gate v1 (§10.3): every commit carrying an 876-Execution
- * trailer must resolve to an execution of this repo's project that was
- * observed around the commit time. Unstamped commits pass as human work
- * (v1 cannot distinguish them from bypassed agent work — the local
- * guard/canary/reconcile layers own that); infra failures fail closed.
- */
-export type ProvenanceConfig = {
-  enabled: boolean
-  projectId: string
-}
-
-export async function readProvenanceConfig(
-  repoRoot: string
-): Promise<ProvenanceConfig | null> {
-  try {
-    const raw = await readFile(
-      join(repoRoot, '.876', 'provenance.json'),
-      'utf8'
-    )
-    const parsed = JSON.parse(raw) as Partial<ProvenanceConfig>
-    if (
-      typeof parsed.enabled !== 'boolean' ||
-      typeof parsed.projectId !== 'string' ||
-      !parsed.projectId
-    )
-      return null
-    return { enabled: parsed.enabled, projectId: parsed.projectId }
-  } catch {
-    return null
-  }
-}
-
+export type ProvenanceConfig = { enabled: boolean; projectId: string }
 export type RangeCommit = {
   sha: string
   committedAt: number
   subject: string
   trailers: { executionId: string; admission: string | null } | null
 }
-
 export type GitExec = (args: string[], options: { cwd: string }) => string
+export type ProvenanceVerdict = {
+  sha: string
+  subject: string
+  executionId: string | null
+  pass: boolean
+  reason: string
+}
+export type ProvenanceCheckResult = {
+  enabled: boolean
+  projectId: string | null
+  commits: number
+  stamped: number
+  verdicts: ProvenanceVerdict[]
+  pass: boolean
+}
+
+export class ProvenanceInfraError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ProvenanceInfraError'
+  }
+}
+
+function parseConfig(raw: string): ProvenanceConfig {
+  const value: unknown = JSON.parse(raw)
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('enabled' in value) ||
+    typeof value.enabled !== 'boolean' ||
+    !('projectId' in value) ||
+    typeof value.projectId !== 'string' ||
+    !value.projectId
+  )
+    throw new ProvenanceInfraError(
+      'Invalid provenance enrollment configuration'
+    )
+  return { enabled: value.enabled, projectId: value.projectId }
+}
+
+export async function readProvenanceConfig(
+  repoRoot: string
+): Promise<ProvenanceConfig | null> {
+  try {
+    return parseConfig(
+      await readFile(join(repoRoot, '.876-provenance.json'), 'utf8')
+    )
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !('code' in error) ||
+      error.code !== 'ENOENT'
+    )
+      throw error
+  }
+  // Compatibility with already-installed local v1 enrollment. New installs
+  // use a tracked file so deleting ignored runtime state cannot disable CI.
+  try {
+    return parseConfig(
+      await readFile(join(repoRoot, '.876', 'provenance.json'), 'utf8')
+    )
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
+      return null
+    throw error
+  }
+}
 
 const defaultGitExec: GitExec = (args, options) =>
   execFileSync('git', args, {
@@ -58,153 +96,21 @@ export async function listRangeCommits(
   head: string,
   exec: GitExec = defaultGitExec
 ): Promise<RangeCommit[]> {
-  const list = exec(['log', `--format=%H %ct`, `${base}..${head}`], {
-    cwd: repoRoot,
-  })
-  const commits: RangeCommit[] = []
-  for (const line of list.split('\n').map((entry) => entry.trim())) {
-    if (!line) continue
-    const [sha, epoch] = line.split(' ')
-    if (!sha || !epoch) continue
-    const body = exec(['log', '-1', '--format=%B', sha], { cwd: repoRoot })
-    const subject = (body.split('\n')[0] ?? '').trim()
-    commits.push({
-      sha,
-      committedAt: Number(epoch),
-      subject,
-      trailers: parseTrailers(body),
-    })
-  }
-  return commits
-}
-
-export type ProvenanceVerdict = {
-  sha: string
-  subject: string
-  executionId: string | null
-  pass: boolean
-  reason: string
-}
-
-export class ProvenanceInfraError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'ProvenanceInfraError'
-  }
-}
-
-type ProvenanceServer = {
-  apiUrl: string
-  organizationId: string
-  secretKey: string
-  fetchFn: typeof fetch
-}
-
-async function getJson(
-  server: ProvenanceServer,
-  path: string
-): Promise<{ ok: boolean; status: number; data: unknown }> {
-  let response: Response
-  try {
-    response = await server.fetchFn(
-      `${server.apiUrl}/v1/organizations/${encodeURIComponent(server.organizationId)}${path}`,
-      {
-        headers: { authorization: `Bearer ${server.secretKey}` },
-        signal: AbortSignal.timeout(15_000),
+  return exec(['log', '--format=%H %ct', `${base}..${head}`], { cwd: repoRoot })
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, epoch] = line.trim().split(' ')
+      if (!sha || !epoch || !Number.isFinite(Number(epoch)))
+        throw new ProvenanceInfraError('Invalid git commit metadata')
+      const body = exec(['log', '-1', '--format=%B', sha], { cwd: repoRoot })
+      return {
+        sha,
+        committedAt: Number(epoch),
+        subject: (body.split('\n')[0] ?? '').trim(),
+        trailers: parseTrailers(body),
       }
-    )
-  } catch (error) {
-    throw new ProvenanceInfraError(
-      `projects api unreachable: ${error instanceof Error ? error.message : 'unknown'}`
-    )
-  }
-  let body: { data?: unknown } = {}
-  try {
-    body = (await response.json()) as { data?: unknown }
-  } catch {
-    throw new ProvenanceInfraError(
-      `projects api returned invalid json: ${path}`
-    )
-  }
-  if (response.status >= 500)
-    throw new ProvenanceInfraError(
-      `projects api unavailable (http ${response.status}): ${path}`
-    )
-  return { ok: response.ok, status: response.status, data: body.data }
-}
-
-/** Activity corroboration window around the commit time (1 h). */
-const ACTIVITY_WINDOW_SEC = 3600
-
-async function verifyStampedCommit(
-  server: ProvenanceServer,
-  projectId: string,
-  commit: RangeCommit,
-  executionId: string
-): Promise<ProvenanceVerdict> {
-  const fail = (reason: string): ProvenanceVerdict => ({
-    sha: commit.sha,
-    subject: commit.subject,
-    executionId,
-    pass: false,
-    reason,
-  })
-  const pass = (reason: string): ProvenanceVerdict => ({
-    sha: commit.sha,
-    subject: commit.subject,
-    executionId,
-    pass: true,
-    reason,
-  })
-  const execution = await getJson(
-    server,
-    `/delivery/executions/${encodeURIComponent(executionId)}`
-  )
-  const executionData = execution.data as {
-    id?: unknown
-    runId?: unknown
-  } | null
-  if (
-    !execution.ok ||
-    !executionData ||
-    typeof executionData.runId !== 'string'
-  )
-    return fail('execution-unknown')
-  const run = await getJson(
-    server,
-    `/delivery/runs/${encodeURIComponent(executionData.runId)}`
-  )
-  const runData = run.data as { projectId?: unknown } | null
-  if (!run.ok || !runData || runData.projectId !== projectId)
-    return fail('cross-project')
-  const observer = await getJson(
-    server,
-    `/runtime/executions/${encodeURIComponent(executionId)}/observer`
-  )
-  const observerData = observer.data as { observer?: unknown } | null
-  if (!observer.ok || !observerData || observerData.observer == null)
-    return fail('never-observed')
-  const turns = await getJson(
-    server,
-    `/runtime/executions/${encodeURIComponent(executionId)}/turns`
-  )
-  if (!turns.ok || !Array.isArray(turns.data)) return fail('unobserved-window')
-  const covered = (turns.data as Array<{ startedAt?: unknown }>).some(
-    (turn) =>
-      typeof turn.startedAt === 'number' &&
-      Math.abs(turn.startedAt - commit.committedAt) <= ACTIVITY_WINDOW_SEC
-  )
-  if (!covered) return fail('unobserved-window')
-  return pass('observed')
-}
-
-export type ProvenanceCheckResult = {
-  enabled: boolean
-  projectId: string | null
-  commits: number
-  stamped: number
-  verdicts: ProvenanceVerdict[]
-  pass: boolean
+    })
 }
 
 export async function checkRangeProvenance(options: {
@@ -214,11 +120,36 @@ export async function checkRangeProvenance(options: {
   organizationId: string
   apiUrl: string
   secretKey: string
+  coreApiUrl?: string
   fetchFn?: typeof fetch
   gitExec?: GitExec
+  credential?: ServiceCredential
 }): Promise<ProvenanceCheckResult> {
-  const config = await readProvenanceConfig(options.repoRoot)
-  if (!config || !config.enabled)
+  const git = options.gitExec ?? defaultGitExec
+  // Enrollment on the protected base is authoritative. A PR cannot disable
+  // it by removing or changing its head's configuration.
+  let config: ProvenanceConfig | null = null
+  let enrolledOnBase = false
+  try {
+    const names = git(
+      ['ls-tree', '--name-only', options.base, '--', '.876-provenance.json'],
+      { cwd: options.repoRoot }
+    )
+    if (names.trim()) {
+      config = parseConfig(
+        git(['show', `${options.base}:.876-provenance.json`], {
+          cwd: options.repoRoot,
+        })
+      )
+      enrolledOnBase = true
+    }
+  } catch (error) {
+    throw new ProvenanceInfraError(
+      `Cannot resolve protected-base enrollment: ${error instanceof Error ? error.message : 'unknown'}`
+    )
+  }
+  if (!enrolledOnBase) config = await readProvenanceConfig(options.repoRoot)
+  if (!config?.enabled)
     return {
       enabled: false,
       projectId: config?.projectId ?? null,
@@ -227,45 +158,111 @@ export async function checkRangeProvenance(options: {
       verdicts: [],
       pass: true,
     }
-  const server: ProvenanceServer = {
-    apiUrl: options.apiUrl.replace(/\/$/, ''),
-    organizationId: options.organizationId,
-    secretKey: options.secretKey,
-    fetchFn: options.fetchFn ?? fetch,
+  const credential =
+    options.credential ??
+    createServiceCredential({
+      secretKey: options.secretKey,
+      apiUrl: options.coreApiUrl,
+    })
+  const fetchFn = options.fetchFn ?? fetch
+  async function call(
+    path: string,
+    body?: Record<string, unknown>
+  ): Promise<unknown> {
+    const headers = await credential.headersFor('projects')
+    if (headers.error || !headers.data)
+      throw new ProvenanceInfraError('Projects service credential unavailable')
+    const url = `${options.apiUrl.replace(/\/$/, '')}/v1/organizations/${encodeURIComponent(options.organizationId)}${path}`
+    let response: Response
+    try {
+      response = await fetchFn(url, {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          ...headers.data,
+          ...(body ? { 'content-type': 'application/json' } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(15_000),
+      })
+    } catch {
+      throw new ProvenanceInfraError('Projects provenance service unreachable')
+    }
+    if (!response.ok)
+      throw new ProvenanceInfraError(
+        `Projects provenance service rejected request (HTTP ${response.status})`
+      )
+    const result: unknown = await response.json()
+    if (typeof result !== 'object' || result === null || !('data' in result))
+      throw new ProvenanceInfraError('Invalid provenance service response')
+    return result.data
   }
   const commits = await listRangeCommits(
     options.repoRoot,
     options.base,
     options.head,
-    options.gitExec
+    git
   )
   const verdicts: ProvenanceVerdict[] = []
   for (const commit of commits) {
+    const base = {
+      sha: commit.sha,
+      subject: commit.subject,
+      executionId: commit.trailers?.executionId ?? null,
+    }
+    const attestation = await call(
+      `/runtime/provenance/attestations?projectId=${encodeURIComponent(config.projectId)}&commitSha=${encodeURIComponent(commit.sha)}`
+    )
+    if (
+      typeof attestation !== 'object' ||
+      attestation === null ||
+      !('attested' in attestation) ||
+      typeof attestation.attested !== 'boolean'
+    )
+      throw new ProvenanceInfraError('Invalid human attestation response')
+    if (attestation.attested) {
+      verdicts.push({ ...base, pass: true, reason: 'human-attested' })
+      continue
+    }
     if (!commit.trailers) {
       verdicts.push({
-        sha: commit.sha,
-        subject: commit.subject,
-        executionId: null,
-        pass: true,
-        reason: 'unstamped-human',
+        ...base,
+        pass: false,
+        reason: 'human-attestation-required',
       })
       continue
     }
-    verdicts.push(
-      await verifyStampedCommit(
-        server,
-        config.projectId,
-        commit,
-        commit.trailers.executionId
-      )
+    if (!commit.trailers.admission?.startsWith('aseg_')) {
+      verdicts.push({
+        ...base,
+        pass: false,
+        reason: 'admission-segment-required',
+      })
+      continue
+    }
+    const result = await call('/runtime/provenance/check', {
+      projectId: config.projectId,
+      commitSha: commit.sha,
+      executionId: commit.trailers.executionId,
+      segmentId: commit.trailers.admission,
+      committedAt: commit.committedAt,
+    })
+    if (
+      typeof result !== 'object' ||
+      result === null ||
+      !('pass' in result) ||
+      typeof result.pass !== 'boolean' ||
+      !('reason' in result) ||
+      typeof result.reason !== 'string'
     )
+      throw new ProvenanceInfraError('Invalid admission segment response')
+    verdicts.push({ ...base, pass: result.pass, reason: result.reason })
   }
   return {
     enabled: true,
     projectId: config.projectId,
     commits: commits.length,
-    stamped: verdicts.filter((verdict) => verdict.executionId !== null).length,
+    stamped: verdicts.filter((v) => v.executionId !== null).length,
     verdicts,
-    pass: verdicts.every((verdict) => verdict.pass),
+    pass: verdicts.every((v) => v.pass),
   }
 }
