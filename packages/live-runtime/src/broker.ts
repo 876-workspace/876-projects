@@ -11,6 +11,7 @@ import {
   type AdmissionState,
   type EnforcementLevel,
 } from '@876/projects/admission'
+import { evaluateBudgets, type BudgetVerdict } from './budgets'
 import {
   toSyncStatus,
   type TodoExtraction,
@@ -875,6 +876,7 @@ export class LiveBroker {
     revoked: number
     lastServerContactAt: number
     telemetry: BrokerTelemetry
+    budgets: BudgetVerdict[]
   } {
     return {
       bindings: this.bindings.size,
@@ -883,6 +885,7 @@ export class LiveBroker {
       revoked: this.bypassed.size,
       lastServerContactAt: this.lastServerContactAt,
       telemetry: JSON.parse(JSON.stringify(this.telemetry)) as BrokerTelemetry,
+      budgets: evaluateBudgets(this.telemetry),
     }
   }
 
