@@ -37,7 +37,7 @@ it('indicates todo states with icons without status text beside titles', async (
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  root.render(<LiveTodos runId="run-1" updatedAt={1000} />)
+  root.render(<LiveTodos runId="run-1" updatedAt={1000} now={1000} />)
   for (const name of ['Pending', 'In progress', 'Completed'])
     await expect.element(page.getByRole('img', { name })).toBeVisible()
   expect(host.querySelector('ul')!.textContent).toBe('Change 0Change 1Change 2')
