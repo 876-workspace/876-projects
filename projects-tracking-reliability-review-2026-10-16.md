@@ -8,8 +8,8 @@ mistakes as well as product defects. The original user-maintained
 `876-projects-mcp-issues.md` was preserved.
 
 PR #857 contains the separate session and reliability fixes. PR #856 contains
-the reviewed Issue delivery projection. Both are merged. The follow-up Live
-checklist disclosure is a separate change. Deployment evidence and remaining
+the reviewed Issue delivery projection. Both are merged. PR #858 contains the
+merged follow-up Live checklist disclosure. Deployment evidence and remaining
 limits are listed below; a successful test does not certify every harness.
 
 ## Muse failures and their resolution
@@ -54,14 +54,20 @@ limits are listed below; a successful test does not certify every harness.
 5. **I found stale provider metadata after merge.** The original development
    link still said PR #856 was open. My first reconciliation omitted its
    existing external ID and created a duplicate link. I then updated the
-   original stable external ID. Both records describe the same merged PR;
-   no history was silently deleted. Provider state needs reliable ingestion
-   beyond this manual reconciliation.
+   original stable external ID, then removed only my accidental duplicate
+   after checking its exact identity. The original Muse record and its history
+   remain. A production read confirms one merged PR and 7/7 completed Tasks.
+   Provider state needs reliable ingestion beyond this reconciliation.
 6. **I made avoidable tool input mistakes.** An initial fallback task sync used
    `id` instead of `externalTaskId`; validation rejected it before mutation.
    An initial direct Task attempt update omitted its required Run ID; it too
    was rejected. Corrected requests preserve existing identity. These are
-   process mistakes, not successful writes or infrastructure outages.
+   process mistakes, not successful writes or infrastructure outages. A
+   cleanup helper also initially treated a paginated list as an array; it
+   failed before deletion and was corrected. Documentation reconciliation
+   initially claimed `updated` without canonical authored Wiki evidence; that
+   assertion was rejected. A new reconciliation records that evidence pending
+   while accurately noting the repository documentation updates.
 7. **I caught verification mistakes before release.** An SDK protocol option
    used the wrong shape and was corrected during typechecking. A memory-heavy
    parallel check run needed a controlled rerun. The new `LiveTodos` clock prop
@@ -71,6 +77,9 @@ limits are listed below; a successful test does not certify every harness.
    That CLI invocation was stopped before upload. The actual production API
    deployment used a clean detached checkout at the merged revision. App
    deployment likewise uses a clean checkout. The user's file was not committed.
+9. **I missed the merge-subject convention on PR #858.** Its merge used GitHub's
+   default subject instead of a descriptive subject. The published main history
+   was preserved; the follow-up documentation merge uses the required format.
 
 ## Original PR review corrections
 
@@ -109,8 +118,19 @@ limits are listed below; a successful test does not certify every harness.
 - A real typed SDK request against the default production API retrieved
   PROJ-745 with the new attribution status. The authorization readiness probe
   is also exercised against the hosted API.
+- Projects app deployment: `dpl_CqjNMJU6biWGNDUwvrjkAF5Hdgd3`, Ready, from merged
+  revision `36817097542b67a25b47884295fb2296882bd5f0`.
+  Deployment URL: `https://876-projects-eubay9x9s-876-9e82.vercel.app`.
+  Both `876-projects.vercel.app` and `projects.87six.dev` resolve to it.
+  The Vercel build compiled, passed TypeScript, and generated all 122 pages.
+  Existing Sentry instrumentation warnings were reported by the build; they
+  were not suppressed or represented as fixed by this work.
 - A fresh browser reached the production Projects sign-in page. Authenticated
   production rendering was not verified from that unauthenticated browser.
+- The existing record-attachment listing operation returned
+  `projects/record-attachment-unavailable`. Attachments are UNREVIEWED evidence;
+  an unavailable listing is not proof that none exist. Issue briefs, comments,
+  and project Discussion headers were consumed within the review scope.
 
 ## Remaining release limits
 
