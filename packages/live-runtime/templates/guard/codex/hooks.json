@@ -1,0 +1,27 @@
+{
+  "description": "876 Live admission guard: deny-by-default PreToolUse with hold-and-heal.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard session-start codex",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "876-guard pretooluse codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
