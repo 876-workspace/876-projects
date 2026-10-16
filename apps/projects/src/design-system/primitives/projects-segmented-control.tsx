@@ -28,9 +28,9 @@ export function ProjectsSegmentedControl<T extends string>({
             href={option.href}
             aria-current={active ? 'true' : undefined}
             className={cn(
-              'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1',
+              'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
               active
-                ? 'bg-surface text-fg shadow-xs'
+                ? 'bg-surface text-fg shadow-raised'
                 : 'text-fg-muted hover:text-fg'
             )}
           >

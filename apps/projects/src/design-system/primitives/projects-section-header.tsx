@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
+import { ChevronRightIcon } from '@876/ui/icons'
 import { cn } from '@876/core/utils'
 
 /**
@@ -57,6 +58,7 @@ export function ProjectsSectionHeader({
         (href ? (
           <Link href={href} className="projects-section-action">
             See all
+            <ChevronRightIcon aria-hidden="true" className="size-3.5" />
           </Link>
         ) : null)}
     </div>
