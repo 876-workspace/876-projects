@@ -250,4 +250,63 @@ describe('reconcilePostMerge', () => {
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error).toMatchObject({ code: 'projects/run-not-found' })
   })
+
+  it('unions server-observed paths with recorded changes per repository', async () => {
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [
+        'apps/live/other.ts',
+        'apps/live/presence.ts',
+        'apps/live/renamed.ts',
+      ],
+    })
+    expect(result.error).toBeNull()
+    // Recorded plus observed, deduplicated: an incomplete agent
+    // declaration cannot hide Docs impact from the merged diff.
+    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
+      'org_1',
+      'demo',
+      expect.objectContaining({
+        repositoryId: 'repo_1',
+        changedPaths: [
+          'apps/live/presence.ts',
+          'apps/live/other.ts',
+          'apps/live/renamed.ts',
+        ],
+      })
+    )
+  })
+
+  it('resolves observed paths when the Run recorded no changes', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([])
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_9',
+      changedPaths: ['apps/live/observed-only.ts'],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
+      'org_1',
+      'demo',
+      expect.objectContaining({
+        repositoryId: 'repo_9',
+        changedPaths: ['apps/live/observed-only.ts'],
+      })
+    )
+  })
+
+  it('ignores an empty observed set and keeps recorded behavior', async () => {
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
+      'org_1',
+      'demo',
+      expect.objectContaining({
+        repositoryId: 'repo_1',
+        changedPaths: ['apps/live/presence.ts'],
+      })
+    )
+  })
 })

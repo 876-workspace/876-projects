@@ -32,7 +32,8 @@ export type ServiceResult<T> =
 export async function reconcilePostMerge(
   organizationId: string,
   projectRef: string,
-  input: DocsMergeInput
+  input: DocsMergeInput,
+  observed?: { repositoryId: string; changedPaths: string[] }
 ): Promise<ServiceResult<DocsMergeResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -49,13 +50,23 @@ export async function reconcilePostMerge(
 
   const warnings: string[] = []
 
-  // Actual merged change set: every recorded change for the Run.
+  // Actual merged change set: every recorded change for the Run, plus
+  // server-observed paths when the caller resolved them from a trusted
+  // source (such as GitHub PR files). Recorded paths are agent-declared
+  // but server-stored; the union keeps an incomplete declaration from
+  // hiding Docs impact, and unknown observed paths resolve the same way
+  // recorded ones do.
   const recorded = await software.listRunChanges(tenant.id, run.id)
   const pathsByRepository = new Map<string, string[]>()
   for (const change of recorded) {
     const list = pathsByRepository.get(change.repositoryId) ?? []
     for (const item of change.changedPaths) list.push(item.path)
     pathsByRepository.set(change.repositoryId, list)
+  }
+  if (observed && observed.changedPaths.length > 0) {
+    const list = pathsByRepository.get(observed.repositoryId) ?? []
+    list.push(...observed.changedPaths)
+    pathsByRepository.set(observed.repositoryId, list)
   }
   const calls =
     pathsByRepository.size > 0
