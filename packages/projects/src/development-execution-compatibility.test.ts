@@ -9,6 +9,7 @@ import {
   runContextSchema,
   runSchema,
   runStepSchema,
+  trackingPolicySnapshotSchema,
 } from './contracts'
 
 describe('development execution compatibility', () => {
@@ -331,5 +332,37 @@ describe('development execution compatibility', () => {
       createdByExecutionId: null,
       summary: null,
     })
+  })
+
+  it('accepts tracking snapshots from servers without Docs enforcement fields', () => {
+    const legacy = trackingPolicySnapshotSchema.parse({
+      version: 2,
+      trackingMode: 'strict',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+    })
+
+    expect(legacy.docsEnforcementPolicy).toBeUndefined()
+    expect(legacy.docsTier1Gate).toBeUndefined()
+
+    const current = trackingPolicySnapshotSchema.parse({
+      version: 2,
+      trackingMode: 'strict',
+      planPolicy: 'required',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+    })
+
+    expect(current.docsEnforcementPolicy).toBe('required-for-health')
+    expect(current.docsTier1Gate).toBe(true)
   })
 })

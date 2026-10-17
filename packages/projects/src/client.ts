@@ -3,6 +3,7 @@ import { createModulesResource } from './resources/modules'
 import { createGuidanceResource } from './resources/guidance'
 import { createExternalWorkItemsResource } from './resources/external-work-items'
 import { createSoftwareResource } from './resources/software'
+import { createDocsResource } from './resources/docs'
 import { createPlanArtifactsResource } from './resources/plan-artifacts'
 import { createPlansResource } from './resources/plans'
 import { createRecordAttachmentsResource } from './resources/record-attachments'
@@ -47,7 +48,6 @@ import { createClientGrantsResource } from './resources/client-grants'
 import { createDiscussionsResource } from './resources/discussions'
 import { createFollowersResource } from './resources/followers'
 import { createNotificationsResource } from './resources/notifications'
-import { createWikiResource } from './resources/wiki'
 import { createWorkflowStatesResource } from './resources/workflow-states'
 import { createHomeDashboardResource } from './resources/home-dashboard'
 import { createWorkflowsResource } from './resources/workflows'
@@ -63,6 +63,7 @@ export function create876ProjectsClient(options: ClientOptions) {
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
     software: createSoftwareResource(runtime),
+    docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
@@ -84,7 +85,6 @@ export function create876ProjectsClient(options: ClientOptions) {
     followers: createFollowersResource(runtime),
     activity: createActivityResource(runtime),
     discussions: createDiscussionsResource(runtime),
-    wiki: createWikiResource(runtime),
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),

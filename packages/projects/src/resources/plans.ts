@@ -9,11 +9,13 @@ import {
 import {
   planExportSchema,
   planListSchema,
+  planPageSummaryListSchema,
   planRevisionListSchema,
   planSchema,
   type CreatePlanInput,
   type UpdatePlanInput,
   type DocumentLink,
+  type ListPlanSummariesQuery,
   type PlanExportOptions,
   type PlansQuery,
   type PlanWorkInput,
@@ -212,6 +214,32 @@ export function createPlansResource(runtime: Runtime) {
           signal: options.signal,
         },
         planExportSchema
+      )
+    },
+    summaries(
+      org: string,
+      project: string,
+      query: ListPlanSummariesQuery & RequestOptions = {}
+    ) {
+      const { signal, ...params } = query
+      const search = new URLSearchParams()
+      if (typeof params.limit === 'number')
+        search.set('limit', String(params.limit))
+      if (params.startingAfter)
+        search.set('starting_after', params.startingAfter)
+      if (params.parentPageId !== undefined && params.parentPageId !== null)
+        search.set('parentPageId', params.parentPageId)
+      if (params.issueId) search.set('issueId', params.issueId)
+      if (params.runId) search.set('runId', params.runId)
+      const suffix = search.size > 0 ? `?${search}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org, project)}/-/summaries${suffix}`,
+          signal,
+        },
+        planPageSummaryListSchema
       )
     },
   }

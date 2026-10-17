@@ -43,6 +43,7 @@ describe('published guidance resolution', () => {
       'projects-tasks',
     ])
     expect(result.recommended.map((g) => g.slug)).toEqual([
+      'docs-progressive-maintenance',
       'projects-development-links',
     ])
     expect(result.warnings).toEqual([])

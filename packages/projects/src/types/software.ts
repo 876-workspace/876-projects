@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { runDocumentationEvidenceSchema } from '../documentation-evidence'
+
+import { docsContextContractSchema, docsContextHintSchema } from './docs'
 
 export const SOFTWARE_ENTITY_KINDS = [
   'application',
@@ -17,6 +18,7 @@ export const SOFTWARE_ENTITY_KINDS = [
   'integration',
 ] as const
 export type SoftwareEntityKind = (typeof SOFTWARE_ENTITY_KINDS)[number]
+export type SoftwareProfile = (typeof SOFTWARE_PROFILES)[number]
 
 export const SOFTWARE_RELATION_TYPES = [
   'depends-on',
@@ -51,6 +53,9 @@ export const SOFTWARE_PROFILES = [
   'data-model',
   'service-runtime',
   'workflow',
+  'worker-job',
+  'tool-contract',
+  'config',
   'generic',
 ] as const
 
@@ -109,7 +114,7 @@ export const softwareLinkSubjectSchema = z.enum([
   'issue',
   'run',
   'milestone',
-  'wiki-page',
+  'docs-page',
   'decision',
   'report',
 ])
@@ -127,7 +132,7 @@ export const softwareEntitySchema = z.strictObject({
   lifecycle: softwareLifecycleSchema,
   docDepth: softwareDocDepthSchema,
   reviewState: softwareReviewStateSchema,
-  origin: z.enum(['manual', 'agent', 'import']),
+  origin: z.enum(['manual', 'agent', 'import', 'seed']),
   evidenceSource: softwareEvidenceSourceSchema,
   confidence: softwareConfidenceSchema,
   verificationState: softwareVerificationStateSchema,
@@ -208,11 +213,13 @@ export const softwareEntityDetailSchema = z.object({
   ),
 })
 
+export const softwareEntityKeySchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+  .max(100)
+
 export const softwareEntityInputSchema = z.strictObject({
-  key: z
-    .string()
-    .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
-    .max(100),
+  key: softwareEntityKeySchema,
   name: z.string().trim().min(1).max(160),
   aliases: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
   kind: softwareEntityKindSchema,
@@ -301,10 +308,6 @@ export type SoftwareBindingReviewInput = z.infer<
 >
 
 export const softwareReconcileInputSchema = z.strictObject({
-  documentationEvidence: z
-    .array(runDocumentationEvidenceSchema)
-    .max(100)
-    .optional(),
   runId: z.string().min(1),
   sourceRef: z.string().min(1).max(200),
   executionId: z.string().min(1).optional(),
@@ -313,8 +316,6 @@ export const softwareReconcileInputSchema = z.strictObject({
       z.strictObject({
         entityRef: z.string().min(1),
         relation: softwareLinkRoleSchema.default('touched'),
-        docs: z.enum(['updated', 'no-impact', 'pending']),
-        reason: z.string().max(1000).optional(),
         rereadPaths: z.array(z.string().min(1).max(1024)).max(50).default([]),
       })
     )
@@ -342,15 +343,36 @@ export const softwareReconcileInputSchema = z.strictObject({
     )
     .max(10)
     .default([]),
-  docsStatus: z.enum(['not-needed', 'updated', 'pending', 'skipped']),
-  docsNote: z.string().max(2000).optional(),
-  publicContractChanged: z.boolean().default(false),
+  contracts: z.array(docsContextContractSchema).max(500).default([]),
+  behavioralHints: z.array(docsContextHintSchema).max(100).default([]),
+  newFeature: z.boolean().optional(),
+  behaviorChange: z.boolean().optional(),
 })
+
+export const docsHealthSchema = z.enum([
+  'clean',
+  'needs-attention',
+  'failing',
+])
+export type DocsHealth = z.infer<typeof docsHealthSchema>
 
 export const softwareReconcileResultSchema = z.object({
   object: z.literal('projects.software-reconciliation'),
   runId: z.string(),
   docsStatus: z.string(),
+  docsHealth: docsHealthSchema.optional(),
+  obligations: z
+    .strictObject({
+      open: z.number(),
+      satisfied: z.number(),
+      attested: z.number(),
+      blocked: z.number(),
+      waived: z.number(),
+    })
+    .optional(),
+  unresolvedFlags: z.array(z.enum(['new-feature', 'behavior-change'])).default([]),
+  staleGeneratedSections: z.array(z.string()).default([]),
+  possiblyStaleSections: z.array(z.string()).default([]),
   linkedEntities: z.number(),
   staleBindings: z.number(),
   warnings: z.array(z.string()),
@@ -430,6 +452,50 @@ export const softwareOverviewSchema = z.object({
     pendingRuns: z.number(),
   }),
 })
+
+export const SOFTWARE_SEED_ROOT_KINDS = [
+  'app',
+  'package',
+  'service',
+  'api',
+  'sdk',
+] as const
+export type SoftwareSeedRootKind = (typeof SOFTWARE_SEED_ROOT_KINDS)[number]
+export const softwareSeedRootKindSchema = z.enum(SOFTWARE_SEED_ROOT_KINDS)
+
+/**
+ * M7 structural seed: one bounded structural root (app, package, service,
+ * API surface, or SDK) observed in the repository. The server derives a
+ * proposed entity stub plus a root source binding; callers never pass
+ * file-level paths.
+ */
+export const softwareSeedRootSchema = z.strictObject({
+  path: z.string().trim().min(1).max(1024),
+  rootKind: softwareSeedRootKindSchema,
+  name: z.string().trim().min(1).max(160),
+  kind: softwareEntityKindSchema.optional(),
+  profile: softwareProfileSchema.optional(),
+})
+export type SoftwareSeedRoot = z.infer<typeof softwareSeedRootSchema>
+
+export const softwareSeedInputSchema = z.strictObject({
+  repositoryId: z.string().min(1),
+  application: z.strictObject({
+    key: softwareEntityKeySchema,
+    name: z.string().trim().min(1).max(160),
+  }),
+  roots: z.array(softwareSeedRootSchema).min(1).max(200),
+})
+export type SoftwareSeedInput = z.infer<typeof softwareSeedInputSchema>
+
+export const softwareSeedResultSchema = z.strictObject({
+  object: z.literal('projects.software-seed'),
+  application: softwareEntitySchema,
+  created: z.array(softwareEntitySchema),
+  existing: z.array(softwareEntitySchema),
+  bindingsEnsured: z.number().int().nonnegative(),
+})
+export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>
 
 export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
 export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>

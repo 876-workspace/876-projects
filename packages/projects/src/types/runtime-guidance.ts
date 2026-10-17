@@ -25,6 +25,9 @@ export const runtimeGuidanceItemSchema = z.object({
     'TRACKING_DEGRADED',
     'AUTH_RECOVERY_REQUIRED',
     'TELEMETRY_DEGRADED',
+    'DOCS_CONTEXT_DUE',
+    'DOCS_HEALTH_FAILING',
+    'DOCS_UNRESOLVED',
   ]),
   severity: z.enum(['info', 'important', 'required']),
   message: z.string(),
@@ -69,6 +72,10 @@ export const runtimeGuidanceSnapshotSchema = z.object({
     prLinked: z.boolean(),
     branch: z.string().nullable(),
     pr: z.string().nullable(),
+  }),
+  docs: z.object({
+    requirement: z.string().nullable(),
+    reason: z.string().nullable(),
   }),
   obligations: z.array(runtimeGuidanceItemSchema),
 })

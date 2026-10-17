@@ -13,6 +13,8 @@ export {
 } from './delivery-enums'
 export * from './software-path'
 export * from './software-source'
+export * from './fingerprints'
+export * from './doc-generators'
 export * from './delivery-provenance-types'
 export * from './active-delivery-scope'
 export * from './issue-delivery-projection'
@@ -681,19 +683,6 @@ export type {
   ReasoningEffort,
   CanonicalReasoningEffort,
 } from './delivery-enums'
-export {
-  wikiPageSchema,
-  wikiPageSummarySchema,
-  wikiPageSummaryListSchema,
-  wikiRevisionSchema,
-  wikiPageKindSchema,
-} from './types'
-export type {
-  WikiPage,
-  WikiPageSummary,
-  WikiPageSummaryList,
-  WikiRevision,
-} from './types'
 export * from './plans'
 export * from './plan-artifacts'
 export * from './record-attachments'

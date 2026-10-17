@@ -16,6 +16,8 @@ import {
   softwareOverviewSchema,
   softwareReviewInputSchema,
   softwareBindingReviewInputSchema,
+  softwareSeedInputSchema,
+  softwareSeedResultSchema,
   type SoftwareEntityInput,
   type SoftwareRelationInput,
   type SoftwareBindingInput,
@@ -23,6 +25,7 @@ import {
   type SoftwareReconcileInput,
   type SoftwareReviewInput,
   type SoftwareBindingReviewInput,
+  type SoftwareSeedInput,
 } from '../types/software'
 import type { RequestOptions } from '../types'
 
@@ -131,6 +134,23 @@ export function createSoftwareResource(runtime: Runtime) {
           signal: options.signal,
         },
         softwareEntitySchema
+      )
+    },
+    seed(
+      organizationId: string,
+      projectId: string,
+      input: SoftwareSeedInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/seed`,
+          body: softwareSeedInputSchema.parse(input),
+          signal: options.signal,
+        },
+        softwareSeedResultSchema
       )
     },
     relate(

@@ -18,8 +18,6 @@ import {
   portalMilestoneListSchema,
   portalMilestoneSchema,
   portalMilestoneHoursArraySchema,
-  portalWikiPageListSchema,
-  portalWikiPageSchema,
   type PortalActivityQuery,
   type PortalClientOptions,
   type PortalListQuery,
@@ -256,38 +254,6 @@ export function create876ProjectsPortalClient(options: PortalClientOptions) {
           signal: options.signal,
         },
         portalDiscussionPostSchema
-      )
-    },
-    listWikiPages(
-      organizationId: string,
-      projectId: string,
-      query: PortalListQuery & RequestOptions = {}
-    ) {
-      const { signal, ...params } = query
-      return portalRequest(
-        portal,
-        {
-          method: 'GET',
-          path: `${base(organizationId, projectId)}/wiki${toListQueryString(params)}`,
-          signal,
-        },
-        portalWikiPageListSchema
-      )
-    },
-    retrieveWikiPage(
-      organizationId: string,
-      projectId: string,
-      pageRef: string,
-      options: RequestOptions = {}
-    ) {
-      return portalRequest(
-        portal,
-        {
-          method: 'GET',
-          path: `${base(organizationId, projectId)}/wiki/${encodeURIComponent(pageRef)}`,
-          signal: options.signal,
-        },
-        portalWikiPageSchema
       )
     },
     listAttachments(

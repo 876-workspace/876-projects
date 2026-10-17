@@ -12,7 +12,7 @@ function conflictFetch() {
     const payload = {
       data: null,
       error: {
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         message:
           'Expected revision "wrv_1" but the current revision is "wrv_2".',
         details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
@@ -68,7 +68,7 @@ describe('client error envelopes', () => {
     )
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(result.error).toMatchObject({
-      code: 'projects/wiki-revision-conflict',
+      code: 'projects/plan-revision-conflict',
       details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
     })
   })
@@ -86,7 +86,7 @@ describe('client error envelopes', () => {
     )
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(result.error).toMatchObject({
-      code: 'projects/wiki-revision-conflict',
+      code: 'projects/plan-revision-conflict',
       details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
     })
   })
