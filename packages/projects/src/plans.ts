@@ -53,8 +53,7 @@ export const planPageSummarySchema = planPageSchema.omit({
   authorExecutionId: true,
 })
 export type PlanPageSummary = z.infer<typeof planPageSummarySchema>
-export const planPageSummaryListSchema =
-  createListSchema(planPageSummarySchema)
+export const planPageSummaryListSchema = createListSchema(planPageSummarySchema)
 export type PlanPageSummaryList = z.infer<typeof planPageSummaryListSchema>
 
 export const planRevisionSchema = z.object({
@@ -198,6 +197,15 @@ export const plansQuerySchema = z.strictObject({
     .optional()
     .describe('Optional lifecycle filter; never an execution approval gate.'),
   kind: planKindSchema.optional().describe('Optional Plan kind filter.'),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'Optional case-insensitive search over plan titles and summaries.'
+    ),
   limit: z.coerce
     .number()
     .int()

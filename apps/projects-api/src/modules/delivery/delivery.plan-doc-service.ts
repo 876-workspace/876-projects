@@ -3,7 +3,7 @@ import { planWebUrl } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as issues from '../issues/index.js'
-import * as docs from '../docs/index.js'
+import * as plans from '../plans/index.js'
 import * as executionService from './delivery.execution-service.js'
 import { resolveEnabledTenant, resolveRun } from './delivery.service.js'
 import type {
@@ -14,7 +14,7 @@ import type {
 
 const PLAN_KIND = 'plan'
 
-function activePage(pages: docs.SerializedPlanPage[]) {
+function activePage(pages: plans.SerializedPlanPage[]) {
   pages = pages.filter((page) => page.planStanding !== 'previous')
   return (
     pages.find((page) => page.planStanding === 'current') ??
@@ -35,7 +35,11 @@ async function listIssuePlanPages(
   projectId: string,
   issueId: string
 ) {
-  const result = await docs.listPagesByIssue(organizationId, projectId, issueId)
+  const result = await plans.listPagesByIssue(
+    organizationId,
+    projectId,
+    issueId
+  )
   if (result.error) return result
   return {
     data: result.data.filter(
@@ -51,13 +55,13 @@ async function revisionsForPage(
   pageId: string,
   limit = 1
 ) {
-  return docs.listRevisions(organizationId, projectId, pageId, { limit })
+  return plans.listRevisions(organizationId, projectId, pageId, { limit })
 }
 
 function serializePlan(
-  page: docs.SerializedPlanPage,
+  page: plans.SerializedPlanPage,
   issueId: string,
-  latest: docs.SerializedPlanRevision | null,
+  latest: plans.SerializedPlanRevision | null,
   options: { includeBody: boolean; runId?: string | null }
 ): IssuePlan {
   const rawStatus = page.planStatus
@@ -183,7 +187,7 @@ export async function upsertIssuePlan(
   )
   if (authorError !== null) return { data: null, error: authorError }
 
-  return docs.plans.writeIssuePlan(
+  return plans.writeIssuePlan(
     organizationId,
     issue.projectId,
     issue.id,
@@ -246,7 +250,7 @@ export async function getPlan(
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
   if (run.data.planPageId && run.data.planRevisionId) {
-    const snapshot = await docs.retrievePlanSnapshot(
+    const snapshot = await plans.retrievePlanSnapshot(
       organizationId,
       run.data.projectId,
       run.data.planPageId,

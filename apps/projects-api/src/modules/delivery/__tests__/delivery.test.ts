@@ -103,18 +103,15 @@ vi.mock('../delivery.admission.service.js', () => admissionMod)
 vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
 vi.mock('../../harness-sessions/index.js', () => sessionsMod)
-vi.mock('../../docs/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../docs/index.js')>()
+vi.mock('../../plans/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../plans/index.js')>()
   return {
     ...actual,
-    plans: {
-      ...actual.plans,
-      writeIssuePlan: wikiWrites.writeIssuePlan,
-      create: wikiWrites.plansCreate,
-      update: wikiWrites.plansUpdate,
-      linksUpdate: wikiWrites.plansLinksUpdate,
-      createWork: wikiWrites.plansCreateWork,
-    },
+    writeIssuePlan: wikiWrites.writeIssuePlan,
+    create: wikiWrites.plansCreate,
+    update: wikiWrites.plansUpdate,
+    linksUpdate: wikiWrites.plansLinksUpdate,
+    createWork: wikiWrites.plansCreateWork,
   }
 })
 
@@ -439,8 +436,8 @@ describe('Runs', () => {
   })
 
   it('never writes plan state while transitioning run lifecycle', async () => {
-    const docs = await import('../../docs/index.js')
-    expect(vi.isMockFunction(docs.plans.writeIssuePlan)).toBe(true)
+    const plansModule = await import('../../plans/index.js')
+    expect(vi.isMockFunction(plansModule.writeIssuePlan)).toBe(true)
     const transitions = [
       ['ready', 'implementing'],
       ['implementing', 'verifying'],

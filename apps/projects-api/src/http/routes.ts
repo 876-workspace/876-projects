@@ -54,7 +54,7 @@ import {
   createSoftwareRouter,
   createReconciliationRouter,
 } from '../modules/software/index.js'
-import { createPlansRouter } from '../modules/docs/docs.plans.routes.js'
+import { createPlansRouter } from '../modules/plans/index.js'
 import { createDocsRouter } from '../modules/docs/index.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'

@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
-      'src/modules/docs/__tests__/docs.plans.integration.test.ts',
+      'src/modules/plans/__tests__/plans.integration.test.ts',
       'src/modules/plan-artifacts/__tests__/plan-artifacts.integration.test.ts',
       'src/modules/comments/__tests__/comments.integration.test.ts',
     ],

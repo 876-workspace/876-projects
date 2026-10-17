@@ -5,7 +5,7 @@ import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import type { ServiceResult } from '../../../http/result.js'
 import * as artifacts from '../plan-artifacts.service.js'
-import * as plans from '../../docs/docs.plans.service.js'
+import * as plans from '../../plans/plans.service.js'
 
 function data<T>(result: ServiceResult<T>): T {
   if (result.error) throw new Error(JSON.stringify(result.error))
@@ -550,11 +550,10 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
           planRevisionId: revisionId,
         },
       })
-      const before = await prisma.docsRevision.findUniqueOrThrow({
+      const before = await prisma.planRevision.findUniqueOrThrow({
         where: { id: revisionId },
-        include: { sections: { where: { key: 'body' } } },
       })
-      const beforeJson = JSON.stringify(before.sections[0]?.contentJson)
+      const beforeJson = JSON.stringify(before.contentJson)
 
       data(
         await artifacts.createVersion(
@@ -572,11 +571,10 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
         )
       )
 
-      const after = await prisma.docsRevision.findUniqueOrThrow({
+      const after = await prisma.planRevision.findUniqueOrThrow({
         where: { id: revisionId },
-        include: { sections: { where: { key: 'body' } } },
       })
-      expect(JSON.stringify(after.sections[0]?.contentJson)).toBe(beforeJson)
+      expect(JSON.stringify(after.contentJson)).toBe(beforeJson)
       const run = await prisma.run.findFirstOrThrow({
         where: { tenantId, planPageId: plan.id },
       })

@@ -8,7 +8,7 @@ import {
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as docs from '../docs/index.js'
+import * as plans from '../plans/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { requireExecutionAdmission } from './delivery.admission.service.js'
@@ -41,7 +41,7 @@ async function validateRunPlanPin(
     return getError('projects/invalid-request', {
       description: 'Plan page and revision must be supplied together.',
     })
-  const snapshot = await docs.retrievePlanSnapshot(
+  const snapshot = await plans.retrievePlanSnapshot(
     organizationId,
     projectId,
     pageId,

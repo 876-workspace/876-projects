@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import type { ServiceResult } from '../../../http/result.js'
-import * as plans from '../docs.plans.service.js'
+import * as plans from '../plans.service.js'
 
 function data<T>(result: ServiceResult<T>): T {
   if (result.error) throw new Error(JSON.stringify(result.error))
@@ -11,7 +11,7 @@ function data<T>(result: ServiceResult<T>): T {
 }
 
 describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
-  'docs plans persistence',
+  'plans persistence',
   () => {
     let tenantId: string
     let organizationId: string
@@ -57,7 +57,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       return rows[0]?.present ?? true
     }
 
-    it('creates and retrieves plans on Docs tables without Wiki', async () => {
+    it('creates and retrieves plans on Plans tables without Wiki or Docs rows', async () => {
       const created = data(
         await plans.create(organizationId, projectId, {
           title: 'Cutover plan',
@@ -76,14 +76,22 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       expect(retrieved.title).toBe('Cutover plan')
       expect(retrieved.page.body).toBe('# Cutover')
 
-      const page = await prisma.docsPage.findUnique({
+      const plan = await prisma.plan.findUnique({
         where: { id: created.id },
       })
-      expect(page?.planKind).toBe('exploration')
-      const revisions = await prisma.docsRevision.count({
-        where: { pageId: created.id },
+      expect(plan?.kind).toBe('exploration')
+      const revisions = await prisma.planRevision.count({
+        where: { planId: created.id },
       })
       expect(revisions).toBe(1)
+      const docsPages = await prisma.docsPage.count({
+        where: { tenantId, projectId },
+      })
+      expect(docsPages).toBe(0)
+      const docsRevisions = await prisma.docsRevision.count({
+        where: { tenantId, projectId },
+      })
+      expect(docsRevisions).toBe(0)
       expect(await wikiTablesExist()).toBe(false)
     })
 
@@ -130,7 +138,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
 
       const stale = await plans.update(organizationId, projectId, created.id, {
         body: 'Stale write',
-        expectedRevisionId: 'drv_stale',
+        expectedRevisionId: 'wrv_stale',
         authorUserId: 'usr_human',
       })
       expect(stale.error?.code).toBe('projects/plan-revision-conflict')
@@ -204,7 +212,11 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
         kind: 'exploration',
         body: 'Body',
         associations: [
-          { targetType: 'issue', targetId: 'iss_doesnotexist', relation: 'plans' },
+          {
+            targetType: 'issue',
+            targetId: 'iss_doesnotexist',
+            relation: 'plans',
+          },
         ],
         authorUserId: 'usr_human',
       })
