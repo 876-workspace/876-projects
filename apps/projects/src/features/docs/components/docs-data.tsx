@@ -1,10 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Markdown } from '@876/ui/markdown'
-import type {
-  DocsNavPage,
-  DocsPageDetail,
-} from '@876/projects/contracts'
+import type { DocsNavPage, DocsPageDetail } from '@876/projects/contracts'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@876/projects-ui/format-date'
 import { projects } from '@/lib/clients/projects'
@@ -45,9 +42,7 @@ export async function DocsNavData({
   const tree = buildDocsTree(result.data)
   if (tree.length === 0)
     return (
-      <p className="text-fg-muted px-2 py-1 text-[13px]">
-        No Docs pages yet.
-      </p>
+      <p className="text-fg-muted px-2 py-1 text-[13px]">No Docs pages yet.</p>
     )
   const renderNodes = (nodes: ReturnType<typeof buildDocsTree>) => (
     <ul className="flex flex-col gap-0.5">
@@ -74,7 +69,7 @@ export async function DocsNavData({
               open={active || hasActive(node.page, activeId, result.data)}
               className="group"
             >
-              <summary className="flex cursor-pointer items-center gap-0.5 list-none [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-0.5 [&::-webkit-details-marker]:hidden">
                 <span
                   aria-hidden="true"
                   className="text-fg-muted inline-block w-4 shrink-0 text-center text-[11px] transition-transform group-open:rotate-90"
@@ -83,7 +78,7 @@ export async function DocsNavData({
                 </span>
                 {row}
               </summary>
-              <div className="mt-0.5 ml-2 border-l border-fg/10 pl-2">
+              <div className="border-fg/10 mt-0.5 ml-2 border-l pl-2">
                 {renderNodes(node.children)}
               </div>
             </details>
@@ -106,9 +101,11 @@ function hasActive(
 ): boolean {
   if (!activeId) return false
   const byId = new Map(pages.map((entry) => [entry.id, entry]))
+  const visited = new Set<string>()
   let current = byId.get(activeId)?.parentPageId
-  while (current) {
+  while (current && !visited.has(current)) {
     if (current === page.id) return true
+    visited.add(current)
     current = byId.get(current)?.parentPageId
   }
   return false
@@ -210,7 +207,7 @@ export async function DocsPrevNext({
   return (
     <nav
       aria-label="Previous and next page"
-      className="mt-10 grid grid-cols-1 gap-3 border-t border-fg/10 pt-6 sm:grid-cols-2"
+      className="border-fg/10 mt-10 grid grid-cols-1 gap-3 border-t pt-6 sm:grid-cols-2"
     >
       {prev ? (
         <Link
@@ -256,7 +253,10 @@ export async function DocsSearchResults({
   const result = await projects.docs.search(orgId, projectId, query)
   if (result.error)
     return (
-      <ProjectsNotice title="Docs search failed" description={result.error.message} />
+      <ProjectsNotice
+        title="Docs search failed"
+        description={result.error.message}
+      />
     )
   if (result.data.items.length === 0)
     return (
@@ -273,12 +273,18 @@ export async function DocsSearchResults({
           : docsPageHref(base, item.pageKey)
         return (
           <li key={`${item.pageId}:${item.sectionId ?? ''}`}>
-            <Link href={href} className={`${linkClass} text-[15px] font-medium`}>
+            <Link
+              href={href}
+              className={`${linkClass} text-[15px] font-medium`}
+            >
               {item.sectionTitle ?? item.pageTitle}
             </Link>
             <p className="text-fg-muted mt-0.5 text-[12.5px]">
               {item.pageTitle}
-              {item.sectionTitle ? ` · ${item.pageKey}` : ` · ${item.pageKey}`} ·{' '}
+              {item.sectionTitle
+                ? ` · ${item.pageKey}`
+                : ` · ${item.pageKey}`}{' '}
+              ·{' '}
               {item.match === 'title'
                 ? 'title match'
                 : item.match === 'summary'

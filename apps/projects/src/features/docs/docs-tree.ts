@@ -23,7 +23,14 @@ export function buildDocsTree(pages: readonly DocsNavPage[]): DocsTreeNode[] {
   for (const node of nodes.values()) {
     const parentId = node.page.parentPageId
     const parent = parentId === null ? undefined : nodes.get(parentId)
-    if (parent === undefined || parentId === node.page.id) roots.push(node)
+    let ancestor = parent
+    const ancestors = new Set([node.page.id])
+    while (ancestor && !ancestors.has(ancestor.page.id)) {
+      ancestors.add(ancestor.page.id)
+      ancestor = nodes.get(ancestor.page.parentPageId ?? '')
+    }
+    // Invalid parent cycles must not hide pages from navigation.
+    if (parent === undefined || ancestor !== undefined) roots.push(node)
     else parent.children.push(node)
   }
   const sort = (list: DocsTreeNode[]) => {

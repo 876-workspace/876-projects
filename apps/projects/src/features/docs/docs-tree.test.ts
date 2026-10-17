@@ -33,9 +33,12 @@ describe('docs tree', () => {
     ])
     expect(tree.map((node) => node.page.id)).toEqual(['a', 'b', 'orphan'])
     expect(tree[0]!.children.map((node) => node.page.id)).toEqual(['a-child'])
-    expect(
-      flattenDocsTree(tree).map((entry) => entry.id)
-    ).toEqual(['a', 'a-child', 'b', 'orphan'])
+    expect(flattenDocsTree(tree).map((entry) => entry.id)).toEqual([
+      'a',
+      'a-child',
+      'b',
+      'orphan',
+    ])
   })
 
   it('resolves previous and next in depth-first order', () => {
@@ -65,5 +68,20 @@ describe('docs tree', () => {
     expect(docsPageHref('/projects/p/docs', 'a b/c')).toBe(
       '/projects/p/docs/a%20b/c'
     )
+  })
+
+  it('keeps every page reachable when parent links contain a cycle', () => {
+    const pages = [
+      page({ id: 'a', parentPageId: 'b' }),
+      page({ id: 'b', parentPageId: 'a' }),
+      page({ id: 'child', parentPageId: 'a' }),
+      page({ id: 'self', parentPageId: 'self' }),
+      page({ id: 'normal' }),
+    ]
+    const visible = flattenDocsTree(buildDocsTree(pages))
+    expect(visible.map((entry) => entry.id).sort()).toEqual(
+      pages.map((entry) => entry.id).sort()
+    )
+    expect(new Set(visible.map((entry) => entry.id)).size).toBe(pages.length)
   })
 })
