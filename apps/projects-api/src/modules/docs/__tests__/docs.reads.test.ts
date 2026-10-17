@@ -181,6 +181,9 @@ describe('docs reads', () => {
           summary: null,
         },
       ],
+      aliasPages: [],
+      entityPages: [],
+      sourcePages: [],
       sections: [
         {
           id: 'dsec_9',
@@ -201,5 +204,106 @@ describe('docs reads', () => {
       pageKey: 'live/recovery',
       sectionKey: 'recovery',
     })
+  })
+
+  it('maps alias, entity and source matches to broad page matches', async () => {
+    mocks.repository.searchDocs.mockResolvedValue({
+      pages: [
+        {
+          id: 'dpg_1',
+          key: 'live/overview',
+          title: 'Live overview',
+          summary: null,
+        },
+      ],
+      aliasPages: [
+        {
+          id: 'dpg_2',
+          key: 'runbooks/deploy',
+          title: 'Deploy guide',
+          summary: null,
+        },
+      ],
+      entityPages: [
+        {
+          id: 'dpg_3',
+          key: 'live/observer',
+          title: 'Observer guide',
+          summary: null,
+        },
+      ],
+      sourcePages: [
+        {
+          id: 'dpg_4',
+          key: 'live/tracker',
+          title: 'Tracker guide',
+          summary: null,
+        },
+      ],
+      sections: [
+        {
+          id: 'dsec_9',
+          key: 'recovery',
+          title: 'Recovery',
+          page: { id: 'dpg_5', key: 'live/recovery', title: 'Live recovery' },
+        },
+      ],
+    })
+    const result = await reads.search('org_1', 'demo', 'live')
+    expect(result.error).toBeNull()
+    expect(result.data!.items.map((i) => i.match)).toEqual([
+      'title',
+      'summary',
+      'summary',
+      'summary',
+      'section-body',
+    ])
+    expect(result.data!.items.map((i) => i.pageId)).toEqual([
+      'dpg_1',
+      'dpg_2',
+      'dpg_3',
+      'dpg_4',
+      'dpg_5',
+    ])
+    expect(result.data!.items[1]).toMatchObject({
+      sectionId: null,
+      sectionKey: null,
+      sectionTitle: null,
+    })
+  })
+
+  it('returns page-not-found when the page has no published revision', async () => {
+    mocks.pages.resolvePageRef.mockResolvedValue({
+      page: pageRow({ publishedRevisionId: null }),
+      wikiId: 'dpg_1',
+    })
+    mocks.repository.getPageWithSections.mockResolvedValue(null)
+    const result = await reads.retrieveDetail('org_1', 'demo', 'live/overview')
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/docs-page-not-found' })
+  })
+
+  it('stops breadcrumbs at an unpublished parent', async () => {
+    const child = pageRow({
+      id: 'dpg_2',
+      key: 'live/presence',
+      parentPageId: 'dpg_1',
+    })
+    const parent = pageRow({ publishedRevisionId: null })
+    mocks.pages.resolvePageRef.mockImplementation(
+      async (_t: string, _p: string, ref: string) => {
+        if (ref === 'live/presence' || ref === 'dpg_2')
+          return { page: child, wikiId: 'dpg_2' }
+        if (ref === 'dpg_1') return { page: parent, wikiId: 'dpg_1' }
+        return null
+      }
+    )
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...child,
+      sections: [],
+    })
+    const result = await reads.retrieveDetail('org_1', 'demo', 'live/presence')
+    expect(result.error).toBeNull()
+    expect(result.data!.parents).toEqual([])
   })
 })

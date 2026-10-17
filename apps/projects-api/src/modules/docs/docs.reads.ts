@@ -166,7 +166,7 @@ export async function retrieveDetail(
   while (parentId !== null && !seen.has(parentId)) {
     seen.add(parentId)
     const parent = await pages.resolvePageRef(tenant.id, project.id, parentId)
-    if (!parent) break
+    if (!parent || !parent.page.publishedRevisionId) break
     parents.unshift(
       toNavPage({
         id: parent.page.id,
@@ -228,11 +228,17 @@ export async function search(
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const needle = query.trim().toLowerCase()
-  const { pages: matchedPages, sections } = await repository.searchDocs(
-    tenant.id,
-    project.id,
-    query.trim()
-  )
+  const {
+    pages: matchedPages,
+    aliasPages,
+    entityPages,
+    sourcePages,
+    sections,
+  } = await repository.searchDocs(tenant.id, project.id, query.trim())
+  // Alias, entity-name and source-label hits are page-level matches. The
+  // contract has no dedicated variant for them, so they share the broad
+  // page-level 'summary' match rather than claiming a title hit.
+  const metadataMatches = [...aliasPages, ...entityPages, ...sourcePages]
   const items: DocsSearchResult[] = [
     ...matchedPages.map((page) => ({
       pageId: page.id,
@@ -244,6 +250,15 @@ export async function search(
       match: (page.title.toLowerCase().includes(needle)
         ? 'title'
         : 'summary') as DocsSearchResult['match'],
+    })),
+    ...metadataMatches.map((page) => ({
+      pageId: page.id,
+      pageKey: page.key,
+      pageTitle: page.title,
+      sectionId: null,
+      sectionKey: null,
+      sectionTitle: null,
+      match: 'summary' as DocsSearchResult['match'],
     })),
     ...sections.map((section) => ({
       pageId: section.page.id,

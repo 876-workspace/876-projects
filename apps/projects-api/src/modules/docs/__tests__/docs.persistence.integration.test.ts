@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
+import * as revisions from '../docs.revisions.repository.js'
+import * as apply from '../docs.apply.repository.js'
+import * as reads from '../docs.reads.repository.js'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
   'docs domain persistence',
@@ -39,7 +42,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
     })
     afterAll(disconnectDb)
 
-    async function page(key = 'live-overview') {
+    async function page(key = 'live-overview', overrides = {}) {
       return prisma.docsPage.create({
         data: {
           id: generateId('docsPage'),
@@ -49,6 +52,56 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           title: 'Live overview',
           mode: 'overview',
           audience: 'developer',
+          createdAt: now,
+          updatedAt: now,
+          ...overrides,
+        },
+      })
+    }
+
+    async function publishedPage(key: string, overrides = {}) {
+      return page(key, {
+        publishedRevisionId: generateId('docsRevision'),
+        ...overrides,
+      })
+    }
+
+    async function entity(key: string, name: string) {
+      return prisma.softwareEntity.create({
+        data: {
+          id: generateId('softwareEntity'),
+          tenantId,
+          projectId,
+          key,
+          name,
+          kind: 'service',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+
+    async function labeledBinding(entityId: string, label: string) {
+      const binding = await prisma.softwareBinding.create({
+        data: {
+          id: generateId('softwareBinding'),
+          tenantId,
+          kind: 'path',
+          locator: 'src/presence/index.ts',
+          identityKey: `presence-${randomUUID()}`,
+          createdAt: now,
+        },
+      })
+      await prisma.softwareBindingLink.create({
+        data: {
+          id: generateId('softwareBindingLink'),
+          tenantId,
+          projectId,
+          bindingId: binding.id,
+          ownerType: 'software-entity',
+          ownerId: entityId,
+          role: 'implementation',
+          label,
           createdAt: now,
           updatedAt: now,
         },
@@ -108,7 +161,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           id: generateId('docsAlias'),
           tenantId,
           projectId,
-          alias: 'wiki/live-overview',
+          alias: 'live/overview',
           pageId: created.id,
           createdAt: now,
         },
@@ -120,7 +173,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
       expect(history.map((entry) => entry.state)).toEqual(['draft'])
       const resolved = await prisma.docsAlias.findUnique({
-        where: { projectId_alias: { projectId, alias: 'wiki/live-overview' } },
+        where: { projectId_alias: { projectId, alias: 'live/overview' } },
       })
       expect(resolved?.pageId).toBe(created.id)
     })
@@ -154,6 +207,154 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           data: { bodyMarkdown: 'stale' },
         })
       ).rejects.toMatchObject({ code: 'P2025' })
+    })
+
+    it('serializes competing publications and refuses a stale section snapshot', async () => {
+      const created = await page()
+      const section = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          key: 'body',
+          title: 'Body',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'initial',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const drafts = await Promise.all(
+        ['a', 'b'].map(async (body) => {
+          const draft = await revisions.createDraft(
+            {
+              id: generateId('docsRevision'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              runId: `run_${body}`,
+              draftedByKind: 'user',
+              draftedById: 'usr_test',
+              createdAt: now,
+            },
+            [
+              {
+                id: generateId('docsRevisionSection'),
+                sectionId: section.id,
+                key: 'body',
+                title: 'Body',
+                order: 0,
+                owner: 'authored',
+                bodyMarkdown: body,
+                version: 2,
+              },
+            ]
+          )
+          if (!draft) throw new Error('Draft fixture failed')
+          return draft
+        })
+      )
+      const published = await Promise.all(
+        drafts.map((draft) =>
+          revisions.publishRevision(
+            tenantId,
+            projectId,
+            created.id,
+            draft.revision.id,
+            { mergeRevision: 'merged', now: now + 1n }
+          )
+        )
+      )
+      const winners = published.filter((value) => value !== null)
+      expect(winners).toHaveLength(1)
+      expect(
+        await prisma.docsSection.findUnique({ where: { id: section.id } })
+      ).toMatchObject({
+        version: 2,
+        bodyMarkdown: winners[0]!.sections[0]!.bodyMarkdown,
+      })
+      expect(
+        await prisma.docsPage.findUnique({ where: { id: created.id } })
+      ).toMatchObject({ publishedRevisionId: winners[0]!.revision.id })
+      const stored = await prisma.docsRevision.findMany({
+        where: { pageId: created.id },
+      })
+      expect(stored.map((row) => row.state).sort()).toEqual([
+        'draft',
+        'published',
+      ])
+    })
+
+    it('rejects duplicate draft creation within one Run', async () => {
+      const created = await page()
+      const results = await Promise.all(
+        [1, 2].map(() =>
+          revisions.createDraft(
+            {
+              id: generateId('docsRevision'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              runId: 'run_same',
+              draftedByKind: 'user',
+              draftedById: 'usr_test',
+              createdAt: now,
+            },
+            []
+          )
+        )
+      )
+      expect(results.filter((value) => value !== null)).toHaveLength(1)
+      expect(
+        await prisma.docsRevision.count({
+          where: { pageId: created.id, runId: 'run_same', state: 'draft' },
+        })
+      ).toBe(1)
+    })
+
+    it('reuses one draft when concurrent patches add distinct sections', async () => {
+      const created = await page()
+      const results = await Promise.all(
+        ['overview', 'reference'].map((key) =>
+          apply.upsertDraftSections(
+            null,
+            {
+              id: generateId('docsRevision'),
+              tenantId,
+              projectId,
+              pageId: created.id,
+              runId: 'run_same',
+              draftedByKind: 'user',
+              draftedById: 'usr_test',
+              createdAt: now,
+            },
+            [
+              {
+                id: generateId('docsRevisionSection'),
+                key,
+                title: key,
+                order: 0,
+                owner: 'authored',
+                bodyMarkdown: key,
+                version: 1,
+              },
+            ]
+          )
+        )
+      )
+      expect(results.every((value) => value !== null)).toBe(true)
+      expect(new Set(results.map((value) => value?.revision.id)).size).toBe(1)
+      const stored = await prisma.docsRevision.findMany({
+        where: { pageId: created.id },
+        include: { sections: true },
+      })
+      expect(stored).toHaveLength(1)
+      expect(stored[0]!.sections.map((row) => row.key).sort()).toEqual([
+        'overview',
+        'reference',
+      ])
     })
 
     it('resolves obligations through attestations', async () => {
@@ -194,6 +395,112 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
       expect(resolved.state).toBe('attested')
       expect(resolved.attestation?.reason).toBe('Reviewed, no change needed')
+    })
+
+    it('shows published pages only in nav, detail and search', async () => {
+      const published = await publishedPage('pub-overview', {
+        title: 'Published overview',
+      })
+      const draft = await page('draft-overview', { title: 'Draft overview' })
+      await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: draft.id,
+          key: 'body',
+          title: 'Draft body quetzal-match',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'Unpublished words.',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      const nav = await reads.listNavPages(tenantId, projectId)
+      expect(nav.map((row) => row.key)).toEqual(['pub-overview'])
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, published.id)
+      ).not.toBeNull()
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, draft.id)
+      ).toBeNull()
+
+      const titled = await reads.searchDocs(tenantId, projectId, 'overview')
+      expect(titled.pages.map((row) => row.id)).toEqual([published.id])
+      const sectioned = await reads.searchDocs(
+        tenantId,
+        projectId,
+        'quetzal-match'
+      )
+      expect(sectioned.sections).toEqual([])
+    })
+
+    it('finds published pages through aliases', async () => {
+      const published = await publishedPage('runbooks/deploy', {
+        title: 'Canonical deploy guide',
+      })
+      const draft = await page('runbooks/staging', {
+        title: 'Staging notes',
+      })
+      await prisma.docsAlias.create({
+        data: {
+          id: generateId('docsAlias'),
+          tenantId,
+          projectId,
+          alias: 'ship-it',
+          pageId: published.id,
+          createdAt: now,
+        },
+      })
+      await prisma.docsAlias.create({
+        data: {
+          id: generateId('docsAlias'),
+          tenantId,
+          projectId,
+          alias: 'ship-it-staging',
+          pageId: draft.id,
+          createdAt: now,
+        },
+      })
+
+      const result = await reads.searchDocs(tenantId, projectId, 'ship-it')
+      expect(result.pages).toEqual([])
+      expect(result.aliasPages.map((row) => row.id)).toEqual([published.id])
+    })
+
+    it('finds published pages through entity names', async () => {
+      const presence = await entity('presence-service', 'Presence service')
+      const published = await publishedPage('live/observer', {
+        title: 'Observer guide',
+        entityId: presence.id,
+      })
+      await page('live/scratch', {
+        title: 'Scratch notes',
+        entityId: presence.id,
+      })
+
+      const result = await reads.searchDocs(tenantId, projectId, 'presence')
+      expect(result.pages).toEqual([])
+      expect(result.entityPages.map((row) => row.id)).toEqual([published.id])
+    })
+
+    it('finds published pages through source binding labels', async () => {
+      const presence = await entity('presence-service', 'Presence service')
+      await labeledBinding(presence.id, 'Presence tracker')
+      const published = await publishedPage('live/tracker', {
+        title: 'Observer guide',
+        entityId: presence.id,
+      })
+      await page('live/scratch', {
+        title: 'Scratch notes',
+        entityId: presence.id,
+      })
+
+      const result = await reads.searchDocs(tenantId, projectId, 'tracker')
+      expect(result.pages).toEqual([])
+      expect(result.sourcePages.map((row) => row.id)).toEqual([published.id])
     })
   }
 )
