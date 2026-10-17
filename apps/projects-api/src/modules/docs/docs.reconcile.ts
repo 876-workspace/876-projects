@@ -119,11 +119,22 @@ export async function evaluateRunDocs(
 
   const satisfiedIds: string[] = []
   const evidence: RunDocumentationEvidence[] = []
-  const generatedFingerprints = new Map<string, string | null>()
-  for (const page of pages)
-    for (const section of page.sections)
-      if (section.owner.startsWith(GENERATED_OWNER_PREFIX))
-        generatedFingerprints.set(section.id, section.sourceFingerprint)
+  // Generated fingerprints are indexed per entity page: a Tier 1
+  // obligation is satisfied only by a refreshed generated section on one
+  // of the obligated entity's own pages, never by another entity's match.
+  const generatedByEntity = new Map<
+    string,
+    Array<{ key: string; fingerprint: string | null }>
+  >()
+  for (const page of pages) {
+    if (page.entityId === null) continue
+    for (const section of page.sections) {
+      if (!section.owner.startsWith(GENERATED_OWNER_PREFIX)) continue
+      const list = generatedByEntity.get(page.entityId) ?? []
+      list.push({ key: section.key, fingerprint: section.sourceFingerprint })
+      generatedByEntity.set(page.entityId, list)
+    }
+  }
 
   for (const obligation of open) {
     const candidatePages =
@@ -153,11 +164,17 @@ export async function evaluateRunDocs(
       continue
     }
     // §24B: a Tier 1 obligation is satisfied when a generated section
-    // already carries the current contract fingerprint.
+    // on the obligated entity's own page already carries the current
+    // contract fingerprint over an obligated section key.
     if (obligation.tier === 1) {
       const current = fingerprintsByEntity.get(obligation.entityId) ?? new Set()
-      const refreshed = [...generatedFingerprints.values()].some(
-        (fingerprint) => fingerprint !== null && current.has(fingerprint)
+      const candidates = generatedByEntity.get(obligation.entityId) ?? []
+      const refreshed = candidates.some(
+        (section) =>
+          section.fingerprint !== null &&
+          current.has(section.fingerprint) &&
+          (obligation.sectionKeys.length === 0 ||
+            obligation.sectionKeys.includes(section.key))
       )
       if (refreshed) satisfiedIds.push(obligation.id)
     }

@@ -160,6 +160,65 @@ describe('evaluateRunDocs', () => {
     expect(result.health).toBe('clean')
   })
 
+  it('refuses Tier 1 satisfaction from another entity fingerprint match', async () => {
+    mocks.repository.listRunObligations.mockResolvedValue([
+      obligation({
+        id: 'dobl_t1',
+        tier: 1,
+        impactKind: 'contract-changed',
+        sectionKeys: ['reference'],
+      }),
+    ])
+    mocks.repository.listRunRevisions.mockResolvedValue([])
+    mocks.context.listPagesByEntityIds.mockResolvedValue([
+      page({
+        id: 'dpg_other',
+        entityId: 'swent_other',
+        sections: [
+          {
+            id: 'dsec_other',
+            pageId: 'dpg_other',
+            key: 'reference',
+            owner: 'generated-openapi',
+            sourceFingerprint: 'fp1:text:abc',
+          },
+        ],
+      }),
+    ])
+    const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1')
+    expect(mocks.repository.markObligationsSatisfied).not.toHaveBeenCalled()
+    expect(result.health).toBe('failing')
+    expect(result.counts.open).toBe(1)
+  })
+
+  it('refuses Tier 1 satisfaction when the fingerprint sits on an unobligated key', async () => {
+    mocks.repository.listRunObligations.mockResolvedValue([
+      obligation({
+        id: 'dobl_t1',
+        tier: 1,
+        impactKind: 'contract-changed',
+        sectionKeys: ['reference'],
+      }),
+    ])
+    mocks.repository.listRunRevisions.mockResolvedValue([])
+    mocks.context.listPagesByEntityIds.mockResolvedValue([
+      page({
+        sections: [
+          {
+            id: 'dsec_ref',
+            pageId: 'dpg_1',
+            key: 'examples',
+            owner: 'generated-openapi',
+            sourceFingerprint: 'fp1:text:abc',
+          },
+        ],
+      }),
+    ])
+    const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1')
+    expect(mocks.repository.markObligationsSatisfied).not.toHaveBeenCalled()
+    expect(result.health).toBe('failing')
+  })
+
   it('flags divergent generated sections as stale', async () => {
     mocks.repository.listRunRevisions.mockResolvedValue([])
     mocks.context.listPagesByEntityIds.mockResolvedValue([
