@@ -9,6 +9,7 @@ import {
 describe('describeHarnessTelemetry', () => {
   it('declares a telemetry method for every harness', () => {
     expect(Object.keys(HARNESS_TELEMETRY).sort()).toEqual([
+      'agy',
       'claude',
       'cline',
       'codex',

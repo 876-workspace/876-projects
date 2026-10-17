@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { canonicalEntry, registrationStatus } from './registration.js'
 
 describe('registrationStatus', () => {
-  it.each(['claude', 'gemini', 'cline'] as const)(
+  it.each(['claude', 'gemini', 'cline', 'agy'] as const)(
     'checks the actual enabled server entry for %s',
     (harness) => {
       const entry = canonicalEntry(false)

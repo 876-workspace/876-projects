@@ -48,6 +48,7 @@ describe('discoverHarnesses', () => {
       'opencode',
       'cline',
       'gemini',
+      'agy',
     ])
     for (const detection of detections) {
       expect(detection.installed).toBe(false)
@@ -122,6 +123,20 @@ describe('discoverHarnesses', () => {
     const gemini = detections.find((detection) => detection.id === 'gemini')
     expect(gemini?.installed).toBe(true)
     expect(gemini?.projectsMcp).toBe('unreadable')
+  })
+
+  it('detects Antigravity registration from its global MCP config', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'agy')
+    await mkdir(join(homeDir, '.gemini', 'config'), { recursive: true })
+    await writeFile(
+      join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+      JSON.stringify({ mcpServers: { '876-projects': canonicalEntry(false) } })
+    )
+    const detections = await discoverHarnesses(env)
+    const agy = detections.find((detection) => detection.id === 'agy')
+    expect(agy?.installed).toBe(true)
+    expect(agy?.projectsMcp).toBe('registered')
   })
 
   it('detects OpenCode registration across json variants', async () => {
