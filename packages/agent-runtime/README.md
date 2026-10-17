@@ -14,7 +14,7 @@ directly; they invoke this trusted layer instead.
 876 mcp status     # compact per-harness registration state
 876 mcp doctor     # checks + recommended action (exit 1 when sync is needed)
 876 mcp sync       # reconcile installed harnesses with the canonical server
-876 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini)
+876 mcp ensure <harness>  # reconcile one harness (claude|codex|opencode|cline|gemini|agy)
 ```
 
 Repository setup owns only marker-delimited blocks and the generated
@@ -66,6 +66,8 @@ MCP registration; adapters translate it into each harness's native format.
 
 ## Supported harnesses
 
-Claude Code, Codex, OpenCode, Cline, Gemini CLI. Detection combines CLI
-binary presence with known config paths; registration checks are
-name-based and version-tolerant by design.
+Claude Code, Codex, OpenCode, Cline, Gemini CLI, Antigravity (`agy`).
+Detection combines CLI binary presence with known config paths;
+registration checks are name-based and version-tolerant by design.
+Antigravity uses the global `~/.gemini/config/mcp_config.json`
+(`mcpServers` key, also managed by `agy mcp`).
