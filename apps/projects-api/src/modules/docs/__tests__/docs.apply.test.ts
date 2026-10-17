@@ -238,6 +238,71 @@ describe('applyDocsOperation patch', () => {
       code: 'projects/docs-page-not-found',
     })
   })
+
+  it('rejects delivery-style patches before any write', async () => {
+    mocks.apply.findPageByKey.mockResolvedValue(null)
+    mocks.revisions.getPageSections.mockResolvedValue([])
+    const { pageRef: _pageRef, ...rest } = PATCH_BASE
+    const result = await apply.applyDocsOperation('org_1', 'demo', {
+      ...rest,
+      sections: [
+        {
+          key: 'overview',
+          title: 'Todo',
+          order: 1,
+          owner: 'authored',
+          bodyMarkdown:
+            '# Changed files\n- [ ] update the resolver\nAdmission binds sessions.',
+          contentFormat: 'markdown',
+        },
+      ],
+      createPage: {
+        key: 'dirty-page',
+        title: 'Dirty',
+        mode: 'overview',
+        audience: 'developer',
+        visibility: 'internal',
+      },
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'sections',
+    })
+    expect(mocks.apply.createPage).not.toHaveBeenCalled()
+    expect(mocks.apply.upsertDraftSections).not.toHaveBeenCalled()
+    expect(mocks.software.setEntityDocDepth).not.toHaveBeenCalled()
+  })
+
+  it('warns on narration without blocking the patch', async () => {
+    const result = await apply.applyDocsOperation('org_1', 'demo', {
+      ...PATCH_BASE,
+      sections: [
+        {
+          ...PATCH_BASE.sections[0]!,
+          bodyMarkdown:
+            'Admission currently binds an execution to a native session before repository work starts; see follow-up PROJ-123 for the remaining rollout detail.',
+        },
+      ],
+    })
+    expect(result.error).toBeNull()
+    expect(result.data!.operation).toBe('patch')
+    if (result.data!.operation !== 'patch') return
+    expect(result.data!.warnings.map((warning) => warning.code).sort()).toEqual(
+      ['issue-ref', 'time-relative']
+    )
+  })
+
+  it('stores the patch reason on the draft revision', async () => {
+    const result = await apply.applyDocsOperation('org_1', 'demo', {
+      ...PATCH_BASE,
+      reason: 'Admission behavior changed with the lease fix.',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.apply.upsertDraftSections.mock.calls[0]![1]).toMatchObject({
+      reason: 'Admission behavior changed with the lease fix.',
+    })
+  })
 })
 
 describe('applyDocsOperation attest', () => {

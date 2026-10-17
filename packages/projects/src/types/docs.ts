@@ -123,6 +123,7 @@ export const docsRevisionSchema = z.object({
   headRevision: z.string().nullable(),
   mergeRevision: z.string().nullable(),
   draftedBy: docsDraftedBySchema,
+  reason: z.string().nullable(),
   createdAt: z.number(),
   publishedAt: z.number().nullable(),
 })
@@ -557,6 +558,7 @@ export const docsApplyPatchInputSchema = z
     pageRef: z.string().trim().min(1).max(320).nullable().optional(),
     createPage: docsApplyPageCreateSchema.nullable().optional(),
     sections: z.array(docsApplyPatchSectionSchema).min(1).max(200),
+    reason: z.string().trim().min(1).max(2000).nullable().optional(),
     runId: z.string().min(1),
     executionId: z.string().min(1).nullable().optional(),
     branch: z.string().trim().min(1).max(300).nullable().optional(),
@@ -619,6 +621,13 @@ export const docsApplyInputSchema = z.discriminatedUnion('operation', [
 ])
 export type DocsApplyInput = z.infer<typeof docsApplyInputSchema>
 
+export const docsApplyWarningSchema = z.strictObject({
+  key: z.string(),
+  code: z.string(),
+  message: z.string(),
+})
+export type DocsApplyWarning = z.infer<typeof docsApplyWarningSchema>
+
 export const docsApplyPatchResultSchema = z.strictObject({
   object: z.literal('projects.docs-apply'),
   operation: z.literal('patch'),
@@ -634,6 +643,7 @@ export const docsApplyPatchResultSchema = z.strictObject({
       version: z.number(),
     })
   ),
+  warnings: z.array(docsApplyWarningSchema).default([]),
 })
 export type DocsApplyPatchResult = z.infer<typeof docsApplyPatchResultSchema>
 

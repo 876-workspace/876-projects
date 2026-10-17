@@ -1,5 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import * as docs from '../docs/index.js'
 
 export function projectIdentityKinds(tenantId: string, projectIds: string[]) {
   return prisma.softwareEntity.groupBy({
@@ -243,12 +244,7 @@ export async function subjectBelongsToProject(
         })
       )
     case 'docs-page':
-      return Boolean(
-        await prisma.docsPage.findFirst({
-          where: { ...where, lifecycle: { not: 'archived' } },
-          select: { id: true },
-        })
-      )
+      return docs.docsPageExists(tenantId, projectId, subjectId)
     case 'decision':
       return Boolean(
         await prisma.decision.findFirst({
@@ -384,35 +380,6 @@ export function listTourRuns(
       planRevisionId: true,
     },
   })
-}
-
-export async function findTourPlanRevision(
-  tenantId: string,
-  revisionId: string,
-  pageId: string | null
-) {
-  const snapshot = await prisma.docsRevisionSection.findFirst({
-    where: {
-      key: 'body',
-      revision: {
-        id: revisionId,
-        tenantId,
-        pageId: pageId ?? undefined,
-      },
-    },
-    select: {
-      bodyMarkdown: true,
-      title: true,
-      revision: { select: { id: true, pageId: true } },
-    },
-  })
-  if (!snapshot) return null
-  return {
-    id: snapshot.revision.id,
-    pageId: snapshot.revision.pageId,
-    title: snapshot.title,
-    body: snapshot.bodyMarkdown ?? '',
-  }
 }
 
 export function listTourFinalReports(tenantId: string, runId: string) {

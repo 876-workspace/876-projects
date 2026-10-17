@@ -5,6 +5,8 @@ import {
   DOCS_LINK_RELATION_TRACES_TO,
   docsAliasSchema,
   docsApplyInputSchema,
+  docsApplyPatchInputSchema,
+  docsApplyPatchResultSchema,
   docsApplyWaiveInputSchema,
   docsAttestationSchema,
   docsBaselineEntrySchema,
@@ -91,6 +93,7 @@ describe('docs contracts', () => {
         headRevision: null,
         mergeRevision: null,
         draftedBy: { kind: 'execution', id: 'agex_test_1' },
+        reason: null,
         createdAt: 1792199000,
         publishedAt: null,
       })
@@ -335,6 +338,56 @@ describe('docs contracts', () => {
         snapshot: {},
       })
     ).toThrow()
+  })
+
+  it('carries patch reasons and lint warnings', () => {
+    const patch = {
+      operation: 'patch',
+      pageRef: 'live-overview',
+      sections: [
+        {
+          key: 'purpose',
+          title: 'Purpose',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'Durable behavior.',
+          contentFormat: 'markdown',
+        },
+      ],
+      reason: 'Purpose drifted from the implementation.',
+      runId: 'imprun_test_1',
+      draftedBy: { kind: 'execution', id: 'agex_test_1' },
+    } as const
+    expect(docsApplyPatchInputSchema.parse(patch)).toMatchObject({
+      reason: 'Purpose drifted from the implementation.',
+    })
+    expect(
+      docsApplyPatchResultSchema.parse({
+        object: 'projects.docs-apply',
+        operation: 'patch',
+        pageId: 'docpage_test_1',
+        pageKey: 'live-overview',
+        pageCreated: false,
+        revisionId: 'docrev_test_1',
+        revisionState: 'draft',
+        sections: [{ key: 'purpose', sectionId: null, version: 2 }],
+      })
+    ).toMatchObject({ warnings: [] })
+    expect(
+      docsApplyPatchResultSchema.parse({
+        object: 'projects.docs-apply',
+        operation: 'patch',
+        pageId: 'docpage_test_1',
+        pageKey: 'live-overview',
+        pageCreated: false,
+        revisionId: 'docrev_test_1',
+        revisionState: 'draft',
+        sections: [{ key: 'purpose', sectionId: null, version: 2 }],
+        warnings: [
+          { key: 'purpose', code: 'time-relative', message: 'Decays.' },
+        ],
+      })
+    ).toMatchObject({ warnings: [{ code: 'time-relative' }] })
   })
 
   it('builds paginated lists for pages, sections, and obligations', () => {

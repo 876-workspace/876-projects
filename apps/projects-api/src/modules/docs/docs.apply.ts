@@ -2,6 +2,7 @@ import type {
   DocsApplyAttestInput,
   DocsApplyBlockedInput,
   DocsApplyInput,
+  DocsApplyPageCreate,
   DocsApplyPatchInput,
   DocsApplyResult,
   DocsApplyWaiveInput,
@@ -15,6 +16,7 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as applyRepository from './docs.apply.repository.js'
+import { lintPatchSections } from './docs.content-contracts.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 
@@ -84,10 +86,13 @@ async function applyPatch(
       }
   }
 
-  let pageId: string
-  let pageKey: string
+  // Assigned in the resolve branch or the deferred-create block below;
+  // every path assigns before the draft write.
+  let pageId!: string
+  let pageKey!: string
   let pageCreated = false
   let publishedRevisionId: string | null
+  let pendingCreate: DocsApplyPageCreate | null = null
   if (input.createPage) {
     const spec = input.createPage
     const duplicate = await applyRepository.findPageByKey(
@@ -133,6 +138,44 @@ async function applyPatch(
           ),
         }
     }
+    // Creation is deferred until the lint below passes: a rejected patch
+    // leaves no page, no draft, and no entity depth change behind.
+    pendingCreate = spec
+    pageCreated = true
+    publishedRevisionId = null
+  } else {
+    const resolved = await repository.resolvePageRef(
+      tenant.id,
+      project.id,
+      input.pageRef as string
+    )
+    if (!resolved)
+      return { data: null, error: getError('projects/docs-page-not-found') }
+    pageId = resolved.page.id
+    pageKey = resolved.page.key
+    publishedRevisionId = resolved.page.publishedRevisionId
+  }
+
+  const lint = lintPatchSections(
+    input.sections.map((section) => ({
+      key: section.key,
+      title: section.title,
+      bodyMarkdown: section.bodyMarkdown,
+    }))
+  )
+  if (lint.errors.length > 0)
+    return {
+      data: null,
+      error: invalidRequest(
+        'sections',
+        lint.errors
+          .map((finding) => `Section '${finding.key}': ${finding.message}`)
+          .join(' ')
+      ),
+    }
+
+  if (pendingCreate) {
+    const spec = pendingCreate
     const now = BigInt(nowUnixSeconds())
     const created = await applyRepository.createPage({
       id: generateId('docsPage'),
@@ -154,8 +197,6 @@ async function applyPatch(
     })
     pageId = created.id
     pageKey = created.key
-    pageCreated = true
-    publishedRevisionId = null
     // A fresh page moves its entity from stub to outline; first
     // publication advances it to documented (docs.merge).
     if (spec.entityId)
@@ -166,17 +207,6 @@ async function applyPatch(
         'outline',
         created.id
       )
-  } else {
-    const resolved = await repository.resolvePageRef(
-      tenant.id,
-      project.id,
-      input.pageRef as string
-    )
-    if (!resolved)
-      return { data: null, error: getError('projects/docs-page-not-found') }
-    pageId = resolved.page.id
-    pageKey = resolved.page.key
-    publishedRevisionId = resolved.page.publishedRevisionId
   }
 
   const current = await revisions.getPageSections(tenant.id, pageId)
@@ -230,6 +260,7 @@ async function applyPatch(
       mergeRevision: null,
       draftedByKind: input.draftedBy.kind,
       draftedById: input.draftedBy.id,
+      reason: input.reason ?? null,
       createdAt: now,
       publishedAt: null,
     },
@@ -271,6 +302,7 @@ async function applyPatch(
           version: row?.version ?? 1,
         }
       }),
+      warnings: lint.warnings,
     },
     error: null,
   }

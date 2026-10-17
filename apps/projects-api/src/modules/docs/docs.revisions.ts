@@ -52,6 +52,7 @@ function serializeRevision(row: DocsRevisionRow): DocsRevision {
       kind: row.draftedByKind as 'execution' | 'user',
       id: row.draftedById,
     },
+    reason: row.reason,
     createdAt: Number(row.createdAt),
     publishedAt: row.publishedAt === null ? null : Number(row.publishedAt),
   }

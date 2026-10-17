@@ -214,7 +214,7 @@ const docsApplyParamsSchema = z.strictObject({
     .max(2000)
     .optional()
     .describe(
-      'Attest: why no Docs change was needed. Waive: why the obligation is waived.'
+      'Patch: why this revision exists (stored on the revision, never in reader prose). Attest: why no Docs change was needed. Waive: why the obligation is waived.'
     ),
   sourceRevision: z
     .string()
@@ -267,6 +267,15 @@ const docsApplyOutputSchema = z.object({
   debtIssueId: z.string().optional(),
   waiverId: z.string().optional(),
   state: z.string().optional(),
+  warnings: z
+    .array(
+      z.object({
+        key: z.string(),
+        code: z.string(),
+        message: z.string(),
+      })
+    )
+    .optional(),
 })
 
 type DocsApplyParams = z.infer<typeof docsApplyParamsSchema>

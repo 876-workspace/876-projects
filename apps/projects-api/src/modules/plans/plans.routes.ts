@@ -14,7 +14,7 @@ import {
   projectParamsSchema,
   pageRefParamsSchema,
   summariesQuerySchema,
-} from '../docs/docs.schemas.js'
+} from './plans.schemas.js'
 import * as service from './plans.service.js'
 import * as lineage from './lineage.service.js'
 import * as pageService from './plans.service.js'

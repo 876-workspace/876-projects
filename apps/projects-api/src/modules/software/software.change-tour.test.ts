@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../projects/index.js', () => ({ resolveProject: mocks.project }))
+vi.mock('../plans/index.js', () => ({
+  findPlanRevisionBody: mocks.plan,
+}))
 vi.mock('./software.repository.js', () => ({
   findTourIssue: mocks.issue,
   listTourRuns: mocks.runs,
-  findTourPlanRevision: mocks.plan,
   listTourFinalReports: mocks.reports,
   listTourDecisions: mocks.decisions,
   listTourChecks: mocks.checks,

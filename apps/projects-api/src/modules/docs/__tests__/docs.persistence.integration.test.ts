@@ -5,18 +5,21 @@ import { generateId } from '../../../platform/ids.js'
 import * as revisions from '../docs.revisions.repository.js'
 import * as apply from '../docs.apply.repository.js'
 import * as reads from '../docs.reads.repository.js'
+import * as plans from '../../plans/plans.service.js'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
   'docs domain persistence',
   () => {
     let tenantId: string
     let projectId: string
+    let organizationId: string
     const now = 1792199000n
 
     beforeEach(async () => {
       tenantId = generateId('tenant')
       projectId = generateId('project')
       const org = `docs-${randomUUID()}`
+      organizationId = org
       await prisma.tenant.create({
         data: {
           id: tenantId,
@@ -501,6 +504,55 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       const result = await reads.searchDocs(tenantId, projectId, 'tracker')
       expect(result.pages).toEqual([])
       expect(result.sourcePages.map((row) => row.id)).toEqual([published.id])
+    })
+
+    it('rejects non-documentation page modes at the storage layer', async () => {
+      await expect(page('work-plan', { mode: 'plan' })).rejects.toMatchObject({
+        code: 'P2039',
+      })
+      await expect(
+        page('work-report', { mode: 'report' })
+      ).rejects.toMatchObject({ code: 'P2039' })
+      const overview = await page('real-overview', { mode: 'overview' })
+      expect(overview.mode).toBe('overview')
+    })
+
+    it('keeps plan text out of Docs search', async () => {
+      const published = await publishedPage('quokka-guide', {
+        title: 'Quokka solvency procedures',
+      })
+      await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: published.id,
+          key: 'responsibility',
+          title: 'Responsibility',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'Quokkas reconcile marsupial ledgers nightly.',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const created = await plans.create(organizationId, projectId, {
+        title: 'Zephyr tranches underwriting',
+        kind: 'exploration',
+        body: 'Zephyr tranches settle on unseen rails.',
+        authorUserId: 'usr_human',
+      })
+      expect(created.error).toBeNull()
+
+      const docsHit = await reads.searchDocs(tenantId, projectId, 'quokka')
+      expect(docsHit.pages.map((row) => row.id)).toEqual([published.id])
+
+      const planMiss = await reads.searchDocs(tenantId, projectId, 'zephyr')
+      expect(planMiss.pages).toEqual([])
+      expect(planMiss.aliasPages).toEqual([])
+      expect(planMiss.entityPages).toEqual([])
+      expect(planMiss.sourcePages).toEqual([])
+      expect(planMiss.sections).toEqual([])
     })
   }
 )

@@ -103,7 +103,7 @@ type ProfileDocs = {
   sectionKeys: string[]
 }
 
-const DOCS_PROFILE_MAP: Record<SoftwareProfile, ProfileDocs> = {
+export const DOCS_PROFILE_MAP: Record<SoftwareProfile, ProfileDocs> = {
   'product-feature': {
     modes: ['overview', 'how-to'],
     audiences: ['user', 'administrator', 'developer'],

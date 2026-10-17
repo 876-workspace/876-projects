@@ -206,6 +206,36 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       expect(missing.error?.code).toBe('projects/plan-not-found')
     })
 
+    it('breaks list updatedAt ties on the plan id', async () => {
+      const first = data(
+        await plans.create(organizationId, projectId, {
+          title: 'First plan',
+          kind: 'exploration',
+          body: 'Body',
+          authorUserId: 'usr_human',
+        })
+      )
+      const second = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Second plan',
+          kind: 'exploration',
+          body: 'Body',
+          authorUserId: 'usr_human',
+        })
+      )
+      await prisma.plan.updateMany({
+        where: { tenantId, projectId },
+        data: { updatedAt: stamp },
+      })
+
+      const listed = data(
+        await plans.list(organizationId, projectId, { limit: 10 })
+      )
+      expect(listed.items.map((item) => item.id)).toEqual(
+        [first.id, second.id].sort().reverse()
+      )
+    })
+
     it('rejects invalid association targets as client errors', async () => {
       const result = await plans.create(organizationId, projectId, {
         title: 'Linked plan',

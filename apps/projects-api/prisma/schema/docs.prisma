@@ -13,12 +13,10 @@ model DocsPage {
   parentPageId        String? @map("parent_page_id")
   navigationOrder     Int?    @map("navigation_order")
   publishedRevisionId String? @map("published_revision_id")
-  planKind            String? @map("plan_kind")
-  planStatus          String? @map("plan_status")
-  planSourceRef       String? @map("plan_source_ref")
-  planSummary         String? @map("plan_summary")
-  // M6: Wiki page-level issue/run compat columns removed. Issue/run
-  // ownership comes from DocsPageLink rows only.
+  // Plans live in projects_plans (modules/plans). DocsPage carries no
+  // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
+  // restricts rows to documentation modes only. Issue/run ownership comes
+  // from DocsPageLink rows only.
   createdAt           BigInt  @map("created_at")
   updatedAt           BigInt  @map("updated_at")
 
@@ -89,12 +87,9 @@ model DocsRevision {
   mergeRevision  String? @map("merge_revision")
   draftedByKind  String  @map("drafted_by_kind")
   draftedById    String? @map("drafted_by_id")
-  // Pinned-snapshot invariant: run pins resolve a historical revision with
-  // its own status/summary/sourceRef. These are product fields, not compat.
-  planStatus         String? @map("plan_status")
-  planSummary        String? @map("plan_summary")
-  planSourceRef      String? @map("plan_source_ref")
-  planRevisionNumber Int?    @map("plan_revision_number")
+  // Commentary outlet: agents record why a revision exists here (visible in
+  // history and Maintain), never as delivery narration in reader prose.
+  reason         String?
   createdAt      BigInt  @map("created_at")
   publishedAt    BigInt? @map("published_at")
 

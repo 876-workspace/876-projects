@@ -113,6 +113,7 @@ function toRevision(row: DocsRevisionRow): DocsRevision {
       kind: row.draftedByKind as 'execution' | 'user',
       id: row.draftedById,
     },
+    reason: row.reason,
     createdAt: Number(row.createdAt),
     publishedAt: row.publishedAt === null ? null : Number(row.publishedAt),
   }
@@ -126,6 +127,18 @@ async function resolveScope(organizationId: string, projectRef: string) {
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
   return { data: { tenant, project }, error: null }
+}
+
+/**
+ * Cross-module existence check. Other domains route docs-page subject
+ * checks through here instead of querying Docs tables directly.
+ */
+export async function docsPageExists(
+  tenantId: string,
+  projectId: string,
+  pageId: string
+): Promise<boolean> {
+  return pages.docsPageExists(tenantId, projectId, pageId)
 }
 
 export async function listNav(

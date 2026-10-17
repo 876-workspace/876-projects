@@ -94,15 +94,23 @@ export async function retrieveRevisionById(
   })
 }
 
-/** Pinned plan revision body for change tours. Null when unresolved. */
+/**
+ * Pinned plan revision body for change tours. Null when unresolved.
+ * Field names match the tour contract (pageId is the owning plan id).
+ */
 export async function findPlanRevisionBody(
   tenantId: string,
   planId: string,
   revisionId: string
-): Promise<{ title: string; body: string } | null> {
+): Promise<{ id: string; pageId: string; title: string; body: string } | null> {
   const revision = await retrieveRevisionById(planId, revisionId)
   if (!revision || revision.tenantId !== tenantId) return null
-  return { title: revision.title, body: revision.bodyMarkdown }
+  return {
+    id: revision.id,
+    pageId: revision.planId,
+    title: revision.title,
+    body: revision.bodyMarkdown,
+  }
 }
 
 export async function readAssociations(plan: Plan): Promise<DocumentLink[]> {

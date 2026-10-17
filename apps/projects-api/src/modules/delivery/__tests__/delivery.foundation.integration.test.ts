@@ -695,7 +695,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       expect(written.bodyMarkdown).toContain('Canonical rich')
       expect(written.contentFormat).toBe('richdoc')
-      expect(written.revisionId).toMatch(/^drv_/)
+      expect(written.revisionId).toMatch(/^wrv_/)
       const read = data(
         await plans.getPlan(organizationId, runId, { include_body: true })
       )
@@ -715,11 +715,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(losers).toHaveLength(1)
       expect(losers[0]?.error?.code).toBe('projects/plan-revision-conflict')
       expect(
-        await prisma.docsPage.count({
-          where: { tenantId, planStatus: 'active' },
+        await prisma.plan.count({
+          where: { tenantId, status: 'active' },
         })
       ).toBe(1)
-      expect(await prisma.docsRevision.count({ where: { tenantId } })).toBe(1)
+      expect(await prisma.planRevision.count({ where: { tenantId } })).toBe(1)
       const wrongIssue = await prisma.issue.create({
         data: {
           id: generateId('issue'),
@@ -738,7 +738,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(bad.error?.code).toBe('projects/invalid-request')
       expect(
-        await prisma.docsPage.count({
+        await prisma.plan.count({
           where: {
             tenantId,
             links: {
