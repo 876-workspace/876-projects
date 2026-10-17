@@ -84,7 +84,8 @@ export async function applyMergedPullRequest(
   repositoryId: string,
   url: string,
   headRevision: string,
-  mergeRevision: string
+  mergeRevision: string,
+  baseRevision?: string
 ) {
   return prisma.$transaction(async (tx) => {
     const links = await tx.workItemDevelopmentLink.findMany({
@@ -105,13 +106,19 @@ export async function applyMergedPullRequest(
             ...metadata,
             headRevision,
             mergeRevision,
+            // Only stored when the signed envelope carried it; older
+            // receipts keep no baseRevision rather than a fabricated one.
+            ...(baseRevision ? { baseRevision } : {}),
             source: 'github-signed-merge',
           },
           updatedAt: BigInt(Math.floor(Date.now() / 1000)),
         },
       })
     }
-    return { updated: links.length }
+    return {
+      updated: links.length,
+      runIds: links.map((link) => link.runId),
+    }
   })
 }
 
