@@ -183,18 +183,6 @@
       "types": "./src/collaboration/discussion-thread.tsx",
       "default": "./src/collaboration/discussion-thread.tsx"
     },
-    "./collaboration/wiki-tree": {
-      "types": "./src/collaboration/wiki-tree.tsx",
-      "default": "./src/collaboration/wiki-tree.tsx"
-    },
-    "./collaboration/wiki-page-view": {
-      "types": "./src/collaboration/wiki-page-view.tsx",
-      "default": "./src/collaboration/wiki-page-view.tsx"
-    },
-    "./collaboration/wiki-revision-list": {
-      "types": "./src/collaboration/wiki-revision-list.tsx",
-      "default": "./src/collaboration/wiki-revision-list.tsx"
-    },
     "./collaboration/client-grant-list": {
       "types": "./src/collaboration/client-grant-list.tsx",
       "default": "./src/collaboration/client-grant-list.tsx"

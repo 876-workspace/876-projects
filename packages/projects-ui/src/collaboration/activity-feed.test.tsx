@@ -28,7 +28,6 @@ const HREF_BASES = {
   timesheet: '/timesheets',
   'automation-run': '/runs',
   discussion: '/discussions',
-  'wiki-page': '/wiki',
 } as const
 
 describe('ActivityFeed', () => {
