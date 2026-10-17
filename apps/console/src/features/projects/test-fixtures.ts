@@ -13,8 +13,6 @@ import type {
   Rate,
   AutomationRule,
   AutomationRun,
-  WikiPage,
-  WikiRevision,
   WorkflowBlueprint,
   WorkflowTransition,
 } from '@876/projects'
@@ -927,47 +925,6 @@ export function makeDiscussionPost(
   }
 }
 
-export function makeWikiPage(overrides: Partial<WikiPage> = {}): WikiPage {
-  return {
-    object: 'projects.wiki-page',
-    id: 'wp_1',
-    tenantId: 'tenant_1',
-    projectId: 'proj_test',
-    slug: 'home',
-    title: 'Home',
-    body: 'Welcome body',
-    parentPageId: null,
-    issueId: null,
-    runId: null,
-    kind: null,
-    planStatus: null,
-    planSourceRef: null,
-    planSummary: null,
-    authorUserId: null,
-    authorExecutionId: null,
-    revisionCount: 3,
-    createdAt: 1700000000,
-    updatedAt: 1700000000,
-    ...overrides,
-  }
-}
-
-export function makeWikiRevision(
-  overrides: Partial<WikiRevision> = {}
-): WikiRevision {
-  return {
-    object: 'projects.wiki-revision',
-    id: 'rev_1',
-    pageId: 'wp_1',
-    title: 'Home',
-    body: 'Welcome body',
-    authorUserId: 'user_eng',
-    authorExecutionId: null,
-    createdAt: 1700000000,
-    ...overrides,
-  }
-}
-
 export function makeClientGrant(
   overrides: Partial<ClientGrant> = {}
 ): ClientGrant {
@@ -982,7 +939,6 @@ export function makeClientGrant(
     allowFiles: false,
     allowTime: false,
     allowInvoices: false,
-    allowWiki: true,
     invitedBy: 'user_lead',
     revokedAt: null,
     createdAt: 1700000000,

@@ -19,7 +19,6 @@ function activityHrefs(base: string, projectId: string) {
     timesheet: `${base}/time`,
     'automation-run': `${base}/automation`,
     discussion: `${record}/discussions`,
-    'wiki-page': `${record}/wiki`,
   } as const
 }
 
@@ -163,7 +162,6 @@ export async function ActivityData({
           timesheet: `${base}/time`,
           'automation-run': `${base}/automation`,
           discussion: `${base}/projects`,
-          'wiki-page': `${base}/projects`,
         }}
         nextHref={null}
       />

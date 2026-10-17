@@ -3,16 +3,12 @@ import type {
   ClientGrant as ServiceClientGrant,
   Discussion as ServiceDiscussion,
   DiscussionPost as ServiceDiscussionPost,
-  WikiPage as ServiceWikiPage,
-  WikiRevision as ServiceWikiRevision,
 } from '@876/projects'
 import type {
   ActivityItem as UiActivityItem,
   ClientGrant as UiClientGrant,
   Discussion as UiDiscussion,
   DiscussionPost as UiDiscussionPost,
-  WikiPage as UiWikiPage,
-  WikiRevision as UiWikiRevision,
 } from '@876/projects-ui/collaboration/types'
 
 const KNOWN_ACTIVITY_SUBJECTS = [
@@ -22,7 +18,6 @@ const KNOWN_ACTIVITY_SUBJECTS = [
   'timesheet',
   'automation-run',
   'discussion',
-  'wiki-page',
 ] as const
 
 function toSubjectType(value: string): UiActivityItem['subjectType'] {
@@ -86,34 +81,6 @@ export function toUiDiscussionPost(
     bodyMarkdown: post.body,
     editedAt: post.editCount > 0 ? post.updatedAt : null,
     createdAt: post.createdAt,
-  }
-}
-
-export function toUiWikiPage(page: ServiceWikiPage): UiWikiPage {
-  return {
-    object: 'projects.wiki-page',
-    id: page.id,
-    projectId: page.projectId,
-    slug: page.slug,
-    title: page.title,
-    parentId: page.parentPageId,
-    currentRevision: page.revisionCount,
-    updatedAt: page.updatedAt,
-  }
-}
-
-export function toUiWikiRevision(
-  revision: ServiceWikiRevision,
-  position: { index: number; total: number }
-): UiWikiRevision {
-  return {
-    object: 'projects.wiki-revision',
-    id: revision.id,
-    pageId: revision.pageId,
-    revision: Math.max(1, position.total - position.index),
-    authorLabel: revision.authorUserId ?? 'Unknown',
-    bodyMarkdown: revision.body,
-    createdAt: revision.createdAt,
   }
 }
 
