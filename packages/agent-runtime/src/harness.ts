@@ -1,6 +1,7 @@
 import type { HostEnvironment } from './env.js'
 
-export type HarnessId = 'claude' | 'codex' | 'opencode' | 'cline' | 'gemini'
+export type HarnessId =
+  'claude' | 'codex' | 'opencode' | 'cline' | 'gemini' | 'agy'
 
 export type HarnessMcpState =
   'registered' | 'missing' | 'unreadable' | 'not-installed'

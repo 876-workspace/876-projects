@@ -22,7 +22,8 @@ export const HARNESS_TELEMETRY: Record<HarnessId, HarnessTelemetry> = {
   },
   codex: {
     method: 'config-file',
-    notes: 'Codex OTLP needs [otel] in config.toml; the launcher never edits it',
+    notes:
+      'Codex OTLP needs [otel] in config.toml; the launcher never edits it',
   },
   opencode: {
     method: 'unsupported',
@@ -36,9 +37,15 @@ export const HARNESS_TELEMETRY: Record<HarnessId, HarnessTelemetry> = {
     method: 'unsupported',
     notes: 'no verified OTLP surface',
   },
+  agy: {
+    method: 'unsupported',
+    notes: 'no verified OTLP surface',
+  },
 }
 
-export function describeHarnessTelemetry(harnessId: HarnessId): HarnessTelemetry {
+export function describeHarnessTelemetry(
+  harnessId: HarnessId
+): HarnessTelemetry {
   return HARNESS_TELEMETRY[harnessId]
 }
 

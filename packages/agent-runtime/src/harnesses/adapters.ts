@@ -42,6 +42,10 @@ export function geminiConfigPaths(env: HostEnvironment): string[] {
   return [join(env.homeDir, '.gemini', 'settings.json')]
 }
 
+export function agyConfigPaths(env: HostEnvironment): string[] {
+  return [join(env.homeDir, '.gemini', 'config', 'mcp_config.json')]
+}
+
 export const claudeAdapter: HarnessAdapter = {
   id: 'claude',
   displayName: 'Claude Code',
@@ -220,10 +224,38 @@ export const geminiAdapter: HarnessAdapter = {
   },
 }
 
+export const agyAdapter: HarnessAdapter = {
+  id: 'agy',
+  displayName: 'Antigravity',
+  async detect(env: HostEnvironment): Promise<HarnessDetection> {
+    const configPaths = agyConfigPaths(env)
+    const evidence: string[] = []
+    const binary = await findBinary(env, ['agy'])
+    if (binary) evidence.push(binary)
+    for (const path of configPaths) {
+      if (await fileExists(path)) evidence.push(path)
+    }
+    const installed = evidence.length > 0
+    const status = installed
+      ? await configStatus(configPaths, 'agy')
+      : { state: 'not-installed' as const, detail: undefined }
+    return {
+      id: 'agy',
+      displayName: 'Antigravity',
+      installed,
+      evidence,
+      configPaths,
+      projectsMcp: status.state,
+      detail: status.detail,
+    }
+  },
+}
+
 export const HARNESS_ADAPTERS: readonly HarnessAdapter[] = [
   claudeAdapter,
   codexAdapter,
   opencodeAdapter,
   clineAdapter,
   geminiAdapter,
+  agyAdapter,
 ]

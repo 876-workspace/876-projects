@@ -8,6 +8,7 @@ import {
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import {
+  agyConfigPaths,
   claudeConfigPaths,
   clineConfigPaths,
   codexConfigPaths,
@@ -225,6 +226,14 @@ export async function syncHarness(
         id,
         adapter.displayName,
         geminiConfigPaths(env)[0] ?? '',
+        'mcpServers',
+        options
+      )
+    case 'agy':
+      return syncJsonHarness(
+        id,
+        adapter.displayName,
+        agyConfigPaths(env)[0] ?? '',
         'mcpServers',
         options
       )
