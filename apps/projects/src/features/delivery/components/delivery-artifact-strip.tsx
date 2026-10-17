@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import type {
   Execution,
-  WikiPage,
-  WikiPageSummary,
+  Plan,
+  PlanPageSummary,
 } from '@876/projects/contracts'
 import { Markdown } from '@876/ui/markdown'
 import {
@@ -17,7 +17,7 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryAuthor } from './delivery-author'
-import { wikiClient } from '@/lib/client/collaboration'
+import { plansClient } from '@/lib/client/plans'
 import { formatDateTime } from '@876/projects-ui/format-date'
 
 function ArtifactReader({
@@ -25,11 +25,11 @@ function ArtifactReader({
   executions,
   userLabels,
 }: {
-  page: WikiPageSummary
+  page: PlanPageSummary
   executions: readonly Execution[]
   userLabels: Readonly<Record<string, string>>
 }) {
-  const [detail, setDetail] = useState<WikiPage | null>(null)
+  const [detail, setDetail] = useState<Plan | null>(null)
   const [error, setError] = useState<{ code?: string; message: string } | null>(
     null
   )
@@ -38,7 +38,7 @@ function ArtifactReader({
   )
   useEffect(() => {
     const controller = new AbortController()
-    wikiClient
+    plansClient
       .retrieve(page.projectId, page.id, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
@@ -52,7 +52,7 @@ function ArtifactReader({
   async function copy() {
     if (!detail) return
     try {
-      await navigator.clipboard.writeText(detail.body)
+      await navigator.clipboard.writeText(detail.page.body)
       setCopyState('copied')
     } catch {
       setCopyState('failed')
@@ -75,30 +75,33 @@ function ArtifactReader({
                 ? 'Copy failed'
                 : 'Copy'}
           </ProjectsButton>
-          <Link
-            href={`/projects/${encodeURIComponent(page.projectId)}/wiki/${encodeURIComponent(page.slug)}`}
-            className="focus-visible:outline-info text-info rounded-sm text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Open full page / history
-          </Link>
+          {page.planStanding ? (
+            <Link
+              href={`/projects/${encodeURIComponent(page.projectId)}/plans/${encodeURIComponent(page.id)}`}
+              className="focus-visible:outline-info text-info rounded-sm text-[11.5px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Open plan
+            </Link>
+          ) : null}
         </div>
       </div>
       <p className="text-fg-muted mb-4 text-[11.5px]">
         {documentKindLabel(page.kind)} · Updated{' '}
         {formatDateTime(page.updatedAt)} ·{' '}
         {detail
-          ? formatDocumentCount(detail.revisionCount, 'revision')
+          ? formatDocumentCount(detail.currentRevision, 'revision')
           : 'Loading revision'}
       </p>
       {detail ? (
         <div className="text-fg-muted mb-4 text-[11.5px]">
           <DeliveryAuthor
             execution={
-              executions.find((item) => item.id === detail.authorExecutionId) ??
-              null
+              executions.find(
+                (item) => item.id === detail.page.authorExecutionId
+              ) ?? null
             }
-            executionId={detail.authorExecutionId}
-            userId={detail.authorUserId}
+            executionId={detail.page.authorExecutionId}
+            userId={detail.page.authorUserId}
             userLabels={userLabels}
           />
         </div>
@@ -110,7 +113,7 @@ function ArtifactReader({
         />
       ) : null}
       {detail ? (
-        <Markdown content={normalizeDocumentNewlines(detail.body)} />
+        <Markdown content={normalizeDocumentNewlines(detail.page.body)} />
       ) : !error ? (
         <p role="status" className="text-fg-muted text-[12.5px]">
           Loading document…
@@ -128,7 +131,7 @@ export function DeliveryArtifactStrip({
   executions = [],
   userLabels = {},
 }: {
-  pages: readonly WikiPageSummary[]
+  pages: readonly PlanPageSummary[]
   hasMore?: boolean
   projectId: string
   issueId?: string
@@ -173,7 +176,7 @@ export function DeliveryArtifactStrip({
     const controller = new AbortController()
     paginationRequest.current = controller
     setLoading(true)
-    const result = await wikiClient.summaries(
+    const result = await plansClient.summaries(
       projectId,
       {
         issueId,
@@ -201,7 +204,7 @@ export function DeliveryArtifactStrip({
       {!documents.length ? (
         <p className="text-fg-muted text-[12.5px]">
           No linked documents yet. Specifications, architecture notes and other
-          Wiki documents linked to this work appear here.
+          documents linked to this work appear here.
         </p>
       ) : null}
       {groups

@@ -4,16 +4,12 @@ import type {
   UiClientGrant,
   UiDiscussion,
   UiDiscussionPost,
-  UiWikiPage,
-  UiWikiRevision,
 } from '@/types/collaboration'
 import type {
   ActivityItem as ServiceActivityItem,
   ClientGrant as ServiceClientGrant,
   Discussion as ServiceDiscussion,
   DiscussionPost as ServiceDiscussionPost,
-  WikiPage as ServiceWikiPage,
-  WikiRevision as ServiceWikiRevision,
 } from '@876/projects'
 
 const KNOWN_ACTIVITY_SUBJECTS = [
@@ -23,7 +19,6 @@ const KNOWN_ACTIVITY_SUBJECTS = [
   'timesheet',
   'automation-run',
   'discussion',
-  'wiki-page',
 ] as const
 
 function toSubjectType(value: string): UiActivityItem['subjectType'] {
@@ -107,47 +102,6 @@ export function mapMentionMembers(
   labels: Readonly<Record<string, string>>
 ): MentionMember[] {
   return Object.entries(labels).map(([userId, label]) => ({ userId, label }))
-}
-
-export function mapWikiPage(page: ServiceWikiPage): UiWikiPage {
-  const rich = page.contentFormat === 'richdoc'
-  return {
-    object: 'projects.wiki-page',
-    id: page.id,
-    projectId: page.projectId,
-    slug: page.slug,
-    title: page.title,
-    parentId: page.parentPageId,
-    currentRevision: page.revisionCount,
-    currentRevisionId: page.currentRevisionId ?? null,
-    contentFormat: rich ? 'richdoc' : 'markdown',
-    ...(rich && page.content !== undefined ? { content: page.content } : {}),
-    updatedAt: page.updatedAt,
-  }
-}
-
-export function mapWikiRevision(
-  revision: ServiceWikiRevision,
-  position: { index: number; total: number },
-  labels: Readonly<Record<string, string>>
-): UiWikiRevision {
-  const rich = revision.contentFormat === 'richdoc'
-  return {
-    object: 'projects.wiki-revision',
-    id: revision.id,
-    pageId: revision.pageId,
-    revision: Math.max(1, position.total - position.index),
-    authorLabel:
-      revision.authorUserId === null
-        ? 'Unknown'
-        : (labels[revision.authorUserId] ?? revision.authorUserId),
-    bodyMarkdown: revision.body,
-    contentFormat: rich ? 'richdoc' : 'markdown',
-    ...(rich && revision.content !== undefined
-      ? { content: revision.content }
-      : {}),
-    createdAt: revision.createdAt,
-  }
 }
 
 /** Human-readable Plan kind. The `milestone-plan` value is one kind. */

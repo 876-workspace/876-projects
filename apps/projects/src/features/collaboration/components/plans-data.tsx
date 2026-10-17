@@ -184,7 +184,7 @@ export async function PlanData({
   editing?: boolean
 }) {
   const result = await projects.plans.retrieve(orgId, projectId, planRef)
-  if (result.error?.code === 'projects/wiki-page-not-found') notFound()
+  if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
       <ProjectsNotice
@@ -379,12 +379,6 @@ export async function PlanData({
               ))}
             </ol>
           )}
-          <Link
-            className={`${linkClass} mt-3 inline-block`}
-            href={`/projects/${encodeURIComponent(projectId)}/wiki/${encodeURIComponent(plan.id)}`}
-          >
-            Full Wiki history
-          </Link>
         </section>
       </aside>
     </div>

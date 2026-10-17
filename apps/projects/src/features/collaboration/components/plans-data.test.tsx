@@ -55,7 +55,7 @@ function makePlan(overrides?: Partial<Plan>): Plan {
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
-      object: 'projects.wiki-page',
+      object: 'projects.plan-page',
       id: 'wpg_1',
       tenantId: 'org_1',
       projectId: 'prj_1',
@@ -209,7 +209,7 @@ describe('PlanData reader', () => {
     return listEnvelope(
       [
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_human',
           pageId: 'wpg_1',
           title: 'Human edit',
@@ -218,7 +218,7 @@ describe('PlanData reader', () => {
           createdAt: 1700000000,
         },
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_ai',
           pageId: 'wpg_1',
           title: 'Agent edit',
@@ -227,7 +227,7 @@ describe('PlanData reader', () => {
           createdAt: 1700000100,
         },
         {
-          object: 'projects.wiki-revision',
+          object: 'projects.plan-revision',
           id: 'rev_unknown',
           pageId: 'wpg_1',
           title: 'Legacy edit',
@@ -311,7 +311,6 @@ describe('PlanData reader', () => {
     expect(hrefs).not.toContainEqual(expect.stringContaining('rev_human'))
     expect(hrefs).not.toContainEqual(expect.stringContaining('rev_ai'))
     expect(hrefs).not.toContainEqual(expect.stringContaining('revision'))
-    expect(hrefs).toContain('/projects/prj_1/wiki/wpg_1')
   })
 
   it('shows kind metadata with combined AI and user plan authorship', async () => {

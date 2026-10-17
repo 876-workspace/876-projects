@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), summaries: vi.fn() }))
 vi.mock('@/lib/auth/api-permission', () => ({ requireApiAccess: mocks.auth }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { wiki: { summaries: mocks.summaries } },
+  projects: { plans: { summaries: mocks.summaries } },
 }))
 const { GET } = await import('./route')
 const context = { params: Promise.resolve({ projectId: 'project' }) }
@@ -20,7 +20,7 @@ describe('document summary BFF', () => {
     ).toBe(403)
     expect(mocks.summaries).not.toHaveBeenCalled()
     expect(mocks.auth).toHaveBeenCalledWith({
-      module: 'documentation',
+      module: 'delivery',
       permission: 'projects.view',
     })
   })
@@ -31,7 +31,7 @@ describe('document summary BFF', () => {
         data: [],
         has_more: false,
         total_count: null,
-        url: '/wiki/summaries',
+        url: '/plans/-/summaries',
       },
       error: null,
     }

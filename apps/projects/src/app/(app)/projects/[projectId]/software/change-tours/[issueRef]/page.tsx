@@ -10,7 +10,6 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../../_components/project-tabs'
-import { SaveChangeTour } from '@/features/software/components/save-change-tour'
 import { canAccess } from '@/lib/auth/access-context'
 
 type Props = {
@@ -46,7 +45,6 @@ export default async function ChangeTourPage({ params, searchParams }: Props) {
           projectId={projectId}
           issueRef={issueRef}
           searchParams={searchParams}
-          canSave={canAccess(access, 'projects.edit')}
         />
       </Suspense>
     </div>
@@ -58,13 +56,11 @@ async function TourData({
   projectId,
   issueRef,
   searchParams,
-  canSave,
 }: {
   orgId: string
   projectId: string
   issueRef: string
   searchParams: Props['searchParams']
-  canSave: boolean
 }) {
   const query = await searchParams
   const result = await projects.software.changeTour(
@@ -101,13 +97,6 @@ async function TourData({
           <p className="text-fg-muted mt-2 text-[12.5px]">No plan recorded.</p>
         )}
       </header>
-      {canSave ? (
-        <SaveChangeTour
-          projectId={projectId}
-          issueRef={issueRef}
-          runId={tour.run.id}
-        />
-      ) : null}
       {sections.map(([title, body]) => (
         <section key={title}>
           <h3 className={sectionTitle}>{title}</h3>

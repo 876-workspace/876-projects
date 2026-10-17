@@ -18,7 +18,6 @@ const inviteGrantSchema = z.strictObject({
   allowFiles: z.boolean().optional(),
   allowTime: z.boolean().optional(),
   allowInvoices: z.boolean().optional(),
-  allowWiki: z.boolean().optional(),
 })
 
 function errorStatus(code: string): 400 | 404 {

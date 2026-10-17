@@ -61,7 +61,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/issue-dependency-cycle': 422,
   'projects/issue-dependency-not-found': 404,
   'projects/comment-not-found': 404,
-  'projects/wiki-revision-conflict': 409,
+  'projects/plan-revision-conflict': 409,
   'projects/artifact-stale-version': 409,
   'projects/artifact-revoked': 410,
   'projects/artifact-source-too-large': 413,

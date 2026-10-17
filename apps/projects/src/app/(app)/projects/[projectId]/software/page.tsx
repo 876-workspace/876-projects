@@ -137,8 +137,8 @@ async function SoftwareOverview({
               naming review
             </li>
             <li>
-              {overview.needsAttention.pendingRuns} Runs have pending
-              documentation
+              {overview.needsAttention.pendingRuns} Runs need Docs
+              attention
             </li>
           </ul>
           {overview.recent.length ? (

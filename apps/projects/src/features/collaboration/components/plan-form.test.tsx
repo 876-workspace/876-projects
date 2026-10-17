@@ -52,7 +52,7 @@ function existingPlan(): Plan {
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
-      object: 'projects.wiki-page',
+      object: 'projects.plan-page',
       id: 'wpg_1',
       tenantId: 'org_1',
       projectId: 'prj_1',
@@ -192,7 +192,7 @@ describe('Plan editor', () => {
     mocks.update.mockResolvedValueOnce({
       data: null,
       error: {
-        code: 'projects/wiki-revision-conflict',
+        code: 'projects/plan-revision-conflict',
         message: 'Stale.',
         details: { expectedRevisionId: 'rev_3', currentRevisionId: 'rev_4' },
       },

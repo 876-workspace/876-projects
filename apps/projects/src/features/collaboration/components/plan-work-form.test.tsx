@@ -41,7 +41,7 @@ function makePlan(overrides?: Partial<Plan>): Plan {
     updatedAt: 1700000000,
     currentRevision: 3,
     page: {
-      object: 'projects.wiki-page',
+      object: 'projects.plan-page',
       id: 'wpg_1',
       tenantId: 'org_1',
       projectId: 'prj_1',

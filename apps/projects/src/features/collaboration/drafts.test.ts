@@ -10,7 +10,7 @@ import {
   saveDraft,
   type DraftScope,
   type DraftStorage,
-  type PlanWikiDraft,
+  type PlanDraft,
 } from './drafts'
 
 function memoryStorage(initial?: Record<string, string>): DraftStorage {
@@ -30,11 +30,11 @@ const scope: DraftScope = {
   tenantId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  pageId: 'wiki_1',
-  kind: 'wiki',
+  pageId: 'plan_1',
+  kind: 'plan',
 }
 
-function draft(overrides?: Partial<PlanWikiDraft>): PlanWikiDraft {
+function draft(overrides?: Partial<PlanDraft>): PlanDraft {
   return {
     version: 1,
     baseRevisionId: 'rev_1',
@@ -47,15 +47,15 @@ function draft(overrides?: Partial<PlanWikiDraft>): PlanWikiDraft {
 }
 
 describe('draftKey', () => {
-  it('separates tenants, users, projects, pages, and kinds', () => {
+  it('separates tenants, users, projects, and pages', () => {
     const keys = new Set([
       draftKey(scope),
       draftKey({ ...scope, tenantId: 'org_2' }),
       draftKey({ ...scope, userId: 'usr_2' }),
       draftKey({ ...scope, projectId: 'prj_2' }),
-      draftKey({ ...scope, kind: 'plan' }),
+      draftKey({ ...scope, pageId: 'plan_2' }),
       draftKey({ ...scope, pageId: null }),
-      draftKey({ ...scope, pageId: 'wiki_2' }),
+      draftKey({ ...scope, pageId: 'plan_3' }),
     ])
     expect(keys.size).toBe(7)
   })

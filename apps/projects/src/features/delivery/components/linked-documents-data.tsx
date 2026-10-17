@@ -17,7 +17,7 @@ export async function LinkedDocumentsData({
   runId?: string
 }) {
   const [result, members, executions] = await Promise.all([
-    projects.wiki.summaries(orgId, projectId, {
+    projects.plans.summaries(orgId, projectId, {
       issueId,
       runId: runId,
       limit: 25,

@@ -5,8 +5,6 @@ import {
   mapClientGrant,
   mapDiscussion,
   mapDiscussionPost,
-  mapWikiPage,
-  mapWikiRevision,
 } from '../mappers'
 
 describe('mapActivityItem', () => {
@@ -149,159 +147,6 @@ describe('mapDiscussionPost', () => {
   })
 })
 
-describe('mapWikiPage', () => {
-  it('maps the tree position and revision count', () => {
-    const page = mapWikiPage({
-      object: 'projects.wiki-page',
-      id: 'wiki_1',
-      tenantId: 'tnt_1',
-      projectId: 'prj_1',
-      slug: 'kickoff',
-      authorUserId: null,
-      authorExecutionId: null,
-      title: 'Kickoff',
-      body: 'Body',
-      parentPageId: null,
-      issueId: null,
-      runId: null,
-      kind: null,
-      planStatus: null,
-      planSourceRef: null,
-      planSummary: null,
-      revisionCount: 4,
-      createdAt: 1,
-      updatedAt: 2,
-    })
-
-    expect(page).toMatchObject({
-      parentId: null,
-      currentRevision: 4,
-      slug: 'kickoff',
-    })
-    expect(page.currentRevisionId).toBeNull()
-    expect(page.contentFormat).toBe('markdown')
-    expect(page).not.toHaveProperty('content')
-  })
-
-  it('passes the revision token and rich payload through', () => {
-    const content = { schema: '876.richdoc', version: 1, blocks: [] }
-    const page = mapWikiPage({
-      object: 'projects.wiki-page',
-      id: 'wiki_1',
-      tenantId: 'tnt_1',
-      projectId: 'prj_1',
-      slug: 'kickoff',
-      authorUserId: null,
-      authorExecutionId: null,
-      title: 'Kickoff',
-      body: 'Body',
-      contentFormat: 'richdoc',
-      content,
-      contentSchemaVersion: 1,
-      currentRevisionId: 'rev_9',
-      parentPageId: null,
-      issueId: null,
-      runId: null,
-      kind: null,
-      planStatus: null,
-      planSourceRef: null,
-      planSummary: null,
-      revisionCount: 4,
-      createdAt: 1,
-      updatedAt: 2,
-    })
-
-    expect(page.currentRevisionId).toBe('rev_9')
-    expect(page.contentFormat).toBe('richdoc')
-    expect(page.content).toBe(content)
-  })
-
-  it('drops unknown formats to Markdown without content', () => {
-    const page = mapWikiPage({
-      object: 'projects.wiki-page',
-      id: 'wiki_1',
-      tenantId: 'tnt_1',
-      projectId: 'prj_1',
-      slug: 'kickoff',
-      authorUserId: null,
-      authorExecutionId: null,
-      title: 'Kickoff',
-      body: 'Body',
-      contentFormat: 'future-format',
-      content: { blocks: [] },
-      currentRevisionId: null,
-      parentPageId: null,
-      issueId: null,
-      runId: null,
-      kind: null,
-      planStatus: null,
-      planSourceRef: null,
-      planSummary: null,
-      revisionCount: 4,
-      createdAt: 1,
-      updatedAt: 2,
-    })
-
-    expect(page.contentFormat).toBe('markdown')
-    expect(page).not.toHaveProperty('content')
-  })
-})
-
-describe('mapWikiRevision', () => {
-  const revision = {
-    object: 'projects.wiki-revision' as const,
-    id: 'rev_1',
-    pageId: 'wiki_1',
-    title: 'Kickoff',
-    body: 'Body',
-    authorUserId: 'usr_1',
-    authorExecutionId: null,
-    createdAt: 5,
-  }
-
-  it('numbers newest-first revisions from the total', () => {
-    const mapped = mapWikiRevision(revision, { index: 0, total: 4 }, {})
-
-    expect(mapped.revision).toBe(4)
-  })
-
-  it('numbers the oldest revision as 1', () => {
-    const mapped = mapWikiRevision(revision, { index: 3, total: 4 }, {})
-
-    expect(mapped.revision).toBe(1)
-  })
-
-  it('resolves the author label', () => {
-    const mapped = mapWikiRevision(
-      revision,
-      { index: 0, total: 1 },
-      { usr_1: 'Ada' }
-    )
-
-    expect(mapped.authorLabel).toBe('Ada')
-    expect(mapped.bodyMarkdown).toBe('Body')
-  })
-
-  it('defaults revisions to the Markdown format', () => {
-    const mapped = mapWikiRevision(revision, { index: 0, total: 1 }, {})
-
-    expect(mapped.contentFormat).toBe('markdown')
-    expect(mapped).not.toHaveProperty('content')
-  })
-
-  it('passes rich revision payloads through for diffs', () => {
-    const content = { schema: '876.richdoc', version: 1, blocks: [] }
-    const mapped = mapWikiRevision(
-      { ...revision, contentFormat: 'richdoc', content },
-      { index: 0, total: 1 },
-      {}
-    )
-
-    expect(mapped.contentFormat).toBe('richdoc')
-    expect(mapped.content).toBe(content)
-  })
-})
-
 describe('mapClientGrant', () => {
   it('maps the invitee label and revocation state', () => {
     const grant = mapClientGrant(
@@ -316,7 +161,6 @@ describe('mapClientGrant', () => {
         allowFiles: true,
         allowTime: true,
         allowInvoices: true,
-        allowWiki: true,
         invitedBy: 'usr_1',
         revokedAt: null,
         createdAt: 100,
@@ -345,7 +189,6 @@ describe('mapClientGrant', () => {
         allowFiles: true,
         allowTime: true,
         allowInvoices: true,
-        allowWiki: true,
         invitedBy: null,
         revokedAt: 200,
         createdAt: 100,

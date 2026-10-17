@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+
+import type { DocsNavPage } from '@876/projects/contracts'
+
+import {
+  buildDocsTree,
+  docsPageHref,
+  docsPrevNext,
+  flattenDocsTree,
+} from './docs-tree'
+
+function page(overrides: Partial<DocsNavPage> & { id: string }): DocsNavPage {
+  return {
+    key: overrides.id,
+    title: overrides.id,
+    summary: null,
+    mode: 'overview',
+    lifecycle: 'active',
+    entityId: null,
+    parentPageId: null,
+    navigationOrder: null,
+    ...overrides,
+  }
+}
+
+describe('docs tree', () => {
+  it('nests children under parents and sorts by order then key', () => {
+    const tree = buildDocsTree([
+      page({ id: 'b', navigationOrder: 2 }),
+      page({ id: 'a', navigationOrder: 1 }),
+      page({ id: 'a-child', parentPageId: 'a' }),
+      page({ id: 'orphan', parentPageId: 'missing' }),
+    ])
+    expect(tree.map((node) => node.page.id)).toEqual(['a', 'b', 'orphan'])
+    expect(tree[0]!.children.map((node) => node.page.id)).toEqual(['a-child'])
+    expect(
+      flattenDocsTree(tree).map((entry) => entry.id)
+    ).toEqual(['a', 'a-child', 'b', 'orphan'])
+  })
+
+  it('resolves previous and next in depth-first order', () => {
+    const pages = [
+      page({ id: 'a', navigationOrder: 1 }),
+      page({ id: 'a-child', parentPageId: 'a' }),
+      page({ id: 'b', navigationOrder: 2 }),
+    ]
+    expect(docsPrevNext(pages, 'a')).toEqual({
+      prev: null,
+      next: expect.objectContaining({ id: 'a-child' }),
+    })
+    expect(docsPrevNext(pages, 'b')).toEqual({
+      prev: expect.objectContaining({ id: 'a-child' }),
+      next: null,
+    })
+    expect(docsPrevNext(pages, 'missing')).toEqual({
+      prev: null,
+      next: null,
+    })
+  })
+
+  it('encodes slash-separated keys segment by segment', () => {
+    expect(docsPageHref('/projects/p/docs', 'live/overview')).toBe(
+      '/projects/p/docs/live/overview'
+    )
+    expect(docsPageHref('/projects/p/docs', 'a b/c')).toBe(
+      '/projects/p/docs/a%20b/c'
+    )
+  })
+})

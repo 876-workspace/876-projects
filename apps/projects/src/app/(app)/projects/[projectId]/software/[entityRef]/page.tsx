@@ -118,18 +118,9 @@ async function SoftwareEntityData({
             id="software-documentation"
             title="Understand"
           />
-          {entity.docPageId ? (
-            <Link
-              className={`${linkClass} text-[12.5px]`}
-              href={`${base}/wiki/${encodeURIComponent(entity.docPageId)}`}
-            >
-              Read the explanation and revision history
-            </Link>
-          ) : (
-            <p className="text-fg-muted text-[12.5px]">
-              A detailed explanation has not been written yet.
-            </p>
-          )}
+          <p className="text-fg-muted text-[12.5px]">
+            A detailed explanation has not been written yet.
+          </p>
         </ProjectsCard>
       </section>
       <section aria-labelledby="software-code">
@@ -259,13 +250,6 @@ async function SoftwareEntityData({
                       href={`/delivery/runs/${encodeURIComponent(link.subjectId)}`}
                     >
                       Open {termLabel('run')}
-                    </Link>
-                  ) : link.subjectType === 'wiki-page' ? (
-                    <Link
-                      className={linkClass}
-                      href={`${base}/wiki/${encodeURIComponent(link.subjectId)}`}
-                    >
-                      Open document
                     </Link>
                   ) : (
                     `${link.subjectType} ${link.subjectId}`

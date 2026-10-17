@@ -20,7 +20,7 @@ export async function GET(
   }
 ) {
   const auth = await requireApiAccess({
-    module: 'documentation',
+    module: 'delivery',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
@@ -28,9 +28,9 @@ export async function GET(
     Object.fromEntries(new URL(request.url).searchParams)
   )
   if (!query.success)
-    return apiJson({ error: 'Invalid document filters.' }, { status: 422 })
+    return apiJson({ error: 'Invalid plan filters.' }, { status: 422 })
   const { projectId } = await context.params
-  const result = await projects.wiki.summaries(
+  const result = await projects.plans.summaries(
     auth.orgId,
     decodeURIComponent(projectId),
     {

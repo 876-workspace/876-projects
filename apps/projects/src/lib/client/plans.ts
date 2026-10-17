@@ -8,6 +8,7 @@ import type {
   PlanWorkInput,
   PlanLineage,
   PlanSupersedeInput,
+  PlanPageSummaryList,
 } from '@876/projects/contracts'
 import { request } from './request'
 
@@ -73,6 +74,24 @@ export const plansClient = {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ projectId }),
       }
+    )
+  },
+  summaries(
+    projectId: string,
+    query: {
+      issueId?: string
+      runId?: string
+      startingAfter?: string
+      limit?: number
+    },
+    signal?: AbortSignal
+  ) {
+    const search = new URLSearchParams()
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) search.set(key, String(value))
+    return request<PlanPageSummaryList>(
+      `${root(projectId)}/-/summaries?${search}`,
+      { signal }
     )
   },
 }

@@ -32,8 +32,9 @@ describe('RunTrackingHealthPanel', () => {
     render(<RunTrackingHealthPanel trackingHealth={attention} />)
     expect(screen.getByText('attention required')).toBeInTheDocument()
     expect(screen.getByText('Documentation').closest('li')).toHaveTextContent(
-      'Documentationpending'
+      'DocumentationDocumentation pendingpending'
     )
+    expect(screen.getByText('Documentation pending')).toBeInTheDocument()
     expect(screen.getByText('Verification').closest('li')).toHaveTextContent(
       'Verificationsatisfied'
     )

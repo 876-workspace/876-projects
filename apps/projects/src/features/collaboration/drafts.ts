@@ -14,18 +14,18 @@ export interface DraftScope {
   projectId: string
   /** Page id, or null for a not-yet-created page (one slot per kind). */
   pageId: string | null
-  kind: 'plan' | 'wiki'
+  kind: 'plan'
 }
 
 export type DraftValue =
   | { contentFormat: 'markdown'; body: string }
   | { contentFormat: 'richdoc'; content: unknown }
 
-export interface PlanWikiDraft {
+export interface PlanDraft {
   version: typeof DRAFT_VERSION
   baseRevisionId: string | null
   title: string
-  /** Plan summary; wiki pages always store null. */
+  /** Plan summary. */
   summary: string | null
   value: DraftValue
   savedAt: number
@@ -56,7 +56,7 @@ function isDraftValue(value: unknown): value is DraftValue {
   return false
 }
 
-function isDraft(raw: unknown): raw is PlanWikiDraft {
+function isDraft(raw: unknown): raw is PlanDraft {
   if (typeof raw !== 'object' || raw === null) return false
   const record = raw as Record<string, unknown>
   return (
@@ -74,7 +74,7 @@ function isDraft(raw: unknown): raw is PlanWikiDraft {
 export function loadDraft(
   storage: DraftStorage | null | undefined,
   scope: DraftScope
-): PlanWikiDraft | null {
+): PlanDraft | null {
   if (!storage) return null
   let raw: string | null
   try {
@@ -94,10 +94,10 @@ export function loadDraft(
 export function saveDraft(
   storage: DraftStorage | null | undefined,
   scope: DraftScope,
-  draft: Omit<PlanWikiDraft, 'version'>
+  draft: Omit<PlanDraft, 'version'>
 ): SaveDraftResult {
   if (!storage) return { ok: false, reason: 'unavailable' }
-  const payload: PlanWikiDraft = { ...draft, version: DRAFT_VERSION }
+  const payload: PlanDraft = { ...draft, version: DRAFT_VERSION }
   let serialized: string
   try {
     serialized = JSON.stringify(payload)
@@ -140,7 +140,7 @@ export function clearDraft(
  * deliberate restore or discard.
  */
 export function isDraftStale(
-  draft: PlanWikiDraft,
+  draft: PlanDraft,
   currentRevisionId: string | null
 ): boolean {
   if (draft.baseRevisionId === null || currentRevisionId === null) return false
@@ -148,7 +148,7 @@ export function isDraftStale(
 }
 
 export function draftEqualsInitial(
-  draft: PlanWikiDraft,
+  draft: PlanDraft,
   title: string,
   summary: string | null,
   value: DraftValue
