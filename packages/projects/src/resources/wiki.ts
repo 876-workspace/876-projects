@@ -1,3 +1,5 @@
+// DEPRECATED (Docs M0): Wiki SDK resource is frozen. No new methods.
+// Deleted in M5.
 import { request } from '../request'
 import type { Runtime } from '../runtime'
 import {

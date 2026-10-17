@@ -916,6 +916,7 @@ export function registerProjectTools(
     withToolErrorBoundary((args) => handleActivityList(client, config, args))
   )
 
+  // DEPRECATED (Docs M0): Wiki tools frozen; removed in M5. No new Wiki tools.
   server.registerTool(
     'wiki_page_create',
     {
