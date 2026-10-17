@@ -127,6 +127,16 @@ describe('runLaunchPreflight', () => {
     expect(ensured.ensured).toBe(true)
   })
 
+  it('reconciles a missing Antigravity registration with --ensure', async () => {
+    const { binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'agy')
+    const without = await runLaunchPreflight(env, 'agy')
+    expect(without.ok).toBe(false)
+    const ensured = await runLaunchPreflight(env, 'agy', { ensure: true })
+    expect(ensured.ok).toBe(true)
+    expect(ensured.ensured).toBe(true)
+  })
+
   it('reports the probed harness version and telemetry method', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'claude')

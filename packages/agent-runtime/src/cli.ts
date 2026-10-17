@@ -251,7 +251,7 @@ async function commandEnsure(
   args: string[]
 ): Promise<number> {
   const [target, ...flags] = args
-  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini']
+  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini', 'agy']
   if (!target || !valid.includes(target)) {
     out.log(
       `Usage: 876 mcp ensure <${valid.join('|')}> [--dry-run] [--force] [--json]`
@@ -297,7 +297,7 @@ function agentUsage(out: CliOutput): number {
   out.log(
     'Usage: 876 agent run <harness> --run <id> --parent-execution <id> [options] -- <command> [args...]'
   )
-  out.log('  <harness>: claude|codex|opencode|cline|gemini')
+  out.log('  <harness>: claude|codex|opencode|cline|gemini|agy')
   out.log('  --issue <id> --brief <id> --role <role> (default implementer)')
   out.log('  --capability <cap> (repeatable) --ttl <sec> (default 7200)')
   out.log('  --project <id> (project scope for the child observer)')
@@ -479,7 +479,7 @@ async function commandAgentRun(
   const flags = separator >= 0 ? args.slice(0, separator) : args
   const command = separator >= 0 ? args.slice(separator + 1) : []
   const [harnessRaw] = flags
-  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini']
+  const valid = ['claude', 'codex', 'opencode', 'cline', 'gemini', 'agy']
   if (!harnessRaw || !valid.includes(harnessRaw)) return agentUsage(out)
   const json = flags.includes('--json')
   const degraded = flags.includes('--degraded')

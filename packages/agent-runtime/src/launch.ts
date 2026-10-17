@@ -36,6 +36,7 @@ export const HARNESS_VERSION_COMMANDS: Record<HarnessId, string[] | null> = {
   opencode: ['opencode', '--version'],
   cline: null,
   gemini: ['gemini', '--version'],
+  agy: ['agy', '--version'],
 }
 
 export type ProbeVersionFn = (

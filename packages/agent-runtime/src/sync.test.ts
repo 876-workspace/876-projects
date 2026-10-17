@@ -142,6 +142,23 @@ describe('syncHarness', () => {
     expect((await syncHarness(env, 'gemini')).action).toBe('already-configured')
   })
 
+  it('registers Antigravity through its global MCP config', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'agy')
+    expect((await syncHarness(env, 'agy')).action).toBe('configured')
+    const written = JSON.parse(
+      await readFile(
+        join(homeDir, '.gemini', 'config', 'mcp_config.json'),
+        'utf8'
+      )
+    )
+    expect(written.mcpServers['876-projects']).toEqual({
+      command: 'pnpm',
+      args: ['--filter', '@876/projects-mcp', '--silent', 'mcp'],
+    })
+    expect((await syncHarness(env, 'agy')).action).toBe('already-configured')
+  })
+
   it('appends the Codex TOML section without touching the rest', async () => {
     const { homeDir, env } = await fixtureHome()
     await mkdir(join(homeDir, '.codex'), { recursive: true })
