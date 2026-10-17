@@ -6,12 +6,15 @@ import {
 } from '@876/projects/contracts'
 
 /**
- * M19 shadow corpus: labeled resolver cases. PR #865 is the canonical
- * regression fixture (feature + behavior claims with no Docs impact must
- * surface, never pass silently); the remaining cases cover the contract,
- * binding, behavioral, unmapped, and no-impact categories the rollout
- * gates depend on. Expectations reference tiers and counts, never
- * database ids, so the corpus survives reseeding.
+ * M19 shadow corpus: synthetic labeled resolver cases. The canonical
+ * case is a synthetic flag-mechanism regression inspired by the PR #865
+ * review (feature + behavior claims with no Docs impact must surface,
+ * never pass silently); it is not a replay of PR #865's actual diff,
+ * which carried backend changes and lives in docs.shadow-corpus.real.ts.
+ * The remaining cases cover the contract, binding, behavioral, unmapped,
+ * and no-impact categories the rollout gates depend on. Expectations
+ * reference tiers and counts, never database ids, so the corpus survives
+ * reseeding.
  */
 export const SHADOW_SEED_PREFIX = 'shadow-eval-'
 
@@ -146,7 +149,8 @@ export type ShadowCase = z.infer<typeof shadowCaseSchema>
 export const SHADOW_CORPUS: ShadowCase[] = [
   {
     id: 'pr-865-canonical',
-    label: 'PR #865: new feature + behavior change with no Docs impact',
+    label:
+      'Synthetic PR #865 cross-check: feature + behavior claims with no paths must flag',
     category: 'canonical',
     changedPaths: [],
     contracts: [],

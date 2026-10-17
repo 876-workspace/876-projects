@@ -14,6 +14,10 @@ import {
   type ShadowCase,
   type ShadowExpectation,
 } from './docs.shadow-corpus.js'
+import {
+  REAL_PR_CORPUS,
+  validateRealPRCorpus,
+} from './docs.shadow-corpus.real.js'
 
 /**
  * M19 shadow-corpus evaluation. Seeds a namespaced entity/binding graph,
@@ -163,13 +167,11 @@ export async function seedShadowGraph(
   return { entities, bindings }
 }
 
-export async function runShadowCorpus(
+async function replayCorpus(
   organizationId: string,
-  projectRef: string
+  projectRef: string,
+  cases: ShadowCase[]
 ): Promise<ShadowReport> {
-  const corpus = validateShadowCorpus()
-  if (corpus.errors.length > 0)
-    throw new Error(`Shadow corpus invalid: ${corpus.errors.join(' | ')}`)
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) throw new Error(`Tenant not found: ${organizationId}`)
   const project = await projects.resolveProject(tenant.id, projectRef)
@@ -177,7 +179,7 @@ export async function runShadowCorpus(
   await seedShadowGraph(tenant.id, project.id)
 
   const results: ShadowCaseResult[] = []
-  for (const entry of SHADOW_CORPUS) {
+  for (const entry of cases) {
     const resolved = await resolveDocsImpact(organizationId, projectRef, {
       runId: `shadow-${randomUUID()}`,
       changedPaths: entry.changedPaths,
@@ -211,14 +213,13 @@ export async function runShadowCorpus(
   }
 
   const impactCases = results.filter(
-    (r) =>
-      SHADOW_CORPUS.find((c) => c.id === r.id)?.expect.impact === 'obligations'
+    (r) => cases.find((c) => c.id === r.id)?.expect.impact === 'obligations'
   )
   const flagCases = results.filter(
-    (r) => SHADOW_CORPUS.find((c) => c.id === r.id)?.expect.impact === 'flags'
+    (r) => cases.find((c) => c.id === r.id)?.expect.impact === 'flags'
   )
   const silentCases = results.filter(
-    (r) => SHADOW_CORPUS.find((c) => c.id === r.id)?.expect.impact === 'none'
+    (r) => cases.find((c) => c.id === r.id)?.expect.impact === 'none'
   )
   const recalled =
     impactCases.filter((r) => r.obligations > 0).length +
@@ -258,4 +259,30 @@ export async function runShadowCorpus(
     ],
     results,
   }
+}
+
+export async function runShadowCorpus(
+  organizationId: string,
+  projectRef: string
+): Promise<ShadowReport> {
+  const corpus = validateShadowCorpus()
+  if (corpus.errors.length > 0)
+    throw new Error(`Shadow corpus invalid: ${corpus.errors.join(' | ')}`)
+  return replayCorpus(organizationId, projectRef, SHADOW_CORPUS)
+}
+
+/**
+ * Real-PR replay over the same seed graph and dry-run evaluator.
+ * Bounded to the recorded corpus: path-only, no production data, and
+ * the same explicit unmeasured list as the synthetic run. Never point
+ * this at a shared database; use a disposable loopback database.
+ */
+export async function runRealPRCorpus(
+  organizationId: string,
+  projectRef: string
+): Promise<ShadowReport> {
+  const corpus = validateRealPRCorpus()
+  if (corpus.errors.length > 0)
+    throw new Error(`Real-PR corpus invalid: ${corpus.errors.join(' | ')}`)
+  return replayCorpus(organizationId, projectRef, REAL_PR_CORPUS)
 }
