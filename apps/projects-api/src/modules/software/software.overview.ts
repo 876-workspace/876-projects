@@ -20,7 +20,7 @@ export async function overview(organizationId: string, projectRef: string) {
       repository.listRecentRunEntityLinks(scope.tenantId, scope.projectId),
       repository.countAttentionBindingLinks(scope.tenantId, scope.projectId),
       repository.countProposedEntities(scope.tenantId, scope.projectId),
-      repository.countPendingDocRuns(scope.tenantId, scope.projectId),
+      repository.countAttentionDocRuns(scope.tenantId, scope.projectId),
     ])
   const recentEntities = [
     ...new Map(recent.map((link) => [link.entity.id, link.entity])).values(),

@@ -88,6 +88,42 @@ export function getById(tenantId: string, projectId: string, id: string) {
   })
 }
 
+// Bounded full-catalog read for Docs coverage. Archived entities never
+// carry Docs expectations.
+export function listAll(tenantId: string, projectId: string, limit: number) {
+  return prisma.softwareEntity.findMany({
+    where: { tenantId, projectId, archivedAt: null },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+    take: limit + 1,
+  })
+}
+
+const DOC_DEPTH_RANK = { stub: 0, outline: 1, documented: 2 } as const
+
+// Doc depth only advances: page creation moves stub → outline, first
+// publication moves outline → documented. Never downgrades.
+export async function setDocDepth(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docDepth: 'stub' | 'outline' | 'documented',
+  docPageId?: string | null
+) {
+  const current = await getById(tenantId, projectId, entityId)
+  if (!current) return null
+  const currentRank =
+    DOC_DEPTH_RANK[current.docDepth as keyof typeof DOC_DEPTH_RANK] ?? 0
+  if (DOC_DEPTH_RANK[docDepth] < currentRank) return current
+  return prisma.softwareEntity.update({
+    where: { id: current.id },
+    data: {
+      docDepth,
+      ...(docPageId !== undefined ? { docPageId } : {}),
+      revision: { increment: 1 },
+    },
+  })
+}
+
 export function getByKey(tenantId: string, projectId: string, key: string) {
   return prisma.softwareEntity.findFirst({
     where: { tenantId, projectId, key, archivedAt: null },
@@ -206,10 +242,10 @@ export async function subjectBelongsToProject(
           select: { id: true },
         })
       )
-    case 'wiki-page':
+    case 'docs-page':
       return Boolean(
-        await prisma.wikiPage.findFirst({
-          where: { ...where, deletedAt: null },
+        await prisma.docsPage.findFirst({
+          where: { ...where, lifecycle: { not: 'archived' } },
           select: { id: true },
         })
       )
@@ -350,19 +386,33 @@ export function listTourRuns(
   })
 }
 
-export function findTourPlanRevision(
+export async function findTourPlanRevision(
   tenantId: string,
   revisionId: string,
   pageId: string | null
 ) {
-  return prisma.wikiRevision.findFirst({
+  const snapshot = await prisma.docsRevisionSection.findFirst({
     where: {
-      id: revisionId,
-      tenantId,
-      pageId: pageId ?? undefined,
+      key: 'body',
+      revision: {
+        id: revisionId,
+        tenantId,
+        pageId: pageId ?? undefined,
+      },
     },
-    select: { id: true, pageId: true, body: true },
+    select: {
+      bodyMarkdown: true,
+      title: true,
+      revision: { select: { id: true, pageId: true } },
+    },
   })
+  if (!snapshot) return null
+  return {
+    id: snapshot.revision.id,
+    pageId: snapshot.revision.pageId,
+    title: snapshot.title,
+    body: snapshot.bodyMarkdown ?? '',
+  }
 }
 
 export function listTourFinalReports(tenantId: string, runId: string) {
@@ -486,9 +536,13 @@ export function countProposedEntities(tenantId: string, projectId: string) {
   })
 }
 
-export function countPendingDocRuns(tenantId: string, projectId: string) {
+export function countAttentionDocRuns(tenantId: string, projectId: string) {
   return prisma.run.count({
-    where: { tenantId, projectId, docsStatus: 'pending' },
+    where: {
+      tenantId,
+      projectId,
+      docsStatus: { in: ['needs-attention', 'failing'] },
+    },
   })
 }
 
@@ -561,6 +615,21 @@ export function findPriorRepositoryChange(tenantId: string, sourceRef: string) {
   })
 }
 
+/**
+ * M14 server-known diff: every recorded change for the Run across all
+ * sourceRefs. Reconcile resolves impact over recorded ∪ declared paths so
+ * an incomplete agent declaration cannot hide Docs impact.
+ */
+export function listRunRepositoryChanges(tenantId: string, runId: string) {
+  return prisma.repositoryChange.findMany({
+    where: { tenantId, runId },
+    include: {
+      changedPaths: { select: { path: true, oldPath: true, status: true } },
+    },
+    orderBy: { observedAt: 'asc' },
+  })
+}
+
 export function upsertRunEntityLink(
   tx: Prisma.TransactionClient,
   input: {
@@ -600,30 +669,6 @@ export function upsertRunEntityLink(
       docsStatus: input.docsStatus,
       docsReason: input.docsReason,
     },
-  })
-}
-
-export function findAuthoredWikiRevision(
-  tx: Prisma.TransactionClient,
-  input: {
-    tenantId: string
-    pageId: string
-    executionId: string
-    since: bigint
-    projectId: string
-    revisionId?: string
-  }
-) {
-  return tx.wikiRevision.findFirst({
-    where: {
-      tenantId: input.tenantId,
-      pageId: input.pageId,
-      id: input.revisionId,
-      page: { projectId: input.projectId, tenantId: input.tenantId },
-      authorExecutionId: input.executionId,
-      createdAt: { gte: input.since },
-    },
-    select: { id: true },
   })
 }
 
@@ -770,9 +815,10 @@ export function updateRunDocs(
     reconciledByExecutionId: string | null
     reconciliationSourceRef: string
     documentationEvidence: Array<{
-      wikiPageId: string
-      revisionId: string
+      docsRevisionId: string
+      pageId: string
       entityId?: string
+      obligationId?: string
     }>
     updatedAt: bigint
   }

@@ -34,6 +34,112 @@ export async function projectIdentityKinds(
   return kinds
 }
 
+/**
+ * Cross-module accessors. The Docs domain resolves entities, bindings,
+ * and Run change sets through these explicit service functions instead
+ * of reaching into this module's repository (see module-boundaries).
+ */
+export function findEntityById(
+  tenantId: string,
+  projectId: string,
+  entityId: string
+) {
+  return repository.getById(tenantId, projectId, entityId)
+}
+
+export function findEntityByKey(
+  tenantId: string,
+  projectId: string,
+  key: string
+) {
+  return repository.getByKey(tenantId, projectId, key)
+}
+
+export function createEntity(
+  data: Prisma.SoftwareEntityUncheckedCreateInput
+) {
+  return repository.create(data)
+}
+
+export function listEntities(
+  tenantId: string,
+  projectId: string,
+  limit: number
+) {
+  return repository.listAll(tenantId, projectId, limit)
+}
+
+export function setEntityDocDepth(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docDepth: 'stub' | 'outline' | 'documented',
+  docPageId?: string | null
+) {
+  return repository.setDocDepth(tenantId, projectId, entityId, docDepth, docPageId)
+}
+
+export function upsertPathBinding(
+  data: Prisma.SoftwareBindingUncheckedCreateInput
+) {
+  return repository.upsertBinding(data)
+}
+
+export function linkBindingToEntity(
+  data: Prisma.SoftwareBindingLinkUncheckedCreateInput
+) {
+  return repository.createBindingLink(data)
+}
+
+export function findRunForReconcile(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return repository.findReconcileRun(tenantId, projectId, runId)
+}
+
+export function listRunChanges(tenantId: string, runId: string) {
+  return repository.listRunRepositoryChanges(tenantId, runId)
+}
+
+export function lockRunForReconcile(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string
+) {
+  return repository.lockReconcileRun(tx, tenantId, runId)
+}
+
+export function recordRunDocsOutcome(
+  tx: Prisma.TransactionClient,
+  runId: string,
+  input: {
+    docsStatus: string
+    docsNote: string | null
+    publicContractChanged: boolean
+    headRevision: string | null
+    reconciledAt: bigint
+    reconciledByExecutionId: string | null
+    reconciliationSourceRef: string
+    documentationEvidence: Array<{
+      docsRevisionId: string
+      pageId: string
+      entityId?: string
+      obligationId?: string
+    }>
+    updatedAt: bigint
+  }
+) {
+  return repository.updateRunDocs(tx, runId, input)
+}
+
+export function runInTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>
+) {
+  return repository.withTransaction(fn)
+}
+
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
@@ -186,7 +292,7 @@ export async function upsert(
     !(await repository.subjectBelongsToProject(
       scope.tenantId,
       scope.projectId,
-      'wiki-page',
+      'docs-page',
       input.docPageId
     ))
   )

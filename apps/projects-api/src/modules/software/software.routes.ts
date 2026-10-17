@@ -17,6 +17,11 @@ export function createSoftwareRouter(): Router {
     controller.upsert
   )
   router.post(
+    '/seed',
+    [requireInternalKey, requireModules('documentation')],
+    controller.seedStructuralMap
+  )
+  router.post(
     '/reconcile',
     [requireInternalKey, requireModules('documentation')],
     controller.reconcile

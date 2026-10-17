@@ -11,9 +11,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const input = softwareReconcileInputSchema.parse({
       runId: 'run-test',
       sourceRef: 'commit:abc',
-      docsStatus: 'pending',
-      publicContractChanged: false,
       changes: [],
+      contracts: [],
+      behavioralHints: [],
     })
     let id: string
     afterAll(async () => {
@@ -38,7 +38,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         await repository.enqueue(tenantId, 'org-test', 'project-test', {
           ...input,
-          docsStatus: 'updated',
+          newFeature: true,
         })
       ).toBeNull()
     })
@@ -73,7 +73,18 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         result: {
           object: 'projects.software-reconciliation' as const,
           runId: 'run-test',
-          docsStatus: 'pending',
+          docsStatus: 'failing',
+          docsHealth: 'failing' as const,
+          obligations: {
+            open: 1,
+            satisfied: 0,
+            attested: 0,
+            blocked: 0,
+            waived: 0,
+          },
+          unresolvedFlags: [],
+          staleGeneratedSections: [],
+          possiblyStaleSections: [],
           linkedEntities: 0,
           staleBindings: 0,
           warnings: [],
