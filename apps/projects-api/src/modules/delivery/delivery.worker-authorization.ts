@@ -11,6 +11,10 @@ import { retrieveSession } from '../harness-sessions/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
 import { retrieveBrief } from './delivery.plan-service.js'
 import type { DelegationTokenClaims } from '@876/projects/contracts'
+import {
+  docsApplyInputSchema,
+  docsContextInputSchema,
+} from '@876/projects/contracts'
 
 type WorkerRequest = {
   organizationId: string
@@ -52,6 +56,39 @@ async function authorizeGrantedWorkerRequest(
   if (route === 'POST /delivery/delegation-tokens/verify')
     return input.body.token === input.token
   if (route === 'GET /guidance/:slug') return allowed('projects.read')
+  if (route === 'POST /projects/:projectId/docs/context') {
+    const parsed = docsContextInputSchema.safeParse(input.body)
+    return (
+      allowed('documentation.read') &&
+      input.params.projectId === grant.projectId &&
+      parsed.success &&
+      (parsed.data.runId == null || parsed.data.runId === grant.runId) &&
+      (parsed.data.issueId == null ||
+        grant.issueIds.includes(parsed.data.issueId))
+    )
+  }
+  if (route === 'POST /projects/:projectId/docs/apply') {
+    if (
+      !allowed('documentation.propose') ||
+      input.params.projectId !== grant.projectId
+    )
+      return false
+    const parsed = docsApplyInputSchema.safeParse(input.body)
+    if (!parsed.success || parsed.data.runId !== grant.runId) return false
+    const operation = parsed.data
+    // A delegated execution cannot manufacture a human waiver or another author's evidence.
+    if (operation.operation === 'waive') return false
+    if (operation.operation === 'patch')
+      return (
+        operation.executionId === grant.executionId &&
+        operation.draftedBy.kind === 'execution' &&
+        operation.draftedBy.id === grant.executionId
+      )
+    return (
+      operation.actor.kind === 'execution' &&
+      operation.actor.id === grant.executionId
+    )
+  }
   if (route === 'POST /guidance/resolve')
     return (
       allowed('projects.read') &&

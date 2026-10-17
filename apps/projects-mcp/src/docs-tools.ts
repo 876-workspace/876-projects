@@ -121,9 +121,15 @@ export function registerDocsTools(
       annotations: write,
     },
     withToolErrorBoundary(async (args) => {
-      const authz = requireWriteCapability(config, 'documentation.propose', {
-        runId: args.runId,
-      })
+      const authz = requireWriteCapability(
+        config,
+        args.operation === 'waive'
+          ? 'documentation.manage'
+          : 'documentation.propose',
+        {
+          runId: args.runId,
+        }
+      )
       if (authz) return authz
       const parsed = docsApplyInputSchema.safeParse(stripParams(args))
       if (!parsed.success) return invalidArguments(parsed.error)
