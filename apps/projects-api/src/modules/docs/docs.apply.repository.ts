@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
 import type { RevisionWithSections } from './docs.revisions.repository.js'
@@ -42,17 +42,36 @@ export async function upsertDraftSections(
   draftId: string | null,
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: DraftSectionUpsert[]
-): Promise<RevisionWithSections> {
+): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
+    )
+    if (locked.length !== 1) return null
     let id = draftId
     if (id === null) {
-      const created = await tx.docsRevision.create({ data: revision })
-      id = created.id
+      const existing = await tx.docsRevision.findFirst({
+        where: {
+          tenantId: revision.tenantId,
+          projectId: revision.projectId,
+          pageId: revision.pageId,
+          runId: revision.runId ?? null,
+          state: 'draft',
+        },
+      })
+      id = existing?.id ?? (await tx.docsRevision.create({ data: revision })).id
     } else {
       const open = await tx.docsRevision.findFirst({
-        where: { id, state: 'draft' },
+        where: {
+          id,
+          tenantId: revision.tenantId,
+          projectId: revision.projectId,
+          pageId: revision.pageId,
+          runId: revision.runId ?? null,
+          state: 'draft',
+        },
       })
-      if (!open) throw new Error(`docs draft ${id} is no longer open`)
+      if (!open) return null
     }
     for (const section of sections) {
       await tx.docsRevisionSection.upsert({

@@ -3,6 +3,7 @@ import type {
   DocsRevisionSection,
   Prisma,
 } from '../../db/generated/prisma/client.js'
+import { Prisma as PrismaRuntime } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
@@ -61,15 +62,31 @@ export async function createDraft(
   sections: Array<
     Omit<Prisma.DocsRevisionSectionUncheckedCreateInput, 'revisionId'>
   >
-): Promise<RevisionWithSections> {
-  const created = await prisma.docsRevision.create({
-    data: {
-      ...revision,
-      sections: { createMany: { data: sections } },
-    },
-    include: { sections: { orderBy: { order: 'asc' } } },
+): Promise<RevisionWithSections | null> {
+  return prisma.$transaction(async (tx) => {
+    const page = await tx.$queryRaw<{ id: string }[]>(
+      PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
+    )
+    if (page.length !== 1) return null
+    const existing = await tx.docsRevision.findFirst({
+      where: {
+        tenantId: revision.tenantId,
+        projectId: revision.projectId,
+        pageId: revision.pageId,
+        runId: revision.runId ?? null,
+        state: 'draft',
+      },
+    })
+    if (existing) return null
+    const created = await tx.docsRevision.create({
+      data: {
+        ...revision,
+        sections: { createMany: { data: sections } },
+      },
+      include: { sections: { orderBy: { order: 'asc' } } },
+    })
+    return { revision: created, sections: created.sections }
   })
-  return { revision: created, sections: created.sections }
 }
 
 /**
@@ -85,16 +102,42 @@ export async function publishRevision(
   options: { mergeRevision: string; headRevision?: string | null; now: bigint }
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
+    const page = await tx.$queryRaw<{ id: string }[]>(
+      PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${pageId} AND tenant_id = ${tenantId} AND project_id = ${projectId} FOR UPDATE`
+    )
+    if (page.length !== 1) return null
     const revision = await tx.docsRevision.findFirst({
-      where: { id: revisionId, tenantId, projectId, pageId, state: 'draft' },
+      where: { id: revisionId, tenantId, projectId, pageId },
     })
-    if (!revision) return null
+    if (!revision || revision.state !== 'draft') return null
     const sections = await tx.docsRevisionSection.findMany({
       where: { revisionId: revision.id },
       orderBy: { order: 'asc' },
     })
-    await tx.docsRevision.update({
-      where: { id: revision.id },
+    const current = await tx.docsSection.findMany({
+      where: { tenantId, projectId, pageId },
+    })
+    const byId = new Map(current.map((section) => [section.id, section]))
+    const byKey = new Map(current.map((section) => [section.key, section]))
+    // Validate under the page lock: another draft may have published since
+    // merge verification read the section versions.
+    if (
+      sections.some((snapshot) => {
+        if (!snapshot.sectionId) return byKey.has(snapshot.key)
+        const live = byId.get(snapshot.sectionId)
+        return (
+          !live ||
+          live.key !== snapshot.key ||
+          live.version + 1 !== snapshot.version
+        )
+      })
+    )
+      return null
+    // State-guarded promotion: a concurrent publish or discard that wins
+    // first leaves zero rows and aborts this attempt instead of
+    // double-publishing the draft.
+    const promoted = await tx.docsRevision.updateMany({
+      where: { id: revision.id, state: 'draft' },
       data: {
         state: 'published',
         mergeRevision: options.mergeRevision,
@@ -102,6 +145,7 @@ export async function publishRevision(
         publishedAt: options.now,
       },
     })
+    if (promoted.count !== 1) return null
     await tx.docsRevision.updateMany({
       where: {
         tenantId,
@@ -168,13 +212,16 @@ export async function discardRevision(
   projectId: string,
   revisionId: string
 ): Promise<DocsRevision | null> {
-  const revision = await prisma.docsRevision.findFirst({
+  // State-guarded discard: a concurrent publish that wins first leaves
+  // zero rows, so a published revision can never flip to discarded while
+  // the page pointer still references it.
+  const discarded = await prisma.docsRevision.updateMany({
     where: { id: revisionId, tenantId, projectId, state: 'draft' },
-  })
-  if (!revision) return null
-  return prisma.docsRevision.update({
-    where: { id: revision.id },
     data: { state: 'discarded' },
+  })
+  if (discarded.count !== 1) return null
+  return prisma.docsRevision.findFirst({
+    where: { id: revisionId, tenantId, projectId },
   })
 }
 

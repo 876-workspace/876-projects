@@ -192,6 +192,8 @@ export async function createDraft(
       }
     })
   )
+  if (!created)
+    return { data: null, error: getError('projects/docs-draft-conflict') }
   return { data: serializeRevision(created.revision), error: null }
 }
 
@@ -236,10 +238,7 @@ export async function publishDraft(
   if (!published)
     return {
       data: null,
-      error: getError('projects/invalid-request', {
-        param: 'state',
-        description: `${revisionId} is no longer a draft.`,
-      }),
+      error: getError('projects/docs-draft-conflict'),
     }
   return { data: serializeRevision(published.revision), error: null }
 }

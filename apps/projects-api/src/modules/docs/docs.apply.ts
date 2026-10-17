@@ -251,6 +251,8 @@ async function applyPatch(
       }
     })
   )
+  if (!saved)
+    return { data: null, error: getError('projects/docs-draft-conflict') }
   const savedByKey = new Map(saved.sections.map((row) => [row.key, row]))
   return {
     data: {
