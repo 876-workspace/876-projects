@@ -88,6 +88,42 @@ describe('tracking policy versioning', () => {
     expect(result.data?.reconciliationPolicy).toBe('recommended')
   })
 
+  it('resolves missing Docs enforcement to the advisory default on v2 rows', async () => {
+    mocks.ensurePolicy.mockResolvedValue(row({ policyVersion: 2 }))
+    const result = await getDevelopmentPolicy('org_1', 'PROJ')
+    expect(result.error).toBeNull()
+    expect(result.data?.docsEnforcementPolicy).toBe('advisory')
+    expect(result.data?.docsTier1Gate).toBe(false)
+  })
+
+  it('preserves an explicit required-for-health opt-in on v2 rows', async () => {
+    mocks.ensurePolicy.mockResolvedValue(
+      row({
+        policyVersion: 2,
+        docsEnforcementPolicy: 'required-for-health',
+        docsTier1Gate: true,
+      })
+    )
+    const result = await getDevelopmentPolicy('org_1', 'PROJ')
+    expect(result.error).toBeNull()
+    expect(result.data?.docsEnforcementPolicy).toBe('required-for-health')
+    expect(result.data?.docsTier1Gate).toBe(true)
+  })
+
+  it('forces advisory Docs enforcement on v1 rows regardless of stored values', async () => {
+    mocks.ensurePolicy.mockResolvedValue(
+      row({
+        policyVersion: 1,
+        docsEnforcementPolicy: 'required-for-health',
+        docsTier1Gate: true,
+      })
+    )
+    const result = await getDevelopmentPolicy('org_1', 'PROJ')
+    expect(result.error).toBeNull()
+    expect(result.data?.docsEnforcementPolicy).toBe('advisory')
+    expect(result.data?.docsTier1Gate).toBe(false)
+  })
+
   it('rejects policyVersion in ordinary policy updates', () => {
     expect(
       updateDevelopmentPolicyBodySchema.safeParse({ policyVersion: 2 }).success

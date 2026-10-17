@@ -4244,9 +4244,11 @@ export const developmentTrackingPolicySchema = z.object({
   docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
   docsEnforcementPolicy: z
     .enum(['advisory', 'required-for-health'])
-    .default('required-for-health'),
+    .default('advisory'),
   docsTier1Gate: z.boolean().default(false),
-  docsRigor: z.enum(['lightweight', 'standard', 'regulated']).default('lightweight'),
+  docsRigor: z
+    .enum(['lightweight', 'standard', 'regulated'])
+    .default('lightweight'),
   docsSignoffPolicy: z.enum(['off', 'required']).default('off'),
   reconciliationPolicy: z
     .enum(['off', 'recommended', 'required'])

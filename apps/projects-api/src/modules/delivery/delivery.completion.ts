@@ -236,7 +236,7 @@ export function resolveTrackingRequirements(
     // Open obligations with no valid resolution. Under required-for-health
     // enforcement the Run cannot be documentation-healthy until they
     // resolve; advisory enforcement keeps this a pending gap.
-    const enforcement = effective.docsEnforcementPolicy ?? 'required-for-health'
+    const enforcement = effective.docsEnforcementPolicy ?? 'advisory'
     const result =
       enforcement === 'advisory' ? 'pending' : absence(docsLevel, mode)
     requirements.push({

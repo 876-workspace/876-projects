@@ -371,7 +371,7 @@ describe('Runs', () => {
           reportPolicy: 'all-executions',
           verificationPolicy: 'recommended',
           docsImpactPolicy: 'required',
-          docsEnforcementPolicy: 'required-for-health',
+          docsEnforcementPolicy: 'advisory',
           docsTier1Gate: false,
           reconciliationPolicy: 'required',
           developmentLinkPolicy: 'when-known',
@@ -383,6 +383,41 @@ describe('Runs', () => {
       expect.objectContaining({
         eventType: 'run.created',
         subjectType: 'run',
+      })
+    )
+  })
+  it('preserves explicit Docs enforcement opt-ins in the run snapshot', async () => {
+    policyRepository.ensurePolicy.mockResolvedValue({
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'recommended',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+      reconciliationPolicy: 'required',
+      developmentLinkPolicy: 'when-known',
+      policyVersion: 2,
+    })
+    repository.createNumberedRun.mockResolvedValue(runRow())
+    const result = await service.createRun('org_1', 'PROJ-1', {
+      title: 'Implement checkout',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.createNumberedRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trackingPolicySnapshot: JSON.stringify({
+          version: 2,
+          trackingMode: 'standard',
+          planPolicy: 'on-demand',
+          reportPolicy: 'all-executions',
+          verificationPolicy: 'recommended',
+          docsImpactPolicy: 'required',
+          docsEnforcementPolicy: 'required-for-health',
+          docsTier1Gate: true,
+          reconciliationPolicy: 'required',
+          developmentLinkPolicy: 'when-known',
+        }),
       })
     )
   })

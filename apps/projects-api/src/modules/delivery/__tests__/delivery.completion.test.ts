@@ -75,7 +75,25 @@ describe('tracking v2 non-blocking completion', () => {
       )?.state
     ).toBe('pending')
   })
-  it('reports failing docs as missing under required policy', () => {
+  it('reports failing docs as missing under explicit required-for-health enforcement', () => {
+    const policy = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      docsEnforcementPolicy: 'required-for-health',
+    }
+    const s = state({
+      policy,
+      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+    })
+    expect(
+      resolveTrackingHealth(s).requirements.find(
+        (r) => r.kind === 'documentation'
+      )?.state
+    ).toBe('missing')
+  })
+  it('keeps failing docs pending under the advisory default', () => {
     const policy = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
@@ -90,7 +108,7 @@ describe('tracking v2 non-blocking completion', () => {
       resolveTrackingHealth(s).requirements.find(
         (r) => r.kind === 'documentation'
       )?.state
-    ).toBe('missing')
+    ).toBe('pending')
   })
   it('keeps failing docs pending under advisory enforcement', () => {
     const policy = {
@@ -220,6 +238,25 @@ describe('tracking v2 non-blocking completion', () => {
       },
     })
     expect(resolveHardCompletionBlockers(s)).toEqual([])
+  })
+  it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
+    const base = {
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      reportPolicy: 'delegated-only',
+      docsImpactPolicy: 'required',
+      policyVersion: 2,
+    }
+    const snapshot = buildRunPolicySnapshot(base)
+    expect(snapshot.docsEnforcementPolicy).toBe('advisory')
+    expect(snapshot.docsTier1Gate).toBe(false)
+    const optedIn = buildRunPolicySnapshot({
+      ...base,
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+    })
+    expect(optedIn.docsEnforcementPolicy).toBe('required-for-health')
+    expect(optedIn.docsTier1Gate).toBe(true)
   })
   it('never blocks on missing plan, verification, reports, steps, tasks, criteria', () => {
     const policy = {

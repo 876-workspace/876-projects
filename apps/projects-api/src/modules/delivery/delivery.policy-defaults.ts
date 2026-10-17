@@ -9,7 +9,11 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   reportPolicy: 'all-executions',
   verificationPolicy: 'recommended',
   docsImpactPolicy: 'required',
-  docsEnforcementPolicy: 'required-for-health',
+  // Shadow-first rollout: enforcement stays advisory until quality is
+  // measured on real history. Synthetic shadow coverage is regression
+  // protection, not rollout evidence. required-for-health and the Tier 1
+  // gate remain explicit opt-ins.
+  docsEnforcementPolicy: 'advisory',
   docsTier1Gate: false,
   docsRigor: 'lightweight',
   docsSignoffPolicy: 'off',

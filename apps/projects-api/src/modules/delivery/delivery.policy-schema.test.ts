@@ -34,6 +34,19 @@ describe('updateDevelopmentPolicyBodySchema capture options', () => {
     ).toBe(false)
   })
 
+  it('accepts explicit Docs enforcement and Tier 1 gate opt-ins', () => {
+    const result = updateDevelopmentPolicyBodySchema.safeParse({
+      docsEnforcementPolicy: 'required-for-health',
+      docsTier1Gate: true,
+    })
+
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.docsEnforcementPolicy).toBe('required-for-health')
+      expect(result.data.docsTier1Gate).toBe(true)
+    }
+  })
+
   it('bounds enabled capture retention while allowing explicit no expiry', () => {
     expect(
       updateDevelopmentPolicyBodySchema.safeParse({

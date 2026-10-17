@@ -60,9 +60,7 @@ function serializePolicy(row: {
       version === 1 ? 'recommended' : (row.reconciliationPolicy ?? 'required'),
     developmentLinkPolicy: row.developmentLinkPolicy ?? 'when-known',
     docsEnforcementPolicy:
-      version === 1
-        ? 'advisory'
-        : (row.docsEnforcementPolicy ?? 'required-for-health'),
+      version === 1 ? 'advisory' : (row.docsEnforcementPolicy ?? 'advisory'),
     docsTier1Gate: version === 1 ? false : (row.docsTier1Gate ?? false),
     docsRigor: row.docsRigor ?? 'lightweight',
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
