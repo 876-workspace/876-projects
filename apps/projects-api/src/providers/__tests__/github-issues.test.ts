@@ -234,4 +234,77 @@ describe('GitHub App issue provider', () => {
     ).rejects.toMatchObject({ code: 'projects/github-not-configured' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+  it('lists pull request files with rename and status normalization', async () => {
+    const provider = await setup()
+    fetchMock.mockResolvedValueOnce(
+      response([
+        { filename: 'apps/a/new.ts', status: 'added' },
+        { filename: 'apps/a/gone.ts', status: 'removed' },
+        {
+          filename: 'apps/a/renamed.ts',
+          status: 'renamed',
+          previous_filename: 'apps/a/original.ts',
+        },
+        { filename: 'apps/a/touched.ts', status: 'modified' },
+        { filename: 'apps/a/odd.ts', status: 'changed' },
+      ])
+    )
+    expect(await provider.listPullRequestFiles(832)).toEqual([
+      { path: 'apps/a/new.ts', status: 'added' },
+      { path: 'apps/a/gone.ts', status: 'deleted' },
+      {
+        path: 'apps/a/renamed.ts',
+        oldPath: 'apps/a/original.ts',
+        status: 'renamed',
+      },
+      { path: 'apps/a/touched.ts', status: 'modified' },
+      // Unknown GitHub statuses resolve as modified so impact review
+      // sees the path instead of hiding it.
+      { path: 'apps/a/odd.ts', status: 'modified' },
+    ])
+    expect(fetchMock.mock.calls.at(-1)![0]).toContain(
+      '/repos/org/repo/pulls/832/files?per_page=100&page=1'
+    )
+  })
+  it('paginates pull request files across full pages', async () => {
+    const provider = await setup()
+    const page = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        filename: `apps/a/${prefix}-${index}.ts`,
+        status: 'modified',
+      }))
+    fetchMock.mockResolvedValueOnce(response(page('p1', 100)))
+    fetchMock.mockResolvedValueOnce(response(page('p2', 3)))
+    const files = await provider.listPullRequestFiles(832)
+    expect(files).toHaveLength(103)
+    expect(fetchMock.mock.calls.at(-1)![0]).toContain('page=2')
+  })
+  it('fails closed at the documented file ceiling instead of truncating', async () => {
+    const provider = await setup()
+    const full = Array.from({ length: 100 }, (_, index) => ({
+      filename: `apps/a/file-${index}.ts`,
+      status: 'modified',
+    }))
+    for (let page = 0; page < 30; page++)
+      fetchMock.mockResolvedValueOnce(response(full))
+    fetchMock.mockResolvedValueOnce(response([]))
+    await expect(provider.listPullRequestFiles(832)).rejects.toMatchObject({
+      code: 'projects/github-invalid-response',
+    })
+  })
+  it('rejects invalid pull request numbers and malformed file entries', async () => {
+    const provider = await setup()
+    const calls = fetchMock.mock.calls.length
+    await expect(provider.listPullRequestFiles(0)).rejects.toMatchObject({
+      code: 'projects/github-validation-failed',
+    })
+    await expect(provider.listPullRequestFiles(-5)).rejects.toMatchObject({
+      code: 'projects/github-validation-failed',
+    })
+    expect(fetchMock.mock.calls.length).toBe(calls)
+    fetchMock.mockResolvedValueOnce(response([{ filename: 42 }]))
+    await expect(provider.listPullRequestFiles(832)).rejects.toMatchObject({
+      code: 'projects/github-invalid-response',
+    })
+  })
 })

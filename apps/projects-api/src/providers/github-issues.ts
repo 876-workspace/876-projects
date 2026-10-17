@@ -5,6 +5,7 @@ import type { ProjectsErrorCode } from '../http/errors.js'
 import type {
   AuthorizedExternalRepository,
   ExternalIssueProvider,
+  PullRequestChangedFile,
 } from '../types/external-issue-provider.js'
 
 export class GitHubProviderError extends Error {
@@ -193,6 +194,70 @@ function normalizeIssue(
   }
 }
 
+const pullRequestFileSchema = z.object({
+  filename: z.string().min(1),
+  status: z.string().min(1),
+  previous_filename: z.string().min(1).optional(),
+})
+
+// Documented ceiling for List pull request files (verified against
+// https://docs.github.com/en/rest/pulls/pulls 2026-10-17): responses
+// include a maximum of 3000 files, paginated at up to 100 per page, and
+// require "Pull requests" read permission. Anything beyond the ceiling
+// fails closed instead of silently truncating the change set.
+const MAX_PULL_REQUEST_FILES = 3000
+const PULL_REQUEST_FILES_PER_PAGE = 100
+
+function normalizePullRequestFile(raw: unknown): PullRequestChangedFile {
+  const parsed = pullRequestFileSchema.safeParse(raw)
+  if (!parsed.success)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  const file = parsed.data
+  // Normalize once at the provider boundary; unknown GitHub statuses map
+  // to modified so impact resolution reviews the path instead of hiding it.
+  if (file.status === 'added') return { path: file.filename, status: 'added' }
+  if (file.status === 'removed')
+    return { path: file.filename, status: 'deleted' }
+  if (file.status === 'renamed')
+    return {
+      path: file.filename,
+      ...(file.previous_filename ? { oldPath: file.previous_filename } : {}),
+      status: 'renamed',
+    }
+  return { path: file.filename, status: 'modified' }
+}
+
+async function listPullRequestFiles(
+  token: string,
+  root: string,
+  pullRequestNumber: number
+): Promise<PullRequestChangedFile[]> {
+  if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0)
+    throw new GitHubProviderError('projects/github-validation-failed')
+  const files: PullRequestChangedFile[] = []
+  for (let page = 1; ; page++) {
+    const raw = await request(
+      `${root}/pulls/${pullRequestNumber}/files?per_page=${PULL_REQUEST_FILES_PER_PAGE}&page=${page}`,
+      token
+    )
+    const parsed = z.array(pullRequestFileSchema).safeParse(raw)
+    if (!parsed.success)
+      throw new GitHubProviderError('projects/github-invalid-response')
+    for (const entry of parsed.data) {
+      if (files.length >= MAX_PULL_REQUEST_FILES)
+        throw new GitHubProviderError('projects/github-invalid-response')
+      files.push(normalizePullRequestFile(entry))
+    }
+    if (parsed.data.length < PULL_REQUEST_FILES_PER_PAGE) break
+  }
+  // The endpoint caps responses at the documented ceiling without marking
+  // truncation, so reaching the ceiling is itself overflow: fail closed
+  // rather than reconciling Docs over a silently truncated change set.
+  if (files.length >= MAX_PULL_REQUEST_FILES)
+    throw new GitHubProviderError('projects/github-invalid-response')
+  return files
+}
+
 export async function createGitHubIssueProvider(connection: {
   installationId: string
   githubRepositoryId: string
@@ -262,6 +327,8 @@ export async function createGitHubIssueProvider(connection: {
   return {
     repository,
     getIssue: (number) => read(`${root}/issues/${number}`),
+    listPullRequestFiles: (pullRequestNumber) =>
+      listPullRequestFiles(credential.token, root, pullRequestNumber),
     async searchIssues(title) {
       // Search open and closed issues; similarity is a candidate, never identity.
       const terms = title
