@@ -9,7 +9,11 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { DocsShell, DocsSearchForm } from '@/features/docs/components/docs-shell'
+import {
+  DocsShell,
+  DocsSearchForm,
+} from '@/features/docs/components/docs-shell'
+import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
 import {
   DocsDetail,
   DocsNavData,
@@ -104,6 +108,7 @@ export default async function DocsPageDetailPage({
         }
         toc={<DocsToc detail={detail} />}
       >
+        <DocsMobileSections detail={detail} />
         <DocsDetail detail={detail} />
         <p className="mt-8 text-[13px]">
           <Link
