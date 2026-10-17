@@ -11,21 +11,14 @@ import {
 /** Section key for the plan body. Every plan page carries exactly one. */
 export const PLAN_BODY_SECTION_KEY = 'body'
 
-/**
- * Supersession session key in DocsPageLink metadata for links written
- * after the M6 cutover. Migrated rows use `wikiSupersessionId`; readers
- * accept both.
- */
+/** Supersession session key in DocsPageLink metadata. */
 export const SUPERSESSION_METADATA_KEY = 'supersessionId'
-export const LEGACY_SUPERSESSION_METADATA_KEY = 'wikiSupersessionId'
 
 export function supersessionSessionId(metadata: unknown): string | null {
   if (typeof metadata !== 'object' || metadata === null) return null
   const record = metadata as Record<string, unknown>
   const current = record[SUPERSESSION_METADATA_KEY]
-  if (typeof current === 'string' && current.length > 0) return current
-  const legacy = record[LEGACY_SUPERSESSION_METADATA_KEY]
-  return typeof legacy === 'string' && legacy.length > 0 ? legacy : null
+  return typeof current === 'string' && current.length > 0 ? current : null
 }
 
 /**

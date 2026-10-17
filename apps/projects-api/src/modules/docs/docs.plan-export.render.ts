@@ -28,9 +28,7 @@ import {
 } from './docs.plan-export.assets.js'
 
 /**
- * Shared plan-export renderer. The Wiki service and the Docs M3
- * compatibility service fetch identical revision payloads from their own
- * stores, then render through this module so exports stay byte-identical.
+ * Renders Docs plan revision payloads consistently across export formats.
  */
 
 export interface PlanExportRequest {

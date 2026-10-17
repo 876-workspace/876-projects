@@ -94,7 +94,7 @@ describe('Plan transport', () => {
       path: '/v1/organizations/org_1/projects/prj_1/plans/wpg_1/export?format=self-contained-html&revisionId=wrv_3',
     })
   })
-  it('keeps revisions on Wiki and requests metadata history', async () => {
+  it('keeps revisions on Docs and requests metadata history', async () => {
     await resource.update('org_1', 'prj_1', 'plan/1', {
       body: 'Revised',
       authorExecutionId: 'agex_1',
