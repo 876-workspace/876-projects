@@ -175,7 +175,16 @@ describe('readDocsContext', () => {
     expect(data.obligations[0]!.createdAt).toBe(3)
     expect(data.computedObligations).toHaveLength(1)
     expect(data.fingerprints).toHaveLength(1)
-    expect(data.generatorsAvailable).toEqual(['mcp-tool-registry', 'openapi'])
+    expect(data.generatorsAvailable).toEqual([
+      'mcp-tool-registry',
+      'openapi',
+      'typedoc',
+      'cli',
+      'config',
+      'schema',
+      'job-registry',
+      'storybook',
+    ])
     expect(data.unresolvedFlags).toEqual(['new-feature'])
   })
 

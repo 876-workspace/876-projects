@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { DOC_GENERATOR_NAMES } from '../doc-generators'
 import {
   DOCS_LINK_RELATION_TRACES_TO,
   docsAliasSchema,
@@ -18,6 +19,7 @@ import {
   docsPageModeSchema,
   docsPageSchema,
   docsPublicationSchema,
+  docsRefreshSectionSchema,
   docsRevisionSchema,
   docsRevisionSectionSchema,
   docsRevisionStateSchema,
@@ -304,6 +306,35 @@ describe('docs contracts', () => {
         revisionId: 'docrev_test_1',
       })
     ).toMatchObject({ revisionId: 'docrev_test_1' })
+  })
+
+  it('accepts every registered generator in refresh sections', () => {
+    expect(DOC_GENERATOR_NAMES).toHaveLength(8)
+    for (const generator of DOC_GENERATOR_NAMES)
+      expect(
+        docsRefreshSectionSchema.parse({
+          sectionId: 'docsec_test_1',
+          generator,
+          snapshot: {},
+        }).generator
+      ).toBe(generator)
+  })
+
+  it('rejects unknown generators and blank section ids in refresh sections', () => {
+    expect(() =>
+      docsRefreshSectionSchema.parse({
+        sectionId: 'docsec_test_1',
+        generator: 'wiki',
+        snapshot: {},
+      })
+    ).toThrow()
+    expect(() =>
+      docsRefreshSectionSchema.parse({
+        sectionId: '',
+        generator: DOC_GENERATOR_NAMES[0],
+        snapshot: {},
+      })
+    ).toThrow()
   })
 
   it('builds paginated lists for pages, sections, and obligations', () => {

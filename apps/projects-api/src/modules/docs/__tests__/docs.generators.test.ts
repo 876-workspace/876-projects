@@ -133,7 +133,7 @@ describe('refreshGeneratedSections', () => {
       sections: [
         {
           sectionId: 'dsec_ref',
-          generator: 'typedoc' as 'mcp-tool-registry',
+          generator: 'unsupported-generator' as 'mcp-tool-registry',
           snapshot: {},
         },
       ],

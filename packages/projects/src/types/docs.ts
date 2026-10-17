@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { DOC_GENERATOR_NAMES } from '../doc-generators'
 import { createListSchema } from '../list-schema'
 
 export const DOCS_PAGE_MODES = [
@@ -209,7 +210,10 @@ export const docsContextInputSchema = z.strictObject({
   repositoryId: z.string().min(1).nullable().optional(),
   baseRevision: z.string().min(1).nullable().optional(),
   headRevision: z.string().min(1).nullable().optional(),
-  changedPaths: z.array(z.string().trim().min(1).max(1024)).max(2000).default([]),
+  changedPaths: z
+    .array(z.string().trim().min(1).max(1024))
+    .max(2000)
+    .default([]),
   contracts: z.array(docsContextContractSchema).max(500).optional(),
   behavioralHints: z.array(docsContextHintSchema).max(100).optional(),
   newFeature: z.boolean().optional(),
@@ -250,7 +254,9 @@ export const docsContextFingerprintSchema = z.strictObject({
   type: z.string().nullable(),
   fingerprint: z.string().nullable(),
 })
-export type DocsContextFingerprint = z.infer<typeof docsContextFingerprintSchema>
+export type DocsContextFingerprint = z.infer<
+  typeof docsContextFingerprintSchema
+>
 
 export const docsContextStubSchema = z.strictObject({
   key: z.string(),
@@ -306,7 +312,11 @@ export const DOCS_BLOCK_REASONS = [
 export const docsBlockReasonSchema = z.enum(DOCS_BLOCK_REASONS)
 export type DocsBlockReason = z.infer<typeof docsBlockReasonSchema>
 
-export const DOCS_RIGOR_LEVELS = ['lightweight', 'standard', 'regulated'] as const
+export const DOCS_RIGOR_LEVELS = [
+  'lightweight',
+  'standard',
+  'regulated',
+] as const
 export const docsRigorSchema = z.enum(DOCS_RIGOR_LEVELS)
 export type DocsRigor = z.infer<typeof docsRigorSchema>
 
@@ -553,10 +563,13 @@ export const docsApplyPatchInputSchema = z
     pullRequestUrl: z.string().url().max(2000).nullable().optional(),
     draftedBy: docsDraftedBySchema,
   })
-  .refine((value) => (value.pageRef ? 1 : 0) + (value.createPage ? 1 : 0) === 1, {
-    message: 'Provide exactly one of pageRef or createPage.',
-    path: ['pageRef'],
-  })
+  .refine(
+    (value) => (value.pageRef ? 1 : 0) + (value.createPage ? 1 : 0) === 1,
+    {
+      message: 'Provide exactly one of pageRef or createPage.',
+      path: ['pageRef'],
+    }
+  )
 export type DocsApplyPatchInput = z.infer<typeof docsApplyPatchInputSchema>
 
 export const docsApplyAttestInputSchema = z.strictObject({
@@ -631,9 +644,7 @@ export const docsApplyAttestResultSchema = z.strictObject({
   attestationId: z.string(),
   state: z.literal('attested'),
 })
-export type DocsApplyAttestResult = z.infer<
-  typeof docsApplyAttestResultSchema
->
+export type DocsApplyAttestResult = z.infer<typeof docsApplyAttestResultSchema>
 
 export const docsApplyBlockedResultSchema = z.strictObject({
   object: z.literal('projects.docs-apply'),
@@ -711,7 +722,7 @@ export type DocsSearchResultList = z.infer<typeof docsSearchResultListSchema>
 
 export const docsRefreshSectionSchema = z.strictObject({
   sectionId: z.string().min(1),
-  generator: z.enum(['mcp-tool-registry', 'openapi']),
+  generator: z.enum(DOC_GENERATOR_NAMES),
   snapshot: z.unknown(),
 })
 export type DocsRefreshSection = z.infer<typeof docsRefreshSectionSchema>
