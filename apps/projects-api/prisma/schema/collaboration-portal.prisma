@@ -14,21 +14,21 @@ model Follower {
 }
 
 model Discussion {
-  id             String   @id
-  tenantId       String   @map("tenant_id")
-  projectId      String   @map("project_id")
-  title          String
-  body           String
-  pinned         Boolean  @default(false)
-  locked         Boolean  @default(false)
-  clientVisible  Boolean  @default(false) @map("client_visible")
-  authorUserId   String?  @map("author_user_id")
-  deletedAt      BigInt?  @map("deleted_at")
-  createdAt      BigInt   @map("created_at")
-  updatedAt      BigInt   @map("updated_at")
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  title         String
+  body          String
+  pinned        Boolean @default(false)
+  locked        Boolean @default(false)
+  clientVisible Boolean @default(false) @map("client_visible")
+  authorUserId  String? @map("author_user_id")
+  deletedAt     BigInt? @map("deleted_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   posts   DiscussionPost[]
 
   @@index([tenantId, projectId])
@@ -36,20 +36,20 @@ model Discussion {
 }
 
 model DiscussionPost {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  discussionId String  @map("discussion_id")
-  authorUserId String? @map("author_user_id")
-  body         String
-  contentFormat String @default("markdown") @map("content_format")
-  contentJson Json? @map("content_json")
-  contentSchemaVersion Int? @map("content_schema_version")
-  deletedAt    BigInt? @map("deleted_at")
-  createdAt    BigInt  @map("created_at")
-  updatedAt    BigInt  @map("updated_at")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  discussionId         String  @map("discussion_id")
+  authorUserId         String? @map("author_user_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  deletedAt            BigInt? @map("deleted_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
-  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  discussion Discussion          @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discussion Discussion           @relation(fields: [discussionId], references: [id], onDelete: Cascade)
   edits      DiscussionPostEdit[]
 
   @@index([discussionId, createdAt])
@@ -57,15 +57,15 @@ model DiscussionPost {
 }
 
 model DiscussionPostEdit {
-  id        String  @id
-  tenantId  String  @map("tenant_id")
-  postId    String  @map("post_id")
-  body      String
-  contentFormat String @default("markdown") @map("content_format")
-  contentJson Json? @map("content_json")
-  contentSchemaVersion Int? @map("content_schema_version")
-  editedBy  String? @map("edited_by")
-  createdAt BigInt  @map("created_at")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  postId               String  @map("post_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  editedBy             String? @map("edited_by")
+  createdAt            BigInt  @map("created_at")
 
   tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   post   DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -74,106 +74,21 @@ model DiscussionPostEdit {
   @@map("projects_discussion_post_edits")
 }
 
-model WikiPage {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  projectId    String  @map("project_id")
-  slug         String
-  title        String
-  parentPageId String? @map("parent_page_id")
-  issueId      String? @map("issue_id")
-  runId String? @map("run_id")
-  kind         String?
-  planStatus String? @map("plan_status")
-  planSourceRef String? @map("plan_source_ref")
-  planSummary String? @map("plan_summary")
-  currentRevisionId String? @map("current_revision_id")
-  deletedAt    BigInt? @map("deleted_at")
-  createdAt    BigInt  @map("created_at")
-  updatedAt    BigInt  @map("updated_at")
-
-  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent    WikiPage?      @relation("WikiPageTree", fields: [parentPageId], references: [id], onDelete: SetNull)
-  children  WikiPage[]     @relation("WikiPageTree")
-  revisions WikiRevision[]
-  runTasks RunTask[]
-  associations WikiPageAssociation[]
-  planMetadata WikiPlanMetadata?
-  successorLineage WikiPlanSupersession[]
-
-  @@unique([tenantId, projectId, id])
-  @@unique([projectId, slug])
-  @@index([tenantId, projectId])
-  @@index([tenantId, issueId, kind, planStatus])
-  @@index([tenantId, projectId, runId, updatedAt, id], map: "projects_wiki_pages_run_summary_idx")
-  @@map("projects_wiki_pages")
-}
-
-model WikiPageAssociation {
-  id String @id
-  tenantId String @map("tenant_id")
-  projectId String @map("project_id")
-  pageId String @map("page_id")
-  targetType String @map("target_type")
-  targetId String @map("target_id")
-  relation String
-  createdByUserId String? @map("created_by_user_id")
-  createdByExecutionId String? @map("created_by_execution_id")
-  createdAt BigInt @map("created_at")
-
-  page WikiPage @relation(fields: [tenantId, projectId, pageId], references: [tenantId, projectId, id], onDelete: Cascade)
-
-  @@unique([pageId, targetType, targetId, relation])
-  @@index([tenantId, projectId, targetType, targetId])
-  @@index([tenantId, pageId])
-  @@map("projects_wiki_page_associations")
-}
-
-model WikiPlanMetadata {
-  pageId String @id @map("page_id")
-  kind String
-  status String @default("draft")
-  summary String?
-
-  page WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
-
-  @@map("projects_wiki_plan_metadata")
-}
-
-model WikiPlanSupersession {
-  id String @id
-  tenantId String @map("tenant_id")
-  projectId String @map("project_id")
-  successorId String @map("successor_id")
-  predecessorIds String[] @map("predecessor_ids")
-  targetType String @map("target_type")
-  targetId String @map("target_id")
-  reason String?
-  provenance Json
-  createdAt BigInt @map("created_at")
-  successor WikiPage @relation(fields: [tenantId, projectId, successorId], references: [tenantId, projectId, id], onDelete: Cascade, map: "projects_plan_successor_fk")
-
-  @@index([tenantId, projectId, targetType, targetId], map: "projects_plan_lineage_target_idx")
-  @@index([tenantId, successorId], map: "projects_plan_lineage_successor_idx")
-  @@map("projects_wiki_plan_supersessions")
-}
-
 model PlanArtifact {
-  id String @id
-  tenantId String @map("tenant_id")
-  projectId String @map("project_id")
-  title String
-  description String @default("")
-  status String @default("active")
-  currentVersion Int @default(0) @map("current_version")
-  authorUserId String? @map("author_user_id")
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  title             String
+  description       String  @default("")
+  status            String  @default("active")
+  currentVersion    Int     @default(0) @map("current_version")
+  authorUserId      String? @map("author_user_id")
   authorExecutionId String? @map("author_execution_id")
-  createdAt BigInt @map("created_at")
-  updatedAt BigInt @map("updated_at")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   versions PlanArtifactVersion[]
 
   @@unique([tenantId, projectId, id])
@@ -182,47 +97,23 @@ model PlanArtifact {
 }
 
 model PlanArtifactVersion {
-  artifactId String @map("artifact_id")
-  version Int
-  tenantId String @map("tenant_id")
-  contentHash String @map("content_hash")
-  byteSize Int @map("byte_size")
-  fileId String @map("file_id")
-  fallbackText String @map("fallback_text")
-  searchableSummary String @map("searchable_summary")
-  authorUserId String? @map("author_user_id")
+  artifactId        String  @map("artifact_id")
+  version           Int
+  tenantId          String  @map("tenant_id")
+  contentHash       String  @map("content_hash")
+  byteSize          Int     @map("byte_size")
+  fileId            String  @map("file_id")
+  fallbackText      String  @map("fallback_text")
+  searchableSummary String  @map("searchable_summary")
+  authorUserId      String? @map("author_user_id")
   authorExecutionId String? @map("author_execution_id")
-  createdAt BigInt @map("created_at")
+  createdAt         BigInt  @map("created_at")
 
   artifact PlanArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
 
   @@id([artifactId, version])
   @@index([tenantId, artifactId])
   @@map("projects_plan_artifact_versions")
-}
-
-model WikiRevision {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  pageId       String  @map("page_id")
-  title        String
-  body         String
-  contentFormat String @default("markdown") @map("content_format")
-  contentJson Json? @map("content_json")
-  contentSchemaVersion Int? @map("content_schema_version")
-  authorUserId String? @map("author_user_id")
-  authorExecutionId String? @map("author_execution_id")
-  planRevisionNumber Int? @map("plan_revision_number")
-  planStatus String? @map("plan_status")
-  planSummary String? @map("plan_summary")
-  planSourceRef String? @map("plan_source_ref")
-  createdAt    BigInt  @map("created_at")
-
-  tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  page   WikiPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
-
-  @@index([pageId, createdAt])
-  @@map("projects_wiki_revisions")
 }
 
 model ClientGrant {
@@ -235,7 +126,6 @@ model ClientGrant {
   allowFiles       Boolean @default(true) @map("allow_files")
   allowTime        Boolean @default(true) @map("allow_time")
   allowInvoices    Boolean @default(true) @map("allow_invoices")
-  allowWiki        Boolean @default(true) @map("allow_wiki")
   invitedBy        String? @map("invited_by")
   revokedAt        BigInt? @map("revoked_at")
   createdAt        BigInt  @map("created_at")

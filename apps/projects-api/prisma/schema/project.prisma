@@ -1,68 +1,69 @@
 model Project {
-  id              String  @id
-  tenantId        String  @map("tenant_id")
-  name            String
-  key             String                       // issue prefix, e.g. "CONSOLE"
-  slug            String
-  description     String?
-  manualIdentity  Json? @map("manual_identity")
-  detectedIdentity Json? @map("detected_identity")
-  identityObservation Json? @map("identity_observation")
-  leadUserId      String? @map("lead_user_id")
-  status          String  @default("planned")  // planned|active|paused|completed|canceled
-  health          String  @default("on-track") // on-track|at-risk|off-track
-  startDate       BigInt? @map("start_date")
-  targetDate      BigInt? @map("target_date")
-  nextIssueNumber Int     @default(1) @map("next_issue_number")
-  customerId      String? @map("customer_id")  // opaque billing customer registry id
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  name                  String
+  key                   String // issue prefix, e.g. "CONSOLE"
+  slug                  String
+  description           String?
+  manualIdentity        Json?   @map("manual_identity")
+  detectedIdentity      Json?   @map("detected_identity")
+  identityObservation   Json?   @map("identity_observation")
+  leadUserId            String? @map("lead_user_id")
+  status                String  @default("planned") // planned|active|paused|completed|canceled
+  health                String  @default("on-track") // on-track|at-risk|off-track
+  startDate             BigInt? @map("start_date")
+  targetDate            BigInt? @map("target_date")
+  nextIssueNumber       Int     @default(1) @map("next_issue_number")
+  customerId            String? @map("customer_id") // opaque billing customer registry id
   defaultWorkItemTypeId String? @map("default_work_item_type_id")
-  position        Int     @default(0)
-  archivedAt      BigInt? @map("archived_at")
-  createdAt       BigInt  @map("created_at")
-  updatedAt       BigInt  @map("updated_at")
+  position              Int     @default(0)
+  archivedAt            BigInt? @map("archived_at")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
 
-  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  defaultWorkItemType WorkItemType? @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)
-  members ProjectMember[]
-  issues  Issue[]
-  customFieldValues ProjectCustomFieldValue[]
-  milestones Milestone[]
-  taskLists TaskList[]
-  cycles Cycle[]
-  baselines ProjectBaseline[]
-  projectEventLinks ProjectEventLink[]
-  timeEntries TimeEntry[]
-  billingConfig ProjectBilling?
-  budgets Budget[]
-  rates Rate[]
-  sourcedTemplates ProjectTemplate[] @relation("TemplateSourceProject")
-  templateInstantiations ProjectTemplateInstantiation[] @relation("TemplateInstantiationProject")
-  discussions Discussion[]
-  wikiPages WikiPage[]
-  docsPages DocsPage[]
-  docsSections DocsSection[]
-  docsRevisions DocsRevision[]
-  docsNavigations DocsNavigation[]
-  docsAlias DocsAlias[]
-  docsObligations DocsObligation[]
-  docsAttestations DocsAttestation[]
-  docsWaivers DocsWaiver[]
-  docsPublications DocsPublication[]
-  docsGeneratedSources DocsGeneratedSource[]
-  docsSearchDocuments DocsSearchDocument[]
-  docsPageLinks DocsPageLink[]
-  planArtifacts PlanArtifact[]
-  clientGrants ClientGrant[]
-  attachmentLinks AttachmentLink[]
-  projectRepositories ProjectRepository[]
-  softwareEntities SoftwareEntity[]
-  softwareBindingLinks SoftwareBindingLink[]
-  runs Run[]
-  runTasks RunTask[]
-  harnessSessions HarnessSession[]
+  tenant                    Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)
+  members                   ProjectMember[]
+  issues                    Issue[]
+  customFieldValues         ProjectCustomFieldValue[]
+  milestones                Milestone[]
+  taskLists                 TaskList[]
+  cycles                    Cycle[]
+  baselines                 ProjectBaseline[]
+  projectEventLinks         ProjectEventLink[]
+  timeEntries               TimeEntry[]
+  billingConfig             ProjectBilling?
+  budgets                   Budget[]
+  rates                     Rate[]
+  sourcedTemplates          ProjectTemplate[]              @relation("TemplateSourceProject")
+  templateInstantiations    ProjectTemplateInstantiation[] @relation("TemplateInstantiationProject")
+  discussions               Discussion[]
+  docsPages                 DocsPage[]
+  docsSections              DocsSection[]
+  docsRevisions             DocsRevision[]
+  docsNavigations           DocsNavigation[]
+  docsAlias                 DocsAlias[]
+  docsObligations           DocsObligation[]
+  docsAttestations          DocsAttestation[]
+  docsWaivers               DocsWaiver[]
+  docsPublications          DocsPublication[]
+  docsGeneratedSources      DocsGeneratedSource[]
+  docsSearchDocuments       DocsSearchDocument[]
+  docsPageLinks             DocsPageLink[]
+  planArtifacts             PlanArtifact[]
+  clientGrants              ClientGrant[]
+  attachmentLinks           AttachmentLink[]
+  projectRepositories       ProjectRepository[]
+  softwareEntities          SoftwareEntity[]
+  softwareBindingLinks      SoftwareBindingLink[]
+  runs                      Run[]
+  runTasks                  RunTask[]
+  harnessSessions           HarnessSession[]
   developmentTrackingPolicy ProjectDevelopmentPolicy?
 
-  githubConfig GitHubProjectConfig?
+  githubConfig        GitHubProjectConfig?
+  docsBaselines       DocsBaseline[]
+  docsBaselineEntries DocsBaselineEntry[]
 
   @@unique([tenantId, key])
   @@unique([tenantId, slug])
@@ -75,7 +76,7 @@ model ProjectMember {
   id        String @id
   projectId String @map("project_id")
   userId    String @map("user_id")
-  role      String @default("member")  // lead|member|viewer
+  role      String @default("member") // lead|member|viewer
   createdAt BigInt @map("created_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
