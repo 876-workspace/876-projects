@@ -1,0 +1,3 @@
+-- Repair: align hand-written index names with Prisma's truncated canonical names.
+ALTER INDEX "projects_docs_page_links_page_id_target_type_target_id_relation_key" RENAME TO "projects_docs_page_links_page_id_target_type_target_id_rela_key";
+ALTER INDEX "projects_docs_page_links_tenant_id_project_id_target_type_target_id_idx" RENAME TO "projects_docs_page_links_tenant_id_project_id_target_type_t_idx";
