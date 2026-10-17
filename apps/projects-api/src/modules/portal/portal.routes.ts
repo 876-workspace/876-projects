@@ -28,8 +28,6 @@ export function createPortalRouter(): Router {
     '/discussions/:discussionId/posts',
     controller.createDiscussionPost
   )
-  router.get('/wiki', controller.listWikiPages)
-  router.get('/wiki/:pageRef', controller.retrieveWikiPage)
   router.get('/attachments', controller.listAttachments)
   router.get('/activity', controller.listActivity)
   router.get('/time-by-milestone', controller.getTimeByMilestone)

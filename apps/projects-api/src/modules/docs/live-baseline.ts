@@ -1,0 +1,595 @@
+/**
+ * M8 Live baseline: the first real Docs domain. Every section is authored
+ * from the implementation cited in its evidence note, not from recalled
+ * behavior. Pages link the durable Live entities from `./live-entities`.
+ */
+export type LiveDocSection = {
+  key: string
+  title: string
+  bodyMarkdown: string
+}
+
+export type LiveDocPage = {
+  key: string
+  title: string
+  summary: string
+  mode:
+    | 'overview'
+    | 'tutorial'
+    | 'how-to'
+    | 'reference'
+    | 'explanation'
+    | 'runbook'
+    | 'architecture'
+  audience: 'user' | 'developer' | 'operator' | 'administrator' | 'internal'
+  entityKey: string
+  parentKey: string | null
+  navigationOrder: number
+  sections: LiveDocSection[]
+}
+
+export const LIVE_DOC_PAGES: LiveDocPage[] = [
+  {
+    key: 'live',
+    title: 'Live',
+    summary:
+      'Observed agent presence: what Live proves, how it proves it, and where each behavior is documented.',
+    mode: 'overview',
+    audience: 'developer',
+    entityKey: 'live-runtime',
+    parentKey: null,
+    navigationOrder: 1,
+    sections: [
+      {
+        key: 'what-live-is',
+        title: 'What Live is',
+        bodyMarkdown: [
+          'Live answers one question: is an agent actually working right now,',
+          'and on what? Presence is observed, never inferred from Run status.',
+          'A native presence adapter watches the agent process, a runtime',
+          'observer holds a credentialed lease, and the API folds heartbeats',
+          'and events into delivery scopes that Live View renders.',
+          '',
+          'Evidence: `apps/projects-api/src/modules/runtime`,',
+          '`apps/projects-api/src/modules/harness-sessions`,',
+          '`apps/projects-mcp/src/presence-cli.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'docs-map',
+        title: 'Where each behavior lives',
+        bodyMarkdown: [
+          '- Runtime presence covers leases, heartbeats, and presence states.',
+          '- Admission covers delegation-token attach and work admission.',
+          '- Harness sessions covers session lifecycle and presence diagnostics.',
+          '- Process observation covers observers, ingest, and native adapters.',
+          '- Recovery and repair covers reconciliation and degraded telemetry.',
+          '- Tasks and progress covers checklist sync and rollups.',
+          '- Execution attempts covers attempts, turns, and the timeline.',
+          '- Runtime states lists every display state and reason code.',
+          '- Provenance covers evidence identity and commit attestations.',
+          '- Architecture maps the modules and the event flow.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-presence',
+    title: 'Runtime presence',
+    summary:
+      'How leases, heartbeats, and TTLs prove an agent is live, and how Live View reads them.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-presence',
+    parentKey: 'live',
+    navigationOrder: 1,
+    sections: [
+      {
+        key: 'leases-heartbeats',
+        title: 'Leases and heartbeats',
+        bodyMarkdown: [
+          'An execution is live while a lease is observed for it: the native',
+          'adapter holds the process, the observer credential stays valid, and',
+          'heartbeats keep arriving. Heartbeats target a 25-second cadence',
+          '(`PRESENCE_HEARTBEAT_TARGET_SECONDS`). Recency decays through fixed',
+          'windows: recent executions stay live for 5 minutes',
+          '(`RECENT_EXECUTION_TTL_SECONDS`), idle ones for 30 minutes',
+          '(`IDLE_EXECUTION_TTL_SECONDS`), and the canonical live TTL is',
+          '`LIVE_EXECUTION_TTL_SECONDS`. Past the windows the execution is',
+          'quiet or stale, never silently live.',
+          '',
+          'Evidence: `delivery/delivery.presence.ts`,',
+          '`delivery/delivery.live-state.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'presence-states',
+        title: 'How presence resolves',
+        bodyMarkdown: [
+          '`resolveExecutionPresence` folds the lease, heartbeat age, observer',
+          'health, and native session state into one presence verdict with a',
+          'basis (`lease`, `activity`) and an age. The two stale sibling',
+          'sessions in a scope stay visible as quiet while exactly one lease',
+          'carries the live bit. Diagnostics such as presence failures never',
+          'move timestamps or leases; they only explain why proof stopped.',
+          '',
+          'Evidence: `delivery/delivery.presence.ts`,',
+          '`harness-sessions/harness-session.presence.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'reading-live',
+        title: 'Reading Live scopes',
+        bodyMarkdown: [
+          'Clients read `delivery_live_scopes_list`: a read-only projection of',
+          'active scopes with presence, task counts, executions, and recent',
+          'events. `includeAttention` adds stale nonterminal work. The tool',
+          'mutates nothing, so polling it can never disturb a lease.',
+          '',
+          'Evidence: `apps/projects-mcp/src/live-delivery-tools.ts`,',
+          '`delivery/delivery.live-projection.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-admission',
+    title: 'Admission',
+    summary:
+      'How delegation-token attach and work admission bind authorized work before the first event.',
+    mode: 'how-to',
+    audience: 'developer',
+    entityKey: 'live-admission',
+    parentKey: 'live',
+    navigationOrder: 2,
+    sections: [
+      {
+        key: 'attach-flow',
+        title: 'Attach flow',
+        bodyMarkdown: [
+          '1. Mint a delegation token for the credentialed execution.',
+          '2. Attach with the token, native session id, harness key, and host',
+          '   identity; the server verifies the token and pins evidence',
+          '   identity onto the binding.',
+          '3. The server mints an observer credential and registers the',
+          '   observer for the execution.',
+          '4. Work admission binds the harness session and Issue before the',
+          '   first native work event lands.',
+          '',
+          'A pinned host that changes is a different machine, not an update:',
+          'the attach fails instead of migrating the binding.',
+          '',
+          'Evidence: `delivery/delivery.attach.service.ts`,',
+          '`runtime/runtime.admission.service.ts`,',
+          '`runtime/runtime.evidence.service.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'admission-rules',
+        title: 'Admission rules',
+        bodyMarkdown: [
+          'Admission derives a verdict from facts: the execution must exist',
+          'and be nonterminal, the harness session must resolve, and the',
+          'runtime binding must belong to the execution. Terminal executions',
+          '(`completed`, `failed`, `canceled`, `quota-exhausted`, `killed`)',
+          'never admit. Observer registration without an execution or Issue',
+          'admission binds nothing and returns null rather than failing.',
+          '',
+          'Evidence: `delivery/delivery.admission.service.ts`,',
+          '`runtime/runtime.admission.service.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-harness-sessions',
+    title: 'Harness sessions',
+    summary:
+      'Session lifecycle across harnesses: create or resume, retrieve, complete, and diagnose.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-harness-sessions',
+    parentKey: 'live',
+    navigationOrder: 3,
+    sections: [
+      {
+        key: 'lifecycle',
+        title: 'Session lifecycle',
+        bodyMarkdown: [
+          'A harness session is the durable handle for one native agent',
+          'session: `createOrResumeSession` binds the external session id,',
+          '`retrieveSession` reads it back, `recordWorkAdmission` attaches',
+          'authorized work, and `completeSession` closes it. Sessions outlive',
+          'individual tool calls, so resume-after-restart keeps one identity',
+          'instead of minting duplicates.',
+          '',
+          'Evidence:',
+          '`harness-sessions/harness-session.service.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'presence-diagnostics',
+        title: 'Presence diagnostics',
+        bodyMarkdown: [
+          '`beginPresence` mints a capability only for a privileged adapter',
+          'linked to its execution, and `recordPresenceFailure` stores a',
+          'machine-readable code when proof stops. Recording a failure never',
+          'changes session status, activity timestamps, or leases: diagnostics',
+          'explain the data, they are not the data.',
+          '',
+          'Evidence:',
+          '`harness-sessions/harness-session.presence.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-process-observation',
+    title: 'Process observation',
+    summary:
+      'Runtime observers, credentialed ingest, and the native presence adapters that watch agent processes.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-process-observation',
+    parentKey: 'live',
+    navigationOrder: 4,
+    sections: [
+      {
+        key: 'observers',
+        title: 'Observers and credentials',
+        bodyMarkdown: [
+          'Each live execution gets a runtime observer: registration binds the',
+          'observer to the execution and issue, a minted credential scopes what',
+          'the adapter may submit, and heartbeats refresh the lease. Observer',
+          'health (`starting`, `healthy`, `blind`, `degraded`, `lost`,',
+          '`stopped`, `unsupported`) is computed from credential state,',
+          'heartbeat age, and capability resolution.',
+          '',
+          'Evidence: `runtime/runtime.observer.service.ts`,',
+          '`runtime/runtime.capabilities.ts`,',
+          '`packages/projects/src/runtime/display-state.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'ingest',
+        title: 'Event ingest',
+        bodyMarkdown: [
+          'Adapters submit runtime events (`POST /runtime/events`) or OTLP',
+          'batches (`POST /runtime/otlp`) under transport auth. Ingest',
+          'validates the observer credential, resolves the ingest binding,',
+          'scrubs payloads to tier 0, refines tool kinds, folds the event',
+          'into the live projection, and deduplicates replays so retries are',
+          'safe. Turn-boundary kinds also advance the native session state.',
+          '',
+          'Evidence: `runtime/runtime.ingest.service.ts`,',
+          '`runtime/runtime.projection.service.ts`,',
+          '`runtime/runtime.routes.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'native-adapters',
+        title: 'Native presence adapters',
+        bodyMarkdown: [
+          'The presence CLI (`876-projects-presence`) runs beside the agent:',
+          '`--native-session codex|muse <session-log> <host-pid>` tails the',
+          'harness session log and reports process liveness, while process',
+          'presence supervises a child command directly. The adapter owns the',
+          'lifecycle: when the agent process ends, the lease ends with it.',
+          '',
+          'Evidence: `apps/projects-mcp/src/presence-cli.ts`,',
+          '`apps/projects-mcp/src/capture/`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-recovery-repair',
+    title: 'Recovery and repair',
+    summary:
+      'What to do when telemetry degrades: reconcile, read the display state, and repair the binding.',
+    mode: 'runbook',
+    audience: 'operator',
+    entityKey: 'live-recovery-repair',
+    parentKey: 'live',
+    navigationOrder: 5,
+    sections: [
+      {
+        key: 'reconcile-first',
+        title: 'Reconcile first',
+        bodyMarkdown: [
+          'Run runtime reconciliation (`POST /runtime/reconcile`) before',
+          'touching anything. It re-reads runs, executions, sessions, and',
+          'bindings, recomputes display state under the current policy, and',
+          'claims the execution binding when the lease moved. Most',
+          '`telemetry-degraded` states clear once fresh heartbeats arrive',
+          'after a reconcile.',
+          '',
+          'Evidence: `runtime/runtime.reconcile.service.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'read-the-state',
+        title: 'Read the display state',
+        bodyMarkdown: [
+          'The display state names the failure precisely: `lease-live` means',
+          'proof is fresh; `observer-degraded` means the adapter is behind;',
+          '`telemetry-lost` and `unconfirmed-abandoned` mean proof stopped; and',
+          '`quiet-stale` means the session is active without live proof. Each',
+          'state carries a reason code plus the evidence (lease timestamp,',
+          'last activity, session detail) that produced it. Repair the cause',
+          'the evidence names: re-attach on `execution-session-mismatch`,',
+          'restart the adapter on `observer-degraded`, never the reverse.',
+          '',
+          'Evidence: `packages/projects/src/runtime/display-state.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-tasks-progress',
+    title: 'Tasks and progress',
+    summary:
+      'How native checklists sync into durable tasks and how rollups summarize attempt windows.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-tasks-progress',
+    parentKey: 'live',
+    navigationOrder: 6,
+    sections: [
+      {
+        key: 'checklist-sync',
+        title: 'Native checklist sync',
+        bodyMarkdown: [
+          'Each harness mirrors its native todo list into durable run tasks',
+          'under its own harness session, keyed by stable external task ids.',
+          'Snapshots are idempotent and monotonic: replays converge instead',
+          'of duplicating, and authoritative snapshots replace the mirrored',
+          'list wholesale. Live progress reads the durable tasks, so every',
+          'surface shows the same counts.',
+          '',
+          'Evidence: `apps/projects-api/src/modules/run-tasks`,',
+          '`delivery/delivery.live-projection.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'rollups',
+        title: 'Task rollups',
+        bodyMarkdown: [
+          'Rollups collapse execution attempts into per-task windows with a',
+          'start, end, and owning execution (`GET',
+          '`/runtime/runs/:runId/task-rollups`). They answer "what did this',
+          'run actually attempt, and when" without replaying the event log.',
+          '',
+          'Evidence: `runtime/runtime.rollup.service.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-execution-attempts',
+    title: 'Execution attempts',
+    summary:
+      'Execution records, attempt windows, and the runtime timeline behind Live activity.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-execution-attempts',
+    parentKey: 'live',
+    navigationOrder: 7,
+    sections: [
+      {
+        key: 'attempts',
+        title: 'Attempts and turns',
+        bodyMarkdown: [
+          'An execution records every attempt it makes: tool calls with rows,',
+          'turn boundaries, and semantic items. The runtime timeline merges',
+          'turns, items, and semantic entries with execution reports and',
+          'checks into one ordered view, so activity, cost, and verification',
+          'stay attributable to the attempt that produced them.',
+          '',
+          'Evidence: `runtime/runtime.timeline.service.ts`,',
+          '`delivery/delivery.execution-service.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-runtime-states',
+    title: 'Runtime states and reason codes',
+    summary:
+      'Every execution display state, observer health, native session state, and reason code.',
+    mode: 'reference',
+    audience: 'developer',
+    entityKey: 'live-runtime',
+    parentKey: 'live',
+    navigationOrder: 8,
+    sections: [
+      {
+        key: 'display-states',
+        title: 'Execution display states',
+        bodyMarkdown: [
+          'Computed by `computeExecutionDisplayState` under the display-state',
+          'policy (`DEFAULT_DISPLAY_STATE_POLICY`):',
+          '',
+          '| State | Meaning |',
+          '| --- | --- |',
+          '| `working` | Fresh lease proof; the agent is active now. |',
+          '| `starting` | Session starting; proof not yet expected. |',
+          '| `idle` | No recent activity within policy windows. |',
+          '| `quiet` | Session active without live proof. |',
+          '| `verifying` | Fresh approval, quota, or verification activity. |',
+          '| `needs-approval` | Blocked waiting on approval. |',
+          '| `quota-exhausted` | Stopped on quota. |',
+          '| `telemetry-blind` | Adapter connected but reporting nothing usable. |',
+          '| `telemetry-degraded` | Adapter behind; proof is stale. |',
+          '| `telemetry-lost` | Proof stopped; see reason code. |',
+          '| `unconfirmed-abandoned` | Stopped long enough to look abandoned. |',
+          '',
+          'Evidence: `packages/projects/src/runtime/display-state.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'reason-codes',
+        title: 'Reason codes',
+        bodyMarkdown: [
+          '| Code | Meaning |',
+          '| --- | --- |',
+          '| `lease-live` | A live lease was observed; carries the lease time. |',
+          '| `observer-degraded` | Observer health degraded; restart the adapter. |',
+          '| `no-activity-yet` | Nothing recorded; not an error. |',
+          '| `quiet-stale` | Active session, stale proof. |',
+          '| `signal-aged` | Proof aged out with no newer signal. |',
+          '| `telemetry-lost` | Proof stopped inside the abandon window. |',
+          '| `unconfirmed-abandoned` | Proof stopped past the abandon window. |',
+          '| `execution-session-mismatch` | Binding belongs to another session; re-attach. |',
+          '',
+          'Admission reasons (`execution-session-mismatch`,',
+          '`observer-degraded`) name the repair; display reason codes name the',
+          'evidence. Evidence:',
+          '`packages/projects/src/runtime/display-state.ts`, Live scope',
+          'output.',
+        ].join('\n'),
+      },
+      {
+        key: 'health-enums',
+        title: 'Observer health and session states',
+        bodyMarkdown: [
+          'Observer health: `starting`, `healthy`, `blind`, `degraded`,',
+          '`lost`, `stopped`, `unsupported`. Native session state: `starting`,',
+          '`active`, `awaiting-input`, `idle`, `ended`, `unknown`. Session',
+          'state advances on turn-boundary event kinds (`session.started`,',
+          '`session.idle`, `session.ended`); anything else leaves it alone.',
+          '',
+          'Evidence: `packages/projects/src/runtime/display-state.ts`,',
+          '`runtime/runtime.projection.service.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-provenance',
+    title: 'Provenance',
+    summary:
+      'Evidence identity pinning and commit provenance checks with attestations.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-provenance',
+    parentKey: 'live',
+    navigationOrder: 9,
+    sections: [
+      {
+        key: 'evidence-identity',
+        title: 'Evidence identity',
+        bodyMarkdown: [
+          'Attach pins the supervisor-reported host and harness version onto',
+          'the live binding. A pinned host that later reports differently is',
+          'treated as a different machine, and admission evidence is derived',
+          'fresh for every verdict rather than cached. Identity answers "which',
+          'machine and harness produced this telemetry", not just "which',
+          'session".',
+          '',
+          'Evidence: `runtime/runtime.evidence.service.ts`.',
+        ].join('\n'),
+      },
+      {
+        key: 'commit-checks',
+        title: 'Commit provenance checks',
+        bodyMarkdown: [
+          '`POST /runtime/provenance/check` verifies an admission segment for',
+          'a commit, execution, and project; `GET',
+          '`/runtime/provenance/attestations` reads the resulting harness',
+          'certifications back. Provenance ties merged code to the live',
+          'execution that produced it.',
+          '',
+          'Evidence: `runtime/runtime.provenance.controller.ts`,',
+          '`runtime/runtime.evidence.repository.ts`.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-architecture',
+    title: 'Architecture',
+    summary:
+      'Module map and event flow for the Live runtime across the API, MCP, and adapters.',
+    mode: 'architecture',
+    audience: 'developer',
+    entityKey: 'live-runtime',
+    parentKey: 'live',
+    navigationOrder: 10,
+    sections: [
+      {
+        key: 'module-map',
+        title: 'Module map',
+        bodyMarkdown: [
+          '- `modules/runtime`: observers, ingest, binding, projection,',
+          '  reconcile, rollup, timeline, evidence, provenance, admission.',
+          '- `modules/harness-sessions`: session lifecycle and presence',
+          '  diagnostics.',
+          '- `modules/delivery`: attach, admission verdicts, presence',
+          '  resolution, live projections, executions, reports.',
+          '- `modules/run-tasks`: durable task sync behind progress.',
+          '- `packages/projects/src/runtime`: display-state policy, envelope,',
+          '  projection derivation, content policy, tool kinds.',
+          '- `apps/projects-mcp`: live delivery tools, presence CLI, native',
+          '  and process presence adapters.',
+        ].join('\n'),
+      },
+      {
+        key: 'event-flow',
+        title: 'Event flow',
+        bodyMarkdown: [
+          'Harness process',
+          '  -> presence CLI adapter (credentialed lease + heartbeats)',
+          '  -> `POST /runtime/events` or `/runtime/otlp` (validated, scrubbed,',
+          '     deduplicated)',
+          '  -> live projection (session state, activity, coverage)',
+          '  -> delivery scopes (`delivery_live_scopes_list`)',
+          '  -> Live View.',
+          'Reconciliation re-derives display state from delivery truth on',
+          'demand; rollups and the timeline serve history without replaying',
+          'the raw event log.',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    key: 'live-pr-865-case-note',
+    title: 'Case note: PR #865',
+    summary:
+      'The canonical example of why documentation must follow software: a feature-sized change that landed without it.',
+    mode: 'explanation',
+    audience: 'developer',
+    entityKey: 'live-runtime',
+    parentKey: 'live',
+    navigationOrder: 11,
+    sections: [
+      {
+        key: 'what-happened',
+        title: 'What happened',
+        bodyMarkdown: [
+          'PR #865 delivered a new feature with major behavioral',
+          'implementation and no documentation impact: no new page, no',
+          'updated section, no reviewed-no-change attestation. Nothing in the',
+          'workflow objected, because documentation was a checkbox the Run',
+          'could close without. The gap compounded silently: software evolved,',
+          'the Run closed, and Docs stayed empty.',
+          '',
+          'Account: program spec sections 19 and 43. The resolver replay in',
+          'M19 replays this PR as the recall fixture.',
+        ].join('\n'),
+      },
+      {
+        key: 'rule-it-motivates',
+        title: 'The rule it motivates',
+        bodyMarkdown: [
+          'New feature or behavior change plus no Docs impact now requires',
+          'explicit attestation: the impacted sections were reviewed and need',
+          'no change, at a named source revision, by a named actor. Silence',
+          'is not a resolution. Tier 1 contract impact additionally creates a',
+          'reference obligation that only a Docs revision or a generated',
+          'refresh can satisfy.',
+        ].join('\n'),
+      },
+    ],
+  },
+]

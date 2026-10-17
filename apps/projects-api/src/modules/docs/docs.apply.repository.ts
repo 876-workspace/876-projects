@@ -1,0 +1,153 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
+
+import type { RevisionWithSections } from './docs.revisions.repository.js'
+
+export async function findPageByKey(
+  tenantId: string,
+  projectId: string,
+  key: string
+) {
+  return prisma.docsPage.findFirst({
+    where: { tenantId, projectId, key },
+  })
+}
+
+export async function createPage(data: Prisma.DocsPageUncheckedCreateInput) {
+  return prisma.docsPage.create({ data })
+}
+
+export async function getObligation(
+  tenantId: string,
+  projectId: string,
+  obligationId: string
+) {
+  return prisma.docsObligation.findFirst({
+    where: { id: obligationId, tenantId, projectId },
+  })
+}
+
+export type DraftSectionUpsert = Omit<
+  Prisma.DocsRevisionSectionUncheckedCreateInput,
+  'revisionId'
+>
+
+/**
+ * M13 patch persistence, in one transaction: reuse the Run's open draft
+ * for the page when one exists, otherwise create it, then upsert each
+ * section snapshot by key. Unrelated sections — live or already drafted —
+ * are never touched.
+ */
+export async function upsertDraftSections(
+  draftId: string | null,
+  revision: Prisma.DocsRevisionUncheckedCreateInput,
+  sections: DraftSectionUpsert[]
+): Promise<RevisionWithSections> {
+  return prisma.$transaction(async (tx) => {
+    let id = draftId
+    if (id === null) {
+      const created = await tx.docsRevision.create({ data: revision })
+      id = created.id
+    } else {
+      const open = await tx.docsRevision.findFirst({
+        where: { id, state: 'draft' },
+      })
+      if (!open) throw new Error(`docs draft ${id} is no longer open`)
+    }
+    for (const section of sections) {
+      await tx.docsRevisionSection.upsert({
+        where: { revisionId_key: { revisionId: id, key: section.key } },
+        create: { ...section, revisionId: id },
+        update: {
+          sectionId: section.sectionId,
+          title: section.title,
+          order: section.order,
+          owner: section.owner,
+          bodyMarkdown: section.bodyMarkdown,
+          contentFormat: section.contentFormat,
+          contentJson: section.contentJson ?? undefined,
+          version: section.version,
+        },
+      })
+    }
+    const [final, rows] = await Promise.all([
+      tx.docsRevision.findFirstOrThrow({ where: { id } }),
+      tx.docsRevisionSection.findMany({
+        where: { revisionId: id },
+        orderBy: { order: 'asc' },
+      }),
+    ])
+    return { revision: final, sections: rows }
+  })
+}
+
+/**
+ * Attestation is a terminal obligation resolution: exactly one attestation
+ * row per obligation (unique on obligationId), created together with the
+ * open → attested transition. Returns null when the obligation is no
+ * longer open.
+ */
+export async function attestObligation(
+  tenantId: string,
+  projectId: string,
+  obligationId: string,
+  attestation: Prisma.DocsAttestationUncheckedCreateInput,
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const open = await tx.docsObligation.findFirst({
+      where: { id: obligationId, tenantId, projectId, state: 'open' },
+    })
+    if (!open) return null
+    const created = await tx.docsAttestation.create({ data: attestation })
+    await tx.docsObligation.update({
+      where: { id: open.id },
+      data: { state: 'attested', resolvedAt: now },
+    })
+    return created
+  })
+}
+
+/**
+ * Waived is a terminal obligation resolution: open → waived. The waiver row
+ * is the audit record: who granted it, why, and when. Returns null when
+ * the obligation is no longer open.
+ */
+export async function waiveObligation(
+  tenantId: string,
+  projectId: string,
+  obligationId: string,
+  waiver: Prisma.DocsWaiverUncheckedCreateInput,
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const open = await tx.docsObligation.findFirst({
+      where: { id: obligationId, tenantId, projectId, state: 'open' },
+    })
+    if (!open) return null
+    const created = await tx.docsWaiver.create({ data: waiver })
+    await tx.docsObligation.update({
+      where: { id: open.id },
+      data: { state: 'waived', resolvedAt: now },
+    })
+    return created
+  })
+}
+
+/**
+ * Blocked is a terminal obligation resolution: open → blocked. The caller
+ * creates the Docs-debt Issue carrying the structured block reason.
+ * Returns null when the obligation is no longer open.
+ */
+export async function blockObligation(
+  tenantId: string,
+  projectId: string,
+  obligationId: string,
+  now: bigint
+): Promise<boolean> {
+  const updated = await prisma.docsObligation.updateMany({
+    where: { id: obligationId, tenantId, projectId, state: 'open' },
+    data: { state: 'blocked', resolvedAt: now },
+  })
+  return updated.count === 1
+}

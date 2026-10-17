@@ -118,6 +118,27 @@ export const PROJECTS_ERRORS = {
       'This reconciliation source reference already records a different change set.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/docs-page-not-found': {
+    message: 'The Docs page could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/docs-revision-not-found': {
+    message: 'The Docs revision could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/docs-draft-conflict': {
+    message: 'This Run already has an open Docs draft for the page.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/docs-section-conflict': {
+    message:
+      'A Docs section changed since the caller read it; re-read docs_context and retry with the current version.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/docs-obligation-not-found': {
+    message: 'The Docs obligation could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/run-not-found': {
     message: 'The Run could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -922,26 +943,14 @@ export const PROJECTS_ERRORS = {
     message: 'Only the post author can change this post.',
     httpStatus: 403 as HttpStatusCode,
   },
-  'projects/wiki-page-not-found': {
-    message: 'The wiki page could not be found.',
+  'projects/plan-revision-not-found': {
+    message: 'The plan revision could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/wiki-page-slug-taken': {
-    message: 'Another page in this project already uses that slug.',
-    httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/wiki-revision-not-found': {
-    message: 'The wiki revision could not be found.',
-    httpStatus: 404 as HttpStatusCode,
-  },
-  'projects/wiki-revision-conflict': {
+  'projects/plan-revision-conflict': {
     message:
-      'The page changed since it was read. Re-read the page and retry with the current revision.',
+      'The plan changed since it was read. Re-read the plan and retry with the current revision.',
     httpStatus: 409 as HttpStatusCode,
-  },
-  'projects/wiki-invalid-parent': {
-    message: 'A page cannot be its own ancestor.',
-    httpStatus: 400 as HttpStatusCode,
   },
   'projects/artifact-not-found': {
     message: 'The artifact could not be found.',

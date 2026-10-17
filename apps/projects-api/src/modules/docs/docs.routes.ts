@@ -1,0 +1,35 @@
+import { Router } from 'express'
+
+import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
+import * as controller from './docs.controller.js'
+
+export function createDocsRouter(): Router {
+  const router = Router({ mergeParams: true })
+
+  router.post(
+    '/context',
+    [requireInternalKey, requireModules('documentation')],
+    controller.readContext
+  )
+  router.post(
+    '/apply',
+    [requireInternalKey, requireModules('documentation')],
+    controller.apply
+  )
+  const readDocs = [requireInternalKey, requireModules('documentation')]
+  router.get('/coverage', readDocs, controller.coverage)
+  router.get('/pages', readDocs, controller.listNav)
+  router.get('/pages/by-key', readDocs, controller.retrieveByKey)
+  router.get('/pages/:pageRef', readDocs, controller.retrieve)
+  router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)
+  router.get('/pages/:pageRef/review', readDocs, controller.reviewDraft)
+  router.get('/search', readDocs, controller.search)
+  router.post(
+    '/merge-reconcile',
+    [requireInternalKey, requireModules('documentation')],
+    controller.merge
+  )
+
+  return router
+}

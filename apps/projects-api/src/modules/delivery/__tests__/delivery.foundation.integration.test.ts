@@ -24,6 +24,7 @@ import {
   getRunContext,
 } from '../delivery.context-service.js'
 import { reconcile } from '../../software/software.reconcile.js'
+import { applyDocsOperation } from '../../docs/docs.apply.js'
 import { taskLifecycleTimestamps } from '../../run-tasks/run-task.lifecycle.js'
 import {
   ingestNativeChecklist,
@@ -434,8 +435,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           sourceRef: `local-pilot:${runId}`,
           changes: [],
           entities: [],
-          docsStatus: 'not-needed',
-          publicContractChanged: false,
+          contracts: [],
+          behavioralHints: [],
         })
       )
       const after = data(await getCompactRunContext(organizationId, runId))
@@ -455,17 +456,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         )
       ).toEqual([])
       expect(after.trackingHealth.status).toBe('complete')
-      const page = await prisma.wikiPage.create({
-        data: {
-          id: generateId('wikiPage'),
-          tenantId,
-          projectId,
-          slug: 'pilot-docs',
-          title: 'Pilot documentation',
-          createdAt: stamp,
-          updatedAt: stamp,
-        },
-      })
       const entity = await prisma.softwareEntity.create({
         data: {
           id: generateId('softwareEntity'),
@@ -474,83 +464,125 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           key: 'pilot-feature',
           name: 'Pilot feature',
           kind: 'feature',
-          docPageId: page.id,
           createdAt: stamp,
           updatedAt: stamp,
         },
       })
-      const assessment = {
-        runId,
-        executionId: execution.id,
-        changes: [],
-        publicContractChanged: false,
-        entities: [
-          {
-            entityRef: entity.id,
-            relation: 'touched' as const,
-            docs: 'pending' as const,
-            rereadPaths: [],
-          },
-        ],
-      }
-      data(
+      const binding = await prisma.softwareBinding.create({
+        data: {
+          id: generateId('softwareBinding'),
+          tenantId,
+          repositoryId: null,
+          kind: 'path',
+          locator: 'apps/pilot',
+          identityKey: `pilot-${randomUUID()}`,
+          contractFingerprint: 'fp1:text:old',
+          fingerprintType: 'text',
+          createdAt: stamp,
+        },
+      })
+      await prisma.softwareBindingLink.create({
+        data: {
+          id: generateId('softwareBindingLink'),
+          tenantId,
+          projectId,
+          bindingId: binding.id,
+          ownerType: 'software-entity',
+          ownerId: entity.id,
+          role: 'implementation',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      // A moved contract with no Docs update opens a Tier 1 obligation and
+      // fails Docs health; the agent cannot declare it away.
+      const impacted = data(
         await reconcile(organizationId, projectId, {
-          ...assessment,
-          sourceRef: `pilot-pending:${runId}`,
-          docsStatus: 'pending',
+          runId,
+          executionId: execution.id,
+          sourceRef: `pilot-impact:${runId}`,
+          changes: [],
+          entities: [
+            {
+              entityRef: entity.id,
+              relation: 'touched' as const,
+              rereadPaths: [],
+            },
+          ],
+          contracts: [
+            {
+              path: 'apps/pilot/feature.ts',
+              type: 'text',
+              fingerprint: 'fp1:text:new',
+            },
+          ],
+          behavioralHints: [],
         })
       )
+      expect(impacted.docsHealth).toBe('failing')
+      expect(impacted.obligations?.open).toBe(1)
       expect(
         data(await getCompactRunContext(organizationId, runId)).trackingHealth
           .status
       ).toBe('attention-required')
-      const updated = {
-        ...assessment,
-        entities: [{ ...assessment.entities[0], docs: 'updated' as const }],
-        docsStatus: 'updated' as const,
-        sourceRef: `pilot-updated:${runId}`,
-      }
-      expect(
-        (await reconcile(organizationId, projectId, updated)).error?.code
-      ).toBe('projects/invalid-request')
-      const revision = await prisma.wikiRevision.create({
-        data: {
-          id: generateId('wikiRevision'),
-          tenantId,
-          pageId: page.id,
-          title: 'Pilot documentation',
-          body: 'Documentation repaired after implementation ended.',
-          authorExecutionId: execution.id,
-          createdAt: BigInt(completed.completedAt!) + 1n,
-        },
-      })
-      data(await reconcile(organizationId, projectId, updated))
-      // Standalone architecture evidence uses the same exact revision checks.
-      expect(
-        (
-          await reconcile(organizationId, projectId, {
-            ...updated,
-            entities: [],
-            sourceRef: `pilot-invalid-evidence:${runId}`,
-            documentationEvidence: [
-              { wikiPageId: page.id, revisionId: 'missing-revision' },
-            ],
-          })
-        ).error?.code
-      ).toBe('projects/invalid-request')
-      data(
-        await reconcile(organizationId, projectId, {
-          ...updated,
-          entities: [],
-          sourceRef: `pilot-architecture:${runId}`,
-          documentationEvidence: [
-            { wikiPageId: page.id, revisionId: revision.id },
+      // Repair through docs_apply, then re-reconcile to verified clean.
+      const patched = data(
+        await applyDocsOperation(organizationId, projectId, {
+          operation: 'patch',
+          createPage: {
+            key: 'pilot-feature',
+            title: 'Pilot feature',
+            entityId: entity.id,
+            mode: 'reference',
+            audience: 'developer',
+            visibility: 'internal',
+          },
+          sections: [
+            {
+              key: 'reference',
+              title: 'Reference',
+              order: 1,
+              owner: 'authored',
+              bodyMarkdown: 'Reference repaired after implementation ended.',
+              contentFormat: 'markdown',
+            },
           ],
+          runId,
+          executionId: execution.id,
+          draftedBy: { kind: 'execution', id: execution.id },
         })
       )
+      expect(patched.operation).toBe('patch')
+      if (patched.operation !== 'patch') throw new Error('expected patch')
+      const repairedHealth = data(
+        await reconcile(organizationId, projectId, {
+          runId,
+          executionId: execution.id,
+          sourceRef: `pilot-repaired:${runId}`,
+          changes: [],
+          entities: [],
+          contracts: [
+            {
+              path: 'apps/pilot/feature.ts',
+              type: 'text',
+              fingerprint: 'fp1:text:new',
+            },
+          ],
+          behavioralHints: [],
+        })
+      )
+      expect(repairedHealth.docsHealth).toBe('clean')
+      const obligation = await prisma.docsObligation.findFirstOrThrow({
+        where: { tenantId, projectId, runId },
+      })
       const repaired = data(await runs.retrieveRun(organizationId, runId))
       expect(repaired.documentationEvidence).toEqual([
-        { wikiPageId: page.id, revisionId: revision.id, entityId: entity.id },
+        {
+          docsRevisionId: patched.revisionId,
+          pageId: patched.pageId,
+          entityId: entity.id,
+          obligationId: obligation.id,
+        },
       ])
       expect(repaired.completedAt).toBe(completed.completedAt)
       const fullContext = runContextSchema.parse(
@@ -663,7 +695,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       expect(written.bodyMarkdown).toContain('Canonical rich')
       expect(written.contentFormat).toBe('richdoc')
-      expect(written.revisionId).toMatch(/^wrv_/)
+      expect(written.revisionId).toMatch(/^drv_/)
       const read = data(
         await plans.getPlan(organizationId, runId, { include_body: true })
       )
@@ -681,13 +713,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const losers = results.filter((result) => result.error)
       expect(winners).toHaveLength(1)
       expect(losers).toHaveLength(1)
-      expect(losers[0]?.error?.code).toBe('projects/wiki-revision-conflict')
+      expect(losers[0]?.error?.code).toBe('projects/plan-revision-conflict')
       expect(
-        await prisma.wikiPage.count({
+        await prisma.docsPage.count({
           where: { tenantId, planStatus: 'active' },
         })
       ).toBe(1)
-      expect(await prisma.wikiRevision.count({ where: { tenantId } })).toBe(1)
+      expect(await prisma.docsRevision.count({ where: { tenantId } })).toBe(1)
       const wrongIssue = await prisma.issue.create({
         data: {
           id: generateId('issue'),
@@ -706,8 +738,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(bad.error?.code).toBe('projects/invalid-request')
       expect(
-        await prisma.wikiPage.count({
-          where: { tenantId, issueId: wrongIssue.id },
+        await prisma.docsPage.count({
+          where: {
+            tenantId,
+            links: {
+              some: {
+                targetType: 'issue',
+                targetId: wrongIssue.id,
+                relation: 'plans',
+              },
+            },
+          },
         })
       ).toBe(0)
       expect(

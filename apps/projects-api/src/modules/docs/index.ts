@@ -1,3 +1,7 @@
 export * from './docs.service.js'
 export * from './docs.serializers.js'
-export * from './wiki-sync.js'
+export * from './docs.plan-serializers.js'
+export * as plans from './docs.plans.service.js'
+export * from './docs.routes.js'
+export { evaluateRunDocs, getRunDocsDebt } from './docs.reconcile.js'
+export type { RunDocsDebt, RunDocsEvaluation } from './docs.reconcile.js'

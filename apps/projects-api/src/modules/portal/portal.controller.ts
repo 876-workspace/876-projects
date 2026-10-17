@@ -10,7 +10,6 @@ import {
   portalIssueParamsSchema,
   portalListQuerySchema,
   portalMilestoneParamsSchema,
-  portalPageParamsSchema,
   portalParamsSchema,
 } from './portal.schemas.js'
 import * as service from './portal.service.js'
@@ -100,29 +99,6 @@ export async function retrieveDiscussion(req: Request, res: Response) {
     await service.retrieveDiscussion(
       portalScope(portalContext(res)),
       params.discussionId
-    )
-  )
-}
-
-export async function listWikiPages(req: Request, res: Response) {
-  const scope = portalScope(portalContext(res))
-  void portalParamsSchema.parse(req.params)
-  const query = portalListQuerySchema.parse(req.query)
-  const result = await service.listWikiPages(scope, query)
-  return sendProjectsList(
-    res,
-    result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/wiki`
-  )
-}
-
-export async function retrieveWikiPage(req: Request, res: Response) {
-  const params = portalPageParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await service.retrieveWikiPage(
-      portalScope(portalContext(res)),
-      params.pageRef
     )
   )
 }

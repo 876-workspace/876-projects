@@ -38,10 +38,8 @@ export {
   listInvoices,
   listMilestoneComments,
   listMilestones,
-  listWikiPages,
   retrieveDiscussion,
   retrieveIssue,
   retrieveMilestone,
-  retrieveWikiPage,
   type PortalScope,
 } from './portal.service.js'

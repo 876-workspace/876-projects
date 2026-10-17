@@ -341,9 +341,10 @@ export type SerializedRun = {
   reconciledByExecutionId: string | null
   reconciliationSourceRef: string | null
   documentationEvidence: Array<{
-    wikiPageId: string
-    revisionId: string
+    docsRevisionId: string
+    pageId: string
     entityId?: string
+    obligationId?: string
   }>
   createdAt: number
   updatedAt: number

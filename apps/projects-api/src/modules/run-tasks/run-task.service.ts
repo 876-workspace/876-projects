@@ -12,7 +12,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as issueService from '../issues/index.js'
 import * as sessionService from '../harness-sessions/index.js'
-import * as wikiService from '../wiki/index.js'
+import * as docsService from '../docs/index.js'
 import {
   assertRunMutable,
   getDevelopmentPolicy,
@@ -113,7 +113,7 @@ async function validatePlanPage(
   planPageId: string | null | undefined
 ) {
   if (!planPageId) return null
-  const page = await wikiService.retrievePage(
+  const page = await docsService.retrievePage(
     organizationId,
     projectId,
     planPageId

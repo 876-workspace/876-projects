@@ -8,7 +8,6 @@ import {
   serializePortalIssue,
   serializePortalMilestone,
   serializePortalMilestoneComment,
-  serializePortalWikiPage,
 } from '../portal.serializers.js'
 
 describe('portal issue serializer hardening', () => {
@@ -244,47 +243,6 @@ describe('portal discussion serializer hardening', () => {
     })
     expect(serialized).not.toHaveProperty('tenantId')
     expect(serialized).not.toHaveProperty('editCount')
-  })
-})
-
-describe('portal wiki serializer hardening', () => {
-  it('drops tenant, revision counts, and creation timestamps', () => {
-    const serialized = serializePortalWikiPage({
-      object: 'projects.wiki-page',
-      id: 'wpg_1',
-      tenantId: 'ten_alpha',
-      projectId: 'prj_alpha',
-      slug: 'kickoff',
-      title: 'Kickoff',
-      body: 'Notes',
-      contentFormat: 'markdown',
-      content: null,
-      contentSchemaVersion: null,
-      currentRevisionId: 'wrv_1',
-      parentPageId: 'wpg_parent',
-      issueId: null,
-      runId: null,
-      kind: null,
-      planStatus: null,
-      planSourceRef: null,
-      planSummary: null,
-      revisionCount: 12,
-      authorUserId: null,
-      authorExecutionId: null,
-      createdAt: 1787767200,
-      updatedAt: 1787767300,
-    })
-
-    expect(serialized).toEqual({
-      object: 'portal.wiki-page',
-      id: 'wpg_1',
-      projectId: 'prj_alpha',
-      slug: 'kickoff',
-      title: 'Kickoff',
-      body: 'Notes',
-      parentPageId: 'wpg_parent',
-      updatedAt: 1787767300,
-    })
   })
 })
 

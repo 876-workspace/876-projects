@@ -1,0 +1,70 @@
+import { prisma } from '../../db/index.js'
+
+/**
+ * M14 authoritative reconciliation reads. Obligation evaluation inspects
+ * persisted Docs state only — drafts, bindings, and sections — never
+ * agent declarations.
+ */
+export async function listRunObligations(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return prisma.docsObligation.findMany({
+    where: { tenantId, projectId, runId },
+    orderBy: [{ tier: 'asc' }, { createdAt: 'asc' }],
+  })
+}
+
+export async function countOpenObligationsByEntity(
+  tenantId: string,
+  projectId: string
+): Promise<Map<string, number>> {
+  const rows = await prisma.docsObligation.groupBy({
+    by: ['entityId'],
+    where: { tenantId, projectId, state: { in: ['open', 'blocked'] } },
+    _count: { _all: true },
+  })
+  return new Map(rows.map((row) => [row.entityId, row._count._all]))
+}
+
+export async function listRunRevisions(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return prisma.docsRevision.findMany({
+    where: {
+      tenantId,
+      projectId,
+      runId,
+      state: { in: ['draft', 'published'] },
+    },
+    include: {
+      sections: true,
+      page: { select: { id: true, entityId: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
+export async function markObligationsSatisfied(
+  tenantId: string,
+  projectId: string,
+  runId: string,
+  obligationIds: string[],
+  now: bigint
+): Promise<number> {
+  if (obligationIds.length === 0) return 0
+  const updated = await prisma.docsObligation.updateMany({
+    where: {
+      id: { in: obligationIds },
+      tenantId,
+      projectId,
+      runId,
+      state: 'open',
+    },
+    data: { state: 'satisfied', resolvedAt: now },
+  })
+  return updated.count
+}

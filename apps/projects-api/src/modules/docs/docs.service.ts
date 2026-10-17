@@ -2,16 +2,16 @@ import { planLineageSchema } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import { associationTitles } from '../wiki/wiki.plans.repository.js'
+import { associationTitles } from './docs.plans.repository.js'
 import {
   renderPlanExport,
   type PlanExportRequest,
-} from '../wiki/wiki.plan-export.render.js'
+} from './docs.plan-export.render.js'
 import {
-  serializeWikiPageSummary,
-  type SerializedWikiPage,
-  type SerializedWikiRevision,
-} from '../wiki/wiki.serializers.js'
+  serializePlanPageSummary,
+  type SerializedPlanPage,
+  type SerializedPlanRevision,
+} from './docs.plan-serializers.js'
 import * as repository from './docs.repository.js'
 import {
   isDocsPlanKind,
@@ -20,32 +20,31 @@ import {
   serializeDocsPlanSnapshot,
   serializeDocsPlanSummary,
   serializeDocsRevision,
-  toWikiPageRow,
+  toPlanPageRow,
 } from './docs.serializers.js'
 
 /**
- * M3 compatibility read service: Wiki-identical payloads served from Docs
- * tables. Writes stay on the Wiki service until M5.
+ * Docs-owned plan read service: plan payloads served from Docs tables.
  */
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
 export type PaginatedDocsPages = {
-  items: SerializedWikiPage[]
+  items: SerializedPlanPage[]
   hasMore: boolean
   totalCount: number | null
 }
 
 export type PaginatedDocsRevisions = {
-  items: SerializedWikiRevision[]
+  items: SerializedPlanRevision[]
   hasMore: boolean
   totalCount: number | null
 }
 
-/** Mirrors the legacy plan-history item shape (planRevision rows). */
+/** Mirrors the plan-history item shape (planRevision rows). */
 export type DocsPlanHistoryItem = {
-  object: 'projects.wiki-revision'
+  object: 'projects.plan-revision'
   id: string
   pageId: string
   title: string
@@ -66,16 +65,35 @@ async function resolveScope(organizationId: string, projectRef: string) {
 
 async function serializePage(
   tenantId: string,
-  projectId: string,
   page: repository.ResolvedDocsPage['page'],
-  wikiId: string
-): Promise<SerializedWikiPage> {
-  const [wikiParentId, latest, revisionCount] = await Promise.all([
-    page.parentPageId ? repository.wikiIdForDocsPage(page.parentPageId) : null,
+  ownership: repository.PrimaryIssueRun
+): Promise<SerializedPlanPage> {
+  const [latest, revisionCount] = await Promise.all([
     repository.latestRevision(page),
     repository.countRevisions(page.id),
   ])
-  return serializeDocsPage(page, wikiId, wikiParentId, latest, revisionCount)
+  return serializeDocsPage(
+    page,
+    ownership,
+    page.parentPageId,
+    latest,
+    revisionCount
+  )
+}
+
+async function ownershipFor(
+  tenantId: string,
+  rows: repository.ResolvedDocsPage['page'][]
+): Promise<Map<string, repository.PrimaryIssueRun>> {
+  return repository.primaryIssueRunForPages(
+    tenantId,
+    rows.map((row) => row.id)
+  )
+}
+
+const EMPTY_OWNERSHIP: repository.PrimaryIssueRun = {
+  issueId: null,
+  runId: null,
 }
 
 export async function listPages(
@@ -103,14 +121,16 @@ export async function listPages(
     }
   )
   const hasMore = rows.length > query.limit
+  const ownership = await ownershipFor(
+    scope.data.tenant.id,
+    rows.slice(0, query.limit)
+  )
   const items = await Promise.all(
     rows.slice(0, query.limit).map(async (row) => {
-      const wikiId = (await repository.wikiIdForDocsPage(row.id)) ?? row.id
       return serializePage(
         scope.data.tenant.id,
-        scope.data.project.id,
         row,
-        wikiId
+        ownership.get(row.id) ?? EMPTY_OWNERSHIP
       )
     })
   )
@@ -141,28 +161,26 @@ export async function listPageSummaries(
       runId: query.run_id,
     }
   )
-  const standings = await repository.documentStanding(
-    scope.data.tenant.id,
-    scope.data.project.id,
-    rows.slice(0, query.limit).map((row) => row.id),
-    query.issue_id
-  )
-  const items = await Promise.all(
-    rows.slice(0, query.limit).map(async (row) => {
-      const [wikiId, wikiParentId] = await Promise.all([
-        repository.wikiIdForDocsPage(row.id),
+  const pageRows = rows.slice(0, query.limit)
+  const [standings, ownership] = await Promise.all([
+    repository.documentStanding(
+      scope.data.tenant.id,
+      scope.data.project.id,
+      pageRows.map((row) => row.id),
+      query.issue_id
+    ),
+    ownershipFor(scope.data.tenant.id, pageRows),
+  ])
+  const items = pageRows.map((row) => ({
+    ...serializePlanPageSummary(
+      toPlanPageRow(
+        row,
+        ownership.get(row.id) ?? EMPTY_OWNERSHIP,
         row.parentPageId
-          ? repository.wikiIdForDocsPage(row.parentPageId)
-          : null,
-      ])
-      return {
-        ...serializeWikiPageSummary(
-          toWikiPageRow(row, wikiId ?? row.id, wikiParentId)
-        ),
-        ...standings.get(row.id),
-      }
-    })
-  )
+      )
+    ),
+    ...standings.get(row.id),
+  }))
   return {
     data: { items, hasMore: rows.length > query.limit, totalCount: null },
     error: null,
@@ -173,7 +191,7 @@ export async function retrievePage(
   organizationId: string,
   projectRef: string,
   pageRef: string
-): Promise<ServiceResult<SerializedWikiPage>> {
+): Promise<ServiceResult<SerializedPlanPage>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
   const resolved = await repository.resolvePageRef(
@@ -184,15 +202,15 @@ export async function retrievePage(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
+  const ownership = await ownershipFor(scope.data.tenant.id, [resolved.page])
   return {
     data: await serializePage(
       scope.data.tenant.id,
-      scope.data.project.id,
       resolved.page,
-      resolved.wikiId
+      ownership.get(resolved.page.id) ?? EMPTY_OWNERSHIP
     ),
     error: null,
   }
@@ -214,17 +232,17 @@ export async function listRevisions(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
   const entries = await repository.listRevisions(resolved.page.id, {
     limit: query.limit,
-    startingAfterWikiId: query.starting_after,
+    startingAfter: query.starting_after,
   })
   const items = entries
     .slice(0, query.limit)
-    .map((entry) => serializeDocsRevision(resolved.wikiId, entry))
-    .filter((item): item is SerializedWikiRevision => item !== null)
+    .map((entry) => serializeDocsRevision(resolved.page.id, entry))
+    .filter((item): item is SerializedPlanRevision => item !== null)
   return {
     data: { items, hasMore: entries.length > query.limit, totalCount: null },
     error: null,
@@ -236,7 +254,7 @@ export async function retrieveRevision(
   projectRef: string,
   pageRef: string,
   revisionRef: string
-): Promise<ServiceResult<SerializedWikiRevision>> {
+): Promise<ServiceResult<SerializedPlanRevision>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
   const resolved = await repository.resolvePageRef(
@@ -247,20 +265,20 @@ export async function retrieveRevision(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
-  const entry = await repository.retrieveRevisionByWikiId(
+  const entry = await repository.retrieveRevisionById(
     resolved.page.id,
     revisionRef
   )
   const serialized = entry
-    ? serializeDocsRevision(resolved.wikiId, entry)
+    ? serializeDocsRevision(resolved.page.id, entry)
     : null
   if (!serialized) {
     return {
       data: null,
-      error: getError('projects/wiki-revision-not-found'),
+      error: getError('projects/plan-revision-not-found'),
     }
   }
   return { data: serialized, error: null }
@@ -271,7 +289,7 @@ export async function listPagesByRun(
   projectRef: string,
   runId: string,
   kind?: string | null
-): Promise<ServiceResult<SerializedWikiPage[]>> {
+): Promise<ServiceResult<SerializedPlanPage[]>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (scope.error) return { data: null, error: scope.error }
   const rows = await repository.listPagesByRun(
@@ -280,15 +298,14 @@ export async function listPagesByRun(
     runId,
     kind
   )
-  const items: SerializedWikiPage[] = []
+  const ownership = await ownershipFor(scope.data.tenant.id, rows)
+  const items: SerializedPlanPage[] = []
   for (const row of rows) {
-    const wikiId = (await repository.wikiIdForDocsPage(row.id)) ?? row.id
     items.push(
       await serializePage(
         scope.data.tenant.id,
-        scope.data.project.id,
         row,
-        wikiId
+        ownership.get(row.id) ?? EMPTY_OWNERSHIP
       )
     )
   }
@@ -309,21 +326,22 @@ export async function listPagesByIssue(
     issueId,
     kind
   )
-  const standings = await repository.documentStanding(
-    scope.data.tenant.id,
-    scope.data.project.id,
-    rows.map((row) => row.id),
-    issueId
-  )
+  const [standings, ownership] = await Promise.all([
+    repository.documentStanding(
+      scope.data.tenant.id,
+      scope.data.project.id,
+      rows.map((row) => row.id),
+      issueId
+    ),
+    ownershipFor(scope.data.tenant.id, rows),
+  ])
   const items = []
   for (const row of rows) {
-    const wikiId = (await repository.wikiIdForDocsPage(row.id)) ?? row.id
     items.push({
       ...(await serializePage(
         scope.data.tenant.id,
-        scope.data.project.id,
         row,
-        wikiId
+        ownership.get(row.id) ?? EMPTY_OWNERSHIP
       )),
       ...standings.get(row.id),
     })
@@ -349,25 +367,24 @@ export async function retrievePlanSnapshot(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
-  const entry = await repository.retrieveRevisionByWikiId(
+  const entry = await repository.retrieveRevisionById(
     resolved.page.id,
     revisionRef
   )
-  const snapshot =
-    entry && entry.revision.wikiSourceRef
-      ? serializeDocsPlanSnapshot(
-          page.data,
-          entry.revision.wikiSourceRef,
-          entry
-        )
-      : null
+  const snapshot = entry
+    ? serializeDocsPlanSnapshot(page.data, entry.revision.id, entry, {
+        status: entry.revision.planStatus,
+        summary: entry.revision.planSummary,
+        sourceRef: entry.revision.planSourceRef,
+      })
+    : null
   if (!snapshot) {
     return {
       data: null,
-      error: getError('projects/wiki-revision-not-found'),
+      error: getError('projects/plan-revision-not-found'),
     }
   }
   return { data: snapshot, error: null }
@@ -400,14 +417,12 @@ export async function listPlans(
   const hasMore = rows.length > query.limit
   const items = await Promise.all(
     rows.slice(0, query.limit).map(async (row) => {
-      const wikiId = (await repository.wikiIdForDocsPage(row.id)) ?? row.id
       const [latest, revisionCount] = await Promise.all([
         repository.latestRevision(row),
         repository.countRevisions(row.id),
       ])
       return serializeDocsPlanSummary({
         page: row,
-        wikiId,
         format:
           latest?.snapshot?.contentFormat === 'richdoc'
             ? 'richdoc'
@@ -434,28 +449,26 @@ export async function retrievePlan(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
   if (!isDocsPlanKind(resolved.page.planKind)) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
-  const [context, associations, latest, revisionCount, wikiParentId] =
+  const [context, associations, latest, revisionCount, ownership] =
     await Promise.all([
       repository.planContext(
         scope.data.tenant.id,
         scope.data.project.id,
-        resolved.wikiId
+        resolved.page.id
       ),
       repository.readAssociations(resolved.page),
       repository.latestRevision(resolved.page),
       repository.countRevisions(resolved.page.id),
-      resolved.page.parentPageId
-        ? repository.wikiIdForDocsPage(resolved.page.parentPageId)
-        : null,
+      ownershipFor(scope.data.tenant.id, [resolved.page]),
     ])
   const titles = await associationTitles(
     scope.data.tenant.id,
@@ -465,8 +478,8 @@ export async function retrievePlan(
   return {
     data: serializeDocsPlan({
       page: resolved.page,
-      wikiId: resolved.wikiId,
-      wikiParentId,
+      ownership: ownership.get(resolved.page.id) ?? EMPTY_OWNERSHIP,
+      parentId: resolved.page.parentPageId,
       latest,
       format:
         latest?.snapshot?.contentFormat === 'richdoc' ? 'richdoc' : 'markdown',
@@ -503,19 +516,19 @@ export async function planHistory(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
   const entries = await repository.listRevisions(resolved.page.id, {
     limit: query.limit,
-    startingAfterWikiId: query.starting_after,
+    startingAfter: query.starting_after,
   })
   const items: DocsPlanHistoryItem[] = entries
     .slice(0, query.limit)
     .map((entry) => ({
-      object: 'projects.wiki-revision' as const,
-      id: entry.revision.wikiSourceRef ?? entry.revision.id,
-      pageId: resolved.wikiId,
+      object: 'projects.plan-revision' as const,
+      id: entry.revision.id,
+      pageId: resolved.page.id,
       title: entry.snapshot?.title ?? resolved.page.title,
       authorUserId:
         entry.revision.draftedByKind === 'user'
@@ -594,7 +607,7 @@ export async function planLineage(
   if (!resolved) {
     return {
       data: null,
-      error: getError('projects/wiki-page-not-found'),
+      error: getError('projects/plan-not-found'),
     }
   }
   const links = await repository.listSupersedesLinks(
@@ -602,22 +615,14 @@ export async function planLineage(
     scope.data.project.id,
     resolved.page.id
   )
-  const docsIds = [
-    ...new Set(
-      links.flatMap((l) => [l.successorDocsId, ...l.predecessorDocsIds])
-    ),
-  ]
-  const wikiIds = await repository.wikiIdsForDocsPages(docsIds)
   const items = links.slice(0, 100).map((link) =>
     planLineageSchema.parse({
       object: 'projects.plan-lineage',
       id: link.id,
       tenantId: scope.data.tenant.id,
       projectId: scope.data.project.id,
-      successorId: wikiIds.get(link.successorDocsId) ?? link.successorDocsId,
-      predecessorIds: link.predecessorDocsIds.map(
-        (id) => wikiIds.get(id) ?? id
-      ),
+      successorId: link.successorDocsId,
+      predecessorIds: link.predecessorDocsIds,
       targetType: link.targetType,
       targetId: link.targetId,
       reason: link.reason,
@@ -629,4 +634,13 @@ export async function planLineage(
     data: { items, hasMore: links.length > 100, totalCount: null },
     error: null,
   }
+}
+
+/** Pinned plan revision body for change tours. Null when unresolved. */
+export async function readPlanRevisionBody(
+  tenantId: string,
+  pageId: string,
+  revisionId: string
+) {
+  return repository.findPlanRevisionBody(tenantId, pageId, revisionId)
 }

@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  tenants: { resolveTenant: vi.fn() },
+  projects: { resolveProject: vi.fn() },
+  pages: { resolvePageRef: vi.fn() },
+  repository: {
+    listNavPages: vi.fn(),
+    getPageWithSections: vi.fn(),
+    listPageRevisions: vi.fn(),
+    searchDocs: vi.fn(),
+  },
+}))
+
+vi.mock('../../tenants/index.js', () => mocks.tenants)
+vi.mock('../../projects/index.js', () => mocks.projects)
+vi.mock('../docs.repository.js', () => mocks.pages)
+vi.mock('../docs.reads.repository.js', () => mocks.repository)
+
+const reads = await import('../docs.reads.js')
+
+function pageRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'dpg_1',
+    tenantId: 'ten_1',
+    projectId: 'prj_1',
+    key: 'live/overview',
+    title: 'Live overview',
+    summary: 'Presence at a glance.',
+    entityId: 'swent_1',
+    mode: 'overview',
+    audience: 'developer',
+    visibility: 'internal',
+    lifecycle: 'active',
+    parentPageId: null,
+    navigationOrder: 1,
+    publishedRevisionId: 'drv_pub',
+    createdAt: 1n,
+    updatedAt: 2n,
+    ...overrides,
+  }
+}
+
+function sectionRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'dsec_1',
+    tenantId: 'ten_1',
+    projectId: 'prj_1',
+    pageId: 'dpg_1',
+    key: 'overview',
+    title: 'Overview',
+    order: 1,
+    owner: 'authored',
+    bodyMarkdown: 'Presence tracks live agents.',
+    sourceFingerprint: null,
+    verifiedRevision: null,
+    verifiedAt: null,
+    visibility: 'internal',
+    version: 2,
+    createdAt: 1n,
+    updatedAt: 2n,
+    ...overrides,
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
+  mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1', key: 'demo' })
+})
+
+describe('docs reads', () => {
+  it('lists nav pages', async () => {
+    mocks.repository.listNavPages.mockResolvedValue([
+      {
+        id: 'dpg_1',
+        key: 'live/overview',
+        title: 'Live overview',
+        summary: null,
+        mode: 'overview',
+        lifecycle: 'active',
+        entityId: null,
+        parentPageId: null,
+        navigationOrder: 1,
+      },
+    ])
+    const result = await reads.listNav('org_1', 'demo')
+    expect(result.error).toBeNull()
+    expect(result.data).toHaveLength(1)
+    expect(result.data![0]).toMatchObject({
+      id: 'dpg_1',
+      key: 'live/overview',
+      mode: 'overview',
+    })
+  })
+
+  it('retrieves page detail with sections and breadcrumb parents', async () => {
+    const child = pageRow({
+      id: 'dpg_2',
+      key: 'live/presence',
+      parentPageId: 'dpg_1',
+    })
+    const parent = pageRow()
+    mocks.pages.resolvePageRef.mockImplementation(
+      async (_t: string, _p: string, ref: string) => {
+        if (ref === 'live/presence' || ref === 'dpg_2')
+          return { page: child, wikiId: 'dpg_2' }
+        if (ref === 'dpg_1') return { page: parent, wikiId: 'dpg_1' }
+        return null
+      }
+    )
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...child,
+      sections: [sectionRow({ pageId: 'dpg_2' })],
+    })
+    const result = await reads.retrieveDetail('org_1', 'demo', 'live/presence')
+    expect(result.error).toBeNull()
+    expect(result.data!.object).toBe('projects.docs-page-detail')
+    expect(result.data!.page.id).toBe('dpg_2')
+    expect(result.data!.sections.map((s) => s.id)).toEqual(['dsec_1'])
+    expect(result.data!.sections[0]!.createdAt).toBe(1)
+    expect(result.data!.parents.map((p) => p.id)).toEqual(['dpg_1'])
+  })
+
+  it('returns page-not-found for unknown refs', async () => {
+    mocks.pages.resolvePageRef.mockResolvedValue(null)
+    const result = await reads.retrieveDetail('org_1', 'demo', 'missing')
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/docs-page-not-found' })
+  })
+
+  it('lists revisions newest-first', async () => {
+    mocks.pages.resolvePageRef.mockResolvedValue({
+      page: pageRow(),
+      wikiId: 'dpg_1',
+    })
+    mocks.repository.listPageRevisions.mockResolvedValue([
+      {
+        id: 'drv_2',
+        tenantId: 'ten_1',
+        projectId: 'prj_1',
+        pageId: 'dpg_1',
+        state: 'published',
+        runId: 'run_1',
+        executionId: 'exe_1',
+        branch: null,
+        pullRequestUrl: null,
+        baseRevision: null,
+        headRevision: null,
+        mergeRevision: 'sha9',
+        draftedByKind: 'execution',
+        draftedById: 'exe_1',
+        createdAt: 9n,
+        publishedAt: 10n,
+      },
+    ])
+    const result = await reads.listRevisions('org_1', 'demo', 'dpg_1', 25)
+    expect(result.error).toBeNull()
+    expect(result.data).toHaveLength(1)
+    expect(result.data![0]).toMatchObject({
+      object: 'projects.docs-revision',
+      id: 'drv_2',
+      state: 'published',
+      publishedAt: 10,
+    })
+    expect(mocks.repository.listPageRevisions).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'dpg_1',
+      25
+    )
+  })
+
+  it('ranks title matches above section matches in search', async () => {
+    mocks.repository.searchDocs.mockResolvedValue({
+      pages: [
+        {
+          id: 'dpg_1',
+          key: 'live/overview',
+          title: 'Live overview',
+          summary: null,
+        },
+      ],
+      sections: [
+        {
+          id: 'dsec_9',
+          key: 'recovery',
+          title: 'Recovery',
+          page: { id: 'dpg_2', key: 'live/recovery', title: 'Live recovery' },
+        },
+      ],
+    })
+    const result = await reads.search('org_1', 'demo', 'live')
+    expect(result.error).toBeNull()
+    expect(result.data!.object).toBe('projects.docs-search-results')
+    expect(result.data!.items.map((i) => i.match)).toEqual([
+      'title',
+      'section-body',
+    ])
+    expect(result.data!.items[1]).toMatchObject({
+      pageKey: 'live/recovery',
+      sectionKey: 'recovery',
+    })
+  })
+})

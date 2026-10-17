@@ -454,6 +454,12 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     verificationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']).optional(),
+    docsEnforcementPolicy: z
+      .enum(['advisory', 'required-for-health'])
+      .optional(),
+    docsTier1Gate: z.boolean().optional(),
+    docsRigor: z.enum(['lightweight', 'standard', 'regulated']).optional(),
+    docsSignoffPolicy: z.enum(['off', 'required']).optional(),
     reconciliationPolicy: z.enum(['off', 'recommended', 'required']).optional(),
     developmentLinkPolicy: z
       .enum(['off', 'when-known', 'required-for-health'])

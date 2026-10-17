@@ -50,12 +50,12 @@ import { createWorkflowsRouter } from '../modules/workflows/workflows.routes.js'
 import { createActivityRouter } from '../modules/collaboration/activity.routes.js'
 import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
 import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
-import { createWikiRouter } from '../modules/wiki/wiki.routes.js'
 import {
   createSoftwareRouter,
   createReconciliationRouter,
 } from '../modules/software/index.js'
-import { createPlansRouter } from '../modules/wiki/wiki.plans.routes.js'
+import { createPlansRouter } from '../modules/docs/docs.plans.routes.js'
+import { createDocsRouter } from '../modules/docs/index.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'
 import {
@@ -136,12 +136,12 @@ export function buildRoutes() {
     createDiscussionsRouter()
   )
   router.use(
-    '/v1/organizations/:organizationId/projects/:projectId/wiki',
-    createWikiRouter()
-  )
-  router.use(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',
     createSoftwareRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/docs',
+    createDocsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plan-artifacts',

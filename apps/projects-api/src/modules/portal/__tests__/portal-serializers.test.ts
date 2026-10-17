@@ -7,7 +7,6 @@ import {
   serializePortalIssue,
   serializePortalMilestone,
   serializePortalMilestoneComment,
-  serializePortalWikiPage,
 } from '../portal.serializers.js'
 
 const issueRow = {
@@ -191,49 +190,6 @@ describe('portal serializers', () => {
       'postCount',
     ])
       expect(serialized).not.toHaveProperty(internal)
-  })
-
-  it('strips wiki internals like revision counts', () => {
-    const serialized = serializePortalWikiPage({
-      object: 'projects.wiki-page',
-      id: 'wpg_1',
-      tenantId: 'ten_alpha',
-      projectId: 'prj_alpha',
-      slug: 'kickoff',
-      title: 'Kickoff',
-      body: 'Notes',
-      contentFormat: 'markdown',
-      content: null,
-      contentSchemaVersion: null,
-      currentRevisionId: 'wrv_1',
-      parentPageId: null,
-      issueId: null,
-      runId: null,
-      kind: null,
-      planStatus: null,
-      planSourceRef: null,
-      planSummary: null,
-      revisionCount: 4,
-      authorUserId: null,
-      authorExecutionId: null,
-      createdAt: 1787767200,
-      updatedAt: 1787767300,
-    })
-
-    expect(Object.keys(serialized).sort()).toEqual(
-      [
-        'body',
-        'id',
-        'object',
-        'parentPageId',
-        'projectId',
-        'slug',
-        'title',
-        'updatedAt',
-      ].sort()
-    )
-    expect(serialized).not.toHaveProperty('revisionCount')
-    expect(serialized).not.toHaveProperty('tenantId')
   })
 
   it('strips attachment internals like creator and tenant', () => {

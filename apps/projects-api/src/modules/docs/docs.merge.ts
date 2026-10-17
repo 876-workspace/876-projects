@@ -1,0 +1,263 @@
+import type {
+  DocsHealth,
+  DocsMergeInput,
+  DocsMergeResult,
+} from '@876/projects/contracts'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { collectIntegrationOperationsSnapshot } from '../integration/integration.snapshot.js'
+import * as projects from '../projects/index.js'
+import * as software from '../software/index.js'
+import * as tenants from '../tenants/index.js'
+import * as contextRepository from './docs.context.repository.js'
+import * as mergeRepository from './docs.merge.repository.js'
+import * as reconcileRepository from './docs.reconcile.repository.js'
+import { evaluateRunDocs } from './docs.reconcile.js'
+import { refreshGeneratedSections } from './docs.generators.js'
+import * as revisions from './docs.revisions.repository.js'
+import { resolveDocsImpact } from './docs.resolver.js'
+import * as resolverRepository from './docs.resolver.repository.js'
+
+/**
+ * M18 post-merge reconciliation. Runs without an active AI when code
+ * merges: resolves impact over the recorded change set, verifies run
+ * drafts against live section versions, promotes valid drafts, refreshes
+ * generated reference, moves stored fingerprints to merge-observed
+ * values, and records computed health. Squashed and manual merges work
+ * because verification is version-based, never SHA-chained.
+ */
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+export async function reconcilePostMerge(
+  organizationId: string,
+  projectRef: string,
+  input: DocsMergeInput
+): Promise<ServiceResult<DocsMergeResult>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const run = await software.findRunForReconcile(
+    tenant.id,
+    project.id,
+    input.runId
+  )
+  if (!run) return { data: null, error: getError('projects/run-not-found') }
+
+  const warnings: string[] = []
+
+  // Actual merged change set: every recorded change for the Run.
+  const recorded = await software.listRunChanges(tenant.id, run.id)
+  const pathsByRepository = new Map<string, string[]>()
+  for (const change of recorded) {
+    const list = pathsByRepository.get(change.repositoryId) ?? []
+    for (const item of change.changedPaths) list.push(item.path)
+    pathsByRepository.set(change.repositoryId, list)
+  }
+  const calls =
+    pathsByRepository.size > 0
+      ? [...pathsByRepository.entries()].map(([repositoryId, paths]) => ({
+          repositoryId,
+          paths: [...new Set(paths)],
+        }))
+      : input.repositoryId
+        ? [{ repositoryId: input.repositoryId, paths: [] as string[] }]
+        : [{ repositoryId: null as string | null, paths: [] as string[] }]
+  for (const call of calls) {
+    const impact = await resolveDocsImpact(organizationId, projectRef, {
+      runId: run.id,
+      issueId: run.issueId,
+      repositoryId: call.repositoryId,
+      baseRevision: input.baseRevision,
+      headRevision: input.mergeRevision,
+      changedPaths: call.paths,
+      contracts: input.contracts,
+    })
+    if (!impact.data) return { data: null, error: impact.error }
+  }
+
+  // Draft verification: snapshots must still sit exactly one version
+  // ahead of live; new-section keys must not collide with live keys.
+  const drafts = await mergeRepository.listDraftsForRun(
+    tenant.id,
+    project.id,
+    run.id
+  )
+  const promotedRevisions: string[] = []
+  const skippedDrafts: string[] = []
+  for (const draft of drafts) {
+    const liveById = new Map(
+      draft.page.sections.map((section) => [section.id, section])
+    )
+    const liveKeys = new Set(draft.page.sections.map((section) => section.key))
+    let valid = true
+    for (const snapshot of draft.sections) {
+      if (snapshot.sectionId) {
+        const live = liveById.get(snapshot.sectionId)
+        if (!live || live.version !== snapshot.version - 1) {
+          valid = false
+          break
+        }
+      } else if (liveKeys.has(snapshot.key)) {
+        valid = false
+        break
+      }
+    }
+    if (!valid) {
+      warnings.push(
+        `Draft ${draft.id} conflicts with live sections; left for agent repair.`
+      )
+      skippedDrafts.push(draft.id)
+      continue
+    }
+    const promoted = await revisions.publishRevision(
+      tenant.id,
+      project.id,
+      draft.pageId,
+      draft.id,
+      { mergeRevision: input.mergeRevision, now: BigInt(nowUnixSeconds()) }
+    )
+    if (!promoted) {
+      warnings.push(`Draft ${draft.id} is no longer promotable; skipped.`)
+      skippedDrafts.push(draft.id)
+      continue
+    }
+    promotedRevisions.push(promoted.revision.id)
+    // First publication marks the bound entity documented.
+    if (draft.page.entityId)
+      await software.setEntityDocDepth(
+        tenant.id,
+        project.id,
+        draft.page.entityId,
+        'documented',
+        draft.pageId
+      )
+  }
+
+  // Generated refresh over pages in the run's obligation scope.
+  const obligations = await reconcileRepository.listRunObligations(
+    tenant.id,
+    project.id,
+    run.id
+  )
+  const entityIds = [...new Set(obligations.map((o) => o.entityId))]
+  const refreshedSections: string[] = []
+  if (entityIds.length > 0) {
+    const pages = await contextRepository.listPagesByEntityIds(
+      tenant.id,
+      project.id,
+      entityIds
+    )
+    const items: Array<{
+      sectionId: string
+      generator: 'mcp-tool-registry' | 'openapi'
+      snapshot: unknown
+    }> = []
+    const openapiSnapshot = collectIntegrationOperationsSnapshot()
+    for (const page of pages) {
+      for (const section of page.sections) {
+        if (section.owner === 'generated-tool-registry') {
+          if (input.mcpSnapshot === null || input.mcpSnapshot === undefined) {
+            warnings.push(
+              `Section ${section.id} needs an MCP snapshot; skipped.`
+            )
+            continue
+          }
+          items.push({
+            sectionId: section.id,
+            generator: 'mcp-tool-registry',
+            snapshot: input.mcpSnapshot,
+          })
+        } else if (section.owner === 'generated-openapi') {
+          items.push({
+            sectionId: section.id,
+            generator: 'openapi',
+            snapshot: openapiSnapshot,
+          })
+        }
+      }
+    }
+    if (items.length > 0) {
+      const refreshed = await refreshGeneratedSections(
+        organizationId,
+        projectRef,
+        { sections: items, verifiedSha: input.mergeRevision }
+      )
+      if (refreshed.error) return { data: null, error: refreshed.error }
+      refreshedSections.push(
+        ...refreshed.data.refreshed.map((entry) => entry.sectionId)
+      )
+      warnings.push(...refreshed.data.warnings)
+    }
+  }
+
+  // Fingerprint verification: stored fingerprints move to merge-observed
+  // values so the next change compares against merged truth.
+  const updatedBindings: string[] = []
+  if (input.contracts.length > 0) {
+    const bindings = await resolverRepository.listEntityBindings(
+      tenant.id,
+      project.id,
+      input.repositoryId ?? null
+    )
+    for (const contract of input.contracts) {
+      const match = bindings.find(
+        (binding) =>
+          binding.kind === 'path' &&
+          (contract.path === binding.locator ||
+            contract.path.startsWith(`${binding.locator}/`)) &&
+          (binding.fingerprintType === null ||
+            binding.fingerprintType === contract.type)
+      )
+      if (!match) continue
+      if (match.contractFingerprint === contract.fingerprint) continue
+      await mergeRepository.updateBindingFingerprint(match.bindingId, {
+        contractFingerprint: contract.fingerprint,
+        fingerprintType: contract.type,
+        fingerprintSource: contract.source ?? match.fingerprintSource,
+      })
+      updatedBindings.push(match.bindingId)
+    }
+  }
+
+  const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id)
+  const health: DocsHealth = evaluation.health
+  const counts = evaluation.counts
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  await software.runInTransaction(async (tx) => {
+    const locked = await software.lockRunForReconcile(tx, tenant.id, run.id)
+    if (!locked) throw new Error('The Run no longer exists.')
+    await software.recordRunDocsOutcome(tx, run.id, {
+      docsStatus: health,
+      docsNote:
+        `post-merge ${input.mergeRevision.slice(0, 7)}: open ${counts.open} · ` +
+        `satisfied ${counts.satisfied} · attested ${counts.attested} · ` +
+        `blocked ${counts.blocked} · waived ${counts.waived}`,
+      publicContractChanged: input.contracts.length > 0,
+      headRevision: input.mergeRevision,
+      reconciledAt: now,
+      reconciledByExecutionId: null,
+      reconciliationSourceRef: `merge:${input.mergeRevision}`,
+      documentationEvidence: evaluation.evidence,
+      updatedAt: now,
+    })
+  })
+
+  return {
+    data: {
+      object: 'projects.docs-merge',
+      runId: run.id,
+      promotedRevisions,
+      skippedDrafts,
+      refreshedSections,
+      updatedBindings,
+      docsHealth: health,
+      obligations: counts,
+      warnings,
+    },
+    error: null,
+  }
+}

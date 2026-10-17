@@ -17,7 +17,6 @@ export const visibilityFlagsSchema = z.strictObject({
   allowFiles: z.boolean().optional(),
   allowTime: z.boolean().optional(),
   allowInvoices: z.boolean().optional(),
-  allowWiki: z.boolean().optional(),
 })
 
 export const inviteGrantBodySchema = z.strictObject({
@@ -28,7 +27,6 @@ export const inviteGrantBodySchema = z.strictObject({
   allowFiles: z.boolean().optional(),
   allowTime: z.boolean().optional(),
   allowInvoices: z.boolean().optional(),
-  allowWiki: z.boolean().optional(),
 })
 
 export const updateGrantBodySchema = visibilityFlagsSchema.refine(

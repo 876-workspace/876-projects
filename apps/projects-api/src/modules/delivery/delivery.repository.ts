@@ -425,17 +425,48 @@ export function withRunCompletionWrite<T>(
       run,
       state: async (scope = 'tracking') => {
         if (scope === 'lifecycle') {
-          // Tracking capabilities must not be dependencies of termination.
-          const executions = await tx.execution.findMany({
-            where: { tenantId, runId },
-            select: {
-              id: true,
-              status: true,
-              role: true,
-              parentExecutionId: true,
+          // Tracking capabilities must not be dependencies of termination,
+          // except the explicit opt-in Tier 1 Docs gate: gated projects
+          // refuse completion while contract obligations lack resolution.
+          const [executions, policy, tier1] = await Promise.all([
+            tx.execution.findMany({
+              where: { tenantId, runId },
+              select: {
+                id: true,
+                status: true,
+                role: true,
+                parentExecutionId: true,
+              },
+            }),
+            tx.projectDevelopmentPolicy.findFirst({
+              where: { tenantId, projectId: run.projectId },
+            }),
+            tx.docsObligation.findMany({
+              where: {
+                tenantId,
+                projectId: run.projectId,
+                runId,
+                tier: 1,
+                state: { in: ['open', 'blocked'] },
+              },
+              select: { id: true },
+            }),
+          ])
+          return {
+            run: {
+              ...run,
+              docsDebt: {
+                blocked: 0,
+                oldestBlockedAt: null,
+                tier1Unresolved: tier1.map((o) => o.id),
+              },
             },
-          })
-          return { run, executions, checks: [], criteria: [], reports: [] }
+            policy,
+            executions,
+            checks: [],
+            criteria: [],
+            reports: [],
+          }
         }
         await tx.$queryRaw(Prisma.sql`
           SELECT id FROM projects_issues

@@ -8,7 +8,7 @@ import {
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as wiki from '../wiki/index.js'
+import * as docs from '../docs/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
 import { requireExecutionAdmission } from './delivery.admission.service.js'
@@ -41,7 +41,7 @@ async function validateRunPlanPin(
     return getError('projects/invalid-request', {
       description: 'Plan page and revision must be supplied together.',
     })
-  const snapshot = await wiki.retrievePlanSnapshot(
+  const snapshot = await docs.retrievePlanSnapshot(
     organizationId,
     projectId,
     pageId,
@@ -455,6 +455,8 @@ export async function createRun(
       reportPolicy: policyRow.reportPolicy,
       verificationPolicy: policyRow.verificationPolicy,
       docsImpactPolicy: policyRow.docsImpactPolicy,
+      docsEnforcementPolicy: policyRow.docsEnforcementPolicy ?? undefined,
+      docsTier1Gate: policyRow.docsTier1Gate ?? undefined,
       reconciliationPolicy: policyRow.reconciliationPolicy ?? undefined,
       developmentLinkPolicy: policyRow.developmentLinkPolicy ?? undefined,
       policyVersion: policyRow.policyVersion ?? undefined,
@@ -734,8 +736,9 @@ export async function completeRun(
           data: null,
           error: getError('projects/invalid-run-transition'),
         }
-      // Tracking v2: only hard invariants (active executions) may reject
-      // completion. Inspect tracking gaps separately via development_context.
+      // Tracking v2: only hard invariants (active executions, plus the
+      // opt-in Tier 1 Docs gate) may reject completion. Inspect tracking
+      // gaps separately via development_context.
       const completionState = await store.state('lifecycle')
       const blockers = resolveHardCompletionBlockers(
         completionState,

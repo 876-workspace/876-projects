@@ -5,20 +5,18 @@ import type {
   DocsRevisionSection,
 } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
-import { legacyAssociations } from '../wiki/wiki.associations.repository.js'
-import { rawKindOf } from './docs.serializers.js'
-import { WIKI_BODY_SECTION_KEY, wikiIdAlias } from './wiki-migrate.js'
+import {
+  PLAN_BODY_SECTION_KEY,
+  supersessionSessionId,
+} from './docs.plans.repository.js'
 
 /**
- * Docs-native read repository backing the M3 compatibility API.
- *
- * Every function reads Docs tables only — no Wiki table is touched — and
- * returns rows plus the Wiki ids the compatibility serializers need.
+ * Docs-owned plan reads. Plans live in Docs tables with `planKind` set;
+ * issue/run ownership comes from DocsPageLink rows.
  */
 
 export type ResolvedDocsPage = {
   page: DocsPage
-  wikiId: string
 }
 
 const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
@@ -36,13 +34,9 @@ export async function resolvePageRef(
       ...LIVE_PAGE,
     },
   })
-  if (direct) {
-    const wikiId = await wikiIdForDocsPage(direct.id)
-    if (wikiId) return { page: direct, wikiId }
-    return { page: direct, wikiId: direct.id }
-  }
+  if (direct) return { page: direct }
   const alias = await prisma.docsAlias.findFirst({
-    where: { tenantId, projectId, alias: wikiIdAlias(ref) },
+    where: { tenantId, projectId, alias: ref },
     include: { page: true },
   })
   if (
@@ -52,44 +46,7 @@ export async function resolvePageRef(
   ) {
     return null
   }
-  return { page: alias.page, wikiId: ref }
-}
-
-export async function wikiIdForDocsPage(
-  docsPageId: string
-): Promise<string | null> {
-  const alias = await prisma.docsAlias.findFirst({
-    where: { pageId: docsPageId, alias: { startsWith: 'wiki:' } },
-    select: { alias: true },
-  })
-  if (!alias) return null
-  return alias.alias.slice('wiki:'.length)
-}
-
-export async function wikiIdsForDocsPages(
-  docsPageIds: string[]
-): Promise<Map<string, string>> {
-  if (docsPageIds.length === 0) return new Map()
-  const aliases = await prisma.docsAlias.findMany({
-    where: { pageId: { in: docsPageIds }, alias: { startsWith: 'wiki:' } },
-    select: { pageId: true, alias: true },
-  })
-  return new Map(
-    aliases.map((row) => [row.pageId, row.alias.slice('wiki:'.length)])
-  )
-}
-
-export async function docsPageForWikiId(
-  tenantId: string,
-  projectId: string,
-  wikiId: string
-): Promise<DocsPage | null> {
-  const alias = await prisma.docsAlias.findFirst({
-    where: { tenantId, projectId, alias: wikiIdAlias(wikiId) },
-    include: { page: true },
-  })
-  if (!alias || alias.page.lifecycle === 'archived') return null
-  return alias.page
+  return { page: alias.page }
 }
 
 export type ListDocsPagesOptions = {
@@ -110,73 +67,58 @@ export async function listPages(
     if (options.parentPageId === null) {
       parentDocsId = null
     } else {
-      const parent = await docsPageForWikiId(
-        tenantId,
-        projectId,
-        options.parentPageId
-      )
+      const parent = await prisma.docsPage.findFirst({
+        where: {
+          tenantId,
+          projectId,
+          OR: [{ id: options.parentPageId }, { key: options.parentPageId }],
+          ...LIVE_PAGE,
+        },
+      })
       if (!parent) return []
       parentDocsId = parent.id
     }
-  }
-  // The UI paginates with Wiki cursors; translate to the Docs cursor. An
-  // untranslatable cursor passes through so Prisma raises the same
-  // record-not-found error the Wiki query would raise.
-  let cursor = options.startingAfter
-  if (cursor) {
-    const target = await docsPageForWikiId(tenantId, projectId, cursor)
-    if (target) cursor = target.id
   }
   return prisma.docsPage.findMany({
     where: {
       tenantId,
       projectId,
       ...LIVE_PAGE,
+      planKind: { not: null },
       ...(parentDocsId !== undefined ? { parentPageId: parentDocsId } : {}),
       ...(options.issueId
         ? {
-            OR: [
-              { wikiIssueId: options.issueId },
-              {
-                links: {
-                  some: {
-                    tenantId,
-                    targetType: 'issue',
-                    targetId: options.issueId,
-                  },
-                },
+            links: {
+              some: {
+                tenantId,
+                targetType: 'issue',
+                targetId: options.issueId,
               },
-            ],
+            },
           }
         : {}),
       ...(options.runId
         ? {
-            OR: [
-              { wikiRunId: options.runId },
-              {
-                links: {
-                  some: {
-                    tenantId,
-                    targetType: 'run',
-                    targetId: options.runId,
-                  },
-                },
+            links: {
+              some: {
+                tenantId,
+                targetType: 'run',
+                targetId: options.runId,
               },
-            ],
+            },
           }
         : {}),
     },
-    cursor: cursor ? { id: cursor } : undefined,
-    skip: cursor ? 1 : 0,
+    cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
+    skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ updatedAt: 'desc' }, { wikiSourceId: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
   })
 }
 
 /**
- * M3 compat: translate a legacy raw-kind page filter to the folded planKind
- * column. Metadata rows exist only on kind='plan' pages, so raw 'plan' spans
- * the bare value plus every metadata kind. Remove in M6.
+ * Translate a raw-kind page filter to the folded planKind column. Raw 'plan'
+ * spans the bare value plus every standalone metadata kind.
  */
 function planKindPredicateForRawKind(kind: string | null) {
   if (kind === null) return { planKind: null }
@@ -197,14 +139,10 @@ export async function listPagesByRun(
     where: {
       tenantId,
       projectId,
-      OR: [
-        { wikiRunId: runId },
-        { links: { some: { tenantId, targetType: 'run', targetId: runId } } },
-      ],
+      links: { some: { tenantId, targetType: 'run', targetId: runId } },
       ...LIVE_PAGE,
       ...(kind !== undefined ? planKindPredicateForRawKind(kind) : {}),
     },
-    // Mirrors the legacy ByRun ordering exactly (no id tiebreak).
     orderBy: { updatedAt: 'desc' },
   })
 }
@@ -219,16 +157,11 @@ export async function listPagesByIssue(
     where: {
       tenantId,
       projectId,
-      OR: [
-        { wikiIssueId: issueId },
-        {
-          links: { some: { tenantId, targetType: 'issue', targetId: issueId } },
-        },
-      ],
+      links: { some: { tenantId, targetType: 'issue', targetId: issueId } },
       ...LIVE_PAGE,
       ...(kind !== undefined ? planKindPredicateForRawKind(kind) : {}),
     },
-    orderBy: [{ updatedAt: 'desc' }, { wikiSourceId: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
   })
 }
 
@@ -244,7 +177,7 @@ async function snapshotsFor(
   const snapshots = await prisma.docsRevisionSection.findMany({
     where: {
       revisionId: { in: revisions.map((r) => r.id) },
-      key: WIKI_BODY_SECTION_KEY,
+      key: PLAN_BODY_SECTION_KEY,
     },
   })
   return new Map(snapshots.map((s) => [s.revisionId, s]))
@@ -263,7 +196,13 @@ export async function latestRevision(
     }
   }
   const [top] = await prisma.docsRevisionSection.findMany({
-    where: { key: WIKI_BODY_SECTION_KEY, revision: { pageId: page.id } },
+    where: {
+      key: PLAN_BODY_SECTION_KEY,
+      revision: {
+        pageId: page.id,
+        state: { in: ['published', 'superseded'] },
+      },
+    },
     include: { revision: true },
     orderBy: { version: 'desc' },
     take: 1,
@@ -277,16 +216,15 @@ export async function countRevisions(docsPageId: string): Promise<number> {
 }
 
 /**
- * Revision history, newest first. Snapshot versions are the migration's
- * chronological sequence, which matches Wiki `planRevisionNumber` ordering
- * (verified: zero mismatches on the migrated corpus).
+ * Revision history, newest first. Snapshot versions are the chronological
+ * plan sequence (1, 2, 3, ...).
  */
 export async function listRevisions(
   docsPageId: string,
-  options: { limit: number; startingAfterWikiId?: string }
+  options: { limit: number; startingAfter?: string }
 ): Promise<DocsRevisionWithSnapshot[]> {
   const sections = await prisma.docsRevisionSection.findMany({
-    where: { key: WIKI_BODY_SECTION_KEY, revision: { pageId: docsPageId } },
+    where: { key: PLAN_BODY_SECTION_KEY, revision: { pageId: docsPageId } },
     include: { revision: true },
     orderBy: { version: 'desc' },
   })
@@ -294,25 +232,38 @@ export async function listRevisions(
     revision: s.revision,
     snapshot: s as DocsRevisionSection,
   }))
-  if (options.startingAfterWikiId) {
+  if (options.startingAfter) {
     const index = items.findIndex(
-      (item) => item.revision.wikiSourceRef === options.startingAfterWikiId
+      (item) => item.revision.id === options.startingAfter
     )
     items = index === -1 ? [] : items.slice(index + 1)
   }
   return items.slice(0, options.limit + 1)
 }
 
-export async function retrieveRevisionByWikiId(
+export async function retrieveRevisionById(
   docsPageId: string,
-  wikiRevisionId: string
+  revisionId: string
 ): Promise<DocsRevisionWithSnapshot | null> {
   const revision = await prisma.docsRevision.findFirst({
-    where: { pageId: docsPageId, wikiSourceRef: wikiRevisionId },
+    where: { pageId: docsPageId, id: revisionId },
   })
   if (!revision) return null
   const snapshots = await snapshotsFor([revision])
   return { revision, snapshot: snapshots.get(revision.id) ?? null }
+}
+
+/** Pinned plan revision body for change tours. Null when unresolved. */
+export async function findPlanRevisionBody(
+  tenantId: string,
+  pageId: string,
+  revisionId: string
+): Promise<{ title: string; body: string } | null> {
+  const entry = await retrieveRevisionById(pageId, revisionId)
+  if (!entry || entry.revision.tenantId !== tenantId) return null
+  const snapshot = entry.snapshot
+  if (!snapshot || snapshot.bodyMarkdown === null) return null
+  return { title: snapshot.title, body: snapshot.bodyMarkdown }
 }
 
 export async function readAssociations(
@@ -326,28 +277,13 @@ export async function readAssociations(
       NOT: { targetType: 'docs-page' },
     },
     select: { targetType: true, targetId: true, relation: true },
-    // Mirrors the legacy association order exactly: migrated rows sort by
-    // their Wiki association id; derived/supersession rows (null source)
-    // sort after, deterministically.
-    orderBy: [
-      { wikiSourceId: { sort: 'asc', nulls: 'last' } },
-      { targetType: 'asc' },
-      { targetId: 'asc' },
-      { relation: 'asc' },
-    ],
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
-  const all: DocumentLink[] = [
-    ...rows.map((row) => ({
-      targetType: row.targetType as DocumentLink['targetType'],
-      targetId: row.targetId,
-      relation: row.relation as DocumentLink['relation'],
-    })),
-    ...legacyAssociations({
-      issueId: page.wikiIssueId,
-      runId: page.wikiRunId,
-      kind: rawKindOf(page.planKind),
-    }),
-  ]
+  const all: DocumentLink[] = rows.map((row) => ({
+    targetType: row.targetType as DocumentLink['targetType'],
+    targetId: row.targetId,
+    relation: row.relation as DocumentLink['relation'],
+  }))
   return [
     ...new Map(
       all.map((link) => [
@@ -356,6 +292,61 @@ export async function readAssociations(
       ])
     ).values(),
   ]
+}
+
+export type PrimaryIssueRun = { issueId: string | null; runId: string | null }
+
+/**
+ * Batch the owning issue/run per page: the single `plans`-relation issue
+ * link and the single `documents`-relation run link. Mirrors the legacy
+ * page-level derivation exactly.
+ */
+export async function primaryIssueRunForPages(
+  tenantId: string,
+  pageIds: string[]
+): Promise<Map<string, PrimaryIssueRun>> {
+  const result = new Map<string, PrimaryIssueRun>(
+    pageIds.map((id) => [id, { issueId: null, runId: null }])
+  )
+  if (pageIds.length === 0) return result
+  const links = await prisma.docsPageLink.findMany({
+    where: {
+      tenantId,
+      pageId: { in: pageIds },
+      OR: [
+        { targetType: 'issue', relation: 'plans' },
+        { targetType: 'run', relation: 'documents' },
+      ],
+    },
+    select: { pageId: true, targetType: true, targetId: true },
+  })
+  const issues = new Map<string, string[]>()
+  const runs = new Map<string, string[]>()
+  for (const link of links) {
+    const bucket =
+      link.targetType === 'issue'
+        ? issues
+        : link.targetType === 'run'
+          ? runs
+          : null
+    if (!bucket) continue
+    const list = bucket.get(link.pageId) ?? []
+    list.push(link.targetId)
+    bucket.set(link.pageId, list)
+  }
+  for (const [pageId, targetIds] of issues)
+    if (targetIds.length === 1)
+      result.set(pageId, {
+        issueId: targetIds[0]!,
+        runId: result.get(pageId)?.runId ?? null,
+      })
+  for (const [pageId, targetIds] of runs)
+    if (targetIds.length === 1)
+      result.set(pageId, {
+        issueId: result.get(pageId)?.issueId ?? null,
+        runId: targetIds[0]!,
+      })
+  return result
 }
 
 export type ListDocsPlansOptions = {
@@ -372,11 +363,6 @@ export async function listPlans(
   options: ListDocsPlansOptions
 ): Promise<DocsPage[]> {
   const { status, kind, milestoneId } = options
-  let cursor = options.startingAfter
-  if (cursor) {
-    const target = await docsPageForWikiId(tenantId, projectId, cursor)
-    if (target) cursor = target.id
-  }
   return prisma.docsPage.findMany({
     where: {
       tenantId,
@@ -395,9 +381,6 @@ export async function listPlans(
           }
         : {}),
       OR: [
-        // Mirrors the legacy `kind: 'plan' + planMetadata is:` branch: with
-        // meta-first folding, a metadata row exists exactly when planKind is
-        // a metadata kind, so unfiltered lists exclude bare 'plan' rows.
         ...(!kind || kind !== 'implementation'
           ? [
               {
@@ -426,26 +409,24 @@ export async function listPlans(
           : []),
       ],
     },
-    cursor: cursor ? { id: cursor } : undefined,
-    skip: cursor ? 1 : 0,
+    cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
+    skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ updatedAt: 'desc' }, { wikiSourceId: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
   })
 }
 
 /**
- * Plan context mirrors `wiki.plans.repository.planContext`: runs pinned to
- * the Wiki page id. Plan metadata needs no query — the folded planKind /
- * planStatus / planSummary columns already hold the metadata-first values.
- * The `run` table is not a Wiki table, so the pinned-runs query is unchanged.
+ * Plan context: runs pinned to the plan page id. Plan metadata needs no
+ * query — the folded planKind / planStatus / planSummary columns hold it.
  */
 export async function planContext(
   tenantId: string,
   projectId: string,
-  wikiId: string
+  pageId: string
 ) {
   const pinnedRuns = await prisma.run.findMany({
-    where: { tenantId, projectId, planPageId: wikiId },
+    where: { tenantId, projectId, planPageId: pageId },
     select: { id: true, planRevisionId: true },
     take: 100,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -473,29 +454,29 @@ type SupersedesRow = {
 }
 
 function supersedesMetadata(row: SupersedesRow): {
-  wikiSupersessionId: string
+  sessionId: string
   targetType: string
   targetId: string
   reason: string | null
   provenance: unknown
 } | null {
   const metadata = row.metadata as {
-    wikiSupersessionId?: unknown
     targetType?: unknown
     targetId?: unknown
     reason?: unknown
     provenance?: unknown
   } | null
+  const sessionId = supersessionSessionId(row.metadata)
   if (
     !metadata ||
-    typeof metadata.wikiSupersessionId !== 'string' ||
+    !sessionId ||
     typeof metadata.targetType !== 'string' ||
     typeof metadata.targetId !== 'string'
   ) {
     return null
   }
   return {
-    wikiSupersessionId: metadata.wikiSupersessionId,
+    sessionId,
     targetType: metadata.targetType,
     targetId: metadata.targetId,
     reason: typeof metadata.reason === 'string' ? metadata.reason : null,
@@ -504,10 +485,9 @@ function supersedesMetadata(row: SupersedesRow): {
 }
 
 /**
- * Plan lineage sessions touching a page, newest first. The migration writes
- * one link per predecessor, so rows regroup by wikiSupersessionId to
- * reproduce the legacy session rows (id + predecessorIds array). Link ids
- * are random UUIDs, so multi-predecessor order is deterministic but not
+ * Plan lineage sessions touching a page, newest first. One link per
+ * predecessor regroups by session id to reproduce session rows (id +
+ * predecessorIds array). Multi-predecessor order is deterministic but not
  * guaranteed to match the source array order; single-predecessor sessions
  * (the observed shape) reproduce exactly.
  */
@@ -531,12 +511,12 @@ export async function listSupersedesLinks(
   for (const row of [...rows].reverse()) {
     const metadata = supersedesMetadata(row)
     if (!metadata) continue
-    const existing = sessions.get(metadata.wikiSupersessionId)
+    const existing = sessions.get(metadata.sessionId)
     if (existing) {
       existing.predecessorDocsIds.push(row.targetId)
     } else {
-      sessions.set(metadata.wikiSupersessionId, {
-        id: metadata.wikiSupersessionId,
+      sessions.set(metadata.sessionId, {
+        id: metadata.sessionId,
         successorDocsId: row.pageId,
         predecessorDocsIds: [row.targetId],
         targetType: metadata.targetType,

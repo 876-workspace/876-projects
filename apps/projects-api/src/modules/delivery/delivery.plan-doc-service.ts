@@ -3,7 +3,7 @@ import { planWebUrl } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as issues from '../issues/index.js'
-import * as wiki from '../wiki/index.js'
+import * as docs from '../docs/index.js'
 import * as executionService from './delivery.execution-service.js'
 import { resolveEnabledTenant, resolveRun } from './delivery.service.js'
 import type {
@@ -14,7 +14,7 @@ import type {
 
 const PLAN_KIND = 'plan'
 
-function activePage(pages: wiki.SerializedWikiPage[]) {
+function activePage(pages: docs.SerializedPlanPage[]) {
   pages = pages.filter((page) => page.planStanding !== 'previous')
   return (
     pages.find((page) => page.planStanding === 'current') ??
@@ -35,7 +35,7 @@ async function listIssuePlanPages(
   projectId: string,
   issueId: string
 ) {
-  const result = await wiki.listPagesByIssue(organizationId, projectId, issueId)
+  const result = await docs.listPagesByIssue(organizationId, projectId, issueId)
   if (result.error) return result
   return {
     data: result.data.filter(
@@ -51,13 +51,13 @@ async function revisionsForPage(
   pageId: string,
   limit = 1
 ) {
-  return wiki.listRevisions(organizationId, projectId, pageId, { limit })
+  return docs.listRevisions(organizationId, projectId, pageId, { limit })
 }
 
 function serializePlan(
-  page: wiki.SerializedWikiPage,
+  page: docs.SerializedPlanPage,
   issueId: string,
-  latest: wiki.SerializedWikiRevision | null,
+  latest: docs.SerializedPlanRevision | null,
   options: { includeBody: boolean; runId?: string | null }
 ): IssuePlan {
   const rawStatus = page.planStatus
@@ -183,7 +183,7 @@ export async function upsertIssuePlan(
   )
   if (authorError !== null) return { data: null, error: authorError }
 
-  return wiki.writeIssuePlan(
+  return docs.plans.writeIssuePlan(
     organizationId,
     issue.projectId,
     issue.id,
@@ -246,7 +246,7 @@ export async function getPlan(
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
   if (run.data.planPageId && run.data.planRevisionId) {
-    const snapshot = await wiki.retrievePlanSnapshot(
+    const snapshot = await docs.retrievePlanSnapshot(
       organizationId,
       run.data.projectId,
       run.data.planPageId,

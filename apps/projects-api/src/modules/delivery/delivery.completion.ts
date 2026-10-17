@@ -17,10 +17,7 @@ import {
   type TrackingPolicySnapshotLike,
 } from './delivery.policy-snapshot.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
-import {
-  runStatusSchema,
-  runDocumentationEvidenceSchema,
-} from '@876/projects/contracts'
+import { runStatusSchema } from '@876/projects/contracts'
 
 export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
 export {
@@ -37,6 +34,11 @@ export type RunCompletionState = {
     planRevisionId?: string | null
     docsStatus?: string | null
     documentationEvidence?: unknown
+    docsDebt?: {
+      blocked: number
+      oldestBlockedAt: number | null
+      tier1Unresolved?: string[]
+    } | null
     reconciledAt?: bigint | number | null
     workingBranch?: string | null
     headRevision?: string | null
@@ -73,6 +75,35 @@ export type RunCompletionState = {
     kind: string
     runId?: string | null
   }[]
+}
+
+function docsDebtReason(
+  debt:
+    | {
+        blocked: number
+        oldestBlockedAt: number | null
+      }
+    | null
+    | undefined
+): string {
+  if (!debt || debt.blocked === 0) return 'Docs debt is open on this Run'
+  const count =
+    debt.blocked === 1
+      ? '1 blocked obligation'
+      : `${debt.blocked} blocked obligations`
+  if (debt.oldestBlockedAt === null)
+    return `Docs debt is open on this Run (${count})`
+  const ageDays = Math.max(
+    0,
+    Math.floor((Date.now() / 1000 - debt.oldestBlockedAt) / 86400)
+  )
+  const age =
+    ageDays === 0
+      ? 'less than a day old'
+      : ageDays === 1
+        ? '1 day old'
+        : `${ageDays} days old`
+  return `Docs debt is open on this Run (${count}, oldest ${age})`
 }
 
 // Maps an unmet expectation to a requirement state. `required` surfaces as
@@ -127,6 +158,17 @@ export function resolveHardCompletionBlockers(
       !canTransitionRun(runStatusSchema.parse(state.run.status), 'completed'))
   )
     blockers.push({ kind: 'run-transition', ids: [state.run.id] })
+  // M21 opt-in Tier 1 completion gate: machine-readable public contracts
+  // cannot change without a Docs resolution (satisfied, attested, or
+  // human-waived). Blocked obligations are debt, not resolution, so they
+  // keep the gate closed.
+  const effective = resolveEffectiveRunTrackingPolicy(
+    state.run,
+    state.policy ?? null
+  )
+  const tier1Unresolved = state.run.docsDebt?.tier1Unresolved ?? []
+  if (effective.docsTier1Gate === true && tier1Unresolved.length > 0)
+    blockers.push({ kind: 'docs-tier1-gate', ids: tier1Unresolved })
   return blockers
 }
 
@@ -175,34 +217,46 @@ export function resolveTrackingRequirements(
       reason:
         result === 'not-required'
           ? undefined
-          : 'Documentation result not declared',
+          : 'Documentation health not reconciled',
       relatedIds: [state.run.id],
     })
-  } else if (docsStatus === 'pending' || docsStatus === 'skipped') {
-    // pending (and skipped, until waivers exist) is a valid final
-    // implementation state: the Run is terminal, tracking stays
-    // attention-required until documentation is reconciled or waived.
+  } else if (docsStatus === 'clean') {
+    requirements.push({ kind: 'documentation', state: 'satisfied' })
+  } else if (docsStatus === 'needs-attention') {
+    // Blocked obligations with Docs debt: a tracking gap that survives
+    // Run completion, never a hard blocker. Debt age stays visible.
     requirements.push({
       kind: 'documentation',
-      state: 'pending',
-      reason: `Documentation ${docsStatus}`,
+      state: docsLevel === 'off' ? 'not-required' : 'pending',
+      reason:
+        docsLevel === 'off' ? undefined : docsDebtReason(state.run.docsDebt),
       relatedIds: [state.run.id],
     })
-  } else if (
-    docsStatus === 'updated' &&
-    (!Array.isArray(state.run.documentationEvidence) ||
-      !state.run.documentationEvidence.some(
-        (item) => runDocumentationEvidenceSchema.safeParse(item).success
-      ))
-  ) {
+  } else if (docsStatus === 'failing') {
+    // Open obligations with no valid resolution. Under required-for-health
+    // enforcement the Run cannot be documentation-healthy until they
+    // resolve; advisory enforcement keeps this a pending gap.
+    const enforcement = effective.docsEnforcementPolicy ?? 'required-for-health'
+    const result =
+      enforcement === 'advisory' ? 'pending' : absence(docsLevel, mode)
     requirements.push({
       kind: 'documentation',
-      state: 'missing',
-      reason: 'Documentation is marked updated without durable Wiki evidence',
+      state: result,
+      reason:
+        result === 'not-required'
+          ? undefined
+          : 'Docs obligations are unresolved',
       relatedIds: [state.run.id],
     })
   } else {
-    requirements.push({ kind: 'documentation', state: 'satisfied' })
+    // Legacy pre-authoritative assessment (pending/skipped/updated):
+    // re-reconcile to resolve under server-verified health.
+    requirements.push({
+      kind: 'documentation',
+      state: docsLevel === 'off' ? 'not-required' : 'pending',
+      reason: 'Documentation assessment predates authoritative reconciliation',
+      relatedIds: [state.run.id],
+    })
   }
   const openSteps = (state.steps ?? []).filter(
     (step) => !['completed', 'canceled', 'skipped'].includes(step.status)
@@ -357,7 +411,7 @@ export function resolveTrackingRequirements(
   } else if (
     touched.length &&
     touched.some(
-      (entity) => entity.docsStatus == null || entity.docsStatus === 'pending'
+      (entity) => entity.docsStatus == null || entity.docsStatus === 'open'
     )
   ) {
     // Reconciliation linked durable concepts but their documentation
@@ -365,8 +419,7 @@ export function resolveTrackingRequirements(
     requirements.push({
       kind: 'software-reconciliation',
       state: 'pending',
-      reason:
-        'Touched software concepts have unresolved documentation assessment',
+      reason: 'Touched software concepts have open Docs obligations',
       relatedIds: touched.map((t) => t.entityId),
     })
   } else if (touched.length) {

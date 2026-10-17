@@ -3,28 +3,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
-const { tenantsMod, projectsMod, issuesMod, workStructureMod, grantsService, attachmentsService } =
-  vi.hoisted(() => ({
-    tenantsMod: { resolveTenant: vi.fn() },
-    projectsMod: { resolveProject: vi.fn() },
-    issuesMod: { resolveIssue: vi.fn() },
-    workStructureMod: { resolveMilestoneById: vi.fn() },
-    grantsService: {
-      listGrants: vi.fn(),
-      inviteGrant: vi.fn(),
-      retrieveGrant: vi.fn(),
-      updateGrant: vi.fn(),
-      revokeGrant: vi.fn(),
-    },
-    attachmentsService: {
-      listAttachmentLinks: vi.fn(),
-      createAttachmentLink: vi.fn(),
-      retrieveAttachmentLink: vi.fn(),
-      updateAttachmentLink: vi.fn(),
-      removeAttachmentLink: vi.fn(),
-      setAttachmentVisibility: vi.fn(),
-    },
-  }))
+const {
+  tenantsMod,
+  projectsMod,
+  issuesMod,
+  workStructureMod,
+  grantsService,
+  attachmentsService,
+} = vi.hoisted(() => ({
+  tenantsMod: { resolveTenant: vi.fn() },
+  projectsMod: { resolveProject: vi.fn() },
+  issuesMod: { resolveIssue: vi.fn() },
+  workStructureMod: { resolveMilestoneById: vi.fn() },
+  grantsService: {
+    listGrants: vi.fn(),
+    inviteGrant: vi.fn(),
+    retrieveGrant: vi.fn(),
+    updateGrant: vi.fn(),
+    revokeGrant: vi.fn(),
+  },
+  attachmentsService: {
+    listAttachmentLinks: vi.fn(),
+    createAttachmentLink: vi.fn(),
+    retrieveAttachmentLink: vi.fn(),
+    updateAttachmentLink: vi.fn(),
+    removeAttachmentLink: vi.fn(),
+    setAttachmentVisibility: vi.fn(),
+  },
+}))
 
 vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
@@ -33,9 +39,8 @@ vi.mock('../../work-structure/index.js', () => workStructureMod)
 vi.mock('../client-grants.service.js', () => grantsService)
 vi.mock('../attachment-links.service.js', () => attachmentsService)
 
-const { createClientGrantsRouter, createAttachmentLinksRouter } = await import(
-  '../index.js'
-)
+const { createClientGrantsRouter, createAttachmentLinksRouter } =
+  await import('../index.js')
 
 const tenant = { id: 'ten_alpha' }
 const project = { id: 'prj_alpha' }
@@ -101,10 +106,22 @@ beforeEach(() => {
     data: { items: [grantPayload], hasMore: false, totalCount: null },
     error: null,
   })
-  grantsService.inviteGrant.mockResolvedValue({ data: grantPayload, error: null })
-  grantsService.retrieveGrant.mockResolvedValue({ data: grantPayload, error: null })
-  grantsService.updateGrant.mockResolvedValue({ data: grantPayload, error: null })
-  grantsService.revokeGrant.mockResolvedValue({ data: grantPayload, error: null })
+  grantsService.inviteGrant.mockResolvedValue({
+    data: grantPayload,
+    error: null,
+  })
+  grantsService.retrieveGrant.mockResolvedValue({
+    data: grantPayload,
+    error: null,
+  })
+  grantsService.updateGrant.mockResolvedValue({
+    data: grantPayload,
+    error: null,
+  })
+  grantsService.revokeGrant.mockResolvedValue({
+    data: grantPayload,
+    error: null,
+  })
   attachmentsService.listAttachmentLinks.mockResolvedValue({
     data: { items: [attachmentPayload], hasMore: false, totalCount: null },
     error: null,
@@ -126,7 +143,11 @@ beforeEach(() => {
     error: null,
   })
   attachmentsService.setAttachmentVisibility.mockResolvedValue({
-    data: { object: 'projects.attachment-link', id: 'att_1', clientVisible: true },
+    data: {
+      object: 'projects.attachment-link',
+      id: 'att_1',
+      clientVisible: true,
+    },
     error: null,
   })
 })
@@ -239,7 +260,7 @@ describe('client grant routes', () => {
 
   it('updates grant flags over HTTP', async () => {
     const { status } = await requestJson('PATCH', `${GRANTS}/cgt_1`, {
-      allowWiki: false,
+      allowFiles: false,
     })
 
     expect(status).toBe(200)
@@ -247,7 +268,7 @@ describe('client grant routes', () => {
       'org_1',
       'prj_1',
       'cgt_1',
-      { allowWiki: false }
+      { allowFiles: false }
     )
   })
 
@@ -401,10 +422,7 @@ describe('attachment link routes', () => {
   })
 
   it('deletes an attachment over HTTP', async () => {
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ATTACHMENTS}/att_1`
-    )
+    const { status, body } = await requestJson('DELETE', `${ATTACHMENTS}/att_1`)
 
     expect(status).toBe(200)
     expect(body.data).toMatchObject({ id: 'att_1', deleted: true })

@@ -18,6 +18,13 @@ const mocks = vi.hoisted(() => ({
     getHarnessSessionMetadata: vi.fn(),
   },
   developmentLinks: { list: vi.fn() },
+  docs: {
+    getRunDocsDebt: vi.fn(async () => ({
+      blocked: 0,
+      oldestBlockedAt: null,
+      tier1Unresolved: [],
+    })),
+  },
   runTasks: { listRunTasks: vi.fn() },
   wiki: { getPlan: vi.fn() },
   completion: {
@@ -44,6 +51,7 @@ vi.mock('../issues/index.js', () => mocks.issues)
 vi.mock('./delivery.service.js', () => mocks.delivery)
 vi.mock('./delivery.repository.js', () => mocks.repository)
 vi.mock('../development-links/index.js', () => mocks.developmentLinks)
+vi.mock('../docs/index.js', () => mocks.docs)
 vi.mock('../run-tasks/index.js', () => mocks.runTasks)
 vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
 vi.mock('./delivery.completion.js', () => mocks.completion)
