@@ -1,5 +1,10 @@
 # Progressive documentation for Projects work
 
+> SUPERSEDED (M0, 2026-10-16): the Docs & Progressive Software Documentation
+> plan (PROJ-766 Issue Plan) replaces Wiki with Docs-native storage. Wiki is
+> frozen; this document now describes legacy behavior only. See
+> `projects-docs-m0-baseline.md` for the frozen inventory.
+
 Projects Wiki owns durable project documentation. Specifications, architecture
 notes, decisions and runbooks remain useful after the Issue or Run that created
 them completes. Issue descriptions define work; execution reports record what
