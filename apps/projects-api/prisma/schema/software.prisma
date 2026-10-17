@@ -33,6 +33,7 @@ model SoftwareEntity {
   outgoingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
   incomingRelations    SoftwareEntityRelation[] @relation("SoftwareRelationTo")
   links                SoftwareEntityLink[]
+  docsPages            DocsPage[]
 
   @@unique([tenantId, projectId, key])
   @@index([tenantId, projectId, kind])
