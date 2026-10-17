@@ -7,8 +7,8 @@ import { buildProjectsMcpServer } from './server'
 import { withSubjectOnlyTitle } from './planning-tools'
 
 const mockPage = {
-  object: 'projects.wiki-page' as const,
-  id: 'wpg_1',
+  object: 'projects.plan-page' as const,
+  id: 'dpg_1',
   tenantId: 'tnt_123',
   projectId: 'prj_1',
   slug: 'intent',
@@ -17,7 +17,7 @@ const mockPage = {
   contentFormat: 'markdown',
   content: null,
   contentSchemaVersion: null,
-  currentRevisionId: 'wrv_9',
+  currentRevisionId: 'drv_9',
   parentPageId: null,
   issueId: null,
   runId: null,
@@ -34,14 +34,14 @@ const mockPage = {
 
 const mockPlan = {
   object: 'projects.plan' as const,
-  id: 'wpg_1',
+  id: 'dpg_1',
   projectId: 'prj_1',
   title: 'Intent',
   kind: 'exploration' as const,
   status: 'draft' as const,
   summary: null,
   format: 'markdown' as const,
-  webUrl: 'https://example.test/plans/wpg_1',
+  webUrl: 'https://example.test/plans/dpg_1',
   updatedAt: 1788400000,
   currentRevision: 1,
   page: mockPage,
@@ -125,7 +125,7 @@ describe('planning tools', () => {
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planRef: 'dpg_1',
         input: { body: 'No token' },
       },
     })
@@ -143,19 +143,19 @@ describe('planning tools', () => {
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planRef: 'dpg_1',
         input: {
           contentFormat: 'richdoc',
           content: richdoc,
-          expectedRevisionId: 'wrv_9',
+          expectedRevisionId: 'drv_9',
         },
       },
     })
     expect(result.isError).not.toBe(true)
-    expect(update).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {
+    expect(update).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {
       contentFormat: 'richdoc',
       content: richdoc,
-      expectedRevisionId: 'wrv_9',
+      expectedRevisionId: 'drv_9',
     })
   })
 
@@ -166,21 +166,21 @@ describe('planning tools', () => {
       error: {
         code: 'projects/wiki-revision-conflict',
         message:
-          'Expected revision "wrv_1" but the current revision is "wrv_2".',
-        details: { expectedRevisionId: 'wrv_1', currentRevisionId: 'wrv_2' },
+          'Expected revision "drv_1" but the current revision is "drv_2".',
+        details: { expectedRevisionId: 'drv_1', currentRevisionId: 'drv_2' },
       },
     })
     const result = await client.callTool({
       name: 'plan_update',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'wpg_1',
-        input: { body: 'Stale', expectedRevisionId: 'wrv_1' },
+        planRef: 'dpg_1',
+        input: { body: 'Stale', expectedRevisionId: 'drv_1' },
       },
     })
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain('wrv_1')
-    expect(textOf(result)).toContain('wrv_2')
+    expect(textOf(result)).toContain('drv_1')
+    expect(textOf(result)).toContain('drv_2')
   })
 
   it('upserts canonical plans with rich content and the token', async () => {
@@ -191,13 +191,13 @@ describe('planning tools', () => {
       .mockResolvedValue({
         data: {
           object: 'projects.plan',
-          webUrl: 'https://example.test/plans/wpg_9',
-          id: 'wpg_9',
+          webUrl: 'https://example.test/plans/dpg_9',
+          id: 'dpg_9',
           tenantId: 'tnt_123',
           projectId: 'prj_1',
           issueId: 'iss_1',
           runId: null,
-          revisionId: 'wrv_10',
+          revisionId: 'drv_10',
           status: 'active',
           sourceRef: null,
           createdByUserId: null,
@@ -218,14 +218,14 @@ describe('planning tools', () => {
         issue: 'iss_1',
         contentFormat: 'richdoc',
         content: richdoc,
-        expectedRevisionId: 'wrv_9',
+        expectedRevisionId: 'drv_9',
       },
     })
     expect(result.isError).not.toBe(true)
     expect(upsert).toHaveBeenCalledWith('org_test_123', 'iss_1', {
       contentFormat: 'richdoc',
       content: richdoc,
-      expectedRevisionId: 'wrv_9',
+      expectedRevisionId: 'drv_9',
     })
   })
 
@@ -242,18 +242,18 @@ describe('planning tools', () => {
           converterVersion: 'richdoc-markdown/1',
           title: 'Intent',
           body: '# Intent',
-          webUrl: 'https://example.test/plans/wpg_1',
-          revisionId: 'wrv_1',
+          webUrl: 'https://example.test/plans/dpg_1',
+          revisionId: 'drv_1',
           exportedAt: 1700000000,
         },
         error: null,
       })
     const result = await client.callTool({
       name: 'plan_export',
-      arguments: { projectId: 'prj_1', planRef: 'wpg_1' },
+      arguments: { projectId: 'prj_1', planRef: 'dpg_1' },
     })
     expect(result.isError).not.toBe(true)
-    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {})
+    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {})
     const structured = (
       result as unknown as {
         structuredContent: {
@@ -278,8 +278,8 @@ describe('planning tools', () => {
           converterVersion: 'richdoc-html/1',
           title: 'Intent',
           body: '<!doctype html>',
-          webUrl: 'https://example.test/plans/wpg_1',
-          revisionId: 'wrv_3',
+          webUrl: 'https://example.test/plans/dpg_1',
+          revisionId: 'drv_3',
           exportedAt: 1700000000,
           selfContained: true,
         },
@@ -289,15 +289,15 @@ describe('planning tools', () => {
       name: 'plan_export',
       arguments: {
         projectId: 'prj_1',
-        planRef: 'wpg_1',
+        planRef: 'dpg_1',
         format: 'self-contained-html',
-        revisionId: 'wrv_3',
+        revisionId: 'drv_3',
       },
     })
     expect(result.isError).not.toBe(true)
-    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'wpg_1', {
+    expect(exportSpy).toHaveBeenCalledWith('org_test_123', 'prj_1', 'dpg_1', {
       format: 'self-contained-html',
-      revisionId: 'wrv_3',
+      revisionId: 'drv_3',
     })
   })
 

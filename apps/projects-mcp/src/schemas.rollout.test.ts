@@ -19,7 +19,6 @@ import {
   timeEntriesListSchema,
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
-  wikiPageGetSchema,
 } from './schemas'
 
 describe('rollout input schemas', () => {
@@ -192,22 +191,6 @@ describe('rollout input schemas', () => {
     ).toBe(false)
     expect(
       activityListSchema.safeParse({ projectId: 'prj_1', extra: true }).success
-    ).toBe(false)
-  })
-
-  it('wiki_page_get requires project and page', () => {
-    expect(
-      wikiPageGetSchema.safeParse({ projectId: 'prj_1', page: 'home' }).success
-    ).toBe(true)
-    expect(wikiPageGetSchema.safeParse({ projectId: 'prj_1' }).success).toBe(
-      false
-    )
-    expect(
-      wikiPageGetSchema.safeParse({
-        projectId: 'prj_1',
-        page: 'home',
-        extra: true,
-      }).success
     ).toBe(false)
   })
 

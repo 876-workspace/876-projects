@@ -28,9 +28,9 @@ import { create876ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config'
 import {
   handleCustomModulesList,
+  handleIssuePlansGet,
   handleIssuesList,
   handleRunsList,
-  handleWikiPagesList,
 } from './handlers'
 import { handleGitHubIssueGet } from './github-tools'
 
@@ -65,8 +65,8 @@ const families: Array<{
   },
   {
     name: 'documentation',
-    handler: handleWikiPagesList as Handler,
-    args: { projectId: 'prj_1' },
+    handler: handleIssuePlansGet as Handler,
+    args: { issue: 'iss_1' },
   },
   {
     name: 'integrations',

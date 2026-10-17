@@ -23,8 +23,6 @@ import {
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
-  wikiPageCreateSchema,
-  wikiPageUpdateSchema,
   issuePlansUpsertSchema,
 } from './schemas'
 
@@ -268,102 +266,32 @@ describe('schemas', () => {
     })
   })
 
-  describe('rich content wiki schemas', () => {
+  it('upserts canonical plans with Markdown, rich content, or a token', () => {
     const richdoc = { schema: '876.richdoc', version: 1, blocks: [] }
-
-    it('creates pages from Markdown or rich content, never both', () => {
-      expect(
-        wikiPageCreateSchema.safeParse({
-          projectId: 'prj_1',
-          title: 'T',
-          body: 'B',
-        }).success
-      ).toBe(true)
-      expect(
-        wikiPageCreateSchema.safeParse({
-          projectId: 'prj_1',
-          title: 'T',
-          contentFormat: 'richdoc',
-          content: richdoc,
-        }).success
-      ).toBe(true)
-      expect(
-        wikiPageCreateSchema.safeParse({ projectId: 'prj_1', title: 'T' })
-          .success
-      ).toBe(false)
-      expect(
-        wikiPageCreateSchema.safeParse({
-          projectId: 'prj_1',
-          title: 'T',
-          body: 'B',
-          contentFormat: 'richdoc',
-          content: richdoc,
-        }).success
-      ).toBe(false)
-    })
-
-    it('requires the concurrency token on wiki updates', () => {
-      expect(
-        wikiPageUpdateSchema.safeParse({
-          projectId: 'prj_1',
-          page: 'home',
-          body: 'B',
-          expectedRevisionId: 'wrv_9',
-        }).success
-      ).toBe(true)
-      expect(
-        wikiPageUpdateSchema.safeParse({
-          projectId: 'prj_1',
-          page: 'home',
-          contentFormat: 'richdoc',
-          content: richdoc,
-          expectedRevisionId: 'wrv_9',
-        }).success
-      ).toBe(true)
-      expect(
-        wikiPageUpdateSchema.safeParse({
-          projectId: 'prj_1',
-          page: 'home',
-          body: 'B',
-        }).success
-      ).toBe(false)
-      expect(
-        wikiPageUpdateSchema.safeParse({
-          projectId: 'prj_1',
-          page: 'home',
-          body: 'B',
-          content: richdoc,
-          expectedRevisionId: 'wrv_9',
-        }).success
-      ).toBe(false)
-    })
-
-    it('upserts canonical plans with Markdown, rich content, or a token', () => {
-      expect(
-        issuePlansUpsertSchema.safeParse({
-          issue: 'iss_1',
-          bodyMarkdown: 'B',
-        }).success
-      ).toBe(true)
-      expect(
-        issuePlansUpsertSchema.safeParse({
-          issue: 'iss_1',
-          contentFormat: 'richdoc',
-          content: richdoc,
-          expectedRevisionId: 'wrv_9',
-        }).success
-      ).toBe(true)
-      expect(issuePlansUpsertSchema.safeParse({ issue: 'iss_1' }).success).toBe(
-        false
-      )
-      expect(
-        issuePlansUpsertSchema.safeParse({
-          issue: 'iss_1',
-          bodyMarkdown: 'B',
-          content: richdoc,
-        }).success
-      ).toBe(false)
-    })
+    expect(
+      issuePlansUpsertSchema.safeParse({
+        issue: 'iss_1',
+        bodyMarkdown: 'B',
+      }).success
+    ).toBe(true)
+    expect(
+      issuePlansUpsertSchema.safeParse({
+        issue: 'iss_1',
+        contentFormat: 'richdoc',
+        content: richdoc,
+        expectedRevisionId: 'wrv_9',
+      }).success
+    ).toBe(true)
+    expect(issuePlansUpsertSchema.safeParse({ issue: 'iss_1' }).success).toBe(
+      false
+    )
+    expect(
+      issuePlansUpsertSchema.safeParse({
+        issue: 'iss_1',
+        bodyMarkdown: 'B',
+        content: richdoc,
+      }).success
+    ).toBe(false)
   })
 
   describe('strict validation across all input schemas', () => {

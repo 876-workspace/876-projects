@@ -238,7 +238,7 @@ export function registerPlanningTools(
     'plan_get',
     {
       description:
-        'Read one Plan, its Wiki body, associations, authorship and exact Run revision pins.',
+        'Read one Plan, its body, associations, authorship and exact Run revision pins.',
       inputSchema: item,
       outputSchema: z.object({ plan: planSchema }),
       annotations: read,
@@ -260,7 +260,7 @@ export function registerPlanningTools(
     'plan_create',
     {
       description:
-        'Create a draft planning document over Wiki without creating Issues or starting a Run. Supply a subject-only title (no "Plan" prefix or suffix; kind badges render separately). Use issue_plan_upsert for canonical Issue plans.',
+        'Create a draft planning document without creating Issues or starting a Run. Supply a subject-only title (no "Plan" prefix or suffix; kind badges render separately). Use issue_plan_upsert for canonical Issue plans.',
       inputSchema: z.strictObject({
         projectId: project,
         input: planMcpCreateSchema.describe(
@@ -359,7 +359,7 @@ export function registerPlanningTools(
     'plan_history',
     {
       description:
-        'Read bounded Wiki revision history and authorship for one Plan.',
+        'Read bounded revision history and authorship for one Plan.',
       inputSchema: item.extend({
         limit: z
           .number()

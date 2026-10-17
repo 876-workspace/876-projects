@@ -33,7 +33,6 @@ import {
   handleIssueDevelopmentLink,
   handleVerificationCreate,
   handleVerificationUpdate,
-  handleWikiPageUpdate,
 } from './handlers'
 import { registerSoftwareTools } from './software-tools'
 
@@ -478,20 +477,6 @@ describe('worker resource scoping', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('denies canonical knowledge mutations to workers', async () => {
-    grantEnv()
-    const wikiUpdate = vi.spyOn(client.wiki, 'update')
-
-    const denied = await handleWikiPageUpdate(client, workerConfig, {
-      projectId: 'prj_own',
-      page: 'Home',
-      body: '# hi',
-      expectedRevisionId: 'rev_1',
-    })
-    expect(errorCode(denied)).toContain('auth/forbidden-capability')
-    expect(wikiUpdate).not.toHaveBeenCalled()
-  })
-
   it('scopes reconciliation to the granted project and run', async () => {
     grantEnv()
     const handlers = new Map<string, (args: never) => Promise<unknown>>()
@@ -518,6 +503,7 @@ describe('worker resource scoping', () => {
       error: null,
     })
     const upsert = vi.spyOn(client.software, 'upsert')
+    const seed = vi.spyOn(client.software, 'seed')
 
     const reconcileHandler = handlers.get('development_reconcile')
     expect(reconcileHandler).toBeDefined()
@@ -543,6 +529,19 @@ describe('worker resource scoping', () => {
     } as never)
     expect(errorCode(upsertDenied)).toContain('auth/forbidden-capability')
     expect(upsert).not.toHaveBeenCalled()
+
+    const seedHandler = handlers.get('software_structural_seed')
+    expect(seedHandler).toBeDefined()
+    const seedDenied = await seedHandler?.({
+      projectId: 'prj_own',
+      seed: {
+        repositoryId: 'repo_1',
+        application: { key: 'acme-app', name: 'Acme' },
+        roots: [],
+      },
+    } as never)
+    expect(errorCode(seedDenied)).toContain('auth/forbidden-capability')
+    expect(seed).not.toHaveBeenCalled()
   })
 
   it('bootstraps a worker with its full assignment context', async () => {

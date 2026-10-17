@@ -116,11 +116,15 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ai_catalog_harness_get: read('projects.read'),
   ai_catalog_runtime_options_get: read('projects.read'),
   ai_catalog_attribution_resolve: read('projects.read'),
-  wiki_pages_list: read('documentation.read'),
-  wiki_page_get: read('documentation.read'),
   software_entities_list: read('software.read'),
   software_entity_get: read('software.read'),
   software_context: read('software.read'),
+  docs_context: read('documentation.read'),
+  docs_apply: workerWrite(
+    'documentation.propose',
+    'authorize args.runId against the run grant',
+    MINIMAL_PROFILES
+  ),
   change_tour_get: read('run.read'),
 
   // ---- Worker surface: writes (scoped unless noted) ----
@@ -221,7 +225,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   milestone_update: orchestratorWrite('milestone.manage'),
   plan_create: orchestratorWrite(
     'documentation.manage',
-    'draft planning documents live over Wiki, not runs'
+    'draft planning documents live over plans, not runs'
   ),
   plan_update: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
@@ -259,15 +263,13 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.execution identifies the credentialed execution'
   ),
   delegation_token_revoke: orchestratorWrite('execution.manage'),
-  // Canonical shared knowledge: workers report and propose; only the
-  // orchestrator rewrites durable documentation and software topology.
-  wiki_page_update: orchestratorWrite(
-    'documentation.manage',
-    'args.page identifies the mutated wiki page'
-  ),
   software_entity_upsert: orchestratorWrite(
     'software.manage',
     'args Ref identifies the upserted software entity'
+  ),
+  software_structural_seed: orchestratorWrite(
+    'software.manage',
+    'args.seed.application.key identifies the seeded application anchor'
   ),
 }
 

@@ -70,18 +70,18 @@ describe('production work mutation authorization', () => {
   })
   afterEach(() => vi.unstubAllEnvs())
 
-  it.each([
-    'run_tasks_create',
-    'runs_create',
-    'wiki_page_create',
-    'wiki_page_update',
-  ])('denies record-only %s before the handler writes', async (tool) => {
-    const result = await authorizeWorkMutation(client, config, tool, {
-      issue: mockIssue.id,
-    })
-    expect(result?.isError).toBe(true)
-    expect(result && textOf(result)).toContain('projects/authorization-denied')
-  })
+  it.each(['run_tasks_create', 'runs_create'])(
+    'denies record-only %s before the handler writes',
+    async (tool) => {
+      const result = await authorizeWorkMutation(client, config, tool, {
+        issue: mockIssue.id,
+      })
+      expect(result?.isError).toBe(true)
+      expect(result && textOf(result)).toContain(
+        'projects/authorization-denied'
+      )
+    }
+  )
   it('keeps two native sessions isolated on the same Issue', async () => {
     const a = await authorizeWorkMutation(client, config, 'run_tasks_create', {
       issue: mockIssue.id,
