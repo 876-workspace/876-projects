@@ -287,9 +287,6 @@ model DocsPageLink {
   relation             String
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
-  // Plan-supersession extras (target/reason/provenance). Null for
-  // ordinary links.
-  metadata             Json?
   createdAt            BigInt  @map("created_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
