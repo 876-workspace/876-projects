@@ -61,6 +61,39 @@ describe('listReaderPages', () => {
       })
     )
   })
+  it('caller filters can only narrow, never overwrite the reader gate', async () => {
+    prisma.docsPage.findMany.mockResolvedValue([])
+    await repository.listReaderPages('ten_1', 'prj_1', {
+      lifecycle: 'draft',
+      tenantId: 'ten_other',
+      projectId: 'prj_other',
+      publishedRevisionId: null,
+      NOT: { publishedRevisionId: { not: null } },
+    })
+    expect(prisma.docsPage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: 'ten_1',
+          projectId: 'prj_1',
+          // The mandatory reader gate stays first in the AND; any publication,
+          // lifecycle, completeness or tenant override inside the caller
+          // filter only intersects with it. Prisma AND composition cannot
+          // widen past the gate, so draft, archived, unpublished and
+          // cross-tenant rows stay invisible to readers.
+          AND: [
+            READER_WHERE,
+            {
+              lifecycle: 'draft',
+              tenantId: 'ten_other',
+              projectId: 'prj_other',
+              publishedRevisionId: null,
+              NOT: { publishedRevisionId: { not: null } },
+            },
+          ],
+        },
+      })
+    )
+  })
 })
 
 describe('getPageWithSections', () => {
