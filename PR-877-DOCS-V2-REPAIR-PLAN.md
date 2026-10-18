@@ -682,8 +682,10 @@ headings or delivery reports hidden in otherwise valid Docs sections.
 **Intended fix:** Demonstrate both impact recall and absence of work-artifact noise.
 
 - [x] Existing synthetic and real-PR corpus machinery remains.
-- [ ] Add explicit Plan-only and delivery-only cases that produce no software Docs
+- [x] Add explicit Plan-only and delivery-only cases that produce no software Docs
       pages/noise, while true software behavior changes still incur obligations.
+      (Oct 18: corpus contract test pins Plan/report/delivery-metadata/task/handoff
+      cases to empty software changes and `impact: none`; isolated replay passed.)
 - [ ] Keep PR #865 detected as a recall fixture.
 - [ ] Keep pure refactors quiet where contracts/behavior are unchanged, and test
       changed bindings without inventing a no-impact guarantee.
@@ -876,6 +878,11 @@ The Plan identifier source scan found no runtime `planPageId` compatibility
 acceptance; old spellings appear only in rejection tests and historical migration
 material. Docs summary requirements and their home/search/previous-next uses were
 also verified against the write boundaries and reader components.
+
+Shadow negative cases now have an explicit corpus-structure regression test.
+Fresh isolated replay: synthetic 26/26 (recall 1.000, false-positive rate 0.000,
+unmapped rate 0.038); real PR corpus 21/21 (recall 1.000, false-positive rate
+0.000, unmapped rate 0.810). These are corpus measurements, not production rates.
 
 Historical takeover local HEAD: `d9377a0a0` (October 18, 2026), on
 `feature/projects-docs-wiki-replacement`. The current continuation began from
