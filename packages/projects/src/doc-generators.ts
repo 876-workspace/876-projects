@@ -203,6 +203,61 @@ const storybookSnapshotSchema = z.strictObject({
 })
 export type StorybookSnapshot = z.infer<typeof storybookSnapshotSchema>
 
+export const referenceSnapshotSchema = z.discriminatedUnion('rendererKey', [
+  z.strictObject({
+    rendererKey: z.literal('mcp-tool-registry'),
+    snapshot: mcpRegistrySnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('openapi'),
+    snapshot: openApiSnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('config'),
+    snapshot: configSnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('schema'),
+    snapshot: dataSchemaSnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('typedoc'),
+    snapshot: typeDocSnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('cli'),
+    snapshot: cliSnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('job-registry'),
+    snapshot: jobRegistrySnapshotSchema,
+  }),
+  z.strictObject({
+    rendererKey: z.literal('storybook'),
+    snapshot: storybookSnapshotSchema,
+  }),
+])
+export type ReferenceSnapshot = z.infer<typeof referenceSnapshotSchema>
+
+/** Bounded plain text index of structured contract keys and primitive values. */
+export function flattenReferenceSnapshot(snapshot: unknown): string {
+  const text: string[] = []
+  let visited = 0
+  function visit(value: unknown, depth: number) {
+    if (++visited > 20000 || depth > 32) return
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1)
+    } else if (value !== null && typeof value === 'object') {
+      for (const [key, item] of Object.entries(value)) {
+        text.push(key)
+        visit(item, depth + 1)
+      }
+    } else if (value !== undefined && value !== null) text.push(String(value))
+  }
+  visit(snapshot, 0)
+  return text.join(' ').slice(0, 500000)
+}
+
 export const MCP_TOOL_REGISTRY_GENERATOR_VERSION = '1'
 export const OPENAPI_GENERATOR_VERSION = '2'
 export const TYPEDOC_GENERATOR_VERSION = '1'

@@ -9,6 +9,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree'
+import { DocsReference } from './docs-reference'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -132,6 +133,9 @@ export async function DocsNavData({
             }
           >
             {node.page.title}
+            {node.page.incomplete ? (
+              <span className="text-fg-muted ml-2 text-[11px]">Incomplete</span>
+            ) : null}
           </Link>
         )
         if (node.children.length === 0) return <li key={node.page.id}>{row}</li>
@@ -187,6 +191,9 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
   return (
     <article className="min-w-0">
       <header>
+        {detail.incomplete ? (
+          <p className="text-fg-muted text-[12.5px]">Incomplete</p>
+        ) : null}
         {detail.page.lifecycle === 'deprecated' ? (
           <p className="text-fg-muted text-[12.5px]">Deprecated</p>
         ) : null}
@@ -215,7 +222,9 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
                 {section.title}
               </a>
             </h2>
-            {section.bodyMarkdown ? (
+            {section.generated ? (
+              <DocsReference generated={section.generated} />
+            ) : section.bodyMarkdown ? (
               <div className="mt-3">
                 <Markdown
                   content={normalizeDocumentNewlines(section.bodyMarkdown)}

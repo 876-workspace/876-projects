@@ -6,6 +6,7 @@ const { prisma } = vi.hoisted(() => {
     docsSection: { findMany: vi.fn() },
     docsRevision: { findMany: vi.fn() },
     docsAlias: { findMany: vi.fn() },
+    docsSearchDocument: { findMany: vi.fn() },
     softwareBindingLink: { findMany: vi.fn() },
   }
   return { prisma }
@@ -21,6 +22,18 @@ const PAGE_HIT = {
   title: 'Live overview',
   summary: null,
 }
+const READER_WHERE = {
+  lifecycle: { not: 'archived' },
+  publishedRevisionId: { not: null },
+  AND: [
+    {
+      OR: [
+        { entityId: null },
+        { entity: { docDepth: { in: ['outline', 'documented'] } } },
+      ],
+    },
+  ],
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -29,21 +42,21 @@ beforeEach(() => {
   prisma.docsSection.findMany.mockResolvedValue([])
   prisma.docsRevision.findMany.mockResolvedValue([])
   prisma.docsAlias.findMany.mockResolvedValue([])
+  prisma.docsSearchDocument.findMany.mockResolvedValue([])
   prisma.softwareBindingLink.findMany.mockResolvedValue([])
 })
 
-describe('listNavPages', () => {
+describe('listReaderPages', () => {
   it('scopes published, live pages to the tenant project', async () => {
     prisma.docsPage.findMany.mockResolvedValue([PAGE_HIT])
-    const rows = await repository.listNavPages('ten_1', 'prj_1')
+    const rows = await repository.listReaderPages('ten_1', 'prj_1')
     expect(rows).toEqual([PAGE_HIT])
     expect(prisma.docsPage.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           tenantId: 'ten_1',
           projectId: 'prj_1',
-          lifecycle: { not: 'archived' },
-          publishedRevisionId: { not: null },
+          AND: [READER_WHERE, {}],
         },
       })
     )
@@ -60,7 +73,7 @@ describe('getPageWithSections', () => {
           id: 'dpg_1',
           tenantId: 'ten_1',
           projectId: 'prj_1',
-          publishedRevisionId: { not: null },
+          ...READER_WHERE,
         },
       })
     )
@@ -94,10 +107,14 @@ describe('searchDocs', () => {
     expect(prisma.docsPage.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          publishedRevisionId: { not: null },
-          OR: [
-            { title: { contains: 'live', mode: 'insensitive' } },
-            { summary: { contains: 'live', mode: 'insensitive' } },
+          AND: [
+            READER_WHERE,
+            {
+              OR: [
+                { title: { contains: 'live', mode: 'insensitive' } },
+                { summary: { contains: 'live', mode: 'insensitive' } },
+              ],
+            },
           ],
         }),
       })
@@ -105,10 +122,7 @@ describe('searchDocs', () => {
     expect(prisma.docsSection.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          page: {
-            lifecycle: { not: 'archived' },
-            publishedRevisionId: { not: null },
-          },
+          page: READER_WHERE,
         }),
       })
     )
@@ -126,10 +140,7 @@ describe('searchDocs', () => {
           tenantId: 'ten_1',
           projectId: 'prj_1',
           alias: { contains: 'ship-it', mode: 'insensitive' },
-          page: {
-            lifecycle: { not: 'archived' },
-            publishedRevisionId: { not: null },
-          },
+          page: READER_WHERE,
         },
       })
     )
@@ -146,9 +157,10 @@ describe('searchDocs', () => {
       where: {
         tenantId: 'ten_1',
         projectId: 'prj_1',
-        lifecycle: { not: 'archived' },
-        publishedRevisionId: { not: null },
-        entity: { name: { contains: 'presence', mode: 'insensitive' } },
+        AND: [
+          READER_WHERE,
+          { entity: { name: { contains: 'presence', mode: 'insensitive' } } },
+        ],
       },
     })
   })
@@ -178,9 +190,7 @@ describe('searchDocs', () => {
       where: {
         tenantId: 'ten_1',
         projectId: 'prj_1',
-        lifecycle: { not: 'archived' },
-        publishedRevisionId: { not: null },
-        entityId: { in: ['swent_1'] },
+        AND: [READER_WHERE, { entityId: { in: ['swent_1'] } }],
       },
     })
   })

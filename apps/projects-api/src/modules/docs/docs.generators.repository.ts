@@ -1,6 +1,10 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import {
+  canonicalizeJsonContract,
+  flattenReferenceSnapshot,
+} from '@876/projects/contracts'
 
 export async function getGeneratedSection(
   tenantId: string,
@@ -48,16 +52,10 @@ export async function refreshSection(
     })
     if (
       current.sourceFingerprint === input.sourceFingerprint &&
-      current.generatedSource?.generatorVersion === input.generatorVersion
+      current.generatedSource?.generatorVersion === input.generatorVersion &&
+      canonicalizeJsonContract(current.generatedSource.snapshotJson) ===
+        canonicalizeJsonContract(input.snapshotJson)
     ) {
-      if (current.generatedSource.snapshotJson === null)
-        await tx.docsGeneratedSource.update({
-          where: { sectionId },
-          data: {
-            snapshotJson: input.snapshotJson,
-            rendererKey: input.rendererKey,
-          },
-        })
       return current
     }
     const section = await tx.docsSection.update({
@@ -94,6 +92,25 @@ export async function refreshSection(
         sourceFingerprint: input.sourceFingerprint,
         verifiedSha: input.verifiedRevision,
         lastRefreshedAt: input.verifiedAt,
+      },
+    })
+    await tx.docsSearchDocument.deleteMany({
+      where: {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        sectionId,
+      },
+    })
+    await tx.docsSearchDocument.create({
+      data: {
+        id: generateId('docsSearchDocument'),
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        pageId: section.pageId,
+        sectionId,
+        title: section.title,
+        body: flattenReferenceSnapshot(input.snapshotJson),
+        updatedAt: input.updatedAt,
       },
     })
     const page = await tx.docsPage.findUniqueOrThrow({

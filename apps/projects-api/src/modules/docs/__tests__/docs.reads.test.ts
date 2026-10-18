@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   projects: { resolveProject: vi.fn() },
   pages: { resolvePageRef: vi.fn() },
   repository: {
-    listNavPages: vi.fn(),
+    listReaderPages: vi.fn(),
     getPageWithSections: vi.fn(),
     listPageRevisions: vi.fn(),
     searchDocs: vi.fn(),
@@ -71,7 +71,7 @@ beforeEach(() => {
 
 describe('docs reads', () => {
   it('lists nav pages', async () => {
-    mocks.repository.listNavPages.mockResolvedValue([
+    mocks.repository.listReaderPages.mockResolvedValue([
       {
         id: 'dpg_1',
         key: 'live/overview',

@@ -72,6 +72,14 @@ export const docsSectionOwnerSchema = z.enum(DOCS_SECTION_OWNERS)
 export type DocsSectionOwner = z.infer<typeof docsSectionOwnerSchema>
 
 export const docsSectionSchema = z.object({
+  generated: z
+    .strictObject({
+      rendererKey: z.enum(DOC_GENERATOR_NAMES),
+      generatorVersion: z.string(),
+      snapshot: z.unknown(),
+      verifiedSha: z.string().nullable(),
+    })
+    .optional(),
   object: z.literal('projects.docs-section'),
   id: z.string(),
   tenantId: z.string(),
@@ -682,6 +690,7 @@ export const docsApplyResultSchema = z.discriminatedUnion('operation', [
 export type DocsApplyResult = z.infer<typeof docsApplyResultSchema>
 
 export const docsNavPageSchema = z.strictObject({
+  incomplete: z.boolean().optional(),
   id: z.string(),
   key: z.string(),
   title: z.string(),
@@ -695,6 +704,7 @@ export const docsNavPageSchema = z.strictObject({
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
 export const docsPageDetailSchema = z.strictObject({
+  incomplete: z.boolean().optional(),
   object: z.literal('projects.docs-page-detail'),
   page: docsPageSchema,
   sections: z.array(docsSectionSchema),

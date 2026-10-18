@@ -79,6 +79,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           key,
           name,
           kind: 'service',
+          docDepth: 'documented',
           createdAt: now,
           updatedAt: now,
         },
@@ -448,6 +449,18 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       await generated.refreshSection(section.id, input)
       await generated.refreshSection(section.id, input)
       expect(
+        (
+          await prisma.docsSearchDocument.findMany({
+            where: { sectionId: section.id },
+          })
+        ).map((row) => row.body)
+      ).toEqual(['tools name docs_context'])
+      expect(
+        (
+          await reads.searchDocs(tenantId, projectId, 'docs_context')
+        ).sections.map((row) => row.id)
+      ).toEqual([section.id])
+      expect(
         await prisma.docsRevision.count({ where: { pageId: created.id } })
       ).toBe(1)
       const revision = await prisma.docsRevision.findFirstOrThrow({
@@ -639,7 +652,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         },
       })
 
-      const nav = await reads.listNavPages(tenantId, projectId)
+      const nav = await reads.listReaderPages(tenantId, projectId)
       expect(nav.map((row) => row.key)).toEqual(['pub-overview'])
       expect(
         await reads.getPageWithSections(tenantId, projectId, published.id)
@@ -656,6 +669,40 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         'quetzal-match'
       )
       expect(sectioned.sections).toEqual([])
+    })
+
+    it('excludes stub entities from all reader paths while allowing outlines', async () => {
+      const entity = await prisma.softwareEntity.create({
+        data: {
+          id: generateId('softwareEntity'),
+          tenantId,
+          projectId,
+          key: 'stub-feature',
+          name: 'Stub feature',
+          kind: 'feature',
+          docDepth: 'stub',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const published = await publishedPage('stub-guide', {
+        title: 'Unique stub guide',
+        entityId: entity.id,
+      })
+      expect(await reads.listReaderPages(tenantId, projectId)).toEqual([])
+      expect(
+        await reads.getPageWithSections(tenantId, projectId, published.id)
+      ).toBeNull()
+      expect(
+        (await reads.searchDocs(tenantId, projectId, 'Unique stub')).pages
+      ).toEqual([])
+      await prisma.softwareEntity.update({
+        where: { id: entity.id },
+        data: { docDepth: 'outline' },
+      })
+      const nav = await reads.listReaderPages(tenantId, projectId)
+      expect(nav.map((row) => row.id)).toEqual([published.id])
+      expect(nav[0]!.entity?.docDepth).toBe('outline')
     })
 
     it('finds published pages through aliases', async () => {

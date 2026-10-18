@@ -6,10 +6,12 @@ import type {
   DocsSearchResult,
   DocsSection,
 } from '@876/projects/contracts'
+import { referenceSnapshotSchema } from '@876/projects/contracts'
 import type {
   DocsPage as DocsPageRow,
   DocsRevision as DocsRevisionRow,
   DocsSection as DocsSectionRow,
+  DocsGeneratedSource,
 } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
@@ -34,6 +36,7 @@ type NavRow = {
   entityId: string | null
   parentPageId: string | null
   navigationOrder: number | null
+  entity?: { docDepth: string } | null
 }
 
 function toNavPage(row: NavRow): DocsNavPage {
@@ -47,6 +50,7 @@ function toNavPage(row: NavRow): DocsNavPage {
     entityId: row.entityId,
     parentPageId: row.parentPageId,
     navigationOrder: row.navigationOrder,
+    incomplete: row.entity?.docDepth === 'outline',
   }
 }
 
@@ -73,8 +77,27 @@ function toPage(row: DocsPageRow): DocsPage {
   }
 }
 
-function toSection(row: DocsSectionRow): DocsSection {
+function toSection(
+  row: DocsSectionRow & { generatedSource?: DocsGeneratedSource | null }
+): DocsSection {
+  const source = row.generatedSource
+  const generated =
+    source?.snapshotJson != null
+      ? referenceSnapshotSchema.parse({
+          rendererKey: source.rendererKey,
+          snapshot: source.snapshotJson,
+        })
+      : null
   return {
+    ...(generated
+      ? {
+          generated: {
+            ...generated,
+            generatorVersion: source!.generatorVersion,
+            verifiedSha: source!.verifiedSha,
+          },
+        }
+      : {}),
     object: 'projects.docs-section',
     id: row.id,
     tenantId: row.tenantId,
@@ -148,7 +171,7 @@ export async function listNav(
 ): Promise<ServiceResult<DocsNavPage[]>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
-  const rows = await repository.listNavPages(
+  const rows = await repository.listReaderPages(
     scope.data.tenant.id,
     scope.data.project.id
   )
@@ -199,6 +222,7 @@ export async function retrieveDetail(
   return {
     data: {
       object: 'projects.docs-page-detail',
+      incomplete: full.entity?.docDepth === 'outline',
       page: toPage(full),
       sections: full.sections.map(toSection),
       parents,

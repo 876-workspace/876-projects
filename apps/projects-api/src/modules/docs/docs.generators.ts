@@ -88,7 +88,9 @@ export async function refreshGeneratedSections(
     if (
       sameFingerprint &&
       sameVersion &&
-      section.generatedSource?.snapshotJson != null
+      section.generatedSource?.snapshotJson != null &&
+      canonicalizeJsonContract(section.generatedSource.snapshotJson) ===
+        canonicalizeJsonContract(item.snapshot)
     ) {
       result.skipped.push(item.sectionId)
       continue

@@ -1,4 +1,5 @@
 import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 
 /**
  * M16 Docs-native reads for the desktop experience. Published state only:
@@ -15,17 +16,35 @@ const NAV_SELECT = {
   entityId: true,
   parentPageId: true,
   navigationOrder: true,
+  entity: { select: { docDepth: true } },
 } as const
 
 const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
+const READER_PAGE = {
+  ...LIVE_PAGE,
+  ...PUBLISHED_PAGE,
+  AND: [
+    {
+      OR: [
+        { entityId: null },
+        { entity: { docDepth: { in: ['outline', 'documented'] } } },
+      ],
+    },
+  ],
+} satisfies Prisma.DocsPageWhereInput
 
-export async function listNavPages(tenantId: string, projectId: string) {
+export async function listReaderPages(
+  tenantId: string,
+  projectId: string,
+  filter: Prisma.DocsPageWhereInput = {},
+  limit = 500
+) {
   return prisma.docsPage.findMany({
-    where: { tenantId, projectId, ...LIVE_PAGE, ...PUBLISHED_PAGE },
+    where: { AND: [READER_PAGE, filter], tenantId, projectId },
     select: NAV_SELECT,
     orderBy: [{ navigationOrder: 'asc' }, { key: 'asc' }],
-    take: 500,
+    take: Math.min(Math.max(limit, 1), 500),
   })
 }
 
@@ -35,8 +54,14 @@ export async function getPageWithSections(
   pageId: string
 ) {
   return prisma.docsPage.findFirst({
-    where: { id: pageId, tenantId, projectId, ...PUBLISHED_PAGE },
-    include: { sections: { orderBy: { order: 'asc' } } },
+    where: { id: pageId, tenantId, projectId, ...READER_PAGE },
+    include: {
+      entity: { select: { docDepth: true } },
+      sections: {
+        orderBy: { order: 'asc' },
+        include: { generatedSource: true },
+      },
+    },
   })
 }
 
@@ -78,24 +103,41 @@ export async function searchDocs(
   query: string
 ) {
   const contains = { contains: query, mode: 'insensitive' } as const
-  const pages = await prisma.docsPage.findMany({
+  const pages = await listReaderPages(
+    tenantId,
+    projectId,
+    {
+      OR: [{ title: contains }, { summary: contains }],
+    },
+    25
+  )
+  const indexed = await prisma.docsSearchDocument.findMany({
     where: {
       tenantId,
       projectId,
-      ...LIVE_PAGE,
-      ...PUBLISHED_PAGE,
-      OR: [{ title: contains }, { summary: contains }],
+      body: contains,
+      page: READER_PAGE,
+      sectionId: { not: null },
     },
-    select: PAGE_HIT_SELECT,
-    orderBy: { key: 'asc' },
+    select: { sectionId: true },
     take: 25,
   })
   const sections = await prisma.docsSection.findMany({
     where: {
       tenantId,
       projectId,
-      page: { ...LIVE_PAGE, ...PUBLISHED_PAGE },
-      OR: [{ title: contains }, { bodyMarkdown: contains }],
+      page: READER_PAGE,
+      OR: [
+        { title: contains },
+        { bodyMarkdown: contains },
+        {
+          id: {
+            in: indexed.flatMap((hit) =>
+              hit.sectionId ? [hit.sectionId] : []
+            ),
+          },
+        },
+      ],
     },
     select: {
       id: true,
@@ -111,24 +153,20 @@ export async function searchDocs(
       tenantId,
       projectId,
       alias: contains,
-      page: { ...LIVE_PAGE, ...PUBLISHED_PAGE },
+      page: READER_PAGE,
     },
     include: { page: { select: PAGE_HIT_SELECT } },
     orderBy: { alias: 'asc' },
     take: 25,
   })
-  const entityPages = await prisma.docsPage.findMany({
-    where: {
-      tenantId,
-      projectId,
-      ...LIVE_PAGE,
-      ...PUBLISHED_PAGE,
+  const entityPages = await listReaderPages(
+    tenantId,
+    projectId,
+    {
       entity: { name: contains },
     },
-    select: PAGE_HIT_SELECT,
-    orderBy: { key: 'asc' },
-    take: 25,
-  })
+    25
+  )
   const bindingLinks = await prisma.softwareBindingLink.findMany({
     where: {
       tenantId,
@@ -143,18 +181,14 @@ export async function searchDocs(
   const sourcePages =
     ownerIds.length === 0
       ? []
-      : await prisma.docsPage.findMany({
-          where: {
-            tenantId,
-            projectId,
-            ...LIVE_PAGE,
-            ...PUBLISHED_PAGE,
+      : await listReaderPages(
+          tenantId,
+          projectId,
+          {
             entityId: { in: ownerIds },
           },
-          select: PAGE_HIT_SELECT,
-          orderBy: { key: 'asc' },
-          take: 25,
-        })
+          25
+        )
   // Dedupe in rank order: a page matching an earlier source keeps its
   // earlier slot and never repeats in a later group.
   const seen = new Set(pages.map((page) => page.id))
