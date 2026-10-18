@@ -39,4 +39,41 @@ describe('Plans and Docs lint boundaries', () => {
       )
     ).toBe(true)
   })
+  it.each([
+    ['plans', 'docs'],
+    ['docs', 'plans'],
+  ])(
+    'rejects dynamic imports from %s to %s',
+    async (owner, forbidden) => {
+      const [result] = await lint.lintText(
+        `export const load = async () => import('../${forbidden}/index.js')`,
+        {
+          filePath: join(root, 'src', 'modules', owner, 'boundary-probe.ts'),
+        }
+      )
+      expect(
+        result!.messages.some(
+          (message) => message.ruleId === 'no-restricted-syntax'
+        )
+      ).toBe(true)
+    },
+    30000
+  )
+  it.each([
+    ['plans', 'docs', 'docsPage'],
+    ['docs', 'plans', 'planRevision'],
+  ])(
+    'rejects destructuring %s delegates from the shared client in %s',
+    async (owner, forbidden, property) => {
+      const [result] = await lint.lintText(`const { ${property} } = prisma`, {
+        filePath: join(root, 'src', 'modules', owner, 'boundary-probe.ts'),
+      })
+      expect(
+        result!.messages.some(
+          (message) => message.ruleId === 'no-restricted-syntax'
+        )
+      ).toBe(true)
+    },
+    30000
+  )
 })
