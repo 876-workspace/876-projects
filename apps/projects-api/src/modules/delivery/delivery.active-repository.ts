@@ -101,7 +101,9 @@ export function buildActiveWorkQuery(
           WHEN r.status = 'implementing' THEN 2 WHEN r.status = 'verifying' THEN 3
           WHEN r.status = 'blocked' THEN 4 ELSE 5 END AS priority,
         GREATEST(r.updated_at, COALESCE(e.activity_at, 0), COALESCE(a.occurred_at, 0), COALESCE(e.observed_at, 0)) AS activity_at,
-        a.event_type
+        a.event_type,
+        r.status AS run_status,
+        r.number AS run_number
       FROM live_issues i
       JOIN selected_runs r ON r.issue_id = i.id AND r.tenant_id = ${tenantId}
       LEFT JOIN LATERAL (
@@ -135,7 +137,7 @@ export function buildActiveWorkQuery(
     ), candidates AS (
       SELECT * FROM run_candidates
       UNION ALL
-      SELECT i.id, i.milestone_id, NULL::text, 1, session.last_seen_at, NULL::text
+      SELECT i.id, i.milestone_id, NULL::text, 1, session.last_seen_at, NULL::text, NULL::text, NULL::int
       FROM live_issues i JOIN projects_harness_sessions session
         ON session.tenant_id = ${tenantId} AND session.project_id = i.project_id
         AND session.metadata->'admittedWork'->>'issueId' = i.id
@@ -144,7 +146,7 @@ export function buildActiveWorkQuery(
         AND session.metadata->'admittedWork'->>'bound' = 'true'
         AND NOT EXISTS (SELECT 1 FROM run_candidates r WHERE r.issue_id = i.id)
       UNION ALL
-      SELECT i.id, i.milestone_id, NULL::text, 6, i.updated_at, NULL::text FROM live_issues i
+      SELECT i.id, i.milestone_id, NULL::text, 6, i.updated_at, NULL::text, NULL::text, NULL::int FROM live_issues i
       WHERE ${
         query.liveView
           ? Prisma.sql`${query.includeAttention ?? false} AND EXISTS (
@@ -159,8 +161,8 @@ export function buildActiveWorkQuery(
     ), per_issue AS (
       SELECT *, row_number() OVER (
         PARTITION BY issue_id ORDER BY
-          (SELECT candidate.status IN ('completed', 'failed', 'canceled') FROM projects_runs candidate WHERE candidate.id = run_id),
-          (SELECT candidate.number FROM projects_runs candidate WHERE candidate.id = run_id) DESC,
+          run_status IN ('completed', 'failed', 'canceled'),
+          run_number DESC,
           activity_at DESC, run_id DESC NULLS LAST
       ) AS attempt_rank FROM candidates
     ), ordered AS (

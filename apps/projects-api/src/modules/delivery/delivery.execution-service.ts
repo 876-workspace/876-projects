@@ -557,8 +557,10 @@ export async function updateExecution(
       error: getError('projects/invalid-execution-transition'),
     }
   // Success claims require current admission; lifecycle and honest-failure
-  // writes stay available so unadmitted executions can still report.
-  if (status === 'completed') {
+  // writes stay available so unadmitted executions can still report. A
+  // defaulted status is not a completion claim: terminal runtime refinements
+  // must stay observable as transition rejections, not admission denials.
+  if (body.status === 'completed') {
     const denial = await requireExecutionAdmission(tenantId, existing.id)
     if (denial) return { data: null, error: denial }
   }
