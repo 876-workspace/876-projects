@@ -1,4 +1,5 @@
 import {
+  planStatusSchema,
   planSchema,
   planSummarySchema,
   planWebUrl,
@@ -147,12 +148,11 @@ const PLAN_LIST_KINDS = new Set([
   'milestone-plan',
 ])
 
-const PLAN_STATUSES = new Set(['draft', 'active', 'superseded', 'completed'])
-
 function requirePlanStatus(status: string | null): string {
-  if (status === null || !PLAN_STATUSES.has(status))
+  const parsed = planStatusSchema.safeParse(status)
+  if (!parsed.success)
     throw new Error(`Invalid canonical Plan status: ${status}`)
-  return status
+  return parsed.data
 }
 
 export function isPlanKind(kind: string | null): boolean {
