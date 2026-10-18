@@ -75,14 +75,12 @@ describe('Live baseline Docs', () => {
     }
   })
 
-  it('documents the PR #865 case with its rule', () => {
-    const note = LIVE_DOC_PAGES.find(
-      (page) => page.key === 'live-pr-865-case-note'
-    )
-    expect(note).toBeDefined()
-    expect(note?.sections.map((section) => section.key)).toEqual([
-      'what-happened',
-      'rule-it-motivates',
+  it('documents Live invariants and admission rules', () => {
+    const rules = LIVE_DOC_PAGES.find((page) => page.key === 'live-rules')
+    expect(rules).toBeDefined()
+    expect(rules?.sections.map((section) => section.key)).toEqual([
+      'admission-and-presence',
+      'documentation-impact-obligations',
     ])
   })
 
