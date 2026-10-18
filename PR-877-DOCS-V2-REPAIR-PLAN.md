@@ -195,6 +195,9 @@ Docs pages, sections, revisions or publications.
       canonical Plan contract. Do not restore obsolete aliases to make tests pass.
       _(Oct 18: delivery/plans Prisma pins, delivery schemas, association targets
       and `resolvePlanRef` verified; remaining sweep is A4 below.)_
+      _(Follow-up scan: `planPageId` remains only in explicit rejection tests and
+      historical migrations/fixtures; no runtime API or SDK accepts it. Route
+      `pageRef` is a scoped Plan locator, while payload pins use canonical IDs.)_
 - [ ] Verify PlanAssociation supports only the intended Issue/Run/Milestone and
       optional software scope relationships, never a Docs content identity.
       _(Oct 18: association target allowlist verified in
@@ -352,9 +355,13 @@ application, SDK or API documentation site.
 - [x] Render authored `docs-home` when present and category cards from the tree.
 - [x] Add repository-seeding guidance for an empty project.
 - [x] Create input currently caps supplied summaries at 160 characters.
-- [ ] Make summaries required and useful for all reader pages; validate nonempty
-      text and the 160-character upper bound at the owning write boundary.
-- [ ] Reuse summaries in home cards, search snippets and previous/next controls.
+- [x] Make summaries required and useful for all reader pages; validate nonempty
+      text and the 160-character upper bound at the owning write boundary. (Oct 18:
+      `docs_apply` rejects missing, blank and >160-character create summaries;
+      Live and structural-seed write boundaries provide validated summaries.)
+- [x] Reuse summaries in home cards, search snippets and previous/next controls.
+      (Oct 18: verified in `DocsHomeData`, Docs search result contracts/rendering,
+      and `DocsPrevNext`.)
 - [ ] Provide an intentional authored 876 Projects home rather than relying only
       on the generic “Documentation” fallback heading.
 - [ ] Home content should introduce Projects and direct users to Overview, Core
@@ -864,6 +871,11 @@ rejects corrupt null values instead of applying a legacy default, and issue-plan
 selection/search no longer treats null as active. The Plans database suite passes
 22/22 and the Projects API TypeScript check exits 0. The current semantic status,
 kind and ownership sweep remains open.
+
+The Plan identifier source scan found no runtime `planPageId` compatibility
+acceptance; old spellings appear only in rejection tests and historical migration
+material. Docs summary requirements and their home/search/previous-next uses were
+also verified against the write boundaries and reader components.
 
 Historical takeover local HEAD: `d9377a0a0` (October 18, 2026), on
 `feature/projects-docs-wiki-replacement`. The current continuation began from
