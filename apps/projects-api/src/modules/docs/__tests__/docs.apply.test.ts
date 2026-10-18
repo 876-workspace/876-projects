@@ -63,7 +63,7 @@ function setup() {
     id: 'prj_1',
     key: 'demo',
   })
-  mocks.pages.resolvePageRef.mockResolvedValue({ page: PAGE, wikiId: 'dpg_1' })
+  mocks.pages.resolvePageRef.mockResolvedValue({ page: PAGE })
   mocks.revisions.getPageSections.mockResolvedValue([liveSection()])
   mocks.revisions.getDraftForRun.mockResolvedValue(null)
   mocks.apply.upsertDraftSections.mockImplementation(

@@ -103,9 +103,8 @@ describe('docs reads', () => {
     const parent = pageRow()
     mocks.pages.resolvePageRef.mockImplementation(
       async (_t: string, _p: string, ref: string) => {
-        if (ref === 'live/presence' || ref === 'dpg_2')
-          return { page: child, wikiId: 'dpg_2' }
-        if (ref === 'dpg_1') return { page: parent, wikiId: 'dpg_1' }
+        if (ref === 'live/presence' || ref === 'dpg_2') return { page: child }
+        if (ref === 'dpg_1') return { page: parent }
         return null
       }
     )
@@ -134,7 +133,6 @@ describe('docs reads', () => {
   it('lists revisions newest-first', async () => {
     mocks.pages.resolvePageRef.mockResolvedValue({
       page: pageRow(),
-      wikiId: 'dpg_1',
     })
     mocks.repository.listPageRevisions.mockResolvedValue([
       {
@@ -277,7 +275,6 @@ describe('docs reads', () => {
   it('returns page-not-found when the page has no published revision', async () => {
     mocks.pages.resolvePageRef.mockResolvedValue({
       page: pageRow({ publishedRevisionId: null }),
-      wikiId: 'dpg_1',
     })
     mocks.repository.getPageWithSections.mockResolvedValue(null)
     const result = await reads.retrieveDetail('org_1', 'demo', 'live/overview')
@@ -294,9 +291,8 @@ describe('docs reads', () => {
     const parent = pageRow({ publishedRevisionId: null })
     mocks.pages.resolvePageRef.mockImplementation(
       async (_t: string, _p: string, ref: string) => {
-        if (ref === 'live/presence' || ref === 'dpg_2')
-          return { page: child, wikiId: 'dpg_2' }
-        if (ref === 'dpg_1') return { page: parent, wikiId: 'dpg_1' }
+        if (ref === 'live/presence' || ref === 'dpg_2') return { page: child }
+        if (ref === 'dpg_1') return { page: parent }
         return null
       }
     )

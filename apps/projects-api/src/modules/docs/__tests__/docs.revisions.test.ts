@@ -90,7 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
-  mocks.repository.resolvePageRef.mockResolvedValue({ page, wikiId: 'wpg_1' })
+  mocks.repository.resolvePageRef.mockResolvedValue({ page })
   mocks.revisions.getPageSections.mockResolvedValue([
     { id: 'dsec_1', key: 'body', version: 1 },
   ])
@@ -305,7 +305,6 @@ describe('getReviewDraft', () => {
     })
     mocks.repository.resolvePageRef.mockResolvedValue({
       page: { ...page, publishedRevisionId: null },
-      wikiId: 'wpg_1',
     })
     const baseless = await service.getReviewDraft(
       'org_1',
