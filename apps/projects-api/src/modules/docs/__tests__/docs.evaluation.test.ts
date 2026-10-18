@@ -62,6 +62,25 @@ describe('shadow corpus', () => {
       }
     }
   })
+
+  it('keeps Plans and delivery-only records outside software Docs impact', () => {
+    const cases = new Map(SHADOW_CORPUS.map((entry) => [entry.id, entry]))
+    for (const id of [
+      'plan-only',
+      'report-only',
+      'delivery-metadata-only',
+      'task-only',
+      'handoff-only',
+    ]) {
+      expect(cases.get(id)).toMatchObject({
+        category: 'no-impact',
+        changedPaths: [],
+        contracts: [],
+        behavioralHints: [],
+        expect: { impact: 'none', maxObligations: 0 },
+      })
+    }
+  })
 })
 
 describe('scoreShadowCase', () => {
