@@ -1,9 +1,10 @@
 # Progressive documentation for Projects work
 
-Docs owns maintained Project documentation and canonical Plans. Software Entities
-describe durable capabilities; Issues define changes; Runs and Execution Reports
-record implementation work. Those records link to Docs without replacing its
-maintained content.
+Docs owns maintained software documentation. Plans own intended work through
+dedicated Plan, PlanRevision and PlanAssociation persistence. Delivery owns Runs,
+Executions, Reports and handoffs. SoftwareEntity is the internal software map.
+These domains link through explicit work and evidence relationships without
+sharing content identity. Docs Maintain requires `docs.maintain`.
 
 ## Storage and revisions
 
@@ -17,10 +18,17 @@ and Run is created through the repository. Publication verifies snapshots
 against current section versions under that lock. Competing publication leaves
 stale drafts available for repair rather than overwriting newer work.
 
-Plans use Docs pages and revisions, with their own status, associations and
-supersession lineage. Issue Plans retain canonical revision and Run-pinning
-semantics. Temporary local delivery reports are review artifacts, not the
-maintained documentation store.
+Plans never create Docs rows. Their immutable complete-body revisions use
+canonical `planId` and `planRevisionId` pins. Change Tours live on the project
+work surface, outside Docs routes, navigation and search.
+
+Structural patches use `docs_apply`: adding, removing, reordering or renaming
+sections requires the expected page structure version. Removal materializes
+only at publication and removes obsolete search entries. Reparenting drafts
+record the intended parent, validate project ownership and a maximum depth of
+four below the root, and serialize publication through the project hierarchy
+lock before the page lock. Concurrent moves cannot introduce a cycle. Stable
+page keys remain unchanged. Conflicting drafts require repair.
 
 ## Impact and evidence
 
@@ -53,6 +61,13 @@ cannot hide impact; renames contribute both the new and old paths.
 Publication stays version-guarded inside Docs, retries are safe, and the
 flow never accepts or completes the Run.
 
+Runtime-generated publication requires the deployed code SHA to equal the
+verified default-branch merge SHA. Pending generated sections keep the durable
+signed-merge receipt queued with bounded exponential retry intervals, so a
+deployment catching up triggers another attempt. Successful no-op generation
+does not keep the receipt pending. Missing or invalid source remains repairable
+without relabeling stale snapshots as current or reverting the source merge.
+
 Tenant and repository boundaries hold throughout: connections are scoped
 by installation and repository, the signed URL must match the connected
 repository, and Runs resolve within the connection tenant. A mismatched
@@ -78,22 +93,20 @@ unmapped silence because the seed holds no apps/projects binding.
 Replay metrics (recall, false-positive rate, unmapped rate) measure
 resolver mechanics on the recorded corpora only. Reviewed-no-change,
 missed-impact audit, and debt-age rates need production attestations and
-stay explicitly unmeasured. Full replays seed the target database and
+stay explicitly unmeasured. Work-narrative reporting samples at most 200
+published sections through deterministic content lint; an empty sample has a
+null rate. Judge-model evidence is unmeasured until explicitly sampled.
+Full replays seed the target database and
 must run on a disposable loopback database, never a shared environment;
 `--validate-only` checks both corpora without a database.
 
 ## Wiki removal
 
-Wiki is removed without content transfer. The cutover drops Wiki tables and
-deletes Docs copies marked with a Wiki source, including imported Plans. It
-clears references to discarded records while preserving native Docs content,
-history, pins and adoptions. Wiki compatibility readers are removed.
-
-The cutover SQL runs in an explicit transaction. Follow-up cleanup supports
-databases that already applied the earlier cutover. That earlier SQL removed
-origin markers while retaining some imported Plans and cleared native pins;
-those lost distinctions and references cannot be reconstructed safely by SQL.
-The cleanup does not guess which unmarked records to delete.
+The one-way migration constructs canonical Plans, verifies required extraction,
+then removes Plan-backed Docs, Wiki persistence and obsolete schema fields.
+There is no runtime compatibility layer, deferred Wiki release, archive product,
+retired-product redirect, or old Plan field alias. Legitimate current Docs page
+renames may use DocsAlias. Applied migration history is not rewritten.
 
 Local database coverage uses disposable loopback databases and tests the
 discard-versus-preserve behavior and concurrent draft publication. Applying

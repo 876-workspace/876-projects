@@ -33,9 +33,8 @@ Plans live at `/projects/:projectId/plans/:planId`. Old Wiki, Software and
 Plan-backed Docs URLs have no compatibility routes. Plans search includes
 revision text and is independent of software Docs search.
 
-Source records remain physically retained until the
-separate contract release. Blocking verification compares revision SHA-256
-hashes and checks pins; extraction is idempotent. Export originals with
-checksums to cold storage before destructive contraction. See
-[Wiki contract release boundary](projects-wiki-contract-release.md) for the
-classification, verification commands and unresolved persistent-data gate.
+The one-way migration verifies revision bodies and pins before removing the
+superseded representations. The terminal schema removes Wiki persistence and
+Plan lifecycle fields from Docs. There is no deferred compatibility release,
+archive product, dual storage, or runtime extraction path. Applied migration
+history remains immutable; subsequent schema changes use forward migrations.
