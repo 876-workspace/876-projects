@@ -4,6 +4,23 @@
 uncommitted continuation was verified and committed (see §7). Remaining A–O
 items are in progress; each recorded checkbox reflects observed state.
 
+**Superseding directive October 18, 2026:** the user issued the
+**Clean-Break Docs v2 Architecture directive** (no legacy or backwards
+compatibility), which takes precedence over everything below and over all
+earlier PR #877 documents. Its binding choices: canonical `planId`/`planRevisionId`
+only (old identifiers rejected, never aliased); no compatibility routes,
+redirects or dual reads/writes; Plans/Reports/Handoffs/Change Tours are not Docs
+(`Change Tours` move off the `/docs` product surface); Wiki and the Software
+product are fully removed with no future `docs_wiki_contract_release`; Maintain
+requires `docs.maintain` with no `projects.edit` fallback; temporary
+migration/extraction machinery is deleted once the canonical schema is
+established; migration history applied only to this unmerged branch may be
+cleaned up for a substantially cleaner final sequence, but never rewritten where
+already applied to a shared environment, and shared data is not destructively
+operated on except through authorized migration execution at merge time.
+The progressive Docs engine, Plans domain, Docs Maintain, home/IA, engine
+correctness and regression coverage from this plan remain explicitly in scope.
+
 This document consolidates the original implementation audit, the superseding
 Docs v2 Refinement Spec, subsequent user instructions, and the actual implementation
 checkpoint. It records intended fixes and detailed remaining work. It is a work
