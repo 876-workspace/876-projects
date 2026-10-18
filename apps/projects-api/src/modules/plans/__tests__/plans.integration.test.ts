@@ -276,6 +276,28 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       expect(missing.error?.code).toBe('projects/plan-not-found')
     })
 
+    it('surfaces null Plan status as corrupted canonical data', async () => {
+      const created = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Corrupt status plan',
+          kind: 'exploration',
+          body: 'Body',
+          authorUserId: 'usr_human',
+        })
+      )
+      await prisma.plan.update({
+        where: { id: created.id },
+        data: { status: null },
+      })
+
+      await expect(
+        plans.retrieve(organizationId, projectId, created.id)
+      ).rejects.toThrow('Invalid canonical Plan status: null')
+      await expect(
+        plans.list(organizationId, projectId, { limit: 10 })
+      ).rejects.toThrow('Invalid canonical Plan status: null')
+    })
+
     it('breaks list updatedAt ties on the plan id', async () => {
       const first = data(
         await plans.create(organizationId, projectId, {

@@ -109,6 +109,7 @@ export function serializePlanSnapshot(
     sourceRef: string | null
   }
 ) {
+  const status = requirePlanStatus(current.status)
   const revisionRow = toPlanRevisionRow(plan.id, revision)
   return {
     page: {
@@ -120,7 +121,7 @@ export function serializePlanSnapshot(
       currentRevisionId: revisionId,
       authorUserId: revisionRow.authorUserId,
       authorExecutionId: revisionRow.authorExecutionId,
-      planStatus: current.status ?? 'active',
+      planStatus: status,
       planSummary: current.summary ?? null,
       planSourceRef: current.sourceRef ?? null,
       revisionCount: revision.number,
@@ -146,6 +147,14 @@ const PLAN_LIST_KINDS = new Set([
   'milestone-plan',
 ])
 
+const PLAN_STATUSES = new Set(['draft', 'active', 'superseded', 'completed'])
+
+function requirePlanStatus(status: string | null): string {
+  if (status === null || !PLAN_STATUSES.has(status))
+    throw new Error(`Invalid canonical Plan status: ${status}`)
+  return status
+}
+
 export function isPlanKind(kind: string | null): boolean {
   return kind !== null && PLAN_LIST_KINDS.has(kind)
 }
@@ -157,13 +166,14 @@ export function serializePlanSummary(params: {
 }) {
   const { plan, format, revisionCount } = params
   const isIssuePlan = plan.kind === 'issue-plan'
+  const status = requirePlanStatus(plan.status)
   return planSummarySchema.parse({
     object: 'projects.plan',
     id: plan.id,
     projectId: plan.projectId,
     title: plan.title,
     kind: isIssuePlan ? 'implementation' : plan.kind,
-    status: isIssuePlan ? (plan.status ?? 'active') : (plan.status ?? 'draft'),
+    status,
     summary: plan.summary,
     format,
     updatedAt: Number(plan.updatedAt),

@@ -321,7 +321,7 @@ export async function listPlans(
               {
                 kind: 'issue-plan',
                 ...(status === 'active'
-                  ? { OR: [{ status: 'active' }, { status: null }] }
+                  ? { status: 'active' }
                   : status
                     ? { status }
                     : {}),

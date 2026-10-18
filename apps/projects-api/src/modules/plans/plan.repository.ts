@@ -96,7 +96,6 @@ export async function writeIssuePlan(params: {
       ) ??
       plans.find((plan) => plan.status === 'active') ??
       plans.find((plan) => plan.status === 'completed') ??
-      plans.find((plan) => plan.status === null) ??
       plans[0]
     if (current && params.expectedRevisionId !== current.currentRevisionId) {
       return {
