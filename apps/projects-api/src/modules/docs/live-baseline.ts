@@ -29,6 +29,76 @@ export type LiveDocPage = {
   sections: LiveDocSection[]
 }
 
+export function liveDocPageMetadataMatches(
+  current: {
+    title: string
+    summary: string | null
+    sourceReferences: string[]
+    entityId: string | null
+    mode: string
+    audience: string
+    parentPageId: string | null
+    navigationOrder: number | null
+  },
+  expected: {
+    title: string
+    summary: string
+    sourceReferences: string[]
+    entityId: string
+    mode: string
+    audience: string
+    parentPageId: string | null
+    navigationOrder: number
+  }
+) {
+  return (
+    current.title === expected.title &&
+    current.summary === expected.summary &&
+    JSON.stringify(current.sourceReferences) ===
+      JSON.stringify(expected.sourceReferences) &&
+    current.entityId === expected.entityId &&
+    current.mode === expected.mode &&
+    current.audience === expected.audience &&
+    current.parentPageId === expected.parentPageId &&
+    current.navigationOrder === expected.navigationOrder
+  )
+}
+
+export function liveDocSectionsMatch(
+  current: {
+    key: string
+    title: string
+    order: number
+    bodyMarkdown: string | null
+    contentFormat: string | null
+  }[],
+  expected: LiveDocSection[]
+) {
+  return expected.every((section, index) => {
+    const row = current.find((candidate) => candidate.key === section.key)
+    return (
+      row !== undefined &&
+      row.title === section.title &&
+      row.order === index &&
+      row.bodyMarkdown === section.bodyMarkdown &&
+      row.contentFormat === 'markdown'
+    )
+  })
+}
+
+export function liveDocPageSyncStatus(
+  currentPage: Parameters<typeof liveDocPageMetadataMatches>[0],
+  expectedPage: Parameters<typeof liveDocPageMetadataMatches>[1],
+  currentSections: Parameters<typeof liveDocSectionsMatch>[0],
+  expectedSections: LiveDocSection[]
+): 'unchanged' | 'metadata' | 'sections' {
+  if (!liveDocSectionsMatch(currentSections, expectedSections))
+    return 'sections'
+  return liveDocPageMetadataMatches(currentPage, expectedPage)
+    ? 'unchanged'
+    : 'metadata'
+}
+
 export const LIVE_DOC_PAGES: LiveDocPage[] = [
   {
     key: 'live',

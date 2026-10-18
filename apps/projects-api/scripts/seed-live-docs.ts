@@ -31,7 +31,10 @@ import {
   LIVE_ENTITY_SEED,
   assertLiveEntitySeedValid,
 } from '../src/modules/docs/live-entities.js'
-import { LIVE_DOC_PAGES } from '../src/modules/docs/live-baseline.js'
+import {
+  LIVE_DOC_PAGES,
+  liveDocPageSyncStatus,
+} from '../src/modules/docs/live-baseline.js'
 
 function arg(name: string): string | null {
   const index = process.argv.indexOf(`--${name}`)
@@ -186,19 +189,39 @@ async function main() {
       include: { sections: true },
     })
     if (found) {
-      const current = new Map(
-        found.sections.map((section) => [section.key, section.bodyMarkdown])
+      const metadata = {
+        title: definition.title,
+        summary: definition.summary,
+        sourceReferences,
+        entityId,
+        mode: definition.mode,
+        audience: definition.audience,
+        parentPageId,
+        navigationOrder: definition.navigationOrder,
+      }
+      const syncStatus = liveDocPageSyncStatus(
+        found,
+        metadata,
+        found.sections,
+        definition.sections
       )
-      const same =
-        JSON.stringify(found.sourceReferences) ===
-          JSON.stringify(sourceReferences) &&
-        current.size === definition.sections.length &&
-        definition.sections.every(
-          (section) => current.get(section.key) === section.bodyMarkdown
-        )
       pageIds.set(definition.key, found.id)
-      if (same) continue
+      if (syncStatus === 'unchanged') continue
+      if (syncStatus === 'metadata') {
+        await prisma.docsPage.update({
+          where: { id: found.id },
+          data: { ...metadata, updatedAt: now },
+        })
+        continue
+      }
+
       const revisionId = generateId('docsRevision')
+      const expectedKeys = new Set(
+        definition.sections.map((section) => section.key)
+      )
+      const preservedSections = found.sections.filter(
+        (section) => !expectedKeys.has(section.key)
+      )
       await prisma.docsRevision.create({
         data: {
           id: revisionId,
@@ -211,25 +234,51 @@ async function main() {
           createdAt: now,
           publishedAt: now,
           sections: {
-            create: definition.sections.map((section, index) => {
-              const row = found.sections.find((s) => s.key === section.key)
-              return {
+            create: [
+              ...definition.sections.map((section, index) => {
+                const row = found.sections.find((s) => s.key === section.key)
+                const unchanged =
+                  row !== undefined &&
+                  row.title === section.title &&
+                  row.order === index &&
+                  row.bodyMarkdown === section.bodyMarkdown &&
+                  row.contentFormat === 'markdown'
+                return {
+                  id: generateId('docsRevisionSection'),
+                  sectionId: row?.id ?? null,
+                  key: section.key,
+                  title: section.title,
+                  order: index,
+                  owner: 'authored',
+                  bodyMarkdown: section.bodyMarkdown,
+                  contentFormat: 'markdown',
+                  version: unchanged ? row.version : (row?.version ?? 0) + 1,
+                }
+              }),
+              ...preservedSections.map((section) => ({
                 id: generateId('docsRevisionSection'),
-                sectionId: row?.id ?? null,
+                sectionId: section.id,
                 key: section.key,
                 title: section.title,
-                order: index,
-                owner: 'authored',
+                order: section.order,
+                owner: section.owner,
                 bodyMarkdown: section.bodyMarkdown,
-                contentFormat: 'markdown',
-                version: (row?.version ?? 0) + 1,
-              }
-            }),
+                contentFormat: section.contentFormat,
+                version: section.version,
+              })),
+            ],
           },
         },
       })
       for (const [index, section] of definition.sections.entries()) {
         const row = found.sections.find((s) => s.key === section.key)
+        const unchanged =
+          row !== undefined &&
+          row.title === section.title &&
+          row.order === index &&
+          row.bodyMarkdown === section.bodyMarkdown &&
+          row.contentFormat === 'markdown'
+        if (unchanged) continue
         if (row) {
           await prisma.docsSection.update({
             where: { id: row.id },
@@ -266,14 +315,7 @@ async function main() {
       await prisma.docsPage.update({
         where: { id: found.id },
         data: {
-          title: definition.title,
-          summary: definition.summary,
-          sourceReferences,
-          entityId,
-          mode: definition.mode,
-          audience: definition.audience,
-          parentPageId,
-          navigationOrder: definition.navigationOrder,
+          ...metadata,
           publishedRevisionId: revisionId,
           updatedAt: now,
         },

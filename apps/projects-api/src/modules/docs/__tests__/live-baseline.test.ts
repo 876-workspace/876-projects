@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { LIVE_DOC_PAGES } from '../live-baseline.js'
+import {
+  LIVE_DOC_PAGES,
+  liveDocPageMetadataMatches,
+  liveDocPageSyncStatus,
+  liveDocSectionsMatch,
+} from '../live-baseline.js'
 import { LIVE_ENTITY_SEED } from '../live-entities.js'
 
 const MODES = new Set([
@@ -21,6 +26,101 @@ const AUDIENCES = new Set([
 ])
 
 describe('Live baseline Docs', () => {
+  it('detects metadata changes independently from section revisions', () => {
+    const metadata = {
+      title: 'Live',
+      summary: 'Observed agent presence.',
+      sourceReferences: ['apps/projects-api/src/modules/runtime'],
+      entityId: 'swent_live',
+      mode: 'overview',
+      audience: 'developer',
+      parentPageId: null,
+      navigationOrder: 1,
+    }
+    expect(liveDocPageMetadataMatches(metadata, metadata)).toBe(true)
+    expect(
+      liveDocPageMetadataMatches(metadata, {
+        ...metadata,
+        summary: 'Updated summary.',
+      })
+    ).toBe(false)
+    expect(
+      liveDocPageMetadataMatches(metadata, {
+        ...metadata,
+        sourceReferences: ['apps/projects-api/src/modules/docs'],
+      })
+    ).toBe(false)
+    const sections = [
+      {
+        key: 'overview',
+        title: 'Overview',
+        bodyMarkdown: 'Durable rules.',
+      },
+    ]
+    const currentSections = [
+      { ...sections[0]!, order: 0, contentFormat: 'markdown' },
+    ]
+    expect(
+      liveDocPageSyncStatus(metadata, metadata, currentSections, sections)
+    ).toBe('unchanged')
+    expect(
+      liveDocPageSyncStatus(
+        metadata,
+        { ...metadata, summary: 'Updated summary.' },
+        currentSections,
+        sections
+      )
+    ).toBe('metadata')
+    expect(
+      liveDocPageSyncStatus(metadata, metadata, currentSections, [
+        { ...sections[0]!, title: 'Updated title' },
+      ])
+    ).toBe('sections')
+  })
+
+  it('detects section title, ordering, and body changes without treating extra authored sections as seed drift', () => {
+    const sections = [
+      {
+        key: 'one',
+        title: 'One',
+        order: 0,
+        bodyMarkdown: 'First section.',
+      },
+      {
+        key: 'two',
+        title: 'Two',
+        order: 1,
+        bodyMarkdown: 'Second section.',
+      },
+    ]
+    const current = sections.map((section) => ({
+      ...section,
+      contentFormat: 'markdown',
+    }))
+    expect(liveDocSectionsMatch(current, sections)).toBe(true)
+    expect(
+      liveDocSectionsMatch(
+        [{ ...current[0]!, title: 'Renamed' }, current[1]!],
+        sections
+      )
+    ).toBe(false)
+    expect(
+      liveDocSectionsMatch(
+        [
+          { ...current[0]!, order: 1 },
+          { ...current[1]!, order: 0 },
+        ],
+        sections
+      )
+    ).toBe(false)
+    expect(
+      liveDocSectionsMatch(
+        [...current, { ...current[1]!, key: 'extra', order: 2 }],
+        sections
+      )
+    ).toBe(true)
+  })
+
   it('keeps page keys unique under one Live root', () => {
     const keys = LIVE_DOC_PAGES.map((page) => page.key)
     expect(new Set(keys).size).toBe(keys.length)
