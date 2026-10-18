@@ -109,6 +109,7 @@ async function DocsCoverage({
     ['Stub', coverage.counts.stub],
     ['Outline', coverage.counts.outline],
     ['Documented', coverage.counts.documented],
+    ['Unbound pages', coverage.unboundPages],
   ]
   return (
     <section aria-labelledby="maintain-coverage">

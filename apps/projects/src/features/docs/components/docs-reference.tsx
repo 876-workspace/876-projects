@@ -20,16 +20,23 @@ function valueText(value: unknown): string {
   )
 }
 
-function schemaType(schema: Record<string, unknown>): string {
+function schemaType(schema: Record<string, unknown>, depth = 0): string {
+  if (depth > 8) return '…'
   if (typeof schema.$ref === 'string') return schema.$ref.split('/').at(-1)!
   if (Array.isArray(schema.enum)) return schema.enum.map(valueText).join(' | ')
   if (schema.const !== undefined) return valueText(schema.const)
-  if (Array.isArray(schema.oneOf) || Array.isArray(schema.anyOf))
-    return ((schema.oneOf ?? schema.anyOf) as unknown[])
-      .map((item) => schemaType(record(item) ?? {}))
-      .join(' | ')
+  if (
+    Array.isArray(schema.oneOf) ||
+    Array.isArray(schema.anyOf) ||
+    Array.isArray(schema.allOf)
+  )
+    return ((schema.oneOf ?? schema.anyOf ?? schema.allOf) as unknown[])
+      .slice(0, 30)
+      .map((item) => schemaType(record(item) ?? {}, depth + 1))
+      .join(schema.allOf ? ' & ' : ' | ')
+  if (Array.isArray(schema.type)) return schema.type.map(valueText).join(' | ')
   if (schema.type === 'array')
-    return `${schemaType(record(schema.items) ?? {})}[]`
+    return `${schemaType(record(schema.items) ?? {}, depth + 1)}[]`
   return typeof schema.type === 'string'
     ? schema.type
     : record(schema.properties)
@@ -85,8 +92,15 @@ export function PropertyTable({ schema }: { schema: unknown }) {
       truncated = true
       return
     }
-    const value = record(input)
+    let value = record(input)
     if (!value) return
+    if (typeof value.$ref === 'string' && value.$ref.startsWith('#/')) {
+      let resolved: unknown = schema
+      for (const key of value.$ref.slice(2).split('/'))
+        resolved =
+          record(resolved)?.[key.replace(/~1/g, '/').replace(/~0/g, '~')]
+      if (record(resolved)) value = { ...record(resolved), ...value }
+    }
     const properties = record(value.properties)
     if (prefix || !properties)
       rows.push([
@@ -99,6 +113,21 @@ export function PropertyTable({ schema }: { schema: unknown }) {
             ? ` Default: ${valueText(value.default)}.`
             : ''}
           {typeof value.format === 'string' ? ` Format: ${value.format}.` : ''}
+          {[
+            'minimum',
+            'maximum',
+            'minLength',
+            'maxLength',
+            'pattern',
+            'minItems',
+            'maxItems',
+          ]
+            .map((key) =>
+              value[key] !== undefined
+                ? ` ${key}: ${valueText(value[key])}.`
+                : ''
+            )
+            .join('')}
         </span>,
       ])
     if (properties)
@@ -109,6 +138,17 @@ export function PropertyTable({ schema }: { schema: unknown }) {
           Array.isArray(value.required) && value.required.includes(key),
           depth + 1
         )
+    for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
+      const variants = value[keyword]
+      if (Array.isArray(variants))
+        for (const [index, variant] of variants.slice(0, 30).entries())
+          visit(
+            variant,
+            `${prefix || 'value'}.${keyword}[${index}]`,
+            false,
+            depth + 1
+          )
+    }
     if (value.type === 'array' && record(value.items)?.properties)
       visit(value.items, `${prefix}[]`, required, depth + 1)
   }
@@ -124,6 +164,32 @@ export function PropertyTable({ schema }: { schema: unknown }) {
       {truncated ? (
         <p className="text-fg-muted text-[12px]">
           Schema preview is limited to 200 properties and 8 levels.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function CommandFields({ fields }: { fields: unknown }) {
+  if (!Array.isArray(fields)) return <PropertyTable schema={fields} />
+  return (
+    <>
+      <ReferenceTable
+        headings={['Name', 'Type', 'Requirement', 'Description']}
+        rows={fields.slice(0, 200).map((field) => {
+          const value = record(field)
+          if (!value) return [valueText(field), 'value', 'Optional', '']
+          return [
+            valueText(value.name ?? value.flags),
+            schemaType(value),
+            value.required === true ? 'Required' : 'Optional',
+            `${valueText(value.description)}${value.default !== undefined ? ` Default: ${valueText(value.default)}.` : ''}`,
+          ]
+        })}
+      />
+      {fields.length > 200 ? (
+        <p className="text-fg-muted text-[12px]">
+          Showing the first 200 entries.
         </p>
       ) : null}
     </>
@@ -349,13 +415,13 @@ export function DocsReference({
           {command.args ? (
             <>
               <h4 className="mt-3 text-[13px]">Arguments</h4>
-              <PropertyTable schema={command.args} />
+              <CommandFields fields={command.args} />
             </>
           ) : null}
           {command.options ? (
             <>
               <h4 className="mt-3 text-[13px]">Options</h4>
-              <PropertyTable schema={command.options} />
+              <CommandFields fields={command.options} />
             </>
           ) : null}
         </section>

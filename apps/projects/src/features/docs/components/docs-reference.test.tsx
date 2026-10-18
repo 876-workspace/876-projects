@@ -15,6 +15,41 @@ const generated = (
 })
 
 describe('typed Docs reference', () => {
+  it('resolves local definitions, nullable unions and schema constraints', () => {
+    render(
+      <PropertyTable
+        schema={{
+          $defs: {
+            Token: {
+              type: ['string', 'null'],
+              minLength: 3,
+              description: 'Authentication token',
+            },
+          },
+          type: 'object',
+          properties: { token: { $ref: '#/$defs/Token' } },
+        }}
+      />
+    )
+    expect(screen.getByText('token')).toBeTruthy()
+    expect(screen.getByText(/Authentication token.*minLength: 3/)).toBeTruthy()
+  })
+  it('bounds recursive definitions instead of overflowing', () => {
+    render(
+      <PropertyTable
+        schema={{
+          $defs: {
+            Node: {
+              type: 'object',
+              properties: { child: { $ref: '#/$defs/Node' } },
+            },
+          },
+          $ref: '#/$defs/Node',
+        }}
+      />
+    )
+    expect(screen.getByText(/limited to 200 properties/)).toBeTruthy()
+  })
   it('renders nested properties, array children, enums and local requirements', () => {
     render(
       <PropertyTable

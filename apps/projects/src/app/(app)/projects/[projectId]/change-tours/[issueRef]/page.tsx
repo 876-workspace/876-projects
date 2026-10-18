@@ -9,7 +9,7 @@ import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectTabs } from '../../../_components/project-tabs'
+import { ProjectTabs } from '../../_components/project-tabs'
 
 type Props = {
   params: Promise<{ projectId: string; issueRef: string }>

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
 import { Markdown } from '@876/ui/markdown'
 import type { DocsNavPage, DocsPageDetail } from '@876/projects/contracts'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
@@ -271,7 +270,7 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
 /**
  * Reader-side entity context for a bound Docs page: the documented
  * concept, its parent ("Part of"), and related concepts. Maintainers get
- * links into Maintain; other readers see plain names, never diagnostics.
+ * published Docs links where available; diagnostics require Maintain access.
  */
 export async function DocsEntityRelations({
   orgId,
@@ -284,7 +283,10 @@ export async function DocsEntityRelations({
   entityId: string
   canMaintain: boolean
 }) {
-  const result = await projects.software.detail(orgId, projectId, entityId)
+  const [result, docs] = await Promise.all([
+    projects.software.detail(orgId, projectId, entityId),
+    projects.docs.pages(orgId, projectId),
+  ])
   if (result.error) return null
   const { entity, relations } = result.data
   const maintainBase = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
@@ -300,19 +302,36 @@ export async function DocsEntityRelations({
     if (!parent.error) parentName = parent.data.name
   }
 
-  const renderName = (name: string, href: string) =>
-    canMaintain ? (
-      <Link href={href} className={linkClass}>
+  const readerPages = docs.data ?? []
+  const renderName = (name: string, href: string, relatedEntityId: string) => {
+    const page = readerPages.find((page) => page.entityId === relatedEntityId)
+    const destination = page
+      ? docsPageHref(
+          `/projects/${encodeURIComponent(projectId)}/docs`,
+          page.key
+        )
+      : canMaintain
+        ? href
+        : null
+    return destination ? (
+      <Link href={destination} className={linkClass}>
         {name}
       </Link>
     ) : (
       <span className="text-fg">{name}</span>
     )
+  }
 
   return (
     <section aria-label="Related concepts" className="mt-8">
+      {docs.error ? (
+        <ProjectsNotice
+          title="Related documentation is unavailable"
+          description={docs.error.message}
+        />
+      ) : null}
       <p className="text-fg-muted text-[12.5px]">
-        Part of {renderName(entity.name, entityHref)}
+        Part of {renderName(entity.name, entityHref, entity.id)}
         {parentName ? <> · in {parentName}</> : null}
       </p>
       {relations.length ? (
@@ -322,7 +341,8 @@ export async function DocsEntityRelations({
               {relation.type}{' '}
               {renderName(
                 relation.relatedEntity.name,
-                `${maintainBase}/${encodeURIComponent(relation.relatedEntity.key)}`
+                `${maintainBase}/${encodeURIComponent(relation.relatedEntity.key)}`,
+                relation.relatedEntity.id
               )}
             </li>
           ))}
