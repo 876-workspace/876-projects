@@ -289,7 +289,7 @@ export async function RunDetailData({
         <div className="mb-4 flex justify-end">
           <ProjectsButton
             variant="ghost"
-            href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
+            href={`/projects/${encodeURIComponent(result.data.projectId)}/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
           >
             <MapIcon aria-hidden="true" />
             View Change Tour

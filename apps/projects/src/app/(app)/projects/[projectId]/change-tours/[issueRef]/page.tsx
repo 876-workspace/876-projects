@@ -23,17 +23,17 @@ const sectionTitle = 'text-fg mb-2 text-[13.5px] font-medium'
 
 export default async function ChangeTourPage({ params, searchParams }: Props) {
   await requireAppAccess({
-    module: 'documentation',
+    module: 'projects',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, issueRef } = await params
-  const base = `/projects/${encodeURIComponent(projectId)}/docs`
+  const base = `/projects/${encodeURIComponent(projectId)}/activity`
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
         <Link href={base} className="hover:text-fg">
-          Docs
+          Activity
         </Link>
       </p>
       <ProjectTabs projectId={projectId} />
