@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Wiki freeze: no migration in this branch may drop Wiki tables or delete
- * Wiki rows. Destructive Wiki removal belongs to the separate
- * docs_wiki_contract_release, after Plans extraction is verified (see
- * docs/architecture/projects-wiki-contract-release.md). Physical Wiki tables
- * and unmodeled wiki_* columns are intentionally retained until then.
+ * Clean-break Docs v2: the canonical chain carries its own Wiki final
+ * removal. Plans extraction (identical IDs) and the purity verification ran
+ * earlier in the chain; the final migration deletes archived Plan-backed
+ * Docs rows, drops the Wiki-derived compatibility columns and drops the
+ * projects_wiki_* tables. No later legacy contract-release program exists.
  */
 const MIGRATIONS_DIR = join(
   import.meta.dirname,
@@ -17,6 +17,42 @@ const MIGRATIONS_DIR = join(
   'prisma',
   'migrations'
 )
+
+const WIKI_TABLES = [
+  'projects_wiki_pages',
+  'projects_wiki_revisions',
+  'projects_wiki_plan_metadata',
+  'projects_wiki_plan_supersessions',
+  'projects_wiki_page_associations',
+]
+
+const WIKI_COMPAT_COLUMNS: { table: string; columns: string[] }[] = [
+  {
+    table: 'projects_docs_pages',
+    columns: [
+      'plan_kind',
+      'plan_status',
+      'plan_summary',
+      'plan_source_ref',
+      'wiki_current_revision_id',
+      'wiki_issue_id',
+      'wiki_run_id',
+      'wiki_source_id',
+    ],
+  },
+  {
+    table: 'projects_docs_revisions',
+    columns: [
+      'plan_revision_number',
+      'plan_status',
+      'plan_summary',
+      'plan_source_ref',
+      'wiki_source_ref',
+    ],
+  },
+  { table: 'projects_docs_page_links', columns: ['wiki_source_id'] },
+  { table: 'projects_client_grants', columns: ['allow_wiki'] },
+]
 
 function migrationSqlFiles(): { name: string; sql: string }[] {
   return readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
@@ -35,36 +71,66 @@ function migrationSqlFiles(): { name: string; sql: string }[] {
 
 const files = migrationSqlFiles()
 
-describe('wiki migration freeze', () => {
+const finalRemoval = files.find(({ name }) =>
+  name.includes('wiki_final_removal')
+)
+
+describe('wiki final removal migration', () => {
   it('finds the migration chain it is meant to police', () => {
     expect(files.length).toBeGreaterThan(20)
   })
 
-  it('never drops a Wiki table in-branch', () => {
-    const offenders = files.filter(({ sql }) =>
-      /drop\s+table\s+(if\s+exists\s+)?["']?projects_wiki_/i.test(sql)
+  it('exists as the terminal chain stage and is ordered after the Plans cutover', () => {
+    expect(finalRemoval).toBeDefined()
+    const order = files.findIndex(({ name }) =>
+      name.includes('20261017190000_docs_plans_domain')
     )
-
-    expect(offenders.map(({ name }) => name)).toEqual([])
+    expect(files.indexOf(finalRemoval!)).toBeGreaterThan(order)
   })
 
-  it('never deletes Wiki rows in-branch', () => {
-    const offenders = files.filter(({ sql }) =>
-      /delete\s+from\s+["']?projects_wiki_/i.test(sql)
+  it('gates removal on identical-ID Plans extraction', () => {
+    expect(finalRemoval!.sql).toMatch(
+      /projects_plans" p WHERE p\."id" = w\."id"/
     )
-
-    expect(offenders.map(({ name }) => name)).toEqual([])
+    expect(finalRemoval!.sql).toMatch(/Plan-backed Docs extraction incomplete/)
   })
 
-  it('retains Plan-backed Docs history and compatibility columns until the contract release', () => {
-    const switchMigration = files.find(({ name }) =>
-      name.includes('20261017200000')
+  it('drops every Wiki table', () => {
+    for (const table of WIKI_TABLES) {
+      expect(finalRemoval!.sql).toContain(`DROP TABLE IF EXISTS "${table}"`)
+    }
+  })
+
+  it('drops the Wiki-derived compatibility columns', () => {
+    for (const { columns } of WIKI_COMPAT_COLUMNS) {
+      for (const column of columns) {
+        expect(finalRemoval!.sql).toContain(`DROP COLUMN IF EXISTS "${column}"`)
+      }
+    }
+  })
+
+  it('deletes archived Plan-backed Docs rows rather than archiving them, and removes wiki legacy aliases', () => {
+    expect(finalRemoval!.sql).toMatch(/DELETE FROM "projects_docs_pages"/)
+    expect(finalRemoval!.sql).toMatch(
+      /DELETE FROM "projects_docs_aliases" WHERE "alias" LIKE 'wiki:%'/
+    )
+  })
+
+  it('keeps the chain free of new Plan-page identifier persistence beyond the pin renames', () => {
+    // planId-canonical enforcement lives at the contract layer
+    // (plan-pins-contract.test.ts rejects planPageId inputs). Historical
+    // migrations legitimately reference plan_page_id while renaming it;
+    // re-introducing it as new persistence would be a contract bug policed
+    // by 20261018050000_canonical_plan_pins arriving after every such file.
+    const pinMigration = files.find(({ name }) =>
+      name.includes('canonical_plan_pins')
     )!
-    expect(switchMigration.sql).not.toMatch(
-      /delete\s+from\s+"projects_docs_pages"/i
+    expect(pinMigration).toBeDefined()
+    const lastIndexWithLegacyName = files.findIndex(({ sql }) =>
+      /\bplan_page_id\b/i.test(sql.replace(/rename[^;]*?"[^"]*"/gi, ''))
     )
-    expect(switchMigration.sql).not.toMatch(/drop\s+column.*"plan_/i)
-    expect(switchMigration.sql).toContain('sha256(convert_to(p.body_markdown')
-    expect(switchMigration.sql).toContain('"lifecycle" = \'archived\'')
+    expect(files.indexOf(pinMigration!)).toBeGreaterThanOrEqual(
+      lastIndexWithLegacyName
+    )
   })
 })
