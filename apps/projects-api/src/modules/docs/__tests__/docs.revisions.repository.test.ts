@@ -117,6 +117,22 @@ describe('publishRevision concurrency guard', () => {
     )
   })
 
+  it('rolls back when the published pointer compare-and-swap fails', async () => {
+    tx.docsRevision.findFirst.mockResolvedValue({ ...DRAFT })
+    tx.docsRevision.updateMany.mockResolvedValue({ count: 1 })
+    tx.docsPage.updateMany.mockResolvedValueOnce({ count: 0 })
+    await expect(
+      repository.publishRevision('ten_1', 'prj_1', 'dpg_1', 'drv_1', {
+        mergeRevision: 'sha_merge',
+        now: 2n,
+      })
+    ).rejects.toThrow(
+      'Published Docs pointer changed while holding the page lock'
+    )
+    expect(tx.docsPublication.create).not.toHaveBeenCalled()
+    expect(tx.docsSection.update).not.toHaveBeenCalled()
+  })
+
   it('aborts without side effects when a concurrent winner takes the draft', async () => {
     tx.docsRevision.findFirst.mockResolvedValue({ ...DRAFT })
     tx.docsRevision.updateMany.mockResolvedValueOnce({ count: 0 })

@@ -269,7 +269,7 @@ export async function publishRevision(
       },
       data: { state: 'superseded' },
     })
-    const promoted = await tx.docsPage.updateMany({
+    const pagePromotion = await tx.docsPage.updateMany({
       where: {
         id: pageId,
         publishedRevisionId: currentPage.publishedRevisionId,
@@ -280,8 +280,10 @@ export async function publishRevision(
         ...(structural ? { structureVersion: { increment: 1 } } : {}),
       },
     })
-    if (promoted.count !== 1)
-      throw new Error('Published Docs pointer changed while holding the page lock')
+    if (pagePromotion.count !== 1)
+      throw new Error(
+        'Published Docs pointer changed while holding the page lock'
+      )
     const changedKeys = new Set(
       sections
         .filter((section) => section.version !== section.baseVersion)
