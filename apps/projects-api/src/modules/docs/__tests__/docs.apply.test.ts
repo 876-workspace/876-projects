@@ -172,6 +172,7 @@ describe('applyDocsOperation patch', () => {
       createPage: {
         key: 'live-admission',
         title: 'Admission',
+        summary: 'Admission protocol and lifecycle rules.',
         entityId: 'swent_1',
         mode: 'explanation',
         audience: 'developer',
@@ -207,6 +208,7 @@ describe('applyDocsOperation patch', () => {
       createPage: {
         key: 'child',
         title: 'Child',
+        summary: 'Child page summary.',
         parentPageId: 'parent',
         mode: 'overview',
         audience: 'developer',
@@ -214,6 +216,53 @@ describe('applyDocsOperation patch', () => {
       },
     })
     expect(result.error?.code).toBe('projects/invalid-request')
+    expect(mocks.apply.createPage).not.toHaveBeenCalled()
+  })
+
+  it('rejects createPage when summary is missing or empty', async () => {
+    const { pageRef: _pageRef, ...rest } = PATCH_BASE
+    const missing = await apply.applyDocsOperation('org_1', 'demo', {
+      ...rest,
+      createPage: {
+        key: 'no-summary',
+        title: 'No Summary',
+        mode: 'overview',
+        audience: 'developer',
+        visibility: 'internal',
+      } as any,
+    })
+    expect(missing.error?.code).toBe('projects/invalid-request')
+    expect(mocks.apply.createPage).not.toHaveBeenCalled()
+
+    const whitespaceOnly = await apply.applyDocsOperation('org_1', 'demo', {
+      ...rest,
+      createPage: {
+        key: 'ws-summary',
+        title: 'WS Summary',
+        summary: '   ',
+        mode: 'overview',
+        audience: 'developer',
+        visibility: 'internal',
+      } as any,
+    })
+    expect(whitespaceOnly.error?.code).toBe('projects/invalid-request')
+    expect(mocks.apply.createPage).not.toHaveBeenCalled()
+  })
+
+  it('rejects createPage when summary exceeds 160 characters', async () => {
+    const { pageRef: _pageRef, ...rest } = PATCH_BASE
+    const tooLong = await apply.applyDocsOperation('org_1', 'demo', {
+      ...rest,
+      createPage: {
+        key: 'long-summary',
+        title: 'Long Summary',
+        summary: 'A'.repeat(161),
+        mode: 'overview',
+        audience: 'developer',
+        visibility: 'internal',
+      },
+    })
+    expect(tooLong.error?.code).toBe('projects/invalid-request')
     expect(mocks.apply.createPage).not.toHaveBeenCalled()
   })
 
@@ -280,6 +329,7 @@ describe('applyDocsOperation patch', () => {
       createPage: {
         key: 'dirty-page',
         title: 'Dirty',
+        summary: 'Dirty page summary.',
         mode: 'overview',
         audience: 'developer',
         visibility: 'internal',

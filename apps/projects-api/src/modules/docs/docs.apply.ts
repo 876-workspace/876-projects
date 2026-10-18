@@ -96,6 +96,24 @@ async function applyPatch(
   let structureVersion = 1
   if (input.createPage) {
     const spec = input.createPage
+    if (!spec.summary || spec.summary.trim().length === 0) {
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.summary',
+          'A non-empty summary of up to 160 characters is required for reader pages.'
+        ),
+      }
+    }
+    if (spec.summary.trim().length > 160) {
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.summary',
+          'Docs page summary must not exceed 160 characters.'
+        ),
+      }
+    }
     const duplicate = await applyRepository.findPageByKey(
       tenant.id,
       project.id,

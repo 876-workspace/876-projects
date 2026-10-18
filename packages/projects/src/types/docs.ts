@@ -535,7 +535,11 @@ export const docsSectionKeySchema = z
 export const docsApplyPageCreateSchema = z.strictObject({
   key: docsPageKeySchema,
   title: z.string().trim().min(1).max(300),
-  summary: z.string().trim().max(160).nullable().optional(),
+  summary: z
+    .string()
+    .trim()
+    .min(1, 'Summary is required and must not be empty.')
+    .max(160, 'Summary must not exceed 160 characters.'),
   entityId: z.string().min(1).nullable().optional(),
   mode: docsPageModeSchema,
   audience: docsAudienceSchema,
@@ -725,6 +729,7 @@ export const docsSearchResultSchema = z.strictObject({
   pageId: z.string(),
   pageKey: z.string(),
   pageTitle: z.string(),
+  pageSummary: z.string().nullable().optional(),
   sectionId: z.string().nullable(),
   sectionKey: z.string().nullable(),
   sectionTitle: z.string().nullable(),
