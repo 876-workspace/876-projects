@@ -206,9 +206,15 @@ Docs pages, sections, revisions or publications.
       pointer advanced, loser leaves no partial row; plans-db suite 21/21 on the
       fully migrated `projects_test` chain.)_
 - [ ] Verify Plan status/kind validation and tenant/project ownership across create,
-      retrieve, update, search, adoption, associations and export.
-- [ ] Remove leftover Plan-specific comments/metadata semantics from Docs models
-      where they describe a superseded ownership design.
+      retrieve, update, search, adoption, associations and export. (Oct 18:
+      Plan summary and pinned snapshot serializers now reject null/unknown stored
+      status rather than normalizing it to `draft` or `active`; active Issue Plan
+      filters no longer match a null-status row. A corruption regression passes;
+      the end-to-end status/kind/ownership sweep remains open.)
+- [x] Remove leftover Plan-specific comments/metadata semantics from Docs models
+      where they describe a superseded ownership design. (Oct 18: removed the
+      unused `DocsPageLink.metadata` column from the Prisma model and through a
+      forward migration; Plan association metadata remains in the Plans table.)
 - [x] Add or confirm negative persistence tests for Plan creation/update, report
       creation and handoff creation: zero corresponding Docs rows.
       _(Oct 18: added delivery `handoff` report integration test asserting zero
@@ -277,8 +283,10 @@ remembering a document-class filter.
       rows only; live sections change at publish; reader search/nav/detail all
       run behind the published gate; `/revisions` is module-gated and returns
       revision metadata, never section bodies.)
-- [ ] Add negative tests for archived content, stubs, drafts, cross-project content
-      and every work-artifact source across all reader query paths.
+- [x] Add negative tests for archived content, stubs, drafts, cross-project content
+      and every work-artifact source across all reader query paths. (Oct 18:
+      archived/stub/draft/cross-project checks pass in docs-db; Plan-only search
+      isolation passes in plans-db; both suites were rerun after migration 106.)
 
 ### C. Software -> Docs Maintain consolidation
 
@@ -416,8 +424,12 @@ source truth and provenance without metadata dominating the article.
       edits. Applied to a freshly recreated isolated `docs_test` with the complete
       103-migration chain; never applied to shared databases. Seeder metadata,
       idempotency and reader disclosure verified (see §8).
-- [ ] Ensure source-reference metadata participates correctly in seed idempotency
-      and legitimate future metadata updates.
+- [x] Ensure source-reference metadata participates correctly in seed idempotency
+      and legitimate future metadata updates. (Oct 18: seeding compares complete
+      page metadata and section title/order/body; metadata-only changes update the
+      page without publishing a revision, while section changes publish a complete
+      snapshot preserving additional authored sections. Sync-mode and comparison
+      tests pass.)
 - [ ] Keep stability, deprecation, compatibility, availability, API version and
       permission prerequisites reader-visible where meaningful.
 - [ ] Keep fingerprints, internal section versions, ownership, raw verification
@@ -703,7 +715,7 @@ without adding an unrequested legacy-support program.
       verified on `plans_test`, `delivery_test` (both recreated) and `docs_test`.
 - [ ] Review unrelated Prisma churn in the original Docs migration. Isolate
       unrelated DDL where practical and document unavoidable operations.
-- [ ] Do not edit already-applied persistent migration history based on an
+- [x] Do not edit already-applied persistent migration history based on an
       assumption that Docs tables exist only in an unmerged PR.
       → **Refined October 18, 2026 under clean-break §12:** no applied-to-shared
       migration file is rewritten; the branch-only chain gained one new terminal
@@ -715,6 +727,9 @@ without adding an unrequested legacy-support program.
       → **Done October 18, 2026:** fresh `plans_test` and fresh `docs_test` applied
       the complete chain; `_prisma_migrations` bookkeeping complete; shared data
       untouched.
+      → **Extended after `6d06df475`:** the new forward migration was applied to
+      both isolated databases; each reports 106 successful migrations and no
+      `projects_docs_page_links.metadata` column.
 - [x] Keep historical source retention distinct from runtime compatibility.
       Latest user instruction excludes new Wiki classification/archive/backfill work.
       → **Resolved October 18, 2026 under clean-break §9/§11/§41:** wiki
@@ -751,6 +766,8 @@ and removing support does not authorize silent shared-data destruction.
 
 Implementation commits recorded locally:
 
+- `7da8fbde4` — detect full Live Docs seed metadata and section drift.
+- `256a3c38e` — remove obsolete Docs page-link metadata from the canonical model.
 - `b7b37901f` — canonical Plan revision references, scoped reads and SDK search.
 - `b93fd9902` — guarded structural drafts, reader isolation and publication metadata.
 - `3f2f6ef65` — trusted PR observations and durable generated-publication retry.
@@ -826,11 +843,33 @@ trusted rename+edit handling, richer reference presentation and remaining
 permission/content isolation audits still require work. Unchecked A–O items
 remain authoritative; none are implicitly cleared by these passing checks.
 
-Takeover local HEAD: `d9377a0a0` (October 18, 2026), on
-`feature/projects-docs-wiki-replacement`. This supersedes the older checkpoint
-below. The working tree at takeover contained unfinished Plan status/scope
-validation and additional reader isolation tests; these were not yet verified.
-Subsequent edits remain uncommitted until explicitly recorded as commits.
+Continuation after branch head `6d06df475`: corrected Live baseline seed
+comparison so complete page metadata and section title/order/body changes are
+detected. Metadata-only changes update the DocsPage without publishing a content
+revision; section changes publish a complete snapshot and retain extra authored
+sections. Added sync-mode regression coverage. Removed the unused
+`DocsPageLink.metadata` column from Prisma and added
+`20261018120000_docs_link_metadata_cleanup`. The forward migration applied to
+only isolated `docs_test` and `plans_test`; each has all 106 migrations recorded,
+the column is absent, and the Docs/Plans database suites pass 22/22 and 21/21.
+The Live baseline suite passes 9/9, Prisma schema validation passes, and the API
+typecheck exits 0. One initial migration command
+used the wrong Prisma URL variable, resolved the shared Neon database, and failed
+with its account quota error before any migration was reported as applied; the
+retry used explicit loopback URLs and succeeded only on the isolated databases.
+
+Follow-up commits: `7da8fbde4` fixes complete Live seed metadata/section drift;
+`256a3c38e` removes unused DocsPageLink metadata. Plan status serialization now
+rejects corrupt null values instead of applying a legacy default, and issue-plan
+selection/search no longer treats null as active. The Plans database suite passes
+22/22 and the Projects API TypeScript check exits 0. The current semantic status,
+kind and ownership sweep remains open.
+
+Historical takeover local HEAD: `d9377a0a0` (October 18, 2026), on
+`feature/projects-docs-wiki-replacement`. The current continuation began from
+`6d06df475`; its committed changes are listed above. The working tree at the
+historical takeover contained unfinished Plan status/scope validation and
+additional reader isolation tests; those notes do not describe the current head.
 
 Tracking was retried for native Codex session
 `01a150cd-64ad-7961-a9e6-472b03acbb76`: Issue lookup and session registration
