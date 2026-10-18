@@ -4,6 +4,10 @@ import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import type { ServiceResult } from '../../../http/result.js'
 import * as plans from '../plans.service.js'
+import {
+  listReaderPages,
+  searchDocs,
+} from '../../docs/docs.reads.repository.js'
 
 function data<T>(result: ServiceResult<T>): T {
   if (result.error) throw new Error(JSON.stringify(result.error))
@@ -160,6 +164,72 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       )
     })
 
+    it('serializes concurrent updates to one winner with unique revision numbers', async () => {
+      const created = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Race plan',
+          kind: 'exploration',
+          body: 'Base',
+          authorUserId: 'usr_human',
+        })
+      )
+      const token = created.page.currentRevisionId ?? ''
+
+      const racing = await Promise.all(
+        [
+          { title: 'Concurrent one', body: 'Write one' },
+          { title: 'Concurrent two', body: 'Write two' },
+        ].map((write) =>
+          plans.update(organizationId, projectId, created.id, {
+            ...write,
+            expectedRevisionId: token,
+            authorUserId: 'usr_human',
+          })
+        )
+      )
+      const winners = racing.filter((result) => !result.error)
+      const losers = racing.filter((result) => result.error)
+      expect(winners).toHaveLength(1)
+      expect(losers).toHaveLength(1)
+      expect(losers[0]!.error?.code).toBe('projects/plan-revision-conflict')
+      expect(winners[0]!.data.page.title).toContain('Concurrent')
+
+      const stored = await prisma.plan.findUnique({
+        where: { id: created.id },
+        select: { currentRevisionId: true },
+      })
+      expect(stored?.currentRevisionId).toBe(
+        winners[0]!.data.page.currentRevisionId
+      )
+
+      const revisions = await prisma.planRevision.findMany({
+        where: { planId: created.id },
+        select: { number: true, bodyMarkdown: true },
+        orderBy: { number: 'asc' },
+      })
+      expect(revisions.map((row) => row.number)).toEqual([1, 2])
+      // The losing write produced no partial revision and the winner is a
+      // complete immutable snapshot, not an edit of the base row.
+      expect(revisions[0]!.bodyMarkdown).toBe('Base')
+      expect(revisions[1]!.bodyMarkdown).toContain('Write')
+
+      const later = data(
+        await plans.update(organizationId, projectId, created.id, {
+          body: 'Third',
+          expectedRevisionId: stored?.currentRevisionId ?? '',
+          authorUserId: 'usr_human',
+        })
+      )
+      expect(later.page.currentRevisionId).not.toBe(stored?.currentRevisionId)
+      const finalRevisions = await prisma.planRevision.findMany({
+        where: { planId: created.id },
+        select: { number: true },
+      })
+      expect(
+        finalRevisions.map((row) => row.number).sort((a, b) => a - b)
+      ).toEqual([1, 2, 3])
+    })
+
     it('inherits the latest snapshot on metadata-only updates', async () => {
       const created = data(
         await plans.create(organizationId, projectId, {
@@ -300,6 +370,94 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       } finally {
         await prisma.tenant.delete({ where: { id: otherTenantId } })
       }
+    })
+
+    it('finds a Plan-only phrase in Plans search and keeps it out of Docs reader paths', async () => {
+      const phrase = `plan-phrase-${randomUUID().slice(0, 12)}`
+      data(
+        await plans.create(organizationId, projectId, {
+          title: 'Harness regression plan',
+          kind: 'exploration',
+          body: `Admission windows operate on the ${phrase} protocol.`,
+          authorUserId: 'usr_human',
+        })
+      )
+
+      const planHits = data(
+        await plans.list(organizationId, projectId, {
+          limit: 10,
+          q: phrase,
+        })
+      )
+      expect(planHits.items).toHaveLength(1)
+      expect(planHits.items[0]!.title).toContain('Harness regression')
+
+      const docsPhrase = `docs-phrase-${randomUUID().slice(0, 12)}`
+      const docsPage = await prisma.docsPage.create({
+        data: {
+          id: generateId('docsPage'),
+          tenantId,
+          projectId,
+          key: 'plan-boundary/trap',
+          title: `Navigating ${docsPhrase}`,
+          summary: `Explains durable software rules around ${docsPhrase}.`,
+          mode: 'overview',
+          audience: 'developer',
+          publishedRevisionId: generateId('docsRevision'),
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: docsPage.id,
+          key: 'reference',
+          title: `Reference`,
+          order: 1,
+          owner: 'generated-openapi',
+          bodyMarkdown: `Irrelevant durable section body mentioning ${docsPhrase}.`,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.docsAlias.create({
+        data: {
+          id: generateId('docsAlias'),
+          tenantId,
+          projectId,
+          alias: `boundary-${docsPhrase}`,
+          pageId: docsPage.id,
+          createdAt: stamp,
+        },
+      })
+
+      const noPlanHits = data(
+        await plans.list(organizationId, projectId, {
+          limit: 10,
+          q: docsPhrase,
+        })
+      )
+      expect(noPlanHits.items).toHaveLength(0)
+
+      const readerPages = await listReaderPages(tenantId, projectId)
+      expect(
+        readerPages.some((reader) => reader.title.includes(docsPhrase))
+      ).toBe(true)
+      expect(readerPages.some((reader) => reader.title.includes(phrase))).toBe(
+        false
+      )
+
+      const hits = await searchDocs(tenantId, projectId, phrase)
+      expect(hits.pages).toEqual([])
+      expect(hits.aliasPages).toEqual([])
+      expect(hits.entityPages).toEqual([])
+      expect(hits.sourcePages).toEqual([])
+      expect(hits.sections).toEqual([])
+
+      await prisma.docsPage.delete({ where: { id: docsPage.id } })
     })
   }
 )
