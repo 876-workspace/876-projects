@@ -143,7 +143,7 @@ export async function searchDocs(
       id: true,
       key: true,
       title: true,
-      page: { select: { id: true, key: true, title: true } },
+      page: { select: PAGE_HIT_SELECT },
     },
     orderBy: { key: 'asc' },
     take: 25,

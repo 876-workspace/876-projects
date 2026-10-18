@@ -384,6 +384,11 @@ export async function DocsPrevNext({
           <span className="text-fg mt-0.5 block text-[14.5px] font-medium">
             {prev.title}
           </span>
+          {prev.summary ? (
+            <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[12px]">
+              {prev.summary}
+            </span>
+          ) : null}
         </Link>
       ) : (
         <span />
@@ -397,6 +402,11 @@ export async function DocsPrevNext({
           <span className="text-fg mt-0.5 block text-[14.5px] font-medium">
             {next.title}
           </span>
+          {next.summary ? (
+            <span className="text-fg-muted mt-0.5 line-clamp-2 block text-[12px]">
+              {next.summary}
+            </span>
+          ) : null}
         </Link>
       ) : (
         <span />
@@ -459,6 +469,11 @@ export async function DocsSearchResults({
                     ? 'section match'
                     : 'text match'}
             </p>
+            {item.pageSummary ? (
+              <p className="text-fg-muted mt-1 line-clamp-2 text-[13px]">
+                {item.pageSummary}
+              </p>
+            ) : null}
           </li>
         )
       })}
