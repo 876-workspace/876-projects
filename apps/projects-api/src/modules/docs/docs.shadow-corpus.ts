@@ -147,6 +147,17 @@ export const shadowCaseSchema = z.strictObject({
 export type ShadowCase = z.infer<typeof shadowCaseSchema>
 
 export const SHADOW_CORPUS: ShadowCase[] = [
+  ...['plan', 'report', 'delivery-metadata', 'task', 'handoff'].map(
+    (kind): ShadowCase => ({
+      id: `${kind}-only`,
+      label: `${kind} record changes without software changes produce no Docs obligations`,
+      category: 'no-impact',
+      changedPaths: [],
+      contracts: [],
+      behavioralHints: [],
+      expect: { impact: 'none', maxObligations: 0 },
+    })
+  ),
   {
     id: 'pr-865-canonical',
     label:

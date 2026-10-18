@@ -1,3 +1,5 @@
+import type { SoftwareProfile } from '@876/projects/contracts'
+
 /**
  * Content contracts and deterministic anti-pollution lint for Docs patches.
  *
@@ -38,14 +40,14 @@ type Pattern = {
   message: string
 }
 
-const HEADING = String.raw`(?:#{1,6}\s*)?(?:\*\*)?`
-const HEADING_END = String.raw`(?:\*\*)?\s*:?\s*`
+const HEADING = String.raw`(?:#{1,6}\s*)?(?:\d+[.)]\s+)?(?:\*\*)?`
+const HEADING_END = String.raw`(?:\*\*)?\s*(?:[:—–-].*)?\s*`
 
 /** Work-artifact structures. Matches reject the patch in every mode. */
 const HARD_PATTERNS: Array<Pattern & { code: HardPatternCode }> = [
   {
     code: 'task-list',
-    test: /^[ \t]*[-*][ \t]+\[[ xX]\]/m,
+    test: /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m,
     message: 'Markdown task checkboxes belong in Plans or Tasks, not Docs.',
   },
   {
@@ -100,7 +102,7 @@ const SOFT_PATTERNS: Array<Pattern & { code: SoftPatternCode }> = [
   },
   {
     code: 'time-relative',
-    test: /\b(?:currently|recently|lately)\b/i,
+    test: /\b(?:currently|recently|lately|new|follow-up)\b/i,
     message:
       'Time-relative words ("currently", "recently") decay; state what is true without them.',
   },
@@ -135,7 +137,7 @@ function contract(
  * Minimum content contract per profile section key. Custom keys (the Live
  * baseline uses bespoke keys) fall back to DEFAULT_SECTION_CONTRACT.
  */
-export const SECTION_CONTENT_CONTRACTS: Record<string, SectionContract> = {
+export const SECTION_CONTENT_CONTRACTS = {
   purpose: contract(
     'User-facing problem and durable behavior in scope.',
     'What it does, for whom, and what is out of scope.',
@@ -286,7 +288,7 @@ export const SECTION_CONTENT_CONTRACTS: Record<string, SectionContract> = {
     40,
     6000
   ),
-}
+} satisfies Record<string, SectionContract>
 
 export const DEFAULT_SECTION_CONTRACT: SectionContract = contract(
   'Durable software truth a reader can act on without change context.',
@@ -295,8 +297,86 @@ export const DEFAULT_SECTION_CONTRACT: SectionContract = contract(
   12000
 )
 
+/** One owner for impact requirements and the content accepted for each key. */
+export const DOCS_PROFILE_MAP: Record<
+  SoftwareProfile,
+  {
+    modes: string[]
+    audiences: string[]
+    sectionKeys: Array<keyof typeof SECTION_CONTENT_CONTRACTS>
+  }
+> = {
+  'product-feature': {
+    modes: ['overview', 'how-to'],
+    audiences: ['user', 'administrator', 'developer'],
+    sectionKeys: ['purpose', 'actions', 'states', 'permissions', 'limitations'],
+  },
+  'ui-surface': {
+    modes: ['how-to', 'explanation'],
+    audiences: ['user', 'developer'],
+    sectionKeys: ['purpose', 'actions', 'empty', 'error', 'permissions'],
+  },
+  'http-api': {
+    modes: ['reference', 'how-to'],
+    audiences: ['developer'],
+    sectionKeys: ['reference', 'examples', 'errors'],
+  },
+  'sdk-library': {
+    modes: ['reference', 'how-to'],
+    audiences: ['developer'],
+    sectionKeys: ['reference', 'usage', 'examples'],
+  },
+  cli: {
+    modes: ['reference', 'how-to'],
+    audiences: ['developer', 'operator'],
+    sectionKeys: ['reference', 'examples'],
+  },
+  'data-model': {
+    modes: ['reference', 'explanation'],
+    audiences: ['developer'],
+    sectionKeys: ['reference', 'meaning', 'lifecycle'],
+  },
+  'service-runtime': {
+    modes: ['architecture', 'runbook'],
+    audiences: ['operator', 'developer'],
+    sectionKeys: [
+      'responsibility',
+      'dependencies',
+      'failure-modes',
+      'operations',
+    ],
+  },
+  workflow: {
+    modes: ['explanation', 'how-to'],
+    audiences: ['developer', 'operator'],
+    sectionKeys: ['objective', 'failure', 'recovery'],
+  },
+  'worker-job': {
+    modes: ['runbook', 'reference'],
+    audiences: ['operator', 'developer'],
+    sectionKeys: ['responsibility', 'failure-handling', 'runbook'],
+  },
+  'tool-contract': {
+    modes: ['reference', 'how-to'],
+    audiences: ['developer'],
+    sectionKeys: ['reference', 'examples', 'sequencing'],
+  },
+  config: {
+    modes: ['reference', 'explanation'],
+    audiences: ['operator', 'developer'],
+    sectionKeys: ['reference', 'intent', 'examples'],
+  },
+  generic: {
+    modes: ['overview'],
+    audiences: ['developer'],
+    sectionKeys: ['overview'],
+  },
+}
+
 export function contractForSectionKey(key: string): SectionContract {
-  return SECTION_CONTENT_CONTRACTS[key] ?? DEFAULT_SECTION_CONTRACT
+  return Object.hasOwn(SECTION_CONTENT_CONTRACTS, key)
+    ? SECTION_CONTENT_CONTRACTS[key as keyof typeof SECTION_CONTENT_CONTRACTS]
+    : DEFAULT_SECTION_CONTRACT
 }
 
 export type LintFinding = {
@@ -316,6 +396,28 @@ export type LintResult = {
   warnings: LintFinding[]
 }
 
+/** Fenced examples describe syntax, including task payloads, rather than work. */
+function proseOutsideFences(markdown: string): string {
+  let fence: { character: string; length: number } | null = null
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
+      if (!fence) {
+        if (!marker) return line
+        fence = { character: marker[1]![0]!, length: marker[1]!.length }
+      } else if (
+        marker &&
+        marker[1]![0] === fence.character &&
+        marker[1]!.length >= fence.length &&
+        marker[2]!.trim() === ''
+      )
+        fence = null
+      return ''
+    })
+    .join('\n')
+}
+
 /**
  * Deterministic lint over patch sections. Pure: no database reads, so
  * docs_apply runs it before any write. Titles are checked with heading
@@ -325,7 +427,7 @@ export function lintPatchSections(sections: LintPatchSection[]): LintResult {
   const errors: LintFinding[] = []
   const warnings: LintFinding[] = []
   for (const section of sections) {
-    const text = `${section.title}\n${section.bodyMarkdown ?? ''}`
+    const text = `${section.title}\n${proseOutsideFences(section.bodyMarkdown ?? '')}`
     const contract = contractForSectionKey(section.key)
     if (section.bodyMarkdown !== null && section.bodyMarkdown.trim() === '') {
       errors.push({

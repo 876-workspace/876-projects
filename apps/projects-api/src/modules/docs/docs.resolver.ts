@@ -12,6 +12,8 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './docs.resolver.repository.js'
+import { DOCS_PROFILE_MAP } from './docs.content-contracts.js'
+export { DOCS_PROFILE_MAP } from './docs.content-contracts.js'
 
 /**
  * M11 internal Docs impact resolver. Computes documentation obligations
@@ -95,80 +97,6 @@ export type ResolveDocsImpactResult = {
     unmappedPaths: number
     stubsCreated: number
   }
-}
-
-type ProfileDocs = {
-  modes: string[]
-  audiences: string[]
-  sectionKeys: string[]
-}
-
-export const DOCS_PROFILE_MAP: Record<SoftwareProfile, ProfileDocs> = {
-  'product-feature': {
-    modes: ['overview', 'how-to'],
-    audiences: ['user', 'administrator', 'developer'],
-    sectionKeys: ['purpose', 'actions', 'states', 'permissions', 'limitations'],
-  },
-  'ui-surface': {
-    modes: ['how-to', 'explanation'],
-    audiences: ['user', 'developer'],
-    sectionKeys: ['purpose', 'actions', 'empty', 'error', 'permissions'],
-  },
-  'http-api': {
-    modes: ['reference', 'how-to'],
-    audiences: ['developer'],
-    sectionKeys: ['reference', 'examples', 'errors'],
-  },
-  'sdk-library': {
-    modes: ['reference', 'how-to'],
-    audiences: ['developer'],
-    sectionKeys: ['reference', 'usage', 'examples'],
-  },
-  cli: {
-    modes: ['reference', 'how-to'],
-    audiences: ['developer', 'operator'],
-    sectionKeys: ['reference', 'examples'],
-  },
-  'data-model': {
-    modes: ['reference', 'explanation'],
-    audiences: ['developer'],
-    sectionKeys: ['reference', 'meaning', 'lifecycle'],
-  },
-  'service-runtime': {
-    modes: ['architecture', 'runbook'],
-    audiences: ['operator', 'developer'],
-    sectionKeys: [
-      'responsibility',
-      'dependencies',
-      'failure-modes',
-      'operations',
-    ],
-  },
-  workflow: {
-    modes: ['explanation', 'how-to'],
-    audiences: ['developer', 'operator'],
-    sectionKeys: ['objective', 'failure', 'recovery'],
-  },
-  'worker-job': {
-    modes: ['runbook', 'reference'],
-    audiences: ['operator', 'developer'],
-    sectionKeys: ['responsibility', 'failure-handling', 'runbook'],
-  },
-  'tool-contract': {
-    modes: ['reference', 'how-to'],
-    audiences: ['developer'],
-    sectionKeys: ['reference', 'examples', 'sequencing'],
-  },
-  config: {
-    modes: ['reference', 'explanation'],
-    audiences: ['operator', 'developer'],
-    sectionKeys: ['reference', 'intent', 'examples'],
-  },
-  generic: {
-    modes: ['overview'],
-    audiences: ['developer'],
-    sectionKeys: ['overview'],
-  },
 }
 
 function locatorMatches(locator: string, path: string): boolean {

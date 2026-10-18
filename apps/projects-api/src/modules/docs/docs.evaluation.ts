@@ -6,6 +6,12 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as mergeRepository from './docs.merge.repository.js'
+import { samplePublishedSections } from './docs.context.repository.js'
+import {
+  HARD_PATTERN_CODES,
+  SOFT_PATTERN_CODES,
+  lintPatchSections,
+} from './docs.content-contracts.js'
 import { resolveDocsImpact } from './docs.resolver.js'
 import {
   SHADOW_CORPUS,
@@ -50,6 +56,12 @@ export type ShadowReport = {
   falsePositiveRate: number
   unmappedRate: number
   obligationsByTier: Record<string, number>
+  workNarrative: {
+    sampledSections: number
+    flaggedSections: number
+    rate: number | null
+    judgeRate: null
+  }
   unmeasured: string[]
   results: ShadowCaseResult[]
 }
@@ -234,6 +246,17 @@ async function replayCorpus(
       obligationsByTier[key] = (obligationsByTier[key] ?? 0) + 1
     }
   }
+  const sampled = await samplePublishedSections(tenant.id, project.id, 200)
+  const narrativeCodes: ReadonlySet<string> = new Set([
+    ...HARD_PATTERN_CODES,
+    ...SOFT_PATTERN_CODES,
+  ])
+  const flaggedSections = sampled.filter((section) => {
+    const lint = lintPatchSections([section])
+    return [...lint.errors, ...lint.warnings].some((finding) =>
+      narrativeCodes.has(finding.code)
+    )
+  }).length
   return {
     generatedAt: new Date().toISOString(),
     organizationId,
@@ -252,10 +275,20 @@ async function replayCorpus(
         ? 0
         : results.filter((r) => r.unmapped > 0).length / results.length,
     obligationsByTier,
+    workNarrative: {
+      sampledSections: sampled.length,
+      flaggedSections,
+      rate: sampled.length ? flaggedSections / sampled.length : null,
+      judgeRate: null,
+    },
     unmeasured: [
       'reviewed-no-change rate (needs production attestations)',
       'missed-impact audit rate (needs later human audits)',
       'debt age (needs production blocked obligations)',
+      'judge-model work-narrative rate (no judge sample)',
+      ...(sampled.length === 0
+        ? ['deterministic work-narrative rate (no published sections sampled)']
+        : []),
     ],
     results,
   }

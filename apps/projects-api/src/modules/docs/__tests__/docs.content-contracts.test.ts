@@ -149,4 +149,46 @@ describe('lintPatchSections', () => {
     expect(errors).toEqual([])
     expect(warnings).toEqual([])
   })
+
+  it('rejects numbered checklists as work artifacts', () => {
+    for (const prefix of ['1.', '23)', '+']) {
+      expect(
+        lintPatchSections([section(`${prefix} [ ] Publish the feature`)]).errors
+      ).toEqual([expect.objectContaining({ code: 'task-list' })])
+    }
+  })
+
+  it('rejects numbered and qualified work headings', () => {
+    for (const title of [
+      '## 1. Todo',
+      '### Phase 2: implement the endpoint',
+      '**Tests run** — local verification',
+    ])
+      expect(
+        lintPatchSections([{ key: 'overview', title, bodyMarkdown: null }])
+          .errors
+      ).toHaveLength(1)
+  })
+
+  it('ignores fenced examples while checking prose after the fence', () => {
+    for (const fence of ['```', '~~~~']) {
+      const body = `Document the task payload using this valid example.\n${fence}markdown\n# Todo\n1. [ ] task\nWe recently changed PR #123\n${fence}\nRecovery requires a valid session.`
+      expect(lintPatchSections([section(body)])).toEqual({
+        errors: [],
+        warnings: [],
+      })
+      expect(
+        lintPatchSections([section(`${body}\n## Remaining work`)]).errors
+      ).toEqual([expect.objectContaining({ code: 'report-heading' })])
+    }
+  })
+
+  it('does not let a shorter or different fence end an example', () => {
+    const body =
+      'A Markdown example follows.\n````markdown\n```\n~~~\n# Todo\n````\nA durable closing explanation.'
+    expect(lintPatchSections([section(body)])).toEqual({
+      errors: [],
+      warnings: [],
+    })
+  })
 })
