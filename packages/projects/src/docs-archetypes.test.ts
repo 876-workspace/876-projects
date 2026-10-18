@@ -94,9 +94,7 @@ describe('docs-archetypes', () => {
     expect(composed).toContain('Operations')
   })
 
-  it('defaults to projects-app groups when empty list is provided', () => {
-    expect(composeCategoryGroups([])).toEqual(
-      DEFAULT_ARCHETYPE_GROUPS['projects-app']
-    )
+  it('requires project archetypes instead of imposing the Projects tree', () => {
+    expect(composeCategoryGroups([])).toEqual([])
   })
 })

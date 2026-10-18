@@ -93,13 +93,11 @@ export function archetypeForProfile(profile: SoftwareProfile): DocsArchetype {
 export function composeCategoryGroups(
   archetypes: readonly DocsArchetype[]
 ): string[] {
-  if (archetypes.length === 0)
-    return [...DEFAULT_ARCHETYPE_GROUPS['projects-app']]
   const result: string[] = []
   const seen = new Set<string>()
 
   for (const archetype of archetypes) {
-    const groups = DEFAULT_ARCHETYPE_GROUPS[archetype] ?? []
+    const groups = DEFAULT_ARCHETYPE_GROUPS[archetype]
     for (const group of groups) {
       if (!seen.has(group)) {
         seen.add(group)
