@@ -121,10 +121,15 @@ export async function recordObservedRunChange(
   const now = BigInt(nowUnixSeconds())
   await repository.withTransaction(async (tx) => {
     await repository.lockReconcileRun(tx, tenantId, runId)
-    if (
-      await repository.findTransactionRepositoryChange(tx, tenantId, sourceRef)
+    const existing = await repository.findTransactionRepositoryChange(
+      tx,
+      tenantId,
+      sourceRef
     )
+    if (existing) {
+      await repository.confirmRepositoryChangeObservation(tx, existing.id, now)
       return
+    }
     await repository.createRepositoryChangeWithPaths(
       tx,
       {

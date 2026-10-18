@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   resolveRun: vi.fn(),
   resolveOrganizationId: vi.fn(),
   reconcilePostMerge: vi.fn(),
+  refreshScope: vi.fn(),
 }))
 vi.mock('../external-work-items.repository.js', () => ({
   enqueueWebhook: mocks.enqueue,
@@ -34,6 +35,10 @@ vi.mock('../external-work-items.repository.js', () => ({
 vi.mock('../../development-links/index.js', async (original) => ({
   ...(await original<typeof import('../../development-links/index.js')>()),
   reconcileSignedMerge: mocks.merge,
+}))
+vi.mock('../github-change-set.js', async (original) => ({
+  ...(await original<typeof import('../github-change-set.js')>()),
+  refreshLinkedPullRequestChangeSets: mocks.refreshScope,
 }))
 vi.mock('../../../providers/github-issues.js', async (original) => ({
   ...(await original<typeof import('../../../providers/github-issues.js')>()),
@@ -135,7 +140,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.reconcilePostMerge.mockResolvedValue({
-    data: { ok: true },
+    data: { pendingGeneratedSections: [] },
     error: null,
   })
   mocks.merge.mockResolvedValue({
@@ -151,6 +156,60 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('GitHub signed inbound issue events', () => {
+  it.each(['opened', 'reopened', 'synchronize'])(
+    'queues signed PR %s scope observations',
+    async (action) => {
+      const payload = {
+        action,
+        installation: { id: 7 },
+        repository: { id: 88 },
+        pull_request: {
+          number: 877,
+          html_url: 'https://github.com/org/repo/pull/877',
+        },
+      }
+      const value = JSON.stringify(payload)
+      const response = await call('/webhooks/github', 'POST', value, {
+        'x-github-event': 'pull_request',
+        'x-github-delivery': 'scope-877',
+        'x-hub-signature-256': signature(value),
+      })
+      expect(response.status).toBe(202)
+      expect(mocks.enqueue).toHaveBeenCalledWith(
+        'scope-877',
+        '7',
+        '88',
+        '877',
+        payload,
+        'pull-request-updated'
+      )
+    }
+  )
+
+  it('processes a queued PR observation through the bounded scope service', async () => {
+    const payload = { action: 'synchronize' }
+    const connection = { tenantId: 'tenant1', repositoryId: 'repo1' }
+    mocks.pending.mockResolvedValue([
+      {
+        deliveryId: 'scope-877',
+        eventKind: 'pull-request-updated',
+        installationId: '7',
+        githubRepositoryId: '88',
+        payload,
+        attempts: 0,
+      },
+    ])
+    mocks.connections.mockResolvedValue([connection])
+    const response = await call(
+      '/internal/github/webhooks/process',
+      'GET',
+      undefined,
+      { authorization: cronAuthorization }
+    )
+    expect(response.status).toBe(200)
+    expect(mocks.refreshScope).toHaveBeenCalledWith(connection, payload)
+    expect(mocks.complete).toHaveBeenCalledWith('scope-877')
+  })
   it('queues only validated signed terminal merge metadata', async () => {
     const merge = {
       action: 'closed',
@@ -615,59 +674,69 @@ describe('GitHub signed inbound issue events', () => {
     expect(mocks.complete).toHaveBeenCalledWith('merge-832')
     expect(mocks.retry).not.toHaveBeenCalled()
   })
-  it('keeps Docs failures retryable instead of silently succeeding', async () => {
-    const payload = {
-      action: 'closed',
-      installation: { id: 7 },
-      repository: { id: 88 },
-      pull_request: {
-        number: 832,
-        merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
-        merge_commit_sha: 'b'.repeat(40),
-        head: { sha: 'a'.repeat(40) },
-        base: { sha: 'c'.repeat(40) },
-      },
+  it.each(['failure', 'deployment-pending'])(
+    'keeps Docs %s retryable instead of silently succeeding',
+    async (outcome) => {
+      const payload = {
+        action: 'closed',
+        installation: { id: 7 },
+        repository: { id: 88 },
+        pull_request: {
+          number: 832,
+          merged: true,
+          html_url: 'https://github.com/876-workspace/876/pull/832',
+          merge_commit_sha: 'b'.repeat(40),
+          head: { sha: 'a'.repeat(40) },
+          base: { sha: 'c'.repeat(40) },
+        },
+      }
+      mocks.pending.mockResolvedValue([
+        {
+          deliveryId: 'merge-832',
+          installationId: '7',
+          githubRepositoryId: '88',
+          eventKind: 'pull-request-merged',
+          payload,
+          attempts: 0,
+        },
+      ])
+      mocks.connections.mockResolvedValue([
+        {
+          tenantId: 'tenant1',
+          repositoryId: 'repo1',
+          installationId: '7',
+          githubRepositoryId: '88',
+          fullName: '876-workspace/876',
+        },
+      ])
+      mocks.merge.mockResolvedValue({
+        updated: 1,
+        runIds: ['imprun_1'],
+        event: payload,
+      })
+      mocks.listFiles.mockResolvedValue([
+        { path: 'apps/projects-api/src/touched.ts', status: 'modified' },
+      ])
+      mocks.reconcilePostMerge.mockResolvedValue(
+        outcome === 'failure'
+          ? {
+              data: null,
+              error: { code: 'projects/internal-error', message: 'boom' },
+            }
+          : {
+              data: { pendingGeneratedSections: ['dsec_pending'] },
+              error: null,
+            }
+      )
+      expect(
+        (
+          await call('/internal/github/webhooks/process', 'GET', undefined, {
+            authorization: cronAuthorization,
+          })
+        ).status
+      ).toBe(outcome === 'failure' ? 500 : 200)
+      expect(mocks.retry).toHaveBeenCalledWith('merge-832', 1)
+      expect(mocks.complete).not.toHaveBeenCalled()
     }
-    mocks.pending.mockResolvedValue([
-      {
-        deliveryId: 'merge-832',
-        installationId: '7',
-        githubRepositoryId: '88',
-        eventKind: 'pull-request-merged',
-        payload,
-        attempts: 0,
-      },
-    ])
-    mocks.connections.mockResolvedValue([
-      {
-        tenantId: 'tenant1',
-        repositoryId: 'repo1',
-        installationId: '7',
-        githubRepositoryId: '88',
-        fullName: '876-workspace/876',
-      },
-    ])
-    mocks.merge.mockResolvedValue({
-      updated: 1,
-      runIds: ['imprun_1'],
-      event: payload,
-    })
-    mocks.listFiles.mockResolvedValue([
-      { path: 'apps/projects-api/src/touched.ts', status: 'modified' },
-    ])
-    mocks.reconcilePostMerge.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/internal-error', message: 'boom' },
-    })
-    expect(
-      (
-        await call('/internal/github/webhooks/process', 'GET', undefined, {
-          authorization: cronAuthorization,
-        })
-      ).status
-    ).toBe(500)
-    expect(mocks.retry).toHaveBeenCalledWith('merge-832', 1)
-    expect(mocks.complete).not.toHaveBeenCalled()
-  })
+  )
 })

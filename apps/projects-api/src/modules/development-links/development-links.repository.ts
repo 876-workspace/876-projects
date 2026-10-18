@@ -2,11 +2,26 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 
-export function findRunPullRequest(
+export async function findRunPullRequest(
   tenantId: string,
   runId: string,
   repositoryId?: string | null
 ) {
+  if (!repositoryId) {
+    const repositories = await prisma.workItemDevelopmentLink.findMany({
+      where: {
+        tenantId,
+        runId,
+        kind: 'pull-request',
+        repositoryId: { not: null },
+      },
+      select: { repositoryId: true },
+      distinct: ['repositoryId'],
+      take: 2,
+    })
+    if (repositories.length !== 1) return null
+    repositoryId = repositories[0]!.repositoryId
+  }
   return prisma.workItemDevelopmentLink.findFirst({
     where: {
       tenantId,
@@ -15,6 +30,25 @@ export function findRunPullRequest(
       kind: 'pull-request',
     },
     orderBy: { updatedAt: 'desc' },
+  })
+}
+
+export function listPullRequestRuns(
+  tenantId: string,
+  repositoryId: string,
+  url: string
+) {
+  return prisma.workItemDevelopmentLink.findMany({
+    where: {
+      tenantId,
+      repositoryId,
+      kind: 'pull-request',
+      url,
+      runId: { not: null },
+    },
+    select: { runId: true },
+    distinct: ['runId'],
+    take: 101,
   })
 }
 

@@ -13,6 +13,14 @@ export function findRunPullRequest(
 ) {
   return repository.findRunPullRequest(tenantId, runId, repositoryId)
 }
+
+export function listPullRequestRuns(
+  tenantId: string,
+  repositoryId: string,
+  url: string
+) {
+  return repository.listPullRequestRuns(tenantId, repositoryId, url)
+}
 import type {
   CreateDevelopmentLinkBody,
   UpdateDevelopmentLinkBody,

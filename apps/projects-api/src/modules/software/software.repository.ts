@@ -697,6 +697,14 @@ export function findTransactionRepositoryChange(
   })
 }
 
+export function confirmRepositoryChangeObservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  observedAt: bigint
+) {
+  return tx.repositoryChange.update({ where: { id }, data: { observedAt } })
+}
+
 export async function createRepositoryChangeWithPaths(
   tx: Prisma.TransactionClient,
   change: Prisma.RepositoryChangeUncheckedCreateInput,

@@ -166,6 +166,37 @@ beforeEach(() => {
 })
 
 describe('readDocsContext', () => {
+  it('refreshes an aged cache when no current head is known, retaining all paths on failure', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_1',
+        baseRevision: 'base',
+        headRevision: 'old',
+        observedAt: 1n,
+        truncated: false,
+        changedPaths: [{ path: 'known.ts', oldPath: null }],
+      },
+    ])
+    mocks.software.findRunForReconcile.mockResolvedValue({
+      id: 'run_1',
+      headRevision: null,
+    })
+    mocks.refreshRunChangeSet.mockResolvedValue({ warning: 'Provider timeout' })
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      changedPaths: ['hint.ts'],
+    })
+    expect(mocks.refreshRunChangeSet).toHaveBeenCalledOnce()
+    expect(result.data!.changeScope.changedPaths).toEqual([
+      'known.ts',
+      'hint.ts',
+    ])
+    expect(result.data!.changeScope.warnings).toEqual([
+      'Provider timeout',
+      expect.stringContaining('cached VCS observation is stale'),
+    ])
+  })
   it('uses a fresh trusted cache without fetching GitHub', async () => {
     mocks.software.listRunChanges.mockResolvedValue([
       {
@@ -230,7 +261,9 @@ describe('readDocsContext', () => {
       source: 'recorded-run',
       observedAt: 123,
       serverOnlyPaths: ['b.ts', 'old-b.ts'],
-      warnings: [],
+      warnings: [
+        'Recorded Run paths are stored declarations, not trusted VCS observations.',
+      ],
     })
     expect(
       mocks.resolver.resolveDocsImpact.mock.calls[0]![2].changedPaths

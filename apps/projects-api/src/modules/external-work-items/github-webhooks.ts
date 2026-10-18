@@ -6,6 +6,8 @@ import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { sendProjectsError } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import * as repository from './external-work-items.repository.js'
+import { refreshLinkedPullRequestChangeSets } from './github-change-set.js'
+import { pullRequestChangeSchema } from './github-change-set.schemas.js'
 import * as delivery from '../delivery/index.js'
 import {
   mergedPullRequestSchema,
@@ -72,7 +74,8 @@ async function reconcileDocsForSignedMerge(
     connection.fullName,
     payload
   )
-  if (merge.runIds.length === 0) return
+  if (merge.runIds.length === 0) return false
+  let generatedPending = false
   const provider = await createGitHubIssueProvider(connection)
   const files = await provider.listPullRequestFiles(
     merge.event.pull_request.number
@@ -145,7 +148,10 @@ async function reconcileDocsForSignedMerge(
         `Post-merge Docs reconciliation failed: ${reconciled.error.code}`
       )
     }
+    if (reconciled.data.pendingGeneratedSections.length > 0)
+      generatedPending = true
   }
+  return generatedPending
 }
 export function createGitHubWebhookRouter() {
   const router = Router()
@@ -175,7 +181,19 @@ export function createGitHubWebhookRouter() {
     }
     if (eventKind === 'pull_request') {
       const parsed = mergedPullRequestSchema.safeParse(payload)
-      if (!parsed.success) return res.sendStatus(204)
+      if (!parsed.success) {
+        const changed = pullRequestChangeSchema.safeParse(payload)
+        if (!changed.success) return res.sendStatus(204)
+        await repository.enqueueWebhook(
+          deliveryId,
+          String(changed.data.installation.id),
+          String(changed.data.repository.id),
+          String(changed.data.pull_request.number),
+          changed.data,
+          'pull-request-updated'
+        )
+        return res.sendStatus(202)
+      }
       await repository.enqueueWebhook(
         deliveryId,
         String(parsed.data.installation.id),
@@ -206,7 +224,21 @@ export function createGitHubWebhookRouter() {
         if (!(await repository.claimWebhook(event.deliveryId))) continue
         // Fetch current remote state; payload arrival order never owns truth.
         try {
+          if (event.eventKind === 'pull-request-updated') {
+            for (const connection of await repository.webhookConnections(
+              event.installationId,
+              event.githubRepositoryId
+            ))
+              await refreshLinkedPullRequestChangeSets(
+                connection,
+                event.payload
+              )
+            await repository.completeWebhook(event.deliveryId)
+            processed++
+            continue
+          }
           if (event.eventKind === 'pull-request-merged') {
+            let generatedPending = false
             // A signed merge is terminal evidence. It changes link state
             // and reconciles Docs for explicitly linked Runs, never
             // acceptance or Run completion.
@@ -219,7 +251,11 @@ export function createGitHubWebhookRouter() {
               // PR: mismatch skips one connection, every other throw keeps
               // the receipt retryable.
               try {
-                await reconcileDocsForSignedMerge(connection, event.payload)
+                const pending = await reconcileDocsForSignedMerge(
+                  connection,
+                  event.payload
+                )
+                generatedPending = pending || generatedPending
               } catch (error) {
                 if (!(error instanceof SignedMergeRepositoryMismatchError))
                   throw error
@@ -229,6 +265,13 @@ export function createGitHubWebhookRouter() {
                   repositoryId: connection.repositoryId,
                 })
               }
+            }
+            if (generatedPending) {
+              await repository.retryWebhook(
+                event.deliveryId,
+                event.attempts + 1
+              )
+              continue
             }
             await repository.completeWebhook(event.deliveryId)
             processed++

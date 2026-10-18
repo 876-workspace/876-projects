@@ -5,12 +5,14 @@ const mocks = vi.hoisted(() => ({
   link: vi.fn(),
   connection: vi.fn(),
   record: vi.fn(),
+  runs: vi.fn(),
 }))
 vi.mock('../../../providers/github-issues.js', () => ({
   observeGitHubPullRequest: mocks.observe,
 }))
 vi.mock('../../development-links/index.js', () => ({
   findRunPullRequest: mocks.link,
+  listPullRequestRuns: mocks.runs,
 }))
 vi.mock('../../software/index.js', () => ({
   recordObservedRunChange: mocks.record,
@@ -18,7 +20,8 @@ vi.mock('../../software/index.js', () => ({
 vi.mock('../external-work-items.repository.js', () => ({
   getConnection: mocks.connection,
 }))
-const { refreshRunChangeSet } = await import('../github-change-set.js')
+const { refreshRunChangeSet, refreshLinkedPullRequestChangeSets } =
+  await import('../github-change-set.js')
 const snapshot = {
   headRevision: 'head',
   baseRevision: 'base',
@@ -35,6 +38,32 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 describe('trusted PR scope refresh', () => {
+  it('refreshes every linked Run from one bounded provider observation on PR synchronize', async () => {
+    mocks.runs.mockResolvedValue([{ runId: 'run-a' }, { runId: 'run-b' }])
+    await refreshLinkedPullRequestChangeSets(
+      {
+        tenantId: 'tenant',
+        repositoryId: 'repo',
+        installationId: '1',
+        githubRepositoryId: '2',
+        fullName: 'org/repo',
+      },
+      {
+        action: 'synchronize',
+        installation: { id: 1 },
+        repository: { id: 2 },
+        pull_request: {
+          number: 12,
+          html_url: 'https://github.com/org/repo/pull/12',
+        },
+      }
+    )
+    expect(mocks.observe).toHaveBeenCalledOnce()
+    expect(mocks.record.mock.calls).toEqual([
+      ['tenant', 'run-a', 'repo', snapshot],
+      ['tenant', 'run-b', 'repo', snapshot],
+    ])
+  })
   it('caches the provider-observed head and complete path set', async () => {
     expect(await refreshRunChangeSet('tenant', 'run', 'repo')).toEqual({
       warning: null,

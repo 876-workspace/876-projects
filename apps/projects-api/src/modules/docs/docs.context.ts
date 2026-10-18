@@ -6,6 +6,7 @@ import type {
   DocsSection,
 } from '@876/projects/contracts'
 import { DOC_GENERATOR_NAMES } from '@876/projects/contracts'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
@@ -64,7 +65,11 @@ export async function readDocsContext(
     )
   if (
     input.runId &&
-    (!cached || (expectedHead && cached.headRevision !== expectedHead))
+    (!cached ||
+      (expectedHead && cached.headRevision !== expectedHead) ||
+      (!input.headRevision &&
+        cached &&
+        nowUnixSeconds() - Number(cached.observedAt) > 300))
   ) {
     const refresh = await refreshRunChangeSet(
       tenant.id,
@@ -78,6 +83,13 @@ export async function readDocsContext(
     (change) =>
       !input.repositoryId || change.repositoryId === input.repositoryId
   )
+  if (
+    !input.repositoryId &&
+    new Set(scoped.map((change) => change.repositoryId)).size > 1
+  )
+    warnings.push(
+      'This Run spans repositories; supply repositoryId for a repository-specific head observation.'
+    )
   const serverPaths = scoped.flatMap((change) =>
     change.changedPaths.flatMap((path) =>
       path.oldPath ? [path.path, path.oldPath] : [path.path]
@@ -103,6 +115,24 @@ export async function readDocsContext(
   if (scoped.some((change) => change.truncated))
     warnings.push(
       'The recorded change set is truncated; additional caller paths may be needed.'
+    )
+  if (
+    scoped.length > 0 &&
+    !scoped.some((change) => change.source === 'github-pr')
+  )
+    warnings.push(
+      'Recorded Run paths are stored declarations, not trusted VCS observations.'
+    )
+  const latestObservation = scoped
+    .filter((change) => change.source === 'github-pr')
+    .at(-1)
+  if (
+    latestObservation &&
+    !input.headRevision &&
+    nowUnixSeconds() - Number(latestObservation.observedAt) > 300
+  )
+    warnings.push(
+      'The cached VCS observation is stale and no current head is known; known paths remain in scope.'
     )
 
   const impact = await resolveDocsImpact(organizationId, projectRef, {
