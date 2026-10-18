@@ -107,6 +107,14 @@ beforeEach(() => {
 })
 
 describe('applyDocsOperation patch', () => {
+  it('refuses an existing-section overwrite without an observed version', async () => {
+    const result = await apply.applyDocsOperation('org_1', 'demo', {
+      ...PATCH_BASE,
+      sections: [{ ...PATCH_BASE.sections[0]!, expectedVersion: undefined }],
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(mocks.apply.upsertDraftSections).not.toHaveBeenCalled()
+  })
   it('writes a draft revision against the resolved page', async () => {
     const result = await apply.applyDocsOperation('org_1', 'demo', {
       ...PATCH_BASE,

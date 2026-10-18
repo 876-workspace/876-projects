@@ -83,10 +83,11 @@ export async function getProjectDocsCoverage(
   const truncated = rows.length > DOCS_COVERAGE_ENTITY_LIMIT
   const entities = truncated ? rows.slice(0, DOCS_COVERAGE_ENTITY_LIMIT) : rows
   const entityIds = entities.map((entity) => entity.id)
-  const [pages, freshness, openCounts] = await Promise.all([
+  const [pages, freshness, openCounts, unboundPages] = await Promise.all([
     contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
     resolverRepository.listEntityFreshness(tenantId, projectId),
     reconcileRepository.countOpenObligationsByEntity(tenantId, projectId),
+    contextRepository.countUnboundPages(tenantId, projectId),
   ])
   const pagesByEntity = new Map<string, typeof pages>()
   for (const page of pages) {
@@ -146,6 +147,7 @@ export async function getProjectDocsCoverage(
     entries,
     backfillQueue,
     truncated,
+    unboundPages,
   }
 }
 

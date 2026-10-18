@@ -346,11 +346,13 @@ export async function getReviewDraft(
           title: section.title,
           bodyMarkdown: section.bodyMarkdown,
         })),
-        draft.sections.map((section) => ({
-          key: section.key,
-          title: section.title,
-          bodyMarkdown: section.bodyMarkdown,
-        }))
+        draft.sections
+          .filter((section) => !section.removed)
+          .map((section) => ({
+            key: section.key,
+            title: section.title,
+            bodyMarkdown: section.bodyMarkdown,
+          }))
       ),
     },
     error: null,

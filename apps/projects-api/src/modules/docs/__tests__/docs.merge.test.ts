@@ -101,6 +101,7 @@ function setup() {
     data: {
       refreshed: [{ sectionId: 'dsec_g', version: 2 }],
       skipped: [],
+      failed: [],
       warnings: [],
     },
     error: null,
@@ -237,6 +238,7 @@ describe('reconcilePostMerge', () => {
     expect(result.error).toBeNull()
     expect(mocks.generators.refreshGeneratedSections).not.toHaveBeenCalled()
     expect(result.data!.warnings.join(' ')).toContain('MCP snapshot')
+    expect(result.data!.pendingGeneratedSections).toEqual(['dsec_mcp'])
   })
 
   it('propagates resolver errors before writing anything', async () => {

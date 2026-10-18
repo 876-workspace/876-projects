@@ -7,6 +7,10 @@ import { Prisma as PrismaRuntime } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { mergeMarkdownLines } from '@876/projects/richdoc'
+import {
+  canReparentPage,
+  lockDocsHierarchy,
+} from './docs.hierarchy.repository.js'
 
 /**
  * M9 draft-until-merge write repository. Published reads stay in
@@ -146,6 +150,7 @@ export async function publishRevision(
   options: { mergeRevision: string; headRevision?: string | null; now: bigint }
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
+    await lockDocsHierarchy(tx, tenantId, projectId)
     const page = await tx.$queryRaw<{ id: string }[]>(
       PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${pageId} AND tenant_id = ${tenantId} AND project_id = ${projectId} FOR UPDATE`
     )
@@ -172,7 +177,18 @@ export async function publishRevision(
         })
       : []
     const baseByKey = new Map(base.map((section) => [section.key, section]))
-    let structural = false
+    let structural = revision.reparent
+    if (
+      revision.reparent &&
+      !(await canReparentPage(
+        tx,
+        tenantId,
+        projectId,
+        pageId,
+        revision.parentPageId
+      ))
+    )
+      return null
     const composed = new Map<string, DocsRevisionSection>(
       current.map((live) => [
         live.key,
@@ -190,6 +206,7 @@ export async function publishRevision(
           version: live.version,
           baseVersion: live.version,
           baseBodyMarkdown: live.bodyMarkdown,
+          removed: false,
         },
       ])
     )
@@ -197,6 +214,17 @@ export async function publishRevision(
       const baseVersion = snapshot.baseVersion ?? snapshot.version - 1
       if (snapshot.version === baseVersion) continue
       const live = snapshot.sectionId ? byId.get(snapshot.sectionId) : undefined
+      if (snapshot.removed) {
+        if (
+          !live ||
+          live.version !== baseVersion ||
+          live.owner.startsWith('generated-')
+        )
+          return null
+        structural = true
+        composed.delete(live.key)
+        continue
+      }
       if (!live) {
         if (snapshot.sectionId || byKey.has(snapshot.key)) return null
         structural = true
@@ -206,8 +234,12 @@ export async function publishRevision(
         })
         continue
       }
-      if (live.key !== snapshot.key || live.owner.startsWith('generated-'))
-        return null
+      if (live.owner.startsWith('generated-')) return null
+      if (live.key !== snapshot.key) {
+        if (byKey.has(snapshot.key)) return null
+        structural = true
+        composed.delete(live.key)
+      }
       let bodyMarkdown = snapshot.bodyMarkdown
       if (live.version !== baseVersion) {
         const ancestor = baseByKey.get(snapshot.key)
@@ -278,6 +310,7 @@ export async function publishRevision(
         publishedRevisionId: revision.id,
         updatedAt: options.now,
         ...(structural ? { structureVersion: { increment: 1 } } : {}),
+        ...(revision.reparent ? { parentPageId: revision.parentPageId } : {}),
       },
     })
     if (pagePromotion.count !== 1)
@@ -301,12 +334,24 @@ export async function publishRevision(
         contentJson: section.contentJson ?? PrismaRuntime.JsonNull,
       })),
     })
+    const removedIds = sections
+      .filter((section) => section.removed)
+      .flatMap((section) => (section.sectionId ? [section.sectionId] : []))
+    if (removedIds.length) {
+      await tx.docsSearchDocument.deleteMany({
+        where: { tenantId, projectId, pageId, sectionId: { in: removedIds } },
+      })
+      await tx.docsSection.deleteMany({
+        where: { tenantId, projectId, pageId, id: { in: removedIds } },
+      })
+    }
     for (const snapshot of finalSections) {
       if (!changedKeys.has(snapshot.key)) continue
       if (snapshot.sectionId && byId.has(snapshot.sectionId)) {
         await tx.docsSection.update({
           where: { id: snapshot.sectionId },
           data: {
+            key: snapshot.key,
             title: snapshot.title,
             order: snapshot.order,
             owner: snapshot.owner,

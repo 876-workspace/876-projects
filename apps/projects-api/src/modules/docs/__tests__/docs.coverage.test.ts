@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   software: { listEntities: vi.fn() },
-  context: { listPagesByEntityIds: vi.fn() },
+  context: { listPagesByEntityIds: vi.fn(), countUnboundPages: vi.fn() },
   reconcile: { countOpenObligationsByEntity: vi.fn() },
   resolver: { listEntityFreshness: vi.fn() },
 }))
@@ -37,6 +37,7 @@ function page(overrides: Record<string, unknown> = {}) {
 function setup() {
   mocks.software.listEntities.mockResolvedValue([])
   mocks.context.listPagesByEntityIds.mockResolvedValue([])
+  mocks.context.countUnboundPages.mockResolvedValue(0)
   mocks.reconcile.countOpenObligationsByEntity.mockResolvedValue(new Map())
   mocks.resolver.listEntityFreshness.mockResolvedValue(new Map())
 }
@@ -51,6 +52,7 @@ describe('getProjectDocsCoverage', () => {
     const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
     expect(result).toEqual({
       object: 'projects.docs-coverage',
+      unboundPages: 0,
       counts: {
         total: 0,
         'needs-review': 0,

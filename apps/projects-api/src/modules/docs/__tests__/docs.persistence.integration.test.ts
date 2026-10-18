@@ -70,49 +70,6 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
     }
 
-    async function entity(key: string, name: string) {
-      return prisma.softwareEntity.create({
-        data: {
-          id: generateId('softwareEntity'),
-          tenantId,
-          projectId,
-          key,
-          name,
-          kind: 'service',
-          docDepth: 'documented',
-          createdAt: now,
-          updatedAt: now,
-        },
-      })
-    }
-
-    async function labeledBinding(entityId: string, label: string) {
-      const binding = await prisma.softwareBinding.create({
-        data: {
-          id: generateId('softwareBinding'),
-          tenantId,
-          kind: 'path',
-          locator: 'src/presence/index.ts',
-          identityKey: `presence-${randomUUID()}`,
-          createdAt: now,
-        },
-      })
-      await prisma.softwareBindingLink.create({
-        data: {
-          id: generateId('softwareBindingLink'),
-          tenantId,
-          projectId,
-          bindingId: binding.id,
-          ownerType: 'software-entity',
-          ownerId: entityId,
-          role: 'implementation',
-          label,
-          createdAt: now,
-          updatedAt: now,
-        },
-      })
-    }
-
     it('stores pages, sections, drafts, history, and aliases without Wiki', async () => {
       const created = await page()
       const first = await prisma.docsSection.create({
@@ -488,6 +445,146 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
     })
 
+    it('renames and removes authored sections through guarded draft publications', async () => {
+      const created = await page()
+      const section = await prisma.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: created.id,
+          key: 'before',
+          title: 'Durable behavior',
+          order: 0,
+          owner: 'authored',
+          bodyMarkdown: 'Software rules survive section renaming.',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const patch = (key: string, version: number, removed = false) => ({
+        id: generateId('docsRevisionSection'),
+        sectionId: section.id,
+        key,
+        title: section.title,
+        order: version - 1,
+        owner: 'authored',
+        bodyMarkdown: section.bodyMarkdown,
+        version,
+        removed,
+      })
+      const revision = () => ({
+        id: generateId('docsRevision'),
+        tenantId,
+        projectId,
+        pageId: created.id,
+        draftedByKind: 'user',
+        createdAt: now,
+      })
+      expect(
+        await apply.upsertDraftSections(null, revision(), [patch('after', 2)])
+      ).toBeNull()
+      const renamed = await apply.upsertDraftSections(
+        null,
+        revision(),
+        [patch('after', 2)],
+        1
+      )
+      expect(renamed).not.toBeNull()
+      const published = await revisions.publishRevision(
+        tenantId,
+        projectId,
+        created.id,
+        renamed!.revision.id,
+        { mergeRevision: 'rename-sha', now }
+      )
+      expect(published!.sections.map((row) => row.key)).toEqual(['after'])
+      expect(
+        await prisma.docsSection.findUnique({ where: { id: section.id } })
+      ).toMatchObject({ key: 'after', version: 2, order: 1 })
+      expect(
+        await prisma.docsPage.findUnique({ where: { id: created.id } })
+      ).toMatchObject({ structureVersion: 2 })
+      expect(
+        await apply.upsertDraftSections(
+          null,
+          revision(),
+          [patch('after', 3, true)],
+          1
+        )
+      ).toBeNull()
+      const removed = await apply.upsertDraftSections(
+        null,
+        revision(),
+        [patch('after', 3, true)],
+        2
+      )
+      const final = await revisions.publishRevision(
+        tenantId,
+        projectId,
+        created.id,
+        removed!.revision.id,
+        { mergeRevision: 'remove-sha', now }
+      )
+      expect(final!.sections).toEqual([])
+      expect(
+        await prisma.docsSection.count({ where: { pageId: created.id } })
+      ).toBe(0)
+      expect(
+        await prisma.docsPage.findUnique({ where: { id: created.id } })
+      ).toMatchObject({ structureVersion: 3 })
+      expect(
+        await revisions.publishRevision(
+          tenantId,
+          projectId,
+          created.id,
+          removed!.revision.id,
+          { mergeRevision: 'replay', now }
+        )
+      ).toBeNull()
+    })
+
+    it('serializes concurrent reparenting and rejects cycles without changing stable keys', async () => {
+      const a = await page('root-a')
+      const b = await page('root-b')
+      const draft = (pageId: string, parentPageId: string) =>
+        apply.upsertDraftSections(
+          null,
+          {
+            id: generateId('docsRevision'),
+            tenantId,
+            projectId,
+            pageId,
+            reparent: true,
+            parentPageId,
+            draftedByKind: 'user',
+            createdAt: now,
+          },
+          [],
+          1
+        )
+      const da = await draft(a.id, b.id)
+      const db = await draft(b.id, a.id)
+      const results = await Promise.all([
+        revisions.publishRevision(tenantId, projectId, a.id, da!.revision.id, {
+          mergeRevision: 'a',
+          now,
+        }),
+        revisions.publishRevision(tenantId, projectId, b.id, db!.revision.id, {
+          mergeRevision: 'b',
+          now,
+        }),
+      ])
+      expect(results.filter(Boolean)).toHaveLength(1)
+      const pages = await prisma.docsPage.findMany({
+        where: { tenantId, projectId },
+        orderBy: { key: 'asc' },
+      })
+      expect(pages.map((row) => row.key)).toEqual(['root-a', 'root-b'])
+      expect(pages.filter((row) => row.parentPageId !== null)).toHaveLength(1)
+      expect(pages.map((row) => row.structureVersion).sort()).toEqual([1, 2])
+    })
+
     it('requires the structure version when adding a section', async () => {
       const created = await page()
       const result = await apply.upsertDraftSections(
@@ -629,146 +726,6 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
       expect(resolved.state).toBe('attested')
       expect(resolved.attestation?.reason).toBe('Reviewed, no change needed')
-    })
-
-    it('shows published pages only in nav, detail and search', async () => {
-      const published = await publishedPage('pub-overview', {
-        title: 'Published overview',
-      })
-      const draft = await page('draft-overview', { title: 'Draft overview' })
-      await prisma.docsSection.create({
-        data: {
-          id: generateId('docsSection'),
-          tenantId,
-          projectId,
-          pageId: draft.id,
-          key: 'body',
-          title: 'Draft body quetzal-match',
-          order: 0,
-          owner: 'authored',
-          bodyMarkdown: 'Unpublished words.',
-          createdAt: now,
-          updatedAt: now,
-        },
-      })
-
-      const nav = await reads.listReaderPages(tenantId, projectId)
-      expect(nav.map((row) => row.key)).toEqual(['pub-overview'])
-      expect(
-        await reads.getPageWithSections(tenantId, projectId, published.id)
-      ).not.toBeNull()
-      expect(
-        await reads.getPageWithSections(tenantId, projectId, draft.id)
-      ).toBeNull()
-
-      const titled = await reads.searchDocs(tenantId, projectId, 'overview')
-      expect(titled.pages.map((row) => row.id)).toEqual([published.id])
-      const sectioned = await reads.searchDocs(
-        tenantId,
-        projectId,
-        'quetzal-match'
-      )
-      expect(sectioned.sections).toEqual([])
-    })
-
-    it('excludes stub entities from all reader paths while allowing outlines', async () => {
-      const entity = await prisma.softwareEntity.create({
-        data: {
-          id: generateId('softwareEntity'),
-          tenantId,
-          projectId,
-          key: 'stub-feature',
-          name: 'Stub feature',
-          kind: 'feature',
-          docDepth: 'stub',
-          createdAt: now,
-          updatedAt: now,
-        },
-      })
-      const published = await publishedPage('stub-guide', {
-        title: 'Unique stub guide',
-        entityId: entity.id,
-      })
-      expect(await reads.listReaderPages(tenantId, projectId)).toEqual([])
-      expect(
-        await reads.getPageWithSections(tenantId, projectId, published.id)
-      ).toBeNull()
-      expect(
-        (await reads.searchDocs(tenantId, projectId, 'Unique stub')).pages
-      ).toEqual([])
-      await prisma.softwareEntity.update({
-        where: { id: entity.id },
-        data: { docDepth: 'outline' },
-      })
-      const nav = await reads.listReaderPages(tenantId, projectId)
-      expect(nav.map((row) => row.id)).toEqual([published.id])
-      expect(nav[0]!.entity?.docDepth).toBe('outline')
-    })
-
-    it('finds published pages through aliases', async () => {
-      const published = await publishedPage('runbooks/deploy', {
-        title: 'Canonical deploy guide',
-      })
-      const draft = await page('runbooks/staging', {
-        title: 'Staging notes',
-      })
-      await prisma.docsAlias.create({
-        data: {
-          id: generateId('docsAlias'),
-          tenantId,
-          projectId,
-          alias: 'ship-it',
-          pageId: published.id,
-          createdAt: now,
-        },
-      })
-      await prisma.docsAlias.create({
-        data: {
-          id: generateId('docsAlias'),
-          tenantId,
-          projectId,
-          alias: 'ship-it-staging',
-          pageId: draft.id,
-          createdAt: now,
-        },
-      })
-
-      const result = await reads.searchDocs(tenantId, projectId, 'ship-it')
-      expect(result.pages).toEqual([])
-      expect(result.aliasPages.map((row) => row.id)).toEqual([published.id])
-    })
-
-    it('finds published pages through entity names', async () => {
-      const presence = await entity('presence-service', 'Presence service')
-      const published = await publishedPage('live/observer', {
-        title: 'Observer guide',
-        entityId: presence.id,
-      })
-      await page('live/scratch', {
-        title: 'Scratch notes',
-        entityId: presence.id,
-      })
-
-      const result = await reads.searchDocs(tenantId, projectId, 'presence')
-      expect(result.pages).toEqual([])
-      expect(result.entityPages.map((row) => row.id)).toEqual([published.id])
-    })
-
-    it('finds published pages through source binding labels', async () => {
-      const presence = await entity('presence-service', 'Presence service')
-      await labeledBinding(presence.id, 'Presence tracker')
-      const published = await publishedPage('live/tracker', {
-        title: 'Observer guide',
-        entityId: presence.id,
-      })
-      await page('live/scratch', {
-        title: 'Scratch notes',
-        entityId: presence.id,
-      })
-
-      const result = await reads.searchDocs(tenantId, projectId, 'tracker')
-      expect(result.pages).toEqual([])
-      expect(result.sourcePages.map((row) => row.id)).toEqual([published.id])
     })
 
     it('rejects non-documentation page modes at the storage layer', async () => {

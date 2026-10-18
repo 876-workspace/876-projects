@@ -109,10 +109,12 @@ describe('docs reads', () => {
         return null
       }
     )
-    mocks.repository.getPageWithSections.mockResolvedValue({
-      ...child,
-      sections: [sectionRow({ pageId: 'dpg_2' })],
-    })
+    mocks.repository.getPageWithSections.mockImplementation(
+      async (_t: string, _p: string, id: string) =>
+        id === parent.id
+          ? { ...parent, sections: [] }
+          : { ...child, sections: [sectionRow({ pageId: 'dpg_2' })] }
+    )
     const result = await reads.retrieveDetail('org_1', 'demo', 'live/presence')
     expect(result.error).toBeNull()
     expect(result.data!.object).toBe('projects.docs-page-detail')
@@ -298,10 +300,10 @@ describe('docs reads', () => {
         return null
       }
     )
-    mocks.repository.getPageWithSections.mockResolvedValue({
-      ...child,
-      sections: [],
-    })
+    mocks.repository.getPageWithSections.mockImplementation(
+      async (_t: string, _p: string, id: string) =>
+        id === parent.id ? null : { ...child, sections: [] }
+    )
     const result = await reads.retrieveDetail('org_1', 'demo', 'live/presence')
     expect(result.error).toBeNull()
     expect(result.data!.parents).toEqual([])

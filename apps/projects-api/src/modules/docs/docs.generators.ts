@@ -14,9 +14,8 @@ import * as repository from './docs.generators.repository.js'
 
 /**
  * M17 generated reference refresh. Regenerates machine facts for
- * generator-owned sections and writes them in place: generated sections
- * are derived state, not authored prose, so refresh bypasses drafts and
- * touches nothing else. A section refreshes only when its snapshot
+ * generator-owned sections and publishes a complete composed revision under
+ * the page lock. Authored prose is retained. A section refreshes only when its snapshot
  * fingerprint or generator version moved; authored sections and
  * generator/owner mismatches are refused, never coerced.
  */
@@ -26,6 +25,7 @@ export type ServiceResult<T> =
 export type RefreshResult = {
   refreshed: Array<{ sectionId: string; version: number }>
   skipped: string[]
+  failed: string[]
   warnings: string[]
 }
 
@@ -41,7 +41,12 @@ export async function refreshGeneratedSections(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  const result: RefreshResult = { refreshed: [], skipped: [], warnings: [] }
+  const result: RefreshResult = {
+    refreshed: [],
+    skipped: [],
+    failed: [],
+    warnings: [],
+  }
   const now = BigInt(nowUnixSeconds())
   for (const item of input.sections) {
     const section = await repository.getGeneratedSection(
@@ -50,6 +55,7 @@ export async function refreshGeneratedSections(
       item.sectionId
     )
     if (!section) {
+      result.failed.push(item.sectionId)
       result.warnings.push(`Section ${item.sectionId} does not exist; skipped.`)
       result.skipped.push(item.sectionId)
       continue
@@ -66,6 +72,7 @@ export async function refreshGeneratedSections(
       }
     }
     if (section.owner !== expectedOwner) {
+      result.failed.push(item.sectionId)
       result.warnings.push(
         `Section ${item.sectionId} is ${section.owner}, not ${expectedOwner}; refused.`
       )
@@ -76,6 +83,7 @@ export async function refreshGeneratedSections(
     try {
       generated = generateReference(item.generator, item.snapshot)
     } catch (error) {
+      result.failed.push(item.sectionId)
       result.warnings.push(
         `Section ${item.sectionId}: invalid ${item.generator} snapshot (${error instanceof Error ? error.message : 'unknown error'}); skipped.`
       )

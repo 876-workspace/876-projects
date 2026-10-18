@@ -85,6 +85,8 @@ model DocsRevision {
   pullRequestUrl String? @map("pull_request_url")
   baseRevision   String? @map("base_revision")
   baseStructureVersion Int? @map("base_structure_version")
+  reparent       Boolean @default(false)
+  parentPageId   String? @map("parent_page_id")
   headRevision   String? @map("head_revision")
   mergeRevision  String? @map("merge_revision")
   draftedByKind  String  @map("drafted_by_kind")
@@ -118,6 +120,7 @@ model DocsRevisionSection {
   contentFormat String? @map("content_format")
   contentJson   Json?   @map("content_json")
   version       Int
+  removed       Boolean @default(false)
   baseVersion   Int? @map("base_version")
   baseBodyMarkdown String? @map("base_body_markdown")
 

@@ -388,6 +388,7 @@ export const docsCoverageSchema = z.strictObject({
   entries: z.array(docsCoverageEntrySchema),
   backfillQueue: z.array(docsCoverageEntrySchema),
   truncated: z.boolean(),
+  unboundPages: z.number().int().nonnegative().default(0),
 })
 export type DocsCoverage = z.infer<typeof docsCoverageSchema>
 
@@ -486,7 +487,7 @@ export const docsPublicationSchema = z.object({
   revisionId: z.string(),
   visibility: docsVisibilitySchema,
   publishedAt: z.number(),
-  publishedByKind: z.enum(['execution', 'user']).nullable(),
+  publishedByKind: z.enum(['execution', 'user', 'generator']).nullable(),
   publishedById: z.string().nullable(),
   createdAt: z.number(),
 })
@@ -550,6 +551,7 @@ export const docsApplyPageCreateSchema = z.strictObject({
 export type DocsApplyPageCreate = z.infer<typeof docsApplyPageCreateSchema>
 
 export const docsApplyPatchSectionSchema = z.strictObject({
+  remove: z.boolean().optional(),
   sectionId: z.string().min(1).nullable().optional(),
   key: docsSectionKeySchema,
   title: z.string().trim().min(1).max(300),
@@ -565,9 +567,10 @@ export const docsApplyPatchInputSchema = z
   .strictObject({
     operation: z.literal('patch'),
     expectedStructureVersion: z.number().int().positive().optional(),
+    parentPageId: z.string().min(1).nullable().optional(),
     pageRef: z.string().trim().min(1).max(320).nullable().optional(),
     createPage: docsApplyPageCreateSchema.nullable().optional(),
-    sections: z.array(docsApplyPatchSectionSchema).min(1).max(200),
+    sections: z.array(docsApplyPatchSectionSchema).max(200),
     reason: z.string().trim().min(1).max(2000).nullable().optional(),
     runId: z.string().min(1),
     executionId: z.string().min(1).nullable().optional(),
@@ -580,6 +583,13 @@ export const docsApplyPatchInputSchema = z
     {
       message: 'Provide exactly one of pageRef or createPage.',
       path: ['pageRef'],
+    }
+  )
+  .refine(
+    (value) => value.sections.length > 0 || value.parentPageId !== undefined,
+    {
+      message: 'Provide section changes or an explicit parentPageId.',
+      path: ['sections'],
     }
   )
 export type DocsApplyPatchInput = z.infer<typeof docsApplyPatchInputSchema>
@@ -781,6 +791,7 @@ export const docsMergeResultSchema = z.strictObject({
   promotedRevisions: z.array(z.string()),
   skippedDrafts: z.array(z.string()),
   refreshedSections: z.array(z.string()),
+  pendingGeneratedSections: z.array(z.string()).default([]),
   updatedBindings: z.array(z.string()),
   docsHealth: z.enum(['clean', 'needs-attention', 'failing']),
   obligations: z.strictObject({

@@ -3,6 +3,10 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
 import type { RevisionWithSections } from './docs.revisions.repository.js'
+import {
+  canReparentPage,
+  lockDocsHierarchy,
+} from './docs.hierarchy.repository.js'
 
 export async function findPageByKey(
   tenantId: string,
@@ -15,7 +19,20 @@ export async function findPageByKey(
 }
 
 export async function createPage(data: Prisma.DocsPageUncheckedCreateInput) {
-  return prisma.docsPage.create({ data })
+  return prisma.$transaction(async (tx) => {
+    await lockDocsHierarchy(tx, data.tenantId, data.projectId)
+    if (
+      !(await canReparentPage(
+        tx,
+        data.tenantId,
+        data.projectId,
+        data.id,
+        data.parentPageId ?? null
+      ))
+    )
+      return null
+    return tx.docsPage.create({ data })
+  })
 }
 
 export async function getObligation(
@@ -57,17 +74,40 @@ export async function upsertDraftSections(
       where: { pageId: revision.pageId },
     })
     const byKey = new Map(current.map((section) => [section.key, section]))
-    const structural = sections.some((section) => {
-      const live = byKey.get(section.key)
-      return (
-        !live || live.order !== section.order || live.id !== section.sectionId
-      )
-    })
+    const byId = new Map(current.map((section) => [section.id, section]))
+    const sectionIds = sections.flatMap((section) =>
+      section.sectionId ? [section.sectionId] : []
+    )
+    if (new Set(sectionIds).size !== sectionIds.length) return null
+    const liveSection = (section: DraftSectionUpsert) =>
+      section.sectionId ? byId.get(section.sectionId) : byKey.get(section.key)
+    if (
+      sections.some((section) => {
+        const live = liveSection(section)
+        const collision = byKey.get(section.key)
+        return (
+          (section.sectionId && !live) ||
+          (live && collision && collision.id !== live.id)
+        )
+      })
+    )
+      return null
+    const structural =
+      revision.reparent === true ||
+      sections.some((section) => {
+        const live = liveSection(section)
+        return (
+          !live ||
+          live.order !== section.order ||
+          live.key !== section.key ||
+          section.removed === true
+        )
+      })
     if (structural && expectedStructureVersion !== page.structureVersion)
       return null
     if (
       sections.some((section) => {
-        const live = byKey.get(section.key)
+        const live = liveSection(section)
         return live
           ? section.version !== live.version + 1
           : section.version !== 1
@@ -111,6 +151,11 @@ export async function upsertDraftSections(
     }
     // A revision is a complete snapshot. Unchanged sections retain their
     // version and cannot count as documentation evidence for this Run.
+    if (revision.reparent === true)
+      await tx.docsRevision.update({
+        where: { id },
+        data: { reparent: true, parentPageId: revision.parentPageId ?? null },
+      })
     for (const live of current) {
       await tx.docsRevisionSection.createMany({
         data: [
@@ -134,7 +179,12 @@ export async function upsertDraftSections(
       })
     }
     for (const section of sections) {
-      const live = byKey.get(section.key)
+      const live = liveSection(section)
+      if (live && live.key !== section.key)
+        await tx.docsRevisionSection.updateMany({
+          where: { revisionId: id, sectionId: live.id, key: live.key },
+          data: { key: section.key },
+        })
       await tx.docsRevisionSection.upsert({
         where: { revisionId_key: { revisionId: id, key: section.key } },
         create: {
@@ -152,6 +202,7 @@ export async function upsertDraftSections(
           contentFormat: section.contentFormat,
           contentJson: section.contentJson ?? undefined,
           version: section.version,
+          removed: section.removed ?? false,
         },
       })
     }

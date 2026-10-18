@@ -76,6 +76,17 @@ async function applyPatch(
       ),
     }
   for (const section of input.sections) {
+    if (
+      section.remove &&
+      (!section.sectionId || section.expectedVersion == null)
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections',
+          'Section removal requires sectionId and expectedVersion.'
+        ),
+      }
     if (section.owner.startsWith(GENERATED_OWNER_PREFIX))
       return {
         data: null,
@@ -96,6 +107,19 @@ async function applyPatch(
   let structureVersion = 1
   if (input.createPage) {
     const spec = input.createPage
+    if (
+      input.sections.some(
+        (section) =>
+          section.sectionId || section.remove || section.expectedVersion != null
+      )
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections',
+          'A new page accepts only new sections without existing section identities or versions.'
+        ),
+      }
     if (!spec.summary || spec.summary.trim().length === 0) {
       return {
         data: null,
@@ -189,11 +213,13 @@ async function applyPatch(
   }
 
   const lint = lintPatchSections(
-    input.sections.map((section) => ({
-      key: section.key,
-      title: section.title,
-      bodyMarkdown: section.bodyMarkdown,
-    }))
+    input.sections
+      .filter((section) => !section.remove)
+      .map((section) => ({
+        key: section.key,
+        title: section.title,
+        bodyMarkdown: section.bodyMarkdown,
+      }))
   )
   if (lint.errors.length > 0)
     return {
@@ -227,6 +253,14 @@ async function applyPatch(
       createdAt: now,
       updatedAt: now,
     })
+    if (!created)
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.parentPageId',
+          'The parent changed or the proposed hierarchy exceeds the depth limit.'
+        ),
+      }
     pageId = created.id
     pageKey = created.key
     // A fresh page moves its entity from stub to outline; first
@@ -245,6 +279,14 @@ async function applyPatch(
   const byId = new Map(current.map((section) => [section.id, section]))
   const byKey = new Map(current.map((section) => [section.key, section]))
   for (const section of input.sections) {
+    if (section.sectionId && !byId.has(section.sectionId))
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.sectionId',
+          'The section must belong to this Docs page.'
+        ),
+      }
     const match =
       (section.sectionId ? byId.get(section.sectionId) : undefined) ??
       byKey.get(section.key)
@@ -254,6 +296,14 @@ async function applyPatch(
         error: invalidRequest(
           'sections.key',
           `Section '${section.key}' is generator-owned (${match.owner}); agents patch authored sections only.`
+        ),
+      }
+    if (match && section.expectedVersion == null)
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.expectedVersion',
+          'Editing an existing section requires its observed version from docs_context.'
         ),
       }
     if (
@@ -293,6 +343,8 @@ async function applyPatch(
       draftedByKind: input.draftedBy.kind,
       draftedById: input.draftedBy.id,
       reason: input.reason ?? null,
+      reparent: input.parentPageId !== undefined,
+      parentPageId: input.parentPageId ?? null,
       createdAt: now,
       publishedAt: null,
     },
@@ -311,6 +363,7 @@ async function applyPatch(
         contentFormat: section.contentFormat,
         contentJson: undefined,
         version: (match?.version ?? 0) + 1,
+        removed: section.remove === true,
       }
     }),
     pageCreated ? structureVersion : input.expectedStructureVersion

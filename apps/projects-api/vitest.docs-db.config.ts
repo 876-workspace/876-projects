@@ -20,6 +20,7 @@ export default defineConfig({
     ...base.test,
     include: [
       'src/modules/docs/__tests__/docs.persistence.integration.test.ts',
+      'src/modules/docs/__tests__/docs.reader-policy.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

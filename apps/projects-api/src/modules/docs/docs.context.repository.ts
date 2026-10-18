@@ -7,6 +7,37 @@ export function withTransaction<T>(
   return prisma.$transaction(fn)
 }
 
+export function samplePublishedSections(
+  tenantId: string,
+  projectId: string,
+  limit: number
+) {
+  return prisma.docsSection.findMany({
+    where: {
+      tenantId,
+      projectId,
+      page: {
+        lifecycle: { not: 'archived' },
+        publishedRevisionId: { not: null },
+      },
+    },
+    select: { key: true, title: true, bodyMarkdown: true },
+    orderBy: { id: 'asc' },
+    take: limit,
+  })
+}
+
+export function countUnboundPages(tenantId: string, projectId: string) {
+  return prisma.docsPage.count({
+    where: {
+      tenantId,
+      projectId,
+      entityId: null,
+      lifecycle: { not: 'archived' },
+    },
+  })
+}
+
 /**
  * M12 context reads: pages, obligations, drafts, and fingerprints for the
  * entities a change set touches. Read-only; impact computation lives in

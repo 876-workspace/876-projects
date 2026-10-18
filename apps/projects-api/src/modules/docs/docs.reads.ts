@@ -135,7 +135,7 @@ function toRevision(row: DocsRevisionRow): DocsRevision {
     headRevision: row.headRevision,
     mergeRevision: row.mergeRevision,
     draftedBy: {
-      kind: row.draftedByKind as 'execution' | 'user',
+      kind: row.draftedByKind as DocsRevision['draftedBy']['kind'],
       id: row.draftedById,
     },
     reason: row.reason,
@@ -176,7 +176,19 @@ export async function listNav(
     scope.data.tenant.id,
     scope.data.project.id
   )
-  return { data: rows.map(toNavPage), error: null }
+  const visibleIds = new Set(rows.map((row) => row.id))
+  return {
+    data: rows.map((row) =>
+      toNavPage({
+        ...row,
+        parentPageId:
+          row.parentPageId && visibleIds.has(row.parentPageId)
+            ? row.parentPageId
+            : null,
+      })
+    ),
+    error: null,
+  }
 }
 
 export async function retrieveDetail(
@@ -203,22 +215,27 @@ export async function retrieveDetail(
   let parentId = full.parentPageId
   while (parentId !== null && !seen.has(parentId)) {
     seen.add(parentId)
-    const parent = await pages.resolvePageRef(tenant.id, project.id, parentId)
-    if (!parent || !parent.page.publishedRevisionId) break
+    const parent = await repository.getPageWithSections(
+      tenant.id,
+      project.id,
+      parentId
+    )
+    if (!parent) break
     parents.unshift(
       toNavPage({
-        id: parent.page.id,
-        key: parent.page.key,
-        title: parent.page.title,
-        summary: parent.page.summary,
-        mode: parent.page.mode,
-        lifecycle: parent.page.lifecycle,
-        entityId: parent.page.entityId,
-        parentPageId: parent.page.parentPageId,
-        navigationOrder: parent.page.navigationOrder,
+        id: parent.id,
+        key: parent.key,
+        title: parent.title,
+        summary: parent.summary,
+        mode: parent.mode,
+        lifecycle: parent.lifecycle,
+        entityId: parent.entityId,
+        parentPageId: parent.parentPageId,
+        navigationOrder: parent.navigationOrder,
+        entity: parent.entity,
       })
     )
-    parentId = parent.page.parentPageId
+    parentId = parent.parentPageId
   }
   return {
     data: {

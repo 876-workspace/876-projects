@@ -427,7 +427,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           runId,
           {
             result: 'completed',
-            completionSummary: 'No repository changes; reconciliation deferred.',
+            completionSummary:
+              'No repository changes; reconciliation deferred.',
           },
           'user'
         )
@@ -565,6 +566,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           createPage: {
             key: 'pilot-feature',
             title: 'Pilot feature',
+            summary: 'Pilot feature inputs, outputs, and access requirements.',
             entityId: entity.id,
             mode: 'reference',
             audience: 'developer',

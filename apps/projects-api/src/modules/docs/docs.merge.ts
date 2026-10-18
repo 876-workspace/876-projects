@@ -138,6 +138,7 @@ export async function reconcilePostMerge(
   )
   const entityIds = [...new Set(obligations.map((o) => o.entityId))]
   const refreshedSections: string[] = []
+  const pendingGeneratedSections: string[] = []
   if (entityIds.length > 0) {
     const pages = await contextRepository.listPagesByEntityIds(
       tenant.id,
@@ -160,12 +161,14 @@ export async function reconcilePostMerge(
       for (const section of page.sections) {
         if (section.owner === 'generated-tool-registry') {
           if (input.mcpSnapshot === null || input.mcpSnapshot === undefined) {
+            pendingGeneratedSections.push(section.id)
             warnings.push(
               `Section ${section.id} needs an MCP snapshot; skipped.`
             )
             continue
           }
           if (!canGenerate) {
+            pendingGeneratedSections.push(section.id)
             warnings.push(
               `Section ${section.id} awaits a generator running at the verified default-branch merge SHA.`
             )
@@ -178,6 +181,7 @@ export async function reconcilePostMerge(
           })
         } else if (section.owner === 'generated-openapi') {
           if (!openapiSnapshot) {
+            pendingGeneratedSections.push(section.id)
             warnings.push(
               `Section ${section.id} awaits a generator running at the verified default-branch merge SHA.`
             )
@@ -202,6 +206,7 @@ export async function reconcilePostMerge(
         ...refreshed.data.refreshed.map((entry) => entry.sectionId)
       )
       warnings.push(...refreshed.data.warnings)
+      pendingGeneratedSections.push(...refreshed.data.failed)
     }
   }
 
@@ -266,6 +271,7 @@ export async function reconcilePostMerge(
       promotedRevisions,
       skippedDrafts,
       refreshedSections,
+      pendingGeneratedSections: [...new Set(pendingGeneratedSections)],
       updatedBindings,
       docsHealth: health,
       obligations: counts,
