@@ -2,6 +2,7 @@ import type {
   DocsHealth,
   RunDocumentationEvidence,
 } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as contextRepository from './docs.context.repository.js'
 import * as repository from './docs.reconcile.repository.js'
@@ -335,4 +336,18 @@ function entityStates(
     states.set(entityId, list[0] ?? 'no-impact')
   }
   return states
+}
+
+/**
+ * Transaction-aware Docs debt read for the Delivery plane. Delivery owns its
+ * transaction and resolves its Run's unaddressed Tier 1 obligations through
+ * this public entrypoint; the query itself stays in the owning repository.
+ */
+export function listUnaddressedTier1(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return repository.listUnaddressedTier1(tx, tenantId, projectId, runId)
 }
