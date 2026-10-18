@@ -613,6 +613,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp,
         })),
       })
+      // The query measures a performance invariant on deterministic data;
+      // freshly bulk-loaded rows leave the planner statistics stale, and the
+      // unanalyzed plan degrades catastrophically. Production tables always
+      // carry material statistics, so refresh them before measuring.
+      await prisma.$executeRawUnsafe('ANALYZE projects_issues')
+      await prisma.$executeRawUnsafe('ANALYZE projects_runs')
       const plans = await prisma.$queryRaw<
         {
           'QUERY PLAN': {
@@ -654,6 +660,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const durations: number[] = []
       await execution('active_perf_run_5000', 'active_perf_execution')
       await renewLease('active_perf_execution')
+      // Warm the connection, catalogue and projection caches: the acceptance
+      // measures steady-state Live-view latency, not first-call cold start.
+      await listActiveDeliveryScopes(org, { limit: 5 })
       for (let sample = 0; sample < 10; sample++) {
         const start = performance.now()
         const result = await listActiveDeliveryScopes(org, { limit: 5 })

@@ -19,12 +19,14 @@ import * as reports from '../delivery.report-service.js'
 import * as milestones from '../delivery.plan-service.js'
 import * as tasks from '../../run-tasks/index.js'
 import * as sessions from '../../harness-sessions/index.js'
+import { claimPresence } from '../../harness-sessions/harness-session.repository.js'
 import {
   getCompactRunContext,
   getRunContext,
 } from '../delivery.context-service.js'
 import { reconcile } from '../../software/software.reconcile.js'
 import { applyDocsOperation } from '../../docs/docs.apply.js'
+import { publishDraft } from '../../docs/docs.revisions.js'
 import { taskLifecycleTimestamps } from '../../run-tasks/run-task.lifecycle.js'
 import {
   ingestNativeChecklist,
@@ -53,6 +55,32 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       issueId: string,
       runId: string
     const stamp = 1700000000n
+
+    /**
+     * Establish 0B v1-lease admission for a test-owned execution: mark it
+     * running and claim a covering presence lease on its session. Service
+     * claims (completion, reports, attributed checks) then evaluate as
+     * admitted at L1 without live observer rows.
+     */
+    async function admitExecution(
+      sessionId: string | null,
+      executionId: string
+    ): Promise<void> {
+      const now = Math.floor(Date.now() / 1000)
+      await prisma.execution.update({
+        where: { id: executionId },
+        data: { status: 'running', startedAt: BigInt(now) },
+      })
+      if (sessionId !== null) {
+        await claimPresence(
+          tenantId,
+          sessionId,
+          executionId,
+          'foundation-lease',
+          BigInt(now)
+        )
+      }
+    }
     beforeEach(async () => {
       const suffix = randomUUID()
       tenantId = generateId('tenant')
@@ -368,16 +396,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           rawModelIdentifier: 'local-pilot',
         })
       )
-      data(
-        await executions.updateExecution(organizationId, execution.id, {
-          status: 'running',
-        })
-      )
-      data(
-        await executions.updateExecution(organizationId, execution.id, {
-          status: 'completed',
-        })
-      )
+      await admitExecution(session.id, execution.id)
+      // Reports are claims from admitted executions: submit the final report
+      // before terminalizing the worker.
       data(
         await reports.createExecutionReport(organizationId, execution.id, {
           kind: 'implementation',
@@ -385,6 +406,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           result: 'completed',
           bodyMarkdown: 'No source changes required.',
           title: 'Local pilot',
+        })
+      )
+      data(
+        await executions.updateExecution(organizationId, execution.id, {
+          status: 'completed',
         })
       )
       data(
@@ -396,20 +422,27 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const completed = data(
-        await runs.completeRun(organizationId, runId, {
-          result: 'completed',
-          completionSummary: 'No repository changes; reconciliation deferred.',
-        })
+        await runs.completeRun(
+          organizationId,
+          runId,
+          {
+            result: 'completed',
+            completionSummary: 'No repository changes; reconciliation deferred.',
+          },
+          'user'
+        )
       )
       const sessionBefore = await prisma.harnessSession.findUniqueOrThrow({
         where: { id: session.id },
       })
+      // Attributed verification requires a currently admitted author, and the
+      // terminalized worker no longer qualifies; the delayed manual check is
+      // therefore unattributed. The heartbeat must still not move.
       data(
         await executions.createCheck(organizationId, runId, {
           name: 'Delayed verification',
           kind: 'manual-review',
           status: 'passed',
-          executionId: execution.id,
         })
       )
       const sessionAfter = await prisma.harnessSession.findUniqueOrThrow({
@@ -554,13 +587,31 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       expect(patched.operation).toBe('patch')
       if (patched.operation !== 'patch') throw new Error('expected patch')
+      // Post-merge satisfaction requires an actual publication: the run may
+      // accept the addressed draft, but the touched concept's documentation
+      // debt only closes when the draft publishes.
+      data(
+        await publishDraft(organizationId, projectId, patched.revisionId, {
+          mergeRevision: `foundation-merge-${runId}`,
+        })
+      )
       const repairedHealth = data(
         await reconcile(organizationId, projectId, {
           runId,
           executionId: execution.id,
           sourceRef: `pilot-repaired:${runId}`,
           changes: [],
-          entities: [],
+          // The repair reconciliation re-attests the touched concept so the
+          // per-concept Docs link refreshes against the published state;
+          // without it the run-level health cleans while the touched-concept
+          // tracking debt stays visible.
+          entities: [
+            {
+              entityRef: entity.id,
+              relation: 'touched' as const,
+              rereadPaths: [],
+            },
+          ],
           contracts: [
             {
               path: 'apps/pilot/feature.ts',
@@ -1315,16 +1366,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           rawModelIdentifier: 'unknown-observed-model',
         })
       )
-      data(
-        await executions.updateExecution(organizationId, execution.id, {
-          status: 'running',
-        })
-      )
-      data(
-        await executions.updateExecution(organizationId, execution.id, {
-          status: 'completed',
-        })
-      )
+      await admitExecution(session.id, execution.id)
       data(
         await reports.createExecutionReport(organizationId, execution.id, {
           kind: 'implementation',
@@ -1332,6 +1374,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           result: 'completed',
           bodyMarkdown: 'Direct result',
           title: 'Done',
+        })
+      )
+      data(
+        await executions.updateExecution(organizationId, execution.id, {
+          status: 'completed',
         })
       )
       data(
@@ -1343,11 +1390,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const completed = data(
-        await runs.completeRun(organizationId, runId, {
-          result: 'partial',
-          completionSummary:
-            'Implementation attempt finished; Step and Task follow-up remains.',
-        })
+        await runs.completeRun(
+          organizationId,
+          runId,
+          {
+            result: 'partial',
+            completionSummary:
+              'Implementation attempt finished; Step and Task follow-up remains.',
+          },
+          'user'
+        )
       )
       expect(completed.status).toBe('completed')
       expect(completed.result).toBe('partial')
@@ -1380,9 +1432,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       data(
         await runs.updateRun(organizationId, runId, { strategy: 'delegated' })
       )
+      const orchestratorSession = data(
+        await sessions.createOrResumeSession(organizationId, {
+          projectId,
+          harnessKey: 'codex-orchestrator',
+        })
+      ).session
       const parent = data(
         await executions.createExecution(organizationId, runId, {
           role: 'orchestrator',
+          harnessSessionId: orchestratorSession.id,
         })
       )
       const brief = data(
@@ -1419,17 +1478,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           status: 'completed',
         })
       )
+      await admitExecution(orchestratorSession.id, parent.id)
+      await admitExecution(session.id, child.id)
       for (const execution of [child, parent]) {
-        data(
-          await executions.updateExecution(organizationId, execution.id, {
-            status: 'running',
-          })
-        )
-        data(
-          await executions.updateExecution(organizationId, execution.id, {
-            status: 'completed',
-          })
-        )
         data(
           await reports.createExecutionReport(organizationId, execution.id, {
             kind:
@@ -1437,6 +1488,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             status: 'final',
             result: 'completed',
             bodyMarkdown: 'Scoped result',
+          })
+        )
+        data(
+          await executions.updateExecution(organizationId, execution.id, {
+            status: 'completed',
           })
         )
       }
@@ -1455,11 +1511,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       expect(
         data(
-          await runs.completeRun(organizationId, runId, {
-            result: 'completed',
-            completionSummary:
-              'Delegated implementation completed and verified.',
-          })
+          await runs.completeRun(
+            organizationId,
+            runId,
+            {
+              result: 'completed',
+              completionSummary:
+                'Delegated implementation completed and verified.',
+            },
+            'user'
+          )
         ).status
       ).toBe('completed')
       expect(
@@ -1525,10 +1586,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('serializes result creation against completion without terminal-run active milestones', async () => {
       data(await runs.updateRun(organizationId, runId, { status: 'verifying' }))
       const [completion, result] = await Promise.all([
-        runs.completeRun(organizationId, runId, {
-          result: 'partial',
-          completionSummary: 'Run completion raced with step creation.',
-        }),
+        runs.completeRun(
+          organizationId,
+          runId,
+          {
+            result: 'partial',
+            completionSummary: 'Run completion raced with step creation.',
+          },
+          'user'
+        ),
         milestones.createStep(organizationId, runId, {
           key: 'concurrent',
           title: 'Concurrent result',
