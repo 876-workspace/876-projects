@@ -192,21 +192,42 @@ Docs pages, sections, revisions or publications.
 - [ ] Audit every Plan-facing API, MCP schema, SDK type, URL builder, export,
   adoption path, artifact pin, Issue/Run/Task consumer and Live projection for the
   canonical Plan contract. Do not restore obsolete aliases to make tests pass.
+  *(Oct 18: delivery/plans Prisma pins, delivery schemas, association targets
+  and `resolvePlanRef` verified; remaining sweep is A4 below.)*
 - [ ] Verify PlanAssociation supports only the intended Issue/Run/Milestone and
   optional software scope relationships, never a Docs content identity.
-- [ ] Verify immutable revision behavior and unique revision numbers under
+  *(Oct 18: association target allowlist verified in
+  `plan-associations.repository.ts`; no Docs target, no Docs imports.)*
+- [x] Verify immutable revision behavior and unique revision numbers under
   concurrent Plan updates, including current-revision pointer changes.
+  *(Oct 18: added concurrent same-token regression test — one winner, one
+  `projects/plan-revision-conflict`, revision numbers unique `[1,2,3]`,
+  pointer advanced, loser leaves no partial row; plans-db suite 21/21 on the
+  fully migrated `projects_test` chain.)*
 - [ ] Verify Plan status/kind validation and tenant/project ownership across create,
   retrieve, update, search, adoption, associations and export.
 - [ ] Remove leftover Plan-specific comments/metadata semantics from Docs models
   where they describe a superseded ownership design.
-- [ ] Add or confirm negative persistence tests for Plan creation/update, report
+- [x] Add or confirm negative persistence tests for Plan creation/update, report
   creation and handoff creation: zero corresponding Docs rows.
-- [ ] Confirm a phrase present only in Plan text is found by Plans search and is
+  *(Oct 18: added delivery `handoff` report integration test asserting zero
+  DocsPage/DocsRevision/DocsSection rows tenant-scoped — enforced by the
+  restored canonical chain; delivery reports suite 14/14 after repairing its
+  admission/actor fixture drift.)*
+- [x] Confirm a phrase present only in Plan text is found by Plans search and is
   absent from every Docs search source, navigation and previous/next result.
+  *(Oct 18: added boundary test — Plans `list` q hits the revision body; the
+  same phrase returns empty from searchDocs pages/aliasPages/entityPages/
+  sourcePages/sections and never appears in reader navigation; a Docs-only
+  phrase in turn misses Plans search.)*
 - [ ] Review historical extraction and source-retention scripts already committed.
   Remove unnecessary legacy machinery from the active design where appropriate;
   do not add new legacy migration requirements or operate on shared data.
+  *(Oct 18 decision: with the extraction performed and verified and the wiki
+  final-removal migration restored, the scripts (`audit-docs-plan-extraction.ts`,
+  `verify-docs-plan-extraction.ts`) and the `projects-wiki-contract-release.md`
+  program doc describe cancelled machinery; disposition is deletion under
+  clean-break §9/§11 — pending execution below.)*
 
 ### B. Four-layer Docs domain purity
 
@@ -618,23 +639,45 @@ headings or delivery reports hidden in otherwise valid Docs sections.
 without adding an unrequested legacy-support program.
 
 - [x] Destructive M6 Wiki drop is absent from the integration branch checkpoint.
+  → **Superseded October 18, 2026 by the clean-break directive:** the deferred
+  `docs_wiki_contract_release` boundary is cancelled. During fresh-chain
+  validation the plans integration suite caught a regression: the earlier
+  migration cleanup had removed the M6 wiki drop without replacing it, so a
+  fresh deploy left `projects_wiki_*` tables and `plan_*`/`wiki_*`
+  compatibility columns in the final schema forever. Restored as the terminal
+  canonical migration `20261018110000_wiki_final_removal` (verified extraction
+  gates, plan-backed Docs rows deleted, compat columns and the
+  `projects_client_grants.allow_wiki` flag dropped, all five wiki tables
+  dropped) — terminal state verified: 0 wiki tables, 0 compat columns.
 - [x] Previously added extraction verification preserves IDs, body hashes and pins;
   a local fixture verifies idempotency and canonical rename.
 - [x] A fresh isolated database applied the first 101 migrations successfully.
 - [x] New source-reference migration is the next migration after the integration
   checkpoint chain; it is now deployed as part of a fresh full 103-migration
   chain on isolated `docs_test`, never to shared databases.
+  → **Extended October 18, 2026:** the full chain including
+  `20261018110000_wiki_final_removal` (103 migrations) was freshly deployed and
+  verified on `plans_test`, `delivery_test` (both recreated) and `docs_test`.
 - [ ] Review unrelated Prisma churn in the original Docs migration. Isolate
   unrelated DDL where practical and document unavoidable operations.
 - [ ] Do not edit already-applied persistent migration history based on an
   assumption that Docs tables exist only in an unmerged PR.
-- [ ] Confirm local migration order/schema consistency with all new fields and
+  → **Refined October 18, 2026 under clean-break §12:** no applied-to-shared
+  migration file is rewritten; the branch-only chain gained one new terminal
+  migration and migration-file cleanup edits were confined to what had never
+  reached a shared database. Local disposable DBs (`delivery_test`) that had
+  diverged physically were recreated instead of patched.
+- [x] Confirm local migration order/schema consistency with all new fields and
   constraints; validate the full chain on a fresh disposable database.
-  → **Done October 18, 2026:** fresh `docs_test` recreated and all 103 migrations
-  (through `20261018060000_docs_source_references`) deployed in order; `_prisma_
-  migrations` bookkeeping is complete. Shared data untouched.
-- [ ] Keep historical source retention distinct from runtime compatibility.
+  → **Done October 18, 2026:** fresh `plans_test` and fresh `docs_test` applied
+  the complete chain; `_prisma_migrations` bookkeeping complete; shared data
+  untouched.
+- [x] Keep historical source retention distinct from runtime compatibility.
   Latest user instruction excludes new Wiki classification/archive/backfill work.
+  → **Resolved October 18, 2026 under clean-break §9/§11/§41:** wiki
+  persistence is removed in-branch by the terminal migration; retained
+  archive/classification programs no longer exist. Extraction scripts and the
+  contract-release doc are being deleted (see Section A review notes).
 - [ ] Do not deploy, drop shared tables, push, merge or publish without the matching
   authorization. This plan does not assert that the PR is merge-ready.
 
