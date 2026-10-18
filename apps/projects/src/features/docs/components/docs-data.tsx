@@ -238,6 +238,15 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
         <p>Updated {formatDateTime(detail.page.updatedAt)}</p>
         <details className="mt-2">
           <summary className="cursor-pointer">Source and freshness</summary>
+          {detail.page.sourceReferences?.length ? (
+            <ul className="mt-3 flex flex-col gap-1">
+              {detail.page.sourceReferences.map((source) => (
+                <li key={source}>
+                  <code className="break-all">{source}</code>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ul className="mt-2 flex flex-col gap-2">
             {detail.sections.map((section) => (
               <li key={section.id}>

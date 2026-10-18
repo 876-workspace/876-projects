@@ -34,6 +34,7 @@ export const docsLifecycleSchema = z.enum(DOCS_LIFECYCLES)
 export type DocsLifecycle = z.infer<typeof docsLifecycleSchema>
 
 export const docsPageSchema = z.object({
+  sourceReferences: z.array(z.string()).optional(),
   object: z.literal('projects.docs-page'),
   id: z.string(),
   tenantId: z.string(),

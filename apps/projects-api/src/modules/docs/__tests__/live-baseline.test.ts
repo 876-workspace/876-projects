@@ -37,6 +37,19 @@ describe('Live baseline Docs', () => {
     for (const page of LIVE_DOC_PAGES)
       expect([...entities], `${page.key} entity`).toContain(page.entityKey)
   })
+  it('keeps source evidence in structured metadata instead of reader prose', () => {
+    for (const page of LIVE_DOC_PAGES)
+      for (const section of page.sections) {
+        expect(section.bodyMarkdown).not.toContain('Evidence:')
+        for (const source of section.sourceReferences ?? [])
+          expect(source).toMatch(/^(apps|packages)\//)
+      }
+    expect(
+      LIVE_DOC_PAGES.flatMap((page) =>
+        page.sections.flatMap((section) => section.sourceReferences ?? [])
+      ).length
+    ).toBeGreaterThan(20)
+  })
 
   it('uses only specified modes and audiences', () => {
     for (const page of LIVE_DOC_PAGES) {

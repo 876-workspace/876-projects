@@ -163,6 +163,11 @@ async function main() {
   const pageIds = new Map<string, string>()
   for (const definition of LIVE_DOC_PAGES) {
     const entityId = entityIds.get(definition.entityKey) ?? null
+    const sourceReferences = [
+      ...new Set(
+        definition.sections.flatMap((section) => section.sourceReferences ?? [])
+      ),
+    ]
     if (!entityId)
       throw new Error(`Entity "${definition.entityKey}" was not seeded.`)
     const parentPageId =
@@ -185,6 +190,8 @@ async function main() {
         found.sections.map((section) => [section.key, section.bodyMarkdown])
       )
       const same =
+        JSON.stringify(found.sourceReferences) ===
+          JSON.stringify(sourceReferences) &&
         current.size === definition.sections.length &&
         definition.sections.every(
           (section) => current.get(section.key) === section.bodyMarkdown
@@ -261,6 +268,7 @@ async function main() {
         data: {
           title: definition.title,
           summary: definition.summary,
+          sourceReferences,
           entityId,
           mode: definition.mode,
           audience: definition.audience,
@@ -284,6 +292,7 @@ async function main() {
         key: definition.key,
         title: definition.title,
         summary: definition.summary,
+        sourceReferences,
         entityId,
         mode: definition.mode,
         audience: definition.audience,
@@ -341,6 +350,15 @@ async function main() {
     pagesCreated += 1
   }
 
+  for (const definition of LIVE_DOC_PAGES) {
+    await softwareRepository.setDocDepth(
+      tenant.id,
+      project.id,
+      entityIds.get(definition.entityKey)!,
+      'documented',
+      pageIds.get(definition.key)!
+    )
+  }
   console.log(
     JSON.stringify({
       entitiesCreated,

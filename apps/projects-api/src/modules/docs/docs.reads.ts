@@ -64,6 +64,7 @@ function toPage(row: DocsPageRow): DocsPage {
     title: row.title,
     summary: row.summary,
     entityId: row.entityId,
+    sourceReferences: row.sourceReferences,
     mode: row.mode as DocsPage['mode'],
     audience: row.audience as DocsPage['audience'],
     visibility: row.visibility as DocsPage['visibility'],

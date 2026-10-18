@@ -5,6 +5,7 @@ model DocsPage {
   key                 String
   title               String
   summary             String?
+  sourceReferences    String[] @default([]) @map("source_references")
   entityId            String? @map("entity_id")
   mode                String
   audience            String
