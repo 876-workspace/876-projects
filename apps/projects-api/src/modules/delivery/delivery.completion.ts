@@ -30,7 +30,7 @@ export {
 export type RunCompletionState = {
   run: Pick<RunRow, 'id' | 'strategy'> & {
     status?: string
-    planPageId?: string | null
+    planId?: string | null
     planRevisionId?: string | null
     docsStatus?: string | null
     documentationEvidence?: unknown
@@ -181,7 +181,7 @@ export function resolveTrackingRequirements(
   )
   const mode = effective.trackingMode
   const requirements: TrackingRequirementResult[] = []
-  const planMissing = !state.run.planPageId || !state.run.planRevisionId
+  const planMissing = !state.run.planId || !state.run.planRevisionId
   if (planMissing) {
     const level =
       mode === 'strict' || effective.planPolicy === 'required'

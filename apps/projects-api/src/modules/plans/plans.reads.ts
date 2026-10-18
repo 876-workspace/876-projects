@@ -271,9 +271,20 @@ export async function listPlans(
         : {}),
       ...(q
         ? {
-            OR: [
-              { title: { contains: q, mode: 'insensitive' } },
-              { summary: { contains: q, mode: 'insensitive' } },
+            AND: [
+              {
+                OR: [
+                  { title: { contains: q, mode: 'insensitive' } },
+                  { summary: { contains: q, mode: 'insensitive' } },
+                  {
+                    revisions: {
+                      some: {
+                        bodyMarkdown: { contains: q, mode: 'insensitive' },
+                      },
+                    },
+                  },
+                ],
+              },
             ],
           }
         : {}),
@@ -282,7 +293,9 @@ export async function listPlans(
           ? [
               {
                 ...(kind
-                  ? { kind }
+                  ? {
+                      kind,
+                    }
                   : {
                       kind: {
                         in: ['exploration', 'project', 'milestone-plan'],
@@ -322,7 +335,7 @@ export async function planContext(
   planId: string
 ) {
   const pinnedRuns = await prisma.run.findMany({
-    where: { tenantId, projectId, planPageId: planId },
+    where: { tenantId, projectId, planId: planId },
     select: { id: true, planRevisionId: true },
     take: 100,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

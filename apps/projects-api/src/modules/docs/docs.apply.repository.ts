@@ -1,5 +1,6 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { generateId } from '../../platform/ids.js'
 
 import type { RevisionWithSections } from './docs.revisions.repository.js'
 
@@ -41,13 +42,38 @@ export type DraftSectionUpsert = Omit<
 export async function upsertDraftSections(
   draftId: string | null,
   revision: Prisma.DocsRevisionUncheckedCreateInput,
-  sections: DraftSectionUpsert[]
+  sections: DraftSectionUpsert[],
+  expectedStructureVersion?: number
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
     )
     if (locked.length !== 1) return null
+    const page = await tx.docsPage.findUniqueOrThrow({
+      where: { id: revision.pageId },
+    })
+    const current = await tx.docsSection.findMany({
+      where: { pageId: revision.pageId },
+    })
+    const byKey = new Map(current.map((section) => [section.key, section]))
+    const structural = sections.some((section) => {
+      const live = byKey.get(section.key)
+      return (
+        !live || live.order !== section.order || live.id !== section.sectionId
+      )
+    })
+    if (structural && expectedStructureVersion !== page.structureVersion)
+      return null
+    if (
+      sections.some((section) => {
+        const live = byKey.get(section.key)
+        return live
+          ? section.version !== live.version + 1
+          : section.version !== 1
+      })
+    )
+      return null
     let id = draftId
     if (id === null) {
       const existing = await tx.docsRevision.findFirst({
@@ -59,7 +85,17 @@ export async function upsertDraftSections(
           state: 'draft',
         },
       })
-      id = existing?.id ?? (await tx.docsRevision.create({ data: revision })).id
+      id =
+        existing?.id ??
+        (
+          await tx.docsRevision.create({
+            data: {
+              ...revision,
+              baseRevision: page.publishedRevisionId,
+              baseStructureVersion: page.structureVersion,
+            },
+          })
+        ).id
     } else {
       const open = await tx.docsRevision.findFirst({
         where: {
@@ -73,10 +109,40 @@ export async function upsertDraftSections(
       })
       if (!open) return null
     }
+    // A revision is a complete snapshot. Unchanged sections retain their
+    // version and cannot count as documentation evidence for this Run.
+    for (const live of current) {
+      await tx.docsRevisionSection.createMany({
+        data: [
+          {
+            id: generateId('docsRevisionSection'),
+            revisionId: id,
+            sectionId: live.id,
+            key: live.key,
+            title: live.title,
+            order: live.order,
+            owner: live.owner,
+            bodyMarkdown: live.bodyMarkdown,
+            contentFormat: live.contentFormat,
+            contentJson: live.contentJson ?? Prisma.JsonNull,
+            version: live.version,
+            baseVersion: live.version,
+            baseBodyMarkdown: live.bodyMarkdown,
+          },
+        ],
+        skipDuplicates: true,
+      })
+    }
     for (const section of sections) {
+      const live = byKey.get(section.key)
       await tx.docsRevisionSection.upsert({
         where: { revisionId_key: { revisionId: id, key: section.key } },
-        create: { ...section, revisionId: id },
+        create: {
+          ...section,
+          revisionId: id,
+          baseVersion: live?.version ?? 0,
+          baseBodyMarkdown: live?.bodyMarkdown ?? null,
+        },
         update: {
           sectionId: section.sectionId,
           title: section.title,

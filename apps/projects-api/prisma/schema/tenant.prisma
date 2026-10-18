@@ -57,7 +57,6 @@ model Tenant {
   docsPages                       DocsPage[]
   docsSections                    DocsSection[]
   docsRevisions                   DocsRevision[]
-  docsNavigations                 DocsNavigation[]
   docsAlias                       DocsAlias[]
   docsObligations                 DocsObligation[]
   docsAttestations                DocsAttestation[]

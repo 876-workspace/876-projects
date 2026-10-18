@@ -67,6 +67,7 @@ function toPage(row: DocsPageRow): DocsPage {
     parentPageId: row.parentPageId,
     navigationOrder: row.navigationOrder,
     publishedRevisionId: row.publishedRevisionId,
+    structureVersion: row.structureVersion,
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   }

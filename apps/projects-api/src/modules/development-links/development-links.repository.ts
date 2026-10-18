@@ -2,6 +2,22 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { DevelopmentLinkRow } from './development-links.serializers.js'
 
+export function findRunPullRequest(
+  tenantId: string,
+  runId: string,
+  repositoryId?: string | null
+) {
+  return prisma.workItemDevelopmentLink.findFirst({
+    where: {
+      tenantId,
+      runId,
+      repositoryId: repositoryId ?? { not: null },
+      kind: 'pull-request',
+    },
+    orderBy: { updatedAt: 'desc' },
+  })
+}
+
 type PrismaDevelopmentLinkRow = {
   id: string
   tenantId: string

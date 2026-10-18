@@ -55,4 +55,16 @@ describe('wiki migration freeze', () => {
 
     expect(offenders.map(({ name }) => name)).toEqual([])
   })
+
+  it('retains Plan-backed Docs history and compatibility columns until the contract release', () => {
+    const switchMigration = files.find(({ name }) =>
+      name.includes('20261017200000')
+    )!
+    expect(switchMigration.sql).not.toMatch(
+      /delete\s+from\s+"projects_docs_pages"/i
+    )
+    expect(switchMigration.sql).not.toMatch(/drop\s+column.*"plan_/i)
+    expect(switchMigration.sql).toContain('sha256(convert_to(p.body_markdown')
+    expect(switchMigration.sql).toContain('"lifecycle" = \'archived\'')
+  })
 })

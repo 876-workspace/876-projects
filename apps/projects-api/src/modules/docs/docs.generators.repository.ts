@@ -1,5 +1,6 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { generateId } from '../../platform/ids.js'
 
 export async function getGeneratedSection(
   tenantId: string,
@@ -23,17 +24,47 @@ export async function refreshSection(
     updatedAt: bigint
     generator: string
     generatorVersion: string
+    snapshotJson: Prisma.InputJsonValue
+    rendererKey: string
     generatedSourceId: string
     tenantId: string
     projectId: string
   }
 ) {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const target = await tx.docsSection.findFirstOrThrow({
+      where: {
+        id: sectionId,
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+      },
+    })
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM projects_docs_pages WHERE id = ${target.pageId} FOR UPDATE`
+    )
+    const current = await tx.docsSection.findUniqueOrThrow({
+      where: { id: sectionId },
+      include: { generatedSource: true },
+    })
+    if (
+      current.sourceFingerprint === input.sourceFingerprint &&
+      current.generatedSource?.generatorVersion === input.generatorVersion
+    ) {
+      if (current.generatedSource.snapshotJson === null)
+        await tx.docsGeneratedSource.update({
+          where: { sectionId },
+          data: {
+            snapshotJson: input.snapshotJson,
+            rendererKey: input.rendererKey,
+          },
+        })
+      return current
+    }
     const section = await tx.docsSection.update({
       where: { id: sectionId },
       data: {
         bodyMarkdown: input.bodyMarkdown,
-        version: input.version,
+        version: { increment: 1 },
         sourceFingerprint: input.sourceFingerprint,
         verifiedRevision: input.verifiedRevision,
         verifiedAt: input.verifiedAt,
@@ -49,6 +80,8 @@ export async function refreshSection(
         sectionId,
         generator: input.generator,
         generatorVersion: input.generatorVersion,
+        snapshotJson: input.snapshotJson,
+        rendererKey: input.rendererKey,
         sourceFingerprint: input.sourceFingerprint,
         verifiedSha: input.verifiedRevision,
         lastRefreshedAt: input.verifiedAt,
@@ -56,9 +89,74 @@ export async function refreshSection(
       update: {
         generator: input.generator,
         generatorVersion: input.generatorVersion,
+        snapshotJson: input.snapshotJson,
+        rendererKey: input.rendererKey,
         sourceFingerprint: input.sourceFingerprint,
         verifiedSha: input.verifiedRevision,
         lastRefreshedAt: input.verifiedAt,
+      },
+    })
+    const page = await tx.docsPage.findUniqueOrThrow({
+      where: { id: section.pageId },
+    })
+    const sections = await tx.docsSection.findMany({
+      where: { pageId: page.id },
+      orderBy: { order: 'asc' },
+    })
+    const revisionId = generateId('docsRevision')
+    await tx.docsRevision.create({
+      data: {
+        id: revisionId,
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        pageId: page.id,
+        state: 'published',
+        baseRevision: page.publishedRevisionId,
+        baseStructureVersion: page.structureVersion,
+        mergeRevision: input.verifiedRevision,
+        draftedByKind: 'generator',
+        draftedById: null,
+        reason: `Refresh ${input.generator} reference from its canonical source.`,
+        createdAt: input.updatedAt,
+        publishedAt: input.updatedAt,
+        sections: {
+          create: sections.map((row) => ({
+            id: generateId('docsRevisionSection'),
+            sectionId: row.id,
+            key: row.key,
+            title: row.title,
+            order: row.order,
+            owner: row.owner,
+            bodyMarkdown: row.bodyMarkdown,
+            contentFormat: row.contentFormat,
+            contentJson: row.contentJson ?? Prisma.JsonNull,
+            version: row.version,
+            baseVersion: row.id === sectionId ? row.version - 1 : row.version,
+            baseBodyMarkdown:
+              row.id === sectionId ? current.bodyMarkdown : row.bodyMarkdown,
+          })),
+        },
+      },
+    })
+    await tx.docsRevision.updateMany({
+      where: { pageId: page.id, state: 'published', id: { not: revisionId } },
+      data: { state: 'superseded' },
+    })
+    await tx.docsPage.update({
+      where: { id: page.id },
+      data: { publishedRevisionId: revisionId, updatedAt: input.updatedAt },
+    })
+    await tx.docsPublication.create({
+      data: {
+        id: generateId('docsPublication'),
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        pageId: page.id,
+        revisionId,
+        visibility: page.visibility,
+        publishedByKind: 'generator',
+        publishedAt: input.updatedAt,
+        createdAt: input.updatedAt,
       },
     })
     return section

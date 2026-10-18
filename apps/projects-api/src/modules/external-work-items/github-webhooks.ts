@@ -124,7 +124,13 @@ async function reconcileDocsForSignedMerge(
         repositoryId: connection.repositoryId,
         contracts: [],
       },
-      { repositoryId: connection.repositoryId, changedPaths: observedPaths }
+      {
+        repositoryId: connection.repositoryId,
+        changedPaths: observedPaths,
+        defaultBranch:
+          merge.event.pull_request.base?.ref ===
+          provider.repository.defaultBranch,
+      }
     )
     if (reconciled.error !== null) {
       if (reconciled.error.code === 'projects/run-not-found') {

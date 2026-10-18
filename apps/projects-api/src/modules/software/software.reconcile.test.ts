@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   createRepositoryChangeWithPaths: vi.fn(),
   findBindingLinksForChangedPath: vi.fn(),
   markBindingLinkStale: vi.fn(),
+  movePathBinding: vi.fn(),
   touchRepositoryObserved: vi.fn(),
   listRunRepositoryChanges: vi.fn(),
   withTransaction: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('./software.repository.js', () => ({
   createRepositoryChangeWithPaths: mocks.createRepositoryChangeWithPaths,
   findBindingLinksForChangedPath: mocks.findBindingLinksForChangedPath,
   markBindingLinkStale: mocks.markBindingLinkStale,
+  movePathBinding: mocks.movePathBinding,
   touchRepositoryObserved: mocks.touchRepositoryObserved,
   listRunRepositoryChanges: mocks.listRunRepositoryChanges,
   withTransaction: mocks.withTransaction,
@@ -128,6 +130,42 @@ beforeEach(() => {
 })
 
 describe('authoritative Run reconciliation', () => {
+  it('moves a renamed path binding without raising a stale flag', async () => {
+    mocks.findBindingLinksForChangedPath.mockResolvedValue([
+      {
+        id: 'link-1',
+        verifiedAt: 100n,
+        binding: { id: 'binding-1', kind: 'path' },
+      },
+    ])
+    const result = await reconcile('org-1', 'project-1', {
+      runId: 'run-1',
+      sourceRef: 'rename:run-1',
+      executionId: 'execution-1',
+      entities: [],
+      changes: [
+        {
+          repositoryId: 'repo-1',
+          headRevision: HEAD,
+          paths: [
+            { path: 'src/new.ts', oldPath: 'src/old.ts', status: 'renamed' },
+          ],
+        },
+      ],
+      contracts: [],
+      behavioralHints: [],
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.movePathBinding).toHaveBeenCalledWith(
+      expect.anything(),
+      'binding-1',
+      'link-1',
+      'src/old.ts',
+      'src/new.ts',
+      expect.anything()
+    )
+    expect(mocks.markBindingLinkStale).not.toHaveBeenCalled()
+  })
   it('resolves impact over recorded and declared paths, then records computed health', async () => {
     mocks.listRunRepositoryChanges.mockResolvedValue([
       {
@@ -193,7 +231,13 @@ describe('authoritative Run reconciliation', () => {
       runId: 'run-1',
       docsStatus: 'clean',
       docsHealth: 'clean',
-      obligations: { open: 0, satisfied: 1, attested: 0, blocked: 0, waived: 0 },
+      obligations: {
+        open: 0,
+        satisfied: 1,
+        attested: 0,
+        blocked: 0,
+        waived: 0,
+      },
       unresolvedFlags: [],
       linkedEntities: 1,
       staleBindings: 0,
@@ -204,7 +248,9 @@ describe('authoritative Run reconciliation', () => {
     mocks.listRunRepositoryChanges.mockResolvedValue([
       {
         repositoryId: 'repo-1',
-        changedPaths: [{ path: 'src/hidden.ts', oldPath: null, status: 'modified' }],
+        changedPaths: [
+          { path: 'src/hidden.ts', oldPath: null, status: 'modified' },
+        ],
       },
     ])
     const result = await reconcile('org-1', 'project-1', {

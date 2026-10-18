@@ -72,7 +72,7 @@ const run = {
   harnessSessionId: 'hses_1',
   executionPattern: 'direct',
   baseRevision: 'abc123',
-  planPageId: 'wpg_1',
+  planId: 'wpg_1',
   planRevisionId: 'wrev_1',
 }
 const issue = {

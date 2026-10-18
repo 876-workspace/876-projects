@@ -249,11 +249,11 @@ export async function getPlan(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
-  if (run.data.planPageId && run.data.planRevisionId) {
+  if (run.data.planId && run.data.planRevisionId) {
     const snapshot = await plans.retrievePlanSnapshot(
       organizationId,
       run.data.projectId,
-      run.data.planPageId,
+      run.data.planId,
       run.data.planRevisionId
     )
     if (snapshot.error !== null) return { data: null, error: snapshot.error }
@@ -296,7 +296,7 @@ export async function listPlanHistory(
   if (tenant.error !== null) return tenant
   const run = await resolveRun(tenant.data.id, runId)
   if (run.error !== null) return run
-  if (run.data.planPageId && run.data.planRevisionId) {
+  if (run.data.planId && run.data.planRevisionId) {
     const plan = await getPlan(organizationId, runId, { include_body: true })
     if (plan.error !== null) return plan
     // Run history is deliberately the pinned snapshot. Issue history exposes

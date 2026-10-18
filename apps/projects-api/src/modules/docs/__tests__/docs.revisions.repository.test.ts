@@ -8,8 +8,13 @@ const { prisma, tx } = vi.hoisted(() => {
       findFirstOrThrow: vi.fn(),
       updateMany: vi.fn(),
     },
-    docsRevisionSection: { findMany: vi.fn() },
-    docsPage: { update: vi.fn() },
+    docsRevisionSection: {
+      findMany: vi.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+    },
+    docsPage: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
+    docsPublication: { create: vi.fn() },
     docsSection: { findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
   }
   const prisma = {
@@ -37,7 +42,14 @@ const DRAFT = {
 beforeEach(() => {
   vi.clearAllMocks()
   tx.$queryRaw.mockResolvedValue([{ id: 'dpg_1' }])
+  tx.docsPage.findUniqueOrThrow.mockResolvedValue({
+    id: 'dpg_1',
+    publishedRevisionId: 'drv_0',
+    structureVersion: 1,
+    visibility: 'internal',
+  })
   tx.docsSection.findMany.mockResolvedValue([])
+  tx.docsPage.updateMany.mockResolvedValue({ count: 1 })
   tx.docsRevisionSection.findMany.mockResolvedValue([])
   tx.docsRevision.findFirstOrThrow.mockImplementation(async () => ({
     ...DRAFT,
@@ -49,10 +61,25 @@ describe('publishRevision concurrency guard', () => {
   it('rejects stale snapshots before mutating publication state', async () => {
     tx.docsRevision.findFirst.mockResolvedValue({ ...DRAFT })
     tx.docsRevisionSection.findMany.mockResolvedValue([
-      { sectionId: 'sec_1', key: 'overview', version: 2 },
+      {
+        sectionId: 'sec_1',
+        key: 'overview',
+        version: 2,
+        baseVersion: 1,
+        baseBodyMarkdown: 'base',
+        bodyMarkdown: 'draft',
+        contentFormat: 'markdown',
+      },
     ])
     tx.docsSection.findMany.mockResolvedValue([
-      { id: 'sec_1', key: 'overview', version: 2 },
+      {
+        id: 'sec_1',
+        key: 'overview',
+        version: 2,
+        bodyMarkdown: 'live',
+        contentFormat: 'markdown',
+        owner: 'authored',
+      },
     ])
     expect(
       await repository.publishRevision('ten_1', 'prj_1', 'dpg_1', 'drv_1', {
@@ -61,7 +88,7 @@ describe('publishRevision concurrency guard', () => {
       })
     ).toBeNull()
     expect(tx.docsRevision.updateMany).not.toHaveBeenCalled()
-    expect(tx.docsPage.update).not.toHaveBeenCalled()
+    expect(tx.docsPage.updateMany).not.toHaveBeenCalled()
   })
   it('promotes the draft and moves the page pointer on a clean win', async () => {
     tx.docsRevision.findFirst.mockResolvedValue({ ...DRAFT })
@@ -82,9 +109,9 @@ describe('publishRevision concurrency guard', () => {
         data: expect.objectContaining({ state: 'published' }),
       })
     )
-    expect(tx.docsPage.update).toHaveBeenCalledWith(
+    expect(tx.docsPage.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'dpg_1' },
+        where: { id: 'dpg_1', publishedRevisionId: 'drv_0' },
         data: expect.objectContaining({ publishedRevisionId: 'drv_1' }),
       })
     )
@@ -103,7 +130,7 @@ describe('publishRevision concurrency guard', () => {
     )
 
     expect(result).toBeNull()
-    expect(tx.docsPage.update).not.toHaveBeenCalled()
+    expect(tx.docsPage.updateMany).not.toHaveBeenCalled()
     expect(tx.docsSection.create).not.toHaveBeenCalled()
   })
 })

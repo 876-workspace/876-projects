@@ -436,7 +436,7 @@ export async function createRun(
     organizationId,
     issue.projectId,
     issue.id,
-    body.planPageId,
+    body.planId,
     body.planRevisionId
   )
   if (pinError !== null) return { data: null, error: pinError }
@@ -474,7 +474,7 @@ export async function createRun(
     targets: body.targets ?? [],
     sourceRef: body.sourceRef ?? null,
     createdByUserId: body.createdByUserId ?? null,
-    planPageId: body.planPageId ?? null,
+    planId: body.planId ?? null,
     planRevisionId: body.planRevisionId ?? null,
     harnessSessionId: body.harnessSessionId ?? null,
     executionPattern: body.executionPattern ?? null,
@@ -588,12 +588,12 @@ export async function updateRun(
     run.data.projectId
   )
   if (sessionError !== null) return { data: null, error: sessionError }
-  if (body.planPageId !== undefined || body.planRevisionId !== undefined) {
+  if (body.planId !== undefined || body.planRevisionId !== undefined) {
     const pinError = await validateRunPlanPin(
       organizationId,
       run.data.projectId,
       run.data.issueId,
-      body.planPageId !== undefined ? body.planPageId : run.data.planPageId,
+      body.planId !== undefined ? body.planId : run.data.planId,
       body.planRevisionId !== undefined
         ? body.planRevisionId
         : run.data.planRevisionId
@@ -627,7 +627,7 @@ export async function updateRun(
       ...(body.completedAt !== undefined
         ? { completedAt: nullableToDbUnixSeconds(body.completedAt) }
         : {}),
-      ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
+      ...(body.planId !== undefined ? { planId: body.planId } : {}),
       ...(body.planRevisionId !== undefined
         ? { planRevisionId: body.planRevisionId }
         : {}),

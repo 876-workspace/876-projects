@@ -33,7 +33,11 @@ export async function reconcilePostMerge(
   organizationId: string,
   projectRef: string,
   input: DocsMergeInput,
-  observed?: { repositoryId: string; changedPaths: string[] }
+  observed?: {
+    repositoryId: string
+    changedPaths: string[]
+    defaultBranch?: boolean
+  }
 ): Promise<ServiceResult<DocsMergeResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -100,30 +104,8 @@ export async function reconcilePostMerge(
   const promotedRevisions: string[] = []
   const skippedDrafts: string[] = []
   for (const draft of drafts) {
-    const liveById = new Map(
-      draft.page.sections.map((section) => [section.id, section])
-    )
-    const liveKeys = new Set(draft.page.sections.map((section) => section.key))
-    let valid = true
-    for (const snapshot of draft.sections) {
-      if (snapshot.sectionId) {
-        const live = liveById.get(snapshot.sectionId)
-        if (!live || live.version !== snapshot.version - 1) {
-          valid = false
-          break
-        }
-      } else if (liveKeys.has(snapshot.key)) {
-        valid = false
-        break
-      }
-    }
-    if (!valid) {
-      warnings.push(
-        `Draft ${draft.id} conflicts with live sections; left for agent repair.`
-      )
-      skippedDrafts.push(draft.id)
-      continue
-    }
+    // The repository validates and merges under the page lock. An earlier
+    // version check here would reject mergeable drafts using stale state.
     const promoted = await revisions.publishRevision(
       tenant.id,
       project.id,
@@ -167,7 +149,13 @@ export async function reconcilePostMerge(
       generator: 'mcp-tool-registry' | 'openapi'
       snapshot: unknown
     }> = []
-    const openapiSnapshot = collectIntegrationOperationsSnapshot()
+    const deployedSha =
+      process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA
+    const canGenerate =
+      observed?.defaultBranch === true && deployedSha === input.mergeRevision
+    const openapiSnapshot = canGenerate
+      ? collectIntegrationOperationsSnapshot()
+      : null
     for (const page of pages) {
       for (const section of page.sections) {
         if (section.owner === 'generated-tool-registry') {
@@ -177,12 +165,24 @@ export async function reconcilePostMerge(
             )
             continue
           }
+          if (!canGenerate) {
+            warnings.push(
+              `Section ${section.id} awaits a generator running at the verified default-branch merge SHA.`
+            )
+            continue
+          }
           items.push({
             sectionId: section.id,
             generator: 'mcp-tool-registry',
             snapshot: input.mcpSnapshot,
           })
         } else if (section.owner === 'generated-openapi') {
+          if (!openapiSnapshot) {
+            warnings.push(
+              `Section ${section.id} awaits a generator running at the verified default-branch merge SHA.`
+            )
+            continue
+          }
           items.push({
             sectionId: section.id,
             generator: 'openapi',
@@ -234,7 +234,9 @@ export async function reconcilePostMerge(
     }
   }
 
-  const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id)
+  const evaluation = await evaluateRunDocs(tenant.id, project.id, run.id, {
+    publishedOnly: true,
+  })
   const health: DocsHealth = evaluation.health
   const counts = evaluation.counts
   const now = toDbUnixSeconds(nowUnixSeconds())

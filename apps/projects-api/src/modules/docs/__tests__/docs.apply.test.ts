@@ -196,6 +196,27 @@ describe('applyDocsOperation patch', () => {
     )
   })
 
+  it('rejects a cyclic parent chain before creating a page', async () => {
+    mocks.apply.findPageByKey.mockResolvedValue(null)
+    mocks.pages.resolvePageRef.mockResolvedValue({
+      page: { ...PAGE, parentPageId: 'parent' },
+    })
+    const { pageRef: _pageRef, ...rest } = PATCH_BASE
+    const result = await apply.applyDocsOperation('org_1', 'demo', {
+      ...rest,
+      createPage: {
+        key: 'child',
+        title: 'Child',
+        parentPageId: 'parent',
+        mode: 'overview',
+        audience: 'developer',
+        visibility: 'internal',
+      },
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(mocks.apply.createPage).not.toHaveBeenCalled()
+  })
+
   it('rejects duplicate section keys in one call', async () => {
     const result = await apply.applyDocsOperation('org_1', 'demo', {
       ...PATCH_BASE,

@@ -26,6 +26,7 @@ function section(overrides: Record<string, unknown> = {}) {
       generator: 'mcp-tool-registry',
       generatorVersion: '1',
       sourceFingerprint: 'fp1:old',
+      snapshotJson: { tools: [] },
     },
     ...overrides,
   }
@@ -84,6 +85,7 @@ describe('refreshGeneratedSections', () => {
           generator: 'mcp-tool-registry',
           generatorVersion: current.generatorVersion,
           sourceFingerprint: current.fingerprint,
+          snapshotJson: SNAPSHOT,
         },
       })
     )

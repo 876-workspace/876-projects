@@ -49,14 +49,17 @@ async function request(
   path: string,
   token: string,
   method = 'GET',
-  body?: unknown
+  body?: unknown,
+  signal?: AbortSignal
 ): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(`https://api.github.com${path}`, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(15000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : AbortSignal.timeout(15000),
       headers: {
         authorization: `Bearer ${token}`,
         accept: 'application/vnd.github+json',
@@ -230,7 +233,8 @@ function normalizePullRequestFile(raw: unknown): PullRequestChangedFile {
 async function listPullRequestFiles(
   token: string,
   root: string,
-  pullRequestNumber: number
+  pullRequestNumber: number,
+  signal?: AbortSignal
 ): Promise<PullRequestChangedFile[]> {
   if (!Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0)
     throw new GitHubProviderError('projects/github-validation-failed')
@@ -238,7 +242,10 @@ async function listPullRequestFiles(
   for (let page = 1; ; page++) {
     const raw = await request(
       `${root}/pulls/${pullRequestNumber}/files?per_page=${PULL_REQUEST_FILES_PER_PAGE}&page=${page}`,
-      token
+      token,
+      'GET',
+      undefined,
+      signal
     )
     const parsed = z.array(pullRequestFileSchema).safeParse(raw)
     if (!parsed.success)
@@ -256,6 +263,70 @@ async function listPullRequestFiles(
   if (files.length >= MAX_PULL_REQUEST_FILES)
     throw new GitHubProviderError('projects/github-invalid-response')
   return files
+}
+
+/** One bounded observation; a moving head is retried rather than cached as truth. */
+export async function observeGitHubPullRequest(
+  connection: {
+    installationId: string
+    githubRepositoryId: string
+    fullName: string
+  },
+  number: number,
+  signal: AbortSignal
+) {
+  if (!Number.isSafeInteger(number) || number <= 0)
+    throw new GitHubProviderError('projects/github-validation-failed')
+  const credential = await installationToken(
+    connection.installationId,
+    connection.githubRepositoryId
+  )
+  const remote = repositorySchema.parse(
+    await request(
+      `/repositories/${encodeURIComponent(connection.githubRepositoryId)}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  if (
+    String(remote.id) !== connection.githubRepositoryId ||
+    remote.full_name !== connection.fullName
+  )
+    throw new GitHubProviderError('projects/github-repository-unauthorized')
+  const root = `/repos/${remote.full_name.split('/').map(encodeURIComponent).join('/')}`
+  const schema = z.object({
+    head: z.object({ sha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
+    base: z.object({ sha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
+  })
+  const before = schema.parse(
+    await request(
+      `${root}/pulls/${number}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  const paths = await listPullRequestFiles(
+    credential.token,
+    root,
+    number,
+    signal
+  )
+  const after = schema.parse(
+    await request(
+      `${root}/pulls/${number}`,
+      credential.token,
+      'GET',
+      undefined,
+      signal
+    )
+  )
+  if (before.head.sha !== after.head.sha || before.base.sha !== after.base.sha)
+    throw new GitHubProviderError('projects/github-unavailable')
+  return { headRevision: after.head.sha, baseRevision: after.base.sha, paths }
 }
 
 export async function createGitHubIssueProvider(connection: {

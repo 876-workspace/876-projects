@@ -5,6 +5,14 @@ import * as delivery from '../delivery/index.js'
 import * as issues from '../issues/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './development-links.repository.js'
+
+export function findRunPullRequest(
+  tenantId: string,
+  runId: string,
+  repositoryId?: string | null
+) {
+  return repository.findRunPullRequest(tenantId, runId, repositoryId)
+}
 import type {
   CreateDevelopmentLinkBody,
   UpdateDevelopmentLinkBody,

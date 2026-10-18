@@ -95,3 +95,63 @@ export function diffMarkdownLines(
   }
   return { ops, added, removed, truncated: false }
 }
+
+/** Merge independent line edits; overlapping replacements require review. */
+export function mergeMarkdownLines(
+  base: string,
+  ours: string,
+  theirs: string
+): string | null {
+  if (ours === theirs || theirs === base) return ours
+  if (ours === base) return theirs
+  type Edit = { start: number; end: number; lines: string[] }
+  function edits(body: string): Edit[] | null {
+    const diff = diffMarkdownLines(base, body)
+    if (diff.truncated) return null
+    const result: Edit[] = []
+    let offset = 0
+    let edit: Edit | null = null
+    for (const op of diff.ops) {
+      if (op.op === 'context') {
+        if (edit) result.push(edit)
+        edit = null
+        offset++
+      } else {
+        edit ??= { start: offset, end: offset, lines: [] }
+        if (op.op === 'removed') edit.end = ++offset
+        else edit.lines.push(op.text)
+      }
+    }
+    if (edit) result.push(edit)
+    return result
+  }
+  const left = edits(ours)
+  const right = edits(theirs)
+  if (!left || !right) return null
+  const combined = [...left]
+  for (const edit of right) {
+    let duplicate = false
+    for (const other of left) {
+      if (
+        edit.start === other.start &&
+        edit.end === other.end &&
+        JSON.stringify(edit.lines) === JSON.stringify(other.lines)
+      ) {
+        duplicate = true
+        break
+      }
+      // Two insertions at one boundary, or an insertion touching a replaced
+      // range, have ambiguous ordering and need human/agent repair.
+      const overlaps =
+        edit.start === edit.end || other.start === other.end
+          ? edit.start <= other.end && other.start <= edit.end
+          : edit.start < other.end && other.start < edit.end
+      if (overlaps) return null
+    }
+    if (!duplicate) combined.push(edit)
+  }
+  const lines = splitLines(base)
+  for (const edit of combined.sort((a, b) => b.start - a.start))
+    lines.splice(edit.start, edit.end - edit.start, ...edit.lines)
+  return lines.join('\n')
+}

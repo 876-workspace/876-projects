@@ -1,10 +1,8 @@
 import { z } from 'zod'
 
 /**
- * Plans route params. Mirrors the shared project/page shapes without
- * importing the docs module: plans and docs never import each other.
- * `pageRef` here addresses a plan (wire-compatible with the legacy
- * plan-page refs), not a Docs page.
+ * Plans route params. Plans and Docs never import each other.
+ * `pageRef` addresses a Plan identity, never a Docs page.
  */
 export const projectParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),

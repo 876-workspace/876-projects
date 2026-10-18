@@ -107,13 +107,14 @@ export type RunRow = {
   completedAt: NullableDbTime
   createdByUserId: string | null
   sourceRef: string | null
-  planPageId: string | null
+  planId: string | null
   planRevisionId: string | null
   harnessSessionId: string | null
   executionPattern: string | null
   baseRevision: string | null
   result: string | null
   completionSummary: string | null
+  docsStatus?: string | null
   trackingPolicySnapshot?: string | null
   reconciledAt?: DbTime | null
   reconciledByExecutionId?: string | null
@@ -329,13 +330,14 @@ export type SerializedRun = {
   completedAt: number | null
   createdByUserId: string | null
   sourceRef: string | null
-  planPageId: string | null
+  planId: string | null
   planRevisionId: string | null
   harnessSessionId: string | null
   executionPattern: string | null
   baseRevision: string | null
   result: string | null
   completionSummary: string | null
+  docsStatus: string | null
   trackingPolicySnapshot: TrackingPolicySnapshotLike | null
   reconciledAt: number | null
   reconciledByExecutionId: string | null
@@ -403,7 +405,7 @@ export type RunPlanAdoptionRow = {
   tenantId: string
   runId: string
   sequence: number
-  planPageId: string
+  planId: string
   planRevisionId: string
   relation: string
   reason: string | null
@@ -557,13 +559,14 @@ export function serializeRun(row: RunRow): SerializedRun {
     completedAt: nullableFromDbUnixSeconds(row.completedAt),
     createdByUserId: row.createdByUserId,
     sourceRef: row.sourceRef,
-    planPageId: row.planPageId,
+    planId: row.planId,
     planRevisionId: row.planRevisionId,
     harnessSessionId: row.harnessSessionId,
     executionPattern: row.executionPattern,
     baseRevision: row.baseRevision,
     result: row.result,
     completionSummary: row.completionSummary,
+    docsStatus: row.docsStatus ?? null,
     trackingPolicySnapshot: parseTrackingPolicySnapshot(
       row.trackingPolicySnapshot ?? null
     ),

@@ -55,9 +55,6 @@ function timestamp() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
-// Note: the legacy plan-summary branching lives in
-// ./serializers.js serializePlanSummary, which mirrors it exactly.
-
 async function scope(organizationId: string, projectRef: string) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)

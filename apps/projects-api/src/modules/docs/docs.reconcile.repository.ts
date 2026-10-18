@@ -1,4 +1,17 @@
 import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+
+export function listUnaddressedTier1(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  return client.docsObligation.findMany({
+    where: { tenantId, projectId, runId, tier: 1, state: 'open' },
+    select: { id: true },
+  })
+}
 
 /**
  * M14 authoritative reconciliation reads. Obligation evaluation inspects
@@ -31,20 +44,37 @@ export async function countOpenObligationsByEntity(
 export async function listRunRevisions(
   tenantId: string,
   projectId: string,
-  runId: string
+  runId: string,
+  publishedOnly = false
 ) {
   return prisma.docsRevision.findMany({
     where: {
       tenantId,
       projectId,
       runId,
-      state: { in: ['draft', 'published'] },
+      state: {
+        in: publishedOnly
+          ? ['published', 'superseded']
+          : ['draft', 'published', 'superseded'],
+      },
+      ...(publishedOnly ? { publishedAt: { not: null } } : {}),
     },
     include: {
       sections: true,
       page: { select: { id: true, entityId: true } },
     },
     orderBy: { createdAt: 'asc' },
+  })
+}
+
+export async function reopenRevisionSatisfactions(
+  tenantId: string,
+  projectId: string,
+  runId: string
+) {
+  await prisma.docsObligation.updateMany({
+    where: { tenantId, projectId, runId, state: 'satisfied' },
+    data: { state: 'open', resolvedAt: null },
   })
 }
 

@@ -1,45 +1,34 @@
--- Phase 3 purity contraction. The 20261017190000_docs_plans_domain
--- migration (same release, runs first) backfilled every live native
--- plan-backed Docs row into projects_plans with identical IDs. This
--- migration removes the Docs-side plan storage so Plans cannot leak
--- back into the reader, and adds the storage-level mode contract.
---
--- Deploy prerequisite (operational, not SQL): export projects_docs_pages
--- and projects_docs_revisions to cold storage with checksums before
--- applying, and retain through the release window. A failed verification
--- after this point means restore-then-rerun, not rerun.
---
--- Contraction scope mirrors backfill B2 exactly: live native plan rows
--- (wiki_source_id IS NULL where that column exists). Wiki-imported plan
--- rows keep their canonical Wiki source and are classified by the later
--- docs_wiki_contract_release; archived native plan rows stay archived
--- and lose only their plan marker columns.
-
--- C1: delete the backfilled set. Child rows (sections, revisions and
--- their snapshots, navigation, aliases, publications, generated
--- sources, search documents, links, baseline entries) cascade from
--- projects_docs_pages. Run/Task pins keep identical values: the same
--- IDs now resolve to projects_plans rows.
+-- Switch readers without contracting storage. Legacy rows, revisions and
+-- plan_* columns remain recoverable until a separate verified contract
+-- release exports them with checksums. Prisma intentionally does not model
+-- these compatibility columns; do not regenerate their drops.
+-- Native plans must resolve with identical IDs before hiding their source.
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'projects_docs_pages' AND column_name = 'wiki_source_id') THEN
-    DELETE FROM "projects_docs_pages"
-    WHERE "plan_kind" IS NOT NULL AND "wiki_source_id" IS NULL AND "lifecycle" <> 'archived';
-  ELSE
-    DELETE FROM "projects_docs_pages"
-    WHERE "plan_kind" IS NOT NULL AND "lifecycle" <> 'archived';
+  IF EXISTS (
+    SELECT 1 FROM "projects_docs_pages" d
+    WHERE d."plan_kind" IS NOT NULL
+      AND to_jsonb(d)->>'wiki_source_id' IS NULL
+      AND NOT EXISTS (SELECT 1 FROM "projects_plans" p WHERE p.id = d.id)
+  ) THEN
+    RAISE EXCEPTION 'Plans backfill is incomplete; source rows retained';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM "projects_docs_revisions" r
+    JOIN "projects_docs_pages" d ON d.id = r.page_id
+    LEFT JOIN "projects_docs_revision_sections" s ON s.revision_id = r.id AND s.key = 'body'
+    LEFT JOIN "projects_plan_revisions" p ON p.id = r.id AND p.plan_id = d.id
+    WHERE d.plan_kind IS NOT NULL
+      AND to_jsonb(d)->>'wiki_source_id' IS NULL
+      AND (p.id IS NULL OR sha256(convert_to(p.body_markdown, 'UTF8')) <>
+        sha256(convert_to(COALESCE(s.body_markdown, ''), 'UTF8')))
+  ) THEN
+    RAISE EXCEPTION 'Plan revision verification failed; source rows retained';
   END IF;
 END $$;
 
--- C2: drop the Docs-side plan columns.
-ALTER TABLE "projects_docs_pages" DROP COLUMN IF EXISTS "plan_kind";
-ALTER TABLE "projects_docs_pages" DROP COLUMN IF EXISTS "plan_status";
-ALTER TABLE "projects_docs_pages" DROP COLUMN IF EXISTS "plan_source_ref";
-ALTER TABLE "projects_docs_pages" DROP COLUMN IF EXISTS "plan_summary";
-ALTER TABLE "projects_docs_revisions" DROP COLUMN IF EXISTS "plan_status";
-ALTER TABLE "projects_docs_revisions" DROP COLUMN IF EXISTS "plan_summary";
-ALTER TABLE "projects_docs_revisions" DROP COLUMN IF EXISTS "plan_source_ref";
-ALTER TABLE "projects_docs_revisions" DROP COLUMN IF EXISTS "plan_revision_number";
+UPDATE "projects_docs_pages" SET "lifecycle" = 'archived'
+WHERE "plan_kind" IS NOT NULL;
 
 -- C3: commentary outlet. Agents record why a revision exists here; the
 -- text surfaces in history and Maintain, never in reader prose.

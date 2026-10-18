@@ -15,7 +15,6 @@ import {
   docsRigorSchema,
   docsGeneratedSourceSchema,
   docsLifecycleSchema,
-  docsNavigationSchema,
   docsObligationSchema,
   docsPageListSchema,
   docsPageModeSchema,
@@ -192,18 +191,6 @@ describe('docs contracts', () => {
         version: 1,
       })
     ).toMatchObject({ version: 1 })
-    expect(
-      docsNavigationSchema.parse({
-        object: 'projects.docs-navigation',
-        id: 'docnav_test_1',
-        tenantId: 'prjten_test_1',
-        projectId: 'prj_test_1',
-        pageId: 'docpage_test_1',
-        parentId: null,
-        category: 'Live',
-        order: 0,
-      })
-    ).toMatchObject({ category: 'Live' })
     expect(
       docsAliasSchema.parse({
         object: 'projects.docs-alias',

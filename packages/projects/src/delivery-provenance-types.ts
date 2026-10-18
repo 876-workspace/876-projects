@@ -627,7 +627,7 @@ const compactRunContextInputSchema = z.strictObject({
     executionPattern: z.string().nullable(),
     baseRevision: z.string().nullable(),
     workingBranch: z.string().nullable(),
-    planPageId: z.string().nullable(),
+    planId: z.string().nullable(),
     planRevisionId: z.string().nullable(),
   }),
   plan: z

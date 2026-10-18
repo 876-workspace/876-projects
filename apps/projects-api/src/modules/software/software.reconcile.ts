@@ -204,8 +204,22 @@ export async function reconcile(
           locator,
         })
         for (const link of links) {
-          if (verifiedLinkIds.has(link.id) || link.verifiedAt === null)
+          if (
+            changedPath.status === 'renamed' &&
+            changedPath.oldPath &&
+            link.binding.kind === 'path'
+          ) {
+            await repository.movePathBinding(
+              tx,
+              link.binding.id,
+              link.id,
+              changedPath.oldPath,
+              changedPath.path,
+              now
+            )
             continue
+          }
+          if (verifiedLinkIds.has(link.id) || link.verifiedAt === null) continue
           await repository.markBindingLinkStale(tx, link.id, {
             freshness:
               changedPath.status === 'deleted' ||
@@ -292,9 +306,7 @@ export async function reconcile(
     obligated === 0 &&
     (input.newFeature === true || input.behaviorChange === true)
       ? [
-          ...(input.newFeature === true
-            ? (['new-feature'] as const)
-            : []),
+          ...(input.newFeature === true ? (['new-feature'] as const) : []),
           ...(input.behaviorChange === true
             ? (['behavior-change'] as const)
             : []),

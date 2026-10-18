@@ -3509,13 +3509,14 @@ export const runSchema = z.object({
     .optional(),
   createdByUserId: z.string().nullable(),
   sourceRef: z.string().nullable(),
-  planPageId: z.string().nullable().default(null),
+  planId: z.string().nullable().default(null),
   planRevisionId: z.string().nullable().default(null),
   harnessSessionId: z.string().nullable().default(null),
   executionPattern: executionPatternSchema.nullable().default(null),
   baseRevision: z.string().nullable().default(null),
   result: runResultSchema.nullable().default(null),
   completionSummary: z.string().nullable().default(null),
+  docsStatus: z.string().nullable().default(null),
   trackingPolicySnapshot: trackingPolicySnapshotSchema.nullable().default(null),
   reconciledAt: z.number().nullable().optional(),
   reconciledByExecutionId: z.string().nullable().optional(),
@@ -3537,7 +3538,7 @@ export const runPlanAdoptionSchema = z.object({
   tenantId: z.string(),
   runId: z.string(),
   sequence: z.number().int(),
-  planPageId: z.string(),
+  planId: z.string(),
   planRevisionId: z.string(),
   relation: z.enum(['initial', 'adopted']),
   reason: z.string().nullable(),
@@ -3557,7 +3558,7 @@ export type CreateRunInput = {
   targets?: string[]
   sourceRef?: string | null
   createdByUserId?: string | null
-  planPageId?: string | null
+  planId?: string | null
   planRevisionId?: string | null
   harnessSessionId?: string | null
   executionPattern?: z.infer<typeof executionPatternSchema> | null
@@ -3575,7 +3576,7 @@ export type UpdateRunInput = {
   targets?: string[]
   startedAt?: number | null
   completedAt?: number | null
-  planPageId?: string | null
+  planId?: string | null
   planRevisionId?: string | null
   expectedCurrentRevisionId?: string | null
   planAdoptionReason?: string | null
@@ -3757,7 +3758,7 @@ export const runTaskSchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   issueId: z.string(),
-  planPageId: z.string().nullable(),
+  planId: z.string().nullable(),
   milestoneKey: z.string().nullable(),
   parentTaskId: z.string().nullable(),
   key: z.string().nullable(),
@@ -3793,7 +3794,7 @@ export type CreateRunTaskInput = {
   content?: string | null
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
-  planPageId?: string | null
+  planId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>
@@ -3816,7 +3817,7 @@ export type UpdateRunTaskInput = {
   content?: string | null
   activeForm?: string | null
   taskClass?: z.infer<typeof taskClassSchema> | null
-  planPageId?: string | null
+  planId?: string | null
   milestoneKey?: string | null
   parentTaskId?: string | null
   status?: z.infer<typeof taskStatusSchema>

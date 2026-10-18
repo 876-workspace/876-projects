@@ -83,7 +83,7 @@ const context = compactRunContextSchema.parse({
     executionPattern: 'direct',
     baseRevision: null,
     workingBranch: null,
-    planPageId: null,
+    planId: null,
     planRevisionId: null,
   },
   plan: null,

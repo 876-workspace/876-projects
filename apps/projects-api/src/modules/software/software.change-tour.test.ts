@@ -49,7 +49,7 @@ beforeEach(() => {
       status: 'completed',
       docsStatus: null,
       completionSummary: null,
-      planPageId: null,
+      planId: null,
       planRevisionId: null,
     },
     {
@@ -58,7 +58,7 @@ beforeEach(() => {
       status: 'failed',
       docsStatus: null,
       completionSummary: null,
-      planPageId: null,
+      planId: null,
       planRevisionId: null,
     },
   ])
@@ -95,7 +95,7 @@ describe('Change Tour projection', () => {
         status: 'completed',
         docsStatus: null,
         completionSummary: 'Second change',
-        planPageId: null,
+        planId: null,
         planRevisionId: null,
       },
       {
@@ -104,7 +104,7 @@ describe('Change Tour projection', () => {
         status: 'completed',
         docsStatus: null,
         completionSummary: 'First change',
-        planPageId: 'page-1',
+        planId: 'page-1',
         planRevisionId: 'revision-1',
       },
     ])

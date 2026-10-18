@@ -59,7 +59,7 @@ model Run {
   completedAt             BigInt?  @map("completed_at")
   createdByUserId         String?  @map("created_by_user_id")
   sourceRef               String?  @map("source_ref")
-  planPageId              String?  @map("plan_page_id")
+  planId              String?  @map("plan_id")
   planRevisionId          String?  @map("plan_revision_id")
   harnessSessionId        String?  @map("harness_session_id")
   executionPattern        String?  @map("execution_pattern")
@@ -87,6 +87,8 @@ model Run {
   harnessSession     HarnessSession?          @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   steps              RunStep[]
   planAdoptions      RunPlanAdoption[]
+  plan               Plan?                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planRevision       PlanRevision?            @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
   briefs             Brief[]
   dependencies       RunDependency[]
   decisions          Decision[]
@@ -104,7 +106,7 @@ model Run {
   @@index([tenantId, waitExpectedUntil])
   @@index([tenantId, issueId])
   @@index([tenantId, projectId])
-  @@index([tenantId, planPageId, planRevisionId])
+  @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@map("projects_runs")
 }
@@ -147,7 +149,7 @@ model RunTask {
   tenantId             String  @map("tenant_id")
   projectId            String  @map("project_id")
   issueId              String  @map("issue_id")
-  planPageId           String? @map("plan_page_id")
+  planId           String? @map("plan_id")
   milestoneKey         String? @map("milestone_key")
   parentTaskId         String? @map("parent_task_id")
   key                  String?
@@ -173,6 +175,7 @@ model RunTask {
   updatedAt            BigInt  @map("updated_at")
 
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan      Plan?             @relation(fields: [planId], references: [id], onDelete: Restrict)
   project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   issue     Issue             @relation(fields: [issueId], references: [id], onDelete: Cascade)
   parent    RunTask?          @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
@@ -454,7 +457,7 @@ model RunPlanAdoption {
   tenantId             String  @map("tenant_id")
   runId                String  @map("run_id")
   sequence             Int
-  planPageId           String  @map("plan_page_id")
+  planId           String  @map("plan_id")
   planRevisionId       String  @map("plan_revision_id")
   relation             String
   reason               String?
@@ -466,6 +469,8 @@ model RunPlanAdoption {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planRevision PlanRevision @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
 
   @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")
   @@index([tenantId, runId, sequence], map: "projects_run_plan_adoptions_tenant_run_sequence_idx")

@@ -4,7 +4,11 @@ const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
   resolver: { resolveDocsImpact: vi.fn() },
-  software: { findEntityById: vi.fn() },
+  software: {
+    findEntityById: vi.fn(),
+    findRunForReconcile: vi.fn(),
+    listRunChanges: vi.fn(),
+  },
   repository: {
     listPagesByEntityIds: vi.fn(),
     listOpenObligationsForRun: vi.fn(),
@@ -15,6 +19,7 @@ const mocks = vi.hoisted(() => ({
     getProjectDocsCoverage: vi.fn(),
     summarizeCoverageForContext: vi.fn((value: unknown) => value),
   },
+  refreshRunChangeSet: vi.fn(),
 }))
 
 vi.mock('../../tenants/index.js', () => mocks.tenants)
@@ -23,10 +28,16 @@ vi.mock('../docs.resolver.js', () => mocks.resolver)
 vi.mock('../../software/index.js', () => mocks.software)
 vi.mock('../docs.context.repository.js', () => mocks.repository)
 vi.mock('../docs.coverage.js', () => mocks.coverage)
+vi.mock('../../external-work-items/index.js', () => ({
+  refreshRunChangeSet: mocks.refreshRunChangeSet,
+}))
 
 const context = await import('../docs.context.js')
 
 function setup() {
+  mocks.refreshRunChangeSet.mockResolvedValue({ warning: null })
+  mocks.software.findRunForReconcile.mockResolvedValue({ id: 'run_1' })
+  mocks.software.listRunChanges.mockResolvedValue([])
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.projects.resolveProject.mockResolvedValue({
     id: 'prj_1',
@@ -155,6 +166,86 @@ beforeEach(() => {
 })
 
 describe('readDocsContext', () => {
+  it('uses a fresh trusted cache without fetching GitHub', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        source: 'github-pr',
+        repositoryId: 'repo_1',
+        baseRevision: 'base',
+        headRevision: 'head',
+        observedAt: 123n,
+        truncated: false,
+        changedPaths: [{ path: 'server.ts', oldPath: null }],
+      },
+    ])
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      repositoryId: 'repo_1',
+      headRevision: 'head',
+      changedPaths: ['working-tree.ts'],
+    })
+    expect(mocks.refreshRunChangeSet).not.toHaveBeenCalled()
+    expect(result.data!.changeScope.source).toBe('github-pr')
+    expect(result.data!.changeScope.changedPaths).toEqual([
+      'server.ts',
+      'working-tree.ts',
+    ])
+  })
+  it('reports a failed refresh without dropping known scope or caller hints', async () => {
+    mocks.refreshRunChangeSet.mockResolvedValue({
+      warning: 'PR scope refresh timed out',
+    })
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      changedPaths: ['working-tree.ts'],
+    })
+    expect(result.data!.changeScope.changedPaths).toEqual(['working-tree.ts'])
+    expect(result.data!.changeScope.warnings).toContain(
+      'PR scope refresh timed out'
+    )
+  })
+  it('unions server paths with caller hints, preserving rename sources and reporting omissions', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        repositoryId: 'repo_1',
+        baseRevision: 'base',
+        headRevision: 'head',
+        observedAt: 123n,
+        truncated: false,
+        changedPaths: [
+          { path: 'a.ts', oldPath: null },
+          { path: 'b.ts', oldPath: 'old-b.ts' },
+        ],
+      },
+    ])
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'run_1',
+      changedPaths: ['a.ts', 'uncommitted.ts'],
+    })
+    expect(result.data!.changeScope).toEqual({
+      changedPaths: ['a.ts', 'b.ts', 'old-b.ts', 'uncommitted.ts'],
+      contracts: [],
+      baseRevision: 'base',
+      headRevision: 'head',
+      source: 'recorded-run',
+      observedAt: 123,
+      serverOnlyPaths: ['b.ts', 'old-b.ts'],
+      warnings: [],
+    })
+    expect(
+      mocks.resolver.resolveDocsImpact.mock.calls[0]![2].changedPaths
+    ).toEqual(result.data!.changeScope.changedPaths)
+  })
+
+  it('rejects a Run outside the project before reading its change set', async () => {
+    mocks.software.findRunForReconcile.mockResolvedValue(null)
+    const result = await context.readDocsContext('org_1', 'demo', {
+      runId: 'other',
+      changedPaths: [],
+    })
+    expect(result.error?.code).toBe('projects/run-not-found')
+    expect(mocks.software.listRunChanges).not.toHaveBeenCalled()
+  })
   it('aggregates scope, entities, stubs, pages, obligations, drafts, and fingerprints', async () => {
     const result = await context.readDocsContext('org_1', 'demo', {
       changedPaths: ['apps/live/presence.ts'],

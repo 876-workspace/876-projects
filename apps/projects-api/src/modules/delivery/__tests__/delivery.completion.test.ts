@@ -393,7 +393,7 @@ describe('tracking v2 non-blocking completion', () => {
       run: {
         id: 'run',
         strategy: 'direct',
-        planPageId: 'p',
+        planId: 'p',
         planRevisionId: 'r',
         docsStatus: 'clean',
         documentationEvidence: [{ docsRevisionId: 'drv_1', pageId: 'dpg_1' }],

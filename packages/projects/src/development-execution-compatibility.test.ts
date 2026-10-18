@@ -53,7 +53,7 @@ describe('development execution compatibility', () => {
         executionPattern: 'direct',
         baseRevision: null,
         workingBranch: null,
-        planPageId: null,
+        planId: null,
         planRevisionId: null,
       },
       plan: null,
@@ -168,7 +168,7 @@ describe('development execution compatibility', () => {
 
     expect(run).toMatchObject({
       id: 'imprun_1',
-      planPageId: null,
+      planId: null,
       planRevisionId: null,
       harnessSessionId: null,
       executionPattern: null,

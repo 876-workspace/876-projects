@@ -110,13 +110,13 @@ async function validatePlanPage(
   organizationId: string,
   projectId: string,
   issueId: string,
-  planPageId: string | null | undefined
+  planId: string | null | undefined
 ) {
-  if (!planPageId) return null
+  if (!planId) return null
   const page = await plansService.retrievePage(
     organizationId,
     projectId,
-    planPageId
+    planId
   )
   if (page.error !== null) return page.error
   if (
@@ -197,7 +197,7 @@ export async function createTask(
     organizationId,
     context.projectId,
     context.issueId,
-    body.planPageId
+    body.planId
   )
   if (planError !== null) return { data: null, error: planError }
   for (const executionId of [body.createdByExecutionId]) {
@@ -272,7 +272,7 @@ export async function createTask(
       tenantId: context.tenantId,
       projectId: context.projectId,
       issueId: context.issueId,
-      planPageId: body.planPageId ?? null,
+      planId: body.planId ?? null,
       milestoneKey: body.milestoneKey ?? null,
       parentTaskId: body.parentTaskId ?? null,
       key: body.key ?? null,
@@ -407,7 +407,7 @@ export async function updateTask(
     organizationId,
     existing.projectId,
     existing.issueId,
-    body.planPageId
+    body.planId
   )
   if (planError !== null) return { data: null, error: planError }
   if (body.assignedExecutionId !== undefined) {
@@ -426,7 +426,7 @@ export async function updateTask(
     tenantId,
     taskId,
     {
-      ...(body.planPageId !== undefined ? { planPageId: body.planPageId } : {}),
+      ...(body.planId !== undefined ? { planId: body.planId } : {}),
       ...(body.milestoneKey !== undefined
         ? { milestoneKey: body.milestoneKey }
         : {}),

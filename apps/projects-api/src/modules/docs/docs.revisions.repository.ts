@@ -6,6 +6,7 @@ import type {
 import { Prisma as PrismaRuntime } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { mergeMarkdownLines } from '@876/projects/richdoc'
 
 /**
  * M9 draft-until-merge write repository. Published reads stay in
@@ -61,13 +62,54 @@ export async function createDraft(
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: Array<
     Omit<Prisma.DocsRevisionSectionUncheckedCreateInput, 'revisionId'>
-  >
+  >,
+  expectedStructureVersion?: number
 ): Promise<RevisionWithSections | null> {
   return prisma.$transaction(async (tx) => {
     const page = await tx.$queryRaw<{ id: string }[]>(
       PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${revision.pageId} AND tenant_id = ${revision.tenantId} AND project_id = ${revision.projectId} FOR UPDATE`
     )
     if (page.length !== 1) return null
+    const currentPage = await tx.docsPage.findUniqueOrThrow({
+      where: { id: revision.pageId },
+    })
+    const current = await tx.docsSection.findMany({
+      where: { pageId: revision.pageId },
+    })
+    const byKey = new Map(current.map((section) => [section.key, section]))
+    if (
+      sections.some(
+        (section) =>
+          !byKey.has(section.key) ||
+          byKey.get(section.key)!.order !== section.order
+      ) &&
+      expectedStructureVersion !== currentPage.structureVersion
+    )
+      return null
+    const editedKeys = new Set(sections.map((section) => section.key))
+    const snapshots = [
+      ...current
+        .filter((section) => !editedKeys.has(section.key))
+        .map((section) => ({
+          id: generateId('docsRevisionSection'),
+          sectionId: section.id,
+          key: section.key,
+          title: section.title,
+          order: section.order,
+          owner: section.owner,
+          bodyMarkdown: section.bodyMarkdown,
+          contentFormat: section.contentFormat,
+          contentJson: section.contentJson ?? PrismaRuntime.JsonNull,
+          version: section.version,
+          baseVersion: section.version,
+          baseBodyMarkdown: section.bodyMarkdown,
+        })),
+      ...sections.map((section) => ({
+        ...section,
+        baseVersion: byKey.get(section.key)?.version ?? 0,
+        baseBodyMarkdown: byKey.get(section.key)?.bodyMarkdown ?? null,
+      })),
+    ]
     const existing = await tx.docsRevision.findFirst({
       where: {
         tenantId: revision.tenantId,
@@ -81,7 +123,9 @@ export async function createDraft(
     const created = await tx.docsRevision.create({
       data: {
         ...revision,
-        sections: { createMany: { data: sections } },
+        baseRevision: currentPage.publishedRevisionId,
+        baseStructureVersion: currentPage.structureVersion,
+        sections: { createMany: { data: snapshots } },
       },
       include: { sections: { orderBy: { order: 'asc' } } },
     })
@@ -106,6 +150,9 @@ export async function publishRevision(
       PrismaRuntime.sql`SELECT id FROM projects_docs_pages WHERE id = ${pageId} AND tenant_id = ${tenantId} AND project_id = ${projectId} FOR UPDATE`
     )
     if (page.length !== 1) return null
+    const currentPage = await tx.docsPage.findUniqueOrThrow({
+      where: { id: pageId },
+    })
     const revision = await tx.docsRevision.findFirst({
       where: { id: revisionId, tenantId, projectId, pageId },
     })
@@ -119,18 +166,84 @@ export async function publishRevision(
     })
     const byId = new Map(current.map((section) => [section.id, section]))
     const byKey = new Map(current.map((section) => [section.key, section]))
-    // Validate under the page lock: another draft may have published since
-    // merge verification read the section versions.
-    if (
-      sections.some((snapshot) => {
-        if (!snapshot.sectionId) return byKey.has(snapshot.key)
-        const live = byId.get(snapshot.sectionId)
-        return (
-          !live ||
-          live.key !== snapshot.key ||
-          live.version + 1 !== snapshot.version
+    const base = revision.baseRevision
+      ? await tx.docsRevisionSection.findMany({
+          where: { revisionId: revision.baseRevision },
+        })
+      : []
+    const baseByKey = new Map(base.map((section) => [section.key, section]))
+    let structural = false
+    const composed = new Map<string, DocsRevisionSection>(
+      current.map((live) => [
+        live.key,
+        {
+          id: generateId('docsRevisionSection'),
+          revisionId: revision.id,
+          sectionId: live.id,
+          key: live.key,
+          title: live.title,
+          order: live.order,
+          owner: live.owner,
+          bodyMarkdown: live.bodyMarkdown,
+          contentFormat: live.contentFormat,
+          contentJson: live.contentJson,
+          version: live.version,
+          baseVersion: live.version,
+          baseBodyMarkdown: live.bodyMarkdown,
+        },
+      ])
+    )
+    for (const snapshot of sections) {
+      const baseVersion = snapshot.baseVersion ?? snapshot.version - 1
+      if (snapshot.version === baseVersion) continue
+      const live = snapshot.sectionId ? byId.get(snapshot.sectionId) : undefined
+      if (!live) {
+        if (snapshot.sectionId || byKey.has(snapshot.key)) return null
+        structural = true
+        composed.set(snapshot.key, {
+          ...snapshot,
+          sectionId: generateId('docsSection'),
+        })
+        continue
+      }
+      if (live.key !== snapshot.key || live.owner.startsWith('generated-'))
+        return null
+      let bodyMarkdown = snapshot.bodyMarkdown
+      if (live.version !== baseVersion) {
+        const ancestor = baseByKey.get(snapshot.key)
+        // RichDoc JSON and concurrent structural edits need explicit repair.
+        if (
+          snapshot.contentFormat !== 'markdown' ||
+          live.contentFormat !== 'markdown' ||
+          live.title !== snapshot.title ||
+          live.order !== snapshot.order ||
+          (ancestor &&
+            (snapshot.title !== ancestor.title ||
+              live.title !== ancestor.title ||
+              snapshot.order !== ancestor.order ||
+              live.order !== ancestor.order))
         )
+          return null
+        bodyMarkdown = mergeMarkdownLines(
+          snapshot.baseVersion !== null
+            ? (snapshot.baseBodyMarkdown ?? '')
+            : (ancestor?.bodyMarkdown ?? ''),
+          snapshot.bodyMarkdown ?? '',
+          live.bodyMarkdown ?? ''
+        )
+        if (bodyMarkdown === null) return null
+      }
+      if (live.order !== snapshot.order) structural = true
+      composed.set(snapshot.key, {
+        ...snapshot,
+        bodyMarkdown,
+        version: live.version + 1,
       })
+    }
+    if (
+      structural &&
+      revision.baseStructureVersion !== null &&
+      revision.baseStructureVersion !== currentPage.structureVersion
     )
       return null
     // State-guarded promotion: a concurrent publish or discard that wins
@@ -156,12 +269,39 @@ export async function publishRevision(
       },
       data: { state: 'superseded' },
     })
-    await tx.docsPage.update({
-      where: { id: pageId },
-      data: { publishedRevisionId: revision.id, updatedAt: options.now },
+    const promoted = await tx.docsPage.updateMany({
+      where: {
+        id: pageId,
+        publishedRevisionId: currentPage.publishedRevisionId,
+      },
+      data: {
+        publishedRevisionId: revision.id,
+        updatedAt: options.now,
+        ...(structural ? { structureVersion: { increment: 1 } } : {}),
+      },
     })
-    for (const snapshot of sections) {
-      if (snapshot.sectionId) {
+    if (promoted.count !== 1)
+      throw new Error('Published Docs pointer changed while holding the page lock')
+    const changedKeys = new Set(
+      sections
+        .filter((section) => section.version !== section.baseVersion)
+        .map((section) => section.key)
+    )
+    const finalSections = [...composed.values()].sort(
+      (a, b) => a.order - b.order
+    )
+    await tx.docsRevisionSection.deleteMany({
+      where: { revisionId: revision.id },
+    })
+    await tx.docsRevisionSection.createMany({
+      data: finalSections.map((section) => ({
+        ...section,
+        contentJson: section.contentJson ?? PrismaRuntime.JsonNull,
+      })),
+    })
+    for (const snapshot of finalSections) {
+      if (!changedKeys.has(snapshot.key)) continue
+      if (snapshot.sectionId && byId.has(snapshot.sectionId)) {
         await tx.docsSection.update({
           where: { id: snapshot.sectionId },
           data: {
@@ -170,8 +310,9 @@ export async function publishRevision(
             owner: snapshot.owner,
             bodyMarkdown: snapshot.bodyMarkdown,
             contentFormat: snapshot.contentFormat,
+            contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision: revision.id,
+            verifiedRevision: options.mergeRevision,
             verifiedAt: options.now,
             updatedAt: options.now,
           },
@@ -181,7 +322,7 @@ export async function publishRevision(
         // without this branch publish silently drops them.
         await tx.docsSection.create({
           data: {
-            id: generateId('docsSection'),
+            id: snapshot.sectionId!,
             tenantId,
             projectId,
             pageId,
@@ -191,8 +332,9 @@ export async function publishRevision(
             owner: snapshot.owner,
             bodyMarkdown: snapshot.bodyMarkdown,
             contentFormat: snapshot.contentFormat,
+            contentJson: snapshot.contentJson ?? PrismaRuntime.JsonNull,
             version: snapshot.version,
-            verifiedRevision: revision.id,
+            verifiedRevision: options.mergeRevision,
             verifiedAt: options.now,
             createdAt: options.now,
             updatedAt: options.now,
@@ -203,7 +345,21 @@ export async function publishRevision(
     const published = await tx.docsRevision.findFirstOrThrow({
       where: { id: revision.id },
     })
-    return { revision: published, sections }
+    await tx.docsPublication.create({
+      data: {
+        id: generateId('docsPublication'),
+        tenantId,
+        projectId,
+        pageId,
+        revisionId,
+        visibility: currentPage.visibility,
+        publishedAt: options.now,
+        createdAt: options.now,
+        publishedByKind: revision.draftedByKind,
+        publishedById: revision.draftedById,
+      },
+    })
+    return { revision: published, sections: finalSections }
   })
 }
 

@@ -1094,7 +1094,7 @@ export function registerProjectTools(
     'runs_update',
     {
       description:
-        'Update a Run. Adopt a new plan revision by supplying planPageId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
+        'Update a Run. Adopt a new plan revision by supplying planId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
       inputSchema: runsUpdateSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

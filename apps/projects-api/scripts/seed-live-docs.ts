@@ -5,7 +5,7 @@
  * Writes, per Live entity: the SoftwareEntity stub (origin 'seed', never
  * overwritten once an agent or reviewer touches it) plus root path bindings.
  * Writes, per Live doc page: the DocsPage, its authored sections, a
- * published DocsRevision snapshotting the sections, and the navigation row.
+ * published DocsRevision snapshotting the sections, and the page hierarchy.
  *
  * Search documents and generated sources are owned by later milestones and
  * are intentionally not written here.
@@ -339,34 +339,6 @@ async function main() {
     })
     pageIds.set(definition.key, pageId)
     pagesCreated += 1
-  }
-
-  const navIds = new Map<string, string>()
-  for (const definition of LIVE_DOC_PAGES) {
-    const pageId = pageIds.get(definition.key)
-    if (!pageId) continue
-    const parentNavId =
-      definition.parentKey === null
-        ? null
-        : (navIds.get(definition.parentKey) ?? null)
-    const row = await prisma.docsNavigation.upsert({
-      where: { pageId },
-      create: {
-        id: generateId('docsNavigation'),
-        tenantId: tenant.id,
-        projectId: project.id,
-        pageId,
-        parentId: parentNavId,
-        category: 'Live',
-        order: definition.navigationOrder,
-      },
-      update: {
-        parentId: parentNavId,
-        category: 'Live',
-        order: definition.navigationOrder,
-      },
-    })
-    navIds.set(definition.key, row.id)
   }
 
   console.log(

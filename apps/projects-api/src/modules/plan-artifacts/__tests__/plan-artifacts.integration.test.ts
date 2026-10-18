@@ -546,7 +546,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       await prisma.run.update({
         where: { id: authorRun.id },
         data: {
-          planPageId: plan.id,
+          planId: plan.id,
           planRevisionId: revisionId,
         },
       })
@@ -576,7 +576,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       })
       expect(JSON.stringify(after.contentJson)).toBe(beforeJson)
       const run = await prisma.run.findFirstOrThrow({
-        where: { tenantId, planPageId: plan.id },
+        where: { tenantId, planId: plan.id },
       })
       expect(run.planRevisionId).toBe(revisionId)
       const pinned = data(

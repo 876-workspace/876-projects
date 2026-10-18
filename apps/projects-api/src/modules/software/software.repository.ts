@@ -376,7 +376,7 @@ export function listTourRuns(
       status: true,
       docsStatus: true,
       completionSummary: true,
-      planPageId: true,
+      planId: true,
       planRevisionId: true,
     },
   })
@@ -731,7 +731,35 @@ export function findBindingLinksForChangedPath(
         locator: input.locator,
       },
     },
-    select: { id: true, verifiedAt: true },
+    select: {
+      id: true,
+      verifiedAt: true,
+      binding: { select: { id: true, kind: true } },
+    },
+  })
+}
+
+export async function movePathBinding(
+  tx: Prisma.TransactionClient,
+  bindingId: string,
+  linkId: string,
+  oldPath: string,
+  newPath: string,
+  now: bigint
+) {
+  await tx.softwareBinding.updateMany({
+    where: { id: bindingId, kind: 'path', locator: oldPath },
+    data: { locator: newPath },
+  })
+  await tx.softwareBindingLink.update({
+    where: { id: linkId },
+    data: {
+      freshness: 'current',
+      freshnessReason: 'path-moved',
+      suggestedNewLocator: null,
+      freshnessRunId: null,
+      updatedAt: now,
+    },
   })
 }
 

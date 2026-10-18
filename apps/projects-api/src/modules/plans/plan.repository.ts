@@ -222,7 +222,7 @@ export async function writeIssuePlan(params: {
       await tx.run.update({
         where: { id: params.runId, tenantId: params.tenantId },
         data: {
-          planPageId: page.id,
+          planId: page.id,
           planRevisionId: revision.id,
           updatedAt: params.timestamp,
         },

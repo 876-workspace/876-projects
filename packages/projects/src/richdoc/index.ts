@@ -205,6 +205,7 @@ export {
 } from './diff'
 export {
   diffMarkdownLines,
+  mergeMarkdownLines,
   RICHDOC_TEXTDIFF_MAX_LINE_CHARS,
   RICHDOC_TEXTDIFF_MAX_LINES,
   type RichDocLineDiff,

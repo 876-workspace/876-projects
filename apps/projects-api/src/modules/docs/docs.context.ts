@@ -10,6 +10,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
+import { refreshRunChangeSet } from '../external-work-items/index.js'
 import * as repository from './docs.context.repository.js'
 import {
   getProjectDocsCoverage,
@@ -39,13 +40,78 @@ export async function readDocsContext(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
+  let runHeadRevision: string | null = null
+  if (input.runId) {
+    const run = await software.findRunForReconcile(
+      tenant.id,
+      project.id,
+      input.runId
+    )
+    if (!run) return { data: null, error: getError('projects/run-not-found') }
+    runHeadRevision = run.headRevision
+  }
+  let recorded = input.runId
+    ? await software.listRunChanges(tenant.id, input.runId)
+    : []
+  const warnings: string[] = []
+  const expectedHead = input.headRevision ?? runHeadRevision
+  const cached = [...recorded]
+    .reverse()
+    .find(
+      (change) =>
+        change.source === 'github-pr' &&
+        (!input.repositoryId || change.repositoryId === input.repositoryId)
+    )
+  if (
+    input.runId &&
+    (!cached || (expectedHead && cached.headRevision !== expectedHead))
+  ) {
+    const refresh = await refreshRunChangeSet(
+      tenant.id,
+      input.runId,
+      input.repositoryId
+    )
+    if (refresh.warning) warnings.push(refresh.warning)
+    else recorded = await software.listRunChanges(tenant.id, input.runId)
+  }
+  const scoped = recorded.filter(
+    (change) =>
+      !input.repositoryId || change.repositoryId === input.repositoryId
+  )
+  const serverPaths = scoped.flatMap((change) =>
+    change.changedPaths.flatMap((path) =>
+      path.oldPath ? [path.path, path.oldPath] : [path.path]
+    )
+  )
+  const callerPaths = new Set(input.changedPaths)
+  const changedPaths = [...new Set([...serverPaths, ...callerPaths])]
+  const latest = scoped.at(-1)
+  const headRevision = input.headRevision ?? latest?.headRevision ?? null
+  const baseRevision = input.baseRevision ?? scoped.at(0)?.baseRevision ?? null
+  if (input.runId && !latest)
+    warnings.push(
+      'No server-observed change set is available; scope uses caller hints only.'
+    )
+  if (
+    latest &&
+    input.headRevision &&
+    latest.headRevision !== input.headRevision
+  )
+    warnings.push(
+      'Recorded scope is older than the requested head; caller hints supplement it.'
+    )
+  if (scoped.some((change) => change.truncated))
+    warnings.push(
+      'The recorded change set is truncated; additional caller paths may be needed.'
+    )
+
   const impact = await resolveDocsImpact(organizationId, projectRef, {
     runId: input.runId ?? null,
     issueId: input.issueId ?? null,
     repositoryId: input.repositoryId ?? null,
-    baseRevision: input.baseRevision ?? null,
-    headRevision: input.headRevision ?? null,
-    changedPaths: input.changedPaths,
+    baseRevision,
+    headRevision,
+    changedPaths,
     contracts: input.contracts,
     behavioralHints: input.behavioralHints,
     newFeature: input.newFeature,
@@ -128,10 +194,21 @@ export async function readDocsContext(
     data: {
       object: 'projects.docs-context',
       changeScope: {
-        changedPaths: input.changedPaths,
+        changedPaths,
         contracts: input.contracts ?? [],
-        baseRevision: input.baseRevision ?? null,
-        headRevision: input.headRevision ?? null,
+        baseRevision,
+        headRevision,
+        source:
+          latest?.source === 'github-pr'
+            ? 'github-pr'
+            : latest
+              ? 'recorded-run'
+              : 'caller',
+        observedAt: latest ? Number(latest.observedAt) : null,
+        serverOnlyPaths: [...new Set(serverPaths)].filter(
+          (path) => !callerPaths.has(path)
+        ),
+        warnings,
       },
       entities: entities
         .filter((entity) => entity !== null)
@@ -167,6 +244,7 @@ export async function readDocsContext(
           parentPageId: page.parentPageId,
           navigationOrder: page.navigationOrder,
           publishedRevisionId: page.publishedRevisionId,
+          structureVersion: page.structureVersion,
           createdAt: Number(page.createdAt),
           updatedAt: Number(page.updatedAt),
         },

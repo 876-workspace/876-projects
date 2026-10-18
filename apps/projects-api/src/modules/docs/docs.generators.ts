@@ -1,9 +1,11 @@
 import {
   GENERATOR_OWNER,
+  canonicalizeJsonContract,
   generateReference,
   type DocsRefreshInput,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
@@ -83,7 +85,11 @@ export async function refreshGeneratedSections(
     const sameFingerprint = section.sourceFingerprint === generated.fingerprint
     const sameVersion =
       section.generatedSource?.generatorVersion === generated.generatorVersion
-    if (sameFingerprint && sameVersion) {
+    if (
+      sameFingerprint &&
+      sameVersion &&
+      section.generatedSource?.snapshotJson != null
+    ) {
       result.skipped.push(item.sectionId)
       continue
     }
@@ -96,6 +102,12 @@ export async function refreshGeneratedSections(
       updatedAt: now,
       generator: generated.generator,
       generatorVersion: generated.generatorVersion,
+      // The generator validates this external JSON contract; store the same
+      // canonical structured source for typed renderers and Markdown exports.
+      snapshotJson: JSON.parse(
+        canonicalizeJsonContract(item.snapshot)
+      ) as Prisma.InputJsonValue,
+      rendererKey: generated.generator,
       generatedSourceId: generateId('docsGeneratedSource'),
       tenantId: tenant.id,
       projectId: project.id,

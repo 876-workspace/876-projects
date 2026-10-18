@@ -754,7 +754,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         (
           await runs.updateRun(organizationId, runId, {
-            planPageId: randomUUID(),
+            planId: randomUUID(),
             planRevisionId: randomUUID(),
           })
         ).error
@@ -772,7 +772,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       const updated = data(
         await runs.updateRun(organizationId, runId, {
-          planPageId: plan.id,
+          planId: plan.id,
           planRevisionId: plan.revisionId,
           expectedCurrentRevisionId: null,
           planAdoptionReason: 'Pin the current Issue Plan before work.',
@@ -780,7 +780,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
 
       expect(updated).toMatchObject({
-        planPageId: plan.id,
+        planId: plan.id,
         planRevisionId: plan.revisionId,
       })
     })

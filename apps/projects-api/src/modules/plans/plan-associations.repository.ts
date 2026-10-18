@@ -204,8 +204,7 @@ export async function replaceAssociations(
 }
 
 /**
- * The owning issue of a plan page: the single `plans`-relation issue link.
- * Mirrors the legacy page-level `issueId` derivation exactly.
+ * The owning issue is the single `plans`-relation issue link.
  */
 export async function primaryIssueId(
   client: Prisma.TransactionClient | typeof prisma,

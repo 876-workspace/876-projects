@@ -43,8 +43,13 @@ const STALE_LIST_CAP = 100
 export async function evaluateRunDocs(
   tenantId: string,
   projectId: string,
-  runId: string
+  runId: string,
+  options: { publishedOnly?: boolean } = {}
 ): Promise<RunDocsEvaluation> {
+  // Completion can accept addressed drafts. After merge, only publication
+  // satisfies the obligation; failed promotion must remain visible as debt.
+  if (options.publishedOnly)
+    await repository.reopenRevisionSatisfactions(tenantId, projectId, runId)
   const obligations = await repository.listRunObligations(
     tenantId,
     projectId,
@@ -82,7 +87,8 @@ export async function evaluateRunDocs(
   const revisions = await repository.listRunRevisions(
     tenantId,
     projectId,
-    runId
+    runId,
+    options.publishedOnly ?? false
   )
   const [pages, bindings] = await Promise.all([
     contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
@@ -102,10 +108,20 @@ export async function evaluateRunDocs(
     Array<{ id: string; keys: Set<string> }>
   >()
   for (const revision of revisions) {
+    if (
+      options.publishedOnly &&
+      revision.state !== 'published' &&
+      revision.state !== 'superseded'
+    )
+      continue
     const list = revisionsByPage.get(revision.pageId) ?? []
     list.push({
       id: revision.id,
-      keys: new Set(revision.sections.map((s) => s.key)),
+      keys: new Set(
+        revision.sections
+          .filter((s) => s.baseVersion == null || s.version > s.baseVersion)
+          .map((s) => s.key)
+      ),
     })
     revisionsByPage.set(revision.pageId, list)
   }
@@ -250,9 +266,8 @@ export async function evaluateRunDocs(
 export type RunDocsDebt = {
   blocked: number
   oldestBlockedAt: number | null
-  // Tier 1 obligations without a valid resolution (open or blocked). Only
-  // satisfied, attested, or human-waived obligations clear the M21 gate:
-  // blocked is debt, not resolution.
+  // Completion requires an addressed obligation. An explicit block records
+  // debt and clears this gate; post-merge health still requires publication.
   tier1Unresolved: string[]
 }
 
@@ -275,9 +290,7 @@ export async function getRunDocsDebt(
   )
   const blocked = obligations.filter((o) => o.state === 'blocked')
   const tier1Unresolved = obligations
-    .filter(
-      (o) => o.tier === 1 && (o.state === 'open' || o.state === 'blocked')
-    )
+    .filter((o) => o.tier === 1 && o.state === 'open')
     .map((o) => o.id)
   if (blocked.length === 0)
     return { blocked: 0, oldestBlockedAt: null, tier1Unresolved }

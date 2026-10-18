@@ -13,6 +13,7 @@ model DocsPage {
   parentPageId        String? @map("parent_page_id")
   navigationOrder     Int?    @map("navigation_order")
   publishedRevisionId String? @map("published_revision_id")
+  structureVersion    Int     @default(1) @map("structure_version")
   // Plans live in projects_plans (modules/plans). DocsPage carries no
   // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
   // restricts rows to documentation modes only. Issue/run ownership comes
@@ -28,7 +29,6 @@ model DocsPage {
   sections            DocsSection[]
   revisions           DocsRevision[]
   aliases             DocsAlias[]
-  navigation          DocsNavigation?
   publications        DocsPublication[]
   searchDocuments     DocsSearchDocument[]
   links               DocsPageLink[]
@@ -83,6 +83,7 @@ model DocsRevision {
   branch         String?
   pullRequestUrl String? @map("pull_request_url")
   baseRevision   String? @map("base_revision")
+  baseStructureVersion Int? @map("base_structure_version")
   headRevision   String? @map("head_revision")
   mergeRevision  String? @map("merge_revision")
   draftedByKind  String  @map("drafted_by_kind")
@@ -116,30 +117,13 @@ model DocsRevisionSection {
   contentFormat String? @map("content_format")
   contentJson   Json?   @map("content_json")
   version       Int
+  baseVersion   Int? @map("base_version")
+  baseBodyMarkdown String? @map("base_body_markdown")
 
   revision DocsRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
 
   @@unique([revisionId, key])
   @@map("projects_docs_revision_sections")
-}
-
-model DocsNavigation {
-  id        String  @id
-  tenantId  String  @map("tenant_id")
-  projectId String  @map("project_id")
-  pageId    String  @unique @map("page_id")
-  parentId  String? @map("parent_id")
-  category  String?
-  order     Int     @default(0)
-
-  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page     DocsPage         @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  parent   DocsNavigation?  @relation("DocsNavigationTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children DocsNavigation[] @relation("DocsNavigationTree")
-
-  @@index([tenantId, projectId, order])
-  @@map("projects_docs_navigation")
 }
 
 model DocsAlias {
@@ -256,6 +240,8 @@ model DocsGeneratedSource {
   sectionId         String  @map("section_id")
   generator         String
   generatorVersion  String  @map("generator_version")
+  rendererKey       String? @map("renderer_key")
+  snapshotJson      Json?   @map("snapshot_json")
   sourceFingerprint String  @map("source_fingerprint")
   verifiedSha       String? @map("verified_sha")
   lastRefreshedAt   BigInt? @map("last_refreshed_at")

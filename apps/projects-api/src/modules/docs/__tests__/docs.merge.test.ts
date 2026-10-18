@@ -123,6 +123,7 @@ function setup() {
 }
 
 beforeEach(() => {
+  vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'merge')
   vi.clearAllMocks()
   setup()
 })
@@ -143,7 +144,11 @@ const INPUT = {
 
 describe('reconcilePostMerge', () => {
   it('resolves, promotes, refreshes, verifies, and records health', async () => {
-    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
     expect(result.error).toBeNull()
     expect(mocks.resolver.resolveDocsImpact).toHaveBeenCalledWith(
       'org_1',
@@ -198,6 +203,7 @@ describe('reconcilePostMerge', () => {
   })
 
   it('skips conflicted drafts without publishing them', async () => {
+    mocks.revisions.publishRevision.mockResolvedValue(null)
     mocks.merge.listDraftsForRun.mockResolvedValue([
       {
         id: 'drv_9',
@@ -211,10 +217,10 @@ describe('reconcilePostMerge', () => {
     ])
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error).toBeNull()
-    expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
+    expect(mocks.revisions.publishRevision).toHaveBeenCalledOnce()
     expect(result.data!.promotedRevisions).toEqual([])
     expect(result.data!.skippedDrafts).toEqual(['drv_9'])
-    expect(result.data!.warnings.join(' ')).toContain('conflicts')
+    expect(result.data!.warnings.join(' ')).toContain('no longer promotable')
   })
 
   it('warns when tool-registry sections lack an MCP snapshot', async () => {

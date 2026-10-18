@@ -21,9 +21,62 @@ vi.mock('jose', () => ({
 }))
 import {
   createGitHubIssueProvider,
+  observeGitHubPullRequest,
   GitHubProviderError,
 } from '../github-issues.js'
 const fetchMock = vi.fn()
+describe('PR change-set observation', () => {
+  it.each([false, true])(
+    'verifies both ends of the file-list observation (moving head: %s)',
+    async (moving) => {
+      const head = 'a'.repeat(40)
+      const base = 'b'.repeat(40)
+      fetchMock
+        .mockResolvedValueOnce(
+          response({
+            token: 'installation-token',
+            permissions: { issues: 'read' },
+          })
+        )
+        .mockResolvedValueOnce(
+          response({ id: 88, full_name: 'org/repo', default_branch: 'main' })
+        )
+        .mockResolvedValueOnce(
+          response({ head: { sha: head }, base: { sha: base } })
+        )
+        .mockResolvedValueOnce(
+          response([
+            {
+              filename: 'new.ts',
+              previous_filename: 'old.ts',
+              status: 'renamed',
+            },
+          ])
+        )
+        .mockResolvedValueOnce(
+          response({
+            head: { sha: moving ? 'c'.repeat(40) : head },
+            base: { sha: base },
+          })
+        )
+      const result = observeGitHubPullRequest(
+        { installationId: '7', githubRepositoryId: '88', fullName: 'org/repo' },
+        12,
+        new AbortController().signal
+      )
+      if (moving)
+        await expect(result).rejects.toMatchObject({
+          code: 'projects/github-unavailable',
+        })
+      else
+        expect(await result).toEqual({
+          headRevision: head,
+          baseRevision: base,
+          paths: [{ path: 'new.ts', oldPath: 'old.ts', status: 'renamed' }],
+        })
+    }
+  )
+})
 const rawIssue = {
   id: 900,
   number: 42,

@@ -93,6 +93,7 @@ async function applyPatch(
   let pageCreated = false
   let publishedRevisionId: string | null
   let pendingCreate: DocsApplyPageCreate | null = null
+  let structureVersion = 1
   if (input.createPage) {
     const spec = input.createPage
     const duplicate = await applyRepository.findPageByKey(
@@ -123,11 +124,22 @@ async function applyPatch(
           ),
         }
     }
-    if (spec.parentPageId) {
+    let parentId = spec.parentPageId
+    const ancestors = new Set<string>()
+    while (parentId) {
+      if (ancestors.has(parentId) || ancestors.size >= 4)
+        return {
+          data: null,
+          error: invalidRequest(
+            'createPage.parentPageId',
+            'Docs hierarchy must be acyclic and no deeper than four levels below the root.'
+          ),
+        }
+      ancestors.add(parentId)
       const parent = await repository.resolvePageRef(
         tenant.id,
         project.id,
-        spec.parentPageId
+        parentId
       )
       if (!parent)
         return {
@@ -137,6 +149,7 @@ async function applyPatch(
             `Parent Docs page ${spec.parentPageId} could not be found.`
           ),
         }
+      parentId = parent.page.parentPageId
     }
     // Creation is deferred until the lint below passes: a rejected patch
     // leaves no page, no draft, and no entity depth change behind.
@@ -154,6 +167,7 @@ async function applyPatch(
     pageId = resolved.page.id
     pageKey = resolved.page.key
     publishedRevisionId = resolved.page.publishedRevisionId
+    structureVersion = resolved.page.structureVersion
   }
 
   const lint = lintPatchSections(
@@ -280,7 +294,8 @@ async function applyPatch(
         contentJson: undefined,
         version: (match?.version ?? 0) + 1,
       }
-    })
+    }),
+    pageCreated ? structureVersion : input.expectedStructureVersion
   )
   if (!saved)
     return { data: null, error: getError('projects/docs-draft-conflict') }

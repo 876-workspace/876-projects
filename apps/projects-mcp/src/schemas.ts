@@ -2136,10 +2136,10 @@ export const runsUpdateSchema = z
     targets: deliveryTargetsField,
     startedAt: timestampSchema.describe('Run start time.'),
     completedAt: timestampSchema.describe('Run completion time.'),
-    planPageId: deliveryRunRef('Pinned Issue Plan page ID.')
+    planId: deliveryRunRef('Pinned Plan ID.')
       .nullable()
       .optional()
-      .describe('Pinned Issue Plan page ID.'),
+      .describe('Pinned Plan ID.'),
     planRevisionId: deliveryRunRef('Plan revision to adopt for this Run.')
       .nullable()
       .optional()
@@ -2380,14 +2380,14 @@ export const runTasksCreateSchema = z
       .nullable()
       .optional()
       .describe('Semantic class: work, verification, integration, or system.'),
-    planPageId: z
+    planId: z
       .string()
       .trim()
       .min(1)
       .max(200)
       .nullable()
       .optional()
-      .describe('Owning Plan page.'),
+      .describe('Owning Plan ID.'),
     milestoneKey: z
       .string()
       .trim()

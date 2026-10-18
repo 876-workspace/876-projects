@@ -55,9 +55,7 @@ export function findEntityByKey(
   return repository.getByKey(tenantId, projectId, key)
 }
 
-export function createEntity(
-  data: Prisma.SoftwareEntityUncheckedCreateInput
-) {
+export function createEntity(data: Prisma.SoftwareEntityUncheckedCreateInput) {
   return repository.create(data)
 }
 
@@ -76,7 +74,13 @@ export function setEntityDocDepth(
   docDepth: 'stub' | 'outline' | 'documented',
   docPageId?: string | null
 ) {
-  return repository.setDocDepth(tenantId, projectId, entityId, docDepth, docPageId)
+  return repository.setDocDepth(
+    tenantId,
+    projectId,
+    entityId,
+    docDepth,
+    docPageId
+  )
 }
 
 export function upsertPathBinding(
@@ -101,6 +105,50 @@ export function findRunForReconcile(
 
 export function listRunChanges(tenantId: string, runId: string) {
   return repository.listRunRepositoryChanges(tenantId, runId)
+}
+
+export async function recordObservedRunChange(
+  tenantId: string,
+  runId: string,
+  repositoryId: string,
+  observation: {
+    headRevision: string
+    baseRevision: string
+    paths: Array<{ path: string; oldPath?: string; status: string }>
+  }
+) {
+  const sourceRef = `github-pr:${runId}:${repositoryId}:${observation.headRevision}:${observation.baseRevision}`
+  const now = BigInt(nowUnixSeconds())
+  await repository.withTransaction(async (tx) => {
+    await repository.lockReconcileRun(tx, tenantId, runId)
+    if (
+      await repository.findTransactionRepositoryChange(tx, tenantId, sourceRef)
+    )
+      return
+    await repository.createRepositoryChangeWithPaths(
+      tx,
+      {
+        id: generateId('repositoryChange'),
+        tenantId,
+        repositoryId,
+        runId,
+        source: 'github-pr',
+        sourceRef,
+        headRevision: observation.headRevision,
+        baseRevision: observation.baseRevision,
+        observedAt: now,
+      },
+      observation.paths.map((path) => ({
+        id: generateId('repositoryChangedPath'),
+        tenantId,
+        repositoryId,
+        path: path.path,
+        oldPath: path.oldPath ?? null,
+        status: path.status,
+        observedAt: now,
+      }))
+    )
+  })
 }
 
 export function lockRunForReconcile(

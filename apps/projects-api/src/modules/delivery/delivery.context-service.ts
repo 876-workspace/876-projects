@@ -272,7 +272,7 @@ export async function getCompactRunContext(
         executionPattern: run.executionPattern,
         baseRevision: run.baseRevision,
         workingBranch: run.workingBranch,
-        planPageId: run.planPageId,
+        planId: run.planId,
         planRevisionId: run.planRevisionId,
       },
       plan: plan

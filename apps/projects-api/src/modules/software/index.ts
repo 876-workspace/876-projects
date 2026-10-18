@@ -8,6 +8,7 @@ export {
   linkBindingToEntity,
   listEntities,
   listRunChanges,
+  recordObservedRunChange,
   lockRunForReconcile,
   projectIdentityKinds,
   recordRunDocsOutcome,

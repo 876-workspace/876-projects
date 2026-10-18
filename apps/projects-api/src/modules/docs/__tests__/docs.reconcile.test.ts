@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
     listRunObligations: vi.fn(),
     listRunRevisions: vi.fn(),
     markObligationsSatisfied: vi.fn(),
+    reopenRevisionSatisfactions: vi.fn(),
   },
   context: { listPagesByEntityIds: vi.fn() },
   resolver: { listEntityBindings: vi.fn() },
@@ -86,6 +87,38 @@ beforeEach(() => {
 })
 
 describe('evaluateRunDocs', () => {
+  it('requires published evidence after merge even when a draft addressed completion', async () => {
+    const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1', {
+      publishedOnly: true,
+    })
+    expect(mocks.repository.reopenRevisionSatisfactions).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'run_1'
+    )
+    expect(result.health).toBe('failing')
+    expect(result.counts.open).toBe(1)
+    expect(mocks.repository.markObligationsSatisfied).not.toHaveBeenCalled()
+  })
+  it('does not count unchanged sections in a complete snapshot as Run evidence', async () => {
+    mocks.repository.listRunRevisions.mockResolvedValue([
+      revision({ sections: [{ key: 'overview', version: 2, baseVersion: 2 }] }),
+    ])
+    const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1')
+    expect(result.health).toBe('failing')
+    expect(mocks.repository.markObligationsSatisfied).not.toHaveBeenCalled()
+  })
+
+  it('retains published authored evidence after a generated refresh supersedes its revision', async () => {
+    mocks.repository.listRunRevisions.mockResolvedValue([
+      revision({ state: 'superseded', publishedAt: 5n }),
+    ])
+    const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1', {
+      publishedOnly: true,
+    })
+    expect(result.health).toBe('clean')
+    expect(result.evidence).toHaveLength(1)
+  })
   it('satisfies open obligations with revision evidence and reports clean', async () => {
     const result = await reconcile.evaluateRunDocs('ten_1', 'prj_1', 'run_1')
     expect(mocks.repository.markObligationsSatisfied).toHaveBeenCalledWith(
@@ -315,9 +348,9 @@ describe('getRunDocsDebt', () => {
     )
     expect(result.blocked).toBe(2)
     expect(result.oldestBlockedAt).toBe(60)
-    // Open and blocked Tier 1 obligations keep the gate closed; waived
+    // Open Tier 1 obligations keep the gate closed; explicitly blocked and waived
     // obligations clear it.
-    expect(result.tier1Unresolved).toEqual(['dobl_t1_open', 'dobl_t1_blocked'])
+    expect(result.tier1Unresolved).toEqual(['dobl_t1_open'])
   })
 
   it('reports clean debt when nothing is blocked or Tier 1 open', async () => {

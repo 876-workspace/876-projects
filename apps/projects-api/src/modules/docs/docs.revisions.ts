@@ -191,7 +191,8 @@ export async function createDraft(
         contentJson: undefined,
         version: (match?.version ?? 0) + 1,
       }
-    })
+    }),
+    input.expectedStructureVersion
   )
   if (!created)
     return { data: null, error: getError('projects/docs-draft-conflict') }

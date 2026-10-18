@@ -40,12 +40,8 @@ export async function getChangeTour(
     changes,
     developmentLinks,
   ] = await Promise.all([
-    run.planRevisionId && run.planPageId
-      ? plans.findPlanRevisionBody(
-          tenant.id,
-          run.planPageId,
-          run.planRevisionId
-        )
+    run.planRevisionId && run.planId
+      ? plans.findPlanRevisionBody(tenant.id, run.planId, run.planRevisionId)
       : Promise.resolve(null),
     repository.listTourFinalReports(tenant.id, run.id),
     repository.listTourDecisions(tenant.id, run.id),

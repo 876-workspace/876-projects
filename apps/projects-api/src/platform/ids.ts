@@ -58,7 +58,6 @@ export const ENTITY_PREFIXES = {
   docsSection: 'dsec_',
   docsRevision: 'drv_',
   docsRevisionSection: 'drs_',
-  docsNavigation: 'dnav_',
   docsAlias: 'dal_',
   docsObligation: 'dobl_',
   docsAttestation: 'datt_',

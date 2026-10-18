@@ -90,14 +90,26 @@ BEGIN
   INSERT INTO "projects_plans"
   ("id", "tenant_id", "project_id", "key", "title", "summary", "kind", "status", "source_ref", "current_revision_id", "created_at", "updated_at")
 SELECT "w"."id", "w"."tenant_id", "w"."project_id", COALESCE("w"."slug", 'plan-' || "w"."id"),
-  "w"."title", "w"."plan_summary", "w"."kind", "w"."plan_status", "w"."plan_source_ref",
+  "w"."title", "w"."plan_summary",
+  CASE WHEN "w"."kind" IN ('plan', 'specification') THEN 'project' ELSE "w"."kind" END,
+  COALESCE("w"."plan_status", CASE WHEN "w"."kind" = 'issue-plan' THEN 'active' ELSE 'draft' END), "w"."plan_source_ref",
   "w"."current_revision_id", "w"."created_at", "w"."updated_at"
 FROM "projects_wiki_pages" "w"
-WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification') AND "w"."deleted_at" IS NULL
+WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification')
 ON CONFLICT DO NOTHING;
 END $$;
 
 -- Backfill B2: native Docs plan rows without a Wiki source move directly.
+DO $$
+BEGIN
+  IF to_regclass('projects_wiki_plan_metadata') IS NULL THEN RETURN; END IF;
+  UPDATE projects_plans p
+  SET kind = m.kind, status = m.status, summary = m.summary
+  FROM projects_wiki_plan_metadata m JOIN projects_wiki_pages w ON w.id = m.page_id
+  WHERE p.id = w.id AND w.kind = 'plan'
+    AND p.current_revision_id IS NOT DISTINCT FROM w.current_revision_id;
+END $$;
+
 -- Branches on the compat column: databases that applied the pre-freeze M6b
 -- removal treat every plan row as native.
 DO $$
@@ -109,7 +121,7 @@ BEGIN
       "d"."title", "d"."plan_summary", "d"."plan_kind", "d"."plan_status", "d"."plan_source_ref",
       "d"."published_revision_id", "d"."created_at", "d"."updated_at"
     FROM "projects_docs_pages" "d"
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL
     ON CONFLICT DO NOTHING;
   ELSE
     INSERT INTO "projects_plans"
@@ -118,7 +130,7 @@ BEGIN
       "d"."title", "d"."plan_summary", "d"."plan_kind", "d"."plan_status", "d"."plan_source_ref",
       "d"."published_revision_id", "d"."created_at", "d"."updated_at"
     FROM "projects_docs_pages" "d"
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -132,12 +144,13 @@ BEGIN
 SELECT "r"."id", "r"."tenant_id", "w"."project_id", "r"."page_id",
   ROW_NUMBER() OVER (PARTITION BY "r"."page_id" ORDER BY "r"."created_at", "r"."id"),
   "r"."title", "r"."body", "r"."content_format", "r"."content_json", "r"."content_schema_version",
-  "w"."plan_status", "w"."plan_summary", "w"."plan_source_ref",
+  COALESCE("w"."plan_status", "p"."status"), COALESCE("w"."plan_summary", "p"."summary"), "w"."plan_source_ref",
   CASE WHEN "r"."author_user_id" IS NULL THEN NULL ELSE 'user' END, "r"."author_user_id",
   "r"."created_at"
 FROM "projects_wiki_revisions" "r"
 JOIN "projects_wiki_pages" "w" ON "w"."id" = "r"."page_id"
-WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification') AND "w"."deleted_at" IS NULL
+JOIN "projects_plans" "p" ON "p"."id" = "w"."id"
+WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification')
 ON CONFLICT DO NOTHING;
 END $$;
 
@@ -162,7 +175,7 @@ BEGIN
     ) "numbered" ON "numbered"."id" = "rv"."id"
     LEFT JOIN "projects_docs_revision_sections" "s"
       ON "s"."revision_id" = "rv"."id" AND "s"."key" = 'body'
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL
     ON CONFLICT DO NOTHING;
   ELSE
     INSERT INTO "projects_plan_revisions"
@@ -181,7 +194,7 @@ BEGIN
     ) "numbered" ON "numbered"."id" = "rv"."id"
     LEFT JOIN "projects_docs_revision_sections" "s"
       ON "s"."revision_id" = "rv"."id" AND "s"."key" = 'body'
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -210,7 +223,7 @@ BEGIN
 SELECT 'plna_legacy_issue_' || "w"."id", "w"."tenant_id", "w"."project_id", "w"."id",
   'issue', "w"."issue_id", 'plans', NULL, NULL, NULL, "w"."created_at"
 FROM "projects_wiki_pages" "w"
-WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification') AND "w"."deleted_at" IS NULL
+WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification')
   AND "w"."issue_id" IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM "projects_plan_associations" "a"
@@ -224,7 +237,7 @@ INSERT INTO "projects_plan_associations"
 SELECT 'plna_legacy_run_' || "w"."id", "w"."tenant_id", "w"."project_id", "w"."id",
   'run', "w"."run_id", 'documents', NULL, NULL, NULL, "w"."created_at"
 FROM "projects_wiki_pages" "w"
-WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification') AND "w"."deleted_at" IS NULL
+WHERE "w"."kind" IN ('issue-plan', 'plan', 'specification')
   AND "w"."run_id" IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM "projects_plan_associations" "a"
@@ -248,7 +261,7 @@ BEGIN
       "l"."created_by_user_id", "l"."created_by_execution_id", "l"."created_at"
     FROM "projects_docs_page_links" "l"
     JOIN "projects_docs_pages" "d" ON "d"."id" = "l"."page_id"
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL AND "d"."wiki_source_id" IS NULL
     ON CONFLICT DO NOTHING;
   ELSE
     INSERT INTO "projects_plan_associations"
@@ -259,7 +272,28 @@ BEGIN
       "l"."created_by_user_id", "l"."created_by_execution_id", "l"."created_at"
     FROM "projects_docs_page_links" "l"
     JOIN "projects_docs_pages" "d" ON "d"."id" = "l"."page_id"
-    WHERE "d"."plan_kind" IS NOT NULL AND "d"."lifecycle" <> 'archived'
+    WHERE "d"."plan_kind" IS NOT NULL
     ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
+
+-- Verification is blocking: ON CONFLICT must never hide a missing or
+-- divergent legacy revision. The source tables remain intact on failure.
+DO $$
+BEGIN
+  IF to_regclass('projects_wiki_pages') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM projects_wiki_pages w
+      LEFT JOIN projects_plans p ON p.id = w.id
+      WHERE w.kind IN ('issue-plan', 'plan', 'specification') AND p.id IS NULL
+    ) OR EXISTS (
+      SELECT 1 FROM projects_wiki_revisions r
+      JOIN projects_wiki_pages w ON w.id = r.page_id
+      LEFT JOIN projects_plan_revisions p ON p.id = r.id AND p.plan_id = r.page_id
+      WHERE w.kind IN ('issue-plan', 'plan', 'specification')
+        AND (p.id IS NULL OR sha256(convert_to(p.body_markdown, 'UTF8')) <> sha256(convert_to(r.body, 'UTF8')))
+    ) THEN
+      RAISE EXCEPTION 'Wiki Plan extraction verification failed; source records retained';
+    END IF;
   END IF;
 END $$;

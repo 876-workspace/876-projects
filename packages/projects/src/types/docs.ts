@@ -49,6 +49,7 @@ export const docsPageSchema = z.object({
   parentPageId: z.string().nullable(),
   navigationOrder: z.number().nullable(),
   publishedRevisionId: z.string().nullable(),
+  structureVersion: z.number().int().positive().default(1),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -122,7 +123,9 @@ export const docsRevisionSchema = z.object({
   baseRevision: z.string().nullable(),
   headRevision: z.string().nullable(),
   mergeRevision: z.string().nullable(),
-  draftedBy: docsDraftedBySchema,
+  draftedBy: docsDraftedBySchema.extend({
+    kind: z.enum(['execution', 'user', 'generator']),
+  }),
   reason: z.string().nullable(),
   createdAt: z.number(),
   publishedAt: z.number().nullable(),
@@ -157,6 +160,7 @@ export const docsDraftSectionInputSchema = z.strictObject({
 export type DocsDraftSectionInput = z.infer<typeof docsDraftSectionInputSchema>
 
 export const docsDraftCreateInputSchema = z.strictObject({
+  expectedStructureVersion: z.number().int().positive().optional(),
   runId: z.string().min(1),
   executionId: z.string().min(1).nullable().optional(),
   branch: z.string().trim().min(1).max(300).nullable().optional(),
@@ -267,18 +271,6 @@ export const docsContextStubSchema = z.strictObject({
   path: z.string(),
 })
 export type DocsContextStub = z.infer<typeof docsContextStubSchema>
-
-export const docsNavigationSchema = z.object({
-  object: z.literal('projects.docs-navigation'),
-  id: z.string(),
-  tenantId: z.string(),
-  projectId: z.string(),
-  pageId: z.string(),
-  parentId: z.string().nullable(),
-  category: z.string().nullable(),
-  order: z.number(),
-})
-export type DocsNavigation = z.infer<typeof docsNavigationSchema>
 
 export const docsAliasSchema = z.object({
   object: z.literal('projects.docs-alias'),
@@ -426,6 +418,10 @@ export const docsContextResultSchema = z.strictObject({
     contracts: z.array(docsContextContractSchema),
     baseRevision: z.string().nullable(),
     headRevision: z.string().nullable(),
+    source: z.enum(['caller', 'recorded-run', 'github-pr']),
+    observedAt: z.number().nullable(),
+    serverOnlyPaths: z.array(z.string()),
+    warnings: z.array(z.string()),
   }),
   entities: z.array(docsContextEntitySchema),
   proposedStubs: z.array(docsContextStubSchema),
@@ -530,7 +526,7 @@ export const docsSectionKeySchema = z
 export const docsApplyPageCreateSchema = z.strictObject({
   key: docsPageKeySchema,
   title: z.string().trim().min(1).max(300),
-  summary: z.string().trim().max(2000).nullable().optional(),
+  summary: z.string().trim().max(160).nullable().optional(),
   entityId: z.string().min(1).nullable().optional(),
   mode: docsPageModeSchema,
   audience: docsAudienceSchema,
@@ -555,6 +551,7 @@ export type DocsApplyPatchSection = z.infer<typeof docsApplyPatchSectionSchema>
 export const docsApplyPatchInputSchema = z
   .strictObject({
     operation: z.literal('patch'),
+    expectedStructureVersion: z.number().int().positive().optional(),
     pageRef: z.string().trim().min(1).max(320).nullable().optional(),
     createPage: docsApplyPageCreateSchema.nullable().optional(),
     sections: z.array(docsApplyPatchSectionSchema).min(1).max(200),

@@ -20,7 +20,7 @@ export const mergedPullRequestSchema = z.object({
     // Captured when the signed envelope carries it. Receipts enqueued
     // before this field existed parse without it and must never gain a
     // fabricated base revision downstream.
-    base: z.object({ sha: shaSchema }).optional(),
+    base: z.object({ sha: shaSchema, ref: z.string().optional() }).optional(),
   }),
 })
 

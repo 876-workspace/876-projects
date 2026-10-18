@@ -121,6 +121,7 @@ beforeEach(() => {
   mocks.provider.mockResolvedValue({
     getIssue: mocks.get,
     listPullRequestFiles: mocks.listFiles,
+    repository: { defaultBranch: 'main' },
   })
   mocks.get.mockResolvedValue({ externalId: '900', state: 'closed' })
   mocks.listFiles.mockResolvedValue([])
@@ -422,6 +423,7 @@ describe('GitHub signed inbound issue events', () => {
             'apps/projects-api/src/old.ts',
             'apps/projects-api/src/touched.ts',
           ],
+          defaultBranch: false,
         }
       )
     }

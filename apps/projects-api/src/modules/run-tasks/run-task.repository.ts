@@ -17,7 +17,7 @@ export type TaskRow = {
   tenantId: string
   projectId: string
   issueId: string
-  planPageId: string | null
+  planId: string | null
   milestoneKey: string | null
   parentTaskId: string | null
   key: string | null
@@ -146,7 +146,7 @@ export async function createTask(params: {
   tenantId: string
   projectId: string
   issueId: string
-  planPageId: string | null
+  planId: string | null
   milestoneKey: string | null
   parentTaskId: string | null
   key: string | null
@@ -200,7 +200,7 @@ export async function updateTask(
     content: string | null
     activeForm: string | null
     taskClass: string | null
-    planPageId: string | null
+    planId: string | null
     milestoneKey: string | null
     parentTaskId: string | null
     key: string | null

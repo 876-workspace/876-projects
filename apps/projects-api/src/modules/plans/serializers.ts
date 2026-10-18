@@ -140,12 +140,8 @@ export function serializePlanRevisionRecord(
 
 export { serializePlanPageSummary } from './plan-serializers.js'
 
-// Raw plan kinds the plan sub-API accepts. A 'plan' row without metadata
-// parses `kind: undefined` and throws the same Zod error the legacy path
-// throws.
 const PLAN_LIST_KINDS = new Set([
   'issue-plan',
-  'plan',
   'exploration',
   'project',
   'milestone-plan',
@@ -155,12 +151,6 @@ export function isPlanKind(kind: string | null): boolean {
   return kind !== null && PLAN_LIST_KINDS.has(kind)
 }
 
-/**
- * The legacy `summarizePlan` branching: issue-plan rows report kind
- * 'implementation' with row-level status/summary; 'plan' rows report the
- * folded values; a 'plan' row without metadata parses `kind: undefined`
- * and throws the same Zod error the legacy path throws.
- */
 export function serializePlanSummary(params: {
   plan: Plan
   format: 'markdown' | 'richdoc'
@@ -168,22 +158,13 @@ export function serializePlanSummary(params: {
 }) {
   const { plan, format, revisionCount } = params
   const isIssuePlan = plan.kind === 'issue-plan'
-  const missingMetadata = plan.kind === 'plan'
   return planSummarySchema.parse({
     object: 'projects.plan',
     id: plan.id,
     projectId: plan.projectId,
     title: plan.title,
-    kind: isIssuePlan
-      ? 'implementation'
-      : missingMetadata
-        ? undefined
-        : plan.kind,
-    status: isIssuePlan
-      ? (plan.status ?? 'active')
-      : missingMetadata
-        ? undefined
-        : plan.status,
+    kind: isIssuePlan ? 'implementation' : plan.kind,
+    status: isIssuePlan ? (plan.status ?? 'active') : (plan.status ?? 'draft'),
     summary: plan.summary,
     format,
     updatedAt: Number(plan.updatedAt),
