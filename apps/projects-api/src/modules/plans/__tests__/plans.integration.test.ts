@@ -250,6 +250,40 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       expect(updated.page.body).toBe('Kept body')
     })
 
+    it('rejects invalid status transitions without adding a revision', async () => {
+      const created = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Transition plan',
+          kind: 'exploration',
+          body: 'Body',
+          authorUserId: 'usr_human',
+        })
+      )
+
+      const invalid = await plans.update(
+        organizationId,
+        projectId,
+        created.id,
+        {
+          status: 'completed',
+          expectedRevisionId: created.page.currentRevisionId ?? '',
+          authorUserId: 'usr_human',
+        }
+      )
+      expect(invalid.error?.code).toBe('projects/invalid-request')
+
+      const unchanged = data(
+        await plans.retrieve(organizationId, projectId, created.id)
+      )
+      expect(unchanged.status).toBe('draft')
+      expect(unchanged.page.currentRevisionId).toBe(
+        created.page.currentRevisionId
+      )
+      expect(
+        await prisma.planRevision.count({ where: { planId: created.id } })
+      ).toBe(1)
+    })
+
     it('lists plan summaries and reports unknown pages', async () => {
       const created = data(
         await plans.create(organizationId, projectId, {
