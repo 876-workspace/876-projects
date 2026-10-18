@@ -213,6 +213,7 @@ Docs pages, sections, revisions or publications.
       Plan summary and pinned snapshot serializers now reject null/unknown stored
       status rather than normalizing it to `draft` or `active`; active Issue Plan
       filters no longer match a null-status row. A corruption regression passes;
+      an invalid `draft` → `completed` transition is rejected without a revision;
       the end-to-end status/kind/ownership sweep remains open.)
 - [x] Remove leftover Plan-specific comments/metadata semantics from Docs models
       where they describe a superseded ownership design. (Oct 18: removed the
@@ -871,7 +872,7 @@ Follow-up commits: `7da8fbde4` fixes complete Live seed metadata/section drift;
 `256a3c38e` removes unused DocsPageLink metadata. Plan status serialization now
 rejects corrupt null values instead of applying a legacy default, and issue-plan
 selection/search no longer treats null as active. The Plans database suite passes
-22/22 and the Projects API TypeScript check exits 0. The current semantic status,
+23/23 and the Projects API TypeScript check exits 0. The current semantic status,
 kind and ownership sweep remains open.
 
 The Plan identifier source scan found no runtime `planPageId` compatibility
