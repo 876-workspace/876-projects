@@ -217,6 +217,7 @@ export async function createPlan(
 export type UpdatePlanResult =
   | { status: 'ok' }
   | { status: 'conflict'; currentRevisionId: string | null }
+  | { status: 'invalid-status'; error: string }
   | { status: 'not-found' }
 
 export async function updatePlan(
@@ -239,9 +240,13 @@ export async function updatePlan(
     // Lock first and compare before any write; a mismatch returns without
     // touching the plan or revisions.
     const locked = await tx.$queryRaw<
-      { id: string; currentRevisionId: string | null }[]
+      {
+        id: string
+        currentRevisionId: string | null
+        status: string | null
+      }[]
     >`
-      SELECT id, current_revision_id AS "currentRevisionId"
+      SELECT id, current_revision_id AS "currentRevisionId", status
       FROM projects_plans
       WHERE id = ${planId} AND tenant_id = ${tenantId} AND project_id = ${projectId}
         AND kind IS NOT NULL AND kind <> 'issue-plan'
@@ -253,6 +258,20 @@ export async function updatePlan(
         status: 'conflict',
         currentRevisionId: locked[0].currentRevisionId,
       } as const
+    }
+    const planStatus = locked[0].status
+    if (
+      planStatus === null ||
+      !Object.hasOwn(PLAN_STATUS_TRANSITIONS, planStatus)
+    )
+      throw new Error(`Invalid canonical Plan status: ${planStatus}`)
+    if (input.status !== undefined) {
+      const checked = transitionPlanStatus(
+        planStatus as PlanStatus,
+        input.status
+      )
+      if (!checked.ok)
+        return { status: 'invalid-status', error: checked.error } as const
     }
     // Serialize edits so metadata-only changes also get a faithful revision.
     const plan = await tx.plan.update({

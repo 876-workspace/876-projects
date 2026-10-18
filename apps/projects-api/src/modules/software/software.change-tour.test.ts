@@ -110,7 +110,7 @@ describe('Change Tour projection', () => {
     ])
     mocks.plan.mockResolvedValue({
       id: 'revision-1',
-      pageId: 'page-1',
+      planId: 'page-1',
       body: '**Goal:** Customers can be created.',
     })
     mocks.decisions.mockResolvedValue([
@@ -124,7 +124,7 @@ describe('Change Tour projection', () => {
     const result = await getChangeTour('org-1', 'project-1', 'PROJ-1', 'run-1')
     expect(result.data?.run.id).toBe('run-1')
     expect(result.data?.whatChanged).toBe('First change')
-    expect(result.data?.plan?.revisionId).toBe('revision-1')
+    expect(result.data?.plan?.planRevisionId).toBe('revision-1')
     expect(result.data?.deviations).toHaveLength(1)
     expect(mocks.decisions).toHaveBeenCalledWith('tenant-1', 'run-1')
   })

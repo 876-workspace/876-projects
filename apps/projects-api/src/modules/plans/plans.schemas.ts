@@ -18,7 +18,6 @@ export const summariesQuerySchema = z.strictObject({
   runId: z.string().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),
-  parentPageId: z.string().trim().min(1).nullable().optional(),
 })
 
 export type SummariesQuery = z.infer<typeof summariesQuerySchema>

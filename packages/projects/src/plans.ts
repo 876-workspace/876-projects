@@ -24,7 +24,6 @@ export const planPageSchema = z.object({
   content: z.unknown().optional(),
   contentSchemaVersion: z.number().nullable().optional(),
   currentRevisionId: z.string().nullable().optional(),
-  parentPageId: z.string().nullable(),
   issueId: z.string().nullable(),
   runId: z.string().nullable(),
   kind: planPageKindSchema.nullable(),
@@ -59,7 +58,7 @@ export type PlanPageSummaryList = z.infer<typeof planPageSummaryListSchema>
 export const planRevisionSchema = z.object({
   object: z.literal('projects.plan-revision'),
   id: z.string(),
-  pageId: z.string(),
+  planId: z.string(),
   title: z.string(),
   contentFormat: z.string().optional(),
   content: z.unknown().optional(),
@@ -77,7 +76,6 @@ export interface ListPlanSummariesQuery {
   runId?: string
   limit?: number
   startingAfter?: string
-  parentPageId?: string | null
 }
 
 export const planKindSchema = z.enum([

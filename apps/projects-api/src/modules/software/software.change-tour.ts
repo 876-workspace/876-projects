@@ -81,7 +81,11 @@ export async function getChangeTour(
         status: item.status,
       })),
     plan: plan
-      ? { pageId: plan.pageId, revisionId: plan.id, goal: truncate(goal, 500) }
+      ? {
+          planId: plan.planId,
+          planRevisionId: plan.id,
+          goal: truncate(goal, 500),
+        }
       : null,
     whatChanged:
       truncate(selectedReport?.summary || run.completionSummary, 1200) ||

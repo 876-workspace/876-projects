@@ -62,7 +62,6 @@ function makePlan(overrides?: Partial<Plan>): Plan {
       slug: 'intent',
       title: 'Intent',
       body: '# Intent\n\nDesign before work',
-      parentPageId: null,
       issueId: null,
       runId: null,
       kind: null,

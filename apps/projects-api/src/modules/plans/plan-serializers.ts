@@ -6,7 +6,6 @@ export type PlanPageRow = {
   projectId: string
   slug: string
   title: string
-  parentPageId: string | null
   issueId: string | null
   runId: string | null
   kind: string | null
@@ -21,7 +20,7 @@ export type PlanPageRow = {
 export type PlanRevisionRow = {
   id: string
   tenantId: string
-  pageId: string
+  planId: string
   title: string
   body: string
   contentFormat: string
@@ -44,7 +43,6 @@ export type SerializedPlanPage = {
   contentFormat: string
   content: unknown
   currentRevisionId: string | null
-  parentPageId: string | null
   issueId: string | null
   runId: string | null
   kind: string | null
@@ -61,7 +59,7 @@ export type SerializedPlanPage = {
 export type SerializedPlanRevision = {
   object: 'projects.plan-revision'
   id: string
-  pageId: string
+  planId: string
   title: string
   body: string
   contentFormat: string
@@ -90,7 +88,6 @@ export function serializePlanPageSummary(
     slug: row.slug,
     title: row.title,
     currentRevisionId: row.currentRevisionId,
-    parentPageId: row.parentPageId,
     issueId: row.issueId,
     runId: row.runId,
     kind: row.kind,
@@ -125,7 +122,7 @@ export function serializePlanRevision(
   return {
     object: 'projects.plan-revision',
     id: row.id,
-    pageId: row.pageId,
+    planId: row.planId,
     title: row.title,
     body: row.body,
     contentFormat: row.contentFormat,

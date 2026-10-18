@@ -40,7 +40,6 @@ export function createPlansRouter() {
         await pageService.listPageSummaries(p.organizationId, p.projectId, {
           limit: q.limit ?? 25,
           starting_after: q.starting_after,
-          parent_page_id: q.parentPageId,
           issue_id: q.issueId,
           run_id: q.runId,
         }),

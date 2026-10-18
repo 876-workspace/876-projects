@@ -349,11 +349,7 @@ export const softwareReconcileInputSchema = z.strictObject({
   behaviorChange: z.boolean().optional(),
 })
 
-export const docsHealthSchema = z.enum([
-  'clean',
-  'needs-attention',
-  'failing',
-])
+export const docsHealthSchema = z.enum(['clean', 'needs-attention', 'failing'])
 export type DocsHealth = z.infer<typeof docsHealthSchema>
 
 export const softwareReconcileResultSchema = z.object({
@@ -370,7 +366,9 @@ export const softwareReconcileResultSchema = z.object({
       waived: z.number(),
     })
     .optional(),
-  unresolvedFlags: z.array(z.enum(['new-feature', 'behavior-change'])).default([]),
+  unresolvedFlags: z
+    .array(z.enum(['new-feature', 'behavior-change']))
+    .default([]),
   staleGeneratedSections: z.array(z.string()).default([]),
   possiblyStaleSections: z.array(z.string()).default([]),
   linkedEntities: z.number(),
@@ -395,7 +393,11 @@ export const softwareChangeTourSchema = z.object({
     z.object({ id: z.string(), number: z.number(), status: z.string() })
   ),
   plan: z
-    .object({ pageId: z.string(), revisionId: z.string(), goal: z.string() })
+    .strictObject({
+      planId: z.string(),
+      planRevisionId: z.string(),
+      goal: z.string(),
+    })
     .nullable(),
   whatChanged: z.string(),
   why: z.string(),
@@ -506,4 +508,6 @@ export type SoftwareWorkLinkInput = z.infer<typeof softwareWorkLinkInputSchema>
 export type SoftwareReconcileInput = z.infer<
   typeof softwareReconcileInputSchema
 >
-export type SoftwareReconcileResult = z.infer<typeof softwareReconcileResultSchema>
+export type SoftwareReconcileResult = z.infer<
+  typeof softwareReconcileResultSchema
+>

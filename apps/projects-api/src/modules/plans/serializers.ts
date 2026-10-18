@@ -42,7 +42,6 @@ export function toPlanRow(plan: Plan, ownership: PrimaryIssueRun): PlanPageRow {
     projectId: plan.projectId,
     slug: plan.key,
     title: plan.title,
-    parentPageId: null,
     issueId: ownership.issueId,
     runId: ownership.runId,
     kind: rawKind,
@@ -68,7 +67,7 @@ export function toPlanRevisionRow(
   return {
     id: revision.id,
     tenantId: revision.tenantId,
-    pageId: planId,
+    planId,
     title: revision.title,
     body: revision.bodyMarkdown,
     contentFormat: revision.contentFormat,

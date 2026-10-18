@@ -17,13 +17,14 @@ describe('Plan transport', () => {
       limit: 5,
       milestoneId: 'ms_1',
       status: 'active',
+      q: 'body phrase',
       starting_after: 'wpg_0',
     })
     expect(mock).toHaveBeenCalledWith(
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&milestoneId=ms_1&limit=5&starting_after=wpg_0',
+        path: '/v1/organizations/org%201/projects/prj%2F1/plans?status=active&milestoneId=ms_1&q=body+phrase&limit=5&starting_after=wpg_0',
         signal: undefined,
       },
       planListSchema

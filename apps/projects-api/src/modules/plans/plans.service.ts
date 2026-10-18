@@ -349,6 +349,14 @@ export async function update(
   )
   if (written.status === 'not-found')
     return { data: null, error: getError('projects/plan-not-found') }
+  if (written.status === 'invalid-status')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'status',
+        description: written.error,
+      }),
+    }
   if (written.status === 'conflict')
     return {
       data: null,
@@ -662,7 +670,6 @@ export async function listPageSummaries(
   query: {
     limit: number
     starting_after?: string
-    parent_page_id?: string | null
     issue_id?: string
     run_id?: string
   }
@@ -675,7 +682,6 @@ export async function listPageSummaries(
     {
       limit: query.limit,
       startingAfter: query.starting_after,
-      parentPlanId: query.parent_page_id,
       issueId: query.issue_id,
       runId: query.run_id,
     }

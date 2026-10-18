@@ -92,6 +92,7 @@ export function createPlansResource(runtime: Runtime) {
         'status',
         'kind',
         'milestoneId',
+        'q',
         'limit',
         'starting_after',
       ] as const)
@@ -227,8 +228,6 @@ export function createPlansResource(runtime: Runtime) {
         search.set('limit', String(params.limit))
       if (params.startingAfter)
         search.set('starting_after', params.startingAfter)
-      if (params.parentPageId !== undefined && params.parentPageId !== null)
-        search.set('parentPageId', params.parentPageId)
       if (params.issueId) search.set('issueId', params.issueId)
       if (params.runId) search.set('runId', params.runId)
       const suffix = search.size > 0 ? `?${search}` : ''

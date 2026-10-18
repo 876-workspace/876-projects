@@ -12,13 +12,16 @@ export async function resolvePlanRef(
   projectId: string,
   ref: string
 ): Promise<ResolvedPlan | null> {
+  // Keys are unique per Project, so both ref shapes filter on projectId
+  // rather than relying on a post-read tenant check.
   const plan = await prisma.plan.findFirst({
     where: {
       tenantId,
-      OR: [{ id: ref }, { projectId, key: ref }],
+      projectId,
+      OR: [{ id: ref }, { key: ref }],
     },
   })
-  if (!plan || plan.projectId !== projectId) return null
+  if (!plan) return null
   return { plan }
 }
 
@@ -32,7 +35,14 @@ export async function listPlansByIssue(
     where: {
       tenantId,
       projectId,
-      links: { some: { tenantId, targetType: 'issue', targetId: issueId } },
+      links: {
+        some: {
+          tenantId,
+          projectId,
+          targetType: 'issue',
+          targetId: issueId,
+        },
+      },
       ...(kind !== undefined ? planKindPredicateForRawKind(kind) : {}),
     },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
@@ -46,7 +56,12 @@ function planKindPredicateForRawKind(kind: string | null) {
     return {
       kind: { in: ['plan', 'exploration', 'project', 'milestone-plan'] },
     }
-  return { kind }
+  if (kind === 'implementation') return { kind: 'issue-plan' }
+  if (kind === 'exploration' || kind === 'project' || kind === 'milestone-plan')
+    return { kind }
+  // Only canonical folded/raw kinds and the canonical contract kinds may
+  // filter; anything else matches nothing instead of an unchecked equality.
+  return { kind: { in: [] as string[] } }
 }
 
 export async function latestRevision(plan: Plan): Promise<PlanRevision | null> {
@@ -96,18 +111,18 @@ export async function retrieveRevisionById(
 
 /**
  * Pinned plan revision body for change tours. Null when unresolved.
- * Field names match the tour contract (pageId is the owning plan id).
+ * The revision belongs to a canonical Plan identity.
  */
 export async function findPlanRevisionBody(
   tenantId: string,
   planId: string,
   revisionId: string
-): Promise<{ id: string; pageId: string; title: string; body: string } | null> {
+): Promise<{ id: string; planId: string; title: string; body: string } | null> {
   const revision = await retrieveRevisionById(planId, revisionId)
   if (!revision || revision.tenantId !== tenantId) return null
   return {
     id: revision.id,
-    pageId: revision.planId,
+    planId: revision.planId,
     title: revision.title,
     body: revision.bodyMarkdown,
   }
@@ -188,22 +203,18 @@ export async function primaryIssueRunForPlans(
 export type ListPlansForSummariesOptions = {
   limit: number
   startingAfter?: string
-  parentPlanId?: string | null
   issueId?: string
   runId?: string
 }
 
 /**
- * Summary listing. Plans have no hierarchy: a non-null parent filter matches
- * nothing, an absent one matches every plan.
+ * Summary listing over canonical Plans and their work associations.
  */
 export async function listPlansForSummaries(
   tenantId: string,
   projectId: string,
   options: ListPlansForSummariesOptions
 ): Promise<Plan[]> {
-  if (options.parentPlanId !== undefined && options.parentPlanId !== null)
-    return []
   return prisma.plan.findMany({
     where: {
       tenantId,
