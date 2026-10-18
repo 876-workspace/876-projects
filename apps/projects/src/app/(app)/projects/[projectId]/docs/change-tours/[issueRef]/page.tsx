@@ -10,7 +10,6 @@ import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectTabs } from '../../../_components/project-tabs'
-import { canAccess } from '@/lib/auth/access-context'
 
 type Props = {
   params: Promise<{ projectId: string; issueRef: string }>
@@ -23,18 +22,18 @@ const linkClass =
 const sectionTitle = 'text-fg mb-2 text-[13.5px] font-medium'
 
 export default async function ChangeTourPage({ params, searchParams }: Props) {
-  const access = await requireAppAccess({
+  await requireAppAccess({
     module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, issueRef } = await params
-  const base = `/projects/${encodeURIComponent(projectId)}/software`
+  const base = `/projects/${encodeURIComponent(projectId)}/docs`
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
         <Link href={base} className="hover:text-fg">
-          Software
+          Docs
         </Link>
       </p>
       <ProjectTabs projectId={projectId} />
@@ -88,7 +87,9 @@ async function TourData({
         <p className="text-fg-muted text-[12.5px]">
           {tour.issue.identifier} · Run {tour.run.number} · {tour.run.status}
         </p>
-        <h2 className="text-fg mt-2 text-[16px] font-medium">{tour.issue.title}</h2>
+        <h2 className="text-fg mt-2 text-[16px] font-medium">
+          {tour.issue.title}
+        </h2>
         {tour.plan ? (
           <p className="text-fg mt-2 text-[12.5px]">
             Plan goal: {tour.plan.goal}
@@ -185,7 +186,7 @@ async function TourData({
               <li key={entity.id}>
                 <Link
                   className={linkClass}
-                  href={`/projects/${encodeURIComponent(projectId)}/software/${encodeURIComponent(entity.key)}`}
+                  href={`/projects/${encodeURIComponent(projectId)}/docs/maintain/entities/${encodeURIComponent(entity.key)}`}
                 >
                   {entity.name}
                 </Link>

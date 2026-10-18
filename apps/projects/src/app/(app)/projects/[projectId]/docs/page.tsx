@@ -1,20 +1,22 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
+import { canAccess } from '@/lib/auth/access-context'
+import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/clients/projects'
 import { ProjectTabs } from '../_components/project-tabs'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { DocsShell, DocsSearchForm } from '@/features/docs/components/docs-shell'
+import {
+  DocsShell,
+  DocsSearchForm,
+} from '@/features/docs/components/docs-shell'
 import {
   DocsNavData,
+  DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
-import { buildDocsTree, docsPageHref, flattenDocsTree } from '@/features/docs/docs-tree'
 
 export const metadata = { title: 'Docs' }
 
@@ -25,19 +27,17 @@ export default async function DocsIndexPage({
   params: Promise<{ projectId: string }>
   searchParams: Promise<{ q?: string }>
 }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
-  const { orgId } = await requireProjectsContext()
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
   const { q } = await searchParams
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
   const query = (q ?? '').trim()
 
   if (query.length === 0) {
-    const nav = await projects.docs.pages(orgId, projectId)
-    if (!nav.error) {
-      const first = flattenDocsTree(buildDocsTree(nav.data)).at(0)
-      if (first) redirect(docsPageHref(base, first.key))
-    }
     return (
       <div className="projects-page flex flex-col gap-5">
         <p className="projects-eyebrow">
@@ -46,6 +46,11 @@ export default async function DocsIndexPage({
           </Link>
         </p>
         <ProjectTabs projectId={projectId} />
+        <DocsModeToggle
+          base={base}
+          userId={userId}
+          canMaintain={canAccess(access, 'docs.maintain')}
+        />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-fg text-[22px] font-semibold tracking-tight">
             Docs
@@ -59,10 +64,9 @@ export default async function DocsIndexPage({
             </Suspense>
           }
         >
-          <ProjectsEmptyState
-            title="No Docs pages yet"
-            description="Documentation appears here as durable software is documented."
-          />
+          <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+            <DocsHomeData orgId={orgId} projectId={projectId} base={base} />
+          </Suspense>
         </DocsShell>
       </div>
     )

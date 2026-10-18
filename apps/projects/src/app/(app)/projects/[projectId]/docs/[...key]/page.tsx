@@ -5,6 +5,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -16,6 +17,7 @@ import {
 import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
 import {
   DocsDetail,
+  DocsEntityRelations,
   DocsNavData,
   DocsPrevNext,
   DocsToc,
@@ -43,7 +45,10 @@ export default async function DocsPageDetailPage({
 }: {
   params: Promise<{ projectId: string; key: string[] }>
 }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, key } = await params
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
@@ -110,6 +115,16 @@ export default async function DocsPageDetailPage({
       >
         <DocsMobileSections detail={detail} />
         <DocsDetail detail={detail} />
+        {detail.page.entityId ? (
+          <Suspense fallback={null}>
+            <DocsEntityRelations
+              orgId={orgId}
+              projectId={projectId}
+              entityId={detail.page.entityId}
+              canMaintain={canAccess(access, 'docs.maintain')}
+            />
+          </Suspense>
+        ) : null}
         <p className="mt-8 text-[13px]">
           <Link
             href={`${docsPageHref(base, detail.page.key)}/revisions`}

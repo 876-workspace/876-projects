@@ -13,6 +13,78 @@ import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree'
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
+export async function DocsHomeData({
+  orgId,
+  projectId,
+  base,
+}: {
+  orgId: string
+  projectId: string
+  base: string
+}) {
+  const result = await projects.docs.pages(orgId, projectId)
+  if (result.error)
+    return (
+      <ProjectsNotice
+        title="Docs are unavailable"
+        description={result.error.message}
+      />
+    )
+  if (result.data.length === 0)
+    return (
+      <ProjectsEmptyState
+        title="No Docs pages yet"
+        description="Seed the software map from the repository, then document the first concept."
+      />
+    )
+  // The authored home has an explicit stable identity. Category order never
+  // decides the destination of the Docs root.
+  const home = result.data.find((page) => page.key === 'docs-home')
+  const authored = home
+    ? await projects.docs.pageByKey(orgId, projectId, home.key)
+    : null
+  const categories = buildDocsTree(result.data).filter(
+    (node) => node.page.id !== home?.id
+  )
+  return (
+    <div className="flex flex-col gap-8">
+      {authored?.data ? (
+        <DocsDetail detail={authored.data} />
+      ) : (
+        <h2 className="text-fg text-[22px] font-semibold">Documentation</h2>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {categories.map(({ page, children }) => (
+          <section key={page.id} className="border-line rounded-lg border p-4">
+            <h3 className="text-fg font-medium">
+              <Link className={linkClass} href={docsPageHref(base, page.key)}>
+                {page.title}
+              </Link>
+            </h3>
+            {page.summary ? (
+              <p className="text-fg-muted mt-2 text-[13px]">{page.summary}</p>
+            ) : null}
+            {children.length ? (
+              <ul className="mt-3 flex flex-col gap-2 text-[13px]">
+                {children.map((child) => (
+                  <li key={child.page.id}>
+                    <Link
+                      className={linkClass}
+                      href={docsPageHref(base, child.page.key)}
+                    >
+                      {child.page.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function generatedLabel(owner: string): string {
   if (owner === 'hybrid') return 'Hybrid'
   if (owner === 'authored') return 'Authored'
@@ -115,12 +187,9 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
   return (
     <article className="min-w-0">
       <header>
-        <p className="text-fg-muted text-[12.5px]">
-          {detail.page.mode} · {detail.page.audience}
-          {detail.page.lifecycle !== 'active'
-            ? ` · ${detail.page.lifecycle}`
-            : ''}
-        </p>
+        {detail.page.lifecycle === 'deprecated' ? (
+          <p className="text-fg-muted text-[12.5px]">Deprecated</p>
+        ) : null}
         <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
           {detail.page.title}
         </h1>
@@ -146,12 +215,6 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
                 {section.title}
               </a>
             </h2>
-            <p className="text-fg-muted mt-1 text-[12.5px]">
-              {generatedLabel(section.owner)} · v{section.version}
-              {section.verifiedAt !== null
-                ? ` · verified ${formatDateTime(section.verifiedAt)}`
-                : ''}
-            </p>
             {section.bodyMarkdown ? (
               <div className="mt-3">
                 <Markdown
@@ -162,7 +225,92 @@ export function DocsDetail({ detail }: { detail: DocsPageDetail }) {
           </section>
         ))}
       </div>
+      <footer className="text-fg-muted border-line mt-10 border-t pt-4 text-[12.5px]">
+        <p>Updated {formatDateTime(detail.page.updatedAt)}</p>
+        <details className="mt-2">
+          <summary className="cursor-pointer">Source and freshness</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {detail.sections.map((section) => (
+              <li key={section.id}>
+                {section.title}: {generatedLabel(section.owner)}
+                {section.verifiedRevision ? (
+                  <span className="ml-2 font-mono break-all">
+                    {section.verifiedRevision}
+                  </span>
+                ) : null}
+                {section.verifiedAt !== null
+                  ? ` · verified ${formatDateTime(section.verifiedAt)}`
+                  : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </footer>
     </article>
+  )
+}
+
+/**
+ * Reader-side entity context for a bound Docs page: the documented
+ * concept, its parent ("Part of"), and related concepts. Maintainers get
+ * links into Maintain; other readers see plain names, never diagnostics.
+ */
+export async function DocsEntityRelations({
+  orgId,
+  projectId,
+  entityId,
+  canMaintain,
+}: {
+  orgId: string
+  projectId: string
+  entityId: string
+  canMaintain: boolean
+}) {
+  const result = await projects.software.detail(orgId, projectId, entityId)
+  if (result.error) return null
+  const { entity, relations } = result.data
+  const maintainBase = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
+  const entityHref = `${maintainBase}/${encodeURIComponent(entity.key)}`
+
+  let parentName: string | null = null
+  if (entity.parentEntityId) {
+    const parent = await projects.software.retrieve(
+      orgId,
+      projectId,
+      entity.parentEntityId
+    )
+    if (!parent.error) parentName = parent.data.name
+  }
+
+  const renderName = (name: string, href: string) =>
+    canMaintain ? (
+      <Link href={href} className={linkClass}>
+        {name}
+      </Link>
+    ) : (
+      <span className="text-fg">{name}</span>
+    )
+
+  return (
+    <section aria-label="Related concepts" className="mt-8">
+      <p className="text-fg-muted text-[12.5px]">
+        Part of {renderName(entity.name, entityHref)}
+        {parentName ? <> · in {parentName}</> : null}
+      </p>
+      {relations.length ? (
+        <ul className="mt-2 flex flex-col gap-1 text-[12.5px]">
+          {relations.slice(0, 8).map((relation) => (
+            <li key={relation.id} className="text-fg-muted">
+              {relation.type}{' '}
+              {renderName(
+                relation.relatedEntity.name,
+                `${maintainBase}/${encodeURIComponent(relation.relatedEntity.key)}`
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   )
 }
 

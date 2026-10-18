@@ -11,7 +11,7 @@ export async function POST(
 ) {
   const auth = await requireApiAccess({
     module: 'documentation',
-    permission: 'projects.edit',
+    permission: 'docs.maintain',
   })
   if (auth.response) return auth.response
   const parsed = softwareReviewInputSchema.safeParse(

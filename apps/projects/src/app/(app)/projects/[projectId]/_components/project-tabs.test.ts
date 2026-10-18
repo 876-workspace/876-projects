@@ -11,7 +11,6 @@ describe('buildProjectTabs', () => {
       'Activity',
       'Plans',
       'Docs',
-      'Software',
       'Discussions',
       'Clients',
       'Gantt',

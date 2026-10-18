@@ -13,7 +13,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SoftwareReviewActions } from '@/features/software/components/software-review-actions'
 import { SourceReviewActions } from '@/features/software/components/source-review-actions'
-import { ProjectTabs } from '../../_components/project-tabs'
+import { ProjectTabs } from '../../../../_components/project-tabs'
 import { softwareKindLabel } from '@876/projects/software-vocabulary'
 import { termLabel } from '@876/projects/vocabulary'
 
@@ -24,17 +24,17 @@ const linkClass =
 
 export default async function SoftwareEntityPage({ params }: Props) {
   const access = await requireAppAccess({
-    module: 'documentation',
-    permission: 'projects.view',
+    module: 'projects',
+    permission: 'docs.maintain',
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, entityRef } = await params
-  const base = `/projects/${encodeURIComponent(projectId)}/software`
+  const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
         <Link href={base} className="hover:text-fg">
-          Software
+          Docs Maintain
         </Link>
       </p>
       <ProjectTabs projectId={projectId} />
@@ -43,7 +43,7 @@ export default async function SoftwareEntityPage({ params }: Props) {
           orgId={orgId}
           projectId={projectId}
           entityRef={entityRef}
-          canEdit={canAccess(access, 'projects.edit')}
+          canMaintain={canAccess(access, 'docs.maintain')}
         />
       </Suspense>
     </div>
@@ -54,12 +54,12 @@ async function SoftwareEntityData({
   orgId,
   projectId,
   entityRef,
-  canEdit,
+  canMaintain,
 }: {
   orgId: string
   projectId: string
   entityRef: string
-  canEdit: boolean
+  canMaintain: boolean
 }) {
   const result = await projects.software.detail(orgId, projectId, entityRef)
   if (result.error)
@@ -102,7 +102,7 @@ async function SoftwareEntityData({
           {entity.verificationState} · {entity.confidence} confidence ·{' '}
           {entity.docDepth} documentation
         </p>
-        {canEdit ? (
+        {canMaintain ? (
           <SoftwareReviewActions
             projectId={projectId}
             entityRef={entity.key}
@@ -174,7 +174,7 @@ async function SoftwareEntityData({
                       </a>
                     ) : null}
                   </div>
-                  {canEdit &&
+                  {canMaintain &&
                   (link.binding.kind === 'path' ||
                     link.binding.kind === 'symbol') ? (
                     <SourceReviewActions
@@ -206,7 +206,7 @@ async function SoftwareEntityData({
                 <li key={relation.id}>
                   {relation.type}{' '}
                   <Link
-                    href={`${base}/software/${encodeURIComponent(relation.relatedEntity.key)}`}
+                    href={`${base}/entities/${encodeURIComponent(relation.relatedEntity.key)}`}
                     className={linkClass}
                   >
                     {relation.relatedEntity.name}

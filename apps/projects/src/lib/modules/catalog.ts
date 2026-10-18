@@ -53,6 +53,13 @@ export const PROJECTS_SURFACES: readonly ProjectsSurface[] = [
     available: true,
   },
   {
+    key: 'docs',
+    label: 'Docs',
+    description:
+      'Docs maintenance: coverage, obligations, and the software map.',
+    available: true,
+  },
+  {
     key: 'settings',
     label: 'Settings',
     description: 'Workspace configuration.',

@@ -37,6 +37,7 @@ function makeSection(
 function makeDetail(sections: DocsSection[]): DocsPageDetail {
   const page: DocsPage = {
     object: 'projects.docs-page',
+    structureVersion: 1,
     id: 'page-1',
     tenantId: 'ten',
     projectId: 'prj',

@@ -13,9 +13,10 @@ import { ProjectsSectionHeading } from '@/design-system/primitives/projects-sect
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectTabs } from '../_components/project-tabs'
+import { ProjectTabs } from '../../_components/project-tabs'
+import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 
-export const metadata = { title: 'Software' }
+export const metadata = { title: 'Docs Maintain' }
 
 type Props = {
   params: Promise<{ projectId: string }>
@@ -25,27 +26,38 @@ type Props = {
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
-export default async function SoftwarePage({ params, searchParams }: Props) {
-  await requireAppAccess({ module: 'documentation', permission: 'projects.view' })
-  const { orgId } = await requireProjectsContext()
+export default async function DocsMaintainPage({
+  params,
+  searchParams,
+}: Props) {
+  await requireAppAccess({
+    module: 'projects',
+    permission: 'docs.maintain',
+  })
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
+  const base = `/projects/${encodeURIComponent(projectId)}/docs`
   return (
     <div className="projects-page">
       <p className="projects-eyebrow">
-        <Link href="/projects" className="hover:text-fg">
-          Projects
+        <Link href={base} className="hover:text-fg">
+          Docs
         </Link>
       </p>
       <ProjectTabs projectId={projectId} />
+      <DocsModeToggle base={base} userId={userId} canMaintain mode="maintain" />
       <ProjectsPageHeader
-        title="Software"
-        description="Durable features, services, workflows and models behind this project. Pages grow as work touches each area."
+        title="Maintain"
+        description="Docs health at maintainer density: coverage, obligations, proposed names, stale bindings, and the software map behind the reader."
       />
       <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
       </Suspense>
+      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
+        <DocsCoverage orgId={orgId} projectId={projectId} />
+      </Suspense>
       <form
-        action={`/projects/${encodeURIComponent(projectId)}/software`}
+        action={`${base}/maintain`}
         className="flex max-w-xl gap-2"
         role="search"
       >
@@ -74,6 +86,81 @@ export default async function SoftwarePage({ params, searchParams }: Props) {
   )
 }
 
+async function DocsCoverage({
+  orgId,
+  projectId,
+}: {
+  orgId: string
+  projectId: string
+}) {
+  const result = await projects.docs.coverage(orgId, projectId)
+  if (result.error)
+    return (
+      <ProjectsNotice
+        title="Docs coverage could not be loaded"
+        description={result.error.message}
+      />
+    )
+  const coverage = result.data
+  const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
+  const counts: Array<[string, number]> = [
+    ['Needs review', coverage.counts['needs-review']],
+    ['Possibly stale', coverage.counts['possibly-stale']],
+    ['Stub', coverage.counts.stub],
+    ['Outline', coverage.counts.outline],
+    ['Documented', coverage.counts.documented],
+  ]
+  return (
+    <section aria-labelledby="maintain-coverage">
+      <ProjectsCard>
+        <ProjectsSectionHeading
+          id="maintain-coverage"
+          title="Coverage"
+          detail={`${coverage.counts.total} concepts tracked`}
+        />
+        <ul className="text-fg flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
+          {counts.map(([label, count]) => (
+            <li key={label}>
+              {label}: <strong>{count}</strong>
+            </li>
+          ))}
+        </ul>
+        {coverage.backfillQueue.length ? (
+          <>
+            <h3 className="text-fg mt-4 text-[12.5px] font-medium">
+              Backfill queue
+            </h3>
+            <ul className="mt-1 flex flex-col gap-1 text-[12.5px]">
+              {coverage.backfillQueue.slice(0, 8).map((entry) => (
+                <li
+                  key={entry.entityId}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <Link
+                    href={`${base}/${encodeURIComponent(entry.entityKey)}`}
+                    className={linkClass}
+                  >
+                    {entry.entityName}
+                  </Link>
+                  <StatusDot tone="neutral">{entry.state}</StatusDot>
+                  {entry.openObligations ? (
+                    <span className="text-fg-muted">
+                      {entry.openObligations} open{' '}
+                      {entry.openObligations === 1
+                        ? 'obligation'
+                        : 'obligations'}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </ProjectsCard>
+    </section>
+  )
+}
+
 async function SoftwareOverview({
   orgId,
   projectId,
@@ -90,7 +177,7 @@ async function SoftwareOverview({
       />
     )
   const overview = result.data
-  const base = `/projects/${encodeURIComponent(projectId)}/software`
+  const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
   return (
     <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
       <section aria-labelledby="software-about">
@@ -137,8 +224,7 @@ async function SoftwareOverview({
               naming review
             </li>
             <li>
-              {overview.needsAttention.pendingRuns} Runs need Docs
-              attention
+              {overview.needsAttention.pendingRuns} Runs need Docs attention
             </li>
           </ul>
           {overview.recent.length ? (
@@ -190,7 +276,8 @@ async function SoftwareList({
       />
     )
   const entities = result.data.data
-  const base = `/projects/${encodeURIComponent(projectId)}/software`
+  const entityBase = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
+  const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
     <section aria-label="Software map">
       <ProjectsCard>
@@ -212,7 +299,7 @@ async function SoftwareList({
             >
               <div>
                 <Link
-                  href={`${base}/${encodeURIComponent(entity.key)}`}
+                  href={`${entityBase}/${encodeURIComponent(entity.key)}`}
                   className={`${linkClass} text-fg font-medium no-underline hover:underline`}
                 >
                   {entity.name}

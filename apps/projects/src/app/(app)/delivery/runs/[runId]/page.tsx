@@ -60,6 +60,10 @@ export default async function DeliveryRunPage({
             canAccessModule(access, 'projects') &&
             canAccess(access, 'projects.view')
           }
+          canMaintainDocs={
+            canAccess(access, 'docs.maintain') ||
+            canAccess(access, 'projects.edit')
+          }
           canViewTranscripts={canAccess(access, 'delivery.transcripts')}
           canDownloadArchives={canAccess(access, 'delivery.download-archives')}
           params={params}

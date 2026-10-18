@@ -247,6 +247,7 @@ export async function RunDetailData({
   params,
   searchParams,
   canViewDocs = false,
+  canMaintainDocs = false,
   canViewTranscripts = false,
   canDownloadArchives = false,
 }: {
@@ -254,6 +255,7 @@ export async function RunDetailData({
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
   canViewDocs?: boolean
+  canMaintainDocs?: boolean
   canViewTranscripts?: boolean
   canDownloadArchives?: boolean
 }) {
@@ -278,17 +280,44 @@ export async function RunDetailData({
     DELIVERY_RUN_SECTIONS.find(
       (label) => label.toLowerCase() === activeSection
     ) ?? 'Overview'
+  const docsAttention =
+    result.data.docsStatus === 'needs-attention' ||
+    result.data.docsStatus === 'failing'
   return (
     <>
       {canViewDocs ? (
         <div className="mb-4 flex justify-end">
           <ProjectsButton
             variant="ghost"
-            href={`/projects/${encodeURIComponent(result.data.projectId)}/software/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
+            href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
           >
             <MapIcon aria-hidden="true" />
             View Change Tour
           </ProjectsButton>
+        </div>
+      ) : null}
+      {canViewDocs && docsAttention ? (
+        <div className="mb-4">
+          <ProjectsNotice
+            title={
+              result.data.docsStatus === 'failing'
+                ? 'Docs obligations are failing'
+                : 'Docs needs attention'
+            }
+            description={
+              canMaintainDocs ? (
+                <a
+                  href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/maintain`}
+                  className="underline underline-offset-4"
+                >
+                  Open Docs Maintain to resolve open obligations.
+                </a>
+              ) : (
+                'Documentation obligations are unresolved for this Run.'
+              )
+            }
+            tone="warning"
+          />
         </div>
       ) : null}
       <RunTabs
