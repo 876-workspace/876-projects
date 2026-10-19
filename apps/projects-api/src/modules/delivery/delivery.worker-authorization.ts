@@ -53,6 +53,36 @@ async function authorizeGrantedWorkerRequest(
   const capabilities = new Set(grant.capabilities ?? ROLE_CAPABILITIES.worker)
   const allowed = (capability: AgentCapability) => capabilities.has(capability)
   const route = `${input.method} ${input.route}`
+  if (route === 'POST /delivery/resume') {
+    const execution = await retrieveExecution(
+      input.organizationId,
+      grant.executionId
+    )
+    if (execution.error || !execution.data.harnessSessionId) return false
+    const session = await retrieveSession(
+      input.organizationId,
+      execution.data.harnessSessionId
+    )
+    const native = input.body.nativeSession
+    const issue =
+      typeof input.body.ref === 'string'
+        ? await retrieveIssue(input.organizationId, input.body.ref)
+        : null
+    return (
+      allowed('execution.self.write') &&
+      input.body.executionId === grant.executionId &&
+      (input.body.runId === undefined || input.body.runId === grant.runId) &&
+      (input.body.ref === undefined ||
+        (issue?.error === null && grant.issueIds.includes(issue.data.id))) &&
+      session.error === null &&
+      typeof native === 'object' &&
+      native !== null &&
+      'sessionId' in native &&
+      native.sessionId === session.data.externalSessionId &&
+      'harness' in native &&
+      native.harness === session.data.harnessKey
+    )
+  }
   if (route === 'POST /delivery/delegation-tokens/verify')
     return input.body.token === input.token
   if (route === 'GET /guidance/:slug') return allowed('projects.read')
@@ -101,6 +131,7 @@ async function authorizeGrantedWorkerRequest(
       'GET /delivery/runs/:runId',
       'GET /delivery/runs/:runId/context',
       'GET /delivery/runs/:runId/context/compact',
+      'GET /delivery/runs/:runId/plan',
       'GET /delivery/runs/:runId/tasks',
       'GET /delivery/runs/:runId/steps',
       'GET /delivery/runs/:runId/verifications',

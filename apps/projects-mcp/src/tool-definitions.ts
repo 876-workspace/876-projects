@@ -6,6 +6,7 @@ import { registerGuidanceTools } from './guidance-tools'
 import { registerPlanningTools } from './planning-tools'
 import { registerMilestoneWriteTools } from './milestone-tools'
 import { registerDevelopmentWorkTools } from './development-work-tools'
+import { registerDevelopmentResumeTools } from './development-resume-tools'
 import { registerLiveDeliveryTools } from './live-delivery-tools'
 import { registerRuntimeStateTools } from './runtime-state-tools'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools'
@@ -351,6 +352,7 @@ export function registerProjectTools(
   registerPlanningTools(server, client, config)
   registerMilestoneWriteTools(server, client, config)
   registerDevelopmentWorkTools(server, client, config)
+  registerDevelopmentResumeTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config)

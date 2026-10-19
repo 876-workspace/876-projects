@@ -39,6 +39,7 @@ export type EnforcementLevel = z.infer<typeof enforcementLevelSchema>
 
 /** Server read-time admission projection served per execution. */
 export const executionAdmissionSchema = z.object({
+  presenceObservedAt: z.number().nullable().optional(),
   state: admissionStateSchema,
   reasonCode: admissionReasonSchema.nullable(),
   level: enforcementLevelSchema,

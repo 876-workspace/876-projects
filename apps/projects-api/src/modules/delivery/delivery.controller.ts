@@ -76,6 +76,19 @@ import {
   updateStepBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+import { developmentResumeInputSchema } from '@876/projects/contracts'
+import { resumeDevelopment as resume } from './development-resume.service.js'
+
+export async function resumeDevelopment(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await resume(
+      params.organizationId,
+      developmentResumeInputSchema.parse(req.body)
+    )
+  )
+}
 
 export async function getDevelopmentPolicy(req: Request, res: Response) {
   const params = projectDevelopmentPolicyParamsSchema.parse(req.params)

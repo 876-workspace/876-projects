@@ -6,6 +6,16 @@ import * as controller from './discussions.controller.js'
 
 export function createDiscussionsRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.put(
+    '/:discussionId/issues/:issueRef',
+    [requireInternalKey, requireModules('projects')],
+    controller.setIssueLink
+  )
+  router.delete(
+    '/:discussionId/issues/:issueRef',
+    [requireInternalKey, requireModules('projects')],
+    controller.setIssueLink
+  )
 
   router.get(
     '/',

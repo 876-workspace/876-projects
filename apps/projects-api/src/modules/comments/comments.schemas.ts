@@ -17,6 +17,7 @@ export const commentParamsSchema = z.strictObject({
 
 export const listCommentsQuerySchema = z
   .strictObject({
+    order: z.enum(['oldest', 'newest']).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     starting_after: z.string().trim().min(1).optional(),
     ending_before: z.string().trim().min(1).optional(),

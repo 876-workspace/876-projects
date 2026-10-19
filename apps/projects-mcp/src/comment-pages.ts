@@ -28,6 +28,7 @@ export type CollectCommentsResult =
   { data: CollectedComments; error: null } | { data: null; error: ClientError }
 
 export type CollectCommentsOptions = {
+  order?: 'oldest' | 'newest'
   maxTotal?: number
   startingAfter?: string
 }
@@ -65,6 +66,7 @@ export async function collectIssueComments(
     await collectCursorPages({
       fetchPage: (page) =>
         client.comments.list(organizationId, issueRef, {
+          ...(options.order ? { order: options.order } : {}),
           limit: page.limit,
           ...(page.startingAfter !== undefined
             ? { startingAfter: page.startingAfter }

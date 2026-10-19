@@ -209,6 +209,19 @@ export function listReportsByRun(
   })
 }
 
+export function latestResumeReport(tenantId: string, runId: string) {
+  return prisma.executionReport.findFirst({
+    where: {
+      tenantId,
+      execution: { tenantId, runId, parentExecutionId: null },
+      kind: { in: ['implementation', 'handoff', 'orchestration'] },
+      artifactType: null,
+    },
+    select: { id: true, executionId: true, summary: true, createdAt: true },
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+  })
+}
+
 const REPORT_SUMMARY_SELECT = {
   id: true,
   tenantId: true,

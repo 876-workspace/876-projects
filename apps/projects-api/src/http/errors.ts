@@ -2,6 +2,55 @@ import type { HttpStatusCode } from '@876/core'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/resume-assignment-not-found': {
+    message: 'No eligible existing assignment matches this continuation.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/resume-assignment-ambiguous': {
+    message:
+      'Select an existing Run from the matching continuation candidates.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/resume-run-terminal': {
+    message:
+      'This Run is terminal. Additional implementation requires a new Run.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/resume-authorization-required': {
+    message:
+      'Current native-session authorization is required before resuming implementation.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/resume-presence-degraded': {
+    message:
+      'Observed runtime admission is unavailable. Repair the actual native observer binding.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/resume-runtime-busy': {
+    message:
+      'A fresh runtime still owns this Run. Wait for that owner to release the assignment.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/native-task-sync-unsupported': {
+    message:
+      'Native Task synchronization is disabled by the Project policy. Continue implementation with Projects Tasks.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/task-sync-session-mismatch': {
+    message:
+      'The native Task source does not match this Harness Session and Project. Continue without repeating the same snapshot.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/native-task-source-missing': {
+    message:
+      'The native Task source Harness Session does not exist. Continue implementation and correct the source before submitting another snapshot.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/native-task-snapshot-invalid': {
+    message:
+      'The native Task snapshot has invalid identities or parent relationships. Correct the snapshot before submitting it again.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/authorization-denied': {
     message:
       'Current session permission does not authorize this work mutation.',

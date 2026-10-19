@@ -125,6 +125,18 @@ export async function retrieveSessionBySourceRef(
   return row as HarnessSessionRow | null
 }
 
+export async function findNativeSessions(
+  tenantId: string,
+  externalSessionId: string
+) {
+  const rows = await prisma.harnessSession.findMany({
+    where: { tenantId, externalSessionId, status: 'active' },
+    orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
+    take: 100,
+  })
+  return rows as HarnessSessionRow[]
+}
+
 export async function createSession(params: {
   id: string
   tenantId: string

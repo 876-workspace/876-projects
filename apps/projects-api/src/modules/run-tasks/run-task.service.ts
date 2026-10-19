@@ -608,15 +608,17 @@ export async function syncTasks(
   if (!policy.data.nativeTaskSync)
     return {
       data: null,
-      error: getError('projects/invalid-request', {
-        description:
-          'Native task sync is disabled by this project’s development policy.',
-      }),
+      error: getError('projects/native-task-sync-unsupported'),
     }
   const sessionResult = await sessionService.retrieveSession(
     organizationId,
     body.source.sessionId
   )
+  if (sessionResult.error?.code === 'projects/harness-session-not-found')
+    return {
+      data: null,
+      error: getError('projects/native-task-source-missing'),
+    }
   if (sessionResult.error !== null)
     return { data: null, error: sessionResult.error }
   const session = sessionResult.data
@@ -629,17 +631,14 @@ export async function syncTasks(
   if (!session.harnessKey || session.harnessKey !== body.source.harnessKey)
     return {
       data: null,
-      error: getError('projects/invalid-request', {
-        description:
-          'The native task source must identify this tenant’s harness session.',
-      }),
+      error: getError('projects/task-sync-session-mismatch'),
     }
   const duplicateIds = new Set<string>()
   for (const item of body.tasks) {
     if (duplicateIds.has(item.externalTaskId))
       return {
         data: null,
-        error: getError('projects/invalid-request', {
+        error: getError('projects/native-task-snapshot-invalid', {
           description: `Duplicate native task identity: ${item.externalTaskId}.`,
         }),
       }
@@ -655,7 +654,7 @@ export async function syncTasks(
     if (parentId && !parentById.has(parentId))
       return {
         data: null,
-        error: getError('projects/invalid-request', {
+        error: getError('projects/native-task-snapshot-invalid', {
           description: `Native task ${externalTaskId} refers to a parent outside this snapshot.`,
         }),
       }
@@ -665,7 +664,7 @@ export async function syncTasks(
       if (ancestors.has(ancestor))
         return {
           data: null,
-          error: getError('projects/invalid-request', {
+          error: getError('projects/native-task-snapshot-invalid', {
             description: 'Native task parent relationships must be acyclic.',
           }),
         }
@@ -718,7 +717,7 @@ export async function syncTasks(
   if ('conflict' in result)
     return {
       data: null,
-      error: getError('projects/invalid-request', {
+      error: getError('projects/task-sync-session-mismatch', {
         description:
           'This native task identity is already attached to another issue in the same harness session.',
       }),

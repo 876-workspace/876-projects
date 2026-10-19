@@ -17,7 +17,9 @@ function root(organizationId: string, issueRef: string) {
 function toQueryString(params?: ListCommentsQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
-  if (typeof params.limit === 'number') search.set('limit', String(params.limit))
+  if (params.order) search.set('order', params.order)
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   if (params.endingBefore) search.set('ending_before', params.endingBefore)
   const query = search.toString()

@@ -5,6 +5,42 @@ import type {
   DiscussionRow,
 } from './discussions.serializers.js'
 
+export async function listIssueDiscussions(
+  tenantId: string,
+  projectId: string,
+  issueId: string
+) {
+  return prisma.discussion.findMany({
+    where: {
+      tenantId,
+      projectId,
+      deletedAt: null,
+      issueLinks: { some: { tenantId, issueId } },
+    },
+    select: { id: true, title: true, body: true, updatedAt: true },
+    orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+    take: 51,
+  })
+}
+
+export async function setIssueLink(
+  tenantId: string,
+  discussionId: string,
+  issueId: string,
+  linked: boolean
+) {
+  if (linked)
+    await prisma.discussionIssueLink.upsert({
+      where: { discussionId_issueId: { discussionId, issueId } },
+      create: { tenantId, discussionId, issueId },
+      update: {},
+    })
+  else
+    await prisma.discussionIssueLink.deleteMany({
+      where: { tenantId, discussionId, issueId },
+    })
+}
+
 /**
  * Nullable-JSON write shape: absent content writes SQL NULL so a Markdown
  * write always clears any prior rich payload instead of leaving residue.
@@ -20,6 +56,7 @@ export async function listDiscussions(
     limit: number
     startingAfter?: string
     includeDeleted: boolean
+    issueId?: string
   }
 ): Promise<DiscussionRow[]> {
   const rows = await prisma.discussion.findMany({
@@ -27,11 +64,14 @@ export async function listDiscussions(
       tenantId,
       projectId,
       ...(options.includeDeleted ? {} : { deletedAt: null }),
+      ...(options.issueId
+        ? { issueLinks: { some: { tenantId, issueId: options.issueId } } }
+        : {}),
     },
     cursor: options.startingAfter ? { id: options.startingAfter } : undefined,
     skip: options.startingAfter ? 1 : 0,
     take: options.limit + 1,
-    orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
+    orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
   })
   return rows as DiscussionRow[]
 }

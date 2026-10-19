@@ -106,6 +106,7 @@ export async function handleDiscussionsList(
     config.organizationId,
     parsed.data.project,
     {
+      ...(parsed.data.ref ? { issueRef: parsed.data.ref } : {}),
       ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
       ...(parsed.data.startingAfter !== undefined
         ? { startingAfter: parsed.data.startingAfter }
@@ -133,6 +134,7 @@ export async function handleDiscussionsList(
     tool: 'discussions_list',
     args: [
       { name: 'project', value: parsed.data.project },
+      ...(parsed.data.ref ? [{ name: 'ref', value: parsed.data.ref }] : []),
       ...(parsed.data.limit !== undefined
         ? [{ name: 'limit', value: parsed.data.limit }]
         : []),

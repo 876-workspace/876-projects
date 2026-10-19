@@ -100,9 +100,21 @@ describe('native root presence lifecycle', () => {
         async () => ({ data: { status: runStatus }, error: null }) as never
       )
       const lifetime = new AbortController()
+      const observed = vi.fn()
+      let acknowledgeObserver: ((response: Response) => void) | undefined
+      const heartbeat = vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            acknowledgeObserver = resolve
+          })
+      )
+      vi.stubGlobal('fetch', heartbeat)
       let now = Date.now()
       const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
-      presence.start.mockReturnValue(presence.stop)
+      presence.start.mockImplementation((...args) => {
+        args[7]?.()
+        return presence.stop
+      })
       presence.stop.mockClear()
       presence.start.mockClear()
       let done: Promise<void> | undefined
@@ -125,16 +137,23 @@ describe('native root presence lifecycle', () => {
             PROJECTS_HARNESS_SESSION_ID: 'session',
             PROJECTS_EXECUTION_ID: 'execution',
             PROJECTS_RUN_ID: 'run',
+            PROJECTS_OBSERVER_CREDENTIAL: 'fixture-observer-token',
           },
           path,
           harness,
           process.pid,
           lifetime.signal,
-          vi.fn()
+          vi.fn(),
+          undefined,
+          observed
         )
         await vi.waitFor(() => expect(presence.start).toHaveBeenCalledOnce(), {
           timeout: 7000,
         })
+        expect(observed).not.toHaveBeenCalled()
+        await vi.waitFor(() => expect(heartbeat).toHaveBeenCalledOnce())
+        acknowledgeObserver?.(new Response('{}', { status: 200 }))
+        await vi.waitFor(() => expect(observed).toHaveBeenCalledOnce())
         await appendFile(
           path,
           harness === 'muse'
@@ -187,6 +206,7 @@ describe('native root presence lifecycle', () => {
         lifetime.abort()
         await done
         nowSpy.mockRestore()
+        vi.unstubAllGlobals()
         await rm(directory, { recursive: true, force: true })
       }
     },

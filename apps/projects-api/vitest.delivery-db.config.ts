@@ -20,6 +20,7 @@ export default defineConfig({
   test: {
     ...base.test,
     include: [
+      'src/modules/delivery/development-resume.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.finalization.integration.test.ts',
       'src/modules/module-state/module-state.migration.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.historical.integration.test.ts',
