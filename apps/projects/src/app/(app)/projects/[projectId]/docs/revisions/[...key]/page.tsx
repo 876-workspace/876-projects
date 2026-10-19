@@ -9,7 +9,10 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectTabs } from '../../../_components/project-tabs'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { DocsShell, DocsSearchForm } from '@/features/docs/components/docs-shell'
+import {
+  DocsShell,
+  DocsSearchForm,
+} from '@/features/docs/components/docs-shell'
 import { DocsNavData } from '@/features/docs/components/docs-data'
 import {
   DocsDraftReview,
@@ -62,10 +65,7 @@ export default async function DocsRevisionsPage({
             Docs
           </Link>
           {' / '}
-          <Link
-            href={docsPageHref(base, page.key)}
-            className="hover:text-fg"
-          >
+          <Link href={docsPageHref(base, page.key)} className="hover:text-fg">
             {page.title}
           </Link>
           {' / '}
