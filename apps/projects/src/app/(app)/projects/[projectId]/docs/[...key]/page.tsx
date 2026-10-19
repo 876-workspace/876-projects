@@ -127,7 +127,7 @@ export default async function DocsPageDetailPage({
         ) : null}
         <p className="mt-8 text-[13px]">
           <Link
-            href={`${docsPageHref(base, detail.page.key)}/revisions`}
+            href={docsPageHref(`${base}/revisions`, detail.page.key)}
             className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             Revision history
