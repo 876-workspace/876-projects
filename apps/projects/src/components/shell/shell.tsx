@@ -57,7 +57,6 @@ export async function Shell({
           user={user}
           currentOrg={currentOrg}
           orgs={orgs}
-          apps={apps}
           uiFeatures={uiFeatures}
           notificationCount={notificationCount}
           searchNavigation={searchNavigation}

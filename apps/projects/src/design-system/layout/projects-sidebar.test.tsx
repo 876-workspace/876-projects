@@ -54,7 +54,6 @@ const baseProps = {
     { id: 'org-1', name: 'Acme', slug: 'acme', role: 'Admin' },
     { id: 'org-2', name: 'Globex', slug: 'globex', role: 'Member' },
   ],
-  apps: [{ name: 'Console', url: 'https://console.example.com' }],
   uiFeatures: {
     searchBar: true,
     themeSwitcher: true,
