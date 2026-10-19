@@ -25,6 +25,14 @@ function now() {
   return toDbUnixSeconds(nowUnixSeconds())
 }
 
+export async function findNativeSessions(
+  tenantId: string,
+  externalSessionId: string
+) {
+  const rows = await repository.findNativeSessions(tenantId, externalSessionId)
+  return rows.map(serializeHarnessSession)
+}
+
 function protectedMetadata(
   input: Record<string, unknown> | null | undefined,
   existing: Record<string, unknown> | null = null

@@ -1,4 +1,5 @@
 export * from './runtime.schemas.js'
+export { nativeHarnessKey } from './runtime.identity.js'
 export {
   resolveRuntimeAdmissionEvidence,
   recordRuntimeAdmissionEvidence,

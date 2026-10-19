@@ -756,6 +756,12 @@ export const issueCommentSchema = z
 
 export const issueCommentsSchema = z
   .object({
+    order: z
+      .enum(['oldest', 'newest'])
+      .optional()
+      .describe(
+        'Newest first for bounded continuation context; defaults to oldest first.'
+      ),
     issue: z
       .string()
       .trim()
@@ -900,6 +906,12 @@ export const milestoneGetSchema = z
 
 export const discussionsListSchema = z
   .object({
+    ref: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Return only Discussions explicitly linked to this Issue.'),
     project: z
       .string()
       .trim()
@@ -2725,13 +2737,24 @@ export const runHandoffSchema = z
   .strict()
 export const issuePlansGetSchema = z
   .object({
-    issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),
+    issue: deliveryRunRef(
+      'The issue ID or identifier that owns the current Plan.'
+    ).optional(),
+    runId: deliveryRunRef(
+      'Read the exact Plan revision pinned to this Run.'
+    ).optional(),
     includeBody: z
       .boolean()
       .optional()
       .describe('Whether to return the full plan body.'),
   })
   .strict()
+  .refine(
+    (input) =>
+      Number(input.issue !== undefined) + Number(input.runId !== undefined) ===
+      1,
+    { message: 'Provide exactly one of ref or runId.' }
+  )
 export const issuePlansUpsertSchema = z
   .object({
     issue: deliveryRunRef('The issue ID or identifier that owns the plan.'),

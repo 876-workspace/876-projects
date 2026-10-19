@@ -6,6 +6,7 @@ import {
   discussionPostListSchema,
   discussionPostSchema,
   discussionSchema,
+  discussionIssueLinkSchema,
   visibilityResultSchema,
   type CreateDiscussionInput,
   type CreateDiscussionPostInput,
@@ -21,7 +22,9 @@ function root(organizationId: string, projectId: string) {
 
 function toQueryString(params: ListDiscussionsQuery): string {
   const search = new URLSearchParams()
-  if (typeof params.limit === 'number') search.set('limit', String(params.limit))
+  if (params.issueRef) search.set('issueRef', params.issueRef)
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   const query = search.toString()
   return query ? `?${query}` : ''
@@ -29,6 +32,24 @@ function toQueryString(params: ListDiscussionsQuery): string {
 
 export function createDiscussionsResource(runtime: Runtime) {
   return {
+    setIssueLink(
+      organizationId: string,
+      projectId: string,
+      discussionId: string,
+      ref: string,
+      linked: boolean,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: linked ? 'PUT' : 'DELETE',
+          path: `${root(organizationId, projectId)}/${encodeURIComponent(discussionId)}/issues/${encodeURIComponent(ref)}`,
+          signal: options.signal,
+        },
+        discussionIssueLinkSchema
+      )
+    },
     list(
       organizationId: string,
       projectId: string,

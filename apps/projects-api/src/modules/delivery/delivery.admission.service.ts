@@ -63,7 +63,9 @@ export async function resolveAdmissionFacts(
   tenantId: string,
   executionId: string,
   nowSec: number = nowUnixSeconds()
-): Promise<ServiceResult<AdmissionFacts>> {
+): Promise<
+  ServiceResult<AdmissionFacts & { presenceObservedAt: number | null }>
+> {
   const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution)
     return { data: null, error: getError('projects/execution-not-found') }
@@ -127,9 +129,20 @@ export async function resolveAdmissionFacts(
     executionId,
     nowSec
   )
+  const legacyLive = leaseCoversExecution(session, executionId, status, nowSec)
+  const legacyObservedAt = session?.metadata?.leaseObservedAt
 
   return {
     data: {
+      presenceObservedAt:
+        Math.max(
+          legacyLive && typeof legacyObservedAt === 'number'
+            ? legacyObservedAt
+            : 0,
+          attached && observer?.lastHeartbeatAt != null
+            ? Number(observer.lastHeartbeatAt)
+            : 0
+        ) || null,
       executionStatus: lifecycle,
       bindingMismatch,
       observerAttached: attached,
@@ -139,12 +152,7 @@ export async function resolveAdmissionFacts(
           ? null
           : Number(observer.lastHeartbeatAt),
       observerIncarnationRetired: retired,
-      legacyLeaseLive: leaseCoversExecution(
-        session,
-        executionId,
-        status,
-        nowSec
-      ),
+      legacyLeaseLive: legacyLive,
       guardProven: evidence.guardProven,
       guardBypassDetected: evidence.guardBypassDetected,
       enforcementLevel: evidence.enforcementLevel,
@@ -158,6 +166,7 @@ export async function resolveAdmissionFacts(
 }
 
 export type ExecutionAdmission = AdmissionVerdict & {
+  presenceObservedAt: number | null
   admissionSegmentId: string | null
   executionId: string
   observedAt: number
@@ -180,6 +189,8 @@ export async function deriveExecutionAdmission(
   return {
     data: {
       ...verdict,
+      presenceObservedAt:
+        verdict.state === 'admitted' ? facts.data.presenceObservedAt : null,
       executionId,
       observedAt: nowSec,
       admissionSegmentId:

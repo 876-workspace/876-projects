@@ -11,8 +11,8 @@ import {
   effectiveRuntimeSelection,
   hasRuntimeAttributionChange,
   canonicalRuntimeIntent,
+  hasBoundExecutionIdentityChange,
   runtimeSelectionsFromSnapshot,
-  type EffectiveRuntimeSelection,
   type RuntimeSelectionInput,
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
@@ -120,32 +120,16 @@ function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
   return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
 }
 
-// Runtime identity fields bound at creation. A bound (non-null) value can
-// never be switched to a different value on an existing Execution; a
-// successor Execution continues the work instead. Null-to-value late binding
-// and nulling an optional field are still permitted.
-const BOUND_IDENTITY_FIELDS = [
-  'modelKey',
-  'rawModelIdentifier',
-  'harnessKey',
-  'harnessVersion',
-  'controllerHarnessKey',
-  'routeKey',
-  'rawProfile',
-  'reasoningEffort',
-  'rawReasoningEffort',
-] as const
-
-function isBoundIdentityChange(
-  previous: RuntimeSelectionInput,
-  selection: EffectiveRuntimeSelection
-): boolean {
-  return BOUND_IDENTITY_FIELDS.some(
-    (key) =>
-      previous[key] != null &&
-      selection[key] != null &&
-      selection[key] !== previous[key]
-  )
+export function executionRuntimeContinuation(
+  execution: ExecutionRow,
+  runtime: RuntimeSelectionInput
+): 'reuse' | 'refine' | 'successor' {
+  const previous = previousRuntime(execution)
+  const effective = effectiveRuntimeSelection(runtime, previous)
+  if (hasBoundExecutionIdentityChange(previous, effective)) return 'successor'
+  return canonicalRuntimeIntent(previous) === canonicalRuntimeIntent(effective)
+    ? 'reuse'
+    : 'refine'
 }
 
 function executionTransitionEvent(
@@ -596,7 +580,7 @@ export async function updateExecution(
     }
   const previous = previousRuntime(existing)
   const selection = effectiveRuntimeSelection(body, previous)
-  if (isBoundIdentityChange(previous, selection))
+  if (hasBoundExecutionIdentityChange(previous, selection))
     return {
       data: null,
       error: getError('projects/identity-immutable'),

@@ -5,6 +5,7 @@ import {
   createDiscussionBodySchema,
   createPostBodySchema,
   discussionParamsSchema,
+  discussionIssueParamsSchema,
   listDiscussionsQuerySchema,
   listPostsQuerySchema,
   postParamsSchema,
@@ -14,6 +15,20 @@ import {
   visibilityBodySchema,
 } from './discussions.schemas.js'
 import * as service from './discussions.service.js'
+
+export async function setIssueLink(req: Request, res: Response) {
+  const params = discussionIssueParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.setIssueLink(
+      params.organizationId,
+      params.projectId,
+      params.discussionId,
+      params.issueRef,
+      req.method === 'PUT'
+    )
+  )
+}
 
 export async function listDiscussions(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)

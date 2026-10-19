@@ -234,6 +234,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'work.prepare',
     'intake may create issues, milestones, and runs'
   ),
+  development_resume: workerWrite(
+    'execution.self.write',
+    'Authenticated caller execution; server resolves native session assignment and authorization.'
+  ),
   runs_create: orchestratorWrite('run.create'),
   runs_update: orchestratorWrite(
     'run.update',

@@ -14,6 +14,9 @@ export const discussionParamsSchema = z.strictObject({
   projectId: z.string().trim().min(1),
   discussionId: z.string().trim().min(1),
 })
+export const discussionIssueParamsSchema = discussionParamsSchema.extend({
+  issueRef: z.string().trim().min(1),
+})
 
 export const postParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -23,6 +26,7 @@ export const postParamsSchema = z.strictObject({
 })
 
 export const listDiscussionsQuerySchema = z.strictObject({
+  issueRef: z.string().trim().min(1).max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   starting_after: z.string().trim().min(1).optional(),
   include_deleted: z.enum(['true', 'false']).optional(),

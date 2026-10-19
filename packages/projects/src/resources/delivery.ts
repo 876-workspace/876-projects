@@ -1,4 +1,8 @@
 import { request } from '../request'
+import {
+  developmentResumeResultSchema,
+  type DevelopmentResumeInput,
+} from '../development-resume'
 import type { HumanRunFinalizationInput } from '../types'
 import { executionAdmissionSchema } from '../admission/codes'
 import { issueDeliveryProjectionSchema } from '../issue-delivery-projection'
@@ -1117,6 +1121,22 @@ export function createDeliveryResource(runtime: Runtime) {
   }
 
   return {
+    resume(
+      organizationId: string,
+      input: DevelopmentResumeInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/resume`,
+          body: input,
+          signal: options.signal,
+        },
+        developmentResumeResultSchema
+      )
+    },
     active: {
       list(
         organizationId: string,

@@ -9,6 +9,7 @@ import {
 import * as collaboration from '../collaboration/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import * as issues from '../issues/index.js'
 import * as repository from './discussions.repository.js'
 import type {
   CreateDiscussionBody,
@@ -44,6 +45,62 @@ export type PaginatedPosts = {
 }
 
 export const DISCUSSION_POST_EDIT_WINDOW_SECONDS = 15 * 60
+
+export async function listIssueDiscussions(
+  organizationId: string,
+  issueRef: string
+) {
+  const issue = await issues.retrieve(organizationId, issueRef)
+  if (issue.error) return issue
+  const rows = await repository.listIssueDiscussions(
+    issue.data.tenantId,
+    issue.data.projectId,
+    issue.data.id
+  )
+  return {
+    data: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      summary: row.body.slice(0, 1200),
+      updatedAt: Number(row.updatedAt),
+    })),
+    error: null,
+  }
+}
+
+export async function setIssueLink(
+  organizationId: string,
+  projectId: string,
+  discussionId: string,
+  issueRef: string,
+  linked: boolean
+) {
+  const issue = await issues.retrieve(organizationId, issueRef)
+  if (issue.error) return issue
+  const discussion = await retrieveDiscussion(
+    organizationId,
+    projectId,
+    discussionId
+  )
+  if (discussion.error) return discussion
+  if (issue.data.projectId !== discussion.data.projectId)
+    return { data: null, error: getError('projects/discussion-not-found') }
+  await repository.setIssueLink(
+    issue.data.tenantId,
+    discussionId,
+    issue.data.id,
+    linked
+  )
+  return {
+    data: {
+      object: 'projects.discussion-issue-link' as const,
+      discussionId,
+      issueId: issue.data.id,
+      linked,
+    },
+    error: null,
+  }
+}
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -96,6 +153,16 @@ export async function listDiscussions(
   if (projectResolution.error)
     return { data: null, error: projectResolution.error }
 
+  const linkedIssue = query.issueRef
+    ? await issues.retrieve(organizationId, query.issueRef)
+    : null
+  if (linkedIssue?.error) return linkedIssue
+  if (
+    linkedIssue?.data &&
+    linkedIssue.data.projectId !== projectResolution.project.id
+  )
+    return { data: null, error: getError('projects/issue-not-found') }
+
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listDiscussions(
     tenant.id,
@@ -104,6 +171,7 @@ export async function listDiscussions(
       limit,
       startingAfter: query.starting_after,
       includeDeleted: query.include_deleted === 'true',
+      issueId: linkedIssue?.data?.id,
     }
   )
   const hasMore = rows.length > limit

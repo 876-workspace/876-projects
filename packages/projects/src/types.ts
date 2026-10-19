@@ -57,6 +57,8 @@ export * from './ai-runtime'
 export { createListSchema } from './list-schema'
 
 export interface ClientError {
+  retryable?: boolean
+  blocking?: boolean
   description?: string
   nextAction?: string
   code: string
@@ -1273,6 +1275,7 @@ export interface PromoteCaptureInput {
 }
 
 export interface ListCommentsQuery {
+  order?: 'oldest' | 'newest'
   limit?: number
   startingAfter?: string
   endingBefore?: string
@@ -2616,6 +2619,13 @@ export const activityFeedSchema = z.object({
 })
 export type ActivityFeed = z.infer<typeof activityFeedSchema>
 
+export const discussionIssueLinkSchema = z.object({
+  object: z.literal('projects.discussion-issue-link'),
+  discussionId: z.string(),
+  issueId: z.string(),
+  linked: z.boolean(),
+})
+
 export const discussionSchema = z.object({
   object: z.literal('projects.discussion'),
   id: z.string(),
@@ -2718,6 +2728,7 @@ export interface UnfollowInput {
 }
 
 export interface ListDiscussionsQuery {
+  issueRef?: string
   limit?: number
   startingAfter?: string
 }

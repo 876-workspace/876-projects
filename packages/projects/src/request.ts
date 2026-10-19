@@ -15,6 +15,8 @@ const errorSchema = z.object({
   message: z.string(),
   description: z.string().optional(),
   nextAction: z.string().optional(),
+  retryable: z.boolean().optional(),
+  blocking: z.boolean().optional(),
   blockers: z.array(completionBlockerSchema).optional(),
   details: z.unknown().optional(),
 })

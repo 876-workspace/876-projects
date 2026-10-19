@@ -52,6 +52,7 @@ model Tenant {
   projectTemplateInstantiations   ProjectTemplateInstantiation[]
   followers                       Follower[]
   discussions                     Discussion[]
+  discussionIssueLinks            DiscussionIssueLink[]
   discussionPosts                 DiscussionPost[]
   discussionPostEdits             DiscussionPostEdit[]
   docsPages                       DocsPage[]

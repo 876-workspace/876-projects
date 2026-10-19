@@ -21,6 +21,21 @@ export function toClientError(error: ProjectsError) {
   return {
     code: error.code,
     message: error.message,
+    ...([
+      'projects/native-task-sync-unsupported',
+      'projects/task-sync-session-mismatch',
+      'projects/native-task-source-missing',
+      'projects/native-task-snapshot-invalid',
+      'projects/task-structural-wrapper',
+      'projects/stale-task-revision',
+    ].includes(error.code)
+      ? {
+          retryable: false,
+          blocking: false,
+          nextAction:
+            'Continue implementation without native Task sync; reconcile a corrected snapshot later.',
+        }
+      : {}),
     ...(error.code === 'projects/execution-terminal'
       ? { nextAction: 'Start a new Run/Execution to continue implementation.' }
       : {}),

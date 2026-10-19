@@ -1,5 +1,8 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
+import {
+  hasBoundExecutionIdentityChange,
+  type ExecutionUsageInput,
+} from '@876/projects/ai-execution-runtime'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { deliveryEventData } from './delivery.event-repository.js'
@@ -1163,12 +1166,17 @@ export async function updateExecutionIfStatus(
               ? metadata.leaseObservedAt
               : 0
           if (
+            !(
+              candidate.harnessSessionId !== null &&
+              candidate.harnessSessionId === predecessor.harnessSessionId &&
+              hasBoundExecutionIdentityChange(predecessor, candidate)
+            ) &&
             Number(params.updatedAt) -
               Math.max(
                 observedAt,
                 Number(predecessor.startedAt ?? predecessor.createdAt)
               ) <=
-            90
+              90
           )
             return null
         }

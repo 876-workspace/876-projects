@@ -56,6 +56,7 @@ export async function list(
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.list(issue.id, {
+    order: query.order,
     limit,
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,

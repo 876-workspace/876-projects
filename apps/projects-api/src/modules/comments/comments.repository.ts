@@ -11,6 +11,7 @@ function jsonValue(value: unknown): Prisma.InputJsonValue {
 }
 
 export type ListCommentsOptions = {
+  order?: 'oldest' | 'newest'
   limit: number
   startingAfter?: string
   endingBefore?: string
@@ -27,7 +28,10 @@ export async function list(
     cursor: cursorId ? { id: cursorId } : undefined,
     skip: cursorId ? 1 : 0,
     take: options.endingBefore ? -(options.limit + 1) : options.limit + 1,
-    orderBy: { createdAt: 'asc' },
+    orderBy: [
+      { createdAt: options.order === 'newest' ? 'desc' : 'asc' },
+      { id: options.order === 'newest' ? 'desc' : 'asc' },
+    ],
   })
 
   return rows as CommentRow[]

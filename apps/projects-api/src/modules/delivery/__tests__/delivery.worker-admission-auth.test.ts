@@ -1,9 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ verify: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  verify: vi.fn(),
+  execution: vi.fn(),
+  session: vi.fn(),
+  issue: vi.fn(),
+}))
 vi.mock('../delivery.delegation-service.js', () => ({
   verifyDelegationToken: mocks.verify,
 }))
+vi.mock('../delivery.execution-service.js', () => ({
+  retrieveExecution: mocks.execution,
+  retrieveCheck: vi.fn(),
+}))
+vi.mock('../../harness-sessions/index.js', () => ({
+  retrieveSession: mocks.session,
+}))
+vi.mock('../../issues/index.js', () => ({ retrieve: mocks.issue }))
 const { authorizeWorkerRequest } =
   await import('../delivery.worker-authorization.js')
 
@@ -21,6 +34,48 @@ const grant = {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.verify.mockResolvedValue({ data: grant, error: null })
+  mocks.execution.mockResolvedValue({
+    data: { id: 'agex_1', harnessSessionId: 'hses_1' },
+    error: null,
+  })
+  mocks.session.mockResolvedValue({
+    data: { externalSessionId: 'native_1', harnessKey: 'codex' },
+    error: null,
+  })
+  mocks.issue.mockResolvedValue({ data: { id: 'iss_1' }, error: null })
+})
+
+it('limits development_resume to the delegated Execution and its actual native session', async () => {
+  const request = {
+    organizationId: 'org_1',
+    token: 'pjdt_test',
+    method: 'POST',
+    route: '/delivery/resume',
+    params: {},
+    body: {
+      executionId: 'agex_1',
+      ref: 'TRI-2',
+      nativeSession: { harness: 'codex', sessionId: 'native_1' },
+    },
+  }
+  expect(await authorizeWorkerRequest(request)).toBe(true)
+  expect(
+    await authorizeWorkerRequest({
+      ...request,
+      body: { ...request.body, executionId: 'agex_other' },
+    })
+  ).toBe(false)
+  expect(
+    await authorizeWorkerRequest({
+      ...request,
+      body: {
+        ...request.body,
+        nativeSession: { harness: 'codex', sessionId: 'stolen' },
+      },
+    })
+  ).toBe(false)
+  mocks.issue.mockResolvedValue({ data: { id: 'iss_other' }, error: null })
+  expect(await authorizeWorkerRequest(request)).toBe(false)
 })
 
 function admissionRequest(executionId: string) {

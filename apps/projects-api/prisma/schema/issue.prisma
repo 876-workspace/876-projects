@@ -39,6 +39,7 @@ model Issue {
   children Issue[]      @relation("IssueSubIssues")
   labels   IssueLabel[]
   comments Comment[]
+  discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
   workflowState WorkflowState? @relation(fields: [workflowStateId], references: [id], onDelete: Restrict)
   workItemType WorkItemType? @relation(fields: [workItemTypeId], references: [id], onDelete: Restrict)

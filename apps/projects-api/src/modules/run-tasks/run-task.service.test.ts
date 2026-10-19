@@ -1,18 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toClientError } from '../../http/result.js'
 
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   listAttemptsByRun: vi.fn(),
+  policy: vi.fn(),
+  session: vi.fn(),
+  sessionScope: vi.fn(),
+  applySnapshot: vi.fn(),
 }))
 
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
   resolveRun: mocks.resolveRun,
+  assertRunMutable: () => null,
+  getDevelopmentPolicy: mocks.policy,
+}))
+
+vi.mock('../harness-sessions/index.js', () => ({
+  retrieveSession: mocks.session,
+  resolveTenantSession: mocks.sessionScope,
 }))
 
 vi.mock('./run-task.repository.js', () => ({
   listAttemptsByRun: mocks.listAttemptsByRun,
+  applyNativeTaskSnapshot: mocks.applySnapshot,
 }))
 
 const service = await import('./run-task.service.js')
@@ -46,6 +59,72 @@ beforeEach(() => {
   mocks.resolveRun.mockResolvedValue({
     data: { id: 'imprun_1', issueId: 'iss_1' },
     error: null,
+  })
+  mocks.policy.mockResolvedValue({
+    data: { nativeTaskSync: true },
+    error: null,
+  })
+  mocks.session.mockResolvedValue({
+    data: { id: 'hses_1', harnessKey: 'codex' },
+    error: null,
+  })
+  mocks.sessionScope.mockResolvedValue(null)
+})
+
+describe('native Task synchronization errors', () => {
+  const source = { sessionId: 'hses_1', harnessKey: 'codex' }
+  it('declares disabled sync nonblocking and nonretryable without applying a snapshot', async () => {
+    mocks.policy.mockResolvedValue({
+      data: { nativeTaskSync: false },
+      error: null,
+    })
+    const result = await service.syncTasks('org_1', 'imprun_1', {
+      source,
+      tasks: [],
+    })
+    expect(result.error?.code).toBe('projects/native-task-sync-unsupported')
+    expect(toClientError(result.error!)).toMatchObject({
+      blocking: false,
+      retryable: false,
+      nextAction: expect.stringContaining('Continue implementation'),
+    })
+    expect(mocks.applySnapshot).not.toHaveBeenCalled()
+  })
+  it('distinguishes a missing source from an invalid snapshot', async () => {
+    mocks.session.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/harness-session-not-found' },
+    })
+    expect(
+      (await service.syncTasks('org_1', 'imprun_1', { source, tasks: [] }))
+        .error?.code
+    ).toBe('projects/native-task-source-missing')
+    mocks.session.mockResolvedValue({
+      data: { id: 'hses_1', harnessKey: 'codex' },
+      error: null,
+    })
+    const result = await service.syncTasks('org_1', 'imprun_1', {
+      source,
+      tasks: [
+        { externalTaskId: 'a', title: 'Inspect changes' },
+        { externalTaskId: 'a', title: 'Verify changes' },
+      ],
+    })
+    expect(result.error?.code).toBe('projects/native-task-snapshot-invalid')
+    expect(mocks.applySnapshot).not.toHaveBeenCalled()
+  })
+  it('preserves revision conflicts as nonretryable errors', async () => {
+    mocks.applySnapshot.mockResolvedValue({ stale: true })
+    const result = await service.syncTasks('org_1', 'imprun_1', {
+      source,
+      tasks: [],
+    })
+    expect(result.error?.code).toBe('projects/stale-task-revision')
+    expect(toClientError(result.error!)).toMatchObject({
+      blocking: false,
+      retryable: false,
+    })
+    expect(mocks.applySnapshot).toHaveBeenCalledTimes(1)
   })
 })
 

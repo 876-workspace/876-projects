@@ -194,6 +194,7 @@ describe('deriveExecutionAdmission', () => {
       level: 'L1',
       executionId: 'agex_1',
       observedAt: NOW,
+      presenceObservedAt: NOW - 5,
       admissionSegmentId: 'aseg_1',
     })
   })

@@ -1128,6 +1128,7 @@ export async function handleIssueComments(
     parsed.data.issue,
     {
       maxTotal: parsed.data.limit ?? MAX_INTAKE_COMMENTS,
+      ...(parsed.data.order ? { order: parsed.data.order } : {}),
       ...(parsed.data.startingAfter !== undefined
         ? { startingAfter: parsed.data.startingAfter }
         : {}),
@@ -1146,6 +1147,9 @@ export async function handleIssueComments(
     tool: 'issue_comments',
     args: [
       { name: 'issue', value: parsed.data.issue },
+      ...(parsed.data.order
+        ? [{ name: 'order', value: parsed.data.order }]
+        : []),
       ...(parsed.data.limit !== undefined
         ? [{ name: 'limit', value: parsed.data.limit }]
         : []),
@@ -2634,11 +2638,18 @@ export async function handleIssuePlansGet(
 ): Promise<ToolResult> {
   const parsed = issuePlansGetSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.plans.get(
-    config.organizationId,
-    parsed.data.issue,
-    { includeBody: parsed.data.includeBody ?? false }
-  )
+  const options = { includeBody: parsed.data.includeBody ?? false }
+  const result = parsed.data.issue
+    ? await client.delivery.plans.get(
+        config.organizationId,
+        parsed.data.issue,
+        options
+      )
+    : await client.delivery.plans.getForRun(
+        config.organizationId,
+        parsed.data.runId!,
+        options
+      )
   if (result.error !== null) return toolError(result.error)
   const plan = result.data
   return toolSuccess(

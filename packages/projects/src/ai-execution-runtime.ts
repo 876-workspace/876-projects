@@ -72,6 +72,18 @@ export const RUNTIME_ATTRIBUTION_FIELDS = [
   'reasoningEffort',
   'rawReasoningEffort',
 ] as const
+
+/** Bound identity cannot be rewritten; a reported change creates a successor. */
+export function hasBoundExecutionIdentityChange(
+  previous: RuntimeSelectionInput,
+  next: RuntimeSelectionInput
+) {
+  return RUNTIME_ATTRIBUTION_FIELDS.some(
+    (key) =>
+      previous[key] != null && next[key] != null && previous[key] !== next[key]
+  )
+}
+
 export type EffectiveRuntimeSelection = {
   [Key in (typeof RUNTIME_ATTRIBUTION_FIELDS)[number]]: string | null
 } & { options: RuntimeOptionSelection[] }

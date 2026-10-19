@@ -687,6 +687,8 @@ export function toolError(
         description?: string
         blockers?: CompletionBlocker[]
         nextAction?: string
+        retryable?: boolean
+        blocking?: boolean
       }
     | string,
   message?: string
@@ -719,6 +721,12 @@ export function toolError(
               ...(error.description ? { description: error.description } : {}),
               ...(error.blockers ? { blockers: error.blockers } : {}),
               ...(error.nextAction ? { nextAction: error.nextAction } : {}),
+              ...(error.retryable !== undefined
+                ? { retryable: error.retryable }
+                : {}),
+              ...(error.blocking !== undefined
+                ? { blocking: error.blocking }
+                : {}),
             }
           : {}),
         ...(typeof error !== 'string' &&

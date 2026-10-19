@@ -294,7 +294,7 @@ export function registerDevelopmentWorkTools(
     'development_work_prepare',
     {
       description:
-        'Call before substantive authorized work. Reuse matching IDs; create missing requested records. Preserve full specifications in versioned Plans. Group multi-Issue observable outcomes in a Milestone, never headings or stages. Select at most one implementNow Issue. Returns tracking and guidance; never creates a Run or starts execution.',
+        'Prepare new implementation intake. For known continuation use development_resume instead. Reuse matching IDs; create missing requested records. Preserve full specifications in versioned Plans. Select at most one implementNow Issue. Returns tracking and guidance; never creates a Run or starts execution.',
       inputSchema: developmentWorkPrepareSchema,
       outputSchema: developmentWorkPrepareOutputSchema,
       annotations: {

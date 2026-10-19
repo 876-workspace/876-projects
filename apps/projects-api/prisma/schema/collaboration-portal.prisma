@@ -30,9 +30,23 @@ model Discussion {
   tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   posts   DiscussionPost[]
+  issueLinks DiscussionIssueLink[]
 
   @@index([tenantId, projectId])
   @@map("projects_discussions")
+}
+
+model DiscussionIssueLink {
+  tenantId String @map("tenant_id")
+  discussionId String @map("discussion_id")
+  issueId String @map("issue_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  discussion Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@id([discussionId, issueId])
+  @@index([tenantId, issueId])
+  @@map("projects_discussion_issue_links")
 }
 
 model DiscussionPost {
